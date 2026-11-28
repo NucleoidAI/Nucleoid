@@ -3003,6 +3003,18 @@ Full detail: [NUC 9](nuc-0009.md), [NUC 46](nuc-0046.md), [NUC 119](nuc-0119.md)
   stay unchanged. Ordinary/shadowed receivers and native method-value reads
   keep their behavior. No .NET overloads or other Pascal-case names are added.
   See the [ceiling alias contract](../nucleoid.spec.md#ceiling-method-alias).
+- [NUC 165](nuc-0165.md) adds only case-sensitive
+  `Math.Sin(value)` as an optional C#-style spelling of `Math.sin(value)`.
+  Both use the existing sine operation in radians, with identical intrinsic
+  first-argument conversion and numeric bits. Every supplied expression
+  still evaluates once left to right, including effects and strict errors
+  after Undefined; any supplied top-level Undefined, including ignored
+  extras, gates before conversion. Omission gives NaN; extras are not
+  converted. Native namespace references, ordinary/shadowed receivers,
+  non-callable method-value reads, dependencies, null/parameter deferral,
+  class rules, deletion/recovery and rollback keep their behavior. This adds
+  no other alias, grammar rule, algorithm or .NET numeric/type semantics.
+  See the [sine alias contract](../nucleoid.spec.md#sine-method-alias).
 - The [NUC 100 candidate](nuc-0100.md) adds only unshadowed static
   `Math.cot(value)`, exactly `1 / Math.tan(value)` with radians as input.
   After the existing any-supplied-Undefined gate and intrinsic first-input

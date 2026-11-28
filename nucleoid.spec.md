@@ -30995,6 +30995,35 @@ scale
   six ordered canonical assertions each and explicit expected return `1`.
   Every historical executable case is unchanged.
 
+## Sine method alias
+
+- The [NUC 165 candidate](docs/nuc-0165.md) adds only `Math.Sin(value)` as
+  an optional, case-sensitive C#-style spelling of `Math.sin(value)`,
+  wherever existing call resolution reaches native Math. Both names share
+  the same `first.sin()` operation on an angle in radians.
+- Every supplied expression evaluates exactly once, left to right, even
+  after a top-level Undefined. Later effects and strict errors remain
+  visible. After successful evaluation, any supplied top-level Undefined,
+  including numerically ignored extras, gates before numeric conversion.
+- Otherwise intrinsically convert only the first argument using the
+  accepted `Value::to_number`; omission gives NaN. Extras evaluate but are
+  not converted. Literal null, booleans, strings, lists and other values
+  keep their existing conversion, without resolving shadowable Number.
+- Preserve the exact accepted sine result, including both zero signs, NaN,
+  infinities, subnormals and large finite inputs. There is no angle
+  normalization, numerical approximation, alternate algorithm or overload.
+- Native namespace references keep existing routing. Ordinary or shadowed
+  receivers keep ordinary member lookup; native `Math.Sin` value reads
+  remain Undefined/non-callable, just like native `Math.sin` value reads.
+- Graph dependencies, live-null and parameter deferral, named functions,
+  independent class rules, deletion/recovery and transactional rollback
+  are unchanged. Literal-null numeric conversion does not bypass deferral.
+- Only previously failing native `Sin` calls gain sine results; successful
+  supplied-Undefined calls retain Undefined. Other accepted spellings,
+  results, errors and parser forms remain unchanged. There is no global
+  Sin helper, other Pascal-case alias, new receiver, syntax, flag, numeric
+  type, dependency or .NET coercion/type compatibility claim.
+
 ## Newline-separated list elements
 
 - [NUC 149](docs/nuc-0149.md) makes a list-element comma optional only
