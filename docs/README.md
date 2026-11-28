@@ -2992,6 +2992,17 @@ Full detail: [NUC 9](nuc-0009.md), [NUC 46](nuc-0046.md), [NUC 119](nuc-0119.md)
   the existing `Math.abs(value)` operation, preserving intrinsic coercion,
   the supplied-Undefined gate and all accepted call behavior. See the
   [absolute-value alias](#floating-point-absolute-value-alias).
+- [NUC 163](nuc-0163.md) adds only case-sensitive
+  `Math.Ceiling(value)` as exactly the existing `Math.ceil(value)` operation,
+  wherever existing call resolution reaches native Math, including stored
+  native namespace references. All supplied expressions still evaluate once
+  left to right, with strict errors even after Undefined; the top-level
+  supplied-Undefined gate includes ignored extras before intrinsic conversion
+  of the first value only. Omission gives NaN; coercions, infinities, NaN and
+  signed-zero behavior, dependencies, null deferral, class rules and rollback
+  stay unchanged. Ordinary/shadowed receivers and native method-value reads
+  keep their behavior. No .NET overloads or other Pascal-case names are added.
+  See the [ceiling alias contract](../nucleoid.spec.md#ceiling-method-alias).
 - The [NUC 100 candidate](nuc-0100.md) adds only unshadowed static
   `Math.cot(value)`, exactly `1 / Math.tan(value)` with radians as input.
   After the existing any-supplied-Undefined gate and intrinsic first-input

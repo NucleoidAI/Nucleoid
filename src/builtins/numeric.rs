@@ -36,7 +36,7 @@ fn math_unary(name: &str, first: f64) -> Option<f64> {
             let square = first * first;
             square * first
         }
-        "ceil" => first.ceil(),
+        "ceil" | "Ceiling" => first.ceil(),
         "floor" => first.floor(),
         "fract" => {
             let floor = first.floor();

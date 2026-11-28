@@ -30458,6 +30458,29 @@ scale
 - No global aliases, additional receivers, other math names, flags,
   parser/lexer changes, public API changes or dependencies are introduced.
 
+## Ceiling method alias
+
+- `Math.Ceiling(value)` is an optional, case-sensitive C#-style name for
+  `Math.ceil(value)`, wherever existing call resolution reaches native Math.
+  Both names share the existing `first.ceil()` operation: the smallest
+  integral value greater than or equal to the intrinsically converted input.
+- Every supplied expression evaluates once, left to right, even after a
+  top-level Undefined value. Strict reads and errors remain visible. The
+  any-supplied-top-level-Undefined gate runs before intrinsic first-value
+  conversion, including for numerically ignored extras; omission gives NaN.
+- Literal null, booleans, strings, lists and other values retain their
+  accepted numeric coercion. Extras are not converted. NaN, infinities,
+  subnormals and both zero signs retain the exact `ceil` behavior, including
+  negative zero for inputs between negative one and zero.
+- Dependencies, live-null and parameter deferral, named functions, independent
+  class rules, deletion/recovery and transaction rollback are unchanged.
+  Stored native namespace references use existing call routing; ordinary or
+  shadowed receivers and unsupported native method-value reads stay ordinary.
+- Only formerly unsupported native `Ceiling` calls without supplied Undefined
+  gain ceiling results. Other spellings, globals, receivers, parser forms,
+  errors and every accepted Math name retain their behavior. This adds no
+  .NET overload/coercion system, decimal type, wrapper, algorithm or flag.
+
 ## Reactive secant
 
 - NUC 138 adds only native static `Math.sec(value)`, with radians as input
