@@ -23116,6 +23116,122 @@ Task.remove(review)
 # return: [2,440,1]"#);
 }
 
+/// Nucleoid ranks the steps of an explanation with distances
+#[rustfmt::skip]
+#[test]
+fn ranks_the_steps_of_an_explanation_with_distances() {
+    let mut run = runner();
+    run("price = 4");
+    run("qty = 3");
+    run("subtotal = price * qty");
+    run("tax = subtotal / 10");
+    run("total = subtotal + tax");
+    run("layers = total |> why |> distances");
+    run("facts = why total |> stated |> distances");
+    assert_eq!(run("layers"), serde_json::json!([0, 1, 1, 2, 2]));
+    assert_eq!(run("facts"), serde_json::json!([2, 2]));
+    run("boxes = 2");
+    run("qty = boxes * 6");
+    assert_eq!(run("layers"), serde_json::json!([0, 1, 1, 2, 2, 3]));
+    assert_eq!(run("facts"), serde_json::json!([2, 3]));
+    run("total = price * qty + tax");
+    assert_eq!(run("layers"), serde_json::json!([0, 1, 1, 1, 2, 2]));
+    assert_eq!(run("facts"), serde_json::json!([1, 2]));
+    run(r#"layers.length
+
+# return: 6"#);
+}
+
+/// Nucleoid measures how far a change travels with distances
+#[rustfmt::skip]
+#[test]
+fn measures_how_far_a_change_travels_with_distances() {
+    let mut run = runner();
+    run("demand = 40");
+    run("orders = demand * 2");
+    run("stock = orders - 10");
+    run("crates = stock / 10");
+    run("trucks = crates / 5");
+    run("reach = demand |> affects |> distances");
+    run("spread = affects orders |> distances");
+    assert_eq!(run("reach"), serde_json::json!([1, 2, 3, 4]));
+    assert_eq!(run("spread"), serde_json::json!([1, 2, 3]));
+    run("express = demand / 20");
+    run("trucks = crates / 5 + express");
+    assert_eq!(run("reach"), serde_json::json!([1, 1, 2, 2, 3]));
+    assert_eq!(run("spread"), serde_json::json!([1, 2, 3]));
+    run("stock = 70");
+    assert_eq!(run("reach"), serde_json::json!([1, 1, 2]));
+    assert_eq!(run("spread"), serde_json::json!([]));
+    run(r#"reach.length
+
+# return: 3"#);
+}
+
+/// Nucleoid gives each instance the distances of its own explanation
+#[rustfmt::skip]
+#[test]
+fn gives_each_instance_the_distances_of_its_own_explanation() {
+    let mut run = runner();
+    run(r#"class Pump(pressure, flow):
+    this.pressure = pressure
+    this.flow = flow"#);
+    run("limit = 80");
+    run("$Pump.load = $Pump.pressure * $Pump.flow");
+    run("$Pump.strained = $Pump.load > limit");
+    run("$Pump.layers = $Pump.strained |> why |> distances");
+    run("north = Pump(5, 10)");
+    run("trace = north.strained |> why |> distances");
+    assert_eq!(run("north.layers"), serde_json::json!([0, 1, 1, 2, 2]));
+    assert_eq!(run("trace"), serde_json::json!([0, 1, 1, 2, 2]));
+    run("$Pump.strained = $Pump.load > limit || $Pump.pressure > 9");
+    run("south = Pump(12, 2)");
+    assert_eq!(run("north.layers"), serde_json::json!([0, 1, 1, 1, 2]));
+    assert_eq!(run("south.layers"), serde_json::json!([0, 1, 1, 1, 2]));
+    assert_eq!(run("trace"), serde_json::json!([0, 1, 1, 1, 2]));
+    run(r#"south.layers
+
+# return: [0,1,1,1,2]"#);
+}
+
+/// Nucleoid restores reasoning distances after failed updates
+#[rustfmt::skip]
+#[test]
+fn restores_reasoning_distances_after_failed_updates() {
+    let mut run = runner();
+    run(r#"price = 4
+qty = 3
+subtotal = price * qty
+tax = subtotal / 10
+total = subtotal + tax
+layers = total |> why |> distances
+frozen = layers.value
+failure = ""
+try:
+    total = subtotal * 2
+    totl.fee = 1
+catch error:
+    failure = error
+assert(failure, ReferenceError("totl is not defined"))
+assert(layers, [0, 1, 1, 2, 2])
+try:
+    total = subtotal * 2
+    assert(layers, [0, 1, 2, 2])
+    throw "UNDO"
+catch error:
+    assert(error, "UNDO")
+assert(layers, [0, 1, 1, 2, 2])
+plan = suppose:
+    boxes = 2
+    qty = boxes * 6
+    layers.length
+assert([plan, layers.length], [6, 5])
+total = subtotal * 2
+assert([layers, frozen], [[0, 1, 2, 2], [0, 1, 1, 2, 2]])
+layers.length
+# return: 4"#);
+}
+
 /// Nucleoid pads strings with Python's and Ruby's rjust and ljust
 #[rustfmt::skip]
 #[test]

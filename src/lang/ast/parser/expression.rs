@@ -324,17 +324,7 @@ impl Parser {
 
     fn stage(&mut self, source: Expr) -> Result<Expr> {
         if let Token::Identifier(name) = self.peek() {
-            let stage = match name.as_str() {
-                "diff" => Some(Stage::Diff),
-                "nodes" => Some(Stage::Nodes),
-                "holds" => Some(Stage::Holds),
-                "edges" => Some(Stage::Edges),
-                "indegrees" => Some(Stage::Indegrees),
-                "origins" => Some(Stage::Origins),
-                "outcomes" => Some(Stage::Outcomes),
-                other => Stage::from_name(other),
-            };
-            if let Some(stage) = stage {
+            if let Some(stage) = pipeline_stage(name) {
                 self.advance();
                 return Ok(Expr::Reason {
                     stage,
@@ -397,6 +387,20 @@ impl Parser {
         let mut argument = self.stage_argument()?;
         lower_model(&mut argument);
         Ok(argument)
+    }
+}
+
+fn pipeline_stage(name: &str) -> Option<Stage> {
+    match name {
+        "diff" => Some(Stage::Diff),
+        "nodes" => Some(Stage::Nodes),
+        "holds" => Some(Stage::Holds),
+        "edges" => Some(Stage::Edges),
+        "indegrees" => Some(Stage::Indegrees),
+        "distances" => Some(Stage::Distances),
+        "origins" => Some(Stage::Origins),
+        "outcomes" => Some(Stage::Outcomes),
+        other => Stage::from_name(other),
     }
 }
 

@@ -1,13 +1,14 @@
 use indexmap::IndexMap;
 use std::fmt;
 
-use super::{Projection, Selection, Step, StepField};
+use super::{Projection, Ranked, Selection, Step, StepField};
 use crate::error::{Error, Result};
 use crate::graph::{NodeKey, NodeKind};
 use crate::lang::ast::Expr;
 use crate::lang::ast::generator::{WordValue, enum_source};
 use crate::nuc::Nuc;
 use crate::nuc::property::Owner;
+use crate::number;
 use crate::runtime::Runtime;
 use crate::transaction::{Origin, Start};
 use crate::value::{ObjectId, Value};
@@ -122,14 +123,12 @@ impl Runtime {
         )
     }
 
-    pub(crate) fn projected(&mut self, selection: &Selection, projection: Projection) -> Value {
-        let size = selection
-            .steps
-            .iter()
-            .map(|step| projection.width(step))
-            .sum();
+    pub(crate) fn projected(&mut self, ranked: &Ranked, projection: Projection) -> Value {
+        let steps = &ranked.selection.steps;
+        debug_assert_eq!(steps.len(), ranked.distances.len());
+        let size = steps.iter().map(|step| projection.width(step)).sum();
         let mut values = Vec::with_capacity(size);
-        for step in &selection.steps {
+        for (step, &distance) in steps.iter().zip(&ranked.distances) {
             let _: Value = self.record(step);
             match projection {
                 Projection::Field(field) => {
@@ -145,6 +144,7 @@ impl Runtime {
                             .map(|input| Value::List(vec![input_name(input), node.clone()])),
                     );
                 }
+                Projection::Distances => values.push(Value::Number(number::from_usize(distance))),
             }
         }
         debug_assert_eq!(values.len(), size);

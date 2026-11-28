@@ -5391,6 +5391,9 @@ route.shift()
 - `selection |> indegrees` lists each selected step's recorded input
   count in its existing order, including inputs not selected themselves
   ([NUC 145](nuc-0145.md)).
+- `selection |> distances` lists each selected step's distance from where
+  the walk that selected it began, the value that `depth(limit)` filters
+  by, in the selection's order ([NUC 164](nuc-0164.md)).
 
 ```
 a = 1
@@ -5998,6 +6001,62 @@ assert(impact, [1, 2])
   field, graph mutation or new traversal is added.
 - The authoritative contract is
   [input counts of reasoning selections](../nucleoid.spec.md#input-counts-of-reasoning-selections).
+
+### Distances of reasoning selections
+
+```
+base = 2
+rate = base * 3
+fee = rate + 1
+charge = fee * 2
+total = charge + base
+levels = total |> why |> distances
+assert(levels, [0, 1, 1, 2, 3])
+total = charge * 2
+assert(levels, [0, 1, 2, 3, 4])
+fee = 3
+assert(levels, [0, 1, 2])
+levels.length
+```
+
+- This is the complete `Nucleoid keeps reasoning distances live` program
+  in `tests/reference.md`, without its title and expected-return metadata;
+  it returns `3`.
+- [NUC 164](nuc-0164.md) adds the final stage `selection |> distances`. It
+  gives each step of the selection its distance, one non-negative integer
+  per step in the selection's order: the number of edges on the shortest
+  path by which the most recent `why` or `affects` reached it from that
+  stage's input. A step's distance is the smallest `limit` for which
+  `selection |> depth(limit)` keeps it, so the stage lists the values that
+  `depth` filters by.
+- Here the total reads the base directly, so the base starts at 1 although
+  it also lies four edges down the chain through the charge, the fee and
+  the rate. Once the total reads only the charge, the base moves to 4, and
+  once the fee is a stated fact, the rate and the base leave the
+  explanation.
+- `why` keeps its inputs at distance 0, and every `affects` step is at 1 or
+  more. A reference's own step and `model` are at 0. `stated`, `derived`,
+  `depth`, `diff`, `path`, `intersect`, `except`, `origins` and `outcomes`
+  keep the distances of the steps they keep, `union` and `xor` keep each
+  side's own, and a later walk measures from its own input. An empty
+  selection gives `[]`, and a selection that a `depth(null)` makes
+  undefined gives undefined.
+- The stage ends the pipeline, as `nodes`, `holds`, `edges` and
+  `indegrees` do: a stage after it, or an `intersect`, `except`, `union`,
+  `xor` or `path` argument that ends with it, has a list of numbers rather
+  than a selection and raises `TypeError("Cannot explain <source>")`.
+- Only `|>` followed by `distances` is the stage; `distances` stays an
+  ordinary name everywhere else, and there is no prefix form. A local or
+  parameter, variable, function or class named `distances` shadows the
+  stage, as bindings shadow the other stages: the pipeline then raises
+  `TypeError("distances is not an operation")` before selecting its
+  source.
+- The list stays live through every observation its selection made, so a
+  rewiring, a new or deleted node and a replaced class-level rule move
+  steps to other distances, and a declaration that holds it is a reasoning
+  observer. It renders as `selection|>distances`.
+- The authoritative contract is
+  [distances of reasoning selections](../nucleoid.spec.md#distances-of-reasoning-selections).
 
 ### Live structure
 
@@ -6630,6 +6689,10 @@ reference |> why |> indegrees         each explanation step's recorded input cou
 reference |> affects |> indegrees     counts every input of each reached step, selected or not (NUC 145)
 model |> indegrees                    the recorded input counts of the current model's steps (NUC 145)
 selection |> indegrees                the list (selection).map(step -> step.from.length); ends the pipeline (NUC 145)
+reference |> why |> distances         each explanation step's distance from the reference, in its order (NUC 164)
+reference |> affects |> distances     how many edges a change of the reference travels to each step (NUC 164)
+model |> distances                    a 0 for every node of the current model (NUC 164)
+selection |> distances                the distances that depth(limit) filters by; ends the pipeline (NUC 164)
 all name in collection: condition     true when the condition holds for every member (NUC 62)
 every name in collection: condition   the same quantifier as all (NUC 98)
 any name in collection: condition     true when the condition holds for some member (NUC 62)

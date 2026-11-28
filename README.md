@@ -3171,6 +3171,34 @@ Car.map(car -> car.plate)
   the car holds its plate and level. See the
   [root contract](nucleoid.spec.md#population-instance-removal).
 
+## Distances of reasoning selections
+
+**Distances tell an alarm's direct causes from the readings behind them**
+
+```nuc
+temp = 31
+humidity = 70
+heat = temp > 30
+damp = humidity > 60
+alarm = heat && damp
+layers = alarm |> why |> distances
+assert(layers, [0, 1, 1, 2, 2])
+wind = 4
+alarm = heat && damp && wind < 10
+layers
+# return: [0,1,1,1,2,2]
+```
+
+- [NUC 164](docs/nuc-0164.md) adds the final reasoning stage `|> distances`,
+  which gives each step of a selection its distance: the number of
+  dependency edges between the step and where the walk that selected it
+  began. `alarm |> why |> distances` puts the alarm at 0, the heat and the
+  damp it reads directly at 1, and the readings behind them at 2.
+- The distances stay live the way the explanation does: once the alarm also
+  reads the wind, the wind joins the direct causes at 1, while the
+  temperature and the humidity stay two steps away. See the
+  [root contract](nucleoid.spec.md#distances-of-reasoning-selections).
+
 ## Padding method aliases
 
 **Padding aliases keep a help desk's ticket board aligned**

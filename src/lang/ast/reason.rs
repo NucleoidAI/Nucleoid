@@ -69,7 +69,8 @@ impl Link<'_> {
                 | Stage::Edges
                 | Stage::Origins
                 | Stage::Outcomes
-                | Stage::Indegrees),
+                | Stage::Indegrees
+                | Stage::Distances),
             ) => Some(stage.as_str()),
             Link::Stage(Stage::Why | Stage::Affects) => None,
             Link::Depth(_) => Some("depth"),
@@ -174,10 +175,21 @@ impl Runtime {
         scope: &mut Scope,
     ) -> Result<Value> {
         self.check_operation(Link::Stage(stage), scope)?;
-        Ok(match self.reason(source, scope)? {
-            Some(selection) => self.projected(&selection, projection),
+        let ranked = match projection {
+            Projection::Distances => self.ranked_reason(source, scope)?,
+            Projection::Field(_) | Projection::Edges => {
+                self.reason(source, scope)?.map(Ranked::unwalked)
+            }
+        };
+        Ok(match ranked {
+            Some(ranked) => self.projected(&ranked, projection),
             None => Value::Undefined,
         })
+    }
+
+    fn ranked_reason(&mut self, expression: &Expr, scope: &mut Scope) -> Result<Option<Ranked>> {
+        let (links, selection) = self.selected(expression, scope)?;
+        self.ranked(&links, selection, scope)
     }
 
     fn other_selection(&mut self, other: &Expr, scope: &mut Scope) -> Result<Option<Selection>> {
@@ -185,10 +197,7 @@ impl Runtime {
     }
 
     fn other_ranked(&mut self, other: &Expr, scope: &mut Scope) -> Result<Option<Ranked>> {
-        self.nested(|runtime| {
-            let (links, selection) = runtime.selected(other, scope)?;
-            runtime.ranked(&links, selection, scope)
-        })
+        self.nested(|runtime| runtime.ranked_reason(other, scope))
     }
 
     fn nested<T>(&mut self, evaluate: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {

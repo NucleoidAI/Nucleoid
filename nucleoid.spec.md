@@ -29886,6 +29886,103 @@ Task.remove(review)
 [Task.length, budget, mine]
 # return: [2,440,1]
 ---
+# Nucleoid ranks the steps of an explanation with distances
+
+price = 4
+qty = 3
+subtotal = price * qty
+tax = subtotal / 10
+total = subtotal + tax
+layers = total |> why |> distances
+facts = why total |> stated |> distances
+assert(layers, [0, 1, 1, 2, 2])
+assert(facts, [2, 2])
+boxes = 2
+qty = boxes * 6
+assert(layers, [0, 1, 1, 2, 2, 3])
+assert(facts, [2, 3])
+total = price * qty + tax
+assert(layers, [0, 1, 1, 1, 2, 2])
+assert(facts, [1, 2])
+layers.length
+# return: 6
+---
+# Nucleoid measures how far a change travels with distances
+
+demand = 40
+orders = demand * 2
+stock = orders - 10
+crates = stock / 10
+trucks = crates / 5
+reach = demand |> affects |> distances
+spread = affects orders |> distances
+assert(reach, [1, 2, 3, 4])
+assert(spread, [1, 2, 3])
+express = demand / 20
+trucks = crates / 5 + express
+assert(reach, [1, 1, 2, 2, 3])
+assert(spread, [1, 2, 3])
+stock = 70
+assert(reach, [1, 1, 2])
+assert(spread, [])
+reach.length
+# return: 3
+---
+# Nucleoid gives each instance the distances of its own explanation
+
+class Pump(pressure, flow):
+    this.pressure = pressure
+    this.flow = flow
+limit = 80
+$Pump.load = $Pump.pressure * $Pump.flow
+$Pump.strained = $Pump.load > limit
+$Pump.layers = $Pump.strained |> why |> distances
+north = Pump(5, 10)
+trace = north.strained |> why |> distances
+assert(north.layers, [0, 1, 1, 2, 2])
+assert(trace, [0, 1, 1, 2, 2])
+$Pump.strained = $Pump.load > limit || $Pump.pressure > 9
+south = Pump(12, 2)
+assert(north.layers, [0, 1, 1, 1, 2])
+assert(south.layers, [0, 1, 1, 1, 2])
+assert(trace, [0, 1, 1, 1, 2])
+south.layers
+# return: [0,1,1,1,2]
+---
+# Nucleoid restores reasoning distances after failed updates
+
+price = 4
+qty = 3
+subtotal = price * qty
+tax = subtotal / 10
+total = subtotal + tax
+layers = total |> why |> distances
+frozen = layers.value
+failure = ""
+try:
+    total = subtotal * 2
+    totl.fee = 1
+catch error:
+    failure = error
+assert(failure, ReferenceError("totl is not defined"))
+assert(layers, [0, 1, 1, 2, 2])
+try:
+    total = subtotal * 2
+    assert(layers, [0, 1, 2, 2])
+    throw "UNDO"
+catch error:
+    assert(error, "UNDO")
+assert(layers, [0, 1, 1, 2, 2])
+plan = suppose:
+    boxes = 2
+    qty = boxes * 6
+    layers.length
+assert([plan, layers.length], [6, 5])
+total = subtotal * 2
+assert([layers, frozen], [[0, 1, 2, 2], [0, 1, 1, 2, 2]])
+layers.length
+# return: 4
+---
 # Nucleoid pads strings with Python's and Ruby's rjust and ljust
 
 orders = ["7", "42", "305"]
@@ -30710,6 +30807,122 @@ scale
   executed and sealed before preparation; only construction of `counts`
   or `impact` changes. Each retains six ordered canonical assertions,
   explicit return `1` and executed coverage.
+
+## Distances of reasoning selections
+
+- [NUC 164](docs/nuc-0164.md) adds the final pipeline stage
+  `SELECTION |> distances`. It gives one non-negative integer number for
+  every step that `SELECTION` selects, in the selection's order: the step's
+  distance, the number of edges on the shortest path by which the most
+  recent walking stage reached it from that stage's input, as
+  [depth-limited reasoning selections](#depth-limited-reasoning-selections)
+  define it. A step's distance is the smallest limit `k` for which
+  `SELECTION |> depth(k)` keeps it, so the stage lists exactly the values
+  that `depth` filters by.
+- After `price = 4`, `qty = 3`, `subtotal = price * qty`,
+  `tax = subtotal / 10` and `total = subtotal + tax`, `total |> why`
+  selects the total, the subtotal, the tax, the price and the quantity, and
+  `total |> why |> distances` is `[0, 1, 1, 2, 2]`: the total itself, the
+  two steps it reads directly and the two facts behind them.
+  `price |> affects |> distances` is `[1, 2, 2]`: a change of the price
+  reaches the subtotal in one step and the tax and the total in two.
+- `why` keeps its input steps at distance 0, and `affects` never selects a
+  node by the empty path, so every distance after `affects` is 1 or more.
+  Distances are shortest paths whatever order the walk lists the steps in:
+  after `base = 2`, `rate = base * 3`, `fee = rate + 1`,
+  `charge = fee * 2` and `total = charge + base`,
+  `total |> why |> distances` is `[0, 1, 1, 2, 3]`, because the total
+  reads the base directly although the base also lies four edges down the
+  chain through the charge, the fee and the rate.
+- Steps that no walk produced, the one-step selection of a reference and
+  `model`, are at distance 0, so `total |> distances` is `[0]` and
+  `model |> distances` gives a 0 for every node of the model. `stated`,
+  `derived`, `depth`, `diff`, `path`, `intersect`, `except`, `origins` and
+  `outcomes` keep the distances of the steps they keep, `union` and `xor`
+  keep each side's own, and a later `why` or `affects` measures from its
+  own input, as for `depth`. So `total |> why |> stated |> distances` is
+  `[2, 2]`, how far each fact lies from the conclusion,
+  `total |> why |> depth(1) |> distances` is `[0, 1, 1]`, and
+  `price |> affects |> union(qty |> affects) |> distances` is `[1, 2, 2]`.
+- `SELECTION` is written as the source of a pipeline is: a reference, which
+  selects its own step; `model`; a prefix stage, as in
+  `why total |> distances`; or a pipeline of the stages `why`, `affects`,
+  `stated`, `derived`, `depth`, `path`, `intersect`, `except`, `union`,
+  `xor`, `diff`, `origins` and `outcomes`. The steps and their order are
+  exactly those of `SELECTION |> nodes`. An empty selection gives `[]`. A
+  selection that a `depth` stage with a `null` or undefined limit makes
+  undefined gives undefined, which a declaration stores as `null`, as a
+  read from that selection does.
+- The selection is evaluated with its distances, as a pipeline that holds a
+  `depth` stage is, and observes exactly what it observes without them.
+  Programs without the stage select, walk and filter exactly as before and
+  compute no distances.
+- The stage ends the pipeline, as `nodes`, `holds`, `edges` and `indegrees`
+  do: its result is a list of numbers, not a selection. A stage written
+  after it has that list as its source, which is neither a reference nor a
+  selection, so `total |> why |> distances |> why` and
+  `total |> why |> distances |> nodes` raise
+  `TypeError("Cannot explain total|>why|>distances")`, and
+  `total |> why |> nodes |> distances` raises
+  `TypeError("Cannot explain total|>why|>nodes")`. An `intersect`,
+  `except`, `union`, `xor` or `path` argument that ends with `distances`
+  raises `TypeError("Cannot explain <argument>")`, such as
+  `TypeError("Cannot explain qty|>why|>distances")` for
+  `intersect(qty |> why |> distances)`. A name that holds the list is a
+  reasoning observer, which no selection holds.
+- Only `|>` followed by the name `distances` is the stage. `distances`
+  remains an ordinary lexer identifier: variables, parameters, properties,
+  keys, functions and methods named `distances` keep their accepted
+  meanings. There is no prefix form, so `distances total` remains the two
+  statements `distances` and `total`. `|> Distances` and `|> distance` keep
+  their parse-time `TypeError("<name> is not an operation")`, a line break
+  after `|>` keeps `SyntaxError("Expected an operation")`, and what follows
+  the name reads as it reads after `indegrees`: `|> distances(1)` is the
+  stage followed by the statement `(1)`.
+- A local or parameter, state variable, function or class named
+  `distances` shadows the stage, as for `stated`, `derived`, `depth`,
+  `diff`, `path`, `intersect`, `except`, `union`, `xor`, `nodes`, `holds`,
+  `edges`, `indegrees`, `origins` and `outcomes`: the pipeline then raises
+  `TypeError("distances is not an operation")` at the running statement,
+  before its source is selected. A binding declared after a standing
+  declaration makes its next evaluation raise, which fails and rolls back
+  the statement that triggered it. Methods, properties and object keys
+  named `distances` are not bindings. The accepted `why` and `affects`
+  shadowing behavior does not change.
+- An invalid source keeps its diagnostic: `1 |> distances` raises
+  `TypeError("Cannot explain 1")`, `missing |> why |> distances` raises
+  `ReferenceError("missing is not defined")`, and outside a `suppose` block
+  `total |> why |> diff |> distances` raises
+  `TypeError("Cannot use 'diff' outside suppose")`. An invalid `depth`
+  limit in the source keeps
+  `TypeError("<limit> is not a non-negative integer")`. These errors are
+  positioned at the running top-level statement and roll back its
+  transaction.
+- The stage keeps every value and structural observation that its selection
+  made, including those of the steps a filter drops, so a declaration,
+  property, class-level rule, condition or quantifier that holds it
+  re-derives whenever its selection would: a rewiring, a new or deleted node
+  and a replaced class-level rule move steps to other distances, while a
+  change of a value alone leaves them as they are. It is a reasoning
+  observer, which walks neither select nor traverse and `model` excludes.
+  Functions, methods and lambdas evaluate it in place, and class-level rules
+  give each instance its own list. `.value` snapshots it, and propagation
+  order, `suppose` blocks and rollback behave as for the accepted stages.
+- The stage builds the step records that the other final stages build, one
+  for each selected step, so the anonymous objects that later statements
+  create are numbered as after `SELECTION |> nodes`. Every distance is a
+  number, so the stage gives no `null` or undefined item, and the null rule
+  of stored declarations, which a `holds` value can meet, never applies to
+  it.
+- The stage renders as `SOURCE|>distances` in graph keys, block keys,
+  conditions, `rule` text and the errors that quote an expression, so a
+  stage and its accepted spelling are different graph keys. One stage walks
+  as its source does and measures the distances in time linear in the nodes
+  and edges that its walks reach.
+- The four appended entries from
+  `Nucleoid ranks the steps of an explanation with distances` through
+  `Nucleoid restores reasoning distances after failed updates` specify the
+  executable behavior. `tests/reasoning_distances.rs` executes the rest.
 
 ## Reactive cubing
 

@@ -3111,6 +3111,22 @@ assert(charging, ["r1", "r3"])
 charging.length
 # return: 2
 ---
+# Nucleoid keeps reasoning distances live
+
+base = 2
+rate = base * 3
+fee = rate + 1
+charge = fee * 2
+total = charge + base
+levels = total |> why |> distances
+assert(levels, [0, 1, 1, 2, 3])
+total = charge * 2
+assert(levels, [0, 1, 2, 3, 4])
+fee = 3
+assert(levels, [0, 1, 2])
+levels.length
+# return: 3
+---
 # Nucleoid pads strings with rjust, ljust, PadLeft and PadRight
 
 sku = "42"

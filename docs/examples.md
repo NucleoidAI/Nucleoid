@@ -4673,6 +4673,33 @@ Order("oat", 4, false)
   created last. See [NUC 162](nuc-0162.md) and the
   [root contract](../nucleoid.spec.md#population-instance-removal).
 
+## Distances of reasoning selections
+
+**Distances show how far a delay travels through a build schedule**
+
+```nuc
+delay = 2
+parts = 5 + delay
+assembly = parts + 3
+testing = 2
+ship = assembly + testing
+reach = delay |> affects |> distances
+assert(reach, [1, 2, 3])
+paint = assembly + 1
+ship = paint + testing
+reach
+# return: [1,2,3,4]
+```
+
+- `delay |> affects |> distances` gives every step the delay reaches the
+  number of edges it travels to get there: one to the parts, two to the
+  assembly and three to the shipping date. A change never reaches its own
+  step, so no distance is 0.
+- The distances follow the schedule: once painting sits between the
+  assembly and the shipping date, the paint is three edges away and the
+  shipping date four. See [NUC 164](nuc-0164.md) and the
+  [root contract](../nucleoid.spec.md#distances-of-reasoning-selections).
+
 ## Padding method aliases
 
 **Padding aliases keep every order's receipt line aligned**
