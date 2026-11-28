@@ -31285,3 +31285,31 @@ scale
   assertions each and explicit expected return `1`. The nested case keeps
   its outer comma and places each inner row's elements on separate lines.
   Every historical executable case is unchanged.
+
+## Runtime cloning
+
+- The Rust library's `Runtime` implements the standard `Clone` trait.
+  `runtime.clone()` copies an already populated runtime; either copy can
+  continue with `run` independently, without reconstructing the model.
+- Copy every field: `State`, `Graph`, `Transaction`, `Stack`, assertion
+  failures, `assertions_run`, dependency `Tracking`, execution `depth`,
+  `null_read`, `undefined_read`, imperative nesting, active instance IDs
+  and deleted-node tracking. Preserve live declarations, dependency and
+  shape edges, histories, objects, classes, functions and pending work.
+- Cloning executes or replays no source, drains no propagation queue,
+  re-evaluates no rule and clears or consumes no diagnostic. Assertion
+  failures and their actual/expected values, and the executed-assertion
+  count, belong independently to each resulting runtime.
+- Mutable model state and graph storage are independent. Immutable
+  `Arc<Function>` syntax may be shared; subsequent function or class
+  redefinitions, property changes, propagation, deletion and rollback in
+  one runtime do not mutate the other runtime.
+- Existing object IDs and node keys are copied unchanged and interpreted
+  within each runtime, not globally rekeyed. `clone_from(&source)` replaces
+  its destination with a complete copy under the standard trait contract.
+- Existing `new`, `run`, `check`, `clear`, diagnostic and serialization
+  APIs keep their behavior. In particular, `clear` still clears model state,
+  graph entries and assertion failures without resetting `assertions_run`.
+- This adds no language syntax, built-in, serialization format or execution
+  error. Existing runtime limits and the known unbounded run-time `Value`
+  nesting gap, including recursive value cloning, remain unchanged.

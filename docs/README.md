@@ -6833,6 +6833,24 @@ assert(rows[1].length, 2)
   [newline separator contract](../nucleoid.spec.md#newline-separated-list-elements)
   is normative.
 
+## Rust runtime cloning
+
+- [NUC 166](nuc-0166.md) adds the Rust library's standard `Runtime: Clone`
+  capability. A populated runtime can be copied with `runtime.clone()` and
+  each copy can independently continue executing its existing model.
+- The copy retains live dependencies, graph structure, histories, classes,
+  functions, objects, transaction/propagation bookkeeping, assertion failures
+  and executed-assertion count. Cloning runs nothing and consumes no diagnostics.
+- Mutable state is independent; immutable function syntax may share
+  `Arc<Function>` storage. Function/class redefinitions, mutations, deletion,
+  rollback, diagnostic draining and `clear` affect only their own runtime.
+- Object IDs and node keys keep their meanings inside each copy.
+  `clone_from(&source)` replaces a destination with the same complete copy.
+  Existing execution errors, `clear` behavior and runtime limits are unchanged,
+  including the known run-time value-nesting gap.
+- The [normative library contract](../nucleoid.spec.md#runtime-cloning) governs
+  this API. It adds no Nucleoid syntax or built-in.
+
 ## Copyright
 
 Copyright 2020 Nucleoid

@@ -3309,6 +3309,22 @@ alice.allowed
   syntax error. Rules render the test as `not in`. See the
   [root contract](nucleoid.spec.md#negated-membership-with-in).
 
+## Rust library embedding
+
+- A library caller can copy a populated `nucleoid::Runtime` with
+  `let mut branch = runtime.clone();` and continue either runtime with `run`.
+  Rust's standard `clone_from` also supports replacing an existing destination.
+- Each copy retains the model, live dependencies, histories, functions,
+  class rules, objects and private execution bookkeeping. Cloning runs no
+  program or rule and preserves assertion failures and their executed count.
+- Mutable state is independent: changing, deleting, clearing or draining
+  diagnostics in one runtime does not change the other. Immutable function
+  syntax may be shared, and existing object IDs remain local to each copy.
+- This is a Rust library API, not new Nucleoid syntax. See
+  [NUC 166](docs/nuc-0166.md) and the
+  [normative contract](nucleoid.spec.md#runtime-cloning) for the complete copy
+  semantics and unchanged runtime limits, including run-time value nesting.
+
 ## Benchmark
 
 This is the comparation our sample order app in Nucleoid IDE against MySQL and Postgres with using Express.js and Sequelize libraries.

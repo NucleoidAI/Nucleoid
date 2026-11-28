@@ -25,7 +25,7 @@ pub struct AssertionFailure {
     pub expected: Value,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Runtime {
     pub state: State,
     pub graph: Graph,
