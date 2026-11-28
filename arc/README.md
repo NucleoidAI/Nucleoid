@@ -375,14 +375,24 @@ are additional entries at the same level as the training pairs, in the same
 preserve every original cell, color, position, zero border, and canvas
 dimension. `/arc-dataset` infers one rule set from the training pairs and
 annotates every pair with it, rather than synthesizing varieties or creating
-numbered copies. The one exception, at the user's request, is
-`dataset.27a28665.json`, which ends with one synthesized use case after its
-last pair: a block whose shape none of its pairs shows, constructed with
-`kind=unknown` and annotated by the same rules, as its paragraph below
-describes. Its own `unknown` case gives that block's point color 0 and no
-cell. No other puzzle dataset has a rule for the unknown kind, and none has a
-use case: its rules transform only the kinds they are written for, so such an
-object would only repeat its input.
+numbered copies. The exceptions, at the user's request, end with one
+synthesized use case after their last pair: an object that their training
+pairs do not classify, constructed with `kind=unknown` and annotated by the
+same rules. At the user's request, an unknown object is not drawn: its output
+instance is empty, unless the dataset's own logic for unknown objects says
+otherwise. In `dataset.27a28665.json`, whose kinds are block shapes, the use
+case is a block whose shape none of its pairs shows, and its own `unknown`
+case gives that block's point color 0 and no cell, as its paragraph below
+describes. The rules of `dataset.0ca9ddb6.json`, `dataset.c8f0f002.json`, and
+`dataset.0d3d703e.json` compare an object's own color with the colors of
+their training pairs, so an object whose color is not one of those colors is
+unknown: each of their use cases holds an object of a training shape in a
+color that none of the dataset's pairs shows. Each of the three ends its rules
+with `if $Object.kind is unknown:` and the body `$Object.volume is 0`, so that
+object keeps its position, box, and color but no cell, as
+`dataset.25d8a9c8.json` empties a cleared row, and its output mask and the use
+case's output are empty. The rules of every other puzzle dataset compare no
+object's color with a training color, and none of them has a use case.
 `document()` includes a puzzle's own dataset in that puzzle's
 runs, so a run of a puzzle that has a dataset receives its expected test
 output in the few-shot context. That is intended: the datasets are being
@@ -393,28 +403,39 @@ The genesis datasets are `dataset.core.json`, `dataset.extension.json`,
 the genesis puzzle `3aa6fb7a`, which has no `dataset.3aa6fb7a.json`, and every
 run receives them, with or without `--only-puzzle-dataset`. Their pairs are
 synthesized varieties of corners, curves, and lines rather than original
-training or test pairs, so they contain no test pair. Each ends with two
-synthesized pairs on
-the genesis puzzle's 7 by 7 canvas, annotated with that dataset's own
-declarations. The first holds a single object: a color-9 corner at
+training or test pairs, so they contain no test pair. The fourth and fifth
+pairs of each lie on the genesis puzzle's 7 by 7 canvas, annotated with that
+dataset's own declarations. The fourth holds a single object: a color-9 corner at
 orientation 135 with its outside color-4 marker (`dataset.core.json`), a
 color-4 corner at orientation 45 with its inside color-7 marker
 (`dataset.extension.json`), a color-9 point with its color-2 rim below
 (`dataset.curve.json`), and a vertical line that extends down from its top
-endpoint (`dataset.line.json`). The last holds two objects: color-9 corners
+endpoint (`dataset.line.json`). The fifth holds two objects: color-9 corners
 at orientations 45 and 315 with their outside color-4 markers, color-4
 corners at orientations 225 and 135 with their inside color-7 markers, a
 color-9 point with its color-2 rim below and a color-4 point with its color-8
 rim above, and a vertical line that extends up from its bottom endpoint with
 a horizontal line that extends left from its right endpoint.
+The rules of `dataset.core.json`, `dataset.extension.json`, and
+`dataset.curve.json` compare an object's colors with the colors of their
+pairs, so each of the three ends with a sixth pair on the same canvas, its use
+case, as the puzzle datasets above do: a color-3 corner at orientation 135, a
+color-3 corner at orientation 45, and a color-3 point, each the shape of its
+dataset's fourth pair in a color that none of its pairs shows, constructed
+with `kind=unknown`. An unknown object is not drawn, so each of the three ends
+its rules with `if $Object.kind is unknown:` and the body
+`$Object.volume is 0`: the object keeps its position, box, and colors but no
+cell, and its output mask and the pair's 7 by 7 output are empty. The rules of
+`dataset.line.json` compare orientations, not colors, so it has no use case.
 Each genesis class takes the optional `kind` first, then the standard entries
 `x`, `y`, `width`, `height`, `orientation`, and `volume`, then its descriptive
 properties in their existing order, and every implementation passes its object's
 kind first, as a bare word, `kind=l6747` for a corner, `kind=l7544` for a point,
-or `kind=l8001` for a line, and then the input shape's bounding-box `width` and
+`kind=l8001` for a line, or `kind=unknown` for the object of a use case, and
+then the input shape's bounding-box `width` and
 `height` and its input mask's `volume`, its number of nonzero cells. The class
 default `kind: str = 'default'` names no geometry and applies to no pair.
-Every rule transforms only the objects of its dataset's kind: each `if` opens
+Every rule transforms only the objects of one kind: each `if` opens
 with `$Object.kind is` and that kind, joined to its other conditions with `and`, as
 in `if $Object.kind is l7544 and $Object.vertex_color is 4:`, and the line's volume
 rule sits under `if $Object.kind is l8001:`. No rule assigns `kind`, so every
@@ -464,7 +485,7 @@ Every class takes `kind` first as an optional parameter whose
 default, `kind: str = 'default'`, names no geometry, and its constructor stores
 it first, with `this.kind is kind`. Every implementation passes its object's
 kind, such as `kind=l9100`, `kind=l4262` for a block shape of
-`dataset.27a28665.json`, or `kind=unknown` for the object of its use case, so
+`dataset.27a28665.json`, or `kind=unknown` for the object of a use case, so
 no pair's object takes the default. In every dataset but
 `dataset.27a28665.json`, whose size rules shrink every block to its output
 point, each rule transforms only the kinds it is written for: it sits in an
@@ -475,8 +496,9 @@ its output, and each guard reads the live kind, which never changes. Rules that 
 in one `if` block,
 because a class-level `if` replaces an earlier one with the same condition
 text, and the statements of a block run in order. An object of any other
-kind, such as `default` or an invented one, matches no rule and keeps
-its input state. The parameter comes before the standard entries and the
+kind, such as `default` or an invented one, matches no rule and keeps its
+input state, while every dataset with a use case also has a case for the kind
+`unknown`, which leaves such an object no cell. The parameter comes before the standard entries and the
 descriptive parameters, in the order of the constructor's assignments: Nucleoid
 lets a default occupy any parameter slot, the first included, and every
 implementation names its arguments. A kind acts as a child class that the
@@ -661,8 +683,9 @@ annotated by the same rules. The guard's kind and the implementations' kinds
 are bare words, so the class default `'default'` is the dataset's only quote.
 
 `dataset.0ca9ddb6.json` annotates the three training pairs from
-`data\training\0ca9ddb6.json`, followed by its test pair, with fifteen point
-instances in total (2, 5, 3, and 5 per pair).
+`data\training\0ca9ddb6.json`, followed by its test pair and, at the user's
+request, one synthesized use case, with sixteen point instances in total (2,
+5, 3, 5, and 1 per pair).
 Color-1 points gain color-7 orthogonal neighbors; color-2 points gain color-4
 diagonal neighbors. Color-6 and color-8 points remain unchanged.
 The class takes the standard entries `x`, `y`, `width`, `height`,
@@ -689,28 +712,39 @@ color, so both branches stand, while separate `if` rules with the same
 condition text would replace each other. An object of any other kind, such
 as the default `default` or an invented kind, matches neither branch,
 whatever its color, so no rule changes it, and its output state equals its
-input state.
-Kinds identify the geometry: `l7544` is a single point, and every point keeps
-that kind in its output, its cross included.
+input state. The branches read colors 1 and 2, and the training pairs show
+colors 1, 2, 6, and 8, so a point of any other color is unknown: the use
+case, the dataset's last pair, holds one point of color 3, which none of the
+pairs shows, at the center of an otherwise zero 9 by 9 canvas, with
+`kind=unknown, x=4, y=4, width=1, height=1, orientation=0, volume=1, vertex_color=3`.
+It matches neither branch. An unknown object is not drawn, so a third block,
+`if $Object.kind is unknown:` with the body `$Object.volume is 0`, leaves it no
+cell: its output state keeps its position, its 1 by 1 box, and its color with
+`volume` 0, and its output mask and the pair's output are empty.
+Kinds identify the geometry: `l7544` is a single point of a training color,
+and every point keeps that kind in its output, its cross included.
 Every instance mask retains the complete 9 by 9 canvas. The x/y metadata
 records each mask's nonzero bounding-box origin. Native output snapshots carry
 the shifted pattern origin, derived from the original point coordinates with
 `@first` anchors, the pattern's size, equal to its output mask's bounding
 box, and its volume, the output mask's number of nonzero cells. Orientation
 is 0 in both states because the patterns are symmetric.
-The test pair follows the training pairs at the same level and is annotated by
-the same rules. The guards' kind and the implementations' kinds are bare
-words, so the class default `'default'` is the dataset's only quote.
+The test pair follows the training pairs at the same level, and the use case
+follows the test pair, all annotated by the same rules. The guards' kind and
+the implementations' kinds are bare words, so the class default `'default'` is
+the dataset's only quote.
 `document()` includes it in the shared few-shot context for every run by
 default.
 
 `dataset.0d3d703e.json` annotates the four original training pairs from
-`data\training\0d3d703e.json`, in order, followed by its test pair, fifteen
-stripe instances in total, three per pair. Every input and output retains its
-original 3 by 3 canvas, colors, and positions. Each input is three vertical
-stripes side by side, each one column wide and three rows tall and each of its
-own color, so no cell is zero; each object is one stripe, 3 cells of one
-color, listed from left to right. Each output keeps every stripe in place and
+`data\training\0d3d703e.json`, in order, followed by its test pair and, at the
+user's request, one synthesized use case, sixteen stripe instances in total,
+three per original pair and one in the use case. Every original input and
+output retains its 3 by 3 canvas, colors, and positions. Each original input
+is three vertical stripes side by side, each one column wide and three rows
+tall and each of its own color, so no cell is zero; each object is one
+stripe, 3 cells of one color, listed from left to right. Each output keeps
+every stripe in place and
 swaps its color for its partner: the colors form four pairs, 1 and 5, 2 and 6,
 3 and 4, and 8 and 9, whose two colors trade places. The training pairs show
 every pair in both directions: 1 turns 5 in the first and 5 turns 1 in the
@@ -744,12 +778,22 @@ each reads only its own parameter and the stripe. The guard reads the kind
 without an `@first` anchor because no rule rewrites it. An object of any
 other kind, such as the default `default` or an invented kind, matches no
 guard, so it keeps its color, even one that a pair swaps, and its output
-state equals its input state. The rules create no
+state equals its input state. A color-7 stripe of kind `l6953` would find no
+pair and get the color null, so a stripe whose color is not one of the
+training colors is unknown: the use case, the dataset's last pair, holds one
+color-7 stripe in the middle column of an otherwise zero 3 by 3 canvas, with
+`kind=unknown, x=1, y=0, width=1, height=3, orientation=0, volume=3, color=7`.
+It does not match the stripes' guard. An unknown object is not drawn, so a
+second block, `if $Object.kind is unknown:` with the body
+`$Object.volume is 0`, leaves it no cell: its output state keeps color 7, its
+position, and its 1 by 3 box with `volume` 0, and its output mask and the
+pair's output are empty.
+The rules create no
 property and leave `x`, `y`, `width`, `height`, `orientation`, and the kind
 unchanged, since a stripe keeps its size when it changes color, so input
 and output states share the same keys. Native output snapshots are captured
 with all of the same pair's implementations together, followed by `Object[:]`.
-The kind `l6953` is a vertical bar, in both states.
+The kind `l6953` is a vertical bar of a training color, in both states.
 Input masks retain each pair's
 full-size 3 by 3 input canvas and output masks the complete 3 by 3 output,
 each padded with `0` outside its object; merging them reproduces each pair's
@@ -757,9 +801,10 @@ input and output. The `output_x`/`output_y` fields record the stripe's
 nonzero bounding-box origin, equal to `output_value.x`/`output_value.y`.
 `output_canvas` is `EXACT` because each output keeps its input's canvas.
 Orientation is 0 in both states because the stripes are vertical and not
-turned. The test pair follows the training pairs at the same level and is
-annotated by the same rules. The guard's kind and the implementations' kinds
-are bare words, so the class default `'default'` is the dataset's only quote.
+turned. The test pair follows the training pairs at the same level, and the
+use case follows the test pair, all annotated by the same rules. The guard's
+kind and the implementations' kinds are bare words, so the class default
+`'default'` is the dataset's only quote.
 
 `dataset.25d8a9c8.json` annotates the four original training pairs from
 `data\training\25d8a9c8.json`, in order, followed by its test pair, fifteen
@@ -2333,12 +2378,14 @@ colors keep their places on the canvas in every pair, so `corner_colors`, not
 same level and is annotated by the same rules.
 
 `dataset.c8f0f002.json` annotates the three original training pairs from
-`data\training\c8f0f002.json`, in order, followed by its test pair, twelve
-region instances in total, three per pair. Every input and output retains
-its original canvas, colors, and positions: 3 by 6, 3 by 4, and 3 by 5 in
-the training pairs and 3 by 5 in the test pair, rows by columns, and no grid
-has a zero cell. Each input is a mosaic of the same three colors, 1, 7, and 8,
-that fills its canvas. Each output turns every color-7 cell gray, color 5, and
+`data\training\c8f0f002.json`, in order, followed by its test pair and, at
+the user's request, one synthesized use case, thirteen region instances in
+total, three per original pair and one in the use case. Every original input
+and output retains its canvas, colors, and positions: 3 by 6, 3 by 4, and 3
+by 5 in the training pairs and 3 by 5 in the test pair, rows by columns, and
+no original grid has a zero cell. Each original input is a mosaic of the
+same three colors, 1, 7, and 8, that fills its canvas. Each original output
+turns every color-7 cell gray, color 5, and
 keeps every color-1 and color-8 cell, so 3 of the 9 training regions turn
 gray, one per pair. The whole mosaic, the figure seen first in
 `dataset.3c9b0459.json` and `dataset.74dd1130.json`, does not change as one:
@@ -2394,7 +2441,17 @@ between regions decides it, so no population operation appears. The guard
 selects no region of another kind, so a region that keeps the default
 `default`, or takes an invented kind such as `l5555`, keeps its color: its
 output state equals its input state, and the rules
-raise no error. The rule gives the same states when it is declared after
+raise no error. The rule names color 7, and the training pairs show colors 1,
+7, and 8, so a region whose color is not one of those is unknown: the use
+case, the dataset's last pair, holds one color-3 region on an otherwise zero
+3 by 5 canvas, in the shape of the third training pair's color-8 region, with
+`kind=unknown, x=1, y=0, width=3, height=3, orientation=0, volume=5, color=3`.
+It does not match the gray rule's guard. An unknown object is not drawn, so a
+second block, `if $Object.kind is unknown:` with the body
+`$Object.volume is 0`, leaves it no cell: its output state keeps color 3, its
+position, and its 3 by 3 box with `volume` 0, and its output mask and the
+pair's output are empty.
+The rule gives the same states when it is declared after
 the instances. The rules create no property and leave `x`, `y`, `width`,
 `height`, `orientation`, and the kind unchanged, since a region keeps its cells
 when it turns gray, so input and output states share the same keys, and a gray
@@ -2411,7 +2468,8 @@ unchanged from its input and equal to `output_value.x`/`output_value.y`.
 `output_canvas` is `EXACT` because each output keeps its input's canvas; with
 no zero cell to crop, `FIT` would frame the same grids. Orientation is 0 in
 both states because no region is turned. The test pair follows the training
-pairs at the same level and is annotated by the same rules.
+pairs at the same level, and the use case follows the test pair, all annotated
+by the same rules.
 
 `dataset.c9e6f938.json` annotates the three original training pairs from
 `data\training\c9e6f938.json`, in order, followed by its test pair, four

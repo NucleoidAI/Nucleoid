@@ -1,7 +1,8 @@
 {
   "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, color: int):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.color is color",
   "declarations": [
-    "if $Object.kind is l9100 and $Object.color@first is 7:\n    $Object.color is 5"
+    "if $Object.kind is l9100 and $Object.color@first is 7:\n    $Object.color is 5",
+    "if $Object.kind is unknown:\n    $Object.volume is 0"
   ],
   "output_canvas": "EXACT",
   "dataset": [
@@ -250,6 +251,36 @@
           "implementation": "of2fd0d143dae is Object(kind=l9100, x=0, y=1, width=5, height=2, orientation=0, volume=3, color=8)",
           "input_value": {"color":8,"height":2,"id":"of2fd0d143dae","kind":"l9100","orientation":0,"volume":3,"width":5,"x":0,"y":1},
           "output_value": {"color":8,"height":2,"id":"of2fd0d143dae","kind":"l9100","orientation":0,"volume":3,"width":5,"x":0,"y":1}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [0, 3, 0, 0, 0],
+        [0, 3, 3, 0, 0],
+        [0, 0, 3, 3, 0]
+      ],
+      "output_matrix": [
+        [0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "oe45c30c7de19",
+          "input_instance_matrix": [
+            [0, 3, 0, 0, 0],
+            [0, 3, 3, 0, 0],
+            [0, 0, 3, 3, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0]
+          ],
+          "implementation": "oe45c30c7de19 is Object(kind=unknown, x=1, y=0, width=3, height=3, orientation=0, volume=5, color=3)",
+          "input_value": {"color":3,"height":3,"id":"oe45c30c7de19","kind":"unknown","orientation":0,"volume":5,"width":3,"x":1,"y":0},
+          "output_value": {"color":3,"height":3,"id":"oe45c30c7de19","kind":"unknown","orientation":0,"volume":0,"width":3,"x":1,"y":0}
         }
       ]
     }

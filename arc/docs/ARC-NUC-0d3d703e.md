@@ -6,7 +6,7 @@ the solver and Nucleoid changes it needed, its runs, and what is still open.
 | Item | Status |
 | --- | --- |
 | Puzzle | [`data/training/0d3d703e.json`](../data/training/0d3d703e.json) |
-| Instruction dataset | [`dataset.0d3d703e.json`](../src/dataset/dataset.0d3d703e.json): the puzzle's 4 original training pairs and its test pair, 15 stripe instances, three per pair; committed in `ebd026c`; partner test respelled with `is not` on 6-Nov-2026; shared orientation comment added on 6-Nov-2026; descriptive `implementation` comments added on 7-Nov-2026; colors written as letters on 8-Nov-2026; respelled on 8-Nov-2026 with the `is` assignments of NUC 93 and bare words, every snapshot unchanged; colors written as numbers again on 8-Nov-2026; `volume` added as the sixth standard entry on 17-Nov-2026; since 27-Nov-2026 every rule is guarded by kind; one synthesized use case of kind `unknown` followed the last pair from 27-Nov-2026 until the user removed it on 28-Nov-2026 |
+| Instruction dataset | [`dataset.0d3d703e.json`](../src/dataset/dataset.0d3d703e.json): the puzzle's 4 original training pairs and its test pair, 15 stripe instances, three per pair; committed in `ebd026c`; partner test respelled with `is not` on 6-Nov-2026; shared orientation comment added on 6-Nov-2026; descriptive `implementation` comments added on 7-Nov-2026; colors written as letters on 8-Nov-2026; respelled on 8-Nov-2026 with the `is` assignments of NUC 93 and bare words, every snapshot unchanged; colors written as numbers again on 8-Nov-2026; `volume` added as the sixth standard entry on 17-Nov-2026; since 27-Nov-2026 every rule is guarded by kind; one synthesized use case of kind `unknown` followed the last pair from 27-Nov-2026 until the user removed it on 28-Nov-2026; since later that day, at the user's request, one synthesized use case of kind `unknown`, a stripe of color 7, which no pair shows, follows the last pair, so the dataset holds 16 stripe instances; at the user's request that object is not drawn: `if $Object.kind is unknown:` gives it `volume` 0, so the use case's output is empty |
 | Output canvas | `EXACT` |
 | Nucleoid enhancements | None requested, so no proposal strategy was selected; the rule uses the `@first` anchors of [NUC 53](../../docs/nuc-0053.md) and [NUC 55](../../docs/nuc-0055.md), the list `includes` that [NUC 61](../../docs/nuc-0061.md) specifies, and the accepted `is not` of [NUC 86](../../docs/nuc-0086.md) |
 | Solver changes | None; suggested changes await review, not applied; since 8-Nov-2026 every respelled dataset needs `is` assignments, which `src/lib/nucleoid.ts` enabled with `--is-assignment` until `d945213` made them the default; since 17-Nov-2026 `Matrix.locate` measures each object's `volume`, which `object.implementation` receives as `input_volume` |
@@ -422,6 +422,34 @@ implementations use every form that the use case's did. Only
 requested, so no proposal strategy was selected, and no solver run has measured
 this version, so its difference is unknown, not zero.
 
+### Unknown color use case
+
+Later on 28-Nov-2026 the user gave the criterion for an unknown object here:
+an object whose color is not one of the training colors is unknown. The rule
+looks a stripe's input color up among the pairs 1 and 5, 2 and 6, 3 and 4, and
+8 and 9, and the training pairs show every color but 0 and 7. A color-7 stripe
+of kind `l6953` finds no pair, and an offline run gives it the color null. The
+dataset therefore again ends with one synthesized use case, a 3 by 3 pair after
+the test pair that holds one color-7 stripe in the middle column:
+`o90d04ff2a8db is Object(kind=unknown, x=1, y=0, width=1, height=3, orientation=0, volume=3, color=7)`.
+It does not match the stripes' guard. The user also asked that an unknown
+object not be drawn, so a second block, `if $Object.kind is unknown:` with the
+body `$Object.volume is 0`, gives it no cell: its output state keeps color 7,
+its position, and its box with `volume` 0, and its output mask and the pair's
+output are empty. The dataset holds 16 stripe instances. The removed use case, a
+color-3 corner, was unknown by its shape; this one is a stripe, the training
+shape, and unknown by its color alone. An offline replay with the
+repository's debug build of Nucleoid reproduces every stored state of the
+original instances and gives the use case's two states. Every other pair, instance, snapshot, and rule is unchanged byte for
+byte, and [`dataset.pdf`](../dataset.pdf) was regenerated. The
+[dataset grammar](../arc.ebnf) is unchanged, because `kind=unknown`, the
+`unknown` guard, and every other form of the new pair already appear in the
+datasets. The
+genesis `dataset.core.json`, `dataset.extension.json`, and
+`dataset.curve.json`, whose rules also compare colors, gained use cases of the
+same kind. No NUC was requested, so no proposal strategy was selected, and no
+solver run has measured this version, so its difference is unknown, not zero.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |
@@ -511,6 +539,10 @@ zero.
 - **The kind-guard version is unmeasured.** No solver run has measured the
   27-Nov-2026 version with kind guards and its unknown use case, so its effect
   on this puzzle's result is unknown.
-- **The version without the use case is unmeasured.** No solver run has
-  measured the 28-Nov-2026 version, so whether dropping the use case changes
-  this puzzle's result is unknown.
+- **The color use case is unmeasured.** No solver run has measured the
+  28-Nov-2026 versions, first without a use case and then with the color use
+  case, so their effect on this puzzle's result is unknown.
+- **The use case is synthesized.** The last pair is a synthesized pair, which
+  the arc-dataset profile reserves for the genesis datasets; the user asked
+  for it. Its output is empty, because the `unknown` case gives its object
+  no cell, as the user asked for every unknown object.

@@ -1,7 +1,8 @@
 {
   "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, color: int):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.color is color",
   "declarations": [
-    "if $Object.kind is l6953:\n    $Object.color is [[1, 5], [2, 6], [3, 4], [8, 9]].find(pair => pair.includes($Object.color@first)).find(partner => partner is not $Object.color@first)"
+    "if $Object.kind is l6953:\n    $Object.color is [[1, 5], [2, 6], [3, 4], [8, 9]].find(pair => pair.includes($Object.color@first)).find(partner => partner is not $Object.color@first)",
+    "if $Object.kind is unknown:\n    $Object.volume is 0"
   ],
   "output_canvas": "EXACT",
   "dataset": [
@@ -312,6 +313,36 @@
           "implementation": "o3e2a498cbef9 is Object(kind=l6953, x=2, y=0, width=1, height=3, orientation=0, volume=3, color=3)",
           "input_value": {"color":3,"height":3,"id":"o3e2a498cbef9","kind":"l6953","orientation":0,"volume":3,"width":1,"x":2,"y":0},
           "output_value": {"color":4,"height":3,"id":"o3e2a498cbef9","kind":"l6953","orientation":0,"volume":3,"width":1,"x":2,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [0, 7, 0],
+        [0, 7, 0],
+        [0, 7, 0]
+      ],
+      "output_matrix": [
+        [0, 0, 0],
+        [0, 0, 0],
+        [0, 0, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "o90d04ff2a8db",
+          "input_instance_matrix": [
+            [0, 7, 0],
+            [0, 7, 0],
+            [0, 7, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0],
+            [0, 0, 0],
+            [0, 0, 0]
+          ],
+          "implementation": "o90d04ff2a8db is Object(kind=unknown, x=1, y=0, width=1, height=3, orientation=0, volume=3, color=7)",
+          "input_value": {"color":7,"height":3,"id":"o90d04ff2a8db","kind":"unknown","orientation":0,"volume":3,"width":1,"x":1,"y":0},
+          "output_value": {"color":7,"height":3,"id":"o90d04ff2a8db","kind":"unknown","orientation":0,"volume":0,"width":1,"x":1,"y":0}
         }
       ]
     }

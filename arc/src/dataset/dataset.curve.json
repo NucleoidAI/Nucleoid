@@ -2,7 +2,8 @@
   "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, vertex_color: int):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.vertex_color is vertex_color",
   "declarations": [
     "if $Object.kind is l7544 and $Object.vertex_color is 4:\n    $Object.rim_color is 8\n    $Object.x is $Object.x@first - 1\n    $Object.y is $Object.y@first - 1\n    $Object.width is $Object.width@first + 2\n    $Object.height is $Object.height@first + 1\n    $Object.orientation is 180\n    $Object.volume is $Object.volume@first + 2",
-    "if $Object.kind is l7544 and $Object.vertex_color is 9:\n    $Object.rim_color is 2\n    $Object.x is $Object.x@first - 1\n    $Object.width is $Object.width@first + 2\n    $Object.height is $Object.height@first + 1\n    $Object.volume is $Object.volume@first + 2"
+    "if $Object.kind is l7544 and $Object.vertex_color is 9:\n    $Object.rim_color is 2\n    $Object.x is $Object.x@first - 1\n    $Object.width is $Object.width@first + 2\n    $Object.height is $Object.height@first + 1\n    $Object.volume is $Object.volume@first + 2",
+    "if $Object.kind is unknown:\n    $Object.volume is 0"
   ],
   "output_canvas": "EXACT",
   "dataset": [
@@ -333,6 +334,52 @@
           "implementation": "o5fb3f33a329f is Object(kind=l7544, x=2, y=5, width=1, height=1, orientation=0, volume=1, vertex_color=4)",
           "input_value": {"height":1,"id":"o5fb3f33a329f","kind":"l7544","orientation":0,"vertex_color":4,"volume":1,"width":1,"x":2,"y":5},
           "output_value": {"height":2,"id":"o5fb3f33a329f","kind":"l7544","orientation":180,"rim_color":8,"vertex_color":4,"volume":3,"width":3,"x":1,"y":4}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 3, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0]
+      ],
+      "output_matrix": [
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "o8dc896a8c6ff",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 3, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "o8dc896a8c6ff is Object(kind=unknown, x=3, y=3, width=1, height=1, orientation=0, volume=1, vertex_color=3)",
+          "input_value": {"height":1,"id":"o8dc896a8c6ff","kind":"unknown","orientation":0,"vertex_color":3,"volume":1,"width":1,"x":3,"y":3},
+          "output_value": {"height":1,"id":"o8dc896a8c6ff","kind":"unknown","orientation":0,"vertex_color":3,"volume":0,"width":1,"x":3,"y":3}
         }
       ]
     }

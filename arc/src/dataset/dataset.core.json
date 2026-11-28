@@ -1,7 +1,8 @@
 {
   "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, vertex_color: int, vertical_segment_color: int, horizontal_segment_color: int):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.vertex_color is vertex_color\n    this.vertical_segment_color is vertical_segment_color\n    this.horizontal_segment_color is horizontal_segment_color",
   "declarations": [
-    "if $Object.kind is l6747 and $Object.vertex_color is 9 and $Object.vertical_segment_color is 9 and $Object.horizontal_segment_color is 9:\n    $Object.marker_color is 4\n    $Object.x is $Object.x@first - 1 if $Object.orientation > 180 else $Object.x@first\n    $Object.y is $Object.y@first - 1 if $Object.orientation < 90 or $Object.orientation > 270 else $Object.y@first\n    $Object.width is $Object.width@first + 1\n    $Object.height is $Object.height@first + 1\n    $Object.volume is $Object.volume@first + 1"
+    "if $Object.kind is l6747 and $Object.vertex_color is 9 and $Object.vertical_segment_color is 9 and $Object.horizontal_segment_color is 9:\n    $Object.marker_color is 4\n    $Object.x is $Object.x@first - 1 if $Object.orientation > 180 else $Object.x@first\n    $Object.y is $Object.y@first - 1 if $Object.orientation < 90 or $Object.orientation > 270 else $Object.y@first\n    $Object.width is $Object.width@first + 1\n    $Object.height is $Object.height@first + 1\n    $Object.volume is $Object.volume@first + 1",
+    "if $Object.kind is unknown:\n    $Object.volume is 0"
   ],
   "output_canvas": "EXACT",
   "dataset": [
@@ -424,6 +425,52 @@
           "implementation": "o20499ff135c0 is Object(kind=l6747, x=1, y=4, width=2, height=2, orientation=315, volume=3, vertex_color=9, vertical_segment_color=9, horizontal_segment_color=9)",
           "input_value": {"height":2,"horizontal_segment_color":9,"id":"o20499ff135c0","kind":"l6747","orientation":315,"vertex_color":9,"vertical_segment_color":9,"volume":3,"width":2,"x":1,"y":4},
           "output_value": {"height":3,"horizontal_segment_color":9,"id":"o20499ff135c0","kind":"l6747","marker_color":4,"orientation":315,"vertex_color":9,"vertical_segment_color":9,"volume":4,"width":3,"x":0,"y":3}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 3, 0, 0],
+        [0, 0, 0, 3, 3, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0]
+      ],
+      "output_matrix": [
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "oc810f8b13c48",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 3, 0, 0],
+            [0, 0, 0, 3, 3, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "oc810f8b13c48 is Object(kind=unknown, x=3, y=1, width=2, height=2, orientation=135, volume=3, vertex_color=3, vertical_segment_color=3, horizontal_segment_color=3)",
+          "input_value": {"height":2,"horizontal_segment_color":3,"id":"oc810f8b13c48","kind":"unknown","orientation":135,"vertex_color":3,"vertical_segment_color":3,"volume":3,"width":2,"x":3,"y":1},
+          "output_value": {"height":2,"horizontal_segment_color":3,"id":"oc810f8b13c48","kind":"unknown","orientation":135,"vertex_color":3,"vertical_segment_color":3,"volume":0,"width":2,"x":3,"y":1}
         }
       ]
     }
