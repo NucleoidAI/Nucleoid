@@ -3176,6 +3176,22 @@ Session("di", 50)
 users
 # return: ["bo","di"]
 ---
+# Nucleoid runs a guarded loop over the instances that meet its guard
+
+class Order
+Order(total=4, paid=true)
+jam = Order(total=6)
+unpaid = Order.count(order -> !order.paid)
+takings = 0
+def collect(): for order in Order if order.paid: takings += order.total; order.total = 0
+collect()
+assert: [takings, unpaid], [4, 1]
+jam.paid = true
+assert: [takings, unpaid], [4, 0]
+collect()
+takings
+# return: 10
+---
 # Nucleoid pads strings with rjust, ljust, PadLeft and PadRight
 
 sku = "42"

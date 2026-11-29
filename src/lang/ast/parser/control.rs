@@ -201,7 +201,7 @@ impl Parser {
 
         if let Some((key, value)) = self.entry_names() {
             let iterable = self.reserved(Self::clause_expression)?;
-            let body = self.suite()?;
+            let body = self.guarded_suite()?;
             return Ok(Stmt::ForEntries {
                 key,
                 value,
@@ -237,7 +237,7 @@ impl Parser {
         let body = if implicit {
             self.clause_suite()?
         } else {
-            self.suite()?
+            self.guarded_suite()?
         };
 
         Ok(Stmt::For {
@@ -245,6 +245,25 @@ impl Parser {
             iterable,
             body,
         })
+    }
+
+    fn guarded_suite(&mut self) -> Result<Vec<Stmt>> {
+        if !self.eat_keyword(Keyword::If) {
+            return self.suite();
+        }
+        self.if_statements += 1;
+        let condition = self.clause_expression()?;
+        self.depth += 1;
+        let consequent = self.suite();
+        self.depth -= 1;
+        let consequent = consequent?;
+        debug_assert!(self.if_statements > 0);
+        self.if_statements -= 1;
+        Ok(vec![Stmt::If {
+            condition,
+            consequent,
+            alternate: None,
+        }])
     }
 
     fn entry_names(&mut self) -> Option<(String, String)> {

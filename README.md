@@ -3292,6 +3292,34 @@ Booking("di", 4, false)
   `for booking in Booking.filter(booking -> booking.cancelled): Booking.remove(booking)`.
   See the [root contract](nucleoid.spec.md#predicate-population-removal).
 
+## Guarded for loops
+
+**Guarded loops cool only the rooms above a limit**
+
+```nuc
+class Room
+Room(temp=29)
+Room(temp=21)
+hot = Room.count(room -> room.temp > 25)
+cooled = 0
+def cool(limit): for room in Room if room.temp > limit: room.temp -= 2; cooled += 1
+cool(25)
+assert: [hot, cooled], [1, 1]
+cool(20)
+[hot, cooled]
+# return: [0,3]
+```
+
+- [NUC 174](docs/nuc-0174.md) lets an explicit `for` header take a guard,
+  as a comprehension's `for` clause does: the body runs only for the items
+  for which the condition after `if` holds. The loop means exactly
+  `for room in Room: if room.temp > limit: ...`.
+- The guard is tested once for each room each time `cool` runs:
+  `cool(25)` cools only the room at 29 degrees, which stays above 25 at 27,
+  and `cool(20)` cools both rooms, so `cooled` counts three coolings and
+  `hot` follows every change. See the
+  [root contract](nucleoid.spec.md#guarded-for-loops).
+
 ## Padding method aliases
 
 **Padding aliases keep a help desk's ticket board aligned**

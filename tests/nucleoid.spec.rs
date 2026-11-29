@@ -20799,7 +20799,7 @@ red.key
 #[test]
 fn runs_a_finally_clause_however_a_try_statement_ends() {
     let mut run = runner();
-    run(r#"attempts = []
+    run(r#"train_attempts = []
 def charge(balance, amount):
     try:
         if amount > balance:
@@ -20808,10 +20808,10 @@ def charge(balance, amount):
     catch reason:
         return reason
     finally:
-        attempts.push(amount)
+        train_attempts.push(amount)
 assert(charge(50, 30), 20)
 assert(charge(20, 40), "DECLINED")
-assert(attempts, [30, 40])
+assert(train_attempts, [30, 40])
 log = []
 try:
     log.push("body")
@@ -20823,7 +20823,7 @@ try: log.push(1)
 catch: log.push(2)
 finally: log.push(3); log.push(4)
 assert(log, ["body", "finally", 1, 3, 4])
-attempts.length
+train_attempts.length
 # return: 2"#);
 }
 
@@ -23595,6 +23595,86 @@ assert([left, budget, Task.length], [320, 520, 3])
 Task.removeWhere(task -> task.done)
 [Task.length, budget, todo]
 # return: [1,320,["build"]]"#);
+}
+
+/// Nucleoid runs the body of a guarded loop only for the instances that meet its guard
+#[rustfmt::skip]
+#[test]
+fn runs_the_body_of_a_guarded_loop_only_for_the_instances_that_meet_its_guard() {
+    let mut run = runner();
+    run(r#"class Part
+Part(name="bolt", qty=2, cost=1)
+Part(name="gear", qty=4, cost=5)
+stock = Part.sum(part -> part.qty * part.cost)
+ordered = []
+def restock(low): for part in Part if part.qty < low: part.qty += 10; ordered.push(part.name)
+assert: stock, 22
+restock(3)
+assert: [ordered, stock], [["bolt"], 32]
+restock(20)
+[ordered, stock]
+# return: [["bolt","bolt","gear"],92]"#);
+}
+
+/// Nucleoid tests the guard of a loop after the bodies of the earlier items have run
+#[rustfmt::skip]
+#[test]
+fn tests_the_guard_of_a_loop_after_the_bodies_of_the_earlier_items_have_run() {
+    let mut run = runner();
+    run(r#"class Grant
+Grant(ask=5)
+Grant(ask=4)
+awarded = []
+def fund budget:
+    for grant in Grant if grant.ask <= budget: budget -= grant.ask; awarded.push(grant.ask)
+    return budget
+assert: [fund(8), awarded], [3, [5]]
+assert: [fund(4), awarded], [0, [5, 4]]
+fund(9)
+# return: 0"#);
+}
+
+/// Nucleoid nests guarded loops
+#[rustfmt::skip]
+#[test]
+fn nests_guarded_loops() {
+    let mut run = runner();
+    run(r#"class Shift
+class Worker
+Shift(need=1, open=true)
+dinner = Shift(need=2)
+ana = Worker(hours=0)
+bo = Worker(hours=0)
+def staff(): for shift in Shift if shift.open: for worker of Worker if shift.need: shift.need -= 1; worker.hours += 4
+staff()
+assert: [ana.hours, bo.hours], [4, 0]
+dinner.open = true
+staff()
+[ana.hours, bo.hours]
+# return: [8,4]"#);
+}
+
+/// Nucleoid rolls back what a guarded loop changed when its statement fails
+#[rustfmt::skip]
+#[test]
+fn rolls_back_what_a_guarded_loop_changed_when_its_statement_fails() {
+    let mut run = runner();
+    run(r#"class Seat
+a = Seat(price=40)
+b = Seat(price=90)
+def sale(off): for seat in Seat if seat.price > 50: seat.price -= off; if seat.price < 50: throw "below 50"
+try: sale(50)
+catch: assert: error, "below 50"
+assert: [a.price, b.price], [40, 90]
+try: sale(30); assert: b.price, 60; missing
+catch: assert: error, ReferenceError("missing is not defined")
+assert: b.price, 90
+suppose: sale(20); assert: b.price, 70
+assert: b.price, 90
+a.price = 80
+sale(20)
+[a.price, b.price]
+# return: [60,70]"#);
 }
 
 /// Nucleoid pads strings with Python's and Ruby's rjust and ljust

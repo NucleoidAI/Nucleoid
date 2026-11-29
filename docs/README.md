@@ -2219,7 +2219,8 @@ assert(letters.join(""), text)
 ```
 
 - Explicit `for item of SOURCE:`, `for item in SOURCE:` and two-name entry
-  loops retain their required colons and all accepted suite forms.
+  loops, with or without a [guard](#guarded-for-loops), retain their required
+  colons and all accepted suite forms.
 
 - [NUC 72](nuc-0072.md) adds two-name loops over an object's entries:
   `for key, value of source:` and `for key, value in source:`. A header is a
@@ -2257,6 +2258,45 @@ Normative detail: [implicit iterator indented loops](../nucleoid.spec.md#implici
 [string iteration](../nucleoid.spec.md#string-iteration) and
 [object entry loops with ordered rollback](../nucleoid.spec.md#object-entry-loops-with-ordered-rollback),
 alongside the unchanged explicit-loop entries in the root specification.
+
+### Guarded for loops
+
+```
+class Order
+Order(total=4, paid=true)
+jam = Order(total=6)
+unpaid = Order.count(order -> !order.paid)
+takings = 0
+def collect(): for order in Order if order.paid: takings += order.total; order.total = 0
+collect()
+assert: [takings, unpaid], [4, 1]
+jam.paid = true
+assert: [takings, unpaid], [4, 0]
+collect()
+takings
+```
+
+- This is the complete `Nucleoid runs a guarded loop over the instances that meet its guard`
+  program in `tests/reference.md`, without title or expected-return metadata;
+  its expected return is `10`.
+- An explicit `for` header may end with a guard, `if CONDITION`, before its
+  colon ([NUC 174](nuc-0174.md)), as the `for` clause of a
+  [list comprehension](#list-comprehensions) may: `for NAME in SOURCE if CONDITION:`,
+  `for NAME of SOURCE if CONDITION:` and the two-name entry loops
+  `for KEY, VALUE in SOURCE if CONDITION:` and `for KEY, VALUE of SOURCE if CONDITION:`.
+  The suite is any suite the unguarded header takes.
+- The loop is exactly its nested spelling, `for order in Order: if order.paid: ...`:
+  the guard is tested once for each item, after the loop variable is bound
+  and after the bodies of the earlier items have run, and the body runs only
+  when it holds. So the first `collect()` takes only the paid order's
+  total, and, as for every `for` loop, the loop runs once each time it is
+  reached: once the other order is paid, `unpaid` follows it to `0` while
+  `takings` stays `4` until `collect()` runs again and takes the new total.
+- The source is read as before, so `for item in xs if c else ys:` still loops
+  over the conditional `xs if c else ys`, and the guard is read as the
+  condition of an `if`. A guarded loop takes no `else`, the implicit
+  `for NAME:` form takes no guard, and a second `if` after the guard keeps
+  its accepted error. See the [guarded loop contract](../nucleoid.spec.md#guarded-for-loops).
 
 ### while
 
@@ -6664,6 +6704,8 @@ for name of source:                    class/object-list/scalar-string iteration
 for name in source:                    equivalent explicit iteration
 for key, value of source:              object entries in insertion order (NUC 72)
 for key, value in source:              equivalent two-name iteration (NUC 72)
+for name in source if condition:       body only for the items the condition holds for (NUC 174)
+for key, value of source if condition: the same guard on an entry loop; exactly the nested if (NUC 174)
 for source:                            indented iteration with local it
     statement
 while condition:                       repeat while the condition holds (NUC 63)

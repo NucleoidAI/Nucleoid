@@ -341,11 +341,23 @@ directCondition
    WHILE, ENUM, MODEL, REPEAT and UNTIL normalize through name/enumName.
    Only NEWLINE or INDENT may immediately follow that name or its colon;
    a header-line ';', inline/braced body or wider source never qualifies.
-   Both explicit alternatives retain their colon-required suite. */
+   Both explicit alternatives retain their colon-required suite.
+   A guard, IF clauseExpression after the source of an explicit alternative
+   (NUC 174), is read only where the source ends at IF, so a source that is
+   a complete Python-style conditional keeps that IF and its ELSE. The guard
+   is read as an ifStmt's condition, by the same parser in every parse pass:
+   a range at its top level is a list, and EVERY in it or in the suite is
+   rejected as inside an ifStmt. There is one guard, so a second IF keeps
+   "Expected ':' but found keyword 'if'", and no ELSE follows a guarded loop.
+   The parser lowers the guard into the tree of the nested spelling: the
+   body is one Stmt::If whose condition is the guard, whose consequent is
+   the suite and which has no alternate. The suite is read at the depth of
+   that nested ifStmt's body, the guard at the forStmt's own depth. The
+   implicit alternative takes no guard. */
 forStmt
-    ::= FOR name COMMA name (OF | IN) clauseExpression suite  /* Stmt::ForEntries */
-      | FOR name COLON? indentedBlock                         /* Stmt::For, item "it" */
-      | FOR name (OF | IN) clauseExpression suite             /* Stmt::For */
+    ::= FOR name COMMA name (OF | IN) clauseExpression (IF clauseExpression)? suite  /* Stmt::ForEntries */
+      | FOR name COLON? indentedBlock                                                /* Stmt::For, item "it" */
+      | FOR name (OF | IN) clauseExpression (IF clauseExpression)? suite             /* Stmt::For */
 
 /* The tentative condition must end exactly at ':', cannot begin a colon
    statement, cannot be a supposeStmt head, as in 'while x = (suppose): x',
@@ -696,7 +708,9 @@ relationalOperator
  * - Not at the top level, outside any LPAREN, LBRACK, LBRACE, call or stage
  *   argument and statement, of a subscript's index, slice start, slice end
  *   or slice step, or of a forStmt's source: there the postfix chain reads
- *   DOT as a member and the accepted error stays. A repeatStmt whose count
+ *   DOT as a member and the accepted error stays. A forStmt guard is not
+ *   part of its source, so it reads ranges as an ifStmt condition does. A
+ *   repeatStmt whose count
  *   holds a rangeOperator at that top level fails with the same error at
  *   the operator's third token.
  * - Bare '..' and '...', a rangeOperator without its left operand, and the
@@ -950,7 +964,8 @@ quantified
  *   not when COLON follows the name outside a clause, so the name keeps
  *   starting the next comma-free property or colon statement.
  * - The three words build the same node; none of them quantifies here.
- * - Inside an ifStmt, from its IF to the end of its last body, with every
+ * - Inside an ifStmt, from its IF to the end of its last body, and inside a
+ *   forStmt guard, from its IF to the end of its suite, with every
  *   statement, block, function, lambda and class body nested there and the
  *   interpolations of its templates, the EVERY alternative is rejected with
  *   "Use all instead of every inside if" at the EVERY (NUC 98 revision 2).
@@ -1613,6 +1628,7 @@ REGEX_ESCAPE
  * Quantifier::starting in src\lang\ast\mod.rs, spelledClass in
  * parser\primary.rs and predicateSentence in parser\predicate.rs, which
  * parser\statement.rs consults after an expression statement's head.
+ * Guarded for loops: the guard and its deeper suite in parser\control.rs.
  * EVERY inside an ifStmt: the ifStmt count in parser\control.rs, the error
  * and its passes in src\lang\ast\parser.rs, and the tentative readings that
  * keep or drop it in parser\expression.rs, parser\control.rs,

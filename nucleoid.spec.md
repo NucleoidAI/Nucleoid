@@ -8307,6 +8307,90 @@ t.promote(bob)
   `Nucleoid restores object entries in place when it rolls back` specify the
   executable behavior.
 
+## Guarded for loops
+
+- [NUC 174](docs/nuc-0174.md) lets the four explicit `for` headers take a
+  guard, as the `for` clause of a [list comprehension](#list-comprehensions)
+  does: `for NAME in SOURCE if CONDITION:`, `for NAME of SOURCE if CONDITION:`,
+  `for KEY, VALUE in SOURCE if CONDITION:` and
+  `for KEY, VALUE of SOURCE if CONDITION:`. Each keeps the required colon and
+  takes every suite its unguarded header takes: an indented block,
+  statements on the same line separated by `;`, or a braced block after the
+  colon. No keyword, token, syntax tree node, error type or message is added.
+- **Meaning.** A guarded loop is its nested spelling. The parser builds the
+  tree that `for NAME in SOURCE: if CONDITION: BODY` builds: the loop's body
+  is one `if` statement whose condition is the guard, whose body is the
+  suite and which has no `else`. So the guard is evaluated once for each
+  item, after the loop variable or variables are bound and after the bodies
+  of the earlier items have run, and its truthiness decides as the condition
+  of an `if` does. The snapshot of `SOURCE`, the bindings and their scope
+  frames, `return`, `this` and `self`, errors and thrown values, transactions
+  and rollback, graph keys, liveness, `why` and canonical rendering are those
+  of the nested spelling, and graph keys and suite renderings show it.
+- A guard that reads what the earlier bodies change sees those changes, so
+  it can select other items than a source filtered before the loop: with
+  grants asking 4, 5, 3 and 2 and `budget = 9`,
+  `for grant in Grant if grant.ask <= budget: budget -= grant.ask` funds the
+  first two and leaves `budget` at `0`, while
+  `for grant in Grant.filter(grant -> grant.ask <= budget): budget -= grant.ask`
+  funds all four and leaves it at `-5`.
+- **Reading.** `SOURCE` is read exactly as the accepted parser reads it, with
+  the integer ranges of [Integer range literals](#integer-range-literals)
+  still reserved at its top level. A guard is read only when the token after
+  that source is `if`, where the accepted parser raised
+  `SyntaxError("Expected ':' but found keyword 'if'")`. A source that is a
+  complete conditional expression therefore keeps its reading:
+  `for item in xs if c else ys:` loops over `xs if c else ys`, and
+  `for item in xs if c else ys if d:` loops over it with the guard `d`.
+- `CONDITION` is read as the condition of an `if` statement, by the same
+  parser and in every parse pass: conditional expressions, quantifiers, `is`
+  comparisons, words, membership tests and arrows read as they read after
+  `if`, a range in it is a list, as in any `if` condition, and an `every NAME`
+  class reference in the guard or the suite raises
+  `SyntaxError("Use all instead of every inside if")`, as inside the nested
+  `if`. A guard that is a conditional expression, as in
+  `for item in xs if a if b else c:`, is one guard.
+- **One guard.** A second `if` after the guard keeps the accepted error at
+  that `if`: `for item in xs if a if b:` raises
+  `SyntaxError("Expected ':' but found keyword 'if'")` there.
+- **No else.** A guarded loop takes no `else`, as no `for` statement does: an
+  `else` line after its suite keeps `SyntaxError("Unexpected keyword 'else'")`.
+  In the nested spelling such a line belongs to the inner `if`, so there it
+  runs for every item the guard rejects.
+- **The implicit form.** `for NAME:` and `for NAME` with an indented body, of
+  [Implicit iterator indented loops](#implicit-iterator-indented-loops), take
+  no guard: `for Order if it.total > 1:` keeps
+  `SyntaxError("Expected 'of' in for statement")` at the `if`.
+- **Limits.** The suite nests as the nested `if`'s body does, so a body
+  reaches the nesting limit where the nested spelling's body reaches it.
+  The guard is read at the `for` statement's own level and counts one
+  nesting level fewer than the nested `if`'s condition, so a guard may nest
+  one level deeper before `SyntaxError("Expressions are nested too deeply")`.
+  Where the nested spelling's condition is the first to pass the limit, as
+  in a chain of 32 guarded loops, a guarded loop fails at its suite with
+  `SyntaxError("Statements are nested too deeply")` instead.
+- **Malformed guards** report where the parser stops, with the diagnostics
+  of the `if` condition and of the `for` suite, positioned as an `if`
+  statement positions them: a missing condition, as in
+  `for item in xs if: pass`, raises `SyntaxError("Unexpected ':'")`, as
+  `if: pass` does, and a missing colon before an indented body raises
+  `SyntaxError("Expected ':' but found end of line")` at the guard's last
+  token, since only an `if` statement may omit its colon before an indented
+  body.
+- **Unchanged.** Every input the accepted parser accepts keeps its parse and
+  its behavior, among them conditional sources, the implicit form,
+  comprehension guards, conditional expressions and the headers of `while`,
+  `repeat`, `repeat:` with `until` and `suppose`, so `while x < 3 if true:`
+  still reads `while` as a name. Only inputs that the accepted parser
+  rejected change, and only where one of its parse passes stopped at an `if`
+  that follows the source of an explicit `for` header.
+- The four entries beginning
+  `Nucleoid runs the body of a guarded loop only for the instances that meet its guard`
+  through
+  `Nucleoid rolls back what a guarded loop changed when its statement fails`
+  specify the executable behavior. `tests/guarded_for_loops.rs` executes the
+  rest.
+
 ## Object spread entries
 
 - [NUC 81](docs/nuc-0081.md) adds spread entries to object literals:
@@ -30293,6 +30377,70 @@ assert([left, budget, Task.length], [320, 520, 3])
 Task.removeWhere(task -> task.done)
 [Task.length, budget, todo]
 # return: [1,320,["build"]]
+---
+# Nucleoid runs the body of a guarded loop only for the instances that meet its guard
+
+class Part
+Part(name="bolt", qty=2, cost=1)
+Part(name="gear", qty=4, cost=5)
+stock = Part.sum(part -> part.qty * part.cost)
+ordered = []
+def restock(low): for part in Part if part.qty < low: part.qty += 10; ordered.push(part.name)
+assert: stock, 22
+restock(3)
+assert: [ordered, stock], [["bolt"], 32]
+restock(20)
+[ordered, stock]
+# return: [["bolt","bolt","gear"],92]
+---
+# Nucleoid tests the guard of a loop after the bodies of the earlier items have run
+
+class Grant
+Grant(ask=5)
+Grant(ask=4)
+awarded = []
+def fund budget:
+    for grant in Grant if grant.ask <= budget: budget -= grant.ask; awarded.push(grant.ask)
+    return budget
+assert: [fund(8), awarded], [3, [5]]
+assert: [fund(4), awarded], [0, [5, 4]]
+fund(9)
+# return: 0
+---
+# Nucleoid nests guarded loops
+
+class Shift
+class Worker
+Shift(need=1, open=true)
+dinner = Shift(need=2)
+ana = Worker(hours=0)
+bo = Worker(hours=0)
+def staff(): for shift in Shift if shift.open: for worker of Worker if shift.need: shift.need -= 1; worker.hours += 4
+staff()
+assert: [ana.hours, bo.hours], [4, 0]
+dinner.open = true
+staff()
+[ana.hours, bo.hours]
+# return: [8,4]
+---
+# Nucleoid rolls back what a guarded loop changed when its statement fails
+
+class Seat
+a = Seat(price=40)
+b = Seat(price=90)
+def sale(off): for seat in Seat if seat.price > 50: seat.price -= off; if seat.price < 50: throw "below 50"
+try: sale(50)
+catch: assert: error, "below 50"
+assert: [a.price, b.price], [40, 90]
+try: sale(30); assert: b.price, 60; missing
+catch: assert: error, ReferenceError("missing is not defined")
+assert: b.price, 90
+suppose: sale(20); assert: b.price, 70
+assert: b.price, 90
+a.price = 80
+sale(20)
+[a.price, b.price]
+# return: [60,70]
 ---
 # Nucleoid pads strings with Python's and Ruby's rjust and ljust
 

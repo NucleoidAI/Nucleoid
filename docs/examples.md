@@ -4797,6 +4797,35 @@ discard()
   arrived that day. See [NUC 172](nuc-0172.md) and the
   [root contract](../nucleoid.spec.md#predicate-population-removal).
 
+## Guarded for loops
+
+**Guarded loops keep only the digits of each phone number**
+
+```nuc
+home = {raw: "(555) 010-9999"}
+work = {raw: "+1 555.0100"}
+def clean(phone): phone.digits = ""; for ch of phone.raw if ch in "0123456789": phone.digits += ch
+clean(home)
+clean(work)
+assert: [home.digits, work.digits], ["5550109999", "15550100"]
+home.raw = "(555) 123-4567"
+assert: home.digits, "5550109999"
+clean(home)
+home.digits
+# return: "5551234567"
+```
+
+- `clean(phone)` runs over the characters of a phone record's raw number
+  with `for ch of phone.raw if ch in "0123456789"` and appends only the
+  digits, skipping the parentheses, spaces, dots, dashes and the plus sign.
+  The guard is tested once for each character, as
+  `for ch of phone.raw: if ch in "0123456789":` tests it. The records are
+  plain objects, since nothing reads a population of them.
+- The loop runs once, each time `clean` is called: a later raw number
+  leaves `digits` as the loop built it until `clean` runs again. See
+  [NUC 174](nuc-0174.md) and the
+  [root contract](../nucleoid.spec.md#guarded-for-loops).
+
 ## Padding method aliases
 
 **Padding aliases keep every order's receipt line aligned**
