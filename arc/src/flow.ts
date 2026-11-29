@@ -111,10 +111,12 @@ export async function start(puzzle_id: string = "9af7a82c") {
     Array(test_input_matrix[0].length).fill(0)
   );
 
-  const test_instances = [];
+  let test_instances = [];
   const test_attempts = [];
 
   for (let success = false; !success; ) {
+    test_instances = [];
+
     const attempt = {
       instances: undefined,
       error: undefined,
@@ -153,6 +155,8 @@ export async function start(puzzle_id: string = "9af7a82c") {
         input_matrix: test_input_matrix,
         instances: test_instances,
       });
+
+      success = true;
     } catch (error) {
       if (test_attempts.length === 2) {
         throw error;
