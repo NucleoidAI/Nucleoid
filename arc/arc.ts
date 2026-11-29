@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { parseArgs } from "node:util";
-import { start } from "./src/app";
+import { start } from "./src/flow";
 import * as milestone from "./src/lib/milestone.ts";
 
 async function main() {

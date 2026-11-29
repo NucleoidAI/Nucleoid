@@ -23,7 +23,7 @@ You diagnose; you never repair.
   checks below.
 - Read `arc/logs/<puzzle-id>.log.json` from the repository root. If the ID is
   malformed or the log is missing or empty, list the logs that exist in
-  `arc/logs/`, check how the current `arc/src/app.ts` writes logs, report that,
+  `arc/logs/`, check how the current `arc/src/flow.ts` writes logs, report that,
   and stop. Never guess another puzzle.
 - Record the log's size and modification time, and its Git state
   (`git status --short`, `git log -1` for the log, `arc/src`, the puzzle's
@@ -36,7 +36,7 @@ You diagnose; you never repair.
   push, delete or reformat anything in the repository, including the log,
   datasets, solver code, docs and progress records. Put scratch scripts and repaired copies in the OS temp
   directory or your session scratchpad, never in the repository.
-- Never run the solver (`bun start`, `server.ts`, `app.ts`), any module that
+- Never run the solver (`bun start`, `arc.ts`, `flow.ts`), any module that
   calls the LLM (`learning.ts`, `prediction.ts`, `lib/llm.ts`,
   `lib/openrouter.ts`), or any paid or networked model call. Never read `.env`
   files or credentials. Add no tests.
@@ -68,7 +68,7 @@ You diagnose; you never repair.
 
 ## Pipeline map
 
-Derive the exact schema from the current `arc/src/app.ts`, `learning.ts`,
+Derive the exact schema from the current `arc/src/flow.ts`, `learning.ts`,
 `prediction.ts`, `lib/Matrix.ts` and `lib/nucleoid.ts`; report any drift
 between that code and the log. At the time of writing, `start()` writes
 `JSON.stringify(debug, null, 2)`, and the stages fill these fields:

@@ -62,7 +62,7 @@ documentation for the distinction, and DeepInfra's
 [prompt caching](https://docs.deepinfra.com/chat/prompt-caching).
 
 Run the ARC example with `bun run start`, which loads the default `puzzle_id`
-in `src\app.ts`. [`/arc-purposal`](#arc-proposal-agent) sets that default to
+in `src\flow.ts`. [`/arc-purposal`](#arc-proposal-agent) sets that default to
 each puzzle it runs. Pass a puzzle ID, for example `bun run start 0d3d703e`,
 to load `data\training\0d3d703e.json`. This makes live OpenRouter calls; type
 checking, linting, and offline inspection do not require model calls.
@@ -76,7 +76,7 @@ otherwise receives all [instruction datasets](#instruction-datasets), and the
 run log records it as `only_puzzle_dataset`. When the flag is on, the
 [terminal header](#terminal-presentation) also shows `--only-puzzle-dataset`
 below the puzzle ID; a run without it does not mention the flag.
-`server.ts` reads its arguments with Node.js's built-in `util.parseArgs`,
+`arc.ts` reads its arguments with Node.js's built-in `util.parseArgs`,
 without an additional library; an unknown option, or a value such as
 `--only-puzzle-dataset=true`, fails the run before any model call.
 
@@ -3162,7 +3162,7 @@ to take one training puzzle through the
      under the automatic acceptance rule, and it has its own
      `NUC <number> <Title>` commit.
 6. The workflow itself never changes the solver's TypeScript, apart from
-   making the puzzle the default `puzzle_id` in `src\app.ts` before the run.
+   making the puzzle the default `puzzle_id` in `src\flow.ts` before the run.
    When the dataset, the candidate, or the run shows that the solver needs a
    change, the final report suggests it for review.
 7. The workflow then creates or updates the puzzle's progress record,

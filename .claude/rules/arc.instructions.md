@@ -27,7 +27,7 @@ documents the puzzle's progress in `arc/docs/ARC-NUC-<puzzle-id>.md`. When it
 is done, it commits and pushes its own changes under the
 [git synchronization policy](git.instructions.md).
 `/arc-purposal` never changes the TypeScript implementation in `arc/`, except
-that it sets the default `puzzle_id` in `arc/src/app.ts` to the puzzle it runs;
+that it sets the default `puzzle_id` in `arc/src/flow.ts` to the puzzle it runs;
 that default only selects the puzzle for a bare `bun start` and is not solver
 logic. It orchestrates its approach between `/arc-dataset` and `/nuc-proposal`
 and, when the solver would need a change, suggests that change at the end of

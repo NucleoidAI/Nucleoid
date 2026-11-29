@@ -2,9 +2,9 @@
   "name": "nuc-arc",
   "version": "0.0.0",
   "description": "",
-  "main": "server.ts",
+  "main": "arc.ts",
   "scripts": {
-    "start": "tsx server.ts",
+    "start": "tsx arc.ts",
     "dataset:pdf": "tsx src/dataset/catalog.ts",
     "build:tools": "tsc --project tools/tsconfig.json",
     "tools": "npm run build:tools && tsx tools/server.ts",

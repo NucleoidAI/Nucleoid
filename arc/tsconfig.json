@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["server.ts", "src/**/*.ts", "tools/**/*.ts"]
+  "include": ["arc.ts", "src/**/*.ts", "tools/**/*.ts"]
 }

@@ -29,9 +29,9 @@ If you cannot launch agents, stop and report `agent_launch_unavailable`.
 ## Keep the solver unchanged
 
 Never change the TypeScript implementation in `arc/`: no `.ts` file there,
-such as `server.ts`, `src/app.ts`, or `src/dataset/dataset.ts`, is
+such as `arc.ts`, `src/flow.ts`, or `src/dataset/dataset.ts`, is
 added, edited, or removed, except for the solver's default puzzle in
-`src/app.ts`, which the [run step](#run-the-puzzle) sets. Orchestrate the
+`src/flow.ts`, which the [run step](#run-the-puzzle) sets. Orchestrate the
 approach between `/arc-dataset` and `/nuc-proposal` alone. In `arc/`, only
 six things change: the puzzle's dataset and its README paragraph, both
 written by arc-dataset, the dataset PDF `arc/dataset.pdf`, which arc-dataset
@@ -311,7 +311,7 @@ The only other NUC an invocation prepares is its
 ## Run the puzzle
 
 Before the run, make the puzzle the solver's default puzzle: in
-`arc/src/app.ts`, replace only the string literal of `start`'s default
+`arc/src/flow.ts`, replace only the string literal of `start`'s default
 `puzzle_id` with the puzzle ID, keeping the genesis comment and every other
 line, and record the previous value in the session workspace. A bare
 `bun start` then loads this puzzle. The default only selects that puzzle; it
@@ -580,7 +580,7 @@ nothing.
 2. Stage, by explicit path, only what this invocation changed and kept in the
    primary checkout: `arc/src/dataset/dataset.<puzzle-id>.json`, its
    paragraph in `arc/README.md`, its entry in `.github/workflows/arc.yml`,
-   the default puzzle in `arc/src/app.ts` while it names this puzzle,
+   the default puzzle in `arc/src/flow.ts` while it names this puzzle,
    `arc/arc.ebnf` when the [grammar step](#keep-the-dataset-grammar)
    changed it, `arc/dataset.pdf`, regenerated with `bun run dataset:pdf`
    right before staging, and `arc/docs/ARC-NUC-<puzzle-id>.md`. A withdrawn
