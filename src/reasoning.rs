@@ -28,6 +28,7 @@ pub enum Stage {
     Indegrees,
     Distances,
     Isolated,
+    Entries,
 }
 
 impl Stage {
@@ -56,7 +57,8 @@ impl Stage {
             | Stage::Outcomes
             | Stage::Indegrees
             | Stage::Distances
-            | Stage::Isolated => None,
+            | Stage::Isolated
+            | Stage::Entries => None,
         }
     }
 
@@ -67,6 +69,7 @@ impl Stage {
             Stage::Edges => Some(Projection::Edges),
             Stage::Indegrees => Some(Projection::Field(StepField::Indegree)),
             Stage::Distances => Some(Projection::Distances),
+            Stage::Entries => Some(Projection::Entries),
             Stage::Why
             | Stage::Affects
             | Stage::Stated
@@ -94,6 +97,7 @@ impl Stage {
             Stage::Indegrees => "indegrees",
             Stage::Distances => "distances",
             Stage::Isolated => "isolated",
+            Stage::Entries => "entries",
         }
     }
 }
@@ -152,12 +156,13 @@ pub(crate) enum Projection {
     Field(StepField),
     Edges,
     Distances,
+    Entries,
 }
 
 impl Projection {
     pub(crate) fn width(self, step: &Step) -> usize {
         match self {
-            Projection::Field(_) | Projection::Distances => 1,
+            Projection::Field(_) | Projection::Distances | Projection::Entries => 1,
             Projection::Edges => step.from.len(),
         }
     }
@@ -328,9 +333,12 @@ impl Runtime {
             Stage::Origins => self.ended(selection, End::Origins),
             Stage::Outcomes => self.ended(selection, End::Outcomes),
             Stage::Isolated => self.ended(selection, End::Isolated),
-            Stage::Nodes | Stage::Holds | Stage::Edges | Stage::Indegrees | Stage::Distances => {
-                selection.clone()
-            }
+            Stage::Nodes
+            | Stage::Holds
+            | Stage::Edges
+            | Stage::Indegrees
+            | Stage::Distances
+            | Stage::Entries => selection.clone(),
         })
     }
 
@@ -347,9 +355,12 @@ impl Runtime {
             Stage::Origins => self.ranked_ends(ranked, End::Origins),
             Stage::Outcomes => self.ranked_ends(ranked, End::Outcomes),
             Stage::Isolated => self.ranked_ends(ranked, End::Isolated),
-            Stage::Nodes | Stage::Holds | Stage::Edges | Stage::Indegrees | Stage::Distances => {
-                ranked
-            }
+            Stage::Nodes
+            | Stage::Holds
+            | Stage::Edges
+            | Stage::Indegrees
+            | Stage::Distances
+            | Stage::Entries => ranked,
         })
     }
 

@@ -3143,6 +3143,21 @@ Alarm("yard", 4)
 urgent
 # return: ["yard"]
 ---
+# Nucleoid keeps reasoning entries live
+
+base = 2
+rate = base * 3
+fee = rate + 1
+total = fee * 2
+trace = total |> why |> entries
+assert(trace, [["total", 14], ["fee", 7], ["rate", 6], ["base", 2]])
+base = 3
+assert(trace, [["total", 20], ["fee", 10], ["rate", 9], ["base", 3]])
+fee = 4
+assert(trace, [["total", 8], ["fee", 4]])
+trace
+# return: [["total",8],["fee",4]]
+---
 # Nucleoid pads strings with rjust, ljust, PadLeft and PadRight
 
 sku = "42"

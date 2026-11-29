@@ -3231,6 +3231,34 @@ Order("rye", 5)
   `for order in Order: Order.remove(order)`. See the
   [root contract](nucleoid.spec.md#population-clearing).
 
+## Entries of reasoning selections
+
+**Entries explain a delivery fee with the value of each part**
+
+```nuc
+base = 5
+distance = 12
+weight = 3
+fee = base + distance * 2 + weight
+parts = why fee |> stated |> entries
+assert(parts, [["base", 5], ["distance", 12], ["weight", 3]])
+weight = 8
+assert(parts, [["base", 5], ["distance", 12], ["weight", 8]])
+fee = base + distance * 2
+parts
+# return: [["base",5],["distance",12]]
+```
+
+- [NUC 169](docs/nuc-0169.md) adds the final reasoning stage `|> entries`,
+  which gives each step of a selection as a `[node, holds]` pair: the
+  step's name and the value it holds. `why fee |> stated |> entries` lists
+  the facts the fee rests on, each with its value, which `|> nodes` and
+  `|> holds` give only as two separate lists.
+- The pairs stay live the way the explanation does: a heavier parcel
+  changes the weight's value, and once the fee no longer reads the weight,
+  its pair leaves the list. See the
+  [root contract](nucleoid.spec.md#entries-of-reasoning-selections).
+
 ## Padding method aliases
 
 **Padding aliases keep a help desk's ticket board aligned**

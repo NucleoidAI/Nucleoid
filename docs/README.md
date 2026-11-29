@@ -5460,6 +5460,10 @@ route.shift()
 - `selection |> distances` lists each selected step's distance from where
   the walk that selected it began, the value that `depth(limit)` filters
   by, in the selection's order ([NUC 164](nuc-0164.md)).
+- `selection |> entries` lists each selected step as a `[node, holds]`
+  pair, its name with the value it holds, in the selection's order, as
+  `(selection).map(step => [step.node, step.holds])` does for the
+  selection the pipeline denotes ([NUC 169](nuc-0169.md)).
 
 ```
 a = 1
@@ -6124,6 +6128,57 @@ levels.length
 - The authoritative contract is
   [distances of reasoning selections](../nucleoid.spec.md#distances-of-reasoning-selections).
 
+### Entries of reasoning selections
+
+```
+base = 2
+rate = base * 3
+fee = rate + 1
+total = fee * 2
+trace = total |> why |> entries
+assert(trace, [["total", 14], ["fee", 7], ["rate", 6], ["base", 2]])
+base = 3
+assert(trace, [["total", 20], ["fee", 10], ["rate", 9], ["base", 3]])
+fee = 4
+assert(trace, [["total", 8], ["fee", 4]])
+trace
+```
+
+- This is the complete `Nucleoid keeps reasoning entries live` program in
+  `tests/reference.md`, without its title and expected-return metadata; it
+  returns `[["total",8],["fee",4]]`.
+- [NUC 169](nuc-0169.md) adds the final stage `selection |> entries`. It
+  gives each step of the selection as a two-item list `[node, holds]`, in
+  the selection's order: the step's name, as `selection |> nodes` lists
+  it, and the value it holds, as `selection |> holds` lists it. It is
+  exactly `(selection).map(step => [step.node, step.holds])`, where
+  `selection` is the selection that the pipeline before `entries` denotes,
+  read as the stages read their source.
+- Here the explanation pairs the total, the fee, the rate and the base
+  with their values. A new base changes every value it reaches, and once
+  the fee is a stated fact, the rate and the base leave the explanation.
+- The selection is written as for `nodes`: a reference, which denotes its
+  own one-step selection rather than its value, `model`, a prefix stage
+  such as `why total`, or a pipeline of any of the stages above but the
+  final ones. So `total |> entries` is `[["total", 8]]` at the end here.
+  An empty selection gives `[]`, and a selection that a `depth(null)`
+  makes undefined gives undefined.
+- The stage ends the pipeline, as `nodes`, `holds`, `edges`, `indegrees`
+  and `distances` do: a stage after it, or an `intersect`, `except`,
+  `union`, `xor` or `path` argument that ends with it, has a list of pairs
+  rather than a selection and raises `TypeError("Cannot explain <source>")`.
+- Only `|>` followed by `entries` is the stage; `entries` stays an
+  ordinary name everywhere else, and there is no prefix form. A local or
+  parameter, variable, function or class named `entries` shadows the
+  stage, as bindings shadow the other stages: the pipeline then raises
+  `TypeError("entries is not an operation")` before selecting its source.
+- The list stays live through every observation its selection made, the
+  values it gives included, and a declaration that holds it is a reasoning
+  observer. A stored declaration whose stage gives a `null` value settles
+  to `null`, as for `holds`. It renders as `selection|>entries`.
+- The authoritative contract is
+  [entries of reasoning selections](../nucleoid.spec.md#entries-of-reasoning-selections).
+
 ### Live structure
 
 - A reasoning assignment follows both values and graph structure.
@@ -6761,6 +6816,10 @@ reference |> why |> distances         each explanation step's distance from the 
 reference |> affects |> distances     how many edges a change of the reference travels to each step (NUC 164)
 model |> distances                    a 0 for every node of the current model (NUC 164)
 selection |> distances                the distances that depth(limit) filters by; ends the pipeline (NUC 164)
+reference |> why |> entries           each explanation step's [node, holds] pair, in its order (NUC 169)
+reference |> affects |> entries       the names and values of what a change of the reference reaches (NUC 169)
+model |> entries                      a [node, holds] pair for every node of the current model (NUC 169)
+selection |> entries                  the pairs (selection).map(step => [step.node, step.holds]); ends the pipeline (NUC 169)
 all name in collection: condition     true when the condition holds for every member (NUC 62)
 every name in collection: condition   the same quantifier as all (NUC 98)
 any name in collection: condition     true when the condition holds for some member (NUC 62)

@@ -618,6 +618,7 @@ stage
       | EDGES
       | INDEGREES
       | DISTANCES
+      | ENTRIES
       | ORIGINS
       | OUTCOMES
       | ISOLATED                                            /* Expr::Reason */
@@ -1110,6 +1111,7 @@ enumName
       | EDGES
       | INDEGREES
       | DISTANCES
+      | ENTRIES
       | ORIGINS
       | OUTCOMES
       | ISOLATED
@@ -1209,6 +1211,7 @@ HOLDS            ::= 'holds'
 EDGES            ::= 'edges'
 INDEGREES        ::= 'indegrees'
 DISTANCES        ::= 'distances'
+ENTRIES          ::= 'entries'
 ORIGINS          ::= 'origins'
 OUTCOMES         ::= 'outcomes'
 ISOLATED         ::= 'isolated'
@@ -1291,8 +1294,8 @@ WORD_TOKEN
       | ASSERT | SUPPOSE | LAMBDA | IS | ALL | EVERY | ANY | SUM | MAX | MIN
       | MODE | WHY | AFFECTS | STATED | DERIVED | DIFF | DEPTH | PATH
       | INTERSECT | EXCEPT | EXCEPTION | AS | UNION | XOR | NODES | HOLDS
-      | EDGES | INDEGREES | DISTANCES | ORIGINS | OUTCOMES | ISOLATED | MODEL | FIRST | LAST
-      | PREVIOUS | INIT | PYTHON_INIT
+      | EDGES | INDEGREES | DISTANCES | ENTRIES | ORIGINS | OUTCOMES | ISOLATED | MODEL
+      | FIRST | LAST | PREVIOUS | INIT | PYTHON_INIT
 
 NEWLINE
     ::= #xA
@@ -1546,7 +1549,20 @@ REGEX_ESCAPE
  *                             Identifier in the enumName grammar group, not a
  *                             reserved word or new lexer token kind; no prefix
  *                             or call alias is lowered.
- * s |> origins             -> Expr::Reason with Stage::Origins, the steps of s
+ * s |> entries             -> Expr::Reason with Stage::Entries, one two-item
+ *                             list [node, holds] per selected step, in
+ *                             selection order: the step's node name, as
+ *                             s |> nodes lists it, and the value its record
+ *                             holds, as s |> holds lists it, with the null
+ *                             rule of holds. The source is evaluated as for
+ *                             nodes and holds. It ends the pipeline as the
+ *                             other projections do, with the same source
+ *                             coercion and binding-shadow error precedence.
+ *                             ENTRIES is an ordinary Rust Identifier in the
+ *                             enumName grammar group, not a reserved word or
+ *                             new lexer token kind; no prefix or call alias
+ *                             is lowered.
+ * s |> origins            -> Expr::Reason with Stage::Origins, the steps of s
  *                             that rest on no step of s, and
  *                             s |> outcomes -> Stage::Outcomes, the steps that
  *                             no step of s rests on; a step on a dependency

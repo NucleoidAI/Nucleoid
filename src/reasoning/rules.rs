@@ -145,6 +145,11 @@ impl Runtime {
                     );
                 }
                 Projection::Distances => values.push(Value::Number(number::from_usize(distance))),
+                Projection::Entries => {
+                    let value = StepField::Holds.of(step);
+                    self.note_nullish(&value);
+                    values.push(Value::List(vec![StepField::Node.of(step), value]));
+                }
             }
         }
         debug_assert_eq!(values.len(), size);

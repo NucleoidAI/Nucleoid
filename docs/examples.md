@@ -4734,6 +4734,33 @@ Task("export", 2)
   See [NUC 167](nuc-0167.md) and the
   [root contract](../nucleoid.spec.md#population-clearing).
 
+## Entries of reasoning selections
+
+**Entries show the values a thermostat change reaches**
+
+```nuc
+setpoint = 20
+outside = 5
+gap = setpoint - outside
+heat = gap * 2
+cost = heat * 3
+reach = setpoint |> affects |> entries
+assert(reach, [["gap", 15], ["heat", 30], ["cost", 90]])
+setpoint = 22
+assert(reach, [["gap", 17], ["heat", 34], ["cost", 102]])
+heat = 40
+reach
+# return: [["gap",17]]
+```
+
+- `setpoint |> affects |> entries` pairs every step that a change of the
+  setpoint reaches with the value it now holds: the gap to the outside
+  temperature, the heat that closes it and what the heat costs.
+- A higher setpoint moves every value it reaches. Once the heat is set
+  directly, the setpoint reaches only the gap, and the heat and the cost
+  leave the list. See [NUC 169](nuc-0169.md) and the
+  [root contract](../nucleoid.spec.md#entries-of-reasoning-selections).
+
 ## Padding method aliases
 
 **Padding aliases keep every order's receipt line aligned**

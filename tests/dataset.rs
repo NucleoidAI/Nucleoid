@@ -33,8 +33,8 @@ struct Record {
 
 const SPEC_DOCUMENT: &str = include_str!("../nucleoid.spec.md");
 
-const SPEC_RECORDS: usize = 913;
-const SYNTH_RECORDS: usize = 1_872;
+const SPEC_RECORDS: usize = 917;
+const SYNTH_RECORDS: usize = 1_884;
 const SYNTH_19_RECORDS: usize = 51;
 const SYNTH_21_RECORDS: usize = 120;
 const SYNTH_22_RECORDS: usize = 5;
@@ -122,6 +122,7 @@ const SYNTH_159_RECORDS: usize = 12;
 const SYNTH_162_RECORDS: usize = 12;
 const SYNTH_164_RECORDS: usize = 12;
 const SYNTH_167_RECORDS: usize = 12;
+const SYNTH_169_RECORDS: usize = 12;
 
 #[test]
 fn dataset_contains_only_jsonl_files() {
@@ -248,6 +249,7 @@ fn synthesized_records_keep_their_identifiers_and_fields() {
         ("162", SYNTH_162_RECORDS),
         ("164", SYNTH_164_RECORDS),
         ("167", SYNTH_167_RECORDS),
+        ("169", SYNTH_169_RECORDS),
     ] {
         let (_, records) = sets
             .iter()

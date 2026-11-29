@@ -400,6 +400,7 @@ fn pipeline_stage(name: &str) -> Option<Stage> {
         "edges" => Some(Stage::Edges),
         "indegrees" => Some(Stage::Indegrees),
         "distances" => Some(Stage::Distances),
+        "entries" => Some(Stage::Entries),
         "origins" => Some(Stage::Origins),
         "outcomes" => Some(Stage::Outcomes),
         other => Stage::from_name(other),

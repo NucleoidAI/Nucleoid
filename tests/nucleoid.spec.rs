@@ -23351,6 +23351,125 @@ Task("ship", 1)
 # return: [1,40,["ship"]]"#);
 }
 
+/// Nucleoid reads an explanation as names and values with entries
+#[rustfmt::skip]
+#[test]
+fn reads_an_explanation_as_names_and_values_with_entries() {
+    let mut run = runner();
+    run("price = 4");
+    run("qty = 3");
+    run("subtotal = price * qty");
+    run("tax = subtotal / 10");
+    run("total = subtotal + tax");
+    run("trace = total |> why |> entries");
+    run("facts = why total |> stated |> entries");
+    assert_eq!(run("trace"), serde_json::json!([["total", 13.2], ["subtotal", 12], ["tax", 1.2], ["price", 4], ["qty", 3]]));
+    assert_eq!(run("facts"), serde_json::json!([["price", 4], ["qty", 3]]));
+    run("price = 5");
+    assert_eq!(run("trace"), serde_json::json!([["total", 16.5], ["subtotal", 15], ["tax", 1.5], ["price", 5], ["qty", 3]]));
+    assert_eq!(run("facts"), serde_json::json!([["price", 5], ["qty", 3]]));
+    run("tax = 2");
+    assert_eq!(run("trace"), serde_json::json!([["total", 17], ["subtotal", 15], ["tax", 2], ["price", 5], ["qty", 3]]));
+    assert_eq!(run("facts"), serde_json::json!([["tax", 2], ["price", 5], ["qty", 3]]));
+    run("total = subtotal * 2");
+    assert_eq!(run("trace"), serde_json::json!([["total", 30], ["subtotal", 15], ["price", 5], ["qty", 3]]));
+    run(r#"facts
+
+# return: [["price",5],["qty",3]]"#);
+}
+
+/// Nucleoid lists the values a change reaches with entries
+#[rustfmt::skip]
+#[test]
+fn lists_the_values_a_change_reaches_with_entries() {
+    let mut run = runner();
+    run("rate = 3");
+    run("hours = 8");
+    run("wage = rate * hours");
+    run("bonus = wage / 4");
+    run("pay = wage + bonus");
+    run("reach = rate |> affects |> entries");
+    run("spread = affects wage |> entries");
+    assert_eq!(run("reach"), serde_json::json!([["wage", 24], ["bonus", 6], ["pay", 30]]));
+    assert_eq!(run("spread"), serde_json::json!([["bonus", 6], ["pay", 30]]));
+    run("rate = 5");
+    assert_eq!(run("reach"), serde_json::json!([["wage", 40], ["bonus", 10], ["pay", 50]]));
+    assert_eq!(run("spread"), serde_json::json!([["bonus", 10], ["pay", 50]]));
+    run("bonus = rate * 2");
+    assert_eq!(run("spread"), serde_json::json!([["pay", 50]]));
+    run("bonus = 7");
+    assert_eq!(run("reach"), serde_json::json!([["wage", 40], ["pay", 47]]));
+    assert_eq!(run("spread"), serde_json::json!([["pay", 47]]));
+    run(r#"reach[1]
+
+# return: ["pay",47]"#);
+}
+
+/// Nucleoid gives each instance the entries of its own explanation
+#[rustfmt::skip]
+#[test]
+fn gives_each_instance_the_entries_of_its_own_explanation() {
+    let mut run = runner();
+    run(r#"class Tank(volume, level):
+    this.volume = volume
+    this.level = level"#);
+    run("reserve = 10");
+    run("$Tank.free = $Tank.volume - $Tank.level");
+    run("$Tank.low = $Tank.free < reserve");
+    run("$Tank.trace = $Tank.low |> why |> entries");
+    run("north = Tank(50, 45)");
+    run("watch = north.free |> why |> entries");
+    assert_eq!(run("north.trace"), serde_json::json!([["north.low", true], ["north.free", 5], ["reserve", 10], ["north.volume", 50], ["north.level", 45]]));
+    assert_eq!(run("watch"), serde_json::json!([["north.free", 5], ["north.volume", 50], ["north.level", 45]]));
+    run("north.level = 20");
+    assert_eq!(run("north.trace"), serde_json::json!([["north.low", false], ["north.free", 30], ["reserve", 10], ["north.volume", 50], ["north.level", 20]]));
+    run("$Tank.low = $Tank.level < 25");
+    run("south = Tank(30, 28)");
+    assert_eq!(run("north.trace"), serde_json::json!([["north.low", true], ["north.level", 20]]));
+    assert_eq!(run("south.trace"), serde_json::json!([["south.low", false], ["south.level", 28]]));
+    assert_eq!(run("watch"), serde_json::json!([["north.free", 30], ["north.volume", 50], ["north.level", 20]]));
+    run(r#"south.trace[1]
+
+# return: ["south.level",28]"#);
+}
+
+/// Nucleoid restores reasoning entries after failed updates
+#[rustfmt::skip]
+#[test]
+fn restores_reasoning_entries_after_failed_updates() {
+    let mut run = runner();
+    run(r#"price = 4
+qty = 3
+subtotal = price * qty
+tax = subtotal / 10
+total = subtotal + tax
+trace = why total |> entries
+frozen = trace.value
+failure = ""
+try:
+    price = 6
+    totl.fee = 1
+catch error:
+    failure = error
+assert(failure, ReferenceError("totl is not defined"))
+assert(trace[3], ["price", 4])
+try:
+    total = subtotal * 2
+    assert(trace, [["total", 24], ["subtotal", 12], ["price", 4], ["qty", 3]])
+    throw "UNDO"
+catch error:
+    assert(error, "UNDO")
+assert(trace, frozen)
+plan = suppose:
+    qty = 5
+    trace[0]
+assert([plan, trace[0]], [["total", 22], ["total", 13.2]])
+price = 6
+assert([trace[0], frozen[0]], [["total", 19.8], ["total", 13.2]])
+trace[3]
+# return: ["price",6]"#);
+}
+
 /// Nucleoid pads strings with Python's and Ruby's rjust and ljust
 #[rustfmt::skip]
 #[test]

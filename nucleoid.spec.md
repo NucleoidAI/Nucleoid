@@ -30086,6 +30086,106 @@ Task("ship", 1)
 [Task.length, budget, names]
 # return: [1,40,["ship"]]
 ---
+# Nucleoid reads an explanation as names and values with entries
+
+price = 4
+qty = 3
+subtotal = price * qty
+tax = subtotal / 10
+total = subtotal + tax
+trace = total |> why |> entries
+facts = why total |> stated |> entries
+assert(trace, [["total", 13.2], ["subtotal", 12], ["tax", 1.2], ["price", 4], ["qty", 3]])
+assert(facts, [["price", 4], ["qty", 3]])
+price = 5
+assert(trace, [["total", 16.5], ["subtotal", 15], ["tax", 1.5], ["price", 5], ["qty", 3]])
+assert(facts, [["price", 5], ["qty", 3]])
+tax = 2
+assert(trace, [["total", 17], ["subtotal", 15], ["tax", 2], ["price", 5], ["qty", 3]])
+assert(facts, [["tax", 2], ["price", 5], ["qty", 3]])
+total = subtotal * 2
+assert(trace, [["total", 30], ["subtotal", 15], ["price", 5], ["qty", 3]])
+facts
+# return: [["price",5],["qty",3]]
+---
+# Nucleoid lists the values a change reaches with entries
+
+rate = 3
+hours = 8
+wage = rate * hours
+bonus = wage / 4
+pay = wage + bonus
+reach = rate |> affects |> entries
+spread = affects wage |> entries
+assert(reach, [["wage", 24], ["bonus", 6], ["pay", 30]])
+assert(spread, [["bonus", 6], ["pay", 30]])
+rate = 5
+assert(reach, [["wage", 40], ["bonus", 10], ["pay", 50]])
+assert(spread, [["bonus", 10], ["pay", 50]])
+bonus = rate * 2
+assert(spread, [["pay", 50]])
+bonus = 7
+assert(reach, [["wage", 40], ["pay", 47]])
+assert(spread, [["pay", 47]])
+reach[1]
+# return: ["pay",47]
+---
+# Nucleoid gives each instance the entries of its own explanation
+
+class Tank(volume, level):
+    this.volume = volume
+    this.level = level
+reserve = 10
+$Tank.free = $Tank.volume - $Tank.level
+$Tank.low = $Tank.free < reserve
+$Tank.trace = $Tank.low |> why |> entries
+north = Tank(50, 45)
+watch = north.free |> why |> entries
+assert(north.trace, [["north.low", true], ["north.free", 5], ["reserve", 10], ["north.volume", 50], ["north.level", 45]])
+assert(watch, [["north.free", 5], ["north.volume", 50], ["north.level", 45]])
+north.level = 20
+assert(north.trace, [["north.low", false], ["north.free", 30], ["reserve", 10], ["north.volume", 50], ["north.level", 20]])
+$Tank.low = $Tank.level < 25
+south = Tank(30, 28)
+assert(north.trace, [["north.low", true], ["north.level", 20]])
+assert(south.trace, [["south.low", false], ["south.level", 28]])
+assert(watch, [["north.free", 30], ["north.volume", 50], ["north.level", 20]])
+south.trace[1]
+# return: ["south.level",28]
+---
+# Nucleoid restores reasoning entries after failed updates
+
+price = 4
+qty = 3
+subtotal = price * qty
+tax = subtotal / 10
+total = subtotal + tax
+trace = why total |> entries
+frozen = trace.value
+failure = ""
+try:
+    price = 6
+    totl.fee = 1
+catch error:
+    failure = error
+assert(failure, ReferenceError("totl is not defined"))
+assert(trace[3], ["price", 4])
+try:
+    total = subtotal * 2
+    assert(trace, [["total", 24], ["subtotal", 12], ["price", 4], ["qty", 3]])
+    throw "UNDO"
+catch error:
+    assert(error, "UNDO")
+assert(trace, frozen)
+plan = suppose:
+    qty = 5
+    trace[0]
+assert([plan, trace[0]], [["total", 22], ["total", 13.2]])
+price = 6
+assert([trace[0], frozen[0]], [["total", 19.8], ["total", 13.2]])
+trace[3]
+# return: ["price",6]
+---
 # Nucleoid pads strings with Python's and Ruby's rjust and ljust
 
 orders = ["7", "42", "305"]
@@ -31053,6 +31153,133 @@ assert(solo.map(s -> s.node), ["alone"])
   `Nucleoid ranks the steps of an explanation with distances` through
   `Nucleoid restores reasoning distances after failed updates` specify the
   executable behavior. `tests/reasoning_distances.rs` executes the rest.
+
+## Entries of reasoning selections
+
+- [NUC 169](docs/nuc-0169.md) adds the final pipeline stage
+  `SELECTION |> entries`. It gives one two-item list `[NODE, HOLDS]` for
+  every step that `SELECTION` selects, in the selection's order: the step's
+  `node` name and the value its record holds in its `holds` field. It is
+  exactly `(SELECTION).map(step => [step.node, step.holds])`, where
+  `SELECTION` is the selection that the pipeline before `entries` denotes,
+  read as the accepted stages read their source, so the first item of each
+  pair is that step's item in `SELECTION |> nodes` and the second its item
+  in `SELECTION |> holds`.
+- After `price = 4`, `qty = 3`, `subtotal = price * qty`,
+  `tax = subtotal / 10` and `total = subtotal + tax`,
+  `total |> why |> entries` is
+  `[["total", 13.2], ["subtotal", 12], ["tax", 1.2], ["price", 4], ["qty", 3]]`:
+  what explains the total, each step with the value it holds.
+  `price |> affects |> entries` is
+  `[["subtotal", 12], ["tax", 1.2], ["total", 13.2]]`, the values that a
+  change of the price reaches, and `why total |> stated |> entries` is
+  `[["price", 4], ["qty", 3]]`, the facts the total rests on.
+- Each name is a string exactly as the step's record holds it, such as
+  `north.low` for an instance property. Each value is the record's `holds`
+  value, unchanged: a number, string, boolean, list, object, function or
+  `null`. An instance's own step gives the instance itself, and the step of
+  a class, a function declaration or an `if` block gives `null`, as their
+  records do.
+- A reference alone denotes its own one-step selection, not its value, so
+  `total |> entries` is `[["total", 13.2]]`, as
+  `(total |> why |> depth(0)).map(step => [step.node, step.holds])` is, and
+  `model |> entries` pairs every node of the model with its value in model
+  order, without pending nodes and reasoning observers.
+- `SELECTION` is written as the source of a pipeline is: a reference, which
+  selects its own step; `model`; a prefix stage, as in
+  `why total |> entries`; or a pipeline of the stages `why`, `affects`,
+  `stated`, `derived`, `depth`, `path`, `intersect`, `except`, `union`,
+  `xor`, `diff`, `origins` and `outcomes`. The steps and their order are
+  exactly those of `SELECTION |> nodes`. An empty selection gives `[]`. A
+  selection that a `depth` stage with a `null` or undefined limit makes
+  undefined gives undefined, which a declaration stores as `null`, as a
+  read from that selection does.
+- The selection is evaluated as for `nodes` and `holds`, without distances.
+  Programs without the stage select, walk and filter exactly as before.
+- The stage ends the pipeline, as `nodes`, `holds`, `edges`, `indegrees`
+  and `distances` do: its result is a list of pairs, not a selection. A
+  stage written after it has that list as its source, which is neither a
+  reference nor a selection, so `total |> why |> entries |> why` and
+  `total |> why |> entries |> nodes` raise
+  `TypeError("Cannot explain total|>why|>entries")`, and
+  `total |> why |> holds |> entries` raises
+  `TypeError("Cannot explain total|>why|>holds")`. An `intersect`,
+  `except`, `union`, `xor` or `path` argument that ends with `entries`
+  raises `TypeError("Cannot explain <argument>")`, such as
+  `TypeError("Cannot explain qty|>why|>entries")` for
+  `intersect(qty |> why |> entries)`. A name that holds the list is a
+  reasoning observer, which no selection holds.
+- Only `|>` followed by the name `entries` is the stage. `entries` remains
+  an ordinary lexer identifier: variables, parameters, properties, keys,
+  functions and methods named `entries` keep their accepted meanings, and
+  `o.entries()` keeps its accepted result. There is no prefix or call form, so `entries total` remains the two statements
+  `entries` and `total`, and `entries(total)` remains an ordinary call.
+  `|> Entries` and `|> entry` keep their parse-time
+  `TypeError("<name> is not an operation")`, a line break after `|>` keeps
+  `SyntaxError("Expected an operation")`, and what follows the name reads as
+  it reads after `holds`: `|> entries(1)` is the stage followed by the
+  statement `(1)`.
+- A local or parameter, state variable, function or class named `entries`
+  shadows the stage, as for `stated`, `derived`, `depth`, `diff`, `path`,
+  `intersect`, `except`, `union`, `xor`, `nodes`, `holds`, `edges`,
+  `indegrees`, `distances`, `origins` and `outcomes`: the pipeline then
+  raises `TypeError("entries is not an operation")` at the running
+  statement, before its source is selected. A binding declared after a
+  standing declaration makes its next evaluation raise, which fails and
+  rolls back the statement that triggered it. Methods, properties and
+  object keys named `entries` are not bindings. The accepted `why` and
+  `affects` shadowing behavior does not change.
+- An invalid source keeps its diagnostic: `1 |> entries` raises
+  `TypeError("Cannot explain 1")`, `missing |> why |> entries` raises
+  `ReferenceError("missing is not defined")`, and outside a `suppose` block
+  `total |> why |> diff |> entries` raises
+  `TypeError("Cannot use 'diff' outside suppose")`. An invalid `depth`
+  limit in the source keeps
+  `TypeError("<limit> is not a non-negative integer")`. These errors are
+  positioned at the running top-level statement and roll back its
+  transaction.
+- The stage keeps every value and structural observation that its selection
+  made, including those of the steps a filter drops, so a declaration,
+  property, class-level rule, condition or quantifier that holds it
+  re-derives whenever its selection would, which includes every change of a
+  value it gives, as for `holds`: a change of a value changes its pair, and
+  a rewiring, a new or deleted node and a replaced class-level rule add and
+  drop pairs. It observes exactly what the same declaration with `holds`
+  observes. It is a reasoning observer, which walks neither select nor
+  traverse and `model` excludes. Functions, methods and lambdas evaluate it
+  in place, and class-level rules give each instance its own list. `.value`
+  snapshots it, and propagation order, `suppose` blocks and rollback behave
+  as for the accepted stages.
+- The stage builds the step records that the other final stages build, one
+  for each selected step, so the anonymous objects that later statements
+  create are numbered as after `SELECTION |> nodes`, and it reads their
+  `node` and `holds` fields without depending on them: a declaration that
+  holds it depends only on what its selection observes, and gains no
+  pending graph node for the records it reads.
+- The values keep the null rule of stored declarations, as `holds` does: a
+  declaration, property or class-level rule whose stage gives a `null`
+  value settles to `null`, as the accepted spelling, which reads the
+  `holds` field of every record, settles. So `pairs = model |> entries`
+  stores `null` in a model that holds a class, a function declaration or
+  an `if` block, and so do a declaration over a step that a deletion has
+  made `null`, one over a step that reads a missing property, and a
+  class-level rule over a property that a missing one feeds, until the
+  value is there, while the expression `model |> entries` gives the list
+  with those `null` values. A top-level declaration that reads an
+  undefined name raises `ReferenceError("<name> is not defined")` itself,
+  so it is never a pending step of such a selection.
+- The stage renders as `SOURCE|>entries` in graph keys, block keys,
+  conditions, `rule` text and the errors that quote an expression, so a
+  stage and its accepted spelling are different graph keys. A member access
+  on a parenthesized final stage renders without its parentheses, as for
+  the accepted stages: `(total |> why |> entries).length |> why` raises
+  `TypeError("Cannot explain total|>why|>entries.length")`, which does not
+  re-parse, while `if (total |> why |> entries).length > 2:` still runs its
+  block. Programs without the stage do no work for it.
+- The four appended entries from
+  `Nucleoid reads an explanation as names and values with entries` through
+  `Nucleoid restores reasoning entries after failed updates` specify the
+  executable behavior. `tests/reasoning_entries.rs` executes the rest.
 
 ## Reactive cubing
 

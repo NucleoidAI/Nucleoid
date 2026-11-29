@@ -71,7 +71,8 @@ impl Link<'_> {
                 | Stage::Outcomes
                 | Stage::Indegrees
                 | Stage::Distances
-                | Stage::Isolated),
+                | Stage::Isolated
+                | Stage::Entries),
             ) => Some(stage.as_str()),
             Link::Stage(Stage::Why | Stage::Affects) => None,
             Link::Depth(_) => Some("depth"),
@@ -178,7 +179,7 @@ impl Runtime {
         self.check_operation(Link::Stage(stage), scope)?;
         let ranked = match projection {
             Projection::Distances => self.ranked_reason(source, scope)?,
-            Projection::Field(_) | Projection::Edges => {
+            Projection::Field(_) | Projection::Edges | Projection::Entries => {
                 self.reason(source, scope)?.map(Ranked::unwalked)
             }
         };
