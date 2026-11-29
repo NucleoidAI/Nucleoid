@@ -6,9 +6,10 @@ mod deferred;
 use indexmap::IndexSet;
 use std::collections::HashSet;
 
+use crate::compiled_program::CompiledProgram;
 use crate::error::{Error, Result};
 use crate::graph::{Graph, NodeKey};
-use crate::lang::ast::Stmt;
+use crate::lang::ast::{Program, Stmt};
 use crate::lang::evaluation::{Flow, Tracking, TrackingMode};
 use crate::nuc::Nuc;
 use crate::scope::Scope;
@@ -87,6 +88,14 @@ impl Runtime {
     /// raises, the state is left exactly as it was.
     pub fn run(&mut self, source: &str) -> Result<Value> {
         let program = statement::compile(source)?;
+        self.run_program(&program)
+    }
+
+    pub fn run_compiled(&mut self, program: &CompiledProgram) -> Result<Value> {
+        self.run_program(program.program())
+    }
+
+    fn run_program(&mut self, program: &Program) -> Result<Value> {
         let mut scope = Scope::new();
 
         self.transaction.start();

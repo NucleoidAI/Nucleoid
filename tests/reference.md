@@ -3158,6 +3158,24 @@ assert(trace, [["total", 8], ["fee", 4]])
 trace
 # return: [["total",8],["fee",4]]
 ---
+# Nucleoid removes the instances of a class that meet a condition with the properties they hold
+
+class Session(user, idle):
+    this.user = user
+    this.idle = idle
+limit = 30
+$Session.stale = $Session.idle > limit
+Session("ana", 45)
+Session("bo", 10)
+Session("cy", 35)
+users = Session.map(session -> session.user)
+assert([Session.length, users], [3, ["ana", "bo", "cy"]])
+Session.removeWhere(session -> session.stale)
+assert([Session.length, users], [1, ["bo"]])
+Session("di", 50)
+users
+# return: ["bo","di"]
+---
 # Nucleoid pads strings with rjust, ljust, PadLeft and PadRight
 
 sku = "42"

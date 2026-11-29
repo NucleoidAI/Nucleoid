@@ -30186,6 +30186,114 @@ assert([trace[0], frozen[0]], [["total", 19.8], ["total", 13.2]])
 trace[3]
 # return: ["price",6]
 ---
+# Nucleoid removes the instances that meet a condition with every property they hold
+
+class Order(item, qty, price, paid):
+    this.item = item
+    this.qty = qty
+    this.price = price
+    this.paid = paid
+$Order.total = $Order.qty * $Order.price
+tea = Order("tea", 2, 4, true)
+jam = Order("jam", 1, 6, false)
+rye = Order("rye", 3, 5, true)
+open = Order.length
+items = Order.map(order -> order.item)
+owed = Order.map(order -> order.total).reduce((due, total) -> due + total, 0)
+receipt = rye.total
+assert([open, items, owed, receipt], [3, ["tea", "jam", "rye"], 29, 15])
+Order.removeWhere(order -> order.paid)
+assert([open, items, owed, receipt], [1, ["jam"], 6, null])
+oat = Order("oat", 4, 2, true)
+fig = Order("fig", 5, 2, false)
+jam.paid = true
+assert([open, items, owed], [3, ["jam", "oat", "fig"], 24])
+Order.removeWhere(order -> order.paid)
+[open, items, owed]
+# return: [1,["fig"],10]
+---
+# Nucleoid keeps subclass instances when it removes the instances of their parent class that meet a condition
+
+class Vehicle(plate, axles):
+    this.plate = plate
+    this.axles = axles
+$Vehicle.toll = $Vehicle.axles * 2
+class Truck extends Vehicle
+Vehicle("CAR-1", 2)
+Vehicle("VAN-2", 3)
+Truck("RIG-3", 5)
+Vehicle("BUS-4", 4)
+cab = Truck("CAB-5", 2)
+Truck("HAUL-6", 6)
+plates = Vehicle.map(vehicle -> vehicle.plate)
+tolls = Truck.map(truck -> truck.toll)
+assert([plates, tolls], [["CAR-1", "VAN-2", "BUS-4"], [10, 4, 12]])
+Vehicle.removeWhere(vehicle -> vehicle.axles > 2)
+assert([plates, tolls, Vehicle.length, Truck.length], [["CAR-1"], [10, 4, 12], 1, 3])
+cab.axles = 3
+assert(tolls, [10, 6, 12])
+Truck.removeWhere(truck -> truck.axles > 4)
+assert([plates, tolls, Vehicle.length, Truck.length], [["CAR-1"], [6], 1, 1])
+Vehicle("VAN-7", 3)
+plates
+# return: ["CAR-1","VAN-7"]
+---
+# Nucleoid tests every instance before it removes those that meet a condition
+
+class Player(name, score):
+    this.name = name
+    this.score = score
+Player("ana", 5)
+Player("bo", 1)
+Player("cy", 6)
+Player("di", 10)
+mean = Player.average(player -> player.score)
+field = Player.map(player -> player.name)
+assert([field, mean], [["ana", "bo", "cy", "di"], 5.5])
+Player.removeWhere(player -> player.score < mean)
+assert([field, mean], [["cy", "di"], 8])
+Player("ed", 7)
+Player("fay", 9)
+assert([field, mean], [["cy", "di", "ed", "fay"], 8])
+Player.removeWhere(player -> player.score < mean)
+[field, mean]
+# return: [["di","fay"],9.5]
+---
+# Nucleoid restores the instances that meet a condition when the update that removes them fails
+
+class Task(name, hours, done):
+    this.name = name
+    this.hours = hours
+    this.done = done
+$Task.cost = $Task.hours * 40
+plan = Task("plan", 3, true)
+build = Task("build", 8, false)
+ship = Task("ship", 2, true)
+budget = Task.map(task -> task.cost).reduce((total, cost) -> total + cost, 0)
+todo = Task.map(task -> task.name)
+failure = ""
+try:
+    Task.removeWhere(task -> task.done)
+    ship.hours = 4
+catch error:
+    failure = error
+assert(failure, ReferenceError("ship is not defined"))
+assert([Task.length, budget, todo, ship.cost], [3, 520, ["plan", "build", "ship"], 80])
+try:
+    Task.removeWhere(task -> task.hours > 2)
+    assert([Task.length, budget, todo], [1, 80, ["ship"]])
+    throw "UNDO"
+catch error:
+    assert(error, "UNDO")
+assert([Task.length, budget, build.hours], [3, 520, 8])
+left = suppose:
+    Task.removeWhere(task -> task.done)
+    budget
+assert([left, budget, Task.length], [320, 520, 3])
+Task.removeWhere(task -> task.done)
+[Task.length, budget, todo]
+# return: [1,320,["build"]]
+---
 # Nucleoid pads strings with Python's and Ruby's rjust and ljust
 
 orders = ["7", "42", "305"]
@@ -31576,6 +31684,111 @@ assert(solo.map(s -> s.node), ["alone"])
   specify the executable behavior. `tests/population_clearing.rs` executes
   the rest.
 
+## Predicate population removal
+
+- [NUC 172](docs/nuc-0172.md) adds `Name.removeWhere(predicate)` to class
+  populations. In one statement it removes every instance in `Name`'s own
+  population for which the predicate holds, each with every property it
+  holds, as `Name.remove(instance)` of
+  [Population instance removal](#population-instance-removal) removes it.
+  No token, keyword, syntax tree node or error type is added, and `delete`,
+  `Name.remove` and `Name.clear` of
+  [Population clearing](#population-clearing) keep their rules.
+- **Receiver.** `Name` is any receiver that reads a declared class, as for
+  every population query and for `Name.remove` and `Name.clear`: the
+  class's name, unless a local, a parameter or a variable of that name
+  shadows it, or a variable that holds the class. Every other receiver keeps
+  its accepted reading.
+- **Evaluation.** The population is read first: an undeclared `Name` raises
+  `ReferenceError("<Name> is not defined")` before any argument is
+  evaluated, and the call records its read of the population, as every
+  population call does. Then every argument is evaluated once, left to
+  right, and an argument's error propagates before anything is removed.
+- **Predicate.** The first argument must be a function. Anything else, a
+  missing argument among them, raises
+  `TypeError("removeWhere expects a function")` before anything is removed,
+  as `Name.filter` raises `TypeError("filter expects a function")`.
+  Arguments after the first are evaluated and ignored. The predicate is
+  called as `Name.filter` calls its callback, with the instance as its one
+  argument, and the truthiness of its result decides.
+- **Select, then remove.** The predicate runs once for each instance in
+  `Name`'s own population as it stands after the arguments, in population
+  order, before anything is removed, so the call selects exactly the
+  instances that `Name.filter(predicate)` selects at that moment. A
+  predicate's error propagates before anything is removed. Then each
+  selected instance that is still in the population when its turn comes
+  leaves, in population order. One that an earlier removal of the same call
+  already removed is skipped, and an instance that joins the population
+  while the call runs stays. So a predicate that reads what the removals
+  change, such as an average over the population, decides for every
+  instance with the values that stood before the first removal.
+- **Each instance.** Each leaves exactly as `Name.remove(instance)` removes
+  it: its properties other than its `id`, the most recently added first, so
+  the properties that class-level rules derived go before its own, and then
+  the instance, which leaves its population as `delete Name[index]` removes
+  it. The variable named by its id is unbound, and what reads the instance,
+  its properties or the population re-evaluates after each instance leaves.
+  If a class-level rule or a standing statement gives an instance a property
+  again while the others are deleted, the call raises
+  `TypeError("Cannot delete object '<id>'")`, as `Name.remove` does.
+- **Subclasses.** A subclass instance belongs to its own class's
+  population, so it stays even when the predicate holds for it, and a
+  subclass's `removeWhere` removes only its own instances; the class-level
+  rules of its ancestors keep governing it.
+- **Result.** The call is undefined, `null` in JSON. A predicate that holds
+  for no instance, and an empty population, leave the population as it is.
+- **Transactions.** The removal runs in the running statement's
+  transaction, so a failure while its changes propagate, later in the
+  statement or in an enclosing transaction restores every removed instance,
+  its properties in their order, its variable and every dependent, as a
+  failed `try` body or a thrown block does.
+- **Equivalence.** The final state is the one that removing each selected
+  instance in turn with `Name.remove` gives, skipping those already gone.
+  Wherever evaluating the arguments and calling the predicate create or
+  remove no instance, and no removal removes another selected instance,
+  `for item in Name.filter(predicate): Name.remove(item)` at the same place
+  gives that state.
+- **Liveness.** As for `Name.remove`: population counts, mappings and
+  filters, reads of the removed instances' properties and class-level rules
+  re-evaluate, and instances created later join the population and follow
+  the class's rules as before, whether the predicate holds for them or not.
+- **Positions.** A call in a statement, a function, a method, a lambda or a
+  loop body removes once each time it runs. A declaration, a declared
+  mapping or a class-level rule that calls it is standing, as one that calls
+  `Name.remove` or `Name.clear` is: it reads the population and what the
+  predicate reads, and calls again when they change. So while
+  `gone = Order.removeWhere(order -> order.total > 1)` stands, a later order
+  whose total is above 1 is removed as it is created, and a named one reads
+  as an empty object; an update that raises an order's total above 1 removes
+  that order; and the orders that do not meet the condition stay, as for the
+  declared mapping
+  `gone = Order.filter(order -> order.total > 1).map(order -> Order.remove(order))`.
+  Deleting or redefining the declaration ends it. Removals belong in
+  statements. Inside `suppose` the removal is hypothetical, as every
+  deletion there is.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys show
+  the call as written, as for every population call.
+- **Unchanged.** Only calls of `removeWhere` on a receiver that reads a
+  declared class, with arguments that evaluate without error, change; each
+  raised `TypeError("<Name>.removeWhere is not a function")` at the running
+  statement, where `<Name>` is the class's name, and a `try` that caught it
+  now receives the removal or the errors above. A program that fails before
+  it reaches such a call keeps its outcome.
+  - `xs.removeWhere(...)` on a list or a list copy of a population,
+    `"ab".removeWhere(...)`, `Math.removeWhere(...)`, `Name.removeAll(...)`
+    and `Name.RemoveWhere(...)` keep their `TypeError`, an undeclared `Name`
+    keeps `ReferenceError("<Name> is not defined")`, and the bare read
+    `Name.removeWhere` stays undefined.
+  - An instance method named `removeWhere` runs, `a.removeWhere(...)` on an
+    instance without one is undefined, and object members, functions and
+    variables named `removeWhere` keep their values.
+- The four entries beginning
+  `Nucleoid removes the instances that meet a condition with every property they hold`
+  through
+  `Nucleoid restores the instances that meet a condition when the update that removes them fails`
+  specify the executable behavior. `tests/population_predicate_removal.rs`
+  executes the rest.
+
 ## Deferred suites
 
 - NUC 147 adds `defer:` followed by a genuinely indented suite. The name
@@ -31846,3 +32059,42 @@ assert(solo.map(s -> s.node), ["alone"])
   four, three and five ordered canonical assertions, and explicit return
   `1`. Only the isolated-filter expressions are shortened; every
   historical executable case remains byte-identical.
+
+## Reusable compiled programs
+
+- The Rust library exposes
+  `CompiledProgram::new(source: &str) -> Result<CompiledProgram>`. It calls
+  the existing `statement::compile` once and owns the validated typed
+  program, including its top-level source positions. The caller may change
+  or drop the original source string after construction.
+- Construction executes nothing, resolves no runtime names and captures no
+  runtime, scope, values or object/node IDs. A source that parses but fails
+  during execution still constructs a program and retains that execution
+  failure when run against the same state.
+- `Runtime::run_compiled(&mut self, program: &CompiledProgram) -> Result<Value>`
+  borrows this immutable program without reparsing. The same program may
+  run repeatedly against one runtime's current state or independently
+  against different runtimes.
+- Every invocation shares `run`'s execution path: a fresh scope, the existing
+  whole-program transaction, initial deletion-tracking reset, dependency
+  propagation, histories, deferred suites, returns and source diagnostics.
+  It produces exactly the result or error that `run(original_source)` would
+  produce against that receiving runtime.
+- Execution does not mutate the retained syntax. Existing statement-to-node
+  conversion owns the syntax it needs for execution and standing declarations,
+  including frozen `.value` reads. Installed declarations may continue to
+  propagate after the compiled program is dropped.
+- Failed invocations roll back state and graph writes under the existing
+  transaction/savepoint contract. Assertion failures and the cumulative
+  executed-assertion counter retain their existing behavior, including
+  assertions reached before rollback; a failed `assert` is not a new exception.
+- `CompiledProgram` has private fields and no public AST getter, mutation
+  method, unchecked constructor or execution path for caller-built ASTs.
+  The existing public raw `Program` and `statement::compile` API are unchanged.
+- `run` still compiles before starting execution; `check`, `clear`,
+  `Runtime: Clone`, serialization and all other existing APIs retain their
+  behavior. In particular, `clear` does not reset `assertions_run`.
+- Compilation and execution forward all existing error kinds, exact messages
+  and positions. Parser retry ordering, accepted source forms and all
+  syntax/execution bounds remain unchanged. This adds no language spelling,
+  keyword, built-in, cache switch or alternate interpreter.

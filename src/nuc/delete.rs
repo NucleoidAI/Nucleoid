@@ -107,18 +107,44 @@ impl Runtime {
     }
 
     pub(crate) fn clear_population(&mut self, class: &str) -> Result<Value> {
-        let members = self
-            .state
-            .class(class)
-            .map_or_else(Vec::new, |data| data.instances.clone());
+        let members = self.own_instances(class);
+        self.remove_members(class, &members)?;
 
-        for id in &members {
+        Ok(Value::Undefined)
+    }
+
+    pub(crate) fn remove_where(&mut self, class: &str, predicate: Option<&Value>) -> Result<Value> {
+        let Some(Value::Function(function)) = predicate else {
+            return Err(Error::type_error("removeWhere expects a function"));
+        };
+
+        let mut selected = Vec::new();
+
+        for id in self.own_instances(class) {
+            if self.accepts(function, &Value::Object(id.clone()))? {
+                selected.push(id);
+            }
+        }
+
+        self.remove_members(class, &selected)?;
+
+        Ok(Value::Undefined)
+    }
+
+    fn own_instances(&self, class: &str) -> Vec<ObjectId> {
+        self.state
+            .class(class)
+            .map_or_else(Vec::new, |data| data.instances.clone())
+    }
+
+    fn remove_members(&mut self, class: &str, members: &[ObjectId]) -> Result<()> {
+        for id in members {
             if self.in_population(class, id) {
                 self.remove_member(id)?;
             }
         }
 
-        Ok(Value::Undefined)
+        Ok(())
     }
 
     fn remove_member(&mut self, id: &ObjectId) -> Result<()> {
