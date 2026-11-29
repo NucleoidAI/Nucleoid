@@ -532,6 +532,22 @@ implementations use every form that the use case's did. Only
 requested, so no proposal strategy was selected, and no solver run has measured
 this version, so its difference is unknown, not zero.
 
+### Grid first
+
+On 29-Nov-2026, at the user's request, the class takes `grid` first, before
+`kind`: the object's input cells, its input mask cropped to its nonzero
+bounding box, with `0` where the box holds no cell of the object. Its body
+sets `this.grid is grid` first, and every implementation passes its object's
+grid first, as in
+`oaefa2ef1a32f is Object(grid=[[2, 0, 2], [0, 2, 0], [2, 0, 2]], kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=5, points=[[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]])`.
+No rule reads or assigns `grid`, so every output state keeps its object's
+input grid. All 8 implementations gained `grid`, and every snapshot replays
+with the added `grid` and no other change.
+The [dataset grammar](../arc.ebnf) now allows a list literal with one
+item, as in this dataset's `[[2, 0, 2]]`.
+No solver run has measured the change, so its difference is unknown, not
+zero.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |

@@ -1,5 +1,5 @@
 {
-  "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, color: int):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.color is color",
+  "class_declaration": "class Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, color: int):\n    this.grid is grid\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.color is color",
   "declarations": [
     "if $Object.kind is l6747:\n    $Object.marker_color is 1\n    $Object.volume is $Object.volume@first + 1"
   ],
@@ -51,9 +51,9 @@
             [0, 0, 0, 0, 0, 0, 0],
             [0, 0, 0, 0, 0, 0, 0]
           ],
-          "implementation": "o06bbbdc98e71 is Object(kind=l6747, x=1, y=1, width=2, height=2, orientation=225, volume=3, color=8)",
-          "input_value": {"color":8,"height":2,"id":"o06bbbdc98e71","kind":"l6747","orientation":225,"volume":3,"width":2,"x":1,"y":1},
-          "output_value": {"color":8,"height":2,"id":"o06bbbdc98e71","kind":"l6747","marker_color":1,"orientation":225,"volume":4,"width":2,"x":1,"y":1}
+          "implementation": "o06bbbdc98e71 is Object(grid=[[8, 0], [8, 8]], kind=l6747, x=1, y=1, width=2, height=2, orientation=225, volume=3, color=8)",
+          "input_value": {"color":8,"grid":[[8,0],[8,8]],"height":2,"id":"o06bbbdc98e71","kind":"l6747","orientation":225,"volume":3,"width":2,"x":1,"y":1},
+          "output_value": {"color":8,"grid":[[8,0],[8,8]],"height":2,"id":"o06bbbdc98e71","kind":"l6747","marker_color":1,"orientation":225,"volume":4,"width":2,"x":1,"y":1}
         },
         {
           "instance_name": "o812b7881ec0e",
@@ -81,9 +81,9 @@
             [0, 0, 0, 0, 0, 0, 0],
             [0, 0, 0, 0, 0, 0, 0]
           ],
-          "implementation": "o812b7881ec0e is Object(kind=l6747, x=4, y=3, width=2, height=2, orientation=45, volume=3, color=8)",
-          "input_value": {"color":8,"height":2,"id":"o812b7881ec0e","kind":"l6747","orientation":45,"volume":3,"width":2,"x":4,"y":3},
-          "output_value": {"color":8,"height":2,"id":"o812b7881ec0e","kind":"l6747","marker_color":1,"orientation":45,"volume":4,"width":2,"x":4,"y":3}
+          "implementation": "o812b7881ec0e is Object(grid=[[8, 8], [0, 8]], kind=l6747, x=4, y=3, width=2, height=2, orientation=45, volume=3, color=8)",
+          "input_value": {"color":8,"grid":[[8,8],[0,8]],"height":2,"id":"o812b7881ec0e","kind":"l6747","orientation":45,"volume":3,"width":2,"x":4,"y":3},
+          "output_value": {"color":8,"grid":[[8,8],[0,8]],"height":2,"id":"o812b7881ec0e","kind":"l6747","marker_color":1,"orientation":45,"volume":4,"width":2,"x":4,"y":3}
         }
       ]
     },
@@ -133,9 +133,9 @@
             [0, 0, 0, 0, 0, 0, 0],
             [0, 0, 0, 0, 0, 0, 0]
           ],
-          "implementation": "o3a91dc0b584b is Object(kind=l6747, x=4, y=0, width=2, height=2, orientation=45, volume=3, color=8)",
-          "input_value": {"color":8,"height":2,"id":"o3a91dc0b584b","kind":"l6747","orientation":45,"volume":3,"width":2,"x":4,"y":0},
-          "output_value": {"color":8,"height":2,"id":"o3a91dc0b584b","kind":"l6747","marker_color":1,"orientation":45,"volume":4,"width":2,"x":4,"y":0}
+          "implementation": "o3a91dc0b584b is Object(grid=[[8, 8], [0, 8]], kind=l6747, x=4, y=0, width=2, height=2, orientation=45, volume=3, color=8)",
+          "input_value": {"color":8,"grid":[[8,8],[0,8]],"height":2,"id":"o3a91dc0b584b","kind":"l6747","orientation":45,"volume":3,"width":2,"x":4,"y":0},
+          "output_value": {"color":8,"grid":[[8,8],[0,8]],"height":2,"id":"o3a91dc0b584b","kind":"l6747","marker_color":1,"orientation":45,"volume":4,"width":2,"x":4,"y":0}
         },
         {
           "instance_name": "o1d5b3380e76e",
@@ -163,9 +163,9 @@
             [0, 0, 0, 0, 0, 0, 0],
             [0, 0, 0, 0, 0, 0, 0]
           ],
-          "implementation": "o1d5b3380e76e is Object(kind=l6747, x=2, y=2, width=2, height=2, orientation=225, volume=3, color=8)",
-          "input_value": {"color":8,"height":2,"id":"o1d5b3380e76e","kind":"l6747","orientation":225,"volume":3,"width":2,"x":2,"y":2},
-          "output_value": {"color":8,"height":2,"id":"o1d5b3380e76e","kind":"l6747","marker_color":1,"orientation":225,"volume":4,"width":2,"x":2,"y":2}
+          "implementation": "o1d5b3380e76e is Object(grid=[[8, 0], [8, 8]], kind=l6747, x=2, y=2, width=2, height=2, orientation=225, volume=3, color=8)",
+          "input_value": {"color":8,"grid":[[8,0],[8,8]],"height":2,"id":"o1d5b3380e76e","kind":"l6747","orientation":225,"volume":3,"width":2,"x":2,"y":2},
+          "output_value": {"color":8,"grid":[[8,0],[8,8]],"height":2,"id":"o1d5b3380e76e","kind":"l6747","marker_color":1,"orientation":225,"volume":4,"width":2,"x":2,"y":2}
         },
         {
           "instance_name": "oe29de8da7b6d",
@@ -193,9 +193,9 @@
             [0, 0, 0, 1, 8, 0, 0],
             [0, 0, 0, 8, 8, 0, 0]
           ],
-          "implementation": "oe29de8da7b6d is Object(kind=l6747, x=3, y=5, width=2, height=2, orientation=135, volume=3, color=8)",
-          "input_value": {"color":8,"height":2,"id":"oe29de8da7b6d","kind":"l6747","orientation":135,"volume":3,"width":2,"x":3,"y":5},
-          "output_value": {"color":8,"height":2,"id":"oe29de8da7b6d","kind":"l6747","marker_color":1,"orientation":135,"volume":4,"width":2,"x":3,"y":5}
+          "implementation": "oe29de8da7b6d is Object(grid=[[0, 8], [8, 8]], kind=l6747, x=3, y=5, width=2, height=2, orientation=135, volume=3, color=8)",
+          "input_value": {"color":8,"grid":[[0,8],[8,8]],"height":2,"id":"oe29de8da7b6d","kind":"l6747","orientation":135,"volume":3,"width":2,"x":3,"y":5},
+          "output_value": {"color":8,"grid":[[0,8],[8,8]],"height":2,"id":"oe29de8da7b6d","kind":"l6747","marker_color":1,"orientation":135,"volume":4,"width":2,"x":3,"y":5}
         }
       ]
     },
@@ -245,9 +245,9 @@
             [0, 0, 0, 0, 0, 0, 0],
             [0, 0, 0, 0, 0, 0, 0]
           ],
-          "implementation": "oe1ac1e9c728c is Object(kind=l6747, x=5, y=0, width=2, height=2, orientation=45, volume=3, color=8)",
-          "input_value": {"color":8,"height":2,"id":"oe1ac1e9c728c","kind":"l6747","orientation":45,"volume":3,"width":2,"x":5,"y":0},
-          "output_value": {"color":8,"height":2,"id":"oe1ac1e9c728c","kind":"l6747","marker_color":1,"orientation":45,"volume":4,"width":2,"x":5,"y":0}
+          "implementation": "oe1ac1e9c728c is Object(grid=[[8, 8], [0, 8]], kind=l6747, x=5, y=0, width=2, height=2, orientation=45, volume=3, color=8)",
+          "input_value": {"color":8,"grid":[[8,8],[0,8]],"height":2,"id":"oe1ac1e9c728c","kind":"l6747","orientation":45,"volume":3,"width":2,"x":5,"y":0},
+          "output_value": {"color":8,"grid":[[8,8],[0,8]],"height":2,"id":"oe1ac1e9c728c","kind":"l6747","marker_color":1,"orientation":45,"volume":4,"width":2,"x":5,"y":0}
         },
         {
           "instance_name": "o58a9534f3655",
@@ -275,9 +275,9 @@
             [0, 0, 0, 0, 0, 0, 0],
             [0, 0, 0, 0, 0, 0, 0]
           ],
-          "implementation": "o58a9534f3655 is Object(kind=l6747, x=0, y=1, width=2, height=2, orientation=315, volume=3, color=8)",
-          "input_value": {"color":8,"height":2,"id":"o58a9534f3655","kind":"l6747","orientation":315,"volume":3,"width":2,"x":0,"y":1},
-          "output_value": {"color":8,"height":2,"id":"o58a9534f3655","kind":"l6747","marker_color":1,"orientation":315,"volume":4,"width":2,"x":0,"y":1}
+          "implementation": "o58a9534f3655 is Object(grid=[[8, 8], [8, 0]], kind=l6747, x=0, y=1, width=2, height=2, orientation=315, volume=3, color=8)",
+          "input_value": {"color":8,"grid":[[8,8],[8,0]],"height":2,"id":"o58a9534f3655","kind":"l6747","orientation":315,"volume":3,"width":2,"x":0,"y":1},
+          "output_value": {"color":8,"grid":[[8,8],[8,0]],"height":2,"id":"o58a9534f3655","kind":"l6747","marker_color":1,"orientation":315,"volume":4,"width":2,"x":0,"y":1}
         },
         {
           "instance_name": "o5b57cbfb98c2",
@@ -305,9 +305,9 @@
             [0, 0, 0, 0, 0, 0, 0],
             [0, 0, 0, 0, 0, 0, 0]
           ],
-          "implementation": "o5b57cbfb98c2 is Object(kind=l6747, x=3, y=3, width=2, height=2, orientation=225, volume=3, color=8)",
-          "input_value": {"color":8,"height":2,"id":"o5b57cbfb98c2","kind":"l6747","orientation":225,"volume":3,"width":2,"x":3,"y":3},
-          "output_value": {"color":8,"height":2,"id":"o5b57cbfb98c2","kind":"l6747","marker_color":1,"orientation":225,"volume":4,"width":2,"x":3,"y":3}
+          "implementation": "o5b57cbfb98c2 is Object(grid=[[8, 0], [8, 8]], kind=l6747, x=3, y=3, width=2, height=2, orientation=225, volume=3, color=8)",
+          "input_value": {"color":8,"grid":[[8,0],[8,8]],"height":2,"id":"o5b57cbfb98c2","kind":"l6747","orientation":225,"volume":3,"width":2,"x":3,"y":3},
+          "output_value": {"color":8,"grid":[[8,0],[8,8]],"height":2,"id":"o5b57cbfb98c2","kind":"l6747","marker_color":1,"orientation":225,"volume":4,"width":2,"x":3,"y":3}
         },
         {
           "instance_name": "oda2d685493eb",
@@ -335,9 +335,9 @@
             [1, 8, 0, 0, 0, 0, 0],
             [8, 8, 0, 0, 0, 0, 0]
           ],
-          "implementation": "oda2d685493eb is Object(kind=l6747, x=0, y=5, width=2, height=2, orientation=135, volume=3, color=8)",
-          "input_value": {"color":8,"height":2,"id":"oda2d685493eb","kind":"l6747","orientation":135,"volume":3,"width":2,"x":0,"y":5},
-          "output_value": {"color":8,"height":2,"id":"oda2d685493eb","kind":"l6747","marker_color":1,"orientation":135,"volume":4,"width":2,"x":0,"y":5}
+          "implementation": "oda2d685493eb is Object(grid=[[0, 8], [8, 8]], kind=l6747, x=0, y=5, width=2, height=2, orientation=135, volume=3, color=8)",
+          "input_value": {"color":8,"grid":[[0,8],[8,8]],"height":2,"id":"oda2d685493eb","kind":"l6747","orientation":135,"volume":3,"width":2,"x":0,"y":5},
+          "output_value": {"color":8,"grid":[[0,8],[8,8]],"height":2,"id":"oda2d685493eb","kind":"l6747","marker_color":1,"orientation":135,"volume":4,"width":2,"x":0,"y":5}
         }
       ]
     }

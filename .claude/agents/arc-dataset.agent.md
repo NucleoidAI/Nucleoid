@@ -129,19 +129,28 @@ formatting exactly:
 - `declarations[0]` holds every class declaration of the world model, because
   the solver runs it alone to build input states. Existing datasets declare one
   class,
-  `Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, ...)`;
+  `Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, ...)`;
   add another class only for a distinct sort of object the transformation needs.
-  Each class whose instances are annotated objects takes the optional
-  `kind: str = 'default'` first, which names no geometry, then the standard
+  Each class whose instances are annotated objects takes `grid: list` first,
+  the object's input cells: its input mask cropped to its nonzero bounding box,
+  as `Matrix.crop` crops it, a list of rows with each cell's color and `0`
+  where the box holds no cell of the object, so it has `height` rows, `width`
+  columns and `volume` nonzero cells. It then takes the optional
+  `kind: str = 'default'`, which names no geometry, then the standard
   entries
   `x: int, y: int, width: int, height: int, orientation: int, volume: int`, in
   that order, and its body assigns every parameter to `this` in that order,
-  starting with `this.kind is kind`. Every implementation passes its object's
-  kind first, as a bare word, such as `kind=l9100`, or `kind=unknown` for an
-  object of a shape that the pairs never show, so no instance takes the default.
-  The default keeps its quotes, because accepted Nucleoid takes only a literal
-  as a parameter default. Add only the descriptive properties the transformation
-  needs, such as categorical colors.
+  starting with `this.grid is grid` and `this.kind is kind`. Every
+  implementation passes its object's grid first, as a list literal such as
+  `grid=[[0, 4, 0], [4, 4, 4]]` or `grid=[[2]]`, and its kind second, as a
+  bare word, such as `kind=l9100`, or `kind=unknown` for an object of a shape
+  that the pairs never show, so no instance takes the default. No rule assigns
+  `grid`, so every output state keeps its object's input grid; the crop lives
+  only in the implementation and the states, and the instance masks keep
+  their full canvas. The default keeps its quotes, because accepted Nucleoid
+  takes only a literal as a parameter default. Add only the descriptive
+  properties the transformation needs, such as categorical colors; no
+  descriptive property is a matrix of cells.
 - `width` and `height` are the column and row counts of the object's own
   shape, the nonzero bounding box of its input mask. They do not change when
   only the orientation changes: a turn or mirror is the orientation's job.
@@ -258,11 +267,11 @@ The caller decides whether to propose the feature; you never start a NUC.
   unique across all datasets
   (`node -e "console.log(require('crypto').randomBytes(6).toString('hex'))"`).
 - `implementation` is
-  `<instance_name> is <Class>(kind=<kind>, x=<input_x>, y=<input_y>, width=<width>, height=<height>, orientation=<input_orientation>, volume=<volume>, ...)`,
+  `<instance_name> is <Class>(grid=<grid>, kind=<kind>, x=<input_x>, y=<input_y>, width=<width>, height=<height>, orientation=<input_orientation>, volume=<volume>, ...)`,
   constructing the instance's class (`Object` in existing datasets) with named
-  arguments matching its parameters, where `width` and `height` are the input
-  mask's nonzero bounding-box column and row counts and `volume` is its number
-  of nonzero cells, below its comment line.
+  arguments matching its parameters, where `grid` is the input mask cropped to
+  its nonzero bounding box, `width` and `height` are that box's column and row
+  counts and `volume` is its number of nonzero cells, below its comment line.
 - Never hand-write `input_value` or `output_value`. As `arc/src/analyzer.ts`
   does, run the Nucleoid executable (`NUCLEOID_EXECUTABLE`, else the debug
   build in `target/debug/`; build it with `cargo build` if missing) as
@@ -303,6 +312,8 @@ Verify with a throwaway script outside the repository; do not add tests:
   output masks reproduces `output_matrix`, cell for cell.
 - Every `input_value.volume` and `output_value.volume` equals the number of
   nonzero cells in the instance's input or output mask.
+- Every implementation's `grid`, and the `grid` of both its states, equals its
+  input mask cropped to the nonzero bounding box.
 - Every declaration and `implementation` starts with exactly one comment
   line in that convention, and no line inside a class or `if` body has one.
   Removing the comment lines leaves the code alone. Every statement in each

@@ -11,11 +11,11 @@ classBody            ::= ( NEWLINE INDENT fieldAssignment )+
 fieldAssignment      ::= 'this' '.' NAME assign NAME
 
 ifStmt               ::= 'if' expression ':' ruleBody
-ruleBody             ::= ( NEWLINE INDENT classRule )+
+ruleBody             ::= ( NEWLINE INDENT ( classRule | 'throw' expression ) )+
 classRule            ::= CLASS_REF '.' NAME assign expression
 
 labeledArgument      ::= NAME '=' literal
-literal              ::= INTEGER | NAME | '[' literal ( ',' literal )+ ']'
+literal              ::= INTEGER | NAME | '[' literal ( ',' literal )* ']'
 
 expression           ::= logicalOr ( 'if' logicalOr 'else' logicalOr )?
 logicalOr            ::= logicalAnd ( 'or' logicalAnd )?
@@ -47,6 +47,7 @@ objectEntry          ::= ( NAME | INTEGER ) ':' expression
 
 NAME                 ::= ( [A-Za-z_] [A-Za-z0-9_]* ) - RESERVED
 RESERVED             ::= 'and' | 'class' | 'else' | 'if' | 'in' | 'not' | 'of' | 'or' | 'this'
+                       | 'throw'
 CLASS_REF            ::= '$' NAME
 INTEGER              ::= [0-9]+
 STRING               ::= "'" [^']* "'"

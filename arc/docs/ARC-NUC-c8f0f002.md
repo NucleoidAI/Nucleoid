@@ -474,6 +474,22 @@ genesis `dataset.core.json`, `dataset.extension.json`, and
 same kind. No NUC was requested, so no proposal strategy was selected, and no
 solver run has measured this version, so its difference is unknown, not zero.
 
+### Grid first
+
+On 29-Nov-2026, at the user's request, the class takes `grid` first, before
+`kind`: the object's input cells, its input mask cropped to its nonzero
+bounding box, with `0` where the box holds no cell of the object. Its body
+sets `this.grid is grid` first, and every implementation passes its object's
+grid first, as in
+`o956c87d67c7c is Object(grid=[[1, 0, 0, 0, 0], [1, 1, 0, 0, 1], [0, 1, 1, 0, 0]], kind=l9100, x=0, y=0, width=5, height=3, orientation=0, volume=6, color=1)`.
+No rule reads or assigns `grid`, so every output state keeps its object's
+input grid. All 13 implementations gained `grid`, and every snapshot replays
+with the added `grid` and no other change.
+The [dataset grammar](../arc.ebnf) now allows a list literal with one
+item, as in this dataset's `[[8]]`.
+No solver run has measured the change, so its difference is unknown, not
+zero.
+
 ## Runs
 
 | Date | Command | Runtime | Exit status | Difference | Elapsed |

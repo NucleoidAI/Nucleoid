@@ -6,12 +6,12 @@ the solver and Nucleoid changes it needed, its runs, and what is still open.
 | Item | Status |
 | --- | --- |
 | Puzzle | [`data/training/9af7a82c.json`](../data/training/9af7a82c.json) |
-| Instruction dataset | [`dataset.9af7a82c.json`](../src/dataset/dataset.9af7a82c.json): the puzzle's 4 original training pairs and its test pair, 19 region instances; full-canvas zero-padded masks; orientation labelled by shape and the shared orientation comment added on 6-Nov-2026; descriptive `implementation` comments added on 7-Nov-2026; colors written as letters on 8-Nov-2026; respelled on 8-Nov-2026 with the `is` assignments of NUC 93 and bare words, every snapshot unchanged; colors written as numbers again on 8-Nov-2026; `volume` added as the sixth standard entry on 17-Nov-2026, replacing `cell_count`; since 27-Nov-2026 every rule is guarded by kind; since 27-Nov-2026 no rule changes `kind`, so every output keeps its input kind; one synthesized use case of kind `unknown` followed the last pair from 27-Nov-2026 until the user removed it on 28-Nov-2026 |
+| Instruction dataset | [`dataset.9af7a82c.json`](../src/dataset/dataset.9af7a82c.json): the puzzle's 4 original training pairs and its test pair, 19 region instances; full-canvas zero-padded masks; orientation labelled by shape and the shared orientation comment added on 6-Nov-2026; descriptive `implementation` comments added on 7-Nov-2026; colors written as letters on 8-Nov-2026; respelled on 8-Nov-2026 with the `is` assignments of NUC 93 and bare words, every snapshot unchanged; colors written as numbers again on 8-Nov-2026; `volume` added as the sixth standard entry on 17-Nov-2026, replacing `cell_count`; since 27-Nov-2026 every rule that changes a region is guarded by kind; since 27-Nov-2026 no rule changes `kind`, so every output keeps its input kind; one synthesized use case of kind `unknown` followed the last pair from 27-Nov-2026 until the user removed it on 28-Nov-2026; since 29-Nov-2026 a rule for every kind throws the grid of a region whose grid holds more than one color |
 | Output canvas | `FIT` |
 | Nucleoid enhancements | None recorded |
 | Solver changes | None specific to this puzzle; since 8-Nov-2026 every respelled dataset needs `is` assignments, which `src/lib/nucleoid.ts` enabled with `--is-assignment` until `d945213` made them the default; since 17-Nov-2026 `Matrix.locate` measures each object's `volume`, which `object.implementation` receives as `input_volume` |
 | Solver runs | 5 GitHub Actions runs, 1-2 Nov 2026: differences of 10 and 5, then three exact matches; none of the current version; none of the 8-Nov-2026 `is` version |
-| Updated | 28-Nov-2026 |
+| Updated | 29-Nov-2026 |
 
 ## Puzzle
 
@@ -454,6 +454,55 @@ implementations use every form that the use case's did. Only
 requested, so no proposal strategy was selected, and no solver run has measured
 this version, so its difference is unknown, not zero.
 
+### Grid first
+
+On 29-Nov-2026, at the user's request, the class takes `grid` first, before
+`kind`: the object's input cells, its input mask cropped to its nonzero
+bounding box, with `0` where the box holds no cell of the object. Its body
+sets `this.grid is grid` first, and every implementation passes its object's
+grid first, as in
+`o5fb8dee4c604 is Object(grid=[[0, 0, 1], [0, 0, 1], [1, 1, 1]], kind=l9100, x=0, y=0, width=3, height=3, orientation=135, volume=5, color=1)`.
+No rule reads or assigns `grid`, so every output state keeps its object's
+input grid. All 19 implementations gained `grid`, and every snapshot replays
+with the added `grid` and no other change.
+The [dataset grammar](../arc.ebnf) now allows a list literal with one
+item, as in this dataset's `[[3]]`.
+No solver run has measured the change, so its difference is unknown, not
+zero.
+
+### One color per grid
+
+On 29-Nov-2026, at the user's request, a class-level rule throws an error when
+an object's grid holds more than one color. It is the first declaration,
+before the kind conditional:
+
+```nuc
+if $Object.grid.flat().filter(cell => cell is not 0).distinct().length > 1:
+    throw $Object.grid
+```
+
+`flat()` lists the grid's cells, the filter drops the `0` cells, which fill the
+parts of the bounding box that the region does not cover, and `distinct()`
+keeps each color once. The condition reads no kind, so the rule holds every
+region to one color whatever its kind. It is a conditional of its own, because
+inside `if $Object.kind is l9100:` it would skip regions of every other kind.
+The rule reads `grid`, which [Grid first](#grid-first) left unread, and still
+no rule assigns it. The thrown value is the grid itself, so the rule adds no
+quote to the dataset. Nucleoid prints a thrown list with its cells joined by
+commas: an implementation with `grid=[[2, 2], [2, 3]]` stops the run with
+`Nucleoid execution failed: 2,2,2,3` and the line and column of that
+implementation, and the solver exits with 1.
+
+An offline replay with the solver's Nucleoid binary, `target\debug\nucleoid.exe`,
+ran every pair's implementations together, followed by `Object[:]`. It
+reproduced all 19 stored output states unchanged, because every region holds a
+single color. A two-color grid raised the error both with `kind=l9100` and
+with the default kind, and a one-color grid with `0` cells raised none. The
+[dataset grammar](../arc.ebnf) now allows `throw` and an expression in an `if`
+body, and reserves `throw`. [`dataset.pdf`](../dataset.pdf) was regenerated.
+No NUC was requested, so no proposal strategy was selected, and no solver run
+has measured this version, so its difference is unknown, not zero.
+
 ## Runs
 
 | Date | Run | Commit | Exit status | Difference | Seconds |
@@ -515,3 +564,9 @@ zero.
 - **The version without the use case is unmeasured.** No solver run has
   measured the 28-Nov-2026 version, so whether dropping the use case changes
   this puzzle's result is unknown.
+- **The one-color check is unmeasured.** No solver run has measured the
+  29-Nov-2026 version, so whether the check changes this puzzle's result, or
+  ever stops one of its runs, is unknown. Every run's few-shot context now
+  shows the check, and a model that copies it into a puzzle whose objects
+  hold several colors, such as those of `dataset.6150a2bd.json`, would stop
+  that run.

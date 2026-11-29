@@ -1,5 +1,5 @@
 {
-  "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume",
+  "class_declaration": "class Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int):\n    this.grid is grid\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume",
   "declarations": [
     "if $Object.kind is l9100:\n    $Object.height is $Object.height@first * 2\n    $Object.volume is $Object.volume@first * 2"
   ],
@@ -35,9 +35,9 @@
             [9, 1, 4],
             [9, 1, 4]
           ],
-          "implementation": "o54b166493c46 is Object(kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9)",
-          "input_value": {"height":3,"id":"o54b166493c46","kind":"l9100","orientation":0,"volume":9,"width":3,"x":0,"y":0},
-          "output_value": {"height":6,"id":"o54b166493c46","kind":"l9100","orientation":0,"volume":18,"width":3,"x":0,"y":0}
+          "implementation": "o54b166493c46 is Object(grid=[[9, 1, 4], [9, 1, 4], [2, 1, 1]], kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9)",
+          "input_value": {"grid":[[9,1,4],[9,1,4],[2,1,1]],"height":3,"id":"o54b166493c46","kind":"l9100","orientation":0,"volume":9,"width":3,"x":0,"y":0},
+          "output_value": {"grid":[[9,1,4],[9,1,4],[2,1,1]],"height":6,"id":"o54b166493c46","kind":"l9100","orientation":0,"volume":18,"width":3,"x":0,"y":0}
         }
       ]
     },
@@ -71,9 +71,9 @@
             [7, 6, 7],
             [4, 8, 4]
           ],
-          "implementation": "o277b0edf4557 is Object(kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9)",
-          "input_value": {"height":3,"id":"o277b0edf4557","kind":"l9100","orientation":0,"volume":9,"width":3,"x":0,"y":0},
-          "output_value": {"height":6,"id":"o277b0edf4557","kind":"l9100","orientation":0,"volume":18,"width":3,"x":0,"y":0}
+          "implementation": "o277b0edf4557 is Object(grid=[[4, 8, 4], [7, 6, 7], [8, 7, 8]], kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9)",
+          "input_value": {"grid":[[4,8,4],[7,6,7],[8,7,8]],"height":3,"id":"o277b0edf4557","kind":"l9100","orientation":0,"volume":9,"width":3,"x":0,"y":0},
+          "output_value": {"grid":[[4,8,4],[7,6,7],[8,7,8]],"height":6,"id":"o277b0edf4557","kind":"l9100","orientation":0,"volume":18,"width":3,"x":0,"y":0}
         }
       ]
     },
@@ -107,9 +107,9 @@
             [9, 5, 5],
             [7, 7, 7]
           ],
-          "implementation": "o342ec195f31f is Object(kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9)",
-          "input_value": {"height":3,"id":"o342ec195f31f","kind":"l9100","orientation":0,"volume":9,"width":3,"x":0,"y":0},
-          "output_value": {"height":6,"id":"o342ec195f31f","kind":"l9100","orientation":0,"volume":18,"width":3,"x":0,"y":0}
+          "implementation": "o342ec195f31f is Object(grid=[[7, 7, 7], [9, 5, 5], [5, 1, 7]], kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9)",
+          "input_value": {"grid":[[7,7,7],[9,5,5],[5,1,7]],"height":3,"id":"o342ec195f31f","kind":"l9100","orientation":0,"volume":9,"width":3,"x":0,"y":0},
+          "output_value": {"grid":[[7,7,7],[9,5,5],[5,1,7]],"height":6,"id":"o342ec195f31f","kind":"l9100","orientation":0,"volume":18,"width":3,"x":0,"y":0}
         }
       ]
     },
@@ -143,9 +143,9 @@
             [2, 6, 9],
             [2, 6, 9]
           ],
-          "implementation": "oaa6b82d62f4e is Object(kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9)",
-          "input_value": {"height":3,"id":"oaa6b82d62f4e","kind":"l9100","orientation":0,"volume":9,"width":3,"x":0,"y":0},
-          "output_value": {"height":6,"id":"oaa6b82d62f4e","kind":"l9100","orientation":0,"volume":18,"width":3,"x":0,"y":0}
+          "implementation": "oaa6b82d62f4e is Object(grid=[[2, 6, 9], [2, 6, 9], [2, 9, 2]], kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9)",
+          "input_value": {"grid":[[2,6,9],[2,6,9],[2,9,2]],"height":3,"id":"oaa6b82d62f4e","kind":"l9100","orientation":0,"volume":9,"width":3,"x":0,"y":0},
+          "output_value": {"grid":[[2,6,9],[2,6,9],[2,9,2]],"height":6,"id":"oaa6b82d62f4e","kind":"l9100","orientation":0,"volume":18,"width":3,"x":0,"y":0}
         }
       ]
     },
@@ -179,9 +179,9 @@
             [8, 5, 2],
             [2, 9, 2]
           ],
-          "implementation": "o8c1478ec6c90 is Object(kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9)",
-          "input_value": {"height":3,"id":"o8c1478ec6c90","kind":"l9100","orientation":0,"volume":9,"width":3,"x":0,"y":0},
-          "output_value": {"height":6,"id":"o8c1478ec6c90","kind":"l9100","orientation":0,"volume":18,"width":3,"x":0,"y":0}
+          "implementation": "o8c1478ec6c90 is Object(grid=[[2, 9, 2], [8, 5, 2], [2, 2, 8]], kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9)",
+          "input_value": {"grid":[[2,9,2],[8,5,2],[2,2,8]],"height":3,"id":"o8c1478ec6c90","kind":"l9100","orientation":0,"volume":9,"width":3,"x":0,"y":0},
+          "output_value": {"grid":[[2,9,2],[8,5,2],[2,2,8]],"height":6,"id":"o8c1478ec6c90","kind":"l9100","orientation":0,"volume":18,"width":3,"x":0,"y":0}
         }
       ]
     }
