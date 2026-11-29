@@ -7031,3 +7031,25 @@ Copyright 2020 Nucleoid
 
 This document is licensed under the Apache License, Version 2.0. See
 [LICENSE](../LICENSE) for the full text.
+
+## Reusable compiled programs (Rust library)
+
+- [NUC 171](nuc-0171.md) adds the opaque owned
+  `nucleoid::CompiledProgram`. `CompiledProgram::new(source: &str)` returns
+  the existing typed `Result<CompiledProgram>` after validating source once.
+  Construction runs nothing; the original source string can then be dropped.
+- `Runtime::run_compiled(&mut self, program: &CompiledProgram)` returns
+  `Result<Value>` without reparsing. Borrow one program repeatedly in the
+  same runtime or in different independent runtimes, always using the
+  receiver's current model rather than a captured state.
+- Each call shares `run`'s fresh scope, atomic transaction, propagation,
+  histories, deletion handling, deferred suites, return/error positions and
+  assertion accounting. Syntax remains immutable; standing declarations
+  installed by execution may outlive the compiled program.
+- No mutable/raw AST getter or unchecked constructor is exposed. Compile and
+  runtime errors retain their exact kinds, messages and source positions,
+  including accepted sources that fail only when executed.
+- `run`, `check`, `clear`, runtime cloning and every existing source form
+  remain unchanged. This adds no language syntax, built-in or mode flag.
+  The [normative embedding contract](../nucleoid.spec.md#reusable-compiled-programs)
+  specifies the complete execution and rollback semantics.

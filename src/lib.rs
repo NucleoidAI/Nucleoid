@@ -84,6 +84,7 @@
 )]
 
 pub mod builtins;
+mod compiled_program;
 pub mod error;
 pub mod expression;
 pub mod graph;
@@ -100,6 +101,8 @@ pub mod statement;
 pub mod transaction;
 pub mod value;
 
+#[doc(inline)]
+pub use compiled_program::CompiledProgram;
 pub use error::{Error, ErrorKind, Position, Result};
 pub use runtime::{AssertionFailure, Runtime};
 pub use value::{ObjectId, Value};

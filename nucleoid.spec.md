@@ -31846,3 +31846,42 @@ assert(solo.map(s -> s.node), ["alone"])
   four, three and five ordered canonical assertions, and explicit return
   `1`. Only the isolated-filter expressions are shortened; every
   historical executable case remains byte-identical.
+
+## Reusable compiled programs
+
+- The Rust library exposes
+  `CompiledProgram::new(source: &str) -> Result<CompiledProgram>`. It calls
+  the existing `statement::compile` once and owns the validated typed
+  program, including its top-level source positions. The caller may change
+  or drop the original source string after construction.
+- Construction executes nothing, resolves no runtime names and captures no
+  runtime, scope, values or object/node IDs. A source that parses but fails
+  during execution still constructs a program and retains that execution
+  failure when run against the same state.
+- `Runtime::run_compiled(&mut self, program: &CompiledProgram) -> Result<Value>`
+  borrows this immutable program without reparsing. The same program may
+  run repeatedly against one runtime's current state or independently
+  against different runtimes.
+- Every invocation shares `run`'s execution path: a fresh scope, the existing
+  whole-program transaction, initial deletion-tracking reset, dependency
+  propagation, histories, deferred suites, returns and source diagnostics.
+  It produces exactly the result or error that `run(original_source)` would
+  produce against that receiving runtime.
+- Execution does not mutate the retained syntax. Existing statement-to-node
+  conversion owns the syntax it needs for execution and standing declarations,
+  including frozen `.value` reads. Installed declarations may continue to
+  propagate after the compiled program is dropped.
+- Failed invocations roll back state and graph writes under the existing
+  transaction/savepoint contract. Assertion failures and the cumulative
+  executed-assertion counter retain their existing behavior, including
+  assertions reached before rollback; a failed `assert` is not a new exception.
+- `CompiledProgram` has private fields and no public AST getter, mutation
+  method, unchecked constructor or execution path for caller-built ASTs.
+  The existing public raw `Program` and `statement::compile` API are unchanged.
+- `run` still compiles before starting execution; `check`, `clear`,
+  `Runtime: Clone`, serialization and all other existing APIs retain their
+  behavior. In particular, `clear` does not reset `assertions_run`.
+- Compilation and execution forward all existing error kinds, exact messages
+  and positions. Parser retry ordering, accepted source forms and all
+  syntax/execution bounds remain unchanged. This adds no language spelling,
+  keyword, built-in, cache switch or alternate interpreter.
