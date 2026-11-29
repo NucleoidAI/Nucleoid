@@ -1,12 +1,9 @@
 import * as nucleoid from "./lib/nucleoid";
 import * as llm from "./lib/llm";
-import * as milestone from "./lib/milestone.ts";
 import * as Matrix from "./lib/Matrix.ts";
 import object from "./object.ts";
 
 export async function induce({ train }) {
-  milestone.inducing_declarations();
-
   const {
     result: { class_declaration, declarations, output_canvas },
   } = await llm.generate({
@@ -35,29 +32,10 @@ export async function induce({ train }) {
     ],
   });
 
-  milestone.declarations_induced({
-    declarations: [class_declaration, ...declarations],
-    output_canvas,
-  });
-
   return { class_declaration, declarations, output_canvas };
 }
 
-export async function segment({
-  attempt_number,
-  attempts,
-  train,
-  pair_number,
-}) {
-  const [{ input_matrix, output_matrix }] = train.dataset;
-
-  milestone.segmenting_training_objects({
-    attempt_number,
-    pair_number,
-    input_matrix,
-    output_matrix,
-  });
-
+export async function segment({ attempts, train }) {
   const { result: instances } = await llm.generate({
     grammar: true,
     messages: [
@@ -91,14 +69,10 @@ export async function segment({
     ],
   });
 
-  milestone.training_objects_segmented({ instances });
-
   return { instances };
 }
 
-export async function encode({ instance_name, train, input_matrix, instance }) {
-  milestone.encoding_instance({ instance_name });
-
+export async function encode({ instance_name, train, instance }) {
   instance.instance_name = instance_name;
 
   const { x, y, width, height, volume } = Matrix.measure(
@@ -118,8 +92,15 @@ export async function encode({ instance_name, train, input_matrix, instance }) {
     volume,
   });
 
-  milestone.instantiating_instance({ instance_name });
+  return { implementation };
+}
 
+export async function instantiate({
+  train,
+  input_matrix,
+  instance,
+  implementation,
+}) {
   const canvas_width: number = input_matrix[0].length;
   const canvas_height: number = input_matrix.length;
   const input_value = await nucleoid.run(
@@ -131,14 +112,8 @@ export async function encode({ instance_name, train, input_matrix, instance }) {
     ].join("\n\n")
   );
 
-  milestone.instance_encoded({
-    instance_name,
-    input_instance_matrix: instance.input_instance_matrix,
-    output_instance_matrix: instance.output_instance_matrix,
-    implementation,
-    input_value,
-  });
-
   instance.implementation = implementation;
   instance.input_value = input_value;
+
+  return { input_value };
 }

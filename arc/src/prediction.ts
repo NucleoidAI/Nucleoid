@@ -1,16 +1,15 @@
 import * as Matrix from "./lib/Matrix";
 import * as llm from "./lib/llm";
-import * as milestone from "./lib/milestone.ts";
 import object from "./object.ts";
 import * as nucleoid from "./lib/nucleoid";
 
-export async function segment({ attempt_number, train, test_input_matrix }) {
-  milestone.segmenting_test_input({ attempt_number });
-
+export function separate({ test_input_matrix }) {
   const partial_matrices = Matrix.separate(test_input_matrix, 8, false, 0);
 
-  milestone.test_input_separated({ test_input_matrix, partial_matrices });
+  return { partial_matrices };
+}
 
+export async function segment({ train, partial_matrices }) {
   const partial_instances = [];
 
   for (const partial_matrix of partial_matrices) {
@@ -95,17 +94,10 @@ export async function segment({ attempt_number, train, test_input_matrix }) {
     partial_instances.push(...instances);
   }
 
-  milestone.test_input_segmented({ instances: partial_instances });
-
   return { instances: partial_instances };
 }
 
-export async function encode({
-  train,
-  test_input_matrix,
-  instance_name,
-  input_instance_matrix,
-}) {
+export async function encode({ train, instance_name, input_instance_matrix }) {
   const instance = {
     instance_name,
     input_instance_matrix,
@@ -127,13 +119,14 @@ export async function encode({
     volume,
   });
 
-  milestone.test_implementation_generated({
-    instance_name,
-    input_instance_matrix,
-    implementation,
-  });
-  milestone.instantiating_instance({ instance_name });
+  return { implementation };
+}
 
+export async function instantiate({
+  train,
+  test_input_matrix,
+  implementation,
+}) {
   const canvas_width: number = test_input_matrix[0].length;
   const canvas_height: number = test_input_matrix.length;
   const input_value = await nucleoid.run(
@@ -145,20 +138,11 @@ export async function encode({
     ].join("\n\n")
   );
 
-  milestone.test_instance_encoded({ instance_name, input_value });
-
-  return { implementation, input_value };
+  return { input_value };
 }
 
-export async function render({ phase, test_input_matrix, train, instance }) {
+export async function render({ test_input_matrix, train, instance }) {
   const { x, y } = instance.output_value;
-
-  milestone.rendering_output({
-    phase,
-    instance_name: instance.instance_name,
-    input_instance_matrix: instance.input_instance_matrix,
-    output_value: instance.output_value,
-  });
 
   const { output_instance_matrix } = await llm.generate({
     few_shot: null,

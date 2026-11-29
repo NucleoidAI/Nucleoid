@@ -100,8 +100,9 @@ between that code and the log. At the time of writing, `start()` writes
    prediction stage's prompts read the synthesized pairs from `train` as
    training examples, like the others, which is intended and not an
    abnormality.
-4. `learning.encode` (LLM, then Nucleoid on `declarations[0]` plus the
-   implementation): `implementation`, `input_value`. Every Nucleoid program
+4. `learning.encode` (LLM): `implementation`; then `learning.instantiate`
+   (Nucleoid on `declarations[0]` plus the implementation): `input_value`.
+   Every Nucleoid program
    starts with `canvas_width` and `canvas_height`, the column and row counts
    of the pair's own `input_matrix`, or of `test_input_matrix` in steps 7
    and 8. The training pairs' instances are constructed first. Each
@@ -110,7 +111,9 @@ between that code and the log. At the time of writing, `start()` writes
    instance's name, with `x`, `y`, `width` and `height` of its located input
    object and `orientation` turned with it, every other argument unchanged.
 5. `object.execute` (Nucleoid on all declarations, implementations and
-   `Object[:]`, once per pair): each training instance's `output_value`. Every
+   `Object[:]`, once per pair), then `object.attach`, which matches each
+   returned object to its instance by `id`: each training instance's
+   `output_value`. Every
    pair, synthesized or not, is one world on its own canvas. Steps 3 to 5
    form one training attempt, run up to three times: each failed attempt
    before the last adds `{ error }`, the failure's message, to the top-level
@@ -118,8 +121,10 @@ between that code and the log. At the time of writing, `start()` writes
    `learning.segment` prompt receives that list. Logs written before
    29-Nov-2026 have no `attempts`.
 6. `prediction.segment` (LLM): the test `input_instances[].input_instance_matrix`.
-7. `prediction.encode` (LLM, then Nucleoid): test `implementation`, `input_value`.
-8. `object.execute` (Nucleoid): test `output_value`. Steps 6 to 8 form one
+7. `prediction.encode` (LLM), then `prediction.instantiate` (Nucleoid): test
+   `implementation`, `input_value`.
+8. `object.execute` (Nucleoid), then `object.attach`: test `output_value`.
+   Steps 6 to 8 form one
    test attempt, also run up to three times when step 8 fails. The log's
    `test_instances` are the successful attempt's; failed test attempts show
    only in the terminal.

@@ -311,9 +311,12 @@ prompts, programs, matrices, provider settings, or scoring.
 
 Milestone functions in `src\lib\milestone.ts` mark each point in a run that shows
 output, such as a stage, a step about to start, or a step's result, and are the
-only callers of the `src\lib\terminal.ts` renderer. The learning, augmentation,
-and prediction modules, the OpenRouter client, and the entry point report
-progress only through them.
+only callers of the `src\lib\terminal.ts` renderer. `src\flow.ts` calls every
+milestone of the learning, augmentation, and prediction stages itself, before
+or after the step it marks, so `src\learning.ts`, `src\augmentation.ts`,
+`src\prediction.ts`, and `src\object.ts` display nothing. Elsewhere, only the
+OpenRouter client shows each model call's reasoning, usage, and cache alert,
+and the entry point the failure box.
 
 `milestone.state` displays one `Learning · State · Attempt <k>` table for each
 training pair, once the pair's instances are encoded, and one
@@ -3612,7 +3615,7 @@ five arguments once as `name=<integer>`, or the run fails. A list argument
 carries over unchanged too, so a list of cell positions, such as `points` in
 `dataset.44f52bb0.json`, still describes the source object. Nucleoid then
 evaluates the implementation on the synthesized pair's canvas, as
-`learning.encode` does.
+`learning.instantiate` does.
 
 ##### 4. Create instances in Nucleoid session
 

@@ -1,7 +1,6 @@
 import * as llm from "./lib/llm.ts";
 import * as Matrix from "./lib/Matrix.ts";
 import * as nucleoid from "./lib/nucleoid";
-import * as milestone from "./lib/milestone.ts";
 
 async function orientation({ train, instance }) {
   const { orientation } = await llm.generate({
@@ -131,8 +130,6 @@ async function implementation({
 }
 
 async function execute({
-  phase,
-  attempt_number,
   class_declaration,
   declarations,
   input_matrix,
@@ -153,8 +150,10 @@ async function execute({
     ].join("\n\n")
   );
 
-  milestone.state({ phase, attempt_number, objects });
+  return { objects };
+}
 
+function attach({ objects, instances }) {
   objects.forEach((object) => {
     const found_instance = instances.find(
       ({ instance_name }) => object.id === instance_name
@@ -163,4 +162,4 @@ async function execute({
   });
 }
 
-export default { orientation, implementation, execute };
+export default { orientation, implementation, execute, attach };
