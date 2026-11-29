@@ -236,7 +236,7 @@ truthyValueAssignment
  *   UnaryOp::Word, which reads that name when something defines it and
  *   otherwise its own text.
  * - Item positions: each expression of a listDisplay without a
- *   comprehension, the expression of each 'objectKey COLON expression'
+ *   comprehension, the expression of each valuedObjectProperty
  *   entry, and the expression after ASSIGN of each 'name ASSIGN expression'
  *   argument of a label call, which primary defines. They lie anywhere in
  *   the value, through every construct, including conditions, branches,
@@ -1011,12 +1011,29 @@ objectEntries
 
 explicitObjectEntry
     ::= rest expression                                     /* spread */
-      | objectKey COLON expression
+      | valuedObjectProperty
 
-/* Only an explicit key:value entry may follow an entry without a comma. */
+/* After a complete value, consume COMMA first. Without it, only an existing
+   key immediately followed by COLON, or NUMBER in the number-led fallback,
+   may start another entry. Shorthand and spread do not gain adjacency. */
 adjacentObjectEntries
-    ::= objectKey COLON expression lineSeparator*
+    ::= valuedObjectProperty lineSeparator*
         (COMMA lineSeparator* objectEntries? | adjacentObjectEntries)?
+
+valuedObjectProperty
+    ::= objectKey (COLON expression | numberLedObjectValue)
+
+/* Only after the entire original whole-input parse-pass sequence fails.
+   Check the immediate NUMBER without consuming it separately, then parse
+   the complete unchanged ordinary object item in object-value context.
+   Operators, postfixes, assignments, conditionals and item-word branches
+   retain priority; the result need not be numeric. No layout is skipped
+   between key and value, and nonnumber starts still require COLON. */
+numberLedObjectValue
+    ::= numberLedValueStart expression
+
+numberLedValueStart
+    ::= ""  /* empty, only when the immediate next token is NUMBER */
 
 objectKey
     ::= name
@@ -1382,6 +1399,18 @@ REGEX_ESCAPE
  * interpolation of that run reads the range. When it fails too, its error
  * replaces the error above only when it lies further into the source, by
  * line and column.
+ * Only when that entire original sequence fails, range and listLineBreak
+ * runs included, the whole sequence runs once more from a fresh parser
+ * reading numberLedObjectValue. Start again with ordinary comma-separated
+ * lists and without range readings, preserving the original tokens and
+ * inter-token physical line metadata. Every restart, rewind, probe,
+ * tentative statement, range run and interpolation keeps this private
+ * object-value mode. An interpolation inherits the enclosing pass; it
+ * never enables number-led values ahead of an accepted whole-input retry.
+ * Keep every successful original parse, including runtime-failing parses.
+ * If the new sequence also fails, its error replaces the original only
+ * when its line/column is further into the source. This adds one finite
+ * outer retry and changes no nesting or chain limit.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -1512,6 +1541,8 @@ REGEX_ESCAPE
  * An object containing spread uses Expr::SpreadObject, with later entries
  * winning; otherwise it uses Expr::ObjectLiteral. Numeric keys become text,
  * and a shorthand entry 'name' is the entry 'name: name'.
+ * A number-led entry keeps the same full value expression as its colon
+ * spelling; item marking, ordered entries and canonical colons are unchanged.
  *
  * Source map:
  * Tokens/keywords: src\lang\ast\lexer\raw.rs and lexer\token.rs.
@@ -1575,4 +1606,8 @@ REGEX_ESCAPE
  * parser\primary.rs, parser\postfix.rs, parser\expression.rs and
  * parser\statement.rs, the mode carried into interpolations in
  * parser\template.rs, and the evaluation in src\lang\ast\operator\range.rs.
+ * Number-led object values: the private ObjectValues mode and immediate
+ * key/value and adjacent-property guards in parser\primary.rs; the outer
+ * complete-sequence fallback and mode-preserving restarts in parser\source.rs;
+ * the range reset in parser\range.rs and interpolation in parser\template.rs.
  */

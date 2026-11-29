@@ -2274,7 +2274,9 @@ assert(first.payload.ready, true)
 
 - [NUC 44](nuc-0044.md) uses the same ordered explicit
   properties and per-instance receiver reads as the comma-bearing spelling.
-- Only a key/colon pair after a fully parsed value can omit its comma.
+- The original form requires a key/colon pair after a fully parsed value.
+  The [number-led form](#colon-free-number-led-object-values)
+  also permits a key/number pair, only after every original parse fails.
   Shorthand qualification, list/call commas, class rules, aliases, `.value`
   snapshots and transaction failures remain unchanged.
 - The [root contract](../nucleoid.spec.md#comma-free-explicit-object-properties)
@@ -4857,6 +4859,44 @@ queue
   and closing a status both reach it without an imperative walk.
 - See [NUC 135](nuc-0135.md) and the
   [root contract](../nucleoid.spec.md#negated-membership-with-in).
+
+## Colon-free number-led object values
+
+**Number led records preserve class rules and rollback**
+
+```nuc
+class Gauge
+first = Gauge()
+second = Gauge()
+first.level = 2
+second.level = 5
+$Gauge.metrics = {bias 1 + $Gauge.level, scale 2}
+assert(first.metrics.bias, 3)
+assert(second.metrics.bias, 6)
+first.level = 7
+assert(first.metrics.bias, 8)
+assert(second.metrics.bias, 6)
+message = ""
+try:
+    first.level = 9
+    first.metrics = {bias 1 + missing, scale 2}
+catch error:
+    message = error
+assert(message, ReferenceError("missing is not defined"))
+assert(first.level, 7)
+assert(first.metrics.bias, 8)
+1
+# return: 1
+```
+
+- [NUC 168](nuc-0168.md) reuses the complete ordinary value parser
+  for each number-led field. Each instance keeps its receiver and live
+  dependency; the failing update keeps its whole ReferenceError and rolls
+  back both the level and metrics.
+- Explicit colons and every successful original whole-input parse remain
+  supported. The [root contract](../nucleoid.spec.md#colon-free-number-led-object-values)
+  and [reference](README.md#colon-free-number-led-values-nuc-168)
+  define the bounded fallback, unchanged key grammar and canonical rendering.
 
 ## Copyright
 

@@ -118,6 +118,7 @@ impl Parser {
             words: self.words,
             lists: self.lists,
             list_separators: self.list_separators,
+            object_values: self.object_values,
             in_class: self.in_class,
             dots: self.dots,
             receiver: self.receiver.clone(),

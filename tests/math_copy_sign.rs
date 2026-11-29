@@ -229,7 +229,7 @@ fn sealed_document_programs_keep_all_assertions_and_returns_and_synth_records_ex
             cases
                 .iter()
                 .rev()
-                .nth(7 + usize::from(title == "Nucleoid keeps sign copying reactive"))
+                .nth(8 + usize::from(title == "Nucleoid keeps sign copying reactive"))
                 .unwrap()
                 .title,
             title

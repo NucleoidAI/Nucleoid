@@ -2678,6 +2678,9 @@ statement positions; caught values and transaction recovery are unchanged.
   Without a comma, continue only when the next two unconsumed tokens are
   `Str`, `Identifier` or `Number` immediately followed by `Colon`.
   The non-consuming guard does not parse, rewind, reinterpret or stop a value.
+- The optional [number-led spelling](#colon-free-number-led-object-values)
+  also admits a key immediately followed by `Number`, but only after every
+  original whole-input retry fails. It keeps the same complete value parser.
 - Reuse the existing key formatting, colon and value parser. Preserve the
   complete ordered object entries, including duplicates; canonical rendering
   remains quoted and comma-separated, such as `{"amount":amount,"unit":"C"}`.
@@ -30633,6 +30636,19 @@ power = 3
 assert(scale, 1000)
 scale
 # return: 1000
+---
+# Nucleoid omits colons before number led object values
+seed = 2
+record = {width 3, "height" 4, 1 5, bias 1 + seed, "1" 6}
+assert(record.width, 3)
+assert(record.height, 4)
+assert(record["1"], 6)
+assert(record.bias, 3)
+seed = 7
+assert(record.bias, 8)
+assert(record.width, 3)
+1
+# return: 1
 ```
 
 ## Floating-point absolute value alias
@@ -31496,3 +31512,51 @@ scale
 - This adds no language syntax, built-in, serialization format or execution
   error. Existing runtime limits and the known unbounded run-time `Value`
   nesting gap, including recursive value cloning, remain unchanged.
+
+## Colon-free number-led object values
+
+- The [NUC 168](docs/nuc-0168.md) optionally omits a property
+  colon only when an unchanged ordinary identifier, string or number key
+  is immediately followed by a `Number` token. `{width 3 height 4}` is the
+  optional spelling of `{width: 3 height: 4}`. Explicit colons, commas,
+  trailing commas and mixed forms remain valid.
+- First preserve the complete original whole-input parse sequence: word
+  comparisons, comprehensions, receiver reads, receiver parameters,
+  operator sections, physical-newline list separators and integer ranges,
+  in their original order and combinations. Any successful accepted parse
+  wins even if it subsequently fails at runtime. Only when that entire
+  sequence fails, restart from the original tokens and line metadata with
+  number-led values enabled and repeat that same finite sequence.
+- After consuming an unchanged key, consume an explicit colon normally.
+  Without one, inspect only the immediate next token; it must be `Number`.
+  Do not skip `Newline` or `Semicolon` after the key. Identifier, string,
+  boolean, null, unary `+`/`-`, grouped, list and object value starts still
+  require their colons.
+- Parse the complete unchanged ordinary object-item expression in
+  object-value context, including postfixes, operators, assignments,
+  conditionals and existing item-word branches. A number-led expression
+  can return text, a boolean, a list or an object; it is not restricted to
+  a number literal or a numeric result. Never split a value early or
+  recover a failed expression prefix.
+- After each complete value, retain the original newline/semicolon
+  skipping and consume an existing comma first. Without a comma, the
+  next unchanged key must immediately precede `Colon`, or `Number` in
+  the new fallback. Shorthand and spread qualification stay unchanged;
+  this does not add comma-free shorthand or spread continuations.
+- Preserve numeric-key formatting, every ordered entry and duplicate's
+  evaluation/replacement, object-item marking, actual dependency capture,
+  propagation, scopes, class receivers/rules, `.value` snapshots and
+  rollback. Canonical source still renders quoted keys, colons and commas.
+  The private mode survives every parser restart, probe and interpolation;
+  a fresh whole-input fallback resets all other modes to their original
+  starting values. No lexer token, AST variant or runtime path is added.
+- Statement-leading braces remain blocks or patterns; anonymous arrow
+  braces remain blocks. Keys do not gain keyword, class, dotted or
+  computed forms, and no new brace indentation or colon continuation is
+  introduced. Existing missing-colon diagnostics remain protected.
+- The appended `Nucleoid omits colons before number led object values`
+  case retains its independently executed explicit-colon counterpart's
+  identity, six ordered canonical assertions and expected return `1`.
+  The paired reference, README and examples cases retain six, three and
+  seven assertions respectively, each returning `1`. Every historical
+  executable case remains byte-identical.

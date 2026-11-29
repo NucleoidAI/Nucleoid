@@ -29,6 +29,7 @@ use crate::lang::ast::{BinaryOp, Expr, LogicalOp, Parameter, ParameterDefault, S
 use at_variable::Rejection;
 use is_assignment::Items;
 use list::ListSeparators;
+use primary::ObjectValues;
 use range::{Ranges, Reservation};
 use receiver::{Dots, Receiver};
 use section::Sections;
@@ -123,6 +124,7 @@ struct Parser {
     tokens: Vec<Spanned>,
     line_breaks: Vec<Position>,
     list_separators: ListSeparators,
+    object_values: ObjectValues,
     position: usize,
     depth: usize,
     context: ExpressionContext,
@@ -215,6 +217,7 @@ impl Parser {
             tokens,
             line_breaks: Vec::new(),
             list_separators: ListSeparators::Commas,
+            object_values: ObjectValues::Colons,
             position: 0,
             depth: 0,
             context: ExpressionContext::Ordinary,

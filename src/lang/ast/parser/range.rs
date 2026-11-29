@@ -60,14 +60,15 @@ impl Parser {
         &mut self,
         parse: &impl Fn(&mut Self) -> Result<T>,
         accepted: Error,
-        line_breaks: Vec<Position>,
+        line_breaks: &[Position],
     ) -> Result<T> {
         if !self.mentions_ranges() {
             return Err(accepted);
         }
         *self = Parser {
-            line_breaks,
+            line_breaks: line_breaks.to_vec(),
             ranges: Ranges::Read,
+            object_values: self.object_values,
             ..Parser::new(std::mem::take(&mut self.tokens))
         };
         self.attempt_lines(parse)

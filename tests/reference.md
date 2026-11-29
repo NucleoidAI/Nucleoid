@@ -3409,4 +3409,18 @@ gate.target &&:= missing
 assert(gate.target, 0)
 1
 # return: 1
+---
+# Nucleoid keeps number led object values reactive
+def pack(delta) => ({first 1 + delta, nested: {second 2 + delta}, rows: [{third 3 + delta}]})
+seed = 2
+packet = pack(seed)
+assert(packet.first, 3)
+assert(packet.nested.second, 4)
+assert(packet.rows[0].third, 5)
+seed = 5
+assert(packet.first, 6)
+assert(packet.nested.second, 7)
+assert(packet.rows[0].third, 8)
+1
+# return: 1
 ```

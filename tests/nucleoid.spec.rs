@@ -24073,6 +24073,25 @@ fn keeps_base_ten_exponentiation_reactive() {
 # return: 1000"#);
 }
 
+/// Nucleoid omits colons before number led object values
+#[rustfmt::skip]
+#[test]
+fn omits_colons_before_number_led_object_values() {
+    let mut run = runner();
+    run("seed = 2");
+    run(r#"record = {width 3, "height" 4, 1 5, bias 1 + seed, "1" 6}"#);
+    assert_eq!(run("record.width"), 3);
+    assert_eq!(run("record.height"), 4);
+    assert_eq!(run(r#"record["1"]"#), 6);
+    assert_eq!(run("record.bias"), 3);
+    run("seed = 7");
+    assert_eq!(run("record.bias"), 8);
+    assert_eq!(run("record.width"), 3);
+    run(r#"1
+
+# return: 1"#);
+}
+
 /// The committed tests must not drift from their generated JSONL export.
 #[rustfmt::skip]
 #[test]

@@ -1,5 +1,6 @@
+use super::primary::ObjectValues;
 use super::{Parser, furthest};
-use crate::error::Result;
+use crate::error::{Position, Result};
 use crate::lang::ast::lexer::tokenize_source;
 use crate::lang::ast::parser::list::ListSeparators;
 
@@ -14,8 +15,26 @@ impl Parser {
 
     pub(super) fn attempt<T>(&mut self, parse: impl Fn(&mut Self) -> Result<T>) -> Result<T> {
         let line_breaks = self.line_breaks.clone();
-        self.attempt_lines(&parse)
-            .or_else(|accepted| self.attempt_ranges(&parse, accepted, line_breaks))
+        let accepted = match self.attempt_complete(&parse, &line_breaks) {
+            Ok(parsed) => return Ok(parsed),
+            Err(error) => error,
+        };
+        *self = Parser {
+            line_breaks: line_breaks.clone(),
+            object_values: ObjectValues::NumberLed,
+            ..Self::new(std::mem::take(&mut self.tokens))
+        };
+        self.attempt_complete(&parse, &line_breaks)
+            .map_err(|error| furthest(accepted, error))
+    }
+
+    fn attempt_complete<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+    ) -> Result<T> {
+        self.attempt_lines(parse)
+            .or_else(|accepted| self.attempt_ranges(parse, accepted, line_breaks))
     }
 
     pub(super) fn attempt_lines<T>(
@@ -46,6 +65,7 @@ impl Parser {
         Parser {
             line_breaks: std::mem::take(&mut self.line_breaks),
             list_separators: self.list_separators,
+            object_values: self.object_values,
             ranges: self.ranges,
             ..Self::new(std::mem::take(&mut self.tokens))
         }

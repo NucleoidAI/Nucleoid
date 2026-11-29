@@ -5,6 +5,12 @@ use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Token};
 use crate::lang::ast::{Expr, Function, FunctionBody, ObjectEntry, Parameter, Quantifier};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ObjectValues {
+    Colons,
+    NumberLed,
+}
+
 fn object_expression(entries: Vec<ObjectEntry>) -> Expr {
     if entries
         .iter()
@@ -124,12 +130,8 @@ impl Parser {
             if !self.eat(&Token::Comma) {
                 self.skip_newlines();
                 // A complete ordinary value wins before considering the next
-                // explicit field. Keep shorthand and key parsing unchanged.
-                if matches!(
-                    self.peek(),
-                    Token::Str(_) | Token::Identifier(_) | Token::Number(_)
-                ) && self.peek_at(1) == &Token::Colon
-                {
+                // field. Keep shorthand and key parsing unchanged.
+                if self.starts_object_property() {
                     continue;
                 }
                 self.expect(&Token::RightBrace)?;
@@ -164,13 +166,27 @@ impl Parser {
             if is_identifier && matches!(self.peek_at(offset), Token::Comma | Token::RightBrace) {
                 Expr::Identifier(key.clone())
             } else {
-                self.expect(&Token::Colon)?;
+                if !self.starts_number_value(0) {
+                    self.expect(&Token::Colon)?;
+                }
                 let start = self.position;
                 let mut value = self.within(true, Self::object_item)?;
                 self.items.mark(start, self.position, &mut value);
                 value
             };
         Ok(ObjectEntry::Property(key, value))
+    }
+
+    fn starts_object_property(&self) -> bool {
+        matches!(
+            self.peek(),
+            Token::Str(_) | Token::Identifier(_) | Token::Number(_)
+        ) && (self.peek_at(1) == &Token::Colon || self.starts_number_value(1))
+    }
+
+    fn starts_number_value(&self, offset: usize) -> bool {
+        self.object_values == ObjectValues::NumberLed
+            && matches!(self.peek_at(offset), Token::Number(_))
     }
 
     fn object_value(&mut self) -> Result<Expr> {

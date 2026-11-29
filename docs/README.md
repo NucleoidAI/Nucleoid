@@ -822,6 +822,8 @@ assert(reading.amount, 6)
   an existing string, ordinary identifier or number key immediately followed
   by `:` continues the same object. The guard consumes nothing and never
   speculatively parses, stops early or reinterprets a value.
+- The number-led spelling below adds a key/number continuation
+  only after the entire original whole-input retry sequence fails.
 - Operators, assignments, postfixes, function/arrow bodies and nested objects
   retain priority. Lists, calls, parameters, statement blocks and key grammar
   do not change. No new brace indentation or colon continuation is added.
@@ -864,6 +866,41 @@ assert(summary.kind, "alert")
   `SyntaxError("Expected a key but found an indented block")` at line 2, column 5.
   Existing computed-key writes, exporter splitting and receiver-frame limits
   are not repaired.
+
+### Colon-free number-led values (NUC 168)
+
+- [NUC 168](nuc-0168.md) makes a property colon optional only when
+  its unchanged identifier, string or numeric key immediately precedes a
+  number token. An explicit colon still takes the original path.
+- Parse the complete ordinary object-item expression, not merely the first
+  number. Nonnumeric results, ordered duplicates, item marking, live reads,
+  scopes, class rules, snapshots and rollback retain their original behavior.
+- Preserve every successful original whole-input parse, including all word,
+  comprehension, receiver, self-parameter, section, newline-list and range
+  retries, even if execution would fail. Only then try the number-led
+  fallback with the same retry order and inherited interpolation modes.
+- No newline or semicolon is skipped after a key. Other value starts still
+  require colons. Shorthand, spread, statement-leading braces, anonymous
+  arrow blocks, invalid keys and canonical colon rendering do not change.
+
+```
+def pack(delta) => ({first 1 + delta, nested: {second 2 + delta}, rows: [{third 3 + delta}]})
+seed = 2
+packet = pack(seed)
+assert(packet.first, 3)
+assert(packet.nested.second, 4)
+assert(packet.rows[0].third, 5)
+seed = 5
+assert(packet.first, 6)
+assert(packet.nested.second, 7)
+assert(packet.rows[0].third, 8)
+1
+```
+
+- This is `Nucleoid keeps number led object values reactive` in
+  `tests/reference.md`, paired with its frozen explicit-colon control.
+  The [normative case](../nucleoid.spec.md#colon-free-number-led-object-values)
+  also covers quoted/numeric keys and duplicate replacement.
 
 ### Object spread entries
 

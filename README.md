@@ -1062,6 +1062,9 @@ assert(record.reading, 9)
 - Live dependencies, aliases, snapshots, class receivers and transaction
   behavior remain unchanged. See the
   [root contract](nucleoid.spec.md#comma-free-explicit-object-properties).
+- The [number-led spelling](#colon-free-number-led-object-values)
+  extends the post-value guard only after all original whole-input parses
+  fail; it does not change the ordinary value expression's priority.
 
 ## Colon-led assertion statements (Accepted NUC 45)
 
@@ -3353,6 +3356,30 @@ alice.allowed
   [NUC 166](docs/nuc-0166.md) and the
   [normative contract](nucleoid.spec.md#runtime-cloning) for the complete copy
   semantics and unchanged runtime limits, including run-time value nesting.
+
+## Colon-free number-led object values
+
+**Number led object values omit redundant colons**
+
+```nuc
+record = {width 3 height 4 scale 2}
+assert(record.width, 3)
+assert(record.height, 4)
+assert(record.width * record.height * record.scale, 24)
+1
+# return: 1
+```
+
+- [NUC 168](docs/nuc-0168.md) permits a colon omission only when an
+  existing key is immediately followed by a number token. The entire
+  ordinary value expression still parses first; explicit colons and commas
+  remain valid, and canonical output still contains colons.
+- Every original whole-input retry wins before the new fallback, including
+  accepted parses that fail at runtime. Names, booleans, strings, unary signs
+  and separators after a key do not qualify. Shorthand, block syntax,
+  dependencies and object behavior are unchanged.
+- See the [root contract](nucleoid.spec.md#colon-free-number-led-object-values)
+  and [reference](docs/README.md#colon-free-number-led-values-nuc-168).
 
 ## Benchmark
 
