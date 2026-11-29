@@ -181,3 +181,24 @@ is generated:
   `Input` and `Output`, follows its last instance.
 - One-line progress steps, model reasoning and usage lines, alerts and the
   failure box stay outside the groups.
+
+## Milestones at the flow level
+
+All milestones in `arc/src/lib/milestone.ts` are called at the flow level, by
+`arc/src/flow.ts`, just before or after the step they mark. The only
+exceptions are the OpenRouter client, `arc/src/lib/openrouter.ts`, which
+prints each model call's reasoning, usage line and prompt-cache alert as the
+call returns, and the entry point, `arc/arc.ts`, which prints the failure box,
+also for errors raised before the flow starts. No other module calls a
+milestone.
+
+- The stage modules, `arc/src/learning.ts`, `arc/src/augmentation.ts`,
+  `arc/src/prediction.ts` and `arc/src/object.ts`, display nothing. They
+  return the data a milestone shows and take no parameter that only a
+  milestone needs, such as an attempt number, a pair number or the phase.
+- When a milestone falls inside a stage function's work, split the function
+  there and let `flow.ts` call the milestone between the parts, as it does
+  between `learning.encode` and `learning.instantiate`. A loop that displays
+  in every iteration runs in `flow.ts`, as the synthesis loops over pairs,
+  routines and instances do. Each milestone then still prints as soon as its
+  data exists.
