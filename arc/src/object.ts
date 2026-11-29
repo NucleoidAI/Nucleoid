@@ -131,6 +131,7 @@ async function implementation({
 }
 
 async function execute({
+  phase,
   class_declaration,
   declarations,
   input_matrix,
@@ -151,7 +152,7 @@ async function execute({
     ].join("\n\n")
   );
 
-  milestone.state({ phase: "visualization", objects });
+  milestone.state({ phase, objects });
 
   objects.forEach((object) => {
     const found_instance = instances.find(

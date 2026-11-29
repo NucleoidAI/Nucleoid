@@ -5,7 +5,7 @@ import * as Matrix from "./lib/Matrix.ts";
 import object from "./object.ts";
 
 export async function induce({ train }) {
-  milestone.inferring_declarations();
+  milestone.inducing_declarations();
 
   const {
     result: { class_declaration, declarations, output_canvas },
@@ -35,7 +35,7 @@ export async function induce({ train }) {
     ],
   });
 
-  milestone.declarations_inferred({
+  milestone.declarations_induced({
     declarations: [class_declaration, ...declarations],
     output_canvas,
   });
@@ -91,7 +91,7 @@ export async function segment({ attempts, train, pair_number }) {
 }
 
 export async function encode({ instance_name, train, input_matrix, instance }) {
-  milestone.constructing_instance({ instance_name });
+  milestone.encoding_instance({ instance_name });
 
   instance.instance_name = instance_name;
 
@@ -112,7 +112,7 @@ export async function encode({ instance_name, train, input_matrix, instance }) {
     volume,
   });
 
-  milestone.evaluating_rules({ instance_name });
+  milestone.instantiating_instance({ instance_name });
 
   const canvas_width: number = input_matrix[0].length;
   const canvas_height: number = input_matrix.length;
@@ -125,7 +125,7 @@ export async function encode({ instance_name, train, input_matrix, instance }) {
     ].join("\n\n")
   );
 
-  milestone.instance_constructed({
+  milestone.instance_encoded({
     instance_name,
     input_instance_matrix: instance.input_instance_matrix,
     output_instance_matrix: instance.output_instance_matrix,

@@ -7,29 +7,27 @@ function oriented(title: string, orientation: unknown): string {
   return direction ? `${title} · ${direction}` : title;
 }
 
-let synthesized:
-  | { instance_name: string; panels: terminal.Panel[] }
-  | undefined;
+let pending: { instance_name: string; panels: terminal.Panel[] } | undefined;
 
 export function start({ version, puzzle_id, train, test_input_matrix }) {
-  synthesized = undefined;
+  pending = undefined;
   terminal.header({ version, puzzle_id });
   terminal.puzzle({ train, testInput: test_input_matrix });
 }
 
-export function analysis() {
+export function learning() {
   terminal.section(
     1,
-    "Analyze",
+    "Learn",
     "Infer reusable objects and transformation rules"
   );
 }
 
-export function inferring_declarations() {
-  terminal.step("Inferring declarations");
+export function inducing_declarations() {
+  terminal.step("Inducing declarations");
 }
 
-export function declarations_inferred({ declarations, output_canvas }) {
+export function declarations_induced({ declarations, output_canvas }) {
   terminal.code(`Declarations · Output canvas ${output_canvas}`, declarations);
 }
 
@@ -54,6 +52,12 @@ export function segmenting_training_objects({
       }),
     ],
   ]);
+}
+
+export function attempt_failed({ attempt_number, error }) {
+  terminal.alert(
+    `Training attempt ${attempt_number} failed · ${error} · retrying`
+  );
 }
 
 export function training_objects_segmented({ instances }) {
@@ -169,9 +173,9 @@ export function training_dataset_synthesized({ dataset }) {
   terminal.step(`${dataset.length} training ${pairs} synthesized`);
 }
 
-export function constructing_instance({ instance_name }) {
-  terminal.step(`Constructing ${instance_name}`, {
-    key: "constructing_instance",
+export function encoding_instance({ instance_name }) {
+  terminal.step(`Encoding ${instance_name}`, {
+    key: "encoding_instance",
     loop: true,
   });
 }
@@ -183,14 +187,14 @@ export function deriving_instance({ instance_name, source }) {
   });
 }
 
-export function evaluating_rules({ instance_name }) {
-  terminal.step(`Evaluating declarative rules · ${instance_name}`, {
-    key: "evaluating_rules",
+export function instantiating_instance({ instance_name }) {
+  terminal.step(`Instantiating ${instance_name}`, {
+    key: "instantiating_instance",
     loop: true,
   });
 }
 
-export function instance_constructed({
+export function instance_encoded({
   instance_name,
   implementation,
   input_instance_matrix,
@@ -224,7 +228,7 @@ export function state({
   phase,
   objects,
 }: {
-  phase: "analysis" | "visualization";
+  phase: "learning" | "prediction";
   objects: Record<string, unknown>[];
 }) {
   const properties = [
@@ -232,17 +236,17 @@ export function state({
   ].filter((property: string) => property !== "id");
 
   terminal.table(
-    phase === "analysis" ? "Analysis · State" : "Visualization · State",
+    phase === "learning" ? "Learning · State" : "Prediction · State",
     ["id", ...properties],
     objects,
     { key: "state" }
   );
 }
 
-export function visualization() {
+export function prediction() {
   terminal.section(
     2,
-    "Visualize",
+    "Predict",
     "Apply the learned world model to the test input"
   );
 }
@@ -283,12 +287,12 @@ export function synthesizing_instance({ instance_name }) {
   });
 }
 
-export function instance_synthesized({
+export function test_implementation_generated({
   instance_name,
   input_instance_matrix,
   implementation,
 }) {
-  synthesized = {
+  pending = {
     instance_name,
     panels: [
       terminal.gridPanel("Input crop", Matrix.crop(input_instance_matrix), {
@@ -303,26 +307,19 @@ export function instance_synthesized({
   };
 }
 
-function flush_synthesized() {
-  if (synthesized) {
-    terminal.panels(synthesized.instance_name, [synthesized.panels]);
-    synthesized = undefined;
+function flush_pending() {
+  if (pending) {
+    terminal.panels(pending.instance_name, [pending.panels]);
+    pending = undefined;
   }
 }
 
-export function executing_transformation({ instance_name }) {
-  terminal.step(`Executing the object transformation · ${instance_name}`, {
-    key: "executing_transformation",
-    loop: true,
-  });
-}
-
-export function transformation_executed({ instance_name, input_value }) {
-  if (synthesized?.instance_name !== instance_name) {
-    flush_synthesized();
+export function test_instance_encoded({ instance_name, input_value }) {
+  if (pending?.instance_name !== instance_name) {
+    flush_pending();
   }
-  const panels: terminal.Panel[] = synthesized?.panels ?? [];
-  synthesized = undefined;
+  const panels: terminal.Panel[] = pending?.panels ?? [];
+  pending = undefined;
   terminal.panels(instance_name, [
     [
       ...panels,
@@ -335,32 +332,32 @@ export function transformation_executed({ instance_name, input_value }) {
   ]);
 }
 
-export function composing_output({
+export function rendering_output({
   phase,
   instance_name,
   input_instance_matrix,
   output_value,
 }: {
-  phase: "analysis" | "visualization";
+  phase: "learning" | "prediction";
   instance_name: string;
   input_instance_matrix: number[][];
   output_value?: Record<string, unknown>;
 }) {
-  terminal.step(`Composing the output object · ${instance_name}`, {
-    key: "composing_output",
+  terminal.step(`Rendering the output object · ${instance_name}`, {
+    key: "rendering_output",
     loop: true,
   });
-  if (phase === "visualization") {
+  if (phase === "prediction") {
     terminal.panels(instance_name, [
       [
         terminal.gridPanel("Input", input_instance_matrix, {
-          key: "composing_input",
+          key: "rendering_input",
           loop: true,
         }),
         terminal.valuePanel(
           oriented("Output state", output_value?.orientation),
           output_value,
-          { key: "composing_output_state", loop: true }
+          { key: "rendering_output_state", loop: true }
         ),
       ],
     ]);
@@ -412,6 +409,6 @@ export function prompt_cache_alert({ cached_tokens }) {
 }
 
 export function failure(error) {
-  flush_synthesized();
+  flush_pending();
   terminal.failure(error);
 }

@@ -178,10 +178,10 @@ sections instead of dropping cells. The opening preview never receives or
 displays the expected test output, which appears only in the final
 Expected/Result comparison.
 
-Numbered analysis/visualization stages, boxed declarations and object states,
+Numbered learning/prediction stages, boxed declarations and object states,
 and color-coded ARC grids with row/column coordinates keep the run readable.
 Milestone steps and panel titles include stage-local subnumbers, such as
-`1.1 Inferring declarations`, restarting at each stage and run. Repeated
+`1.1 Inducing declarations`, restarting at each stage and run. Repeated
 milestones retain the same second number and add a third occurrence number,
 such as `1.3.1` and `1.3.2` for training-object segmentation. Continued grid
 panels keep the same full number. The declarations header includes the
@@ -202,13 +202,19 @@ holds the pair's full `Input` and `Output` matrices side by side, such as
 The pair's segmented objects then share one box with a row per object, its
 `Input` beside its `Output`, such as `1.6.1 Input` and `1.7.1 Output`;
 segmented-object panels use `Input` and `Output` without object-number labels.
-Each constructed instance shows its `Input crop`, `Output crop`,
+Each encoded instance shows its `Input crop`, `Output crop`,
 `Implementation` and `Input state` side by side, `1.10.1` through `1.13.1` for
-the first one. After the `Analysis · State` table, a
+the first one. When a training attempt fails, for example because a rule
+throws, a yellow `⚠ Training attempt <k> failed · <error> · retrying` alert
+follows outside any box, and segmentation starts again at the first training
+pair, its steps continuing their numbering; a third failure stops the run with
+the error's failure box. The run log lists each failed attempt's `error` in
+`attempts`, and every later segmentation prompt receives that list. After the
+`Learning · State` table, a
 `Synthesizing training pairs` step precedes the synthesis call. Each
-synthesized instance's output is then composed as a test object's is, under
-its `Composing the output object · <instance>` step, and the instance shows
-as soon as it is generated, before the next one is composed. An instance that
+synthesized instance's output is then rendered as a test object's is, under
+its `Rendering the output object · <instance>` step, and the instance shows
+as soon as it is generated, before the next one is rendered. An instance that
 passes validation shows one box titled `Synthesized <n> · <instance>`, where
 `<n>` numbers its synthesized pair: its full-size `Input` and `Output`
 matrices side by side, then its `Output state`, such as `1.17.1 Input`,
@@ -230,24 +236,24 @@ synthesis. Model token usage remains attached to its active
 milestone. Instance-specific steps, and the headers of instance panels shown
 on their own, include the instance name.
 
-In the visualization, the `Test input` shows first, in its own box
+In the prediction, the `Test input` shows first, in its own box
 (`2.2 Test input`), and then one box shows the groups that `Matrix.separate`
 splits it into side by side, `2.3.1 Group`, `2.3.2 Group`, …, before the model
 segments each group. A
 `<count> objects identified` step (`object` for one) then shows the segmented
 test objects' `Input` panels side by side in one box (`2.5.1`, `2.5.2`, …).
-Each test object's `Executing the object transformation` step, such as
+Each test object's `Instantiating <instance>` step, such as
 `2.8.1`, is followed by one box with its `Input crop`, `Implementation` and
-`Input state` side by side, `2.6.1`, `2.7.1` and `2.9.1`; if that execution
-fails, the crop and implementation still print before the error. After the
-`Visualization · State` table, whose rows are the objects' output states,
-each object's `Composing the output object · <instance>` step opens with the
-object it composes, before the model call: one box titled with the instance
+`Input state` side by side, `2.6.1`, `2.7.1` and `2.9.1`; if that
+instantiation fails, the crop and implementation still print before the error. After the
+`Prediction · State` table, whose rows are the objects' output states,
+each object's `Rendering the output object · <instance>` step opens with the
+object it renders, before the model call: one box titled with the instance
 holds its full-size `Input` beside its `Output state`, such as `2.12.1 Input`
 and `2.13.1 Output state · ↗️ 45°` under `2.11.1`. The synthesized instances'
-composing steps in the analysis show no such box, because each one's own box,
-`Synthesized <n>` or its rejection box, shows its input and output state as
-soon as it is composed. Once every object is composed, a
+rendering steps in the learning stage show no such box, because each one's own
+box, `Synthesized <n>` or its rejection box, shows its input and output state
+as soon as it is rendered. Once every object is rendered, a
 `<count> output objects composed` step (`object` for one), `2.14`, shows every
 object's full-size `Output` side by side in one box, in the table's order,
 such as `2.15.1 Output · ➡️ 90°`.
@@ -297,11 +303,11 @@ only callers of the `src\lib\terminal.ts` renderer. The learning, augmentation,
 and prediction modules, the OpenRouter client, and the entry point report
 progress only through them.
 
-`milestone.state` displays exactly one `Analysis · State` table containing
-objects from all training pairs, in pair order, after the analysis state passes
+`milestone.state` displays exactly one `Learning · State` table containing
+objects from all training pairs, in pair order, after the learning state passes
 finish, so the synthesized pairs' objects follow the extracted ones. One
-`Visualization · State` table shows the test objects before their
-outputs are composed. Each row is an object that `Object[:]` returns after the
+`Prediction · State` table shows the test objects before their
+outputs are rendered. Each row is an object that `Object[:]` returns after the
 declarative rules run, with `id` first and then one column per property in the
 order first reported by the runtime. Strings stay quoted, and a property that
 an object lacks shows a grey `—`. Numeric `orientation` values include the same

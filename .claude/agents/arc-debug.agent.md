@@ -109,12 +109,16 @@ between that code and the log. At the time of writing, `start()` writes
    then the same Nucleoid run): the source's implementation under the
    instance's name, with `x`, `y`, `width` and `height` of its located input
    object and `orientation` turned with it, every other argument unchanged.
-5. `analyzer.state` (Nucleoid on all declarations, implementations and
+5. `object.execute` (Nucleoid on all declarations, implementations and
    `Object[:]`, once per pair): each training instance's `output_value`. Every
-   pair, synthesized or not, is one world on its own canvas.
+   pair, synthesized or not, is one world on its own canvas. Steps 3 to 5
+   form one training attempt, run up to three times: each failed attempt
+   before the last adds `{ error }`, the failure's message, to the top-level
+   `attempts`, and every later `learning.segment` prompt receives that list.
+   Logs written before 29-Nov-2026 have no `attempts`.
 6. `prediction.segment` (LLM): the test `input_instances[].input_instance_matrix`.
 7. `prediction.encode` (LLM, then Nucleoid): test `implementation`, `input_value`.
-8. `visualizer.state` (Nucleoid): test `output_value`.
+8. `object.execute` (Nucleoid): test `output_value`.
 9. `prediction.render` (LLM): the instance's matrix, padded by
    `Matrix.pad` at `output_value.x` / `output_value.y` to the test input's size.
 10. `Matrix.merge` of the test output instances, then

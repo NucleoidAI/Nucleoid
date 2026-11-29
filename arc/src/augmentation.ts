@@ -106,7 +106,7 @@ async function synthesize({ train }) {
 
       for (const potential_instance of potential_instances) {
         const { output_instance_matrix } = await prediction.render({
-          phase: "analysis",
+          phase: "learning",
           test_input_matrix: potential_instance.input_instance_matrix,
           train,
           instance: potential_instance,

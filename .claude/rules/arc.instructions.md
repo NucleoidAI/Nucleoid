@@ -173,11 +173,11 @@ is generated:
   that data, in one group before its model call, even when an earlier group
   showed it: each `Segmenting training objects` step opens with its training
   pair's `Input` and `Output`, and each test object's
-  `Composing the output object` step with the object's `Input` and
-  `Output state`. A synthesized instance's composition opens with none,
+  `Rendering the output object` step with the object's `Input` and
+  `Output state`. A synthesized instance's rendering opens with none,
   because its box follows at once with the same data. Every other group prints
   as soon as its last result exists: each synthesized instance's box follows
-  its composition, and each validated synthesized pair's box, its merged
+  its rendering, and each validated synthesized pair's box, its merged
   `Input` and `Output`, follows its last instance.
 - One-line progress steps, model reasoning and usage lines, alerts and the
   failure box stay outside the groups.

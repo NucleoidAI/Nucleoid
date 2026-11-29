@@ -33,7 +33,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
     test_input_matrix,
   });
 
-  milestone.analysis();
+  milestone.learning();
 
   let instance_index: number = 0;
   const next_instance_name = (): string =>
@@ -48,7 +48,9 @@ export async function start(puzzle_id: string = "9af7a82c") {
   train.declarations = declarations;
   train.output_canvas = output_canvas;
 
-  for (let attempts = [], success = false; !success; ) {
+  const attempts = [];
+
+  for (let success = false; !success; ) {
     const attempt = {
       class_declaration: undefined,
       declarations: undefined,
@@ -74,6 +76,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
         }
 
         await object.execute({
+          phase: "learning",
           class_declaration,
           declarations,
           input_matrix: dataset.input_matrix,
@@ -91,6 +94,10 @@ export async function start(puzzle_id: string = "9af7a82c") {
 
       attempt.error = error.message;
       attempts.push(attempt);
+      milestone.attempt_failed({
+        attempt_number: attempts.length,
+        error: attempt.error,
+      });
     }
   }
 
@@ -98,7 +105,9 @@ export async function start(puzzle_id: string = "9af7a82c") {
 
   await augmentation.synthesize({ train });
 
-  milestone.visualization();
+  milestone.prediction();
+
+  //
 
   const { instances } = await prediction.segment({
     train,
@@ -130,15 +139,18 @@ export async function start(puzzle_id: string = "9af7a82c") {
   }
 
   await object.execute({
+    phase: "prediction",
     class_declaration,
     declarations,
     input_matrix: test_input_matrix,
     instances: test_instances,
   });
 
+  //
+
   for (const input_instance of test_instances) {
     const { output_instance_matrix } = await prediction.render({
-      phase: "visualization",
+      phase: "prediction",
       test_input_matrix,
       train,
       instance: input_instance,
@@ -165,6 +177,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
   const debug = {
     puzzle_id,
     train,
+    attempts,
     test_instances,
     test_input_matrix,
     test_output_matrix,

@@ -127,12 +127,12 @@ export async function encode({
     volume,
   });
 
-  milestone.instance_synthesized({
+  milestone.test_implementation_generated({
     instance_name,
     input_instance_matrix,
     implementation,
   });
-  milestone.executing_transformation({ instance_name });
+  milestone.instantiating_instance({ instance_name });
 
   const canvas_width: number = test_input_matrix[0].length;
   const canvas_height: number = test_input_matrix.length;
@@ -145,7 +145,7 @@ export async function encode({
     ].join("\n\n")
   );
 
-  milestone.transformation_executed({ instance_name, input_value });
+  milestone.test_instance_encoded({ instance_name, input_value });
 
   return { implementation, input_value };
 }
@@ -153,7 +153,7 @@ export async function encode({
 export async function render({ phase, test_input_matrix, train, instance }) {
   const { x, y } = instance.output_value;
 
-  milestone.composing_output({
+  milestone.rendering_output({
     phase,
     instance_name: instance.instance_name,
     input_instance_matrix: instance.input_instance_matrix,
