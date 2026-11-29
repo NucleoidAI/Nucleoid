@@ -31,7 +31,7 @@ with the SDK's retries turned off, so each generation is a single request.
 It fixes the model to `qwen/qwen3.8-27b`, served only by
 the `deepinfra/bf16` provider without fallbacks, with JSON output requested
 through `response_format: { type: "json_object" }`. Reasoning stays disabled
-except in `instances` in `src\visualizer.ts`, whose test-input segmentation
+except in `segment` in `src\prediction.ts`, whose test-input segmentation
 passes `reasoning: true` to `llm.generate`. No setting or request argument
 changes the model. The legacy `LLM` selector is no longer needed.
 
@@ -293,9 +293,9 @@ prompts, programs, matrices, provider settings, or scoring.
 
 Milestone functions in `src\lib\milestone.ts` mark each point in a run that shows
 output, such as a stage, a step about to start, or a step's result, and are the
-only callers of the `src\lib\terminal.ts` renderer. The analyzer, synthesizer,
-visualizer, OpenRouter client, and entry point report progress only through
-them.
+only callers of the `src\lib\terminal.ts` renderer. The learning, augmentation,
+and prediction modules, the OpenRouter client, and the entry point report
+progress only through them.
 
 `milestone.state` displays exactly one `Analysis · State` table containing
 objects from all training pairs, in pair order, after the analysis state passes
@@ -348,19 +348,19 @@ call passes its own:
 
 | Call | Few-shot properties of each instruction dataset |
 | --- | --- |
-| `analyzer.declarations` | `class_declaration`, `declarations`, `output_canvas`, and each pair's `input_matrix` and `output_matrix` |
-| `analyzer.instances`, `visualizer.instances` | `class_declaration`, `declarations`, and each pair's `input_matrix`, `output_matrix`, and `instances` with `input_instance_matrix` and `output_instance_matrix` |
-| `analyzer.value` | `class_declaration`, and each pair's `instances` with `instance_name`, `input_instance_matrix`, and `implementation` |
-| `visualizer.value` | `class_declaration`, and the instances of every pair in one list, with `implementation`, `input_value`, and `input_instance_matrix` |
-| `visualizer.output_instance_matrix` | The instances of every pair in one list, with `input_value`, `input_instance_matrix`, `output_value`, and `output_instance_matrix` |
+| `learning.induce` | `class_declaration`, `declarations`, `output_canvas`, and each pair's `input_matrix` and `output_matrix` |
+| `learning.segment`, `prediction.segment` | `class_declaration`, `declarations`, and each pair's `input_matrix`, `output_matrix`, and `instances` with `input_instance_matrix` and `output_instance_matrix` |
+| `learning.encode` | `class_declaration`, and each pair's `instances` with `instance_name`, `input_instance_matrix`, and `implementation` |
+| `prediction.encode` | `class_declaration`, and the instances of every pair in one list, with `implementation`, `input_value`, and `input_instance_matrix` |
+| `prediction.render` | The instances of every pair in one list, with `input_value`, `input_instance_matrix`, `output_value`, and `output_instance_matrix` |
 
-`analyzer.value` sends no `train`, so its examples carry the
+`learning.encode` sends no `train`, so its examples carry the
 properties of the `instances` it sends, the instances of the same pair
 constructed before it. The calls that crop their own instance matrices,
-`analyzer.value`, `visualizer.value`, and `visualizer.output_instance_matrix`,
+`learning.encode`, `prediction.encode`, and `prediction.render`,
 also crop their examples' instance matrices to the nonzero bounding box with
 `Matrix.crop`, or to an empty list for an all-zero mask. The orientation calls
-of `analyzer.value` and `visualizer.value` then write each nonzero color of
+of `learning.encode` and `prediction.encode` then write each nonzero color of
 those crops as a letter by its count, `A` for the most frequent, through
 `Matrix.silhouette`, in their examples and their own prompts alike. None of
 these calls receives `input_x`, `output_x`, `input_y`, `output_y`,
@@ -3212,7 +3212,7 @@ exact-grid evaluation without test-answer leakage.
 ARC LLM exchanges follow **JSON data in, JSON data out** for every message,
 including injected examples and retry feedback. Natural-language
 prompts and prose hidden in JSON values are forbidden; executable Nucleoid code
-travels in explicit JSON string fields. Analyzer and visualizer requests,
+travels in explicit JSON string fields. Learning and prediction requests,
 injected instruction examples, and control IDs each serialize one complete
 JSON document. Responses are validated before symbolic execution or composition.
 
@@ -3309,7 +3309,7 @@ It also infers the `output_canvas` from the training pairs.
 
 Nucleoid session is initialized with the declarations in order to use for identified instances later on.
 
-Every `nucleoid.run` call in `src\analyzer.ts` and `src\visualizer.ts` starts
+Every `nucleoid.run` call in `src\learning.ts` and `src\prediction.ts` starts
 its program with two declarations of the canvas's size, ahead of the
 declarations and implementations:
 
@@ -3449,7 +3449,7 @@ its `volume`.
 }
 ```
 
-After `analyzer.instances` extracts a pair's instances, `analyzer.synthesize`
+After `learning.segment` extracts a pair's instances, `analyzer.synthesize`
 creates three more training pairs from them, one per synthesis, without an LLM
 call. Each synthesis turns every instance clockwise by `+90` degrees and moves
 it by an offset:
@@ -3581,7 +3581,7 @@ five arguments once as `name=<integer>`, or the run fails. A list argument
 carries over unchanged too, so a list of cell positions, such as `points` in
 `dataset.44f52bb0.json`, still describes the source object. Nucleoid then
 evaluates the implementation on the synthesized pair's canvas, as
-`analyzer.value` does.
+`learning.encode` does.
 
 ##### 4. Create instances in Nucleoid session
 

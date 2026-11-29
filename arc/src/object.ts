@@ -130,7 +130,7 @@ async function implementation({
   return implementation;
 }
 
-async function state({
+async function execute({
   class_declaration,
   declarations,
   input_matrix,
@@ -161,4 +161,4 @@ async function state({
   });
 }
 
-export default { orientation, implementation, state };
+export default { orientation, implementation, execute };

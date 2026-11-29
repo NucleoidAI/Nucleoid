@@ -37,14 +37,14 @@ You diagnose; you never repair.
   datasets, solver code, docs and progress records. Put scratch scripts and repaired copies in the OS temp
   directory or your session scratchpad, never in the repository.
 - Never run the solver (`bun start`, `server.ts`, `app.ts`), any module that
-  calls the LLM (`analyzer.ts`, `visualizer.ts`, `lib/llm.ts`,
+  calls the LLM (`learning.ts`, `prediction.ts`, `lib/llm.ts`,
   `lib/openrouter.ts`), or any paid or networked model call. Never read `.env`
   files or credentials. Add no tests.
 - You may import the pure helpers in `arc/src/lib/Matrix.ts` to recompute
   exactly, and run the local Nucleoid binary offline on source taken from the
   log (`nucleoid --json <file>`, as `arc/src/lib/nucleoid.ts` does), starting
   the file with `canvas_width` and `canvas_height` of the training pair's
-  input matrix, or of the test input in the visualizer, as the solver's calls
+  input matrix, or of the test input in the prediction stage, as the solver's calls
   do. Record the binary's path, version and modification time; it may have
   been rebuilt since the run, so a differing re-run is evidence about the
   runtime, not proof.
@@ -68,17 +68,17 @@ You diagnose; you never repair.
 
 ## Pipeline map
 
-Derive the exact schema from the current `arc/src/app.ts`, `analyzer.ts`,
-`visualizer.ts`, `lib/Matrix.ts` and `lib/nucleoid.ts`; report any drift
+Derive the exact schema from the current `arc/src/app.ts`, `learning.ts`,
+`prediction.ts`, `lib/Matrix.ts` and `lib/nucleoid.ts`; report any drift
 between that code and the log. At the time of writing, `start()` writes
 `JSON.stringify(debug, null, 2)`, and the stages fill these fields:
 
 1. Load: `train.dataset[].input_matrix` / `output_matrix`,
    `test_input_matrix`, `test_output_matrix`. Logs written before
    20-Nov-2026 hold `train` as `train_dataset`.
-2. `analyzer.declarations` (LLM): `train.declarations`,
+2. `learning.induce` (LLM): `train.declarations`,
    `train.output_canvas`.
-3. `analyzer.instances` (LLM, per training pair): each instance's
+3. `learning.segment` (LLM, per training pair): each instance's
    `input_instance_matrix` and `output_instance_matrix`. The extracted
    instances get their `instance_name`, then `analyzer.synthesize` (no LLM)
    creates three synthesized pairs per training pair, one per synthesis:
@@ -97,10 +97,10 @@ between that code and the log. At the time of writing, `start()` writes
    source pair, with `input_instance_epoch` and `output_instance_epoch` and
    each synthesis a world of its own on the pair's canvas, or hold one
    synthesized instance per synthesized pair. Only the analysis synthesizes. The
-   visualizer's prompts read the synthesized pairs from `train` as
+   prediction stage's prompts read the synthesized pairs from `train` as
    training examples, like the others, which is intended and not an
    abnormality.
-4. `analyzer.value` (LLM, then Nucleoid on `declarations[0]` plus the
+4. `learning.encode` (LLM, then Nucleoid on `declarations[0]` plus the
    implementation): `implementation`, `input_value`. Every Nucleoid program
    starts with `canvas_width` and `canvas_height`, the column and row counts
    of the pair's own `input_matrix`, or of `test_input_matrix` in steps 7
@@ -112,10 +112,10 @@ between that code and the log. At the time of writing, `start()` writes
 5. `analyzer.state` (Nucleoid on all declarations, implementations and
    `Object[:]`, once per pair): each training instance's `output_value`. Every
    pair, synthesized or not, is one world on its own canvas.
-6. `visualizer.instances` (LLM): the test `input_instances[].input_instance_matrix`.
-7. `visualizer.value` (LLM, then Nucleoid): test `implementation`, `input_value`.
+6. `prediction.segment` (LLM): the test `input_instances[].input_instance_matrix`.
+7. `prediction.encode` (LLM, then Nucleoid): test `implementation`, `input_value`.
 8. `visualizer.state` (Nucleoid): test `output_value`.
-9. `visualizer.output_instance_matrix` (LLM): the instance's matrix, padded by
+9. `prediction.render` (LLM): the instance's matrix, padded by
    `Matrix.pad` at `output_value.x` / `output_value.y` to the test input's size.
 10. `Matrix.merge` of the test output instances, then
     `Matrix.canvas(..., output_canvas)`: `result_matrix`.

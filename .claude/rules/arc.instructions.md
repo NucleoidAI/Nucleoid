@@ -67,7 +67,7 @@ evaluation intact; these are solver data and benchmarking, not automated tests.
   must independently parse as one complete JSON document, regardless of role.
   Construct data objects and serialize them with `JSON.stringify`; do not
   concatenate labels, raw source, Markdown, or pseudo-JSON around them.
-- Cover the entire prompt path: analyzer, visualizer, shared LLM wrapper,
+- Cover the entire prompt path: learning, prediction, shared LLM wrapper,
   instruction datasets, few-shot examples, control IDs, and retry feedback.
   Provider JSON output mode does not enforce JSON input.
 - Encode operations, schemas, constraints, examples, and diagnostics as

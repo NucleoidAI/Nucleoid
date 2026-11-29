@@ -4,7 +4,7 @@ import * as milestone from "./lib/milestone.ts";
 import object from "./object.ts";
 import * as nucleoid from "./lib/nucleoid";
 
-export async function instances({ train, test_input_matrix }) {
+export async function segment({ train, test_input_matrix }) {
   milestone.segmenting_test_input();
 
   const partial_matrices = Matrix.separate(test_input_matrix, 8, false, 0);
@@ -100,7 +100,7 @@ export async function instances({ train, test_input_matrix }) {
   return { instances: partial_instances };
 }
 
-export async function value({
+export async function encode({
   train,
   test_input_matrix,
   instance_name,
@@ -150,12 +150,7 @@ export async function value({
   return { implementation, input_value };
 }
 
-export async function output_instance_matrix({
-  phase,
-  test_input_matrix,
-  train,
-  instance,
-}) {
+export async function render({ phase, test_input_matrix, train, instance }) {
   const { x, y } = instance.output_value;
 
   milestone.composing_output({

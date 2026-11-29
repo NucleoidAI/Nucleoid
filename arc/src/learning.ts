@@ -4,7 +4,7 @@ import * as milestone from "./lib/milestone.ts";
 import * as Matrix from "./lib/Matrix.ts";
 import object from "./object.ts";
 
-export async function declarations({ train }) {
+export async function induce({ train }) {
   milestone.inferring_declarations();
 
   const {
@@ -43,7 +43,7 @@ export async function declarations({ train }) {
   return { class_declaration, declarations, output_canvas };
 }
 
-export async function instances({ train, pair_number }) {
+export async function segment({ train, pair_number }) {
   const [{ input_matrix, output_matrix }] = train.dataset;
 
   milestone.segmenting_training_objects({
@@ -88,7 +88,7 @@ export async function instances({ train, pair_number }) {
   return { instances };
 }
 
-export async function value({ instance_name, train, input_matrix, instance }) {
+export async function encode({ instance_name, train, input_matrix, instance }) {
   milestone.constructing_instance({ instance_name });
 
   instance.instance_name = instance_name;

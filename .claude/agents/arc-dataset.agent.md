@@ -173,8 +173,8 @@ formatting exactly:
   separate property such as `cell_count`.
 - The solver starts every Nucleoid program with `canvas_width` and
   `canvas_height`, the column and row counts of the pair's `input_matrix`
-  (every `nucleoid.run` call in `arc/src/analyzer.ts` and
-  `arc/src/visualizer.ts`). Rules that need the canvas size read these
+  (every `nucleoid.run` call in `arc/src/learning.ts` and
+  `arc/src/prediction.ts`). Rules that need the canvas size read these
   variables, as `$Object.height = canvas_height - $Object.y@first` in
   `dataset.d037b0a7.json` does. No class takes the canvas size as a parameter
   or stores it as a property, and no implementation passes it.
@@ -204,7 +204,7 @@ formatting exactly:
   W = 270, diagonals 45, 135, 225, and 315). Use 0 for shapes that are
   symmetric or not rotated.
 - Rules move `x` and `y` to the output crop's origin, so `output_value.x` and
-  `output_value.y` equal `output_x` and `output_y`. The visualizer places each
+  `output_value.y` equal `output_x` and `output_y`. `prediction.render` places each
   predicted output crop at `output_value`'s position.
 
 If no single rule set explains every training pair, stop and report why
@@ -272,7 +272,7 @@ The caller decides whether to propose the feature; you never start a NUC.
   arguments matching its parameters, where `grid` is the input mask cropped to
   its nonzero bounding box, `width` and `height` are that box's column and row
   counts and `volume` is its number of nonzero cells, below its comment line.
-- Never hand-write `input_value` or `output_value`. As `arc/src/analyzer.ts`
+- Never hand-write `input_value` or `output_value`. As `arc/src/learning.ts`
   does, run the Nucleoid executable (`NUCLEOID_EXECUTABLE`, else the debug
   build in `target/debug/`; build it with `cargo build` if missing) as
   `nucleoid --json <file>`. Start every file as the solver's `nucleoid.run`

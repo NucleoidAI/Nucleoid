@@ -1,5 +1,5 @@
 import * as Matrix from "./lib/Matrix";
-import * as visualizer from "./visualizer";
+import * as prediction from "./prediction";
 import object from "./object.ts";
 import * as nucleoid from "./lib/nucleoid.ts";
 import * as milestone from "./lib/milestone.ts";
@@ -105,13 +105,12 @@ async function synthesize({ train }) {
       });
 
       for (const potential_instance of potential_instances) {
-        const { output_instance_matrix } =
-          await visualizer.output_instance_matrix({
-            phase: "analysis",
-            test_input_matrix: potential_instance.input_instance_matrix,
-            train,
-            instance: potential_instance,
-          });
+        const { output_instance_matrix } = await prediction.render({
+          phase: "analysis",
+          test_input_matrix: potential_instance.input_instance_matrix,
+          train,
+          instance: potential_instance,
+        });
 
         potential_instance.output_instance_matrix = output_instance_matrix;
 

@@ -1,11 +1,11 @@
-import * as analyzer from "./analyzer";
-import * as visualizer from "./visualizer";
+import * as learning from "./learning";
+import * as prediction from "./prediction";
 import * as Matrix from "./lib/Matrix";
 import * as nucleoid from "./lib/nucleoid";
 import * as milestone from "./lib/milestone.ts";
 import arc_dataset from "./lib/arc_dataset.ts";
 import fs from "node:fs/promises";
-import synthesizer from "./synthesizer.ts";
+import augmentation from "./augmentation.ts";
 import object from "./object.ts";
 
 // Genesis puzzle_id: 3aa6fb7a
@@ -40,7 +40,7 @@ export async function start(puzzle_id: string = "27a28665") {
     `o${String(instance_index++).padStart(12, "0")}`;
 
   const { class_declaration, declarations, output_canvas } =
-    await analyzer.declarations({
+    await learning.induce({
       train,
     });
 
@@ -49,13 +49,13 @@ export async function start(puzzle_id: string = "27a28665") {
   train.output_canvas = output_canvas;
 
   for (const [index, dataset] of train.dataset.entries()) {
-    const { instances } = await analyzer.instances({
+    const { instances } = await learning.segment({
       pair_number: index + 1,
       train: { ...train, dataset: [dataset] },
     });
 
     for (const instance of instances) {
-      await analyzer.value({
+      await learning.encode({
         instance_name: next_instance_name(),
         train,
         input_matrix: dataset.input_matrix,
@@ -63,7 +63,7 @@ export async function start(puzzle_id: string = "27a28665") {
       });
     }
 
-    await object.state({
+    await object.execute({
       class_declaration,
       declarations,
       input_matrix: dataset.input_matrix,
@@ -75,11 +75,11 @@ export async function start(puzzle_id: string = "27a28665") {
 
   milestone.synthesizing_training_dataset();
 
-  await synthesizer.synthesize({ train });
+  await augmentation.synthesize({ train });
 
   milestone.visualization();
 
-  const { instances } = await visualizer.instances({
+  const { instances } = await prediction.segment({
     train,
     test_input_matrix,
   });
@@ -93,7 +93,7 @@ export async function start(puzzle_id: string = "27a28665") {
   for (const { input_instance_matrix } of instances) {
     const instance_name: string = next_instance_name();
 
-    const { implementation, input_value } = await visualizer.value({
+    const { implementation, input_value } = await prediction.encode({
       train,
       test_input_matrix,
       instance_name,
@@ -108,7 +108,7 @@ export async function start(puzzle_id: string = "27a28665") {
     });
   }
 
-  await object.state({
+  await object.execute({
     class_declaration,
     declarations,
     input_matrix: test_input_matrix,
@@ -116,7 +116,7 @@ export async function start(puzzle_id: string = "27a28665") {
   });
 
   for (const input_instance of test_instances) {
-    const { output_instance_matrix } = await visualizer.output_instance_matrix({
+    const { output_instance_matrix } = await prediction.render({
       phase: "visualization",
       test_input_matrix,
       train,
