@@ -43,10 +43,16 @@ export async function induce({ train }) {
   return { class_declaration, declarations, output_canvas };
 }
 
-export async function segment({ attempts, train, pair_number }) {
+export async function segment({
+  attempt_number,
+  attempts,
+  train,
+  pair_number,
+}) {
   const [{ input_matrix, output_matrix }] = train.dataset;
 
   milestone.segmenting_training_objects({
+    attempt_number,
     pair_number,
     input_matrix,
     output_matrix,

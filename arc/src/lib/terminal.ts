@@ -235,8 +235,40 @@ function codeLines(source): string[] {
     .map((line: string) => styleText("whiteBright", line));
 }
 
-function valueLines(data): string[] {
-  return inspect(data, {
+const stateGrid: string = "grid";
+const gridMarker: string = "[Grid]";
+const gridPlaceholder = { [inspect.custom]: (): string => gridMarker };
+
+function isGrid(value: unknown): value is number[][] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (row: unknown) =>
+        Array.isArray(row) &&
+        row.every((cell: unknown) => typeof cell === "number")
+    )
+  );
+}
+
+function stateMatrix(data: unknown): number[][] | undefined {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+    return undefined;
+  }
+  const value: unknown = Object.hasOwn(data, stateGrid)
+    ? (data as Record<string, unknown>)[stateGrid]
+    : undefined;
+  return isGrid(value) ? value : undefined;
+}
+
+function stateGridWidth(data: unknown): number {
+  const matrix: number[][] | undefined = stateMatrix(data);
+  return matrix ? 4 + gridWidth(matrix) : 0;
+}
+
+function valueLines(data, columns: number, colored: boolean): string[] {
+  const matrix: number[][] | undefined = stateMatrix(data);
+  const marked: string = `  ${stateGrid}: ${gridMarker}`;
+  return inspect(matrix ? { ...data, [stateGrid]: gridPlaceholder } : data, {
     colors: false,
     depth: null,
     compact: false,
@@ -245,7 +277,16 @@ function valueLines(data): string[] {
     maxStringLength: null,
   })
     .split("\n")
-    .map((line: string) => styleText("whiteBright", line));
+    .flatMap((line: string) =>
+      matrix && (line === marked || line === `${marked},`)
+        ? [
+            styleText("whiteBright", `  ${stateGrid}:`),
+            ...gridLines(matrix, columns - 4, colored).map(
+              (row: string) => `    ${row}`
+            ),
+          ]
+        : [styleText("whiteBright", line)]
+    );
 }
 
 export function code(title: string, source, milestone?: Milestone) {
@@ -270,9 +311,39 @@ function tableRule(widths, left: string, joint: string, right: string): string {
   )}`;
 }
 
-function tableRow(widths, cells) {
-  const lines = cells.map((text: string, index: number) =>
-    wrap(text, widths[index])
+interface TableCell {
+  natural: number;
+  minimum: number;
+  floor: number;
+  lines: (columns: number) => string[];
+}
+
+function textCell(text: string): TableCell {
+  const minimum: number = minimumWidth(text);
+  return {
+    natural: stringWidth(text),
+    minimum,
+    floor: minimum,
+    lines: (columns: number) => wrap(text, columns),
+  };
+}
+
+function gridCell(matrix: number[][], colored: boolean): TableCell {
+  const content: number = gridWidth(matrix);
+  return {
+    natural: content,
+    minimum: content,
+    floor: gridWidth(matrix.map((row) => row.slice(0, 1))),
+    lines: (columns: number) =>
+      gridLines(matrix, columns, colored).flatMap((line: string) =>
+        wrap(line, columns)
+      ),
+  };
+}
+
+function tableRow(widths, cells: TableCell[]) {
+  const lines = cells.map((cell: TableCell, index: number) =>
+    cell.lines(widths[index])
   );
   const height: number = Math.max(...lines.map((cell) => cell.length));
   return Array.from(
@@ -298,6 +369,16 @@ function tableValue(column: string, value: unknown): string {
   return column === "time" ? `⏱️ ${formatted}` : formatted;
 }
 
+function tableCell(column: string, row, colored: boolean): TableCell {
+  if (!Object.hasOwn(row, column)) {
+    return textCell(styleText("gray", "—"));
+  }
+  const value: unknown = row[column];
+  return column === stateGrid && isGrid(value)
+    ? gridCell(value, colored)
+    : textCell(styleText("whiteBright", tableValue(column, value)));
+}
+
 export function table(title: string, columns, rows, milestone?: Milestone) {
   const heading: string = numbered(title, milestone);
   if (rows.length === 0) {
@@ -305,23 +386,32 @@ export function table(title: string, columns, rows, milestone?: Milestone) {
     return;
   }
 
-  const header = columns.map((column: string) =>
-    styleText(["bold", "white"], column)
+  const colored: boolean = colors();
+  const header: TableCell[] = columns.map((column: string) =>
+    textCell(styleText(["bold", "white"], column))
   );
-  const body = rows.map((row) =>
-    columns.map((column: string) =>
-      Object.hasOwn(row, column)
-        ? styleText("whiteBright", tableValue(column, row[column]))
-        : styleText("gray", "—")
-    )
+  const body: TableCell[][] = rows.map((row) =>
+    columns.map((column: string) => tableCell(column, row, colored))
   );
-  const content = [header, ...body];
+  const content: TableCell[][] = [header, ...body];
   const natural = columns.map((_, column: number) =>
-    Math.max(...content.map((cells) => stringWidth(cells[column])))
+    Math.max(...content.map((cells) => cells[column].natural))
   );
   const widths = columns.map((_, column: number) =>
-    Math.max(...content.map((cells) => minimumWidth(cells[column])))
+    Math.max(...content.map((cells) => cells[column].minimum))
   );
+  const floors = columns.map((_, column: number) =>
+    Math.max(...content.map((cells) => cells[column].floor))
+  );
+  let excess: number = span(widths) - (width() - 2);
+  for (const column of widths.keys()) {
+    const shrink: number = Math.max(
+      0,
+      Math.min(excess, widths[column] - floors[column])
+    );
+    widths[column] -= shrink;
+    excess -= shrink;
+  }
   const inner: number = Math.max(
     span(widths),
     Math.min(width() - 2, Math.max(span(natural), stringWidth(heading) + 2))
@@ -356,11 +446,18 @@ export function table(title: string, columns, rows, milestone?: Milestone) {
     console.log(line);
   }
   console.log(tableRule(widths, "├", "┼", "┤"));
-  for (const cells of body) {
-    for (const line of tableRow(widths, cells)) {
+  const records: string[][] = body.map((cells: TableCell[]) =>
+    tableRow(widths, cells)
+  );
+  const ruled: boolean = records.some((lines: string[]) => lines.length > 1);
+  records.forEach((lines: string[], index: number) => {
+    if (ruled && index > 0) {
+      console.log(tableRule(widths, "├", "┼", "┤"));
+    }
+    for (const line of lines) {
       console.log(line);
     }
-  }
+  });
   console.log(tableRule(widths, "└", "┴", "┘"));
 }
 
@@ -433,7 +530,8 @@ export function grid(title: string, matrix, milestone?: Milestone) {
 
 export type Panel =
   | { kind: "grid"; title: string; matrix: number[][] }
-  | { kind: "text"; title: string; lines: string[] };
+  | { kind: "text"; title: string; lines: string[] }
+  | { kind: "value"; title: string; data: unknown };
 
 const textMinimum: number = 40;
 const titleMinimum: number = 32;
@@ -452,11 +550,7 @@ export function codePanel(title: string, source, milestone?: Milestone): Panel {
 }
 
 export function valuePanel(title: string, data, milestone?: Milestone): Panel {
-  return {
-    kind: "text",
-    title: numbered(title, milestone),
-    lines: valueLines(data),
-  };
+  return { kind: "value", title: numbered(title, milestone), data };
 }
 
 function gridWidth(matrix): number {
@@ -492,12 +586,17 @@ function gridLines(matrix, available: number, colored: boolean): string[] {
   }).flat();
 }
 
+function textWidth(lines: string[]): number {
+  return Math.max(0, ...lines.map((line: string) => stringWidth(expand(line))));
+}
+
 function panelContent(panel: Panel): number {
   return panel.kind === "grid"
     ? gridWidth(panel.matrix)
-    : Math.max(
-        0,
-        ...panel.lines.map((line: string) => stringWidth(expand(line)))
+    : textWidth(
+        panel.kind === "text"
+          ? panel.lines
+          : valueLines(panel.data, Infinity, false)
       );
 }
 
@@ -507,12 +606,16 @@ function panelNatural(panel: Panel): number {
 
 function panelMinimum(panel: Panel, available: number): number {
   const content: number = panelContent(panel);
+  const body: number =
+    panel.kind === "grid"
+      ? content
+      : Math.max(
+          Math.min(content, textMinimum),
+          panel.kind === "value" ? stateGridWidth(panel.data) : 0
+        );
   return Math.min(
     available,
-    Math.max(
-      panel.kind === "grid" ? content : Math.min(content, textMinimum),
-      Math.min(stringWidth(panel.title), titleMinimum)
-    )
+    Math.max(body, Math.min(stringWidth(panel.title), titleMinimum))
   );
 }
 
@@ -618,6 +721,8 @@ function panelBody(panel: Panel, columns: number, colored: boolean) {
   const lines: string[] =
     panel.kind === "grid"
       ? gridLines(panel.matrix, columns, colored)
+      : panel.kind === "value"
+      ? valueLines(panel.data, columns, colored)
       : panel.lines;
   return lines.flatMap((line: string) => panelWrap(line, columns));
 }

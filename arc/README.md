@@ -166,8 +166,10 @@ no image downloads during a run. Square corners, straight grey borders, light
 grey headings, and dark grey secondary text carry the theme throughout the run.
 Warnings and errors retain their semantic colors, and ARC color IDs `0` through
 `9` keep their standard grid palette.
-Declaration/implementation code and JSON/object-state content use bright white;
-panel frames, titles, and matrix colors retain their existing styling.
+Declaration/implementation code and JSON/object-state content use bright white,
+except an object state's `grid`, which shows as a colored matrix with row and
+column coordinates, as grid panels do, rather than as nested lists; panel
+frames, titles, and matrix colors retain their existing styling.
 Panels expand up to 120 terminal columns, shrinking to fit narrower windows.
 
 Immediately after the header, a puzzle preview shows the training input/output
@@ -198,19 +200,22 @@ instance names the instance once, in a title row above the columns. Each
 `Segmenting training objects` step opens with the training pair it segments,
 before the model call: one box titled `Train <n>`, as in the puzzle preview,
 holds the pair's full `Input` and `Output` matrices side by side, such as
-`1.4.1 Input` and `1.5.1 Output` under `1.3.1 Segmenting training objects`.
+`1.4.1 Input` and `1.5.1 Output` under
+`1.3.1 Segmenting training objects · Attempt 1`.
 The pair's segmented objects then share one box with a row per object, its
 `Input` beside its `Output`, such as `1.6.1 Input` and `1.7.1 Output`;
 segmented-object panels use `Input` and `Output` without object-number labels.
 Each encoded instance shows its `Input crop`, `Output crop`,
 `Implementation` and `Input state` side by side, `1.10.1` through `1.13.1` for
-the first one. When a training attempt fails, for example because a rule
-throws, a yellow `⚠ Training attempt <k> failed · <error> · retrying` alert
-follows outside any box, and segmentation starts again at the first training
-pair, its steps continuing their numbering; a third failure stops the run with
-the error's failure box. The run log lists each failed attempt's `error` in
-`train_attempts`, and every later segmentation prompt receives that list. After the
-`Learning · State` table, a
+the first one. Each segmentation step and each state table names the attempt
+it belongs to, such as `1.14 Learning · State · Attempt 1`. When a training
+attempt fails, for example because a rule throws, a yellow
+`⚠ Training attempt <k> failed · <error> · retrying` alert follows outside any
+box, and segmentation starts again at the first training pair under the next
+attempt, its steps continuing their numbering; a third failure stops the run
+with the error's failure box. The run log lists each failed attempt's `error`
+in `attempts`, and every later segmentation prompt receives that list. After
+the last `Learning · State` table, a
 `Synthesizing training pairs` step precedes the synthesis call. Each
 synthesized instance's output is then rendered as a test object's is, under
 its `Rendering the output object · <instance>` step, and the instance shows
@@ -236,18 +241,24 @@ synthesis. Model token usage remains attached to its active
 milestone. Instance-specific steps, and the headers of instance panels shown
 on their own, include the instance name.
 
-In the prediction, the `Test input` shows first, in its own box
-(`2.2 Test input`), and then one box shows the groups that `Matrix.separate`
-splits it into side by side, `2.3.1 Group`, `2.3.2 Group`, …, before the model
-segments each group. A
+In the prediction, each attempt opens with a
+`2.1 Segmenting the test input · Attempt <k>` step. The `Test input` then shows
+in its own box (`2.2 Test input`), and then one box shows the groups that
+`Matrix.separate` splits it into side by side, `2.3.1 Group`, `2.3.2 Group`, …,
+before the model segments each group. A
 `<count> objects identified` step (`object` for one) then shows the segmented
 test objects' `Input` panels side by side in one box (`2.5.1`, `2.5.2`, …).
 Each test object's `Instantiating <instance>` step, such as
 `2.8.1`, is followed by one box with its `Input crop`, `Implementation` and
 `Input state` side by side, `2.6.1`, `2.7.1` and `2.9.1`; if that
-instantiation fails, the crop and implementation still print before the error. After the
-`Prediction · State` table, whose rows are the objects' output states,
-each object's `Rendering the output object · <instance>` step opens with the
+instantiation fails, the crop and implementation still print before the error.
+When the rules then fail on the test objects, for example because one throws, a
+yellow `⚠ Test attempt <k> failed · <error> · retrying` alert follows and the
+test input is segmented again under the next attempt; its steps keep their
+numbers, repeated panels continue their occurrence numbers, and a third failure
+stops the run with the error's failure box. Failed test attempts are not
+written to the run log. After the `Prediction · State · Attempt <k>` table,
+whose rows are the objects' output states, each object's `Rendering the output object · <instance>` step opens with the
 object it renders, before the model call: one box titled with the instance
 holds its full-size `Input` beside its `Output state`, such as `2.12.1 Input`
 and `2.13.1 Output state · ↗️ 45°` under `2.11.1`. The synthesized instances'
@@ -265,12 +276,13 @@ that is not a multiple of 45 degrees shows `🧭` instead of an arrow, and an
 object without a numeric `orientation` adds nothing to the header.
 Side-by-side boxes use only the width their panels need. When a row does not
 fit the window, code and state columns wrap first, down to 40 characters,
-and then whole panels move onto further rows of the same box.
+a state's grid keeping its full width, and then whole panels move onto further
+rows of the same box.
 Grid headers and the preview's matrix labels omit the grid's dimensions; its
 row and column coordinates show its size.
 Wide grids split into column panels rather than dropping cells; inside a
 side-by-side box, a grid wider than the window splits into column sections
-within its own column. The final
+within its own column, and so does a state's grid. The final
 comparison shows **Expected** and **Result** side by side in one box, Expected
 first, followed by an
 exact-match badge in green or a mismatch badge in red, the unchanged difference
@@ -303,23 +315,28 @@ only callers of the `src\lib\terminal.ts` renderer. The learning, augmentation,
 and prediction modules, the OpenRouter client, and the entry point report
 progress only through them.
 
-`milestone.state` displays exactly one `Learning · State` table containing
-objects from all training pairs, in pair order, after the learning state passes
-finish, so the synthesized pairs' objects follow the extracted ones. One
-`Prediction · State` table shows the test objects before their
-outputs are rendered. Each row is an object that `Object[:]` returns after the
-declarative rules run, with `id` first and then one column per property in the
-order first reported by the runtime. Strings stay quoted, and a property that
-an object lacks shows a grey `—`. Numeric `orientation` values include the same
-direction emoji and degrees used by state headers. Present `time` values are
-prefixed with `⏱️`.
+`milestone.state` displays one `Learning · State · Attempt <k>` table for each
+training pair, once the pair's instances are encoded, and one
+`Prediction · State · Attempt <k>` table for the test objects before their
+outputs are rendered, where `<k>` is the attempt whose rules ran. The
+synthesized pairs get no state table. Each row is an object that `Object[:]`
+returns after the declarative rules run, with `id` first and then one column
+per property in the order first reported by the runtime. Strings stay quoted,
+and a property that an object lacks shows a grey `—`. The `grid` column shows
+each object's grid as a colored matrix with row and column coordinates, and
+once a row spans more than one line, rules separate the rows. Numeric
+`orientation` values include the same direction emoji and degrees used by
+state headers. Present `time` values are prefixed with `⏱️`.
 
 State tables are compact and never split into continued panels. Cells omit
 horizontal padding, and column widths share the available space so all
-properties stay in one table. Headers and values wrap without truncation.
-Small tables use only the width their content and title need. If even the
-minimum character widths and column separators cannot fit a narrow terminal,
-the single table extends beyond that width rather than hiding columns.
+properties stay in one table. Headers and values wrap without truncation,
+while the `grid` column keeps its full width. Small tables use only the width
+their content and title need. When the other columns are down to their minimum
+character widths and the table still does not fit, the grid splits into column
+sections within its cell, down to one column per section. If even that cannot
+fit a narrow terminal, the single table extends beyond that width rather than
+hiding columns.
 
 ## Instruction datasets
 

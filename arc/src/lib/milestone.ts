@@ -32,11 +32,12 @@ export function declarations_induced({ declarations, output_canvas }) {
 }
 
 export function segmenting_training_objects({
+  attempt_number,
   pair_number,
   input_matrix,
   output_matrix,
 }) {
-  terminal.step("Segmenting training objects", {
+  terminal.step(`Segmenting training objects · Attempt ${attempt_number}`, {
     key: "segmenting_training_objects",
     loop: true,
   });
@@ -54,9 +55,18 @@ export function segmenting_training_objects({
   ]);
 }
 
-export function attempt_failed({ attempt_number, error }) {
+export function attempt_failed({
+  phase,
+  attempt_number,
+  error,
+}: {
+  phase: "learning" | "prediction";
+  attempt_number: number;
+  error: string;
+}) {
+  const attempt: string = phase === "learning" ? "Training" : "Test";
   terminal.alert(
-    `Training attempt ${attempt_number} failed · ${error} · retrying`
+    `${attempt} attempt ${attempt_number} failed · ${error} · retrying`
   );
 }
 
@@ -226,17 +236,20 @@ export function instance_encoded({
 
 export function state({
   phase,
+  attempt_number,
   objects,
 }: {
   phase: "learning" | "prediction";
+  attempt_number: number;
   objects: Record<string, unknown>[];
 }) {
   const properties = [
     ...new Set(objects.flatMap((instance) => Object.keys(instance))),
   ].filter((property: string) => property !== "id");
+  const stage: string = phase === "learning" ? "Learning" : "Prediction";
 
   terminal.table(
-    phase === "learning" ? "Learning · State" : "Prediction · State",
+    `${stage} · State · Attempt ${attempt_number}`,
     ["id", ...properties],
     objects,
     { key: "state" }
@@ -251,8 +264,10 @@ export function prediction() {
   );
 }
 
-export function segmenting_test_input() {
-  terminal.step("Segmenting the test input");
+export function segmenting_test_input({ attempt_number }) {
+  terminal.step(`Segmenting the test input · Attempt ${attempt_number}`, {
+    key: "segmenting_test_input",
+  });
 }
 
 export function test_input_separated({ test_input_matrix, partial_matrices }) {
@@ -269,7 +284,9 @@ export function test_input_separated({ test_input_matrix, partial_matrices }) {
 
 export function test_input_segmented({ instances }) {
   const objects: string = instances.length === 1 ? "object" : "objects";
-  terminal.step(`${instances.length} ${objects} identified`);
+  terminal.step(`${instances.length} ${objects} identified`, {
+    key: "test_input_segmented",
+  });
   terminal.panels("", [
     instances.map(({ input_instance_matrix }) =>
       terminal.gridPanel("Input", input_instance_matrix, {

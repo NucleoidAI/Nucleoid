@@ -4,8 +4,8 @@ import * as milestone from "./lib/milestone.ts";
 import object from "./object.ts";
 import * as nucleoid from "./lib/nucleoid";
 
-export async function segment({ train, test_input_matrix }) {
-  milestone.segmenting_test_input();
+export async function segment({ attempt_number, train, test_input_matrix }) {
+  milestone.segmenting_test_input({ attempt_number });
 
   const partial_matrices = Matrix.separate(test_input_matrix, 8, false, 0);
 

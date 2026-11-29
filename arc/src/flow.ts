@@ -51,6 +51,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
   const train_attempts = [];
 
   for (let success = false; !success; ) {
+    const attempt_number: number = train_attempts.length + 1;
     const attempt = {
       class_declaration: undefined,
       declarations: undefined,
@@ -61,6 +62,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
     try {
       for (const [index, dataset] of train.dataset.entries()) {
         const { instances } = await learning.segment({
+          attempt_number,
           pair_number: index + 1,
           attempts: train_attempts,
           train: { ...train, dataset: [dataset] },
@@ -77,6 +79,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
 
         await object.execute({
           phase: "learning",
+          attempt_number,
           class_declaration,
           declarations,
           input_matrix: dataset.input_matrix,
@@ -95,7 +98,8 @@ export async function start(puzzle_id: string = "9af7a82c") {
       attempt.error = error.message;
       train_attempts.push(attempt);
       milestone.attempt_failed({
-        attempt_number: train_attempts.length,
+        phase: "learning",
+        attempt_number,
         error: attempt.error,
       });
     }
@@ -115,6 +119,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
   const test_attempts = [];
 
   for (let success = false; !success; ) {
+    const attempt_number: number = test_attempts.length + 1;
     test_instances = [];
 
     const attempt = {
@@ -123,6 +128,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
     };
 
     const { instances } = await prediction.segment({
+      attempt_number,
       train,
       test_input_matrix,
     });
@@ -150,6 +156,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
     try {
       await object.execute({
         phase: "prediction",
+        attempt_number,
         class_declaration,
         declarations,
         input_matrix: test_input_matrix,
@@ -163,6 +170,11 @@ export async function start(puzzle_id: string = "9af7a82c") {
       }
       attempt.error = error.message;
       test_attempts.push(attempt);
+      milestone.attempt_failed({
+        phase: "prediction",
+        attempt_number,
+        error: attempt.error,
+      });
     }
   }
 

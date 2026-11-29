@@ -114,11 +114,15 @@ between that code and the log. At the time of writing, `start()` writes
    pair, synthesized or not, is one world on its own canvas. Steps 3 to 5
    form one training attempt, run up to three times: each failed attempt
    before the last adds `{ error }`, the failure's message, to the top-level
-   `train_attempts`, and every later `learning.segment` prompt receives that list.
-   Logs written before 29-Nov-2026 have no `train_attempts`.
+   `attempts` (the `train_attempts` list in `flow.ts`), and every later
+   `learning.segment` prompt receives that list. Logs written before
+   29-Nov-2026 have no `attempts`.
 6. `prediction.segment` (LLM): the test `input_instances[].input_instance_matrix`.
 7. `prediction.encode` (LLM, then Nucleoid): test `implementation`, `input_value`.
-8. `object.execute` (Nucleoid): test `output_value`.
+8. `object.execute` (Nucleoid): test `output_value`. Steps 6 to 8 form one
+   test attempt, also run up to three times when step 8 fails. The log's
+   `test_instances` are the successful attempt's; failed test attempts show
+   only in the terminal.
 9. `prediction.render` (LLM): the instance's matrix, padded by
    `Matrix.pad` at `output_value.x` / `output_value.y` to the test input's size.
 10. `Matrix.merge` of the test output instances, then

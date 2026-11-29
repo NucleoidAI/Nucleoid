@@ -132,6 +132,7 @@ async function implementation({
 
 async function execute({
   phase,
+  attempt_number,
   class_declaration,
   declarations,
   input_matrix,
@@ -152,7 +153,7 @@ async function execute({
     ].join("\n\n")
   );
 
-  milestone.state({ phase, objects });
+  milestone.state({ phase, attempt_number, objects });
 
   objects.forEach((object) => {
     const found_instance = instances.find(
