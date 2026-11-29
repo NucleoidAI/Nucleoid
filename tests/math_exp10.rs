@@ -183,7 +183,7 @@ fn every_value_kind_and_supplied_undefined_position_matches_pow() {
 #[test]
 fn the_appended_spec_case_keeps_twelve_assertions_and_its_pow_control() {
     let cases = common::cases(include_str!("../nucleoid.spec.md"));
-    let case = cases.get(cases.len() - 2).unwrap();
+    let case = cases.get(cases.len() - 3).unwrap();
     assert_eq!(
         case.title,
         "Nucleoid keeps base ten exponentiation reactive"

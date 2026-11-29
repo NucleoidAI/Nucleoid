@@ -30649,6 +30649,20 @@ assert(record.bias, 8)
 assert(record.width, 3)
 1
 # return: 1
+---
+# Nucleoid isolates disconnected reasoning steps
+base = 2
+derived = base + 3
+alone = 9
+solo = model |> isolated
+assert(solo.map(s -> s.node), ["alone"])
+assert(solo.map(s -> s.holds), [9])
+assert(solo[0].from, [])
+assert(solo[0].state, "stated")
+base = 7
+assert(solo.map(s -> s.node), ["alone"])
+1
+# return: 1
 ```
 
 ## Floating-point absolute value alias
@@ -31560,3 +31574,48 @@ assert(record.width, 3)
   The paired reference, README and examples cases retain six, three and
   seven assertions respectively, each returning `1`. Every historical
   executable case remains byte-identical.
+
+## Isolated steps of reasoning selections
+
+- [NUC 170](docs/nuc-0170.md) adds only the contextual pipeline filter
+  `SELECTION |> isolated`. It keeps the intersection of the origins and
+  outcomes of the same original selection, never the outcomes of a
+  selection already reduced to origins. The source is selected once.
+- A selected step is isolated when no positive-length dependency path
+  connects it to or from any selected step, including itself through a
+  cycle. Use NUC 128's exact graph-end semantics: paths through unselected
+  and pending nodes count, and reasoning observers cut paths off.
+  Dependencies and dependents outside the selection alone do not exclude
+  a step; a one-step selection can therefore keep a derived step.
+- Keep each surviving step's identity, order, value, `rule`, `state` and
+  `from` unchanged, including equal-valued distinct steps. Retain distances
+  and the most recent walk direction for later `depth`, `path`, `distances`,
+  walks, filters and set operations. Do not infer isolation from state,
+  direct input counts or value equality.
+- Keep observations of the whole original source and of every node the
+  existing graph-end traversal visits, even when nothing is kept. Empty
+  model and missing-property selections retain their subscriptions and
+  can become nonempty. Equal-valued edge rewiring refreshes the result;
+  failed updates restore its values and subscriptions transactionally.
+  Undefined selections produced by a null or undefined depth limit remain
+  undefined. Stored materialized selections remain data, not references
+  to pipeline sources.
+- `isolated` remains a Rust `Identifier`. Only its contextual stage is
+  lowered; no prefix or call alias, keyword, token kind, record field,
+  graph mutation or language/runtime switch is introduced. A local,
+  parameter, state variable, function or class binding shadows the stage
+  with `TypeError("isolated is not an operation")`, using the existing
+  stage check before selecting the source.
+- Every successful accepted whole-input parse wins, including parses that
+  fail at runtime and template or standalone-expression parses that ignore
+  trailing tokens. First run the complete original finite retry sequence,
+  including NUC 168's number-led object values. Only after it fails,
+  restart from the original tokens and physical-line metadata, permitting
+  this additional contextual stage throughout the same sequence, probes
+  and interpolations. If that retry fails too, retain the original error.
+  Existing nesting and chain limits do not change.
+- The appended spec, reference, README and examples cases keep the four
+  independently executed original counterparts' identities, their five,
+  four, three and five ordered canonical assertions, and explicit return
+  `1`. Only the isolated-filter expressions are shortened; every
+  historical executable case remains byte-identical.

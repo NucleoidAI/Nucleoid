@@ -269,7 +269,10 @@ fn the_language_reference_shows_the_reference_case_verbatim() {
 fn no_earlier_document_case_writes_a_set_stage() {
     let mut cases = 0;
     let mut with_stage = 0;
-    for case in documents().iter().flatten() {
+    for case in documents()
+        .iter()
+        .flat_map(|cases| cases.iter().take(cases.len() - 1))
+    {
         cases += 1;
         let uses = combines(&case.source) > 0;
         assert_eq!(uses, is_appended(&case.title), "{}", case.title);

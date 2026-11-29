@@ -1,8 +1,9 @@
 use super::primary::ObjectValues;
 use super::{Parser, furthest};
 use crate::error::{Position, Result};
-use crate::lang::ast::lexer::tokenize_source;
+use crate::lang::ast::lexer::{Token, tokenize_source};
 use crate::lang::ast::parser::list::ListSeparators;
+use crate::reasoning::Stage;
 
 impl Parser {
     pub(super) fn from_source(source: &str) -> Result<Self> {
@@ -14,17 +15,39 @@ impl Parser {
     }
 
     pub(super) fn attempt<T>(&mut self, parse: impl Fn(&mut Self) -> Result<T>) -> Result<T> {
+        let accepted = match self.attempt_source(&parse) {
+            Ok(parsed) => return Ok(parsed),
+            Err(error) => error,
+        };
+        let stage = Stage::Isolated;
+        if !self.tokens.iter().any(|spanned| match &spanned.token {
+            Token::Identifier(name) => name == stage.as_str(),
+            Token::Template(raw) => raw.contains(stage.as_str()),
+            _ => false,
+        }) {
+            return Err(accepted);
+        }
+        *self = Parser {
+            line_breaks: std::mem::take(&mut self.line_breaks),
+            additional_stage: Some(stage),
+            ..Self::new(std::mem::take(&mut self.tokens))
+        };
+        self.attempt_source(&parse).map_err(|_| accepted)
+    }
+
+    fn attempt_source<T>(&mut self, parse: &impl Fn(&mut Self) -> Result<T>) -> Result<T> {
         let line_breaks = self.line_breaks.clone();
-        let accepted = match self.attempt_complete(&parse, &line_breaks) {
+        let accepted = match self.attempt_complete(parse, &line_breaks) {
             Ok(parsed) => return Ok(parsed),
             Err(error) => error,
         };
         *self = Parser {
             line_breaks: line_breaks.clone(),
             object_values: ObjectValues::NumberLed,
+            additional_stage: self.additional_stage,
             ..Self::new(std::mem::take(&mut self.tokens))
         };
-        self.attempt_complete(&parse, &line_breaks)
+        self.attempt_complete(parse, &line_breaks)
             .map_err(|error| furthest(accepted, error))
     }
 
@@ -66,6 +89,7 @@ impl Parser {
             line_breaks: std::mem::take(&mut self.line_breaks),
             list_separators: self.list_separators,
             object_values: self.object_values,
+            additional_stage: self.additional_stage,
             ranges: self.ranges,
             ..Self::new(std::mem::take(&mut self.tokens))
         }

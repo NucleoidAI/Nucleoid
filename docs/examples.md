@@ -4898,6 +4898,37 @@ assert(first.metrics.bias, 8)
   and [reference](README.md#colon-free-number-led-values-nuc-168)
   define the bounded fallback, unchanged key grammar and canonical rendering.
 
+## Isolated reasoning selections
+
+**Isolation observes paths through unselected steps.**
+
+```nuc
+start = 1
+middle = start + 1
+finish = middle + 1
+free = 7
+detached = model |> except(middle) |> isolated
+assert(detached.map(s -> s.node), ["free"])
+assert(detached.map(s -> s.holds), [7])
+first = model |> except(middle) |> origins
+last = model |> except(middle) |> outcomes
+assert(first.map(s -> s.node), ["start", "free"])
+assert(last.map(s -> s.node), ["finish", "free"])
+middle = 2
+assert(detached.map(s -> s.node), ["start", "finish", "free"])
+1
+# return: 1
+```
+
+- [NUC 170](nuc-0170.md) uses the two ends of the same original selection.
+  Dropping `middle` from the selection does not hide its dependency path.
+  Replacing its relationship with the same held value breaks that path
+  and refreshes the selection, without replacing any step's record.
+- Its [root contract](../nucleoid.spec.md#isolated-steps-of-reasoning-selections)
+  and [reference](README.md#isolated-steps-of-reasoning-selections-nuc-170)
+  preserve the accepted NUC 128 graph ends, observer cutoffs and live
+  subscriptions, including empty results.
+
 ## Copyright
 
 Copyright 2020 Nucleoid

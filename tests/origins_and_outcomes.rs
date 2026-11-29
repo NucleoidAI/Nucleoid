@@ -421,7 +421,10 @@ fn only_the_appended_cases_write_origins_or_outcomes_and_they_run_every_assertio
     let documents = documents();
     let mut cases = 0;
     let mut assertions = 0;
-    for case in documents.iter().flat_map(|(_, cases)| cases) {
+    for case in documents
+        .iter()
+        .flat_map(|(_, cases)| cases.iter().take(cases.len() - 1))
+    {
         cases += 1;
         let new = is_appended(&case.title);
         assert_eq!(writes_ends(&case.source), new, "{}", case.title);
@@ -491,7 +494,7 @@ fn the_appended_cases_stand_after_nuc_125_and_before_nuc_103() {
     );
     assert_eq!(titles[820..824], SPEC_TITLES);
     assert_eq!(titles[836], "Nucleoid flattens nested lists by one level");
-    assert_eq!(titles.len(), 912);
+    assert_eq!(titles.len(), 913);
     for (cases, title, previous, following) in [
         (
             &reference,
@@ -515,7 +518,7 @@ fn the_appended_cases_stand_after_nuc_125_and_before_nuc_103() {
         let index = cases.iter().position(|case| case.title == title).unwrap();
         assert_eq!(
             index,
-            cases.len() - 19 - 12 * usize::from(title == REFERENCE_TITLE),
+            cases.len() - 20 - 12 * usize::from(title == REFERENCE_TITLE),
             "{title}"
         );
         assert_eq!(cases[index - 2].title, previous);

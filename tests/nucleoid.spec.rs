@@ -24092,6 +24092,26 @@ fn omits_colons_before_number_led_object_values() {
 # return: 1"#);
 }
 
+/// Nucleoid isolates disconnected reasoning steps
+#[rustfmt::skip]
+#[test]
+fn isolates_disconnected_reasoning_steps() {
+    let mut run = runner();
+    run("base = 2");
+    run("derived = base + 3");
+    run("alone = 9");
+    run("solo = model |> isolated");
+    assert_eq!(run("solo.map(s -> s.node)"), serde_json::json!(["alone"]));
+    assert_eq!(run("solo.map(s -> s.holds)"), serde_json::json!([9]));
+    assert_eq!(run("solo[0].from"), serde_json::json!([]));
+    assert_eq!(run("solo[0].state"), "stated");
+    run("base = 7");
+    assert_eq!(run("solo.map(s -> s.node)"), serde_json::json!(["alone"]));
+    run(r#"1
+
+# return: 1"#);
+}
+
 /// The committed tests must not drift from their generated JSONL export.
 #[rustfmt::skip]
 #[test]

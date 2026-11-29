@@ -751,7 +751,7 @@ fn exactly_two_paired_document_cases_keep_six_ordered_assertions_and_string_retu
     ] {
         let cases = common::cases(document);
         let tail =
-            1 + usize::from(title == "Nucleoid writes truthy values with one-shot assignments");
+            2 + usize::from(title == "Nucleoid writes truthy values with one-shot assignments");
         assert_eq!(cases.len(), old_count + 1 + tail);
         let case = cases.iter().rev().nth(tail).unwrap();
         assert_eq!(case.title, title);

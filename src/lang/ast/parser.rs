@@ -26,6 +26,7 @@ use std::collections::{BTreeMap, HashMap};
 use super::lexer::{Keyword, Spanned, Token};
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::{BinaryOp, Expr, LogicalOp, Parameter, ParameterDefault, Stmt};
+use crate::reasoning::Stage;
 use at_variable::Rejection;
 use is_assignment::Items;
 use list::ListSeparators;
@@ -125,6 +126,7 @@ struct Parser {
     line_breaks: Vec<Position>,
     list_separators: ListSeparators,
     object_values: ObjectValues,
+    additional_stage: Option<Stage>,
     position: usize,
     depth: usize,
     context: ExpressionContext,
@@ -218,6 +220,7 @@ impl Parser {
             line_breaks: Vec::new(),
             list_separators: ListSeparators::Commas,
             object_values: ObjectValues::Colons,
+            additional_stage: None,
             position: 0,
             depth: 0,
             context: ExpressionContext::Ordinary,

@@ -3381,6 +3381,34 @@ assert(record.width * record.height * record.scale, 24)
 - See the [root contract](nucleoid.spec.md#colon-free-number-led-object-values)
   and [reference](docs/README.md#colon-free-number-led-values-nuc-168).
 
+## Isolated reasoning selections
+
+**Isolated selections find independent facts.**
+
+```nuc
+base = 2
+result = base + 1
+free = 5
+lonely = model |> isolated
+assert(lonely.map(s -> s.node), ["free"])
+one = base |> isolated
+assert(one.map(s -> s.node), ["base"])
+empty = model |> except(model) |> isolated
+assert(empty, [])
+1
+# return: 1
+```
+
+- [NUC 170](docs/nuc-0170.md) filters a selection to the intersection of its
+  original origins and outcomes. A one-step selection can keep a node whose
+  dependents are outside that selection; the empty selection stays empty.
+- Paths through omitted nodes count, cycles exclude their own steps, and
+  reasoning observers cut paths off. Records, distances, walk direction
+  and live observations are retained. The word stays an ordinary identifier
+  outside the contextual stage; every accepted whole-input parse wins first.
+- See the [root contract](nucleoid.spec.md#isolated-steps-of-reasoning-selections)
+  and [reference](docs/README.md#isolated-steps-of-reasoning-selections-nuc-170).
+
 ## Benchmark
 
 This is the comparation our sample order app in Nucleoid IDE against MySQL and Postgres with using Express.js and Sequelize libraries.

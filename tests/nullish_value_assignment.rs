@@ -772,7 +772,7 @@ fn exactly_the_two_paired_document_cases_are_appended_with_six_assertions_each()
         assert_eq!(
             cases.len(),
             old_count
-                + 7
+                + 8
                 + usize::from(title == "Nucleoid fills nullish values with one-shot assignments")
         );
         assert_eq!(cases.get(old_count).unwrap().title, title);

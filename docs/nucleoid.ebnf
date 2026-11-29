@@ -619,7 +619,8 @@ stage
       | INDEGREES
       | DISTANCES
       | ORIGINS
-      | OUTCOMES                                            /* Expr::Reason */
+      | OUTCOMES
+      | ISOLATED                                            /* Expr::Reason */
       | DEPTH LPAREN expression RPAREN                       /* Expr::Depth */
       | PATH LPAREN expression RPAREN                        /* Expr::Path */
       | (INTERSECT | EXCEPT) LPAREN expression RPAREN        /* Expr::Combine */
@@ -1111,6 +1112,7 @@ enumName
       | DISTANCES
       | ORIGINS
       | OUTCOMES
+      | ISOLATED
       | MODEL
       | FIRST
       | LAST
@@ -1209,6 +1211,7 @@ INDEGREES        ::= 'indegrees'
 DISTANCES        ::= 'distances'
 ORIGINS          ::= 'origins'
 OUTCOMES         ::= 'outcomes'
+ISOLATED         ::= 'isolated'
 MODEL            ::= 'model'
 FIRST            ::= 'first'
 LAST             ::= 'last'
@@ -1288,7 +1291,7 @@ WORD_TOKEN
       | ASSERT | SUPPOSE | LAMBDA | IS | ALL | EVERY | ANY | SUM | MAX | MIN
       | MODE | WHY | AFFECTS | STATED | DERIVED | DIFF | DEPTH | PATH
       | INTERSECT | EXCEPT | EXCEPTION | AS | UNION | XOR | NODES | HOLDS
-      | EDGES | INDEGREES | DISTANCES | ORIGINS | OUTCOMES | MODEL | FIRST | LAST
+      | EDGES | INDEGREES | DISTANCES | ORIGINS | OUTCOMES | ISOLATED | MODEL | FIRST | LAST
       | PREVIOUS | INIT | PYTHON_INIT
 
 NEWLINE
@@ -1411,6 +1414,18 @@ REGEX_ESCAPE
  * If the new sequence also fails, its error replaces the original only
  * when its line/column is further into the source. This adds one finite
  * outer retry and changes no nesting or chain limit.
+ * Only when that complete original sequence fails, numberLedObjectValue
+ * included, and an Identifier is named 'isolated' or a template contains
+ * that text, the same sequence runs once more from the original tokens and
+ * physical-line metadata, permitting ISOLATED as a contextual stage.
+ * Every restart, rewind, probe, tentative statement and interpolation
+ * carries that additional Stage through the existing sequence. Any
+ * successful original whole-input parse wins, even when it fails at
+ * runtime or ignores trailing tokens. If this retry fails too, retain
+ * the original error unchanged. ISOLATED is a grammar word only; the Rust
+ * lexer still produces Identifier, with no keyword or token-kind change.
+ * No prefix or call spelling is lowered, and no language/runtime switch
+ * or new nesting/chain limit is introduced.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -1538,6 +1553,16 @@ REGEX_ESCAPE
  *                             cycle rests on itself. Both keep a
  *                             selection, and a binding of either name
  *                             shadows its stage at run time.
+ * s |> isolated            -> Expr::Reason with appended Stage::Isolated,
+ *                             retaining the intersection of the origins
+ *                             and outcomes of the SAME original selection.
+ *                             Use NUC 128's positive-length paths, including
+ *                             self through cycles, omitted nodes and observer
+ *                             cutoffs. Records, order, ranked distances,
+ *                             walk direction and whole-source/path observations
+ *                             are unchanged, including for empty results.
+ *                             It is nonterminal and bindings shadow its
+ *                             ordinary Identifier with the existing check.
  * An object containing spread uses Expr::SpreadObject, with later entries
  * winning; otherwise it uses Expr::ObjectLiteral. Numeric keys become text,
  * and a shorthand entry 'name' is the entry 'name: name'.

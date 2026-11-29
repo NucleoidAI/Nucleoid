@@ -89,6 +89,12 @@ impl Runtime {
         match end {
             End::Origins => region.origins(steps),
             End::Outcomes => region.outcomes(steps),
+            End::Isolated => {
+                let mut kept = region.origins(steps);
+                let outcomes = region.outcomes(steps);
+                kept.retain(|key| outcomes.contains(key));
+                kept
+            }
         }
     }
 

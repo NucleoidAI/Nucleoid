@@ -5441,6 +5441,10 @@ route.shift()
   selection, and `selection |> outcomes` the steps that no step of it rests
   on, so `price |> affects |> outcomes` is where a change of the price
   ends ([NUC 128](nuc-0128.md)).
+- `selection |> isolated` keeps the intersection of that original
+  selection's origins and outcomes, with NUC 128's positive-length paths,
+  omitted-node traversal and observer cutoffs ([NUC 170](nuc-0170.md)).
+  It retains records, order, distances, direction and live observations.
 - `selection |> nodes` lists the steps' `node` names, as
   `(selection).map(step => step.node)` does for the selection the pipeline
   denotes ([NUC 112](nuc-0112.md)).
@@ -6734,6 +6738,7 @@ model |> origins                      the model's sources, which rest on no node
 model |> outcomes                     the model's results, which no node rests on (NUC 128)
 selection |> origins                  steps that rest on no step of the selection (NUC 128)
 selection |> outcomes                 steps that no step of the selection rests on (NUC 128)
+selection |> isolated                 steps that are both ends of the original selection (NUC 170)
 reference |> why |> nodes             the node names of an explanation, in its order (NUC 112)
 reference |> why |> stated |> nodes   the names of the facts an explanation rests on (NUC 112)
 reference |> affects |> nodes         the names of what a change of the reference reaches (NUC 112)
@@ -6913,6 +6918,53 @@ assert(rows[1].length, 2)
   including the known run-time value-nesting gap.
 - The [normative library contract](../nucleoid.spec.md#runtime-cloning) governs
   this API. It adds no Nucleoid syntax or built-in.
+
+## Isolated steps of reasoning selections (NUC 170)
+
+```
+first = 1
+second = first + 1
+separate = 10
+lonely = model |> isolated
+assert(lonely.map(s -> s.node), ["separate"])
+separate = first + 9
+assert(lonely, [])
+separate = 10
+assert(lonely.map(s -> s.node), ["separate"])
+assert(lonely.map(s -> s.holds), [10])
+1
+```
+
+- This is the complete `Nucleoid keeps isolated selections live across
+  dependency changes` program in `tests/reference.md`, without its title
+  and expected-return metadata; it returns `1`.
+- `SELECTION |> isolated` keeps exactly the intersection of the original
+  selection's origins and outcomes. Computing outcomes after reducing the
+  source to origins is a different query. The source is selected once.
+- Isolation means no positive-length dependency path to or from any selected
+  step, including self-reachability through a cycle. Paths through omitted
+  or pending nodes count, and reasoning observers cut paths off, precisely
+  as in [NUC 128](nuc-0128.md). Dependencies outside a one-step selection do
+  not themselves exclude that step, and rule-governed steps may be isolated.
+- Keep step identity, order, `node`, `holds`, `rule`, `state`, `from`,
+  distances and most recent walk direction. Later filters, walks, set
+  operations, `depth`, `path` and projections continue to work.
+- Whole-source and intervening-path observations remain, even for an empty
+  source or result. Edge rewiring with unchanged held values refreshes the
+  result, and rollback restores its subscriptions. Undefined depth selections
+  stay undefined; materialized selection bindings stay data rather than
+  pipeline-source references.
+- Only the contextual pipeline stage lowers this ordinary identifier.
+  Bindings shadow it with `TypeError("isolated is not an operation")`
+  before the source is selected. Ordinary bindings, functions, parameters,
+  keys, properties, calls and juxtaposed statements keep their meanings.
+- The complete accepted whole-input parser sequence, NUC 168 included,
+  has priority, even when its result fails at runtime or ignores trailing
+  tokens. Only its failure permits a finite retry with this additional
+  stage; probes and interpolations preserve that retry's context. There is
+  no lexer change, prefix/call alias or language/runtime switch.
+- The [normative contract](../nucleoid.spec.md#isolated-steps-of-reasoning-selections)
+  and Draft [NUC 170](nuc-0170.md) describe this candidate.
 
 ## Copyright
 

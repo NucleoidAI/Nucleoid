@@ -27,6 +27,7 @@ pub enum Stage {
     Outcomes,
     Indegrees,
     Distances,
+    Isolated,
 }
 
 impl Stage {
@@ -54,7 +55,8 @@ impl Stage {
             | Stage::Origins
             | Stage::Outcomes
             | Stage::Indegrees
-            | Stage::Distances => None,
+            | Stage::Distances
+            | Stage::Isolated => None,
         }
     }
 
@@ -71,7 +73,8 @@ impl Stage {
             | Stage::Derived
             | Stage::Diff
             | Stage::Origins
-            | Stage::Outcomes => None,
+            | Stage::Outcomes
+            | Stage::Isolated => None,
         }
     }
 
@@ -90,6 +93,7 @@ impl Stage {
             Stage::Outcomes => "outcomes",
             Stage::Indegrees => "indegrees",
             Stage::Distances => "distances",
+            Stage::Isolated => "isolated",
         }
     }
 }
@@ -123,6 +127,7 @@ pub struct Step {
 enum End {
     Origins,
     Outcomes,
+    Isolated,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -322,6 +327,7 @@ impl Runtime {
             Stage::Affects => self.traverse(selection, Direction::Dependents),
             Stage::Origins => self.ended(selection, End::Origins),
             Stage::Outcomes => self.ended(selection, End::Outcomes),
+            Stage::Isolated => self.ended(selection, End::Isolated),
             Stage::Nodes | Stage::Holds | Stage::Edges | Stage::Indegrees | Stage::Distances => {
                 selection.clone()
             }
@@ -340,6 +346,7 @@ impl Runtime {
             Stage::Affects => self.walk(&ranked.selection, Direction::Dependents),
             Stage::Origins => self.ranked_ends(ranked, End::Origins),
             Stage::Outcomes => self.ranked_ends(ranked, End::Outcomes),
+            Stage::Isolated => self.ranked_ends(ranked, End::Isolated),
             Stage::Nodes | Stage::Holds | Stage::Edges | Stage::Indegrees | Stage::Distances => {
                 ranked
             }

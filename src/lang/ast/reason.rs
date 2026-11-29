@@ -70,7 +70,8 @@ impl Link<'_> {
                 | Stage::Origins
                 | Stage::Outcomes
                 | Stage::Indegrees
-                | Stage::Distances),
+                | Stage::Distances
+                | Stage::Isolated),
             ) => Some(stage.as_str()),
             Link::Stage(Stage::Why | Stage::Affects) => None,
             Link::Depth(_) => Some("depth"),

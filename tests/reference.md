@@ -3423,4 +3423,18 @@ assert(packet.nested.second, 7)
 assert(packet.rows[0].third, 8)
 1
 # return: 1
+---
+# Nucleoid keeps isolated selections live across dependency changes
+first = 1
+second = first + 1
+separate = 10
+lonely = model |> isolated
+assert(lonely.map(s -> s.node), ["separate"])
+separate = first + 9
+assert(lonely, [])
+separate = 10
+assert(lonely.map(s -> s.node), ["separate"])
+assert(lonely.map(s -> s.holds), [10])
+1
+# return: 1
 ```

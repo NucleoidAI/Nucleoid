@@ -69,6 +69,7 @@ impl Parser {
             line_breaks: line_breaks.to_vec(),
             ranges: Ranges::Read,
             object_values: self.object_values,
+            additional_stage: self.additional_stage,
             ..Parser::new(std::mem::take(&mut self.tokens))
         };
         self.attempt_lines(parse)

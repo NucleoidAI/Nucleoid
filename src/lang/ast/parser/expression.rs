@@ -324,7 +324,9 @@ impl Parser {
 
     fn stage(&mut self, source: Expr) -> Result<Expr> {
         if let Token::Identifier(name) = self.peek() {
-            if let Some(stage) = pipeline_stage(name) {
+            if let Some(stage) = pipeline_stage(name)
+                .or_else(|| self.additional_stage.filter(|stage| stage.as_str() == name))
+            {
                 self.advance();
                 return Ok(Expr::Reason {
                     stage,
