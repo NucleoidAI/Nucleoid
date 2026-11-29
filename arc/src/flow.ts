@@ -9,7 +9,7 @@ import augmentation from "./augmentation.ts";
 import object from "./object.ts";
 
 // Genesis puzzle_id: 3aa6fb7a
-export async function start(puzzle_id: string = "27a28665") {
+export async function start(puzzle_id: string = "9af7a82c") {
   const { arc_train, test_input_matrix, test_output_matrix } =
     await arc_dataset.load(puzzle_id);
 
@@ -48,29 +48,50 @@ export async function start(puzzle_id: string = "27a28665") {
   train.declarations = declarations;
   train.output_canvas = output_canvas;
 
-  for (const [index, dataset] of train.dataset.entries()) {
-    const { instances } = await learning.segment({
-      pair_number: index + 1,
-      train: { ...train, dataset: [dataset] },
-    });
+  for (let attempts = [], success = false; !success; ) {
+    const attempt = {
+      class_declaration: undefined,
+      declarations: undefined,
+      output_canvas: undefined,
+      error: undefined,
+    };
 
-    for (const instance of instances) {
-      await learning.encode({
-        instance_name: next_instance_name(),
-        train,
-        input_matrix: dataset.input_matrix,
-        instance,
-      });
+    try {
+      for (const [index, dataset] of train.dataset.entries()) {
+        const { instances } = await learning.segment({
+          pair_number: index + 1,
+          attempts,
+          train: { ...train, dataset: [dataset] },
+        });
+
+        for (const instance of instances) {
+          await learning.encode({
+            instance_name: next_instance_name(),
+            train,
+            input_matrix: dataset.input_matrix,
+            instance,
+          });
+        }
+
+        await object.execute({
+          class_declaration,
+          declarations,
+          input_matrix: dataset.input_matrix,
+          instances,
+        });
+
+        dataset.instances = instances;
+      }
+
+      success = true;
+    } catch (error) {
+      if (attempts.length === 2) {
+        throw error;
+      }
+
+      attempt.error = error.message;
+      attempts.push(attempt);
     }
-
-    await object.execute({
-      class_declaration,
-      declarations,
-      input_matrix: dataset.input_matrix,
-      instances,
-    });
-
-    dataset.instances = instances;
   }
 
   milestone.synthesizing_training_dataset();

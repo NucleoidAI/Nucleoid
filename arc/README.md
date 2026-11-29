@@ -494,8 +494,8 @@ instance of every dataset, the grid has the input state's `height` rows and
 cells. No rule assigns `grid`, so every output state keeps its
 object's input grid while the rules set its `x`, `y`, `width`, `height`, and
 `volume`: an object's output cells are in its output mask, not in its `grid`.
-Only `dataset.9af7a82c.json` reads it, in a rule that throws the grid when its
-nonzero cells hold more than one color.
+Only `dataset.9af7a82c.json` reads it, in a rule that throws a message naming
+the grid when its nonzero cells hold more than one color.
 No descriptive property is a matrix of cells. Every class has taken `grid`
 since 29-Nov-2026, at the user's request.
 
@@ -543,7 +543,9 @@ implementation passes its kind as a bare word, as in `kind=l1707` or
 `if $Object.kind is l1707:`. Only the default of the `kind` parameter keeps its
 quotes, `kind: str = 'default'`: accepted Nucleoid takes only a literal as a
 parameter default and rejects the bare `kind: str = default` with
-`SyntaxError: Expected a scalar literal parameter default`.
+`SyntaxError: Expected a scalar literal parameter default`. The one exception
+is the error message that `dataset.9af7a82c.json` throws, whose strings hold
+spaces and brackets that no bare word can spell.
 `src\lib\nucleoid.ts` passes no syntax flag: the runtime reads `is`
 assignments without one since `d945213`, which removed the opt-in syntax
 options, so the solver needs that runtime or later. An older runtime reads
@@ -2147,11 +2149,17 @@ The first class-level conditional,
 holds every region to one color, whatever its kind: `flat()` lists the grid's
 cells, the filter drops the `0` cells, which fill the parts of the box that the
 region does not cover, and `distinct()` keeps each color once. A grid with
-cells of two or more colors runs the body, `throw $Object.grid`, which raises
-the region's grid as an error and stops the run, so a region that merges two
-colors never becomes one bar. The thrown value is the grid, so no quote enters
-the dataset. Every region of the dataset holds one color, so the rule throws
-for none of them, and every snapshot is unchanged.
+cells of two or more colors runs the body, which throws a message that
+explains the error and shows the grid,
+`'Object grid [' + $Object.grid.map(row => '[' + row.join(', ') + ']').join(', ') + '] contains more than one color'`,
+and stops the run, so a region that merges two colors never becomes one bar.
+A grid of `[[2, 2], [2, 3]]` throws
+`Object grid [[2, 2], [2, 3]] contains more than one color`. The `map` and
+`join` calls write each row in brackets, because Nucleoid turns a list into
+text with every cell joined by commas, as `2,2,2,3`, which loses the rows.
+The message's strings are the dataset's only quotes besides the class
+default `'default'`. Every region of the dataset holds one color, so the rule
+throws for none of them, and every snapshot is unchanged.
 The second, `if $Object.kind is l9100:`, selects every region of
 kind `l9100`, a single shape, and the five rules of its
 body resize each of them into its bar:

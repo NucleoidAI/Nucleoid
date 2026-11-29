@@ -6,7 +6,7 @@ the solver and Nucleoid changes it needed, its runs, and what is still open.
 | Item | Status |
 | --- | --- |
 | Puzzle | [`data/training/9af7a82c.json`](../data/training/9af7a82c.json) |
-| Instruction dataset | [`dataset.9af7a82c.json`](../src/dataset/dataset.9af7a82c.json): the puzzle's 4 original training pairs and its test pair, 19 region instances; full-canvas zero-padded masks; orientation labelled by shape and the shared orientation comment added on 6-Nov-2026; descriptive `implementation` comments added on 7-Nov-2026; colors written as letters on 8-Nov-2026; respelled on 8-Nov-2026 with the `is` assignments of NUC 93 and bare words, every snapshot unchanged; colors written as numbers again on 8-Nov-2026; `volume` added as the sixth standard entry on 17-Nov-2026, replacing `cell_count`; since 27-Nov-2026 every rule that changes a region is guarded by kind; since 27-Nov-2026 no rule changes `kind`, so every output keeps its input kind; one synthesized use case of kind `unknown` followed the last pair from 27-Nov-2026 until the user removed it on 28-Nov-2026; since 29-Nov-2026 a rule for every kind throws the grid of a region whose grid holds more than one color |
+| Instruction dataset | [`dataset.9af7a82c.json`](../src/dataset/dataset.9af7a82c.json): the puzzle's 4 original training pairs and its test pair, 19 region instances; full-canvas zero-padded masks; orientation labelled by shape and the shared orientation comment added on 6-Nov-2026; descriptive `implementation` comments added on 7-Nov-2026; colors written as letters on 8-Nov-2026; respelled on 8-Nov-2026 with the `is` assignments of NUC 93 and bare words, every snapshot unchanged; colors written as numbers again on 8-Nov-2026; `volume` added as the sixth standard entry on 17-Nov-2026, replacing `cell_count`; since 27-Nov-2026 every rule that changes a region is guarded by kind; since 27-Nov-2026 no rule changes `kind`, so every output keeps its input kind; one synthesized use case of kind `unknown` followed the last pair from 27-Nov-2026 until the user removed it on 28-Nov-2026; since 29-Nov-2026 a rule for every kind stops the run when a region's grid holds more than one color, since later that day with a message that shows the grid |
 | Output canvas | `FIT` |
 | Nucleoid enhancements | None recorded |
 | Solver changes | None specific to this puzzle; since 8-Nov-2026 every respelled dataset needs `is` assignments, which `src/lib/nucleoid.ts` enabled with `--is-assignment` until `d945213` made them the default; since 17-Nov-2026 `Matrix.locate` measures each object's `volume`, which `object.implementation` receives as `input_volume` |
@@ -502,6 +502,38 @@ with the default kind, and a one-color grid with `0` cells raised none. The
 body, and reserves `throw`. [`dataset.pdf`](../dataset.pdf) was regenerated.
 No NUC was requested, so no proposal strategy was selected, and no solver run
 has measured this version, so its difference is unknown, not zero.
+
+### Error message
+
+Later on 29-Nov-2026, at the user's request, the rule throws a string that
+explains the error and shows the grid, instead of the grid itself:
+
+```nuc
+if $Object.grid.flat().filter(cell => cell is not 0).distinct().length > 1:
+    throw 'Object grid [' + $Object.grid.map(row => '[' + row.join(', ') + ']').join(', ') + '] contains more than one color'
+```
+
+An implementation with `grid=[[2, 2], [2, 3]]` now stops the run with
+`Nucleoid execution failed: Object grid [[2, 2], [2, 3]] contains more than one color`
+and the line and column of that implementation. The `map` and `join` calls
+write each row in brackets, because Nucleoid turns a list into text with every
+cell joined by commas: `'...' + $Object.grid`, a template literal and
+`String($Object.grid)` all give `2,2,2,3`, and `JSON.stringify` raises
+`ReferenceError: JSON is not defined`.
+
+The message's six strings are the dataset's first quotes besides the class
+default `'default'`. Under the quote rule they call for a quote-free NUC, but
+that NUC writes each quote as a bare word, and these strings hold spaces and
+brackets that no word can spell, so none was started. It would also need a
+proposal strategy policy, and none was supplied. The
+[dataset grammar](../arc.ebnf) has `STRING` in `primary` again.
+
+The same offline replay reproduced all 19 stored output states unchanged. Both
+two-color grids raised the message, `Object grid [[2, 2], [2, 3]] ...` with
+`kind=l9100` and `Object grid [[1, 4]] ...` with the default kind, and the
+one-color grid with `0` cells raised none. [`dataset.pdf`](../dataset.pdf) was
+regenerated. No solver run has measured this version, so its difference is
+unknown, not zero.
 
 ## Runs
 
