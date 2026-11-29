@@ -3259,6 +3259,39 @@ parts
   its pair leaves the list. See the
   [root contract](nucleoid.spec.md#entries-of-reasoning-selections).
 
+## Predicate population removal
+
+**Removing cancelled bookings keeps a hotel's free rooms live**
+
+```nuc
+class Booking(guest, nights, cancelled):
+    this.guest = guest
+    this.nights = nights
+    this.cancelled = cancelled
+rooms = 3
+free = rooms - Booking.length
+stays = Booking.map(booking -> booking.nights).reduce((total, count) -> total + count, 0)
+Booking("ana", 2, false)
+Booking("bo", 3, true)
+Booking("cy", 1, true)
+assert([free, stays], [0, 6])
+Booking.removeWhere(booking -> booking.cancelled)
+assert([free, stays], [2, 2])
+Booking("di", 4, false)
+[free, stays]
+# return: [1,6]
+```
+
+- [NUC 172](docs/nuc-0172.md) adds `Name.removeWhere(predicate)`, which
+  removes every instance of a class's population that a predicate holds
+  for, in one statement, each with every property it holds, as
+  `Name.remove(instance)` removes one.
+- The free rooms and the nights booked are standing declarations over the
+  population, so they follow the cancelled bookings out and the next
+  booking in. Without `removeWhere`, the cancellations leave in a loop,
+  `for booking in Booking.filter(booking -> booking.cancelled): Booking.remove(booking)`.
+  See the [root contract](nucleoid.spec.md#predicate-population-removal).
+
 ## Padding method aliases
 
 **Padding aliases keep a help desk's ticket board aligned**

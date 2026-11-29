@@ -309,7 +309,7 @@ impl Runtime {
             }
         }
 
-        let removal = matches!(property, "remove" | "clear");
+        let removal = matches!(property, "remove" | "clear" | "removeWhere");
         let limit = if removal { 0 } else { usize::MAX };
 
         let Some(instances) = self.first_instances(name, limit) else {
@@ -321,6 +321,7 @@ impl Runtime {
         match property {
             "remove" => self.remove_instance(name, values.first()),
             "clear" => self.clear_population(name),
+            "removeWhere" => self.remove_where(name, values.first()),
             _ => self.list_query(instances, property, &values, name, ListSource::Population),
         }
     }

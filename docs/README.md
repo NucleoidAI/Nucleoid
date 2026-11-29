@@ -1636,6 +1636,32 @@ urgent
 - Population counts, mappings, filters and class-level rules follow the clearing, and instances created later join the emptied population. A failure later in the statement or its transaction restores every instance, its properties, its variable and every dependent.
 - Subclass instances belong to their own classes' populations, so they stay, and a subclass's `clear` removes only its own instances. An empty population is left as it is, the arguments are evaluated and ignored, and the call is undefined. See the [clearing contract](../nucleoid.spec.md#population-clearing).
 
+### Predicate population removal
+
+```
+class Session(user, idle):
+    this.user = user
+    this.idle = idle
+limit = 30
+$Session.stale = $Session.idle > limit
+Session("ana", 45)
+Session("bo", 10)
+Session("cy", 35)
+users = Session.map(session -> session.user)
+assert([Session.length, users], [3, ["ana", "bo", "cy"]])
+Session.removeWhere(session -> session.stale)
+assert([Session.length, users], [1, ["bo"]])
+Session("di", 50)
+users
+```
+
+- This is the complete `Nucleoid removes the instances of a class that meet a condition with the properties they hold`
+  program in `tests/reference.md`, without title or expected-return metadata;
+  its expected return is `["bo","di"]`.
+- `Name.removeWhere(predicate)` ([NUC 172](nuc-0172.md)) removes every instance in `Name`'s own population for which the predicate holds, in one statement. The predicate is called as `Name.filter` calls its callback, once for each instance and before anything is removed, so the call removes exactly what `Name.filter(predicate)` selects. Each selected instance then leaves as `Name.remove(instance)` removes it: its properties first, the most recently added first, so `stale`, which a class-level rule derived, goes before `idle` and `user`, and then the instance.
+- Population counts, mappings, filters and class-level rules follow the removal. The call removes once, where it runs, so instances created later join the population whether the predicate holds for them or not, as the stale `di` does. A failure later in the statement or its transaction restores every removed instance, its properties, its variable and every dependent.
+- Subclass instances belong to their own classes' populations, so they stay, and a subclass's `removeWhere` removes only its own instances. A predicate that holds for no instance leaves the population as it is, anything but a function raises `TypeError("removeWhere expects a function")` before anything is removed, and the call is undefined. See the [predicate removal contract](../nucleoid.spec.md#predicate-population-removal).
+
 ### Subtypes
 
 - A subtype names its supertype after the colon; `super(...)` invokes its constructor.
@@ -1700,6 +1726,7 @@ assert(child.code, 7)
 - Deletion is refused while the instance still has properties.
 - `Name.remove(instance)` deletes an instance's properties and then the instance in one statement; see [Population instance removal](#population-instance-removal) ([NUC 162](nuc-0162.md)).
 - `Name.clear()` removes every instance in a class's own population, each as `Name.remove(instance)` removes it; see [Population clearing](#population-clearing) ([NUC 167](nuc-0167.md)).
+- `Name.removeWhere(predicate)` removes every instance in a class's own population for which the predicate holds, each as `Name.remove(instance)` removes it; see [Predicate population removal](#predicate-population-removal) ([NUC 172](nuc-0172.md)).
 - A variable name is reusable after its instance is deleted.
 
 Full detail: [NUC 3](nuc-0003.md); accepted compact headers: [NUC 14](nuc-0014.md); candidate bare calls: [NUC 16](nuc-0016.md); extends clauses: [NUC 78](nuc-0078.md); initializing constructor parameters: [NUC 87](nuc-0087.md).
@@ -6724,6 +6751,7 @@ value[start:stop:step]  value[::-1]    stepped slice; a negative step walks back
 Name.list()  Name.all()                every instance, in population order (NUC 61)
 Name.remove(instance)                  delete every property of an instance, then the instance (NUC 162)
 Name.clear()                           remove every instance of the population, each as Name.remove does (NUC 167)
+Name.removeWhere(predicate)            remove every instance the predicate holds for, each as Name.remove does (NUC 172)
 items.at(-1)  items.findLast(callback) read or search from the end (NUC 61)
 items.sum()  Name.sum(selector)        live numeric total (NUC 68)
 items.max()  Name.min(selector)        live numeric extreme (NUC 69)

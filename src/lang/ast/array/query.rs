@@ -170,7 +170,7 @@ impl Runtime {
         Ok(Value::List(vec![Value::List(kept), Value::List(rest)]))
     }
 
-    fn accepts(&mut self, function: &Arc<Function>, item: &Value) -> Result<bool> {
+    pub(crate) fn accepts(&mut self, function: &Arc<Function>, item: &Value) -> Result<bool> {
         Ok(self.invoke(function, std::slice::from_ref(item))?.truthy())
     }
 

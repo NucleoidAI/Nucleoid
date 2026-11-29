@@ -4761,6 +4761,42 @@ reach
   leave the list. See [NUC 169](nuc-0169.md) and the
   [root contract](../nucleoid.spec.md#entries-of-reasoning-selections).
 
+## Predicate population removal
+
+**Discarding expired batches keeps a pantry's stock live**
+
+```nuc
+class Batch(item, made, qty):
+    this.item = item
+    this.made = made
+    this.qty = qty
+today = 3
+shelf = 2
+$Batch.expired = today - $Batch.made > shelf
+stock = Batch.map(batch -> batch.qty).reduce((total, qty) -> total + qty, 0)
+def discard():
+    Batch.removeWhere(batch -> batch.expired)
+Batch("milk", 0, 4)
+Batch("bread", 2, 6)
+Batch("cheese", 1, 3)
+discard()
+assert([Batch.length, stock], [2, 9])
+today = 5
+Batch("eggs", 5, 12)
+discard()
+[Batch.map(batch -> batch.item), stock]
+# return: [["eggs"],12]
+```
+
+- `discard()` removes every batch past its shelf life with
+  `Batch.removeWhere(batch -> batch.expired)`. The class-level rule decides
+  from today's date which batches are expired, and each one leaves with
+  every property it holds, the `expired` that the rule derived among them.
+- The stock follows every discard. Once the date moves on, the bread and
+  the cheese expire too, so the second discard leaves only the eggs, which
+  arrived that day. See [NUC 172](nuc-0172.md) and the
+  [root contract](../nucleoid.spec.md#predicate-population-removal).
+
 ## Padding method aliases
 
 **Padding aliases keep every order's receipt line aligned**

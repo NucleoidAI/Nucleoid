@@ -23470,6 +23470,133 @@ trace[3]
 # return: ["price",6]"#);
 }
 
+/// Nucleoid removes the instances that meet a condition with every property they hold
+#[rustfmt::skip]
+#[test]
+fn removes_the_instances_that_meet_a_condition_with_every_property_they_hold() {
+    let mut run = runner();
+    run(r#"class Order(item, qty, price, paid):
+    this.item = item
+    this.qty = qty
+    this.price = price
+    this.paid = paid"#);
+    run("$Order.total = $Order.qty * $Order.price");
+    run(r#"tea = Order("tea", 2, 4, true)"#);
+    run(r#"jam = Order("jam", 1, 6, false)"#);
+    run(r#"rye = Order("rye", 3, 5, true)"#);
+    run("open = Order.length");
+    run("items = Order.map(order -> order.item)");
+    run("owed = Order.map(order -> order.total).reduce((due, total) -> due + total, 0)");
+    run("receipt = rye.total");
+    assert_eq!(run("[open, items, owed, receipt]"), serde_json::json!([3, ["tea", "jam", "rye"], 29, 15]));
+    run("Order.removeWhere(order -> order.paid)");
+    assert_eq!(run("[open, items, owed, receipt]"), serde_json::json!([1, ["jam"], 6, null]));
+    run(r#"oat = Order("oat", 4, 2, true)"#);
+    run(r#"fig = Order("fig", 5, 2, false)"#);
+    run("jam.paid = true");
+    assert_eq!(run("[open, items, owed]"), serde_json::json!([3, ["jam", "oat", "fig"], 24]));
+    run("Order.removeWhere(order -> order.paid)");
+    run(r#"[open, items, owed]
+
+# return: [1,["fig"],10]"#);
+}
+
+/// Nucleoid keeps subclass instances when it removes the instances of their parent class that meet a condition
+#[rustfmt::skip]
+#[test]
+fn keeps_subclass_instances_when_it_removes_the_instances_of_their_parent_class_that_meet_a_condition() {
+    let mut run = runner();
+    run(r#"class Vehicle(plate, axles):
+    this.plate = plate
+    this.axles = axles"#);
+    run("$Vehicle.toll = $Vehicle.axles * 2");
+    run("class Truck extends Vehicle");
+    run(r#"Vehicle("CAR-1", 2)"#);
+    run(r#"Vehicle("VAN-2", 3)"#);
+    run(r#"Truck("RIG-3", 5)"#);
+    run(r#"Vehicle("BUS-4", 4)"#);
+    run(r#"cab = Truck("CAB-5", 2)"#);
+    run(r#"Truck("HAUL-6", 6)"#);
+    run("plates = Vehicle.map(vehicle -> vehicle.plate)");
+    run("tolls = Truck.map(truck -> truck.toll)");
+    assert_eq!(run("[plates, tolls]"), serde_json::json!([["CAR-1", "VAN-2", "BUS-4"], [10, 4, 12]]));
+    run("Vehicle.removeWhere(vehicle -> vehicle.axles > 2)");
+    assert_eq!(run("[plates, tolls, Vehicle.length, Truck.length]"), serde_json::json!([["CAR-1"], [10, 4, 12], 1, 3]));
+    run("cab.axles = 3");
+    assert_eq!(run("tolls"), serde_json::json!([10, 6, 12]));
+    run("Truck.removeWhere(truck -> truck.axles > 4)");
+    assert_eq!(run("[plates, tolls, Vehicle.length, Truck.length]"), serde_json::json!([["CAR-1"], [6], 1, 1]));
+    run(r#"Vehicle("VAN-7", 3)"#);
+    run(r#"plates
+
+# return: ["CAR-1","VAN-7"]"#);
+}
+
+/// Nucleoid tests every instance before it removes those that meet a condition
+#[rustfmt::skip]
+#[test]
+fn tests_every_instance_before_it_removes_those_that_meet_a_condition() {
+    let mut run = runner();
+    run(r#"class Player(name, score):
+    this.name = name
+    this.score = score"#);
+    run(r#"Player("ana", 5)"#);
+    run(r#"Player("bo", 1)"#);
+    run(r#"Player("cy", 6)"#);
+    run(r#"Player("di", 10)"#);
+    run("mean = Player.average(player -> player.score)");
+    run("field = Player.map(player -> player.name)");
+    assert_eq!(run("[field, mean]"), serde_json::json!([["ana", "bo", "cy", "di"], 5.5]));
+    run("Player.removeWhere(player -> player.score < mean)");
+    assert_eq!(run("[field, mean]"), serde_json::json!([["cy", "di"], 8]));
+    run(r#"Player("ed", 7)"#);
+    run(r#"Player("fay", 9)"#);
+    assert_eq!(run("[field, mean]"), serde_json::json!([["cy", "di", "ed", "fay"], 8]));
+    run("Player.removeWhere(player -> player.score < mean)");
+    run(r#"[field, mean]
+
+# return: [["di","fay"],9.5]"#);
+}
+
+/// Nucleoid restores the instances that meet a condition when the update that removes them fails
+#[rustfmt::skip]
+#[test]
+fn restores_the_instances_that_meet_a_condition_when_the_update_that_removes_them_fails() {
+    let mut run = runner();
+    run(r#"class Task(name, hours, done):
+    this.name = name
+    this.hours = hours
+    this.done = done
+$Task.cost = $Task.hours * 40
+plan = Task("plan", 3, true)
+build = Task("build", 8, false)
+ship = Task("ship", 2, true)
+budget = Task.map(task -> task.cost).reduce((total, cost) -> total + cost, 0)
+todo = Task.map(task -> task.name)
+failure = ""
+try:
+    Task.removeWhere(task -> task.done)
+    ship.hours = 4
+catch error:
+    failure = error
+assert(failure, ReferenceError("ship is not defined"))
+assert([Task.length, budget, todo, ship.cost], [3, 520, ["plan", "build", "ship"], 80])
+try:
+    Task.removeWhere(task -> task.hours > 2)
+    assert([Task.length, budget, todo], [1, 80, ["ship"]])
+    throw "UNDO"
+catch error:
+    assert(error, "UNDO")
+assert([Task.length, budget, build.hours], [3, 520, 8])
+left = suppose:
+    Task.removeWhere(task -> task.done)
+    budget
+assert([left, budget, Task.length], [320, 520, 3])
+Task.removeWhere(task -> task.done)
+[Task.length, budget, todo]
+# return: [1,320,["build"]]"#);
+}
+
 /// Nucleoid pads strings with Python's and Ruby's rjust and ljust
 #[rustfmt::skip]
 #[test]
