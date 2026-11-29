@@ -4700,6 +4700,38 @@ reach
   shipping date four. See [NUC 164](nuc-0164.md) and the
   [root contract](../nucleoid.spec.md#distances-of-reasoning-selections).
 
+## Population clearing
+
+**Clearing a finished sprint's tasks keeps its bugs on the board**
+
+```nuc
+class Task(title, points):
+    this.title = title
+    this.points = points
+class Bug extends Task
+sprint = Task.map(task -> task.title)
+effort = Task.map(task -> task.points).reduce((total, size) -> total + size, 0)
+bugs = Bug.map(bug -> bug.title)
+Task("login", 3)
+Task("search", 5)
+Bug("crash", 2)
+assert([sprint, effort, bugs], [["login", "search"], 8, ["crash"]])
+Task.clear()
+assert([sprint, effort, bugs], [[], 0, ["crash"]])
+Task("export", 2)
+[sprint, effort, bugs]
+# return: [["export"],2,["crash"]]
+```
+
+- `Task.clear()` closes the sprint: every task leaves the board with the
+  title and points it holds, in one statement, and the sprint's titles and
+  effort follow it down to nothing.
+- A bug is a task of its own subclass, so it lives in `Bug`'s population
+  and stays on the board for the next sprint; `Bug.clear()` would remove
+  the bugs. The first task of the next sprint joins the emptied population.
+  See [NUC 167](nuc-0167.md) and the
+  [root contract](../nucleoid.spec.md#population-clearing).
+
 ## Padding method aliases
 
 **Padding aliases keep every order's receipt line aligned**

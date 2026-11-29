@@ -3199,6 +3199,35 @@ layers
   temperature and the humidity stay two steps away. See the
   [root contract](nucleoid.spec.md#distances-of-reasoning-selections).
 
+## Population clearing
+
+**Clearing a closed day's orders keeps a till's takings live**
+
+```nuc
+class Order(item, price):
+    this.item = item
+    this.price = price
+open = Order.length
+takings = Order.map(order -> order.price).reduce((total, price) -> total + price, 0)
+Order("tea", 4)
+Order("jam", 6)
+assert([open, takings], [2, 10])
+Order.clear()
+assert([open, takings], [0, 0])
+Order("rye", 5)
+[open, takings]
+# return: [1,5]
+```
+
+- [NUC 167](docs/nuc-0167.md) adds `Name.clear()`, which removes every
+  instance in a class's population in one statement, each with every
+  property it holds, as `Name.remove(instance)` removes one.
+- The open orders and the takings are standing declarations over the
+  population, so they follow the closed day down to zero and the first order
+  of the next day. Without `clear`, the day closes with a loop,
+  `for order in Order: Order.remove(order)`. See the
+  [root contract](nucleoid.spec.md#population-clearing).
+
 ## Padding method aliases
 
 **Padding aliases keep a help desk's ticket board aligned**

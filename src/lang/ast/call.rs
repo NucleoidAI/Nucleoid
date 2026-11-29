@@ -309,7 +309,7 @@ impl Runtime {
             }
         }
 
-        let removal = property == "remove";
+        let removal = matches!(property, "remove" | "clear");
         let limit = if removal { 0 } else { usize::MAX };
 
         let Some(instances) = self.first_instances(name, limit) else {
@@ -318,11 +318,11 @@ impl Runtime {
 
         let values = self.evaluate_all(arguments, scope)?;
 
-        if removal {
-            return self.remove_instance(name, values.first());
+        match property {
+            "remove" => self.remove_instance(name, values.first()),
+            "clear" => self.clear_population(name),
+            _ => self.list_query(instances, property, &values, name, ListSource::Population),
         }
-
-        self.list_query(instances, property, &values, name, ListSource::Population)
     }
 
     /// A static call on a built-in namespace: `Math.max(...)`, `Date.now()`.

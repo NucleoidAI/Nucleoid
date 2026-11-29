@@ -101,6 +101,27 @@ impl Runtime {
             )));
         };
 
+        self.remove_member(id)?;
+
+        Ok(Value::Undefined)
+    }
+
+    pub(crate) fn clear_population(&mut self, class: &str) -> Result<Value> {
+        let members = self
+            .state
+            .class(class)
+            .map_or_else(Vec::new, |data| data.instances.clone());
+
+        for id in &members {
+            if self.in_population(class, id) {
+                self.remove_member(id)?;
+            }
+        }
+
+        Ok(Value::Undefined)
+    }
+
+    fn remove_member(&mut self, id: &ObjectId) -> Result<()> {
         let properties: Vec<String> = self.state.object(id).map_or_else(Vec::new, |data| {
             data.properties
                 .keys()
@@ -115,9 +136,7 @@ impl Runtime {
             }
         }
 
-        self.remove_instance_object(id)?;
-
-        Ok(Value::Undefined)
+        self.remove_instance_object(id)
     }
 
     fn population_member<'v>(
@@ -129,10 +148,13 @@ impl Runtime {
             return None;
         };
 
+        self.in_population(class, id).then_some(id)
+    }
+
+    fn in_population(&self, class: &str, id: &ObjectId) -> bool {
         self.state
             .class(class)
-            .filter(|data| data.instances.contains(id))
-            .map(|_| id)
+            .is_some_and(|data| data.instances.contains(id))
     }
 
     fn delete_property(&mut self, id: &ObjectId, property: &str) -> Result<()> {

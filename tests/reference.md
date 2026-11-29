@@ -3127,6 +3127,22 @@ assert(levels, [0, 1, 2])
 levels.length
 # return: 3
 ---
+# Nucleoid clears every instance of a class with the properties they hold
+
+class Alarm(zone, level):
+    this.zone = zone
+    this.level = level
+$Alarm.urgent = $Alarm.level > 2
+Alarm("dock", 3)
+Alarm("gate", 1)
+urgent = Alarm.filter(alarm -> alarm.urgent).map(alarm -> alarm.zone)
+assert([Alarm.length, urgent], [2, ["dock"]])
+Alarm.clear()
+assert([Alarm.length, urgent], [0, []])
+Alarm("yard", 4)
+urgent
+# return: ["yard"]
+---
 # Nucleoid pads strings with rjust, ljust, PadLeft and PadRight
 
 sku = "42"

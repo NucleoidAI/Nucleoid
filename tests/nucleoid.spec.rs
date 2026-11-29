@@ -23232,6 +23232,125 @@ layers.length
 # return: 4"#);
 }
 
+/// Nucleoid clears a population with every property its instances hold
+#[rustfmt::skip]
+#[test]
+fn clears_a_population_with_every_property_its_instances_hold() {
+    let mut run = runner();
+    run(r#"class Order(item, qty, price):
+    this.item = item
+    this.qty = qty
+    this.price = price"#);
+    run("$Order.total = $Order.qty * $Order.price");
+    run(r#"tea = Order("tea", 2, 4)"#);
+    run(r#"jam = Order("jam", 1, 6)"#);
+    run(r#"rye = Order("rye", 3, 5)"#);
+    run("pending = Order.length");
+    run("items = Order.map(order -> order.item)");
+    run("takings = Order.map(order -> order.total).reduce((paid, total) -> paid + total, 0)");
+    run("receipt = tea.total");
+    assert_eq!(run("[pending, items, takings, receipt]"), serde_json::json!([3, ["tea", "jam", "rye"], 29, 8]));
+    run("Order.clear()");
+    assert_eq!(run("[pending, items, takings, receipt]"), serde_json::json!([0, [], 0, null]));
+    run(r#"oat = Order("oat", 4, 2)"#);
+    assert_eq!(run("[pending, items, takings]"), serde_json::json!([1, ["oat"], 8]));
+    run("oat.qty = 5");
+    run(r#"takings
+
+# return: 10"#);
+}
+
+/// Nucleoid keeps subclass instances when it clears their parent class
+#[rustfmt::skip]
+#[test]
+fn keeps_subclass_instances_when_it_clears_their_parent_class() {
+    let mut run = runner();
+    run(r#"class Vehicle(plate, axles):
+    this.plate = plate
+    this.axles = axles"#);
+    run("$Vehicle.toll = $Vehicle.axles * 2");
+    run("class Truck extends Vehicle");
+    run(r#"car = Vehicle("CAR-1", 2)"#);
+    run(r#"van = Vehicle("VAN-2", 3)"#);
+    run(r#"rig = Truck("RIG-3", 5)"#);
+    run("plates = Vehicle.map(vehicle -> vehicle.plate)");
+    run("tolls = Truck.map(truck -> truck.toll)");
+    assert_eq!(run("[plates, tolls]"), serde_json::json!([["CAR-1", "VAN-2"], [10]]));
+    run("Vehicle.clear()");
+    assert_eq!(run("[plates, tolls, Vehicle.length, Truck.length]"), serde_json::json!([[], [10], 0, 1]));
+    run("rig.axles = 6");
+    run(r#"Vehicle("BUS-4", 4)"#);
+    assert_eq!(run("[plates, tolls]"), serde_json::json!([["BUS-4"], [12]]));
+    run("Truck.clear()");
+    assert_eq!(run("[Vehicle.length, Truck.length, tolls]"), serde_json::json!([1, 0, []]));
+    run(r#"plates
+
+# return: ["BUS-4"]"#);
+}
+
+/// Nucleoid fills a cleared population again with later instances
+#[rustfmt::skip]
+#[test]
+fn fills_a_cleared_population_again_with_later_instances() {
+    let mut run = runner();
+    run(r#"class Reading(sensor, level):
+    this.sensor = sensor
+    this.level = level"#);
+    run("limit = 30");
+    run("$Reading.high = $Reading.level > limit");
+    run("alerts = Reading.filter(reading -> reading.high).map(reading -> reading.sensor)");
+    run("peak = Reading.map(reading -> reading.level).reduce((top, level) -> Math.max(top, level), 0)");
+    run(r#"Reading("north", 34)"#);
+    run(r#"Reading("south", 21)"#);
+    assert_eq!(run("[alerts, peak]"), serde_json::json!([["north"], 34]));
+    run("Reading.clear()");
+    assert_eq!(run("[alerts, peak, Reading.length]"), serde_json::json!([[], 0, 0]));
+    run(r#"Reading("east", 28)"#);
+    run(r#"Reading("west", 31)"#);
+    assert_eq!(run("[alerts, peak]"), serde_json::json!([["west"], 31]));
+    run("limit = 25");
+    assert_eq!(run("alerts"), serde_json::json!(["east", "west"]));
+    run("Reading.clear()");
+    run(r#"Reading("north", 26)"#);
+    run(r#"[alerts, peak]
+
+# return: [["north"],26]"#);
+}
+
+/// Nucleoid restores a cleared population when the update that clears it fails
+#[rustfmt::skip]
+#[test]
+fn restores_a_cleared_population_when_the_update_that_clears_it_fails() {
+    let mut run = runner();
+    run(r#"class Task(name, hours):
+    this.name = name
+    this.hours = hours
+$Task.cost = $Task.hours * 40
+plan = Task("plan", 3)
+build = Task("build", 8)
+budget = Task.map(task -> task.cost).reduce((total, cost) -> total + cost, 0)
+names = Task.map(task -> task.name)
+failure = ""
+try:
+    Task.clear()
+    plan.hours = 5
+catch error:
+    failure = error
+assert(failure, ReferenceError("plan is not defined"))
+assert([Task.length, budget, names, plan.cost], [2, 440, ["plan", "build"], 120])
+try:
+    Task.clear()
+    assert([Task.length, budget, names], [0, 0, []])
+    throw "UNDO"
+catch error:
+    assert(error, "UNDO")
+assert([Task.length, budget, build.hours], [2, 440, 8])
+Task.clear()
+Task("ship", 1)
+[Task.length, budget, names]
+# return: [1,40,["ship"]]"#);
+}
+
 /// Nucleoid pads strings with Python's and Ruby's rjust and ljust
 #[rustfmt::skip]
 #[test]

@@ -1575,6 +1575,30 @@ charging.length
 - Population counts, mappings, filters and class-level rules follow the removal, and a failure later in the statement or its transaction restores the instance, its properties, the variable and every dependent.
 - Any other first argument, a subclass instance through its parent class among them, raises `TypeError("remove expects an instance of <Name>")` before anything is deleted, and the call is undefined. A subclass instance leaves through its own class. See the [removal contract](../nucleoid.spec.md#population-instance-removal).
 
+### Population clearing
+
+```
+class Alarm(zone, level):
+    this.zone = zone
+    this.level = level
+$Alarm.urgent = $Alarm.level > 2
+Alarm("dock", 3)
+Alarm("gate", 1)
+urgent = Alarm.filter(alarm -> alarm.urgent).map(alarm -> alarm.zone)
+assert([Alarm.length, urgent], [2, ["dock"]])
+Alarm.clear()
+assert([Alarm.length, urgent], [0, []])
+Alarm("yard", 4)
+urgent
+```
+
+- This is the complete `Nucleoid clears every instance of a class with the properties they hold`
+  program in `tests/reference.md`, without title or expected-return metadata;
+  its expected return is `["yard"]`.
+- `Name.clear()` ([NUC 167](nuc-0167.md)) removes every instance in `Name`'s own population, the one `Name.length` counts, in one statement, in population order. Each instance leaves as `Name.remove(instance)` removes it: its properties first, the most recently added first, so `urgent`, which a class-level rule derived, goes before `level` and `zone`, and then the instance.
+- Population counts, mappings, filters and class-level rules follow the clearing, and instances created later join the emptied population. A failure later in the statement or its transaction restores every instance, its properties, its variable and every dependent.
+- Subclass instances belong to their own classes' populations, so they stay, and a subclass's `clear` removes only its own instances. An empty population is left as it is, the arguments are evaluated and ignored, and the call is undefined. See the [clearing contract](../nucleoid.spec.md#population-clearing).
+
 ### Subtypes
 
 - A subtype names its supertype after the colon; `super(...)` invokes its constructor.
@@ -1638,6 +1662,7 @@ assert(child.code, 7)
 - `delete` removes an instance and returns whether anything was removed.
 - Deletion is refused while the instance still has properties.
 - `Name.remove(instance)` deletes an instance's properties and then the instance in one statement; see [Population instance removal](#population-instance-removal) ([NUC 162](nuc-0162.md)).
+- `Name.clear()` removes every instance in a class's own population, each as `Name.remove(instance)` removes it; see [Population clearing](#population-clearing) ([NUC 167](nuc-0167.md)).
 - A variable name is reusable after its instance is deleted.
 
 Full detail: [NUC 3](nuc-0003.md); accepted compact headers: [NUC 14](nuc-0014.md); candidate bare calls: [NUC 16](nuc-0016.md); extends clauses: [NUC 78](nuc-0078.md); initializing constructor parameters: [NUC 87](nuc-0087.md).
@@ -6602,6 +6627,7 @@ Name[start:end]  Name[:]  Name[-n:]    instance list range (NUC 61)
 value[start:stop:step]  value[::-1]    stepped slice; a negative step walks backward (NUC 125)
 Name.list()  Name.all()                every instance, in population order (NUC 61)
 Name.remove(instance)                  delete every property of an instance, then the instance (NUC 162)
+Name.clear()                           remove every instance of the population, each as Name.remove does (NUC 167)
 items.at(-1)  items.findLast(callback) read or search from the end (NUC 61)
 items.sum()  Name.sum(selector)        live numeric total (NUC 68)
 items.max()  Name.min(selector)        live numeric extreme (NUC 69)

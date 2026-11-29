@@ -29983,6 +29983,106 @@ assert([layers, frozen], [[0, 1, 2, 2], [0, 1, 1, 2, 2]])
 layers.length
 # return: 4
 ---
+# Nucleoid clears a population with every property its instances hold
+
+class Order(item, qty, price):
+    this.item = item
+    this.qty = qty
+    this.price = price
+$Order.total = $Order.qty * $Order.price
+tea = Order("tea", 2, 4)
+jam = Order("jam", 1, 6)
+rye = Order("rye", 3, 5)
+pending = Order.length
+items = Order.map(order -> order.item)
+takings = Order.map(order -> order.total).reduce((paid, total) -> paid + total, 0)
+receipt = tea.total
+assert([pending, items, takings, receipt], [3, ["tea", "jam", "rye"], 29, 8])
+Order.clear()
+assert([pending, items, takings, receipt], [0, [], 0, null])
+oat = Order("oat", 4, 2)
+assert([pending, items, takings], [1, ["oat"], 8])
+oat.qty = 5
+takings
+# return: 10
+---
+# Nucleoid keeps subclass instances when it clears their parent class
+
+class Vehicle(plate, axles):
+    this.plate = plate
+    this.axles = axles
+$Vehicle.toll = $Vehicle.axles * 2
+class Truck extends Vehicle
+car = Vehicle("CAR-1", 2)
+van = Vehicle("VAN-2", 3)
+rig = Truck("RIG-3", 5)
+plates = Vehicle.map(vehicle -> vehicle.plate)
+tolls = Truck.map(truck -> truck.toll)
+assert([plates, tolls], [["CAR-1", "VAN-2"], [10]])
+Vehicle.clear()
+assert([plates, tolls, Vehicle.length, Truck.length], [[], [10], 0, 1])
+rig.axles = 6
+Vehicle("BUS-4", 4)
+assert([plates, tolls], [["BUS-4"], [12]])
+Truck.clear()
+assert([Vehicle.length, Truck.length, tolls], [1, 0, []])
+plates
+# return: ["BUS-4"]
+---
+# Nucleoid fills a cleared population again with later instances
+
+class Reading(sensor, level):
+    this.sensor = sensor
+    this.level = level
+limit = 30
+$Reading.high = $Reading.level > limit
+alerts = Reading.filter(reading -> reading.high).map(reading -> reading.sensor)
+peak = Reading.map(reading -> reading.level).reduce((top, level) -> Math.max(top, level), 0)
+Reading("north", 34)
+Reading("south", 21)
+assert([alerts, peak], [["north"], 34])
+Reading.clear()
+assert([alerts, peak, Reading.length], [[], 0, 0])
+Reading("east", 28)
+Reading("west", 31)
+assert([alerts, peak], [["west"], 31])
+limit = 25
+assert(alerts, ["east", "west"])
+Reading.clear()
+Reading("north", 26)
+[alerts, peak]
+# return: [["north"],26]
+---
+# Nucleoid restores a cleared population when the update that clears it fails
+
+class Task(name, hours):
+    this.name = name
+    this.hours = hours
+$Task.cost = $Task.hours * 40
+plan = Task("plan", 3)
+build = Task("build", 8)
+budget = Task.map(task -> task.cost).reduce((total, cost) -> total + cost, 0)
+names = Task.map(task -> task.name)
+failure = ""
+try:
+    Task.clear()
+    plan.hours = 5
+catch error:
+    failure = error
+assert(failure, ReferenceError("plan is not defined"))
+assert([Task.length, budget, names, plan.cost], [2, 440, ["plan", "build"], 120])
+try:
+    Task.clear()
+    assert([Task.length, budget, names], [0, 0, []])
+    throw "UNDO"
+catch error:
+    assert(error, "UNDO")
+assert([Task.length, budget, build.hours], [2, 440, 8])
+Task.clear()
+Task("ship", 1)
+[Task.length, budget, names]
+# return: [1,40,["ship"]]
+---
 # Nucleoid pads strings with Python's and Ruby's rjust and ljust
 
 orders = ["7", "42", "305"]
@@ -31134,6 +31234,89 @@ scale
   through
   `Nucleoid restores removed instances when the update that removes them fails`
   specify the executable behavior. `tests/population_removal.rs` executes
+  the rest.
+
+## Population clearing
+
+- [NUC 167](docs/nuc-0167.md) adds `Name.clear()` to class populations. In
+  one statement it removes every instance in `Name`'s own population, each
+  with every property it holds, as `Name.remove(instance)` of
+  [Population instance removal](#population-instance-removal) removes it.
+  No token, keyword, syntax tree node, error type or message is added, and
+  `delete` and `Name.remove` keep their rules.
+- **Receiver.** `Name` is any receiver that reads a declared class, as for
+  every population query and for `Name.remove`: the class's name, unless a
+  local, a parameter or a variable of that name shadows it, or a variable
+  that holds the class. Every other receiver keeps its accepted reading.
+- **Evaluation.** The population is read first: an undeclared `Name` raises
+  `ReferenceError("<Name> is not defined")` before any argument is
+  evaluated, and the call records its read of the population, as every
+  population call does. Then every argument is evaluated once, left to
+  right, and an argument's error propagates before anything is removed. The
+  arguments' values are ignored.
+- **What leaves.** The instances in `Name`'s own population when the call
+  runs, after its arguments, in population order, the order in which
+  `for item in Name:` visits them. A subclass instance belongs to its own
+  class's population, so it stays, and a subclass's `clear` removes only its
+  own instances; the class-level rules of its ancestors keep governing it.
+  An instance that an earlier removal of the same call already removed is
+  skipped, and an instance that joins the population while the call runs
+  stays.
+- **Each instance.** Each leaves exactly as `Name.remove(instance)` removes
+  it: its properties other than its `id`, the most recently added first, so
+  the properties that class-level rules derived go before its own, and then
+  the instance, which leaves its population as `delete Name[index]` removes
+  it. The variable named by its id is unbound, and what reads the instance,
+  its properties or the population re-evaluates after each instance leaves.
+  If a class-level rule or a standing statement gives an instance a property
+  again while the others are deleted, the call raises
+  `TypeError("Cannot delete object '<id>'")`, as `Name.remove` does.
+- **Result.** The call is undefined, `null` in JSON. An empty population is
+  left as it is.
+- **Transactions.** The clearing runs in the running statement's
+  transaction, so a failure while its changes propagate, later in the
+  statement or in an enclosing transaction restores every instance, its
+  properties in their order, its variable and every dependent, as a failed
+  `try` body or a thrown block does.
+- **Equivalence.** The final state is the one that removing each of those
+  instances in turn with `Name.remove` gives, skipping those already gone.
+  Wherever no removal removes another instance of the population,
+  `for item in Name: Name.remove(item)` at the same place gives that state.
+- **Liveness.** As for `Name.remove`: population counts, mappings and
+  filters, reads of the removed instances' properties and class-level rules
+  re-evaluate, and instances created later join the emptied population and
+  follow the class's rules as before.
+- **Positions.** A call in a statement, a function, a method, a lambda or a
+  loop body clears once each time it runs. A declaration, a declared mapping
+  or a class-level rule that calls it is standing, as one that calls
+  `Name.remove` or `push` is: it reads the population and calls again when
+  the population changes, so while `gone = Order.clear()` stands, a later
+  `Order(3)` runs it again and leaves the population empty, and a named
+  `c = Order(3)` reads as an empty object, as after the declared mapping
+  `gone = Order.map(o -> Order.remove(o))`. Deleting or redefining the
+  declaration ends it. Clearing belongs in statements. Inside `suppose` the
+  clearing is hypothetical, as every deletion there is.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys show
+  the call as written, as for every population call.
+- **Unchanged.** Only calls of `clear` on a receiver that reads a declared
+  class, with arguments that evaluate without error, change; each raised
+  `TypeError("<Name>.clear is not a function")` at the running statement,
+  where `<Name>` is the class's name, and a `try` that caught it now
+  receives the clearing.
+  - `xs.clear()` on a list or a list copy of a population, `"ab".clear()`,
+    `Math.clear()`, `Name.clearAll()` and `Name.Clear()` keep their
+    `TypeError`, an undeclared `Name` keeps
+    `ReferenceError("<Name> is not defined")`, and the bare read
+    `Name.clear` stays undefined.
+  - An instance method named `clear` runs, `a.clear()` on an instance
+    without one is undefined, and object members, functions and variables
+    named `clear` keep their values. The REPL command `.clear` still resets
+    the whole session.
+- The four entries beginning
+  `Nucleoid clears a population with every property its instances hold`
+  through
+  `Nucleoid restores a cleared population when the update that clears it fails`
+  specify the executable behavior. `tests/population_clearing.rs` executes
   the rest.
 
 ## Deferred suites
