@@ -2620,7 +2620,7 @@ assert([door.key, door.banner], ["side door", "SIDE DOOR"])
 **Finally clauses record every attempt to unlock a door**
 
 ```nuc
-attempts = []
+train_attempts = []
 def unlock(code):
     try:
         if code != 1234:
@@ -2629,10 +2629,10 @@ def unlock(code):
     catch reason:
         return reason
     finally:
-        attempts.push(code)
+        train_attempts.push(code)
 assert(unlock(1111), "WRONG CODE")
 assert(unlock(1234), "unlocked")
-assert(attempts, [1111, 1234])
+assert(train_attempts, [1111, 1234])
 ```
 
 - [NUC 119](docs/nuc-0119.md) adds the `finally` clause of Python,

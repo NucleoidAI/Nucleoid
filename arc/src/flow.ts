@@ -48,7 +48,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
   train.declarations = declarations;
   train.output_canvas = output_canvas;
 
-  const attempts = [];
+  const train_attempts = [];
 
   for (let success = false; !success; ) {
     const attempt = {
@@ -62,7 +62,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
       for (const [index, dataset] of train.dataset.entries()) {
         const { instances } = await learning.segment({
           pair_number: index + 1,
-          attempts,
+          attempts: train_attempts,
           train: { ...train, dataset: [dataset] },
         });
 
@@ -88,14 +88,14 @@ export async function start(puzzle_id: string = "9af7a82c") {
 
       success = true;
     } catch (error) {
-      if (attempts.length === 2) {
+      if (train_attempts.length === 2) {
         throw error;
       }
 
       attempt.error = error.message;
-      attempts.push(attempt);
+      train_attempts.push(attempt);
       milestone.attempt_failed({
-        attempt_number: attempts.length,
+        attempt_number: train_attempts.length,
         error: attempt.error,
       });
     }
@@ -107,44 +107,60 @@ export async function start(puzzle_id: string = "9af7a82c") {
 
   milestone.prediction();
 
-  //
-
-  const { instances } = await prediction.segment({
-    train,
-    test_input_matrix,
-  });
-
   let result_matrix = Array.from({ length: test_input_matrix.length }, () =>
     Array(test_input_matrix[0].length).fill(0)
   );
 
   const test_instances = [];
+  const test_attempts = [];
 
-  for (const { input_instance_matrix } of instances) {
-    const instance_name: string = next_instance_name();
+  for (let success = false; !success; ) {
+    const attempt = {
+      instances: undefined,
+      error: undefined,
+    };
 
-    const { implementation, input_value } = await prediction.encode({
+    const { instances } = await prediction.segment({
       train,
       test_input_matrix,
-      instance_name,
-      input_instance_matrix,
     });
 
-    test_instances.push({
-      instance_name,
-      implementation,
-      input_value,
-      input_instance_matrix,
-    });
+    attempt.instances = instances;
+
+    for (const { input_instance_matrix } of instances) {
+      const instance_name: string = next_instance_name();
+
+      const { implementation, input_value } = await prediction.encode({
+        train,
+        test_input_matrix,
+        instance_name,
+        input_instance_matrix,
+      });
+
+      test_instances.push({
+        instance_name,
+        implementation,
+        input_value,
+        input_instance_matrix,
+      });
+    }
+
+    try {
+      await object.execute({
+        phase: "prediction",
+        class_declaration,
+        declarations,
+        input_matrix: test_input_matrix,
+        instances: test_instances,
+      });
+    } catch (error) {
+      if (test_attempts.length === 2) {
+        throw error;
+      }
+      attempt.error = error.message;
+      test_attempts.push(attempt);
+    }
   }
-
-  await object.execute({
-    phase: "prediction",
-    class_declaration,
-    declarations,
-    input_matrix: test_input_matrix,
-    instances: test_instances,
-  });
 
   //
 
@@ -177,7 +193,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
   const debug = {
     puzzle_id,
     train,
-    attempts,
+    attempts: train_attempts,
     test_instances,
     test_input_matrix,
     test_output_matrix,

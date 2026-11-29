@@ -209,7 +209,7 @@ throws, a yellow `⚠ Training attempt <k> failed · <error> · retrying` alert
 follows outside any box, and segmentation starts again at the first training
 pair, its steps continuing their numbering; a third failure stops the run with
 the error's failure box. The run log lists each failed attempt's `error` in
-`attempts`, and every later segmentation prompt receives that list. After the
+`train_attempts`, and every later segmentation prompt receives that list. After the
 `Learning · State` table, a
 `Synthesizing training pairs` step precedes the synthesis call. Each
 synthesized instance's output is then rendered as a test object's is, under

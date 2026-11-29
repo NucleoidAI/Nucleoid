@@ -28015,7 +28015,7 @@ red.key
 ---
 # Nucleoid runs a finally clause however a try statement ends
 
-attempts = []
+train_attempts = []
 def charge(balance, amount):
     try:
         if amount > balance:
@@ -28024,10 +28024,10 @@ def charge(balance, amount):
     catch reason:
         return reason
     finally:
-        attempts.push(amount)
+        train_attempts.push(amount)
 assert(charge(50, 30), 20)
 assert(charge(20, 40), "DECLINED")
-assert(attempts, [30, 40])
+assert(train_attempts, [30, 40])
 log = []
 try:
     log.push("body")
@@ -28039,7 +28039,7 @@ try: log.push(1)
 catch: log.push(2)
 finally: log.push(3); log.push(4)
 assert(log, ["body", "finally", 1, 3, 4])
-attempts.length
+train_attempts.length
 # return: 2
 ---
 # Nucleoid rolls back a failed try body before its finally clause runs
