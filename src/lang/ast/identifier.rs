@@ -31,6 +31,11 @@ impl<'a> Identifier<'a> {
             Expr::ObjectRef(id) => Ok(Value::Object(ObjectId::from(id.clone()))),
             Expr::This => read_this(scope),
             Expr::Member { object, property } => runtime.read_member(object, property, scope),
+            Expr::Transitive {
+                object,
+                property,
+                repetition,
+            } => runtime.read_transitive(object, property, *repetition, scope),
             other => Err(Error::type_error(format!("{other} is not an identifier"))),
         }
     }

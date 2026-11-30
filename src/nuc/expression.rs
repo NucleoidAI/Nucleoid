@@ -47,6 +47,7 @@ impl Runtime {
     fn freeze_inner(&mut self, expression: &Expr, scope: &mut Scope) -> Result<Expr> {
         match expression {
             Expr::Member { .. }
+            | Expr::Transitive { .. }
             | Expr::Version { .. }
             | Expr::Index { .. }
             | Expr::Slice { .. }
@@ -148,6 +149,15 @@ impl Runtime {
             Expr::Member { object, property } => Expr::Member {
                 object: Box::new(self.freeze(object, scope)?),
                 property: property.clone(),
+            },
+            Expr::Transitive {
+                object,
+                property,
+                repetition,
+            } => Expr::Transitive {
+                object: Box::new(self.freeze(object, scope)?),
+                property: property.clone(),
+                repetition: *repetition,
             },
             Expr::Version {
                 reference,

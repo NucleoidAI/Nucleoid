@@ -776,8 +776,44 @@ postfix
 version
     ::= AT (VERSION_INDEX | FIRST | LAST | PREVIOUS)          /* Expr::Version */
 
+/*
+ * Transitive-path contract (NUC 179):
+ * - It applies only in the path run of the parse-pass contract.
+ * - pathRepetition is the PLUS or STAR token directly after the property of
+ *   a member or a receiverRead: on the property's line, starting at the
+ *   column right after its last character. The property 'value' takes
+ *   none, and neither does the NULL keyword in any of its spellings 'null',
+ *   'None' and 'undefined': they differ in length, so the token cannot show
+ *   where the property ends. Every other keyword has one length, 'self' and
+ *   'this' or 'elif' and 'else' included.
+ * - It is read only where the binary operator that PLUS or STAR would spell
+ *   has no operand: where the next token cannot begin one. An operand
+ *   begins with a name, CLASS_REF, NUMBER, STRING, STRING_TEMPLATE, FSTRING,
+ *   TEMPLATE, REGEX, LPAREN, LBRACK, LBRACE, BANG, MINUS, PLUS, TRUE, FALSE,
+ *   NULL, THIS, SUPER, NEW, DELETE, FUNCTION, NOT or TYPEOF, with an AT that
+ *   starts an atVariable where one is read, and with a DOT that starts a
+ *   receiverRead. In the passes that read no receivers, every DOT followed
+ *   by a property in operand position counts as beginning one, so only the
+ *   final parse, which knows the receivers, reads 'a.p+.q' as a path and a
+ *   member, while '$C.p+.q' in a class-level rule stays a sum there.
+ * - NEWLINE inside parentheses and brackets is no token, so after '(a.p+'
+ *   the first token of the next line decides.
+ * - It builds Expr::Transitive with Repetition::OneOrMore for PLUS and
+ *   Repetition::ZeroOrMore for STAR, and renders 'OBJECT.NAME+' or
+ *   'OBJECT.NAME*', in parentheses as the base of a postfix chain or a
+ *   version, as an operand of a prefix operator, of an arithmetic,
+ *   equality, relational or range operator, of POWER, of a noun query and
+ *   of DELETE, on the left of IN, NOT IN, IS and IS NOT, and as a count.
+ *   A logical operator, the right of IN, NOT IN, IS and IS NOT, a list, an
+ *   argument and an interpolation take it without parentheses, because
+ *   what follows it there begins no operand.
+ */
 member
-    ::= DOT property                                        /* Expr::Member */
+    ::= DOT property pathRepetition?                        /* Expr::Member, or Expr::Transitive */
+
+pathRepetition
+    ::= PLUS                                                /* Repetition::OneOrMore */
+      | STAR                                                /* Repetition::ZeroOrMore */
 
 property
     ::= name
@@ -985,7 +1021,7 @@ atVariable
  *   'THIS DOT property'.
  */
 receiverRead
-    ::= DOT property                      /* Expr::Member over the receiver path */
+    ::= DOT property pathRepetition?      /* Expr::Member or Expr::Transitive over the receiver path */
 
 arrow
     ::= ARROW
@@ -1645,6 +1681,18 @@ REGEX_ESCAPE
  * accepted sequence parses keeps its parse, whatever else it holds, and so
  * does every expressionInput: parse_expression returns the name 'exactly'
  * for 'exactly 1 x in xs: x', its accepted reading.
+ * Only when that entire sequence fails, the counting run included, and the
+ * tokens hold DOT, a property and an adjacent PLUS or STAR, or a template,
+ * the whole sequence runs once more from a fresh parser, with the original
+ * tokens and physical-line metadata, reading countingQuantifier and the
+ * pathRepetition of the transitive-path contract: the path run. Every
+ * restart, rewind, probe, tentative statement, range run, ISOLATED run and
+ * interpolation of that run reads both. Its first success is the result.
+ * When it fails too, its error replaces the error above only when it lies
+ * further into the source, by line and column, so a tie keeps the earlier
+ * error. Every input that an earlier run parses keeps its parse, and so
+ * does every expressionInput; one that failed there and holds a path
+ * returns it and ignores the tokens after it, as for 'a.p+ )'.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -1696,6 +1744,10 @@ REGEX_ESCAPE
  * every n in s: c          -> all n in s: c.
  * exactly k n in s: c      -> Expr::Counted, in the counting run; also
  *                             at least k n in s: c and at most k n in s: c.
+ * o.p+ and o.p*            -> Expr::Transitive over o with the property p and
+ *                             Repetition::OneOrMore or ZeroOrMore, in the
+ *                             path run; '.p+' in an assignment value with a
+ *                             receiver is the path over that receiver.
  * every C, any C, all C    -> $C; every C inside an ifStmt is an error.
  * $C is w                  -> $C.w = true, also spelled every C is w,
  *                             any C is w and all C is w.
@@ -1889,4 +1941,14 @@ REGEX_ESCAPE
  * parser\source.rs, with the mode carried through every restart there, the
  * range run in parser\range.rs and interpolations in parser\template.rs;
  * the evaluation in src\lang\ast\quantified.rs.
+ * Transitive paths: the Paths mode, the gate and pathRepetition in
+ * parser\paths.rs, which the member arm of parser\postfix.rs and the
+ * receiverRead of parser\receiver.rs consult, with the operand starts of
+ * parser\is_assignment.rs, parser\at_variable.rs and parser\receiver.rs;
+ * the path run in parser\source.rs, with the mode carried through every
+ * restart there, the range run in parser\range.rs and interpolations in
+ * parser\template.rs; Repetition and the breadth-first walk in
+ * src\lang\ast\transitive.rs, with the comparison that distinct uses in
+ * src\lang\ast\object\equality.rs; the grouped rendering in
+ * src\lang\ast\generator.rs and generator\shown.rs.
  */

@@ -2,9 +2,9 @@ use std::fmt;
 
 use super::words::branch_words;
 use super::{
-    groups_power_exponent, join, power_operand, write_binary, write_function, write_interpolated,
-    write_logical, write_object_literal, write_of, write_spread_object, write_template,
-    write_unary,
+    groups_power_exponent, join, path_operand, power_operand, write_binary, write_function,
+    write_interpolated, write_logical, write_object_literal, write_of, write_spread_object,
+    write_template, write_unary,
 };
 use crate::lang::ast::reason::{self, Link};
 use crate::lang::ast::{BinaryOp, Expr, LogicalOp, Quantifier, UnaryOp};
@@ -106,6 +106,28 @@ impl<'a> Shown<'a> {
             return Ok(());
         };
         write!(f, "{}@{selector}", self.grouped(reference))
+    }
+
+    fn transitive(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Expr::Transitive {
+            object,
+            property,
+            repetition,
+        } = self.expression
+        else {
+            return Ok(());
+        };
+        write!(
+            f,
+            "{}.{property}{}",
+            self.grouped(object),
+            repetition.as_str()
+        )
+    }
+
+    fn delete(self, f: &mut fmt::Formatter<'_>, operand: &'a Expr) -> fmt::Result {
+        f.write_str("delete ")?;
+        path_operand(f, self.inner(operand))
     }
 
     fn index(self, f: &mut fmt::Formatter<'_>, object: &'a Expr, index: &'a Expr) -> fmt::Result {
@@ -310,6 +332,7 @@ impl fmt::Display for Shown<'_> {
             Expr::This => f.write_str("this"),
             Expr::Super(arguments) => shown.super_call(f, arguments),
             Expr::Member { object, property } => write!(f, "{}.{property}", shown.grouped(object)),
+            Expr::Transitive { .. } => shown.transitive(f),
             Expr::Version { .. } => shown.version(f),
             Expr::Index { object, index } => shown.index(f, object, index),
             Expr::Slice { .. } | Expr::SteppedSlice { .. } => shown.slice(f),
@@ -338,7 +361,7 @@ impl fmt::Display for Shown<'_> {
             Expr::SpreadObject(entries) => write_spread_object(f, shown, entries),
             Expr::Function(function) => write_function(f, function),
             Expr::Assign { target, value } => write!(f, "{target}={value}"),
-            Expr::Delete(operand) => write!(f, "delete {}", shown.inner(operand)),
+            Expr::Delete(operand) => shown.delete(f, operand),
             Expr::Reason { .. }
             | Expr::Depth { .. }
             | Expr::Path { .. }
@@ -421,7 +444,8 @@ impl fmt::Display for Base<'_> {
             Expr::Binary {
                 operator: BinaryOp::Range | BinaryOp::RangeInclusive,
                 ..
-            } => write!(f, "({})", self.0),
+            }
+            | Expr::Transitive { .. } => write!(f, "({})", self.0),
             _ => write!(f, "{}", Grouped(self.0)),
         }
     }

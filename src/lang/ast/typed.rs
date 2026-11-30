@@ -37,7 +37,8 @@ impl<'a> Ast<'a> {
             | Expr::ClassRef(_)
             | Expr::ObjectRef(_)
             | Expr::This
-            | Expr::Member { .. } => Ast::Identifier(identifier::Identifier::new(node)),
+            | Expr::Member { .. }
+            | Expr::Transitive { .. } => Ast::Identifier(identifier::Identifier::new(node)),
             Expr::List(_) | Expr::Index { .. } | Expr::Slice { .. } | Expr::SteppedSlice { .. } => {
                 Ast::Array(array::Array::new(node))
             }

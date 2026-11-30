@@ -73,7 +73,7 @@ impl Parser {
         Err(Error::syntax(rejection.message()).at(position))
     }
 
-    fn variable_after(&self, at: usize) -> Option<&str> {
+    pub(super) fn variable_after(&self, at: usize) -> Option<&str> {
         let [mark, next] = self.tokens.get(at..at + 2)? else {
             return None;
         };

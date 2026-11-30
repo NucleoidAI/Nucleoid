@@ -1,4 +1,5 @@
 use super::counted::Counts;
+use super::paths::Paths;
 use super::primary::ObjectValues;
 use super::{Parser, furthest};
 use crate::error::{Position, Result};
@@ -21,16 +22,30 @@ impl Parser {
             Ok(parsed) => return Ok(parsed),
             Err(error) => error,
         };
-        if !self.mentions_counting() {
-            return Err(accepted);
+        let failed = if self.mentions_counting() {
+            *self = Parser {
+                line_breaks: line_breaks.clone(),
+                counts: Counts::Read,
+                ..Self::new(std::mem::take(&mut self.tokens))
+            };
+            match self.attempt_stages(&parse) {
+                Ok(parsed) => return Ok(parsed),
+                Err(counted) => furthest(accepted, counted),
+            }
+        } else {
+            accepted
+        };
+        if !self.mentions_paths() {
+            return Err(failed);
         }
         *self = Parser {
             line_breaks,
             counts: Counts::Read,
+            paths: Paths::Read,
             ..Self::new(std::mem::take(&mut self.tokens))
         };
         self.attempt_stages(&parse)
-            .map_err(|counted| furthest(accepted, counted))
+            .map_err(|pathed| furthest(failed, pathed))
     }
 
     fn attempt_stages<T>(&mut self, parse: &impl Fn(&mut Self) -> Result<T>) -> Result<T> {
@@ -51,6 +66,7 @@ impl Parser {
             line_breaks: std::mem::take(&mut self.line_breaks),
             additional_stage: Some(stage),
             counts: self.counts,
+            paths: self.paths,
             ..Self::new(std::mem::take(&mut self.tokens))
         };
         self.attempt_source(parse).map_err(|_| accepted)
@@ -67,6 +83,7 @@ impl Parser {
             object_values: ObjectValues::NumberLed,
             additional_stage: self.additional_stage,
             counts: self.counts,
+            paths: self.paths,
             ..Self::new(std::mem::take(&mut self.tokens))
         };
         self.attempt_complete(parse, &line_breaks)
@@ -114,6 +131,7 @@ impl Parser {
             additional_stage: self.additional_stage,
             ranges: self.ranges,
             counts: self.counts,
+            paths: self.paths,
             ..Self::new(std::mem::take(&mut self.tokens))
         }
     }

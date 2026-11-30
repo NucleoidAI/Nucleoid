@@ -123,7 +123,9 @@ fn expression_assertions(expression: &Expr, assertions: &mut Vec<String>) {
                 expression_assertions(argument, assertions);
             }
         }
-        Expr::Member { object, .. } => expression_assertions(object, assertions),
+        Expr::Member { object, .. } | Expr::Transitive { object, .. } => {
+            expression_assertions(object, assertions)
+        }
         Expr::Version { reference, .. } => expression_assertions(reference, assertions),
         Expr::Index { object, index } => {
             expression_assertions(object, assertions);

@@ -6793,6 +6793,115 @@ t.promote(bob)
   specify the executable behavior. `tests/counting_quantifiers.rs` executes
   the rest, the native REPL's buffering included.
 
+## Transitive property paths
+
+- [NUC 179](docs/nuc-0179.md) adds the transitive property paths
+  `OBJECT.NAME+` and `OBJECT.NAME*`, the one-or-more and zero-or-more
+  property paths of SPARQL 1.1. No token, keyword, error type or message is
+  added.
+- **Forms.** The suffix is the existing `+` or `*`, written directly after
+  the property name of a member access `OBJECT.NAME`: on the same line, at
+  the column right after the name's last character. `NAME` is any name that
+  `.NAME` accepts except `value` and the null keyword in any of its
+  spellings, `null`, `None` and `undefined`, whose different lengths keep
+  the token from showing that the suffix touches it. `OBJECT` is the
+  operand that the member access applies to: a name, `this`, `$Class`, a
+  member, call or subscript chain, or a parenthesized expression. A `+` or
+  `*` after anything else keeps its accepted reading or error, among them
+  `(a.parent)+`, `a["parent"]+`, `a.parent()+`, `a.parent +` with a space,
+  `a.parent++`, `a.value+`, `a.null+` and `a.None*`.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision and the counting run of
+  [Counting quantifiers](#counting-quantifiers) exactly as before, with every
+  retry pass, probe and tentative statement they hold. Only when both fail,
+  and the tokens hold a `.`, a property name and an adjacent `+` or `*`, or a
+  template, the whole input is read once more with paths and counting
+  quantifiers both read, in every pass, probe, tentative statement and
+  template interpolation. Its first success is the result. When that run
+  fails too, the input reports whichever error lies furthest into the
+  source, by line and column, the earlier one on a tie.
+- **Recognition.** In that final run the suffix is a path only where the
+  binary operator it would spell has no operand: where the next token
+  cannot begin an operand in its context, such as a line break outside
+  brackets, the end of the input, `)`, `]`, `}`, `,`, `:`, `;`, `|>`, `==`,
+  `?` or another operator that only stands between two operands. Wherever an
+  operand begins after it, the `+` or `*` is the binary operator, as in the
+  accepted reading. Inside parentheses and brackets a line break is no token,
+  so `(a.parent+` followed by `-1` on the next line is still a sum, and in a
+  class-level rule `$Person.parent+.length` still adds the instance's
+  `length`, which `.length` reads there.
+- **Meaning.** A path walks breadth first from `OBJECT`'s value. Following
+  `NAME` from a value is the accepted property read of that value: an
+  object's or instance's stored property, a string's or list's `length`, a
+  declared class's `length`, and undefined for every other value. Each value
+  that a read gives is reached, except that the items of a list are reached
+  in its place, in item order, one level deep. `null` and undefined are never
+  reached: they end their branch. A value already reached is not reached or
+  followed again; objects and instances compare by identity, and other
+  values as `distinct()` compares items. `NaN`, functions and regular
+  expressions, each of which `distinct()` keeps every time, are listed once
+  for every read that reaches them, so when a cycle leads back to `OBJECT`,
+  whose links `+` then reads a second time, `+` lists such a value among
+  them twice and `*` once.
+- `OBJECT.NAME+` lists the reached values in the order first reached, so
+  nearer values come first. `OBJECT`'s own value is listed only when a read
+  reaches it: on the cycle `a`, `b`, `c` with `c.parent = a`, `a.parent+` is
+  `[b, c, a]`. `OBJECT.NAME*` lists `OBJECT`'s value first, unless it is
+  `null` or undefined, and then the values that `OBJECT.NAME+` lists without
+  repeating it, so `a.parent*` is `[a, b, c]` there. Every evaluation builds
+  a new list.
+- The walk is a worklist that each reached value enters once, so it ends
+  after one read per value it follows, on cycles too, and its cost grows
+  linearly with the values and links it reads. A path needs no recursion, so
+  no chain is too long for it.
+- **Liveness.** Every read of `NAME` on an object or instance records the
+  dependency that `OBJECT.NAME` records for it, so a declaration or
+  class-level rule that holds a path re-derives when any link that it read
+  changes, including the links of values that it reached only on a later
+  evaluation, and `why` lists those links. A `null` or undefined link ends
+  its branch without settling the declaration to `null` and without marking
+  an undefined read: `ancestors = a.parent+` holds a list whatever its last
+  link holds. `OBJECT` reads as any operand reads, so a declaration whose
+  `OBJECT` reads a `null` binding settles to `null`, as `x.NAME` does.
+- `$Person.ancestors = $Person.parent+` raises no
+  `TypeError("Circular Dependency")` on a cyclic relation, because each
+  instance's path reads `parent` links and no `ancestors`. `.value` on a
+  parenthesized path snapshots it, as `.value` snapshots any expression. An
+  error raised while `OBJECT` evaluates propagates through the existing
+  transaction, so a failed statement rolls back, and `suppose` sees and
+  discards changes as usual.
+- **Where it stands.** A path is an operand wherever an operand stands:
+  statements, assignments with `=` and `:=`, returns, colon-led `assert:`
+  statements, call arguments, list items, object values, the conditions of
+  `if`, `while` and conditional expressions, the collections of `for`, `all`,
+  `any` and counting quantifiers, template interpolations, class-level rules,
+  function, method, arrow and lambda bodies, and comprehension sources, and
+  before an operator that cannot begin an operand, such as `|>`, `==` and
+  `?`. A header colon after a path, as in `for p in a.parent+:`, ends the
+  header, and the native REPL's continuation scans read it so. A backtick
+  template renders a path as it renders the same list, joining its items.
+  An f-string or string template interpolates a path as it interpolates the
+  same list. At NUC 179's accepted revision, [NUC 177](docs/nuc-0177.md)
+  raises `TypeError("Cannot interpolate a list")` for a list;
+  [NUC 178](docs/nuc-0178.md) renders a list as JSON.
+- A member access on a path follows the suffix directly where a `.` cannot
+  begin an operand, as in `a.parent+.length`. In a class-level rule, a method
+  body and the value of a property assignment, where `.length` reads an
+  implicit receiver, it needs parentheses: `($Person.parent+).length`. An
+  index or a call on a path always needs parentheses, as in
+  `(a.parent+)[0]`, because `[` and `(` begin an operand.
+- A path renders as `OBJECT.NAME+` or `OBJECT.NAME*`, in parentheses
+  wherever a following member access, index, call, version selector or
+  operator would read differently, so graph keys and the `rule` that `why`
+  and `affects` report read back as the same path.
+- Only inputs that failed to parse at the accepted revision change. The
+  three entries beginning
+  `Nucleoid follows a property to any depth with a transitive path and keeps it live`
+  through
+  `Nucleoid derives ancestors in a class level rule and rolls back a cycle that a rule rejects`
+  specify the executable behavior. `tests/transitive_property_paths.rs`
+  executes the rest, the native REPL's continuation scans included.
+
 ## Membership tests
 
 - [NUC 97](docs/nuc-0097.md) adds the membership tests `ITEM in COLLECTION`
@@ -30833,6 +30942,51 @@ try: Stay(nights=3 rate=50); assert: bill, 230; Stay(rate=60 rate=70) catch: ass
 bill
 # return: 80
 ---
+# Nucleoid follows a property to any depth with a transitive path and keeps it live
+
+class Person
+d = Person()
+c = Person(parent=d)
+b = Person()
+a = Person(parent=b)
+line = a.parent*
+assert: line, [a, b]
+b.parent = c
+assert: line, [a, b, c, d]
+c.parent = null
+line
+# return: [{"id":"a","parent":{"id":"b","parent":{"id":"c","parent":null}}},{"id":"b","parent":{"id":"c","parent":null}},{"id":"c","parent":null}]
+---
+# Nucleoid lists what a list property reaches breadth first and each value once
+
+class Part
+bolt = Part()
+spoke = Part()
+fork = Part(parts=[bolt])
+wheel = Part(parts=[spoke])
+frame = Part(parts=[fork])
+bike = Part(parts=[frame, wheel])
+inside = bike.parts+
+assert: inside, [frame, wheel, fork, spoke, bolt]
+wheel.parts = [bolt, spoke]
+inside
+# return: [{"id":"frame","parts":[{"id":"fork","parts":[{"id":"bolt"}]}]},{"id":"wheel","parts":[{"id":"bolt"},{"id":"spoke"}]},{"id":"fork","parts":[{"id":"bolt"}]},{"id":"bolt"},{"id":"spoke"}]
+---
+# Nucleoid derives ancestors in a class level rule and rolls back a cycle that a rule rejects
+
+class Person
+$Person.ancestors = $Person.parent+
+c = Person()
+b = Person(parent=c)
+a = Person(parent=b)
+if a in a.ancestors: throw "a is its own ancestor"
+assert: a.ancestors, [b, c]
+try: c.parent = a catch: assert: [error, c.ancestors], ["a is its own ancestor", []]
+d = Person()
+c.parent = d
+b.ancestors
+# return: [{"ancestors":[{"ancestors":[],"id":"d"}],"id":"c","parent":{"ancestors":[],"id":"d"}},{"ancestors":[],"id":"d"}]
+---
 # Nucleoid counts related instances with exactly in a nested quantifier
 
 class Team
@@ -32922,3 +33076,46 @@ assert(solo.map(s -> s.node), ["alone"])
   and positions. Parser retry ordering, accepted source forms and all
   syntax/execution bounds remain unchanged. This adds no language spelling,
   keyword, built-in, cache switch or alternate interpreter.
+
+## Atomic compiled program batches
+
+- The Rust library exposes
+  `Runtime::run_compiled_batch(&mut self, programs: &[CompiledProgram]) -> Result<Vec<Value>>`.
+  It borrows the validated, immutable programs from `CompiledProgram::new`
+  and executes them in input order against the receiving runtime, without
+  reparsing, mutating retained syntax or accepting unchecked AST inputs.
+- Empty input returns an empty vector without changing any runtime field,
+  starting a transaction, clearing deletion tracking or resetting diagnostics
+  and executed-assertion counts.
+- For nonempty input, reserve space for every result with checked allocation
+  before starting execution or mutating the runtime. Failure returns
+  `TypeError("Cannot allocate compiled batch results")` with no source position;
+  state, graph, diagnostics and reached assertion counts remain untouched.
+- Start one transaction for the entire batch. Each program has a fresh
+  execution scope and the same temporary deletion-tracking reset as a separate
+  `run_compiled` call, without clearing or committing the enclosing undo log.
+  Later programs see earlier programs' model writes, not their execution locals.
+- Each program uses its original source positions, ordinary statement
+  execution, propagation, histories, inner savepoints and deferred suites.
+  Finish that program's deferred work before beginning the next program.
+  Caught failures and deferred replacements retain their existing semantics.
+- Collect one ordinary owned `Value` for each program's final normal or
+  return outcome. A return ends only its own program, not the batch.
+  Results preserve the existing value model: object references identify
+  objects in the receiving runtime, not independent model snapshots.
+- Commit only after every program succeeds. When a program's final outcome
+  is an execution error, stop before later programs, return that exact error
+  without a partial result vector, and roll back all batch state and graph
+  writes through the existing undo log, including earlier programs' changes,
+  histories, declarations, edges, objects, properties and class populations.
+- Preserve existing error kinds, messages, thrown values and positions
+  relative to the failing program's original source. Do not add concatenated
+  source offsets or batch-index context. Errors replaced by a catch or a
+  deferred return are handled before deciding that program's final outcome.
+- Assertions reached across programs keep the cumulative counter and actual/
+  expected diagnostics, including those reached before whole-batch rollback.
+  Failed assertions are diagnostics, not execution errors; they do not stop
+  the batch or prevent commit. Unreached later assertions are not counted.
+- `run`, `run_compiled`, `check`, `clear`, runtime cloning and every accepted
+  source form retain their existing behavior. This host-only capability adds
+  no lexer/parser change, language spelling, built-in, dependency or version.

@@ -84,6 +84,7 @@ impl Expr {
             | Expr::Xor { .. }
             | Expr::Model => true,
             Expr::Member { object, .. }
+            | Expr::Transitive { object, .. }
             | Expr::Index { object, .. }
             | Expr::Slice { object, .. }
             | Expr::SteppedSlice { object, .. } => object.contains_reasoning(),

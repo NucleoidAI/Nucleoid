@@ -6,7 +6,7 @@ use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Token};
 use crate::lang::ast::{Expr, ObjectEntry, Stmt, UnaryOp};
 
-fn begins_expression(token: &Token) -> bool {
+pub(super) fn begins_expression(token: &Token) -> bool {
     matches!(
         token,
         Token::Identifier(_)
@@ -68,7 +68,9 @@ fn without_words(mut target: Expr) -> Expr {
 
 fn push_children<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) {
     match expression {
-        Expr::Member { object, .. } | Expr::Delete(object) => pending.push(object),
+        Expr::Member { object, .. } | Expr::Transitive { object, .. } | Expr::Delete(object) => {
+            pending.push(object);
+        }
         Expr::Version { reference, .. } => pending.push(reference),
         Expr::Reason { source, .. } => pending.push(source),
         Expr::Of { operand, .. } | Expr::Unary { operand, .. } => pending.push(operand),

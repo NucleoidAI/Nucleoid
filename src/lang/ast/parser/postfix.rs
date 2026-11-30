@@ -33,10 +33,8 @@ impl Parser {
                 Token::Dot if self.range_operator().is_some() => break,
                 Token::Dot => {
                     self.advance();
-                    expression = Expr::Member {
-                        object: Box::new(expression),
-                        property: self.member_property()?,
-                    };
+                    let property = self.member_property()?;
+                    expression = self.member(expression, property);
                 }
                 Token::LeftBracket => {
                     self.advance();

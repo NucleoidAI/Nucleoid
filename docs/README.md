@@ -1878,6 +1878,28 @@ user1.bill = user1.plan.rate * 12
 
 Full detail: [NUC 4](nuc-0004.md).
 
+### Transitive property paths
+
+```
+class Player
+cy = Player()
+bo = Player(next=cy)
+ana = Player(next=bo)
+cy.next = ana
+turns = ana.next*
+after = ana.next+
+assert: [turns, after], [[ana, bo, cy], [bo, cy, ana]]
+dee = Player(next=ana)
+cy.next = dee
+[turns.length, after.length]
+```
+
+- This is the complete `Nucleoid follows a ring of references around to its start with transitive paths` program in `tests/reference.md`, without its title and expected-return metadata; it returns `[4, 4]`.
+- [NUC 179](nuc-0179.md) adds the transitive property paths `OBJECT.NAME+` and `OBJECT.NAME*`, SPARQL's `:next+` and `:next*`. `ana.next+` lists every value that following `next` one or more times from `ana` reaches, nearest first and each value once, and `ana.next*` lists `ana` first and then the same values without repeating it. Around the ring, `ana.next+` ends with `ana` itself, which `cy.next` reaches.
+- The walk is breadth first. A list-valued property fans out to its items in order, `null` and undefined end their branch, and a value already reached is not followed again, so a path ends on cycles and on chains of any length, where a recursive helper or rule raises `TypeError("Maximum expression depth exceeded")` or `TypeError("Circular Dependency")`.
+- A path is live: it records every link it reads, so `turns` and `after` follow the new player into the ring, and `$Person.ancestors = $Person.parent+` keeps every person's ancestors. A `null` link ends its branch without settling the declaration to `null`.
+- The suffix stands directly after the property name. Only inputs that the accepted parser rejects are read with paths, and only where no operand follows, so `a.parent+ 1` still adds. A member access follows a path directly, as in `a.parent+.length`, except where `.length` reads an implicit receiver; an index or a call needs parentheses, as in `(a.parent+)[0]`. See the authoritative [transitive property paths](../nucleoid.spec.md#transitive-property-paths) section.
+
 ### Implicit receiver properties
 
 ```
@@ -6946,6 +6968,8 @@ assert(actual, expected)                existing equality-check helper
 assert: actual, expected                optional statement spelling (Accepted NUC 45)
 
 name.value                             read without depending
+name.prop+                             every value prop reaches, nearest first, each once (NUC 179)
+name.prop*                             name's value first, then every value prop reaches (NUC 179)
 items.flatMap(callback)                 ordered one-level projection (Accepted NUC 41)
 items.flat()  items.flat(depth)        exactly items.flatMap(v => v), depth times; flat(0) copies (NUC 103)
 Math.remap(start, end, targetStart, targetEnd, value) unclamped static remapping (Accepted NUC 39)
@@ -7299,3 +7323,27 @@ This document is licensed under the Apache License, Version 2.0. See
   remain unchanged. This adds no language syntax, built-in or mode flag.
   The [normative embedding contract](../nucleoid.spec.md#reusable-compiled-programs)
   specifies the complete execution and rollback semantics.
+
+## Atomic compiled program batches (Rust library)
+
+- `Runtime::run_compiled_batch(&mut self, programs: &[CompiledProgram])`
+  returns `Result<Vec<Value>>`, borrowing validated immutable programs in
+  input order without reparsing. Each program gets its own fresh scope,
+  source positions, deletion-tracking reset, propagation and deferred suites.
+- One transaction encloses the whole batch. A program's normal/return value
+  contributes one result; its return does not skip later programs. Deferred
+  work completes before the next program, and earlier model writes are visible
+  there. Execution locals do not cross program boundaries.
+- Commit only after every program succeeds. An escaping execution error
+  stops the batch and restores all batch state and graph writes, including
+  earlier histories, declarations, properties, instances and populations.
+  Its original kind, message, thrown value and source position are unchanged.
+- Reached assertion counts and actual/expected diagnostics survive rollback.
+  Failed assertions remain diagnostics rather than exceptions. Result values
+  keep the ordinary value model, including references to the receiving model.
+- Empty input returns an empty vector with no runtime changes. Checked result
+  reservation precedes mutation; its only new error is
+  `TypeError("Cannot allocate compiled batch results")` without a source position.
+- All existing APIs and language syntax remain unchanged. NUC 173 in
+  `nuc-0173.md` and the normative "Atomic compiled program batches" section
+  in `nucleoid.spec.md` specify this embedding capability.

@@ -4850,6 +4850,33 @@ left
   adds its own 300. See [NUC 175](nuc-0175.md) and the
   [root contract](../nucleoid.spec.md#comma-free-named-arguments).
 
+## Transitive property paths
+
+**Transitive paths list the stations a trip reaches, nearest first**
+
+```nuc
+class Station
+dock = Station()
+mill = Station()
+port = Station(links=[mill, dock])
+park = Station(links=[port])
+mill.links = [park]
+trip = park.links+
+assert: trip, [port, mill, dock, park]
+port.links = [mill]
+trip.length
+# return: 3
+```
+
+- `park.links+` follows the links from the park one station at a time: the
+  port first, then the mill and the dock that the port links to, and last
+  the park itself, which the mill links back to. Each station is listed
+  once, in the order it is first reached, so the walk ends although the
+  line goes round in a loop.
+- `trip` is live: once the port no longer links to the dock, the dock drops
+  out and the trip reaches three stations. See [NUC 179](nuc-0179.md) and
+  the [root contract](../nucleoid.spec.md#transitive-property-paths).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every room within its beds**
