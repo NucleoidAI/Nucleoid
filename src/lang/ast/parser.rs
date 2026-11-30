@@ -11,6 +11,7 @@ mod function;
 mod interpolated;
 mod is_assignment;
 mod list;
+mod paths;
 mod postfix;
 mod precedence;
 mod predicate;
@@ -33,6 +34,7 @@ use at_variable::Rejection;
 use counted::{CountedPrefix, Counts};
 use is_assignment::Items;
 use list::ListSeparators;
+use paths::Paths;
 use primary::ObjectValues;
 use range::{Ranges, Reservation};
 use receiver::{Dots, Receiver};
@@ -145,6 +147,7 @@ struct Parser {
     sections: Sections,
     ranges: Ranges,
     counts: Counts,
+    paths: Paths,
     reservation: Reservation,
     operand: Option<Expr>,
     /// Python-style conditional attempts by `if` token position and nesting
@@ -241,6 +244,7 @@ impl Parser {
             sections: Sections::Accepted,
             ranges: Ranges::Accepted,
             counts: Counts::Accepted,
+            paths: Paths::Accepted,
             reservation: Reservation::Open,
             operand: None,
             python_conditions: HashMap::new(),

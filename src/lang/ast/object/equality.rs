@@ -52,6 +52,12 @@ impl EqualityIndex {
     }
 }
 
+#[derive(Default)]
+pub(crate) struct Kept {
+    values: Vec<Value>,
+    index: EqualityIndex,
+}
+
 /// The values `distinct` keeps, in receiver order, each with how many values
 /// it stands for.
 #[derive(Default)]
@@ -215,6 +221,12 @@ impl Runtime {
         self.distinct_by(values, |kept, value| self.deep_equal(kept, value))
     }
 
+    pub(crate) fn keep_distinct(&self, kept: &mut Kept, value: &Value) -> bool {
+        self.keep_by(kept, value.clone(), |kept, value| {
+            self.deep_equal(kept, value)
+        })
+    }
+
     /// The most frequent of `values`, counted against the values `distinct`
     /// keeps: the kept value with the highest count, the earliest on a tie,
     /// or undefined when there are no values.
@@ -230,31 +242,40 @@ impl Runtime {
         values: Vec<Value>,
         mut matches: impl FnMut(&Value, &Value) -> bool,
     ) -> Vec<Value> {
-        let mut kept: Vec<Value> = Vec::new();
-        let mut index = EqualityIndex::default();
+        let mut kept = Kept::default();
 
         for value in values {
-            let Some(key) = self.equality_key(&value) else {
-                kept.push(value);
-                continue;
-            };
-
-            // Any match drops the value, so the values sharing its hash,
-            // which match unless their hashes collide, are tried first.
-            let (bucket, loose) = index.candidates(&key);
-            if bucket
-                .chain(loose)
-                .filter_map(|position| kept.get(position))
-                .any(|candidate| matches(candidate, &value))
-            {
-                continue;
-            }
-
-            index.insert(&key, kept.len());
-            kept.push(value);
+            self.keep_by(&mut kept, value, &mut matches);
         }
 
-        kept
+        kept.values
+    }
+
+    fn keep_by(
+        &self,
+        kept: &mut Kept,
+        value: Value,
+        mut matches: impl FnMut(&Value, &Value) -> bool,
+    ) -> bool {
+        let Some(key) = self.equality_key(&value) else {
+            kept.values.push(value);
+            return true;
+        };
+
+        // Any match drops the value, so the values sharing its hash,
+        // which match unless their hashes collide, are tried first.
+        let (bucket, loose) = kept.index.candidates(&key);
+        if bucket
+            .chain(loose)
+            .filter_map(|position| kept.values.get(position))
+            .any(|candidate| matches(candidate, &value))
+        {
+            return false;
+        }
+
+        kept.index.insert(&key, kept.values.len());
+        kept.values.push(value);
+        true
     }
 
     /// Keeps the values `distinct_by` keeps, and counts every other value as

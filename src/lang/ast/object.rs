@@ -3,6 +3,8 @@
 
 mod equality;
 
+pub(crate) use equality::Kept;
+
 use std::collections::HashMap;
 
 use indexmap::IndexMap;

@@ -3346,6 +3346,35 @@ cold
   arguments and method calls keep their commas. See the
   [root contract](nucleoid.spec.md#comma-free-named-arguments).
 
+## Transitive property paths
+
+**Transitive paths keep a site ready as its links change**
+
+```nuc
+class Page
+about = Page(live=true)
+home = Page(links=[about])
+ready = all p in home.links+: p.live
+assert: ready, true
+about.links = [home]
+assert: ready, false
+home.live = true
+ready
+# return: true
+```
+
+- [NUC 179](docs/nuc-0179.md) adds the transitive property paths
+  `OBJECT.NAME+` and `OBJECT.NAME*`. `home.links+` lists every page that
+  following `links` one or more times from `home` reaches, nearest first and
+  each page once, and `home.links*` lists `home` itself first. A list of
+  links fans out to its pages, and a page already reached is not followed
+  again, so the walk ends even where the links go round in a circle.
+- `ready` holds when every page that the home page leads to is live, and it
+  follows every link it read. The about page is live, so the site starts
+  ready. Once the about page links back to the home page, the home page is
+  reached as well, and the site waits until it goes live too. See the
+  [root contract](nucleoid.spec.md#transitive-property-paths).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every match to two players**

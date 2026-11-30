@@ -231,7 +231,10 @@ fn class_properties(expression: &Expr, class: &str, anchors: bool, reads: &mut C
             }),
         },
         Expr::Member { property, .. } if property == "value" => {}
-        Expr::Member { object, property } => {
+        Expr::Member { object, property }
+        | Expr::Transitive {
+            object, property, ..
+        } => {
             member_properties(object, property, class, anchors, reads);
         }
         // The method form `OPERAND.NOUN()` reads its callee `OPERAND.NOUN`, so
@@ -291,7 +294,7 @@ fn class_property<'e>(expression: &'e Expr, class: &str) -> Option<&'e str> {
 /// Visits immediate expression children without entering a function's scope.
 pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
     match expression {
-        Expr::Member { object, .. } => visit(object),
+        Expr::Member { object, .. } | Expr::Transitive { object, .. } => visit(object),
         Expr::Version { reference, .. } => visit(reference),
         Expr::Reason { .. }
         | Expr::Depth { .. }
@@ -433,6 +436,7 @@ fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
         Expr::Quantified { .. }
         | Expr::Counted { .. }
         | Expr::Member { .. }
+        | Expr::Transitive { .. }
         | Expr::Version { .. }
         | Expr::Reason { .. }
         | Expr::Depth { .. }

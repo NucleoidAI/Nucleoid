@@ -43,7 +43,7 @@ impl Receiver {
     }
 }
 
-fn receiver_dot(tokens: &[Spanned], index: usize) -> bool {
+pub(super) fn receiver_dot(tokens: &[Spanned], index: usize) -> bool {
     let token = |offset: usize| tokens.get(index + offset).map(|spanned| &spanned.token);
     token(0) == Some(&Token::Dot)
         && matches!(token(1), Some(Token::Identifier(_) | Token::Keyword(_)))
@@ -64,7 +64,7 @@ impl Parser {
             .any(|spanned| spanned.token.template_text().is_some())
     }
 
-    fn reads_at(&self, index: usize) -> bool {
+    pub(super) fn reads_at(&self, index: usize) -> bool {
         debug_assert!(self.dots != Dots::Accepted || matches!(self.receiver, Receiver::Absent));
         let reads = match self.receiver {
             Receiver::Absent => false,
@@ -104,10 +104,7 @@ impl Parser {
             }
         };
         let property = self.member_property()?;
-        Ok(Expr::Member {
-            object: Box::new(object),
-            property,
-        })
+        Ok(self.member(object, property))
     }
 
     pub(super) fn receiving(

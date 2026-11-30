@@ -27,12 +27,14 @@ pub mod parser;
 pub mod quantified;
 pub mod reason;
 pub mod template;
+mod transitive;
 mod typed;
 pub mod version;
 
 pub use counting::Counting;
 pub use parameter::ParameterDefault;
 pub use parser::{Program, parse, parse_expression, parse_program};
+pub use transitive::Repetition;
 
 use std::sync::Arc;
 
@@ -197,6 +199,11 @@ pub enum Expr {
     Member {
         object: Box<Expr>,
         property: String,
+    },
+    Transitive {
+        object: Box<Expr>,
+        property: String,
+        repetition: Repetition,
     },
     Version {
         reference: Box<Expr>,

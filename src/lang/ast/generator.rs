@@ -141,14 +141,16 @@ fn write_interpolated(f: &mut fmt::Formatter<'_>, parts: &[TemplatePart]) -> fmt
 }
 
 fn write_unary(f: &mut fmt::Formatter<'_>, operator: UnaryOp, operand: Shown<'_>) -> fmt::Result {
-    match operator {
-        UnaryOp::Not => write!(f, "!{operand}"),
-        UnaryOp::Negate => write!(f, "-{operand}"),
-        UnaryOp::Plus => write!(f, "+{operand}"),
-        UnaryOp::TypeOf => write!(f, "typeof {operand}"),
-        UnaryOp::Positional => write!(f, "({operand})"),
-        UnaryOp::Word => write!(f, "{operand}"),
-    }
+    let prefix = match operator {
+        UnaryOp::Not => "!",
+        UnaryOp::Negate => "-",
+        UnaryOp::Plus => "+",
+        UnaryOp::TypeOf => "typeof ",
+        UnaryOp::Positional => return write!(f, "({operand})"),
+        UnaryOp::Word => return write!(f, "{operand}"),
+    };
+    f.write_str(prefix)?;
+    path_operand(f, operand)
 }
 
 fn write_binary(
@@ -164,7 +166,9 @@ fn write_binary(
             power_operand(f, right, groups_power_exponent(right.expression))
         }
         BinaryOp::Is | BinaryOp::IsNot | BinaryOp::In | BinaryOp::NotIn => {
-            write!(f, "({left} {} {right})", operator.as_str())
+            f.write_str("(")?;
+            path_operand(f, left)?;
+            write!(f, " {} {right})", operator.as_str())
         }
         BinaryOp::Add
         | BinaryOp::Subtract
@@ -180,8 +184,20 @@ fn write_binary(
         | BinaryOp::Greater
         | BinaryOp::GreaterEqual
         | BinaryOp::Range
-        | BinaryOp::RangeInclusive => write!(f, "{left}{}{right}", operator.as_str()),
+        | BinaryOp::RangeInclusive => {
+            path_operand(f, left)?;
+            f.write_str(operator.as_str())?;
+            path_operand(f, right)
+        }
     }
+}
+
+fn path_operand(f: &mut fmt::Formatter<'_>, operand: Shown<'_>) -> fmt::Result {
+    power_operand(f, operand, groups_path(operand.expression))
+}
+
+fn groups_path(operand: &Expr) -> bool {
+    matches!(operand, Expr::Transitive { .. })
 }
 
 fn write_object_literal(
@@ -275,6 +291,7 @@ fn groups_power_exponent(operand: &Expr) -> bool {
         | Expr::Combine { .. }
         | Expr::Union { .. }
         | Expr::Xor { .. }
+        | Expr::Transitive { .. }
         | Expr::Function(_) => true,
         _ => false,
     }

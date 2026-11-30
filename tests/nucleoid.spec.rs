@@ -23758,6 +23758,63 @@ bill
 # return: 80"#);
 }
 
+/// Nucleoid follows a property to any depth with a transitive path and keeps it live
+#[rustfmt::skip]
+#[test]
+fn follows_a_property_to_any_depth_with_a_transitive_path_and_keeps_it_live() {
+    let mut run = runner();
+    run(r#"class Person
+d = Person()
+c = Person(parent=d)
+b = Person()
+a = Person(parent=b)
+line = a.parent*
+assert: line, [a, b]
+b.parent = c
+assert: line, [a, b, c, d]
+c.parent = null
+line
+# return: [{"id":"a","parent":{"id":"b","parent":{"id":"c","parent":null}}},{"id":"b","parent":{"id":"c","parent":null}},{"id":"c","parent":null}]"#);
+}
+
+/// Nucleoid lists what a list property reaches breadth first and each value once
+#[rustfmt::skip]
+#[test]
+fn lists_what_a_list_property_reaches_breadth_first_and_each_value_once() {
+    let mut run = runner();
+    run(r#"class Part
+bolt = Part()
+spoke = Part()
+fork = Part(parts=[bolt])
+wheel = Part(parts=[spoke])
+frame = Part(parts=[fork])
+bike = Part(parts=[frame, wheel])
+inside = bike.parts+
+assert: inside, [frame, wheel, fork, spoke, bolt]
+wheel.parts = [bolt, spoke]
+inside
+# return: [{"id":"frame","parts":[{"id":"fork","parts":[{"id":"bolt"}]}]},{"id":"wheel","parts":[{"id":"bolt"},{"id":"spoke"}]},{"id":"fork","parts":[{"id":"bolt"}]},{"id":"bolt"},{"id":"spoke"}]"#);
+}
+
+/// Nucleoid derives ancestors in a class level rule and rolls back a cycle that a rule rejects
+#[rustfmt::skip]
+#[test]
+fn derives_ancestors_in_a_class_level_rule_and_rolls_back_a_cycle_that_a_rule_rejects() {
+    let mut run = runner();
+    run(r#"class Person
+$Person.ancestors = $Person.parent+
+c = Person()
+b = Person(parent=c)
+a = Person(parent=b)
+if a in a.ancestors: throw "a is its own ancestor"
+assert: a.ancestors, [b, c]
+try: c.parent = a catch: assert: [error, c.ancestors], ["a is its own ancestor", []]
+d = Person()
+c.parent = d
+b.ancestors
+# return: [{"ancestors":[{"ancestors":[],"id":"d"}],"id":"c","parent":{"ancestors":[],"id":"d"}},{"ancestors":[],"id":"d"}]"#);
+}
+
 /// Nucleoid counts related instances with exactly in a nested quantifier
 #[rustfmt::skip]
 #[test]

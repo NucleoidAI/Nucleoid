@@ -3206,6 +3206,21 @@ Order(
 due
 # return: 17
 ---
+# Nucleoid follows a ring of references around to its start with transitive paths
+
+class Player
+cy = Player()
+bo = Player(next=cy)
+ana = Player(next=bo)
+cy.next = ana
+turns = ana.next*
+after = ana.next+
+assert: [turns, after], [[ana, bo, cy], [bo, cy, ana]]
+dee = Player(next=ana)
+cy.next = dee
+[turns.length, after.length]
+# return: [4,4]
+---
 # Nucleoid states how many instances meet a condition with at least
 
 class Shift
