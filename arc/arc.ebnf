@@ -34,7 +34,7 @@ call                 ::= '(' expression? ')'
 primary              ::= quantified
                        | arrowFunction
                        | INTEGER
-                       | STRING
+                       | fString
                        | NAME
                        | CLASS_REF
                        | '(' expression ')'
@@ -42,6 +42,7 @@ primary              ::= quantified
                        | objectDisplay
 quantified           ::= ( 'all' | 'any' ) NAME 'in' expression ':' expression
 arrowFunction        ::= NAME '=>' expression
+fString              ::= "f'" FSTRING_TEXT '{' postfix '}' FSTRING_TEXT "'"
 listDisplay          ::= '[' expression ( ',' expression )+ ']'
 objectDisplay        ::= '{' objectEntry ( ',' objectEntry )+ '}'
 objectEntry          ::= ( NAME | INTEGER ) ':' expression
@@ -52,5 +53,6 @@ RESERVED             ::= 'and' | 'class' | 'else' | 'if' | 'in' | 'not' | 'of' |
 CLASS_REF            ::= '$' NAME
 INTEGER              ::= [0-9]+
 STRING               ::= "'" [^']* "'"
+FSTRING_TEXT         ::= [^'{}]+
 NEWLINE              ::= #xA
 INDENT               ::= '    '

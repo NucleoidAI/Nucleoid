@@ -535,6 +535,41 @@ one-color grid with `0` cells raised none. [`dataset.pdf`](../dataset.pdf) was
 regenerated. No solver run has measured this version, so its difference is
 unknown, not zero.
 
+### F-string message
+
+On 30-Nov-2026, at the user's request, the rule writes its message as an
+f-string:
+
+```nuc
+if $Object.grid.flat().filter(cell => cell is not 0).distinct().length > 1:
+    throw f'Object grid {$Object.grid} contains more than one color'
+```
+
+The user requested two NUCs for it:
+[NUC 177](../../docs/nuc-0177.md) added f-strings, and
+[NUC 178](../../docs/nuc-0178.md) writes a list in an f-string as JSON, so
+the grid keeps its rows. `/nuc-proposal` decided both, and both were
+Accepted; neither was run against the puzzle.
+
+An implementation with `grid=[[2, 2], [2, 3]]` now stops the run with
+`Object grid [[2,2],[2,3]] contains more than one color`, along with the line
+and column of that implementation. The JSON has no space after its commas,
+where the concatenation wrote `[[2, 2], [2, 3]]`.
+
+The f-string replaces the message's six strings and their `map` and `join`
+calls, and it is the dataset's only quote besides the class default
+`'default'`. Its text holds spaces and braces that no bare word can spell, so
+again no quote-free NUC was started. In the
+[dataset grammar](../arc.ebnf), `primary` derives the f-string through
+`fString` instead of `STRING`, which only the class defaults still use.
+
+An offline replay with the accepted runtime of `ab1c43f9` reproduced all 19
+stored output states unchanged. Both two-color grids raised the message:
+`Object grid [[2,2],[2,3]] ...` with `kind=l9100`, and `Object grid [[1,4]] ...`
+with the default kind. The one-color grid with `0` cells raised none.
+[`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has measured
+this version, so its difference is unknown, not zero.
+
 ## Runs
 
 | Date | Run | Commit | Exit status | Difference | Seconds |
@@ -602,3 +637,10 @@ zero.
   shows the check, and a model that copies it into a puzzle whose objects
   hold several colors, such as those of `dataset.6150a2bd.json`, would stop
   that run.
+- **The f-string message is unmeasured.** No solver run has measured the
+  30-Nov-2026 version, so whether the f-string changes this puzzle's result is
+  unknown.
+  - A run needs a runtime from `ab1c43f9` on, which holds NUC 177 and
+    NUC 178. An older binary reads `f'...'` as the name `f` and a separate
+    string.
+  - Every run's few-shot context now shows an f-string.
