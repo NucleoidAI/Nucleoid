@@ -55,6 +55,7 @@ impl Runtime {
             | Expr::Logical { .. }
             | Expr::Conditional { .. }
             | Expr::Quantified { .. }
+            | Expr::Counted { .. }
             | Expr::Unary { .. } => self.freeze_operator(expression, scope),
             Expr::Call { .. } | Expr::Super(_) | Expr::Of { .. } => {
                 self.freeze_call(expression, scope)
@@ -224,6 +225,19 @@ impl Runtime {
                 condition,
             } => Expr::Quantified {
                 quantifier: *quantifier,
+                binder: binder.clone(),
+                collection: Box::new(self.freeze(collection, scope)?),
+                condition: condition.clone(),
+            },
+            Expr::Counted {
+                counting,
+                count,
+                binder,
+                collection,
+                condition,
+            } => Expr::Counted {
+                counting: *counting,
+                count: Box::new(self.freeze(count, scope)?),
                 binder: binder.clone(),
                 collection: Box::new(self.freeze(collection, scope)?),
                 condition: condition.clone(),

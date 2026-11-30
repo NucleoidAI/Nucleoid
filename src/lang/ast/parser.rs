@@ -2,6 +2,7 @@ mod at_variable;
 mod class;
 mod comprehension;
 mod control;
+mod counted;
 mod cursor;
 mod destructuring;
 mod enumeration;
@@ -28,6 +29,7 @@ use crate::error::{Error, Position, Result};
 use crate::lang::ast::{BinaryOp, Expr, LogicalOp, Parameter, ParameterDefault, Stmt};
 use crate::reasoning::Stage;
 use at_variable::Rejection;
+use counted::{CountedPrefix, Counts};
 use is_assignment::Items;
 use list::ListSeparators;
 use primary::ObjectValues;
@@ -140,6 +142,7 @@ struct Parser {
     selves: Selves,
     sections: Sections,
     ranges: Ranges,
+    counts: Counts,
     reservation: Reservation,
     operand: Option<Expr>,
     /// Python-style conditional attempts by `if` token position and nesting
@@ -152,6 +155,7 @@ struct Parser {
     at_variables: BTreeMap<usize, Rejection>,
     suppose_premises: HashMap<(usize, usize), Option<SupposePremise>>,
     while_conditions: HashMap<(usize, usize), Option<LoopCondition>>,
+    counted_prefixes: HashMap<(usize, usize, Items), Option<CountedPrefix>>,
     if_statements: usize,
     guarded_assignment_depth: Option<usize>,
     misplaced_every: Option<Position>,
@@ -234,6 +238,7 @@ impl Parser {
             selves: Selves::Accepted,
             sections: Sections::Accepted,
             ranges: Ranges::Accepted,
+            counts: Counts::Accepted,
             reservation: Reservation::Open,
             operand: None,
             python_conditions: HashMap::new(),
@@ -242,6 +247,7 @@ impl Parser {
             at_variables: BTreeMap::new(),
             suppose_premises: HashMap::new(),
             while_conditions: HashMap::new(),
+            counted_prefixes: HashMap::new(),
             if_statements: 0,
             guarded_assignment_depth: None,
             misplaced_every: None,

@@ -111,6 +111,16 @@ impl Expr {
                 condition,
                 ..
             } => collection.contains_reasoning() || condition.contains_reasoning(),
+            Expr::Counted {
+                count,
+                collection,
+                condition,
+                ..
+            } => {
+                count.contains_reasoning()
+                    || collection.contains_reasoning()
+                    || condition.contains_reasoning()
+            }
             Expr::Call { callee, arguments } => {
                 callee.contains_reasoning() || arguments.iter().any(Expr::contains_reasoning)
             }

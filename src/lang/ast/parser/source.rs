@@ -1,3 +1,4 @@
+use super::counted::Counts;
 use super::primary::ObjectValues;
 use super::{Parser, furthest};
 use crate::error::{Position, Result};
@@ -15,7 +16,25 @@ impl Parser {
     }
 
     pub(super) fn attempt<T>(&mut self, parse: impl Fn(&mut Self) -> Result<T>) -> Result<T> {
-        let accepted = match self.attempt_source(&parse) {
+        let line_breaks = self.line_breaks.clone();
+        let accepted = match self.attempt_stages(&parse) {
+            Ok(parsed) => return Ok(parsed),
+            Err(error) => error,
+        };
+        if !self.mentions_counting() {
+            return Err(accepted);
+        }
+        *self = Parser {
+            line_breaks,
+            counts: Counts::Read,
+            ..Self::new(std::mem::take(&mut self.tokens))
+        };
+        self.attempt_stages(&parse)
+            .map_err(|counted| furthest(accepted, counted))
+    }
+
+    fn attempt_stages<T>(&mut self, parse: &impl Fn(&mut Self) -> Result<T>) -> Result<T> {
+        let accepted = match self.attempt_source(parse) {
             Ok(parsed) => return Ok(parsed),
             Err(error) => error,
         };
@@ -30,9 +49,10 @@ impl Parser {
         *self = Parser {
             line_breaks: std::mem::take(&mut self.line_breaks),
             additional_stage: Some(stage),
+            counts: self.counts,
             ..Self::new(std::mem::take(&mut self.tokens))
         };
-        self.attempt_source(&parse).map_err(|_| accepted)
+        self.attempt_source(parse).map_err(|_| accepted)
     }
 
     fn attempt_source<T>(&mut self, parse: &impl Fn(&mut Self) -> Result<T>) -> Result<T> {
@@ -45,6 +65,7 @@ impl Parser {
             line_breaks: line_breaks.clone(),
             object_values: ObjectValues::NumberLed,
             additional_stage: self.additional_stage,
+            counts: self.counts,
             ..Self::new(std::mem::take(&mut self.tokens))
         };
         self.attempt_complete(parse, &line_breaks)
@@ -91,6 +112,7 @@ impl Parser {
             object_values: self.object_values,
             additional_stage: self.additional_stage,
             ranges: self.ranges,
+            counts: self.counts,
             ..Self::new(std::mem::take(&mut self.tokens))
         }
     }

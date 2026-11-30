@@ -178,7 +178,16 @@ fn roots(
             collection,
             condition,
             ..
+        }
+        | Expr::Counted {
+            binder,
+            collection,
+            condition,
+            ..
         } => {
+            if let Expr::Counted { count, .. } = expression {
+                roots(count, resolve(count), resolve, required, found);
+            }
             roots(collection, resolve(collection), resolve, required, found);
             let mut bound = Vec::new();
             roots(condition, resolve(condition), resolve, required, &mut bound);
@@ -325,8 +334,8 @@ pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'
         | Expr::Binary { .. }
         | Expr::Logical { .. }
         | Expr::Assign { .. }
-        | Expr::Conditional { .. }
-        | Expr::Quantified { .. } => visit_operands(expression, visit),
+        | Expr::Conditional { .. } => visit_operands(expression, visit),
+        Expr::Quantified { .. } | Expr::Counted { .. } => visit_quantified(expression, visit),
         Expr::Null
         | Expr::Bool(_)
         | Expr::Number(_)
@@ -376,6 +385,26 @@ fn visit_template<'a>(parts: &'a [TemplatePart], visit: &mut impl FnMut(&'a Expr
     }
 }
 
+fn visit_quantified<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
+    if let Expr::Counted { count, .. } = expression {
+        visit(count);
+    }
+    if let Expr::Quantified {
+        collection,
+        condition,
+        ..
+    }
+    | Expr::Counted {
+        collection,
+        condition,
+        ..
+    } = expression
+    {
+        visit(collection);
+        visit(condition);
+    }
+}
+
 fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
     match expression {
         Expr::Unary { operand, .. } | Expr::Delete(operand) | Expr::Of { operand, .. } => {
@@ -401,15 +430,9 @@ fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
             visit(consequent);
             visit(alternate);
         }
-        Expr::Quantified {
-            collection,
-            condition,
-            ..
-        } => {
-            visit(collection);
-            visit(condition);
-        }
-        Expr::Member { .. }
+        Expr::Quantified { .. }
+        | Expr::Counted { .. }
+        | Expr::Member { .. }
         | Expr::Version { .. }
         | Expr::Reason { .. }
         | Expr::Depth { .. }

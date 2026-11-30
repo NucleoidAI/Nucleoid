@@ -241,7 +241,8 @@ truthyValueAssignment
  *   argument of a label call, which primary defines. They lie anywhere in
  *   the value, through every construct, including conditions, branches,
  *   grouping parentheses, subscripts, slice bounds and steps, stage
- *   arguments, quantifiers and comprehension sources, except inside
+ *   arguments, quantifiers, counting quantifiers and comprehension
+ *   sources, except inside
  *   function, lambda and arrow bodies, comprehension elements and filters,
  *   template interpolations, the value of an inner assignment operator and
  *   the target of an assignment operator.
@@ -332,7 +333,8 @@ elseClause
 
 /* A direct else/elif condition needs a real indented body. Its balanced
    header rejects top-level ';', ':=', DEDENT and EOF; ':' belonging to a
-   conditional or quantifier stays in the header. */
+   conditional, a quantifier or, in the counting run, a countingQuantifier
+   stays in the header. */
 directCondition
     ::= clauseExpression COLON? indentedBlock elseClause?
 
@@ -535,7 +537,8 @@ receiver
 /*
  * Expression-context contract:
  * - Clauses are headers, suppose premises, index/slice starts, the
- *   consequent of '?', Python-style conditions and quantifier collections.
+ *   consequent of '?', Python-style conditions and the collections of
+ *   quantifiers and counting quantifiers.
  *   Their top-level ':' belongs to the enclosing construct; 'lambda'
  *   therefore stays an ordinary name there.
  * - Enclosed positions additionally include grouping, lists, comprehension
@@ -547,7 +550,8 @@ receiver
  * - Each expression has a context: ordinary, object value, clause,
  *   interpolation, comprehension source or expressionInput. Operands, the
  *   alternate of a conditional, assignment values, arrow and lambda bodies
- *   and quantifier conditions inherit it. Other nested expressions select
+ *   and the conditions of quantifiers and counting quantifiers inherit it.
+ *   Other nested expressions select
  *   their own: object values and spread sources the object-value context,
  *   clauses the clause context, comprehension sources and interpolations
  *   theirs, and the rest, such as grouping, list items, call and stage
@@ -565,8 +569,9 @@ receiver
  * - A Python conditional is tentative and needs 'else' directly after its
  *   condition. It is disabled at the top level of an interpolation or a
  *   comprehension source.
- * - The top level of an interpolation also disables quantifiers, spelled
- *   class references, noun queries, lambdas and membership tests. The top
+ * - The top level of an interpolation also disables quantifiers, counting
+ *   quantifiers, spelled class references, noun queries, lambdas and
+ *   membership tests. The top
  *   level of an expressionInput disables membership tests only.
  *   Object values retain 'lambda name:' as a property/declaration boundary
  *   when that boundary has the accepted reading.
@@ -770,8 +775,9 @@ property
 /*
  * Subscript contract (NUC 125):
  * - The start is a clause and the stop and the step are enclosed
- *   expressions, so a COLON that a conditional, a quantifier or a lambda
- *   inside a part consumes stays that part's: 'xs[c ? 1 : 2 : 4]' is the
+ *   expressions, so a COLON that a conditional, a quantifier, a counting
+ *   quantifier or a lambda inside a part consumes stays that part's:
+ *   'xs[c ? 1 : 2 : 4]' is the
  *   slice from 'c ? 1 : 2' to 4.
  * - Only a COLON left after the first COLON or after the stop starts a
  *   step, building Expr::SteppedSlice, whose omitted step stays omitted:
@@ -869,6 +875,7 @@ primary
     ::= receiverRead
       | atVariable
       | quantified
+      | countingQuantifier
       | spelledClass
       | name arrow arrowBody
       | lambdaExpression
@@ -957,8 +964,9 @@ atVariable
  * - The bodies of lambdaExpression, arrowBody, FUNCTION parameters block,
  *   sections, nested function declarations and the element and condition
  *   of a comprehension have no THIS receiver, so their reads keep the
- *   accepted error; a comprehension's source and a quantified condition
- *   keep THIS. A classBody inside such a body has THIS again.
+ *   accepted error; a comprehension's source, a quantified condition and
+ *   the count, collection and condition of a countingQuantifier keep THIS.
+ *   A classBody inside such a body has THIS again.
  * - The header probes of the parse-pass contract read THIS receivers but no
  *   assignment receivers, as the accepted probes read the written-out
  *   'THIS DOT property'.
@@ -978,6 +986,88 @@ arrowBody
 /* EVERY builds the ALL node and renders as 'all' (NUC 98). */
 quantified
     ::= (ALL | EVERY | ANY) name IN clauseExpression COLON expression
+
+/*
+ * Counting-quantifier contract (NUC 176):
+ * - It is read only in the counting run of the parse-pass contract, where
+ *   an operand begins outside the top level of an interpolation.
+ * - 'exactly', 'at', 'least' and 'most' are NAME tokens, not word tokens:
+ *   countingWords matches the NAME 'exactly', or the NAME 'at' directly
+ *   followed by the NAME 'least' or 'most'. A block comment may stand
+ *   between 'at' and its second word; NEWLINE outside parentheses and
+ *   brackets separates them.
+ * - Lexical prefix: countingWords, a count of the shape below, a name and
+ *   IN. One function decides it, Counting::starting, and the parser's
+ *   recognition, the directCondition lookahead and the native REPL's
+ *   colon-free header scan all use it. Those two scans count the prefix as
+ *   an opener whose COLON is not the suite colon, as they count QUESTION
+ *   and the prefix of quantified.
+ * - Tentative reading: after the lexical prefix, the parser reads the count
+ *   as the operand of a prefix operator, through unary, and requires it to
+ *   end where the lexical count ends; then the name and IN; then the
+ *   collection as a clauseExpression that ends at COLON and does not end
+ *   with LAMBDA, as the tentative whileStmt and supposeStmt clauses do.
+ *   When any part is missing or does not parse, it consumes nothing and
+ *   the tokens keep the accepted reading, so a juxtaposition such as
+ *   'exactly 1 o in xs' without COLON stays the three statements
+ *   'exactly', '1' and 'o in xs'. A count or collection nested beyond
+ *   MAX_NESTING does not parse either, so it falls back in the same way.
+ * - Each tentative reading runs once per token position, nesting depth and
+ *   item mode; a later attempt at the same place reuses its outcome, as the
+ *   Python-style conditions, suppose premises and loop headers do.
+ * - After COLON the condition is required and the reading is kept; the
+ *   condition is an expression in the enclosing context, as in quantified.
+ * - It builds Expr::Counted with Counting::Exactly, Counting::AtLeast or
+ *   Counting::AtMost and renders '(exactly COUNT NAME in COLLECTION:CONDITION)',
+ *   '(at least ...)' or '(at most ...)'.
+ */
+countingQuantifier
+    ::= countingWords count name IN clauseExpression COLON expression   /* Expr::Counted */
+
+countingWords
+    ::= 'exactly'
+      | 'at' 'least'
+      | 'at' 'most'
+
+/* The count is one operand. A binary operator, POWER included, ends it, so
+   such a count is parenthesized: 'exactly (n + 1) x in xs: x > 3'. */
+count
+    ::= countPrefix* countAtom countSuffix*
+
+/* A prefix stage applies before a name or CLASS_REF only, as in unary. */
+countPrefix
+    ::= MINUS
+      | PLUS
+      | BANG
+      | NOT
+      | TYPEOF
+      | WHY
+      | AFFECTS
+      | STATED
+      | DERIVED
+      | (SUM | MAX | MIN | MODE) OF
+
+/* The name is not IS, LAMBDA, countingWords, ALL, ANY or EVERY directly
+   followed by a name, or a name directly followed by an arrow. A group is
+   balanced; one whose contents do not parse ends the tentative reading. */
+countAtom
+    ::= NUMBER
+      | STRING
+      | TEMPLATE
+      | CLASS_REF
+      | TRUE
+      | FALSE
+      | NULL
+      | THIS
+      | name
+      | LPAREN expression RPAREN
+      | listDisplay
+
+countSuffix
+    ::= member
+      | call
+      | subscript
+      | version
 
 /*
  * Spelled-class contract (NUC 98, NUC 104):
@@ -1471,6 +1561,19 @@ REGEX_ESCAPE
  * lexer still produces Identifier, with no keyword or token-kind change.
  * No prefix or call spelling is lowered, and no language/runtime switch
  * or new nesting/chain limit is introduced.
+ * Only when that entire sequence fails, the ISOLATED run included, and the
+ * tokens hold the NAME 'exactly', the NAME 'at' directly followed by the
+ * NAME 'least' or 'most', or a TEMPLATE, the whole sequence runs once more
+ * from a fresh parser, with the original tokens and physical-line
+ * metadata, reading countingQuantifier: the counting run of the
+ * counting-quantifier contract. Every restart, rewind, probe, tentative
+ * statement, range run, ISOLATED run and interpolation of that run reads
+ * it. Its first success is the result. When it fails too, its error
+ * replaces the error above only when it lies further into the source, by
+ * line and column, so a tie keeps the accepted error. Every input that the
+ * accepted sequence parses keeps its parse, whatever else it holds, and so
+ * does every expressionInput: parse_expression returns the name 'exactly'
+ * for 'exactly 1 x in xs: x', its accepted reading.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -1516,6 +1619,8 @@ REGEX_ESCAPE
  * p is @a + 2              -> p = a + 2, the tree of p is (a) + 2.
  * p is [@A, B]             -> p = [A, Word(B)].
  * every n in s: c          -> all n in s: c.
+ * exactly k n in s: c      -> Expr::Counted, in the counting run; also
+ *                             at least k n in s: c and at most k n in s: c.
  * every C, any C, all C    -> $C; every C inside an ifStmt is an error.
  * $C is w                  -> $C.w = true, also spelled every C is w,
  *                             any C is w and all C is w.
@@ -1697,4 +1802,12 @@ REGEX_ESCAPE
  * key/value and adjacent-property guards in parser\primary.rs; the outer
  * complete-sequence fallback and mode-preserving restarts in parser\source.rs;
  * the range reset in parser\range.rs and interpolation in parser\template.rs.
+ * Counting quantifiers: the lexical prefix and Counting in
+ * src\lang\ast\counting.rs; the Counts mode and the tentative reading in
+ * parser\counted.rs, which parser\primary.rs consults and whose prefix the
+ * directCondition lookahead in parser\control.rs and the native REPL's
+ * header scan in src\continuation.rs share; the counting run in
+ * parser\source.rs, with the mode carried through every restart there, the
+ * range run in parser\range.rs and interpolations in parser\template.rs;
+ * the evaluation in src\lang\ast\quantified.rs.
  */

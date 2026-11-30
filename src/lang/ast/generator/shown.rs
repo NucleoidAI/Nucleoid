@@ -2,11 +2,11 @@ use std::fmt;
 
 use super::words::branch_words;
 use super::{
-    join, write_binary, write_function, write_logical, write_object_literal, write_of,
-    write_spread_object, write_template, write_unary,
+    groups_power_exponent, join, power_operand, write_binary, write_function, write_logical,
+    write_object_literal, write_of, write_spread_object, write_template, write_unary,
 };
 use crate::lang::ast::reason::{self, Link};
-use crate::lang::ast::{BinaryOp, Expr, LogicalOp, Quantifier, VersionSelector};
+use crate::lang::ast::{BinaryOp, Expr, LogicalOp, Quantifier, UnaryOp, VersionSelector};
 use crate::reasoning::Stage;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -234,6 +234,27 @@ impl<'a> Shown<'a> {
         )
     }
 
+    fn counted(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Expr::Counted {
+            counting,
+            count,
+            binder,
+            collection,
+            condition,
+        } = self.expression
+        else {
+            return Ok(());
+        };
+        write!(f, "({} ", counting.as_str())?;
+        power_operand(f, self.inner(count), groups_count(count, binder))?;
+        write!(
+            f,
+            " {binder} in {}:{})",
+            self.inner(collection),
+            self.inner(condition)
+        )
+    }
+
     fn conditional(
         self,
         f: &mut fmt::Formatter<'_>,
@@ -330,9 +351,49 @@ impl fmt::Display for Shown<'_> {
                 collection,
                 condition,
             } => shown.quantified(f, *quantifier, binder, collection, condition),
+            Expr::Counted { .. } => shown.counted(f),
             Expr::Of { noun, operand } => write_of(f, noun.as_str(), shown.inner(operand)),
             Expr::Enum(members) => write!(f, "enum{{{}}}", join(members)),
         }
+    }
+}
+
+fn groups_count(count: &Expr, next: &str) -> bool {
+    match count {
+        Expr::Identifier(name) => {
+            matches!(name.as_str(), "is" | "lambda" | "exactly")
+                || (!next.is_empty()
+                    && (matches!(name.as_str(), "all" | "any" | "every")
+                        || Stage::from_name(name).is_some()))
+                || (name == "at" && matches!(next, "least" | "most"))
+        }
+        Expr::Unary {
+            operator: UnaryOp::Positional,
+            ..
+        } => false,
+        Expr::Unary { operand, .. } => groups_count(operand, next),
+        Expr::Of { operand, .. } => !groups_power_exponent(operand) && groups_count(operand, next),
+        Expr::Member { object, .. }
+        | Expr::Index { object, .. }
+        | Expr::Slice { object, .. }
+        | Expr::SteppedSlice { object, .. }
+        | Expr::Version {
+            reference: object, ..
+        }
+        | Expr::Call { callee: object, .. } => groups_count(object, ""),
+        Expr::Binary {
+            operator: BinaryOp::Power,
+            ..
+        }
+        | Expr::Delete(_)
+        | Expr::ObjectLiteral(_)
+        | Expr::SpreadObject(_)
+        | Expr::Regex(_)
+        | Expr::Super(_)
+        | Expr::Enum(_)
+        | Expr::Model
+        | Expr::Function(_) => true,
+        _ => groups_power_exponent(count),
     }
 }
 

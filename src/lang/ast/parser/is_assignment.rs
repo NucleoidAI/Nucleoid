@@ -82,11 +82,7 @@ fn push_children<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) 
         | Expr::Xor { source, other } => {
             pending.extend([source, other].map(Box::as_mut));
         }
-        Expr::Quantified {
-            collection,
-            condition,
-            ..
-        } => pending.extend([collection, condition].map(Box::as_mut)),
+        Expr::Quantified { .. } | Expr::Counted { .. } => push_quantified(expression, pending),
         Expr::Slice { object, start, end } => push_parts(object, [start, end], pending),
         Expr::SteppedSlice {
             object,
@@ -126,6 +122,25 @@ fn push_children<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) 
     }
 }
 
+fn push_quantified<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) {
+    if let Expr::Counted {
+        count,
+        collection,
+        condition,
+        ..
+    } = expression
+    {
+        pending.extend([count, collection, condition].map(Box::as_mut));
+    } else if let Expr::Quantified {
+        collection,
+        condition,
+        ..
+    } = expression
+    {
+        pending.extend([collection, condition].map(Box::as_mut));
+    }
+}
+
 fn push_parts<'a, const PARTS: usize>(
     object: &'a mut Expr,
     parts: [&'a mut Option<Box<Expr>>; PARTS],
@@ -151,7 +166,7 @@ impl Branches {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Items {
     Plain,
     Variables,

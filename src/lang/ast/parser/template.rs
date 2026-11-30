@@ -126,6 +126,7 @@ impl Parser {
             selves: self.selves,
             sections: self.sections,
             ranges: self.ranges,
+            counts: self.counts,
             if_statements: self.if_statements,
             ..fresh
         };

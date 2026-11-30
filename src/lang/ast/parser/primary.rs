@@ -35,8 +35,8 @@ impl Parser {
             return self.at_variable();
         }
         if self.context != ExpressionContext::Interpolation {
-            if let Some(quantifier) = self.quantifier_at(0) {
-                return self.quantified(quantifier);
+            if let Some(quantified) = self.quantified_operand()? {
+                return Ok(quantified);
             }
             if self.starts_spelled_class() {
                 return self.spelled_class();
@@ -293,6 +293,13 @@ impl Parser {
             self.peek_at(offset + 1),
             self.peek_at(offset + 2),
         )
+    }
+
+    fn quantified_operand(&mut self) -> Result<Option<Expr>> {
+        match self.quantifier_at(0) {
+            Some(quantifier) => self.quantified(quantifier).map(Some),
+            None => self.counted(),
+        }
     }
 
     fn quantified(&mut self, quantifier: Quantifier) -> Result<Expr> {

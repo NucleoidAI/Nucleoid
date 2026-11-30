@@ -1,5 +1,7 @@
 use crate::error::{Error, Result};
-use crate::lang::ast::{Expr, Quantifier};
+use crate::lang::ast::operator::binary;
+use crate::lang::ast::{Counting, Expr, Quantifier};
+use crate::number;
 use crate::runtime::Runtime;
 use crate::scope::Scope;
 use crate::value::Value;
@@ -16,24 +18,44 @@ impl<'a> Quantified<'a> {
     }
 
     pub fn resolve(&self, runtime: &mut Runtime, scope: &mut Scope) -> Result<Value> {
-        let Expr::Quantified {
-            quantifier,
-            binder,
-            collection,
-            condition,
-        } = self.node
-        else {
-            return Err(Error::type_error(format!(
+        match self.node {
+            Expr::Quantified {
+                quantifier,
+                binder,
+                collection,
+                condition,
+            } => runtime.evaluate_quantified(*quantifier, binder, collection, condition, scope),
+            Expr::Counted {
+                counting,
+                count,
+                binder,
+                collection,
+                condition,
+            } => {
+                let count = runtime.evaluate(count, scope)?;
+                runtime.evaluate_counted(*counting, &count, binder, collection, condition, scope)
+            }
+            _ => Err(Error::type_error(format!(
                 "{} is not a quantifier",
                 self.node
-            )));
-        };
-
-        runtime.evaluate_quantified(*quantifier, binder, collection, condition, scope)
+            ))),
+        }
     }
 }
 
 impl Runtime {
+    fn members(&mut self, collection: &Expr, scope: &mut Scope) -> Result<Option<Vec<Value>>> {
+        let members = match self.evaluate(collection, scope)? {
+            Value::List(items) => Some(items),
+            Value::Class(name) => self.population(&name),
+            Value::Null | Value::Undefined => return Ok(None),
+            _ => None,
+        };
+        members
+            .map(Some)
+            .ok_or_else(|| Error::not_a_collection(collection.describe()))
+    }
+
     pub(crate) fn evaluate_quantified(
         &mut self,
         quantifier: Quantifier,
@@ -42,14 +64,8 @@ impl Runtime {
         condition: &Expr,
         scope: &mut Scope,
     ) -> Result<Value> {
-        let members = match self.evaluate(collection, scope)? {
-            Value::List(items) => Some(items),
-            Value::Class(name) => self.population(&name),
-            Value::Null | Value::Undefined => return Ok(Value::Undefined),
-            _ => None,
-        };
-        let Some(members) = members else {
-            return Err(Error::not_a_collection(collection.describe()));
+        let Some(members) = self.members(collection, scope)? else {
+            return Ok(Value::Undefined);
         };
 
         let decisive = quantifier == Quantifier::Any;
@@ -66,5 +82,37 @@ impl Runtime {
         }
 
         Ok(Value::Bool(!decisive))
+    }
+
+    fn evaluate_counted(
+        &mut self,
+        counting: Counting,
+        count: &Value,
+        binder: &str,
+        collection: &Expr,
+        condition: &Expr,
+        scope: &mut Scope,
+    ) -> Result<Value> {
+        let Some(members) = self.members(collection, scope)? else {
+            return Ok(Value::Undefined);
+        };
+
+        let mut holding = 0_usize;
+        for member in members {
+            scope.push();
+            scope.declare(binder, member);
+            let holds = self.evaluate(condition, scope);
+            scope.pop();
+
+            if holds?.truthy() {
+                holding += 1;
+            }
+        }
+
+        binary(
+            counting.comparison(),
+            &Value::Number(number::from_usize(holding)),
+            count,
+        )
     }
 }

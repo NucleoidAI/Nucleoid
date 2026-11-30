@@ -70,6 +70,7 @@ impl Parser {
             ranges: Ranges::Read,
             object_values: self.object_values,
             additional_stage: self.additional_stage,
+            counts: self.counts,
             ..Parser::new(std::mem::take(&mut self.tokens))
         };
         self.attempt_lines(parse)

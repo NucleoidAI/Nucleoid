@@ -4850,6 +4850,36 @@ left
   adds its own 300. See [NUC 175](nuc-0175.md) and the
   [root contract](../nucleoid.spec.md#comma-free-named-arguments).
 
+## Counting quantifiers
+
+**Counting quantifiers keep every room within its beds**
+
+```nuc
+class Room
+class Guest
+den = Room(beds=1)
+suite = Room(beds=2)
+Guest(room=den)
+kim = Guest(room=den)
+Guest(room=suite)
+fits = all r in Room: at most r.beds g in Guest: g.room == r
+assert: fits, false
+kim.room = suite
+assert: fits, true
+suite.beds = 1
+fits
+# return: false
+```
+
+- `fits` holds when no room has more guests than beds. Each room's count is
+  its own `r.beds`, read through the binder of the enclosing `all`, and the
+  condition reads that binder too, so one declaration states the rule for
+  every room.
+- The rule follows every change: two guests in the den's one bed break it,
+  moving Kim to the suite mends it, and taking a bed out of the suite breaks
+  it again. See [NUC 176](nuc-0176.md) and the
+  [root contract](../nucleoid.spec.md#counting-quantifiers).
+
 ## Padding method aliases
 
 **Padding aliases keep every order's receipt line aligned**

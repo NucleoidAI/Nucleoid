@@ -1,5 +1,5 @@
-use nucleoid::lang::ast::Quantifier;
 use nucleoid::lang::ast::lexer::{Keyword, Spanned, Token, tokenize};
+use nucleoid::lang::ast::{Counting, Quantifier};
 use nucleoid::{ErrorKind, Position};
 
 use super::INDENT;
@@ -267,7 +267,9 @@ fn indented_condition_header(line: &str, keyword: Keyword) -> bool {
             Token::Question if delimiters.is_empty() => conditionals += 1,
             Token::Identifier(_)
                 if delimiters.is_empty()
-                    && starts_quantifier(token, tokens.clone().map(|(_, rest)| rest)) =>
+                    && (starts_quantifier(token, tokens.clone().map(|(_, rest)| rest))
+                        || Counting::starting(header.get(index..).unwrap_or_default())
+                            .is_some()) =>
             {
                 conditionals += 1;
             }

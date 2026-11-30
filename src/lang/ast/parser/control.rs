@@ -89,7 +89,9 @@ impl Parser {
                 }
                 Token::Question if delimiters.is_empty() => conditionals += 1,
                 Token::Identifier(_)
-                    if delimiters.is_empty() && self.quantifier_at(offset).is_some() =>
+                    if delimiters.is_empty()
+                        && (self.quantifier_at(offset).is_some()
+                            || self.counting_at(offset).is_some()) =>
                 {
                     conditionals += 1;
                 }

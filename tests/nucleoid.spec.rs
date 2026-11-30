@@ -23722,6 +23722,85 @@ bill
 # return: 80"#);
 }
 
+/// Nucleoid counts related instances with exactly in a nested quantifier
+#[rustfmt::skip]
+#[test]
+fn counts_related_instances_with_exactly_in_a_nested_quantifier() {
+    let mut run = runner();
+    run(r#"class Team
+class Worker
+red = Team()
+Worker(team=red, lead=true)
+ana = Worker(team=Team())
+staffed = all t in Team: exactly 1 w in Worker: w.team == t && w.lead
+assert: staffed, false
+ana.lead = true
+assert: staffed, true
+ana.team = red
+staffed
+# return: false"#);
+}
+
+/// Nucleoid applies exactly in class level rules and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn applies_exactly_in_class_level_rules_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Car
+class Driver
+van = Car()
+cab = Car()
+$Car.ready = exactly 1 d in Driver: d.car == $Car
+assert: [van.ready, cab.ready], [false, false]
+Driver(car=van)
+Driver(car=cab)
+try: Driver(car=van); assert: van.ready, false; throw 1 catch: assert: error, 1
+assert: van.ready, true
+Driver(car=cab)
+cab.ready
+# return: false"#);
+}
+
+/// Nucleoid counts list items with at least and follows a changed count
+#[rustfmt::skip]
+#[test]
+fn counts_list_items_with_at_least_and_follows_a_changed_count() {
+    let mut run = runner();
+    run(r#"class Sensor
+a = Sensor(readings=[3, 9, 1])
+Sensor(max=8, readings=[9, 12])
+limit = 2
+alarmed = any s in Sensor: at least limit r in s.readings: r > s.max
+assert: alarmed, true
+limit = 3
+assert: alarmed, false
+a.max = 0
+alarmed
+# return: true"#);
+}
+
+/// Nucleoid keeps an at most count live as members and the population change
+#[rustfmt::skip]
+#[test]
+fn keeps_an_at_most_count_live_as_members_and_the_population_change() {
+    let mut run = runner();
+    run(r#"class Member
+class Loan
+ana = Member()
+bo = Member()
+Loan(member=ana)
+Loan(member=ana)
+book = Loan(member=ana)
+Loan(member=bo)
+allowed = all m in Member: at most 2 l in Loan: l.member == m
+assert: allowed, false
+book.member = bo
+assert: allowed, true
+Loan(member=bo)
+allowed
+# return: false"#);
+}
+
 /// Nucleoid pads strings with Python's and Ruby's rjust and ljust
 #[rustfmt::skip]
 #[test]

@@ -6513,6 +6513,142 @@ t.promote(bob)
   `tests/any_all_class_references_cli.rs` and the REPL continuation and
   terminal unit suites execute the rest.
 
+## Counting quantifiers
+
+- [NUC 176](docs/nuc-0176.md) adds the counting quantifiers
+  `exactly COUNT NAME in COLLECTION: CONDITION`,
+  `at least COUNT NAME in COLLECTION: CONDITION` and
+  `at most COUNT NAME in COLLECTION: CONDITION` beside the quantifiers of
+  [Quantifiers](#quantifiers). No token, keyword, error type or message is
+  added, and `exactly`, `at`, `least` and `most` stay ordinary identifiers.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before, with every retry pass, probe
+  and tentative statement it holds. Only when that whole sequence fails,
+  and the tokens hold the name `exactly`, the name `at` directly followed by
+  `least` or `most`, or a template, the same sequence runs once more
+  reading counting quantifiers in every pass, probe, tentative statement
+  and template interpolation. Its first success is the result. When it
+  fails too, the input reports whichever of the two errors lies further
+  into the source, by line and column, the accepted one on a tie. So every
+  input that the accepted parser parses keeps its parse and behavior: the
+  juxtaposed statements `exactly 1 o in Order` and
+  `at least 2 o in Order`, which read `exactly`, `1` and the membership
+  test `o in Order`, `x = at least`, which assigns `at`, `exactly(1)`,
+  `exactly = 1`, `at.least`, `xs.at(1)`, and `exactly 1 x in lambda: x`,
+  which tests membership in a lambda.
+- **Recognition.** In that final run a counting quantifier starts where an
+  operand begins, outside the top level of a template interpolation, when
+  these follow each other: the name `exactly`, or the names `at` and
+  `least` or `at` and `most`; a count; a binder name; the keyword `in`; a
+  complete collection; and the `:` that ends it. The parser reads them
+  tentatively, and when any part is missing or does not parse it consumes
+  nothing and reads the tokens as the accepted parser does, so a
+  juxtaposition without the colon keeps its reading there too. After the
+  colon the condition is required. At the top level of a template
+  interpolation, whose trailing tokens are ignored,
+  `` `${exactly 1 o in [1]: o}` `` still renders the variable `exactly`;
+  parenthesize the quantifier there. `parse_expression` keeps returning the
+  name `exactly` for `exactly 1 x in xs: x`, its accepted result.
+- **The count** is one operand: a number, a string, a template, `true`,
+  `false`, `null`, `this`, a name or a class reference, or an expression in
+  parentheses or a list in brackets, followed by any member names, call
+  arguments, subscripts and state versions, and preceded by any of the
+  prefix operators `-`, `+`, `!`, `not` and `typeof`, the prefix reasoning
+  stages `why`, `affects`, `stated` and `derived` before a name or class
+  reference, and the noun queries such as `sum of`. Its name is not `is`,
+  `lambda`, `exactly`, `at` before `least` or `most`, `all`, `any` or
+  `every` before another name, or a name before an arrow. Any other count,
+  such as one computed with a binary operator, is written in parentheses,
+  as in `exactly (n + 1) x in xs: x > 3`.
+- **The collection and the condition** read as in `all` and `any`. The
+  collection is a complete expression that ends at the quantifier's own
+  `:`, parsed like the source of a `for` header, and a collection that ends
+  with the name `lambda`, whose colon an accepted lambda owns, does not
+  start a counting quantifier. The condition is a complete expression that
+  extends as far right as possible; in a statement header or another
+  clause, the clause's own `:` ends it. A counting quantifier is one
+  logical line; parentheses and brackets continue it across lines.
+- **Meaning.** The count is evaluated once, then the collection once. A
+  declared class yields its instances in population order and depends on
+  the population, as `Name.count(...)` does. A list, including a reasoning
+  selection, yields its items. A null or undefined collection tests no
+  member and yields undefined, which a declaration stores as `null`. Any
+  other value raises `TypeError("<collection> is not a collection")`,
+  naming the collection's path or canonical source.
+- Every member is then tested, without stopping early: the binder is bound
+  to it in a new innermost frame and the condition is tested with the
+  truthiness of `if`. The result compares the number of members whose
+  condition holds with the count, with `==` for `exactly`, `>=` for
+  `at least` and `<=` for `at most`, exactly as those operators compare, so
+  `exactly "2" x in xs: x` holds for two truthy items as `2 == "2"` does.
+- Over a list or an instance list, with a condition that reads only the
+  binder and state names, the results, reads, dependencies, null settling
+  and errors equal those of `COLLECTION.count(NAME -> CONDITION) == COUNT`
+  and `COLLECTION.filter(NAME -> CONDITION).length == COUNT`, with `>=` and
+  `<=` for the other two forms, except that the count is evaluated before
+  the collection, so its reads come first among a declaration's
+  dependencies. A stored declaration whose evaluation read a null binding
+  or property, including one that the count reads, settles to `null`. A
+  null or missing collection stores `null`, where the `count` spelling
+  compares an undefined count and gives `false`.
+- The condition is evaluated in place, not as a function call, as in `all`
+  and `any`: it reads enclosing binders, so counting quantifiers nest in
+  either part of another quantifier, function parameters and locals,
+  `this` or `self`, and the instance of a class-level rule. So
+  `all t in Team: exactly 1 w in Worker: w.team == t && w.lead` holds when
+  every team has exactly one lead, where
+  `all t in Team: Worker.count(w -> w.team == t && w.lead) == 1` raises
+  `ReferenceError("t is not defined")`. The binder shadows an outer name
+  only inside the condition and is not defined after the quantifier, and
+  functions called from the condition still do not see it.
+- `.value` adds no dependency: in the count and the collection it is
+  frozen when a declaration is stored, and in the condition it is read at
+  each test. Class-level rule validation treats the binder as bound inside
+  the condition and checks every other name of the count, the collection
+  and the condition when the rule is declared, and a `$Class` property that
+  they read takes part in `TypeError("Circular Dependency")` checks. A
+  counting quantifier whose count, collection or condition contains a
+  reasoning operation is a reasoning observer. An error raised by any part
+  propagates through the existing transaction, so a failed standing
+  re-evaluation rolls back the change that triggered it.
+- **Where it stands.** A counting quantifier is an operand wherever `all`
+  and `any` are: assignments, returns, colon-led `assert:` statements, call
+  arguments, list items, object values, subscripts, conditional
+  expressions, arrow, lambda and named-function bodies, class-level rules,
+  and statement headers with or without their own colon, such as
+  `if exactly 1 v in xs: v > 0:`, the colon-free `if` of
+  [NUC 49](docs/nuc-0049.md), `else if` and the direct alternatives of
+  [NUC 43](docs/nuc-0043.md). The direct-alternative and native REPL header
+  scans count a top-level counting prefix, the word or words, a count of
+  the shape above, a binder name and `in`, as an opener whose colon is not
+  the suite colon, as they count a top-level `?` and the prefixes of `all`,
+  `every` and `any`.
+- The three forms render canonically and grouped as
+  `(exactly COUNT NAME in COLLECTION:CONDITION)`,
+  `(at least COUNT NAME in COLLECTION:CONDITION)` and
+  `(at most COUNT NAME in COLLECTION:CONDITION)` in graph keys and the
+  `rule` that `why` and `affects` report. The count is grouped as the
+  exponent of `**` is, and also where it would not read as a count, so
+  `exactly (n + 1) x in xs: x` renders as `(exactly (n+1) x in xs:x)`.
+- Only inputs that the accepted parse sequence rejected change. A
+  malformed counting quantifier with its colon reports where the final run
+  stops, such as `SyntaxError("Unexpected end of input")` for
+  `ok = exactly 1 v in xs:`, when that lies further than the accepted error.
+  A line keeps the reading of the run that parses its program, so in a
+  program that only the final run parses, `exactly 1 x in all Foo: c` is a
+  counting quantifier over `$Foo`, while alone it is the accepted
+  juxtaposition that ends in the typed declaration `Foo: c`. A counting
+  quantifier nested more deeply than the expression nesting limit allows
+  falls back as a prefix that does not parse, so the input reports the
+  accepted reading's error at the first one that does not fit, such as
+  `Unexpected keyword 'in'`.
+- The four entries beginning
+  `Nucleoid counts related instances with exactly in a nested quantifier`
+  through
+  `Nucleoid keeps an at most count live as members and the population change`
+  specify the executable behavior. `tests/counting_quantifiers.rs` executes
+  the rest, the native REPL's buffering included.
+
 ## Membership tests
 
 - [NUC 97](docs/nuc-0097.md) adds the membership tests `ITEM in COLLECTION`
@@ -30550,6 +30686,69 @@ bill = Stay.sum(stay -> stay.nights * stay.rate)
 try: Stay(nights=3 rate=50); assert: bill, 230; Stay(rate=60 rate=70) catch: assert: error, TypeError("Duplicate constructor argument 'rate' for Stay")
 bill
 # return: 80
+---
+# Nucleoid counts related instances with exactly in a nested quantifier
+
+class Team
+class Worker
+red = Team()
+Worker(team=red, lead=true)
+ana = Worker(team=Team())
+staffed = all t in Team: exactly 1 w in Worker: w.team == t && w.lead
+assert: staffed, false
+ana.lead = true
+assert: staffed, true
+ana.team = red
+staffed
+# return: false
+---
+# Nucleoid applies exactly in class level rules and rolls back a failed statement
+
+class Car
+class Driver
+van = Car()
+cab = Car()
+$Car.ready = exactly 1 d in Driver: d.car == $Car
+assert: [van.ready, cab.ready], [false, false]
+Driver(car=van)
+Driver(car=cab)
+try: Driver(car=van); assert: van.ready, false; throw 1 catch: assert: error, 1
+assert: van.ready, true
+Driver(car=cab)
+cab.ready
+# return: false
+---
+# Nucleoid counts list items with at least and follows a changed count
+
+class Sensor
+a = Sensor(readings=[3, 9, 1])
+Sensor(max=8, readings=[9, 12])
+limit = 2
+alarmed = any s in Sensor: at least limit r in s.readings: r > s.max
+assert: alarmed, true
+limit = 3
+assert: alarmed, false
+a.max = 0
+alarmed
+# return: true
+---
+# Nucleoid keeps an at most count live as members and the population change
+
+class Member
+class Loan
+ana = Member()
+bo = Member()
+Loan(member=ana)
+Loan(member=ana)
+book = Loan(member=ana)
+Loan(member=bo)
+allowed = all m in Member: at most 2 l in Loan: l.member == m
+assert: allowed, false
+book.member = bo
+assert: allowed, true
+Loan(member=bo)
+allowed
+# return: false
 ---
 # Nucleoid pads strings with Python's and Ruby's rjust and ljust
 

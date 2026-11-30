@@ -6397,6 +6397,57 @@ ready
 - The authoritative contract is the
   [quantifiers](../nucleoid.spec.md#quantifiers) section.
 
+### Counting quantifiers
+
+```
+class Shift
+class Nurse
+day = Shift()
+night = Shift()
+Nurse(shift=day)
+ana = Nurse(shift=day)
+Nurse(shift=night)
+covered = all s in Shift: at least 2 n in Nurse: n.shift == s
+assert: covered, false
+Nurse(shift=night)
+assert: covered, true
+ana.shift = night
+covered
+```
+
+- This is the complete
+  `Nucleoid states how many instances meet a condition with at least`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `false`.
+- [NUC 176](nuc-0176.md) adds `exactly COUNT NAME in COLLECTION: CONDITION`,
+  `at least COUNT NAME in COLLECTION: CONDITION` and
+  `at most COUNT NAME in COLLECTION: CONDITION`. The collection and the
+  condition read as in `all` and `any`. Every member is tested, and the
+  number of members whose condition holds is compared with the count as
+  `==`, `>=` and `<=` compare.
+- The count is one operand, such as a number, a name or a member path,
+  possibly after a prefix operator, and is evaluated once, before the
+  collection. A count computed with a binary operator is parenthesized, as
+  in `exactly (n + 1) x in xs: x > 3`.
+- The condition is evaluated in place, so it reads enclosing binders,
+  parameters, `this` and the instance of a class-level rule, and counting
+  quantifiers nest: `covered` above needs no helper rule on `Shift`. A
+  declaration that uses a counting quantifier is live, with the reads and
+  dependencies of `COLLECTION.count(NAME -> CONDITION)` and its comparison,
+  the count's first.
+  A null collection stores `null`, and a collection that is neither null
+  nor a list or instance list raises
+  `TypeError("<collection> is not a collection")`.
+- `exactly`, `at`, `least` and `most` stay ordinary names. Only an input
+  that the accepted parser rejects is read with counting quantifiers, so
+  without the quantifier's colon `exactly 1 o in Order` stays three
+  juxtaposed statements, and the top level of a template interpolation
+  needs parentheses: `` `${(exactly 1 o in xs: o)}` ``. `if`, `else if` and
+  direct-alternative headers take counting quantifiers, and their header
+  scans, including the native REPL's, pair the colon with its prefix.
+- The authoritative contract is the
+  [counting quantifiers](../nucleoid.spec.md#counting-quantifiers) section.
+
 ### Hypotheticals
 
 - `suppose PREMISE:` followed by a suite runs the premise statement and the
@@ -6547,6 +6598,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | Missing or non-function `sortBy` selector, including `null`, even on an empty receiver | `sortBy expects a function` |
 | Missing or non-function `partition` predicate, including `null`, even on an empty receiver | `partition expects a function` |
 | An `all` or `any` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
+| An `exactly`, `at least` or `at most` counting quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `in`, `not in` or `!in` membership test over a value that is neither null nor a list, a string or a declared class's instances | `<collection> is not a collection` |
 | A `depth` stage limit that is neither `null`, undefined nor a non-negative integer number | `<limit> is not a non-negative integer` |
 | A two-name `for key, value of source` loop over a value that is not an object | `<source> is not an object` |
@@ -6929,6 +6981,9 @@ selection |> entries                  the pairs (selection).map(step => [step.no
 all name in collection: condition     true when the condition holds for every member (NUC 62)
 every name in collection: condition   the same quantifier as all (NUC 98)
 any name in collection: condition     true when the condition holds for some member (NUC 62)
+exactly n name in collection: cond    true when cond holds for exactly n members (NUC 176)
+at least n name in collection: cond   true when cond holds for n or more members (NUC 176)
+at most n name in collection: cond    true when cond holds for n or fewer members (NUC 176)
 (all name in collection: condition)   parenthesize to combine with what follows (NUC 62)
 suppose premise: suite                run premise and suite, then roll both back (NUC 65)
 suppose: suite                        a hypothetical without a premise (NUC 65)

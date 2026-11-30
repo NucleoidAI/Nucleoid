@@ -3346,6 +3346,40 @@ cold
   arguments and method calls keep their commas. See the
   [root contract](nucleoid.spec.md#comma-free-named-arguments).
 
+## Counting quantifiers
+
+**Counting quantifiers keep every match to two players**
+
+```nuc
+class Match
+class Player
+final = Match()
+semi = Match()
+Player(match=final)
+Player(match=final)
+Player(match=semi)
+fair = all m in Match: exactly 2 p in Player: p.match == m
+assert: fair, false
+Player(match=semi)
+assert: fair, true
+Player(match=final)
+fair
+# return: false
+```
+
+- [NUC 176](docs/nuc-0176.md) adds the counting quantifiers
+  `exactly COUNT NAME in COLLECTION: CONDITION`,
+  `at least COUNT NAME in COLLECTION: CONDITION` and
+  `at most COUNT NAME in COLLECTION: CONDITION` beside `all` and `any`.
+  Each counts the members for which its condition holds and compares that
+  number with the count.
+- `fair` holds when every match has exactly two players. Its condition
+  reads the binder `m` of the enclosing `all`, which a callback cannot
+  read, so the nested count needs no helper rule on `Match`. The semifinal
+  waits for its second player, and a third player in the final breaks the
+  rule again. See the
+  [root contract](nucleoid.spec.md#counting-quantifiers).
+
 ## Padding method aliases
 
 **Padding aliases keep a help desk's ticket board aligned**

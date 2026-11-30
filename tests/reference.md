@@ -3206,6 +3206,23 @@ Order(
 due
 # return: 17
 ---
+# Nucleoid states how many instances meet a condition with at least
+
+class Shift
+class Nurse
+day = Shift()
+night = Shift()
+Nurse(shift=day)
+ana = Nurse(shift=day)
+Nurse(shift=night)
+covered = all s in Shift: at least 2 n in Nurse: n.shift == s
+assert: covered, false
+Nurse(shift=night)
+assert: covered, true
+ana.shift = night
+covered
+# return: false
+---
 # Nucleoid pads strings with rjust, ljust, PadLeft and PadRight
 
 sku = "42"

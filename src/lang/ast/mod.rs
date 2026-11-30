@@ -12,6 +12,7 @@
 mod analysis;
 pub mod array;
 pub mod call;
+mod counting;
 pub mod function;
 pub mod generator;
 pub mod identifier;
@@ -28,6 +29,7 @@ pub mod template;
 mod typed;
 pub mod version;
 
+pub use counting::Counting;
 pub use parameter::ParameterDefault;
 pub use parser::{Program, parse, parse_expression, parse_program};
 
@@ -276,6 +278,13 @@ pub enum Expr {
     Model,
     Quantified {
         quantifier: Quantifier,
+        binder: String,
+        collection: Box<Expr>,
+        condition: Box<Expr>,
+    },
+    Counted {
+        counting: Counting,
+        count: Box<Expr>,
         binder: String,
         collection: Box<Expr>,
         condition: Box<Expr>,
