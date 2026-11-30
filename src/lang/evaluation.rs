@@ -65,6 +65,27 @@ impl Tracking {
             .rposition(|frame| frame.mode == TrackingMode::Isolated)
             .unwrap_or(0)
     }
+
+    pub(crate) fn track(&mut self, key: &NodeKey) {
+        for frame in self.reachable_mut() {
+            frame.keys.insert(key.clone());
+            if !frame.anchors.is_empty() {
+                frame.anchors.swap_remove(key);
+            }
+        }
+    }
+
+    pub(crate) fn track_shape(&mut self, key: &ShapeKey) {
+        for frame in self.reachable_mut() {
+            frame.shapes.insert(key.clone());
+        }
+    }
+
+    pub(crate) fn declares(&self, key: &NodeKey) -> bool {
+        self.reachable()
+            .iter()
+            .any(|frame| frame.target.as_ref() == Some(key))
+    }
 }
 
 pub(crate) struct PropertyEvaluation {
@@ -139,12 +160,7 @@ impl Runtime {
     ///
     /// This is a live read, so it also stops the slot being a fixed anchor.
     pub(crate) fn track(&mut self, key: &NodeKey) {
-        for frame in self.tracking.reachable_mut() {
-            frame.keys.insert(key.clone());
-            if !frame.anchors.is_empty() {
-                frame.anchors.swap_remove(key);
-            }
-        }
+        self.tracking.track(key);
     }
 
     /// History still observes its real slot. Only an unavailable fixed
@@ -170,16 +186,11 @@ impl Runtime {
     }
 
     pub(crate) fn track_shape(&mut self, key: &ShapeKey) {
-        for frame in self.tracking.reachable_mut() {
-            frame.shapes.insert(key.clone());
-        }
+        self.tracking.track_shape(key);
     }
 
     pub(crate) fn declares(&self, key: &NodeKey) -> bool {
-        self.tracking
-            .reachable()
-            .iter()
-            .any(|frame| frame.target.as_ref() == Some(key))
+        self.tracking.declares(key)
     }
 
     pub(crate) fn evaluate_tracked(

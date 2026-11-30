@@ -4903,6 +4903,26 @@ report
   [NUC 177](nuc-0177.md) and the
   [root contract](../nucleoid.spec.md#f-strings-and-string-templates).
 
+## Interpolated lists and objects as JSON
+
+**JSON interpolations keep a stock report live**
+
+```nuc
+stock = {apples: 3, pears: 0}
+report = f"Stock: {stock}"
+assert: report, 'Stock: {"apples":3,"pears":0}'
+stock.pears = 5
+stock.plums = 2
+report
+# return: "Stock: {\"apples\":3,\"pears\":5,\"plums\":2}"
+```
+
+- `{stock}` renders the object as compact JSON, its keys in their own
+  order, as JavaScript's `JSON.stringify` writes it.
+- The report reads every entry it shows, so a changed count and a new
+  fruit reach it at once. See [NUC 178](nuc-0178.md) and the
+  [root contract](../nucleoid.spec.md#interpolated-lists-and-objects-as-json).
+
 ## Padding method aliases
 
 **Padding aliases keep every order's receipt line aligned**

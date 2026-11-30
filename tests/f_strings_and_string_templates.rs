@@ -18,6 +18,17 @@ const SPEC_TITLES: [&str; 8] = [
 const REFERENCE_TITLE: &str = "Nucleoid interpolates f-strings and string templates";
 const README_TITLE: &str = "F-strings and string templates keep a shop's price tags live";
 const EXAMPLES_TITLE: &str = "F-strings and string templates keep a weather report live";
+const NUC_178_TITLES: [&str; 9] = [
+    "Nucleoid renders interpolated lists and objects as JSON",
+    "Nucleoid renders instances in interpolations as JSON objects of their properties",
+    "Nucleoid renders values JSON cannot hold as JSON.stringify does",
+    "Nucleoid keeps JSON interpolations live as lists, objects and populations change",
+    "Nucleoid leaves the declared property out of an instance's own JSON",
+    "Nucleoid raises TypeError for circular structures in JSON interpolations",
+    "Nucleoid interpolates lists and objects as JSON",
+    "JSON interpolations show a board's grid in its summary",
+    "JSON interpolations keep a stock report live",
+];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -92,7 +103,7 @@ fn only_the_new_cases_write_f_strings_or_string_templates_and_they_run_every_ass
             };
             assert_eq!(
                 interpolates(&case.source),
-                mine,
+                mine || NUC_178_TITLES.contains(&case.title.as_str()),
                 "{document}: {}",
                 case.title
             );
@@ -142,8 +153,11 @@ fn the_new_cases_stand_after_nuc_176_and_before_nuc_157() {
             .position(|title| *title == own[0])
             .unwrap_or_else(|| panic!("{document}: {}", own[0]));
         assert_eq!(titles[start..start + own.len()], own[..], "{document}");
-        assert_eq!(titles[start - 1], previous, "{document}");
-        assert_eq!(titles[start + own.len()], following, "{document}");
+        assert!(titles[..start].contains(&previous), "{document}");
+        assert!(
+            titles[start + own.len()..].contains(&following),
+            "{document}"
+        );
     }
 }
 
@@ -164,7 +178,7 @@ fn the_reference_documents_show_the_new_forms() {
     }
     for line in [
         "f\"text {expression}\"                   f-string; {{ and }} are braces and $ is text (NUC 177)",
-        "| Interpolating a list in an f-string or a quoted string template | `Cannot interpolate a list` |",
+        "| A circular list or object in an f-string or a quoted string template, such as an instance that holds itself | `Converting circular structure to JSON` |",
         "| A single `}` in an f-string | `Single '}' is not allowed in an f-string` |",
         "| A token after the expression of an f-string interpolation, such as the `:` of `{x:.2f}` | `Unexpected <what> in f-string expression` |",
         "| A token after the expression of a quoted string's `${...}`, such as the `b` of `\"${a b}\"` | `Unexpected <what> in template expression` |",
@@ -489,26 +503,22 @@ fn every_parse_pass_reads_interpolations_as_it_reads_templates() {
 #[test]
 fn lists_objects_and_instances_raise_type_error_while_templates_render_them() {
     let setup = "class Box\nbox = Box()\nxs = [1, 2]\npoint = {x: 1}\n";
-    for (value, message) in [
-        ("xs", "Cannot interpolate a list"),
-        ("[]", "Cannot interpolate a list"),
-        ("point", "Cannot interpolate an object"),
-        ("box", "Cannot interpolate an object"),
-        ("{}", "Cannot interpolate an object"),
+    for (value, json) in [
+        ("xs", "[1,2]"),
+        ("[]", "[]"),
+        ("point", "{\"x\":1}"),
+        ("box", "{\"id\":\"box\"}"),
+        ("{}", "{}"),
     ] {
         for source in [
             format!("{setup}f\"{{ {value} }}\""),
             format!("{setup}\"${{ {value} }}\""),
         ] {
-            let error = Runtime::new().run(&source).unwrap_err();
-            assert_eq!(error.kind(), ErrorKind::Type, "{source}");
-            assert_eq!(error.message(), message, "{source}");
+            let text = Runtime::new().run(&source).unwrap();
+            assert_eq!(text.to_string(), json, "{source}");
         }
     }
-    assert_eq!(
-        outcome(&format!("{setup}\"$xs\"")),
-        "TypeError: Cannot interpolate a list (line 5, column 1)"
-    );
+    assert_eq!(outcome(&format!("{setup}\"$xs\"")), "\"[1,2]\"");
     for (value, expected) in [
         ("xs", "\"1,2\""),
         ("box", "\"[object box]\""),

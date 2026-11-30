@@ -13,8 +13,28 @@ pub struct Template<'a> {
 
 #[derive(Clone, Copy)]
 enum Rendering {
-    AnyValue,
-    TextOnly,
+    Text,
+    Json,
+}
+
+impl Rendering {
+    fn writes_json(self, value: &Value) -> bool {
+        match self {
+            Rendering::Text => false,
+            Rendering::Json => match value {
+                Value::List(_) | Value::Object(_) => true,
+                Value::Undefined
+                | Value::Null
+                | Value::Bool(_)
+                | Value::Number(_)
+                | Value::String(_)
+                | Value::Class(_)
+                | Value::Date(_)
+                | Value::Regex(_)
+                | Value::Function(_) => false,
+            },
+        }
+    }
 }
 
 impl<'a> Template<'a> {
@@ -25,8 +45,8 @@ impl<'a> Template<'a> {
 
     pub fn resolve(&self, runtime: &mut Runtime, scope: &mut Scope) -> Result<Value> {
         let (parts, rendering) = match self.node {
-            Expr::Template(parts) => (parts, Rendering::AnyValue),
-            Expr::Interpolated(parts) => (parts, Rendering::TextOnly),
+            Expr::Template(parts) => (parts, Rendering::Text),
+            Expr::Interpolated(parts) => (parts, Rendering::Json),
             _ => {
                 return Err(Error::type_error(format!(
                     "{} is not a template",
@@ -42,31 +62,15 @@ impl<'a> Template<'a> {
                 TemplatePart::Literal(literal) => output.push_str(literal),
                 TemplatePart::Expression(expression) => {
                     let value = runtime.evaluate(expression, scope)?;
-                    renderable(&value, rendering)?;
-                    output.push_str(&value.to_string());
+                    if rendering.writes_json(&value) {
+                        runtime.write_json(&mut output, &value)?;
+                    } else {
+                        output.push_str(&value.to_string());
+                    }
                 }
             }
         }
 
         Ok(Value::String(output))
-    }
-}
-
-fn renderable(value: &Value, rendering: Rendering) -> Result<()> {
-    match rendering {
-        Rendering::AnyValue => Ok(()),
-        Rendering::TextOnly => match value {
-            Value::List(_) => Err(Error::type_error("Cannot interpolate a list")),
-            Value::Object(_) => Err(Error::type_error("Cannot interpolate an object")),
-            Value::Undefined
-            | Value::Null
-            | Value::Bool(_)
-            | Value::Number(_)
-            | Value::String(_)
-            | Value::Class(_)
-            | Value::Date(_)
-            | Value::Regex(_)
-            | Value::Function(_) => Ok(()),
-        },
     }
 }

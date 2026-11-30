@@ -304,10 +304,11 @@ operator-chain diagnostics and source positions are preserved.
   `$name` holds only its name. An interpolation cannot hold the quote that
   delimits its string; the other quote can, as in `f"{d['k']}"`.
 - **Values.** An interpolation renders its value as a template interpolation
-  does, except that a list raises `TypeError("Cannot interpolate a list")`
-  and an object, an instance included, raises
-  `TypeError("Cannot interpolate an object")`. Template literals keep
-  rendering them, as `1,2` and `[object o]`.
+  does, except that a list and an object, an instance included, render as
+  JSON, as
+  [Interpolated lists and objects as JSON](#interpolated-lists-and-objects-as-json)
+  specifies. Template literals keep rendering them, as `1,2` and
+  `[object o]`.
 - **Liveness.** Interpolations record the reads they make, so the string
   follows them as a template does: in assignments, conditions and
   class-level rules, with `.value` snapshots, `why`, `affects`, transactions
@@ -337,6 +338,75 @@ operator-chain diagnostics and source positions are preserved.
   `Nucleoid keeps quoted text in literal-only positions`
   specify the executable behavior. `tests/f_strings_and_string_templates.rs`
   executes the rest.
+
+## Interpolated lists and objects as JSON
+
+- [NUC 178](docs/nuc-0178.md) renders a list, an object or an instance
+  interpolated in an f-string or a string template as compact JSON, as
+  JavaScript's `JSON.stringify` writes it: with `grid = [[2, 2], [2, 3]]`,
+  `f'Object grid {grid} contains more than one color'` reads
+  `Object grid [[2,2],[2,3]] contains more than one color`. No token,
+  keyword, syntax tree node or error type is added.
+- **Where.** The value at the top of an f-string's `{...}`, a string
+  template's `${...}` or a `$name` renders as JSON when it is a list or an
+  object: an object literal, an instance or an enum. Every other value
+  renders as a template interpolation renders it, so a string interpolates
+  its text without quotes, and numbers, booleans, `null`, classes, dates,
+  regular expressions and functions read as their text. Template literals
+  keep rendering lists as `2,2,2,3` and objects as `[object o]`.
+- **JSON text.** A list renders as `[`, its items separated by `,`, and `]`.
+  An object renders as `{`, its entries as `"key":value` separated by `,`,
+  and `}`. No spaces are added, and lists and objects nest.
+- **Values inside.** A number renders the text that templates give it, as
+  `2`, `2.5`, `0.1` and `1000000000000000000000`, and `-0` renders `0`; NaN
+  and the infinities render `null`. `true`, `false` and `null` render as
+  themselves. A string renders as a JSON string: `"` and `\` are escaped, as
+  are the control characters, `\b`, `\t`, `\n`, `\f` and `\r` by those
+  escapes and the others as `\u00XX` with lowercase hex digits; every other
+  character, non-ASCII included, stands for itself. A date renders as the
+  JSON string of its `toJSON()` text, as `"1970-01-01T00:00:00.000Z"`, and a
+  regular expression as `{}`.
+- **Values JSON cannot hold.** `undefined`, a function and a class render
+  `null` as list items, and an object leaves them out, key and all, as
+  `JSON.stringify` does with a function, and so with a class.
+- **Objects.** An object renders its entries in its own order, each key as
+  a JSON string. An instance renders as an object of its properties: `id`
+  first, then the properties its constructor assigns, those its class-level
+  rules derive and those assigned later, in the order they were first
+  stored, the order in which `for key, value of` visits them. A property
+  whose value is undefined is not an entry.
+- **Liveness.** A rendering reads what it shows, as an object spread reads
+  what it copies: the entries of every object it renders, and each of their
+  properties, at every depth. It records the entry-set observation of a
+  spread, which `--graph` shows under `observes` as `{...<object id>}`, and
+  no other dependency kind. The string follows a list's in-place changes,
+  such as `push`, a property's assignment, addition and deletion, and the
+  population that a list such as `Name.list()` reads. A rendering leaves out
+  the property that its own declaration assigns, as a spread does, so
+  `$Box.json = f"{$Box}"` shows every other property of each instance. Two
+  declarations whose renderings read each other raise
+  `TypeError("Circular Dependency")`, as two such spreads do.
+- **Snapshots.** `.value` freezes what a name holds: a list's items, and an
+  instance's reference, so `f"{box.value}"` still follows the properties of
+  `box`, as `{...box.value}` does.
+- **Errors.** An object reached again inside itself raises
+  `TypeError("Converting circular structure to JSON")`, as `JSON.stringify`
+  does, while an object reached twice without a cycle, as in `[a, a]`,
+  renders twice. A list or object nested inside 192 others raises
+  `TypeError("Maximum expression depth exceeded")`. Both are raised when the
+  interpolation is evaluated, at the running statement, and roll back with
+  it, including when a change makes a dependent rendering circular.
+- **Compatibility.** Only the values that NUC 177 reserved change: a list,
+  an object or an instance at the top of an interpolation of the new forms
+  raised `TypeError("Cannot interpolate a list")` or
+  `TypeError("Cannot interpolate an object")`. Every other program keeps
+  its output, and the `--json` result of a program is unchanged.
+- The entries beginning
+  `Nucleoid renders interpolated lists and objects as JSON`
+  through
+  `Nucleoid raises TypeError for circular structures in JSON interpolations`
+  specify the executable behavior. `tests/interpolated_json.rs` executes the
+  rest.
 
 ## Reactive literal string replacement
 
@@ -8749,8 +8819,10 @@ t.promote(bob)
   lists the same dependencies as the explicit record, `affects`, `model` and
   the reasoning stages are unchanged, and a declaration that spreads is an
   ordinary declaration, not a reasoning observer. The `--graph` listing shows
-  each observation under `observes` as `{...<object id>}`. Programs without
-  spreads record none and propagate exactly as before. Two class-level rules
+  each observation under `observes` as `{...<object id>}`. Programs that
+  neither spread nor render an object as JSON in an interpolation, as
+  [Interpolated lists and objects as JSON](#interpolated-lists-and-objects-as-json)
+  specifies, record none and propagate exactly as before. Two class-level rules
   that spread the same receiver read each other and raise
   `TypeError("Circular Dependency")` when an instance applies them.
 - Rollback restores spread records and observations with everything else it
@@ -30910,20 +30982,11 @@ box = Box()
 tags = ["a", "b"]
 point = {x: 1}
 
-try:
-    f"tags: {tags}"
-catch error:
-    assert(error, TypeError("Cannot interpolate a list"))
+assert(f"tags: {tags}", 'tags: ["a","b"]')
 
-try:
-    "point: $point"
-catch error:
-    assert(error, TypeError("Cannot interpolate an object"))
+assert("point: $point", 'point: {"x":1}')
 
-try:
-    f"box: {box}"
-catch error:
-    assert(error, TypeError("Cannot interpolate an object"))
+assert(f"box: {box}", 'box: {"id":"box"}')
 
 assert(`tags: ${tags}`, "tags: a,b")
 assert(f"{tags.length} tags: {tags.join('+')}", "2 tags: a+b")
@@ -30935,9 +30998,9 @@ label = f"total {total}"
 
 try:
     total = 2
-    broken = "${[total]}"
+    broken = "${missing}"
 catch error:
-    assert(error, TypeError("Cannot interpolate a list"))
+    assert(error, ReferenceError("missing is not defined"))
 
 assert(total, 1)
 assert(label, "total 1")
@@ -30956,6 +31019,104 @@ assert(sign(), "\${x}")
 assert(sign("EUR"), "EUR")
 assert(prices["\$usd"], 1)
 assert(prices["\${eur}"], 2)
+---
+# Nucleoid renders interpolated lists and objects as JSON
+
+grid = [[2, 2], [2, 3]]
+mixed = [1, 'a', [true, null], 2.5]
+point = {x: 1, label: "top left"}
+quote = 'say "hi"'
+note = "two\nlines\ttabbed \\ é"
+assert(f'Object grid {grid} contains more than one color', 'Object grid [[2,2],[2,3]] contains more than one color')
+assert(f"{mixed}", '[1,"a",[true,null],2.5]')
+assert("point: $point", 'point: {"x":1,"label":"top left"}')
+assert(f"{[quote, note]}", '["say \\"hi\\"","two\\nlines\\ttabbed \\\\ é"]')
+assert(f"{ {} } and {[]}", "{} and []")
+assert(`Object grid ${grid}`, "Object grid 2,2,2,3")
+assert(f"{quote} {note.length}", 'say "hi" 20')
+grid.push([3, 3])
+assert("${grid.length} rows: $grid", "3 rows: [[2,2],[2,3],[3,3]]")
+---
+# Nucleoid renders instances in interpolations as JSON objects of their properties
+
+class Item(name, price):
+    this.name = name
+    this.price = price
+
+$Item.total = $Item.price * 2
+pen = Item("pen", 1.5)
+pen.tags = ["blue"]
+order = {item: pen, qty: 2}
+assert(f"{pen}", '{"id":"pen","name":"pen","price":1.5,"total":3,"tags":["blue"]}')
+assert("order: $order", 'order: {"item":{"id":"pen","name":"pen","price":1.5,"total":3,"tags":["blue"]},"qty":2}')
+assert(f"{Item.list().map(item -> item.name)}", '["pen"]')
+assert(`${pen}`, "[object pen]")
+---
+# Nucleoid renders values JSON cannot hold as JSON.stringify does
+
+class Box
+def double(x) => x * 2
+blank = {}
+epoch = Date(0)
+values = [blank.missing, double, Box, 0 / 0, 1 / 0, -1 / 0, -0, epoch, /a+/]
+fields = {gone: blank.missing, run: double, kind: Box, ratio: 0 / 0, zero: -0, at: epoch, pattern: /a+/, none: null}
+assert(f"{values}", '[null,null,null,null,null,null,0,"1970-01-01T00:00:00.000Z",{}]')
+assert(f"{fields}", '{"ratio":null,"zero":0,"at":"1970-01-01T00:00:00.000Z","pattern":{},"none":null}')
+assert(f"{double} {Box} {0 / 0} {/a+/}", "[function] class Box NaN /a+/")
+---
+# Nucleoid keeps JSON interpolations live as lists, objects and populations change
+
+class Box(w):
+    this.w = w
+
+scores = [1, 2]
+listed = f"scores {scores}"
+box = Box(4)
+shown = "box $box"
+boxes = f"{Box.list()}"
+scores.push(3)
+assert(listed, "scores [1,2,3]")
+box.w = 5
+box.h = 1
+assert(shown, 'box {"id":"box","w":5,"h":1}')
+delete box.h
+assert(shown, 'box {"id":"box","w":5}')
+other = Box(6)
+assert(boxes, '[{"id":"box","w":5},{"id":"other","w":6}]')
+---
+# Nucleoid leaves the declared property out of an instance's own JSON
+
+class Shape(grid):
+    this.grid = grid
+
+$Shape.message = f'Object grid {$Shape.grid} contains more than one color'
+$Shape.json = f"{$Shape}"
+shape = Shape([[2, 2], [2, 3]])
+assert(shape.message, "Object grid [[2,2],[2,3]] contains more than one color")
+assert(shape.json, '{"id":"shape","grid":[[2,2],[2,3]],"message":"Object grid [[2,2],[2,3]] contains more than one color"}')
+shape.grid = [[4]]
+assert(shape.message, "Object grid [[4]] contains more than one color")
+assert(shape.json, '{"id":"shape","grid":[[4]],"message":"Object grid [[4]] contains more than one color"}')
+---
+# Nucleoid raises TypeError for circular structures in JSON interpolations
+
+class Node(name):
+    this.name = name
+
+a = Node("a")
+b = Node("b")
+a.next = b
+chain = f"{a}"
+assert(chain, '{"id":"a","name":"a","next":{"id":"b","name":"b"}}')
+
+try:
+    b.next = a
+catch error:
+    assert(error, TypeError("Converting circular structure to JSON"))
+
+assert(b.next, null)
+assert(chain, '{"id":"a","name":"a","next":{"id":"b","name":"b"}}')
+assert(f"{[b, b]}", '[{"id":"b","name":"b"},{"id":"b","name":"b"}]')
 ---
 # Nucleoid pads strings with Python's and Ruby's rjust and ljust
 

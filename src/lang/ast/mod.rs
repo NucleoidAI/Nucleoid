@@ -16,6 +16,7 @@ mod counting;
 pub mod function;
 pub mod generator;
 pub mod identifier;
+mod json;
 pub mod lexer;
 pub mod literal;
 pub mod new;

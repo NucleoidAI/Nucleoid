@@ -3406,9 +3406,32 @@ mug.tag
   literals keep their behavior.
 - Both class-level rules follow every change: a new price and a new
   currency reach the tag and the label of every item. A list or an object
-  interpolated in the new forms raises a `TypeError`, and `\$` writes a
-  dollar sign. See the
+  interpolated in the new forms renders as JSON, as the next section shows,
+  and `\$` writes a dollar sign. See the
   [root contract](nucleoid.spec.md#f-strings-and-string-templates).
+
+## Interpolated lists and objects as JSON
+
+**JSON interpolations show a board's grid in its summary**
+
+```nuc
+class Board(grid):
+    this.grid = grid
+$Board.summary = f"Board {$Board.grid} has {$Board.grid.length} rows"
+board = Board([[0, 1], [1, 0]])
+assert: board.summary, "Board [[0,1],[1,0]] has 2 rows"
+board.grid.push([1, 1])
+board.summary
+# return: "Board [[0,1],[1,0],[1,1]] has 3 rows"
+```
+
+- [NUC 178](docs/nuc-0178.md) renders a list, an object or an instance
+  interpolated in an f-string or a string template as compact JSON, as
+  JavaScript's `JSON.stringify` writes it, so the rows of a grid keep their
+  brackets. Template literals keep rendering a list as `0,1,1,0`.
+- The summary follows the grid in place: pushing a row reaches it at once,
+  as any read of the grid would. See the
+  [root contract](nucleoid.spec.md#interpolated-lists-and-objects-as-json).
 
 ## Padding method aliases
 

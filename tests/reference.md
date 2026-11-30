@@ -3238,6 +3238,20 @@ count = 4
 assert(greeting, "Hi Ada, you have 4 new messages")
 assert(note, "Ada has 8 points")
 ---
+# Nucleoid interpolates lists and objects as JSON
+
+grid = [[2, 2], [2, 3]]
+item = {name: "pen", tags: ["blue"]}
+message = f"Object grid {grid} contains more than one color"
+summary = "Item: $item"
+
+assert(message, "Object grid [[2,2],[2,3]] contains more than one color")
+assert(summary, 'Item: {"name":"pen","tags":["blue"]}')
+
+item.tags.push("red")
+
+assert(summary, 'Item: {"name":"pen","tags":["blue","red"]}')
+---
 # Nucleoid pads strings with rjust, ljust, PadLeft and PadRight
 
 sku = "42"

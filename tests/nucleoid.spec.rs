@@ -23945,28 +23945,27 @@ fn snapshots_value_reads_inside_f_strings_and_string_templates() {
 #[test]
 fn raises_typeerror_for_lists_and_objects_in_f_strings_and_string_templates() {
     let mut run = runner();
-    run(r#"class Box
-box = Box()
-tags = ["a", "b"]
-point = {x: 1}
-
-try:
-    f"tags: {tags}"
-catch error:
-    assert(error, TypeError("Cannot interpolate a list"))
-
-try:
-    "point: $point"
-catch error:
-    assert(error, TypeError("Cannot interpolate an object"))
-
-try:
-    f"box: {box}"
-catch error:
-    assert(error, TypeError("Cannot interpolate an object"))
-
-assert(`tags: ${tags}`, "tags: a,b")
-assert(f"{tags.length} tags: {tags.join('+')}", "2 tags: a+b")"#);
+    run("class Box");
+    run("box = Box()");
+    run(r#"tags = ["a", "b"]"#);
+    run("point = {x: 1}");
+    {
+        let actual = run(r#"f"tags: {tags}""#);
+        let expected = run(r#"('tags: ["a","b"]')"#);
+        assert_eq!(actual, expected);
+    }
+    {
+        let actual = run(r#""point: $point""#);
+        let expected = run(r#"('point: {"x":1}')"#);
+        assert_eq!(actual, expected);
+    }
+    {
+        let actual = run(r#"f"box: {box}""#);
+        let expected = run(r#"('box: {"id":"box"}')"#);
+        assert_eq!(actual, expected);
+    }
+    assert_eq!(run("`tags: ${tags}`"), "tags: a,b");
+    assert_eq!(run(r#"f"{tags.length} tags: {tags.join('+')}""#), "2 tags: a+b");
 }
 
 /// Nucleoid rolls back a statement whose interpolation fails
@@ -23979,9 +23978,9 @@ label = f"total {total}"
 
 try:
     total = 2
-    broken = "${[total]}"
+    broken = "${missing}"
 catch error:
-    assert(error, TypeError("Cannot interpolate a list"))
+    assert(error, ReferenceError("missing is not defined"))
 
 assert(total, 1)
 assert(label, "total 1")"#);
@@ -24004,6 +24003,185 @@ assert(sign(), "\${x}")
 assert(sign("EUR"), "EUR")
 assert(prices["\$usd"], 1)
 assert(prices["\${eur}"], 2)"#);
+}
+
+/// Nucleoid renders interpolated lists and objects as JSON
+#[rustfmt::skip]
+#[test]
+fn renders_interpolated_lists_and_objects_as_json() {
+    let mut run = runner();
+    run("grid = [[2, 2], [2, 3]]");
+    run("mixed = [1, 'a', [true, null], 2.5]");
+    run(r#"point = {x: 1, label: "top left"}"#);
+    run(r#"quote = 'say "hi"'"#);
+    run(r#"note = "two\nlines\ttabbed \\ é""#);
+    {
+        let actual = run("f'Object grid {grid} contains more than one color'");
+        let expected = run("('Object grid [[2,2],[2,3]] contains more than one color')");
+        assert_eq!(actual, expected);
+    }
+    {
+        let actual = run(r#"f"{mixed}""#);
+        let expected = run(r#"('[1,"a",[true,null],2.5]')"#);
+        assert_eq!(actual, expected);
+    }
+    {
+        let actual = run(r#""point: $point""#);
+        let expected = run(r#"('point: {"x":1,"label":"top left"}')"#);
+        assert_eq!(actual, expected);
+    }
+    {
+        let actual = run(r#"f"{[quote, note]}""#);
+        let expected = run(r#"('["say \\"hi\\"","two\\nlines\\ttabbed \\\\ é"]')"#);
+        assert_eq!(actual, expected);
+    }
+    assert_eq!(run(r#"f"{ {} } and {[]}""#), "{} and []");
+    assert_eq!(run("`Object grid ${grid}`"), "Object grid 2,2,2,3");
+    {
+        let actual = run(r#"f"{quote} {note.length}""#);
+        let expected = run(r#"('say "hi" 20')"#);
+        assert_eq!(actual, expected);
+    }
+    run("grid.push([3, 3])");
+    assert_eq!(run(r#""${grid.length} rows: $grid""#), "3 rows: [[2,2],[2,3],[3,3]]");
+}
+
+/// Nucleoid renders instances in interpolations as JSON objects of their properties
+#[rustfmt::skip]
+#[test]
+fn renders_instances_in_interpolations_as_json_objects_of_their_properties() {
+    let mut run = runner();
+    run(r#"class Item(name, price):
+    this.name = name
+    this.price = price"#);
+    run("$Item.total = $Item.price * 2");
+    run(r#"pen = Item("pen", 1.5)"#);
+    run(r#"pen.tags = ["blue"]"#);
+    run("order = {item: pen, qty: 2}");
+    {
+        let actual = run(r#"f"{pen}""#);
+        let expected = run(r#"('{"id":"pen","name":"pen","price":1.5,"total":3,"tags":["blue"]}')"#);
+        assert_eq!(actual, expected);
+    }
+    {
+        let actual = run(r#""order: $order""#);
+        let expected = run(r#"('order: {"item":{"id":"pen","name":"pen","price":1.5,"total":3,"tags":["blue"]},"qty":2}')"#);
+        assert_eq!(actual, expected);
+    }
+    {
+        let actual = run(r#"f"{Item.list().map(item -> item.name)}""#);
+        let expected = run(r#"('["pen"]')"#);
+        assert_eq!(actual, expected);
+    }
+    assert_eq!(run("`${pen}`"), "[object pen]");
+}
+
+/// Nucleoid renders values JSON cannot hold as JSON.stringify does
+#[rustfmt::skip]
+#[test]
+fn renders_values_json_cannot_hold_as_json_stringify_does() {
+    let mut run = runner();
+    run("class Box");
+    run("def double(x) => x * 2");
+    run("blank = {}");
+    run("epoch = Date(0)");
+    run("values = [blank.missing, double, Box, 0 / 0, 1 / 0, -1 / 0, -0, epoch, /a+/]");
+    run("fields = {gone: blank.missing, run: double, kind: Box, ratio: 0 / 0, zero: -0, at: epoch, pattern: /a+/, none: null}");
+    {
+        let actual = run(r#"f"{values}""#);
+        let expected = run(r#"('[null,null,null,null,null,null,0,"1970-01-01T00:00:00.000Z",{}]')"#);
+        assert_eq!(actual, expected);
+    }
+    {
+        let actual = run(r#"f"{fields}""#);
+        let expected = run(r#"('{"ratio":null,"zero":0,"at":"1970-01-01T00:00:00.000Z","pattern":{},"none":null}')"#);
+        assert_eq!(actual, expected);
+    }
+    assert_eq!(run(r#"f"{double} {Box} {0 / 0} {/a+/}""#), "[function] class Box NaN /a+/");
+}
+
+/// Nucleoid keeps JSON interpolations live as lists, objects and populations change
+#[rustfmt::skip]
+#[test]
+fn keeps_json_interpolations_live_as_lists_objects_and_populations_change() {
+    let mut run = runner();
+    run(r#"class Box(w):
+    this.w = w"#);
+    run("scores = [1, 2]");
+    run(r#"listed = f"scores {scores}""#);
+    run("box = Box(4)");
+    run(r#"shown = "box $box""#);
+    run(r#"boxes = f"{Box.list()}""#);
+    run("scores.push(3)");
+    assert_eq!(run("listed"), "scores [1,2,3]");
+    run("box.w = 5");
+    run("box.h = 1");
+    {
+        let actual = run("shown");
+        let expected = run(r#"('box {"id":"box","w":5,"h":1}')"#);
+        assert_eq!(actual, expected);
+    }
+    run("delete box.h");
+    {
+        let actual = run("shown");
+        let expected = run(r#"('box {"id":"box","w":5}')"#);
+        assert_eq!(actual, expected);
+    }
+    run("other = Box(6)");
+    {
+        let actual = run("boxes");
+        let expected = run(r#"('[{"id":"box","w":5},{"id":"other","w":6}]')"#);
+        assert_eq!(actual, expected);
+    }
+}
+
+/// Nucleoid leaves the declared property out of an instance's own JSON
+#[rustfmt::skip]
+#[test]
+fn leaves_the_declared_property_out_of_an_instance_s_own_json() {
+    let mut run = runner();
+    run(r#"class Shape(grid):
+    this.grid = grid"#);
+    run("$Shape.message = f'Object grid {$Shape.grid} contains more than one color'");
+    run(r#"$Shape.json = f"{$Shape}""#);
+    run("shape = Shape([[2, 2], [2, 3]])");
+    assert_eq!(run("shape.message"), "Object grid [[2,2],[2,3]] contains more than one color");
+    {
+        let actual = run("shape.json");
+        let expected = run(r#"('{"id":"shape","grid":[[2,2],[2,3]],"message":"Object grid [[2,2],[2,3]] contains more than one color"}')"#);
+        assert_eq!(actual, expected);
+    }
+    run("shape.grid = [[4]]");
+    assert_eq!(run("shape.message"), "Object grid [[4]] contains more than one color");
+    {
+        let actual = run("shape.json");
+        let expected = run(r#"('{"id":"shape","grid":[[4]],"message":"Object grid [[4]] contains more than one color"}')"#);
+        assert_eq!(actual, expected);
+    }
+}
+
+/// Nucleoid raises TypeError for circular structures in JSON interpolations
+#[rustfmt::skip]
+#[test]
+fn raises_typeerror_for_circular_structures_in_json_interpolations() {
+    let mut run = runner();
+    run(r#"class Node(name):
+    this.name = name
+
+a = Node("a")
+b = Node("b")
+a.next = b
+chain = f"{a}"
+assert(chain, '{"id":"a","name":"a","next":{"id":"b","name":"b"}}')
+
+try:
+    b.next = a
+catch error:
+    assert(error, TypeError("Converting circular structure to JSON"))
+
+assert(b.next, null)
+assert(chain, '{"id":"a","name":"a","next":{"id":"b","name":"b"}}')
+assert(f"{[b, b]}", '[{"id":"b","name":"b"},{"id":"b","name":"b"}]')"#);
 }
 
 /// Nucleoid pads strings with Python's and Ruby's rjust and ljust

@@ -793,8 +793,8 @@ url = `http://${host}:${port}`
   ignoring those tokens.
 - Interpolations stay live as template interpolations do, in assignments,
   conditions and class-level rules. Values render as in templates, except
-  that a list raises `TypeError("Cannot interpolate a list")` and an object
-  or instance raises `TypeError("Cannot interpolate an object")`.
+  that a list, an object or an instance renders as JSON; see
+  [Interpolated lists and objects as JSON](#interpolated-lists-and-objects-as-json-nuc-178).
 - Parameter and enum defaults and object keys keep a quoted string's text:
   `{"$a": 1}` has the key `$a`.
 
@@ -809,6 +809,42 @@ note = "$first has ${count * 2} points"
   `note` is `"Ada has 8 points"`.
 
 Full detail: [NUC 177](nuc-0177.md).
+
+### Interpolated lists and objects as JSON (NUC 178)
+
+- In an f-string or a quoted string template, an interpolated list, object
+  or instance renders as compact JSON, as JavaScript's `JSON.stringify`
+  writes it: `f"{[[2, 2], [2, 3]]}"` is `"[[2,2],[2,3]]"`. Template
+  literals keep rendering `2,2,2,3` and `[object o]`, and every other value
+  renders as before, so a string interpolates its text without quotes.
+- Inside the JSON, numbers read as in templates, `2` and not `2.0`, strings
+  are JSON strings with `JSON.stringify`'s escapes, and an object keeps its
+  own key order. An instance renders `id` first, then its properties in the
+  order they were first stored.
+- `undefined`, functions and classes are `null` in a list and left out of an
+  object, NaN and the infinities are `null`, `-0` is `0`, a date is the
+  string of its `toJSON()` and a regular expression is `{}`.
+- The string reads every entry it shows, as an object spread does, so a
+  pushed item or a changed, added or deleted property reaches it. A
+  declaration's rendering leaves out the property it assigns.
+- An object that contains itself raises
+  `TypeError("Converting circular structure to JSON")`, and lists and
+  objects nested more than 192 deep raise
+  `TypeError("Maximum expression depth exceeded")`.
+
+```
+grid = [[2, 2], [2, 3]]
+item = {name: "pen", tags: ["blue"]}
+message = f"Object grid {grid} contains more than one color"
+summary = "Item: $item"
+```
+
+- `message` is `"Object grid [[2,2],[2,3]] contains more than one color"`
+  and `summary` is `'Item: {"name":"pen","tags":["blue"]}'`. After
+  `item.tags.push("red")`, `summary` is
+  `'Item: {"name":"pen","tags":["blue","red"]}'`.
+
+Full detail: [NUC 178](nuc-0178.md).
 
 ### Object-property shorthand (candidate)
 
@@ -6658,8 +6694,8 @@ Messages are exact and are part of the observable behaviour of the language.
 | A `repeat` loop whose count converts to more than 100,000, `Infinity` included, raised before the first iteration | `Repeat count is too large` |
 | A range bound `start..<end` or `start..=end` that is defined but not an integer number from `-9007199254740991` to `9007199254740991`, including `null`, a string, a boolean, a list, NaN, an infinity or a fraction | `Range bounds must be integers` |
 | A range of more than 100,000 integers, raised before any item is built | `Range is too large` |
-| Interpolating a list in an f-string or a quoted string template | `Cannot interpolate a list` |
-| Interpolating an object, an instance included, in an f-string or a quoted string template | `Cannot interpolate an object` |
+| A circular list or object in an f-string or a quoted string template, such as an instance that holds itself | `Converting circular structure to JSON` |
+| A list or object in an f-string or a quoted string template nested inside 192 other lists and objects | `Maximum expression depth exceeded` |
 | A repeated constructor binding, including positional plus named | `Duplicate constructor argument '<name>' for <class>` |
 | A positional constructor argument following a label | `Positional constructor argument after named arguments for <class>` |
 | A label targeting a rest formal | `Rest parameter '<name>' cannot be a named constructor argument for <class>` |
