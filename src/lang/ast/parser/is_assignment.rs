@@ -224,8 +224,7 @@ impl Parser {
     pub(super) fn starts_item_label(&self, context: ArgumentContext) -> bool {
         self.items == Items::Words
             && matches!(context, ArgumentContext::PotentialConstructor)
-            && matches!(self.peek(), Token::Identifier(_))
-            && self.peek_at(1) == &Token::Assign
+            && self.starts_named_argument()
     }
 
     pub(super) fn item_label(&mut self) -> Result<Expr> {

@@ -23677,6 +23677,51 @@ sale(20)
 # return: [60,70]"#);
 }
 
+/// Nucleoid reads several named arguments without commas between them
+#[rustfmt::skip]
+#[test]
+fn reads_several_named_arguments_without_commas_between_them() {
+    let mut run = runner();
+    run(r#"class Part
+bolt = Part(qty=2 cost=3 min=5)
+stock = Part.sum(part -> part.qty * part.cost)
+low = Part.count(part -> part.qty < part.min)
+assert: stock, 6
+assert: low, 1
+bolt.qty = 6
+Part(qty=1 cost=9 min=2)
+[stock, low]
+# return: [27,1]"#);
+}
+
+/// Nucleoid reads named arguments after a positional one without commas
+#[rustfmt::skip]
+#[test]
+fn reads_named_arguments_after_a_positional_one_without_commas() {
+    let mut run = runner();
+    run(r#"class Seat(price): if !price: throw "no price"
+Seat(40, row=1 letter="A")
+seats = Seat.map(seat -> `${seat.row}${seat.letter}`)
+assert: seats, ["1A"]
+try: Seat() catch: assert: error, "no price"
+Seat(55, row=2 letter="C")
+seats
+# return: ["1A","2C"]"#);
+}
+
+/// Nucleoid rolls back an instance built with named arguments when a label repeats
+#[rustfmt::skip]
+#[test]
+fn rolls_back_an_instance_built_with_named_arguments_when_a_label_repeats() {
+    let mut run = runner();
+    run(r#"class Stay
+Stay(nights=2 rate=40)
+bill = Stay.sum(stay -> stay.nights * stay.rate)
+try: Stay(nights=3 rate=50); assert: bill, 230; Stay(rate=60 rate=70) catch: assert: error, TypeError("Duplicate constructor argument 'rate' for Stay")
+bill
+# return: 80"#);
+}
+
 /// Nucleoid pads strings with Python's and Ruby's rjust and ljust
 #[rustfmt::skip]
 #[test]

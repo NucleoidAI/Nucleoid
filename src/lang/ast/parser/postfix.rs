@@ -146,6 +146,7 @@ impl Parser {
         let mut arguments = Vec::new();
 
         while !self.check(&Token::RightParen) {
+            let named = self.starts_named_argument();
             let length = self.selector_length();
             let argument = if self.starts_selector(length) {
                 self.nested_expression(|parser| parser.selector(length))?
@@ -156,13 +157,23 @@ impl Parser {
             };
             arguments.push(argument);
 
-            if !self.eat(&Token::Comma) {
+            let separated =
+                self.eat(&Token::Comma) || (named && self.continues_named_arguments(context));
+            if !separated {
                 break;
             }
         }
 
         self.expect(&Token::RightParen)?;
         Ok(arguments)
+    }
+
+    pub(super) fn starts_named_argument(&self) -> bool {
+        matches!(self.peek(), Token::Identifier(_)) && self.peek_at(1) == &Token::Assign
+    }
+
+    fn continues_named_arguments(&self, context: ArgumentContext) -> bool {
+        matches!(context, ArgumentContext::PotentialConstructor) && self.starts_named_argument()
     }
 
     fn selector_length(&self) -> usize {
@@ -208,8 +219,7 @@ impl Parser {
         if self.starts_item_label(context) {
             return self.item_label();
         }
-        let bare_label =
-            matches!(self.peek(), Token::Identifier(_)) && self.peek_at(1) == &Token::Assign;
+        let bare_label = self.starts_named_argument();
         let argument = self.without_head_read(Self::expression)?;
         // Grouping is normally erased by primary(). Preserve it only when
         // erasing it could turn an explicit assignment into a constructor

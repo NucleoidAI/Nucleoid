@@ -3320,6 +3320,32 @@ cool(20)
   `hot` follows every change. See the
   [root contract](nucleoid.spec.md#guarded-for-loops).
 
+## Comma-free named arguments
+
+**Named arguments describe each room without commas**
+
+```nuc
+class Room
+den = Room(temp=18 target=20)
+cold = Room.count(room -> room.temp < room.target)
+assert: cold, 1
+den.temp = 22
+assert: cold, 0
+Room(temp=15 target=19)
+cold
+# return: 1
+```
+
+- [NUC 175](docs/nuc-0175.md) lets a named argument follow another without
+  a comma, as an explicit object property follows another:
+  `Room(temp=18 target=20)` means exactly `Room(temp=18, target=20)`. Each
+  name and its `=` already mark where the next argument begins.
+- `cold` counts the rooms below their target and follows every change:
+  warming the den to 22 degrees leaves no room cold, and the room that
+  arrives at 15 degrees for a target of 19 makes one cold again. Positional
+  arguments and method calls keep their commas. See the
+  [root contract](nucleoid.spec.md#comma-free-named-arguments).
+
 ## Padding method aliases
 
 **Padding aliases keep a help desk's ticket board aligned**

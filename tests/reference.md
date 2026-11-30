@@ -3192,6 +3192,20 @@ collect()
 takings
 # return: 10
 ---
+# Nucleoid separates named arguments by spaces or line breaks
+
+class Order
+tea = Order(qty=2 price=3)
+due = Order.sum(order -> order.qty * order.price)
+assert: due, 6
+tea.qty = 4
+Order(
+    qty=1
+    price=5
+)
+due
+# return: 17
+---
 # Nucleoid pads strings with rjust, ljust, PadLeft and PadRight
 
 sku = "42"

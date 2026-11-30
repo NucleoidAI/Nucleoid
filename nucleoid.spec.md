@@ -3178,6 +3178,82 @@ statement positions; caught values and transaction recovery are unchanged.
   specify the executable behavior. `tests/unknown_constructor_arguments.rs`
   executes the rest.
 
+## Comma-free named arguments
+
+- [NUC 175](docs/nuc-0175.md) lets a named argument follow another named
+  argument without a comma, as an explicit object property follows another
+  since [NUC 44](docs/nuc-0044.md): after `class Part`,
+  `Part(qty=2 cost=3 min=5)` means exactly `Part(qty=2, cost=3, min=5)`. No
+  token, keyword, syntax tree node, error type or message is added.
+- **The calls.** The rule applies to the argument lists that
+  [Default named constructors](#default-named-constructors) reads as labels
+  when the callee is a class: a call whose callee's tree is a name, as a
+  bare name is, also grouped, after `new` or written as an
+  [at variable](#at-variables), and `super(...)`. Every other call, such as
+  a member or method call, a call of a call's result or of an indexed or
+  `$Class` callee, keeps its commas, so `S().m(b=1 a=5)` keeps
+  `SyntaxError("Expected ')' but found identifier 'a'")`.
+- **Named arguments.** A named argument is an argument that begins with an
+  identifier directly followed by a single `=`: a constructor label, or an
+  item label of an [is assignment](#is-assignments). After a named argument,
+  when the next token is not a comma but an identifier directly followed by
+  `=`, that identifier begins the next named argument. That is exactly where
+  the accepted parser raised
+  `SyntaxError("Expected ')' but found identifier '<name>'")`.
+- **Every other boundary keeps its comma.** A positional argument after a
+  named one, as in `P(a=1 2)`, a named argument after a positional one, as
+  in `P(1 b=2)`, and `P(a=1 b)`, `P(a=1 b==2)`, `P(a=1 b.c=2)` and
+  `P(a=1 b+=2)` keep their accepted errors, and so does every other argument
+  that is not itself a named argument, such as an operator section, before a
+  named argument. Positional arguments, parameter lists, grouping
+  parentheses, lists, subscripts and object literals are unchanged:
+  `take(1 2)`, `f(a b)`, `def f(left right) => left`, `[1 2]` and
+  `x = (a = 1 b = 2)` keep their errors, and `{a: 1 b: 2}` keeps its
+  reading.
+- **Values.** Each value is the whole expression that the accepted parser
+  reads after the `=`, so it ends before the next name and its `=`.
+  `P(a=1 -b)` is still the one label `a` with the value `1 - b`, and
+  `P(a=big red)` keeps its error at `red`.
+- **Layout.** A comma stays allowed wherever it is allowed now, including
+  one trailing comma, and comma and comma-free boundaries may mix in one
+  call. Inside the parentheses line breaks carry no layout, so named
+  arguments on lines of their own follow the same rule.
+- **Meaning.** The call builds exactly the argument list, and so the syntax
+  tree, of its comma spelling. A class binds the labels as
+  [Default named constructors](#default-named-constructors) and
+  [Unknown constructor arguments as properties](#unknown-constructor-arguments-as-properties)
+  specify, and a function, method or built-in called by a bare name receives
+  them as positional assignment expressions, as `pair(b=2, a=1)` does. The
+  binding plan and its validation before any value runs, the evaluation
+  order, errors, transactions and rollback, `why`, graph keys and the
+  canonical rendering, such as `Pair(b=2,a=1)`, are the comma spelling's.
+- **Errors.** A malformed comma-free named argument reports where the
+  parser stops, with the diagnostic of its comma spelling: `P(a=1 b=)`
+  raises `SyntaxError("Unexpected ')'")` at the `)`, `P(a=1 b=2 3)` raises
+  `SyntaxError("Expected ')' but found number 3")` at the `3`, and
+  `P(a=1 b=2` at the end of the input raises
+  `SyntaxError("Expected ')' but found end of input")`. A repeated label
+  still raises `TypeError("Duplicate constructor argument '<name>' for <class>")`
+  before any value runs.
+- **Compatibility.** Only programs that the accepted parser rejected change,
+  and only where one of its parse passes stopped at a named argument that
+  follows a named argument with
+  `SyntaxError("Expected ')' but found identifier '<name>'")`. Such a program
+  now parses, or reports a later whole-program parse error. Every program
+  that the accepted parser accepts keeps its parse and its behavior.
+  `parse_expression`, which ignores the tokens after its leading expression,
+  returns a new result only where a tentative reading at its top level now
+  continues through a comma-free named argument, such as a Python-style
+  conditional whose condition holds one: it returned the consequent, as `1`
+  for `1 if P(a=1 b=2) else 2`, and now returns the conditional, or the
+  error of what follows `else` when that is not an expression.
+- The three entries beginning
+  `Nucleoid reads several named arguments without commas between them`
+  through
+  `Nucleoid rolls back an instance built with named arguments when a label repeats`
+  specify the executable behavior. `tests/comma_free_named_arguments.rs`
+  executes the rest.
+
 ## State-filtered reasoning selections
 
 - `selection |> stated` retains only steps whose existing typed state is
@@ -30441,6 +30517,39 @@ a.price = 80
 sale(20)
 [a.price, b.price]
 # return: [60,70]
+---
+# Nucleoid reads several named arguments without commas between them
+
+class Part
+bolt = Part(qty=2 cost=3 min=5)
+stock = Part.sum(part -> part.qty * part.cost)
+low = Part.count(part -> part.qty < part.min)
+assert: stock, 6
+assert: low, 1
+bolt.qty = 6
+Part(qty=1 cost=9 min=2)
+[stock, low]
+# return: [27,1]
+---
+# Nucleoid reads named arguments after a positional one without commas
+
+class Seat(price): if !price: throw "no price"
+Seat(40, row=1 letter="A")
+seats = Seat.map(seat -> `${seat.row}${seat.letter}`)
+assert: seats, ["1A"]
+try: Seat() catch: assert: error, "no price"
+Seat(55, row=2 letter="C")
+seats
+# return: ["1A","2C"]
+---
+# Nucleoid rolls back an instance built with named arguments when a label repeats
+
+class Stay
+Stay(nights=2 rate=40)
+bill = Stay.sum(stay -> stay.nights * stay.rate)
+try: Stay(nights=3 rate=50); assert: bill, 230; Stay(rate=60 rate=70) catch: assert: error, TypeError("Duplicate constructor argument 'rate' for Stay")
+bill
+# return: 80
 ---
 # Nucleoid pads strings with Python's and Ruby's rjust and ljust
 

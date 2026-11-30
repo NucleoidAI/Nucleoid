@@ -249,7 +249,7 @@ fn only_the_new_cases_call_clear_and_they_run_every_assertion() {
     }
     assert_eq!(clearing, 7);
     assert_eq!(assertions, 22);
-    assert_eq!(cases, 1398);
+    assert_eq!(cases, 1404);
 }
 
 #[test]

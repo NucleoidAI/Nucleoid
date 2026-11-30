@@ -4826,6 +4826,30 @@ home.digits
   [NUC 174](nuc-0174.md) and the
   [root contract](../nucleoid.spec.md#guarded-for-loops).
 
+## Comma-free named arguments
+
+**Named arguments keep a reading list without commas**
+
+```nuc
+class Book
+dune = Book(pages=412 read=100)
+left = Book.sum(book -> book.pages - book.read)
+assert: left, 312
+dune.read = 412
+Book(pages=320 read=20)
+left
+# return: 300
+```
+
+- Each book takes its length and the pages read so far as two named
+  arguments separated by a space alone: `Book(pages=320 read=20)` means
+  exactly `Book(pages=320, read=20)`, and the labels become the instance's
+  properties, as they do with commas.
+- `left` adds up the pages still to read over the population and follows
+  every change: finishing Dune takes its 312 pages off, and the next book
+  adds its own 300. See [NUC 175](nuc-0175.md) and the
+  [root contract](../nucleoid.spec.md#comma-free-named-arguments).
+
 ## Padding method aliases
 
 **Padding aliases keep every order's receipt line aligned**

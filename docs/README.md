@@ -1479,6 +1479,41 @@ shape1.color
   [root section](../nucleoid.spec.md#unknown-constructor-arguments-as-properties)
   and its eight appended entries define the behavior.
 
+### Comma-free named arguments
+
+```
+class Order
+tea = Order(qty=2 price=3)
+due = Order.sum(order -> order.qty * order.price)
+assert: due, 6
+tea.qty = 4
+Order(
+    qty=1
+    price=5
+)
+due
+```
+
+- This is the complete `Nucleoid separates named arguments by spaces or line breaks`
+  program in `tests/reference.md`, without title or expected-return metadata;
+  its expected return is `17`.
+- A named argument may follow another named argument without a comma
+  ([NUC 175](nuc-0175.md)), as an explicit object property follows another:
+  `Order(qty=2 price=3)` means exactly `Order(qty=2, price=3)`, on one line
+  or with each argument on a line of its own inside the parentheses.
+- The rule applies to the calls whose `NAME=value` arguments are labels when
+  the callee is a class: a call of a bare name, also grouped, after `new` or
+  written as an at variable, and `super(...)`. The call builds the argument
+  list of its comma spelling, so a class binds the labels and a function,
+  method or built-in receives positional assignment expressions, exactly as
+  with commas.
+- Only the boundary between two named arguments loses its comma. A
+  positional argument after a named one, a named argument after a positional
+  one, `b`, `b==2`, `b.c=2` and `b+=2` after a named argument, and the
+  arguments of member and method calls, such as `S().m(b=1 a=5)`, keep their
+  accepted errors. See the
+  [comma-free named argument contract](../nucleoid.spec.md#comma-free-named-arguments).
+
 ### Initializing constructor parameters
 
 - A constructor parameter written `this.name` or `self.name` declares the
@@ -6642,6 +6677,7 @@ instance = Name(param=expression)      label binding without caller assignment
 instance = Name((param=expression))    explicit positional assignment argument
 instance = Name(first, second=value)   positional arguments followed by labels
 instance = Name(param=a, extra=b)      a label naming no parameter becomes the property extra (NUC 136)
+instance = Name(param=a extra=b)       a named argument needs no comma after a named argument (NUC 175)
 
 class Name:                            type with a typed attribute
     attribute: type

@@ -785,8 +785,35 @@ subscript
 sliceTail
     ::= expression? (COLON expression?)?                    /* a second COLON: Expr::SteppedSlice */
 
+/*
+ * Comma-free named argument contract (NUC 175):
+ * - A namedArgument is an argument whose first two tokens are a name and
+ *   ASSIGN: a constructor label of a label call, as primary defines it, or
+ *   an item label in the value of an isAssignment. Its expression is read
+ *   as before, so it ends before the next name and its ASSIGN.
+ * - Only the arguments of a label call take adjacentNamedArguments: after a
+ *   namedArgument, COMMA is consumed first; without it, only a name
+ *   directly followed by ASSIGN begins the next argument, which is again a
+ *   namedArgument. The call builds the arguments of its comma spelling, in
+ *   Expr::Call or Expr::Super, and renders with commas.
+ * - Every other boundary keeps its COMMA and its accepted error: one beside
+ *   an argument that is not a namedArgument, before a name followed by
+ *   EQUAL, a compound assignment or DOT, and in the arguments of every call
+ *   that is not a label call, such as a member call or a call of a call's
+ *   result. Line breaks inside the parentheses carry no layout.
+ */
 call
-    ::= LPAREN (argument (COMMA argument)* COMMA?)? RPAREN    /* Expr::Call */
+    ::= LPAREN arguments? RPAREN                            /* Expr::Call */
+
+arguments
+    ::= argument (COMMA arguments?)?
+      | namedArgument (COMMA arguments? | adjacentNamedArguments)?
+
+adjacentNamedArguments
+    ::= namedArgument (COMMA arguments? | adjacentNamedArguments)?   /* label calls only */
+
+namedArgument
+    ::= name ASSIGN expression            /* a label, or an item label in an isAssignment */
 
 argument
     ::= selector
@@ -1629,6 +1656,9 @@ REGEX_ESCAPE
  * parser\primary.rs and predicateSentence in parser\predicate.rs, which
  * parser\statement.rs consults after an expression statement's head.
  * Guarded for loops: the guard and its deeper suite in parser\control.rs.
+ * Comma-free named arguments: argument_list and its named-argument checks in
+ * parser\postfix.rs, with the label-call context that parser\postfix.rs and
+ * parser\primary.rs choose and the item labels in parser\is_assignment.rs.
  * EVERY inside an ifStmt: the ifStmt count in parser\control.rs, the error
  * and its passes in src\lang\ast\parser.rs, and the tentative readings that
  * keep or drop it in parser\expression.rs, parser\control.rs,
