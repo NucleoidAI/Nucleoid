@@ -7299,3 +7299,27 @@ This document is licensed under the Apache License, Version 2.0. See
   remain unchanged. This adds no language syntax, built-in or mode flag.
   The [normative embedding contract](../nucleoid.spec.md#reusable-compiled-programs)
   specifies the complete execution and rollback semantics.
+
+## Atomic compiled program batches (Rust library)
+
+- `Runtime::run_compiled_batch(&mut self, programs: &[CompiledProgram])`
+  returns `Result<Vec<Value>>`, borrowing validated immutable programs in
+  input order without reparsing. Each program gets its own fresh scope,
+  source positions, deletion-tracking reset, propagation and deferred suites.
+- One transaction encloses the whole batch. A program's normal/return value
+  contributes one result; its return does not skip later programs. Deferred
+  work completes before the next program, and earlier model writes are visible
+  there. Execution locals do not cross program boundaries.
+- Commit only after every program succeeds. An escaping execution error
+  stops the batch and restores all batch state and graph writes, including
+  earlier histories, declarations, properties, instances and populations.
+  Its original kind, message, thrown value and source position are unchanged.
+- Reached assertion counts and actual/expected diagnostics survive rollback.
+  Failed assertions remain diagnostics rather than exceptions. Result values
+  keep the ordinary value model, including references to the receiving model.
+- Empty input returns an empty vector with no runtime changes. Checked result
+  reservation precedes mutation; its only new error is
+  `TypeError("Cannot allocate compiled batch results")` without a source position.
+- All existing APIs and language syntax remain unchanged. NUC 173 in
+  `nuc-0173.md` and the normative "Atomic compiled program batches" section
+  in `nucleoid.spec.md` specify this embedding capability.

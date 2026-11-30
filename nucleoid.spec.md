@@ -32922,3 +32922,46 @@ assert(solo.map(s -> s.node), ["alone"])
   and positions. Parser retry ordering, accepted source forms and all
   syntax/execution bounds remain unchanged. This adds no language spelling,
   keyword, built-in, cache switch or alternate interpreter.
+
+## Atomic compiled program batches
+
+- The Rust library exposes
+  `Runtime::run_compiled_batch(&mut self, programs: &[CompiledProgram]) -> Result<Vec<Value>>`.
+  It borrows the validated, immutable programs from `CompiledProgram::new`
+  and executes them in input order against the receiving runtime, without
+  reparsing, mutating retained syntax or accepting unchecked AST inputs.
+- Empty input returns an empty vector without changing any runtime field,
+  starting a transaction, clearing deletion tracking or resetting diagnostics
+  and executed-assertion counts.
+- For nonempty input, reserve space for every result with checked allocation
+  before starting execution or mutating the runtime. Failure returns
+  `TypeError("Cannot allocate compiled batch results")` with no source position;
+  state, graph, diagnostics and reached assertion counts remain untouched.
+- Start one transaction for the entire batch. Each program has a fresh
+  execution scope and the same temporary deletion-tracking reset as a separate
+  `run_compiled` call, without clearing or committing the enclosing undo log.
+  Later programs see earlier programs' model writes, not their execution locals.
+- Each program uses its original source positions, ordinary statement
+  execution, propagation, histories, inner savepoints and deferred suites.
+  Finish that program's deferred work before beginning the next program.
+  Caught failures and deferred replacements retain their existing semantics.
+- Collect one ordinary owned `Value` for each program's final normal or
+  return outcome. A return ends only its own program, not the batch.
+  Results preserve the existing value model: object references identify
+  objects in the receiving runtime, not independent model snapshots.
+- Commit only after every program succeeds. When a program's final outcome
+  is an execution error, stop before later programs, return that exact error
+  without a partial result vector, and roll back all batch state and graph
+  writes through the existing undo log, including earlier programs' changes,
+  histories, declarations, edges, objects, properties and class populations.
+- Preserve existing error kinds, messages, thrown values and positions
+  relative to the failing program's original source. Do not add concatenated
+  source offsets or batch-index context. Errors replaced by a catch or a
+  deferred return are handled before deciding that program's final outcome.
+- Assertions reached across programs keep the cumulative counter and actual/
+  expected diagnostics, including those reached before whole-batch rollback.
+  Failed assertions are diagnostics, not execution errors; they do not stop
+  the batch or prevent commit. Unreached later assertions are not counted.
+- `run`, `run_compiled`, `check`, `clear`, runtime cloning and every accepted
+  source form retain their existing behavior. This host-only capability adds
+  no lexer/parser change, language spelling, built-in, dependency or version.

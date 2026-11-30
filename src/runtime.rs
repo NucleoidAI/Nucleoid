@@ -95,6 +95,37 @@ impl Runtime {
         self.run_program(program.program())
     }
 
+    pub fn run_compiled_batch(&mut self, programs: &[CompiledProgram]) -> Result<Vec<Value>> {
+        if programs.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let mut results = Vec::new();
+        results
+            .try_reserve_exact(programs.len())
+            .map_err(|_| Error::type_error("Cannot allocate compiled batch results"))?;
+
+        self.transaction.start();
+        for program in programs {
+            let syntax = program.program();
+            let mut scope = Scope::new();
+            self.deleted.clear();
+            let outcome =
+                self.execute_statements(&syntax.statements, &syntax.positions, &mut scope);
+            debug_assert!(self.transaction.hypotheses().is_empty());
+
+            match outcome {
+                Ok(Flow::Normal(value) | Flow::Return(value)) => results.push(value),
+                Err(error) => {
+                    self.transaction.rollback(&mut self.state, &mut self.graph);
+                    return Err(error);
+                }
+            }
+        }
+        self.transaction.commit();
+        Ok(results)
+    }
+
     fn run_program(&mut self, program: &Program) -> Result<Value> {
         let mut scope = Scope::new();
 
