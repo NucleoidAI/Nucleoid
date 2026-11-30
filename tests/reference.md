@@ -1256,7 +1256,7 @@ if trigger > 0:
 remaining = trigger + 10
 trigger = 1
 
-assert(inventory.some(step => step.node == "$Temporary"), false)
+assert(inventory.some(step => step.node == "\$Temporary"), false)
 assert(inventory.find(step => step.node == "trigger").holds, 1)
 assert(inventory.find(step => step.node == "remaining").holds, 11)
 
@@ -3222,6 +3222,21 @@ assert: covered, true
 ana.shift = night
 covered
 # return: false
+---
+# Nucleoid interpolates f-strings and string templates
+
+first = "Ada"
+count = 3
+greeting = f"Hi {first}, you have {count} new messages"
+note = "$first has ${count * 2} points"
+
+assert(greeting, "Hi Ada, you have 3 new messages")
+assert(note, "Ada has 6 points")
+
+count = 4
+
+assert(greeting, "Hi Ada, you have 4 new messages")
+assert(note, "Ada has 8 points")
 ---
 # Nucleoid pads strings with rjust, ljust, PadLeft and PadRight
 

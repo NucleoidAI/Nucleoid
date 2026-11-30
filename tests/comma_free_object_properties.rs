@@ -214,8 +214,8 @@ fn exact_eight_v3_pairs_remove_only_twenty_four_field_commas_and_run_forty_asser
 fn all_587_historical_programs_keep_original_byte_seals_with_only_authorized_conditional_colons() {
     let mut restored = 0;
     for ((name, cases), (count, expected)) in documents().into_iter().zip([
-        (393, 0xf5a53a46a6f7ec80_u64),
-        (79, 0x7926adbcd843199c),
+        (393, 0xdd5290daaa4a9f7e_u64),
+        (79, 0x8d115f7519217aca),
         (30, 0x27fc1f8f174166e3),
         (85, 0xc505be4d30545616),
     ]) {

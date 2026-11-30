@@ -327,7 +327,7 @@ pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'
                 visit(entry.value());
             }
         }
-        Expr::Template(parts) => visit_template(parts, visit),
+        Expr::Template(parts) | Expr::Interpolated(parts) => visit_template(parts, visit),
         Expr::Unary { .. }
         | Expr::Delete(_)
         | Expr::Of { .. }
@@ -449,6 +449,7 @@ fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
         | Expr::ObjectLiteral(_)
         | Expr::SpreadObject(_)
         | Expr::Template(_)
+        | Expr::Interpolated(_)
         | Expr::Null
         | Expr::Bool(_)
         | Expr::Number(_)

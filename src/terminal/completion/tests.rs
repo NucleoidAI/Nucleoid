@@ -452,3 +452,26 @@ fn completion_offers_except_as_it_offers_catch() {
     let completion = Completion::find(&runtime, &editor::new("    ex"), false).unwrap();
     assert_eq!(completion.candidates, ["except", "excess", "extends"]);
 }
+
+#[test]
+fn completion_treats_f_strings_and_string_templates_as_strings() {
+    let runtime = Runtime::new();
+    for source in [
+        "f\"open\nMath.sq",
+        "F'open Math.sq",
+        "\"${open Math.sq",
+        "\"$Math.sq",
+    ] {
+        let editor = editor::new(source);
+        for explicit in [false, true] {
+            assert!(
+                Completion::find(&runtime, &editor, explicit).is_none(),
+                "{source:?}, explicit: {explicit}"
+            );
+        }
+    }
+    for source in ["f\"{x}\"; Math.sq", "\"${x}\"; Math.sq", "'$x'; Math.sq"] {
+        let completion = Completion::find(&runtime, &editor::new(source), false).unwrap();
+        assert_eq!(completion.candidates, ["Math.sqrt"], "{source:?}");
+    }
+}

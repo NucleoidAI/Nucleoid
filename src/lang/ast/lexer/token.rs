@@ -97,6 +97,8 @@ pub enum Token {
     /// Exact decimal digits following `@`; never round a slot index via f64.
     VersionIndex(usize),
     Str(String),
+    StringTemplate(String),
+    FString(String),
     Template(String),
     Regex(String),
     Keyword(Keyword),
@@ -164,7 +166,8 @@ impl Token {
             Token::ClassRef(name) => format!("'${name}'"),
             Token::Number(number) => format!("number {}", crate::value::format_number(*number)),
             Token::VersionIndex(index) => format!("version {index}"),
-            Token::Str(_) => "a string".to_string(),
+            Token::Str(_) | Token::StringTemplate(_) => "a string".to_string(),
+            Token::FString(_) => "an f-string".to_string(),
             Token::Template(_) => "a template string".to_string(),
             Token::Regex(_) => "a regular expression".to_string(),
             Token::Keyword(keyword) => format!("keyword '{}'", keyword.as_str()),
@@ -225,6 +228,15 @@ impl Token {
         matches!(self, Token::Arrow | Token::ThinArrow)
     }
 
+    pub(crate) fn template_text(&self) -> Option<&str> {
+        match self {
+            Token::Template(text) | Token::StringTemplate(text) | Token::FString(text) => {
+                Some(text)
+            }
+            _ => None,
+        }
+    }
+
     /// Whether a `/` following this token starts a regular expression literal
     /// rather than a division.
     pub(crate) fn precedes_regex(&self) -> bool {
@@ -235,6 +247,8 @@ impl Token {
                 | Token::Number(_)
                 | Token::VersionIndex(_)
                 | Token::Str(_)
+                | Token::StringTemplate(_)
+                | Token::FString(_)
                 | Token::Template(_)
                 | Token::Regex(_)
                 | Token::RightParen

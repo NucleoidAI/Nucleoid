@@ -23,6 +23,11 @@
  * - Ordinary tokenization reads the longest token at each position. Only the
  *   rules of this contract supply INDENT, DEDENT, VERSION_INDEX, REGEX and
  *   EOF.
+ * - 'f' or 'F' directly before a quote and its closing quote read one
+ *   FSTRING, the longest token there, never NAME then STRING (NUC 177). A
+ *   quoted string whose text holds an unescaped '$' directly before '{' or a
+ *   name start reads as one STRING_TEMPLATE, never a STRING. Both end where
+ *   a STRING would, so no other token boundary moves.
  * - '??:=' is the existing COALESCE then VALUE_ASSIGN tokens, not a new
  *   token. Ordinary inter-token whitespace/comments are permitted; logical
  *   layout still applies. '??=' remains COALESCE then ASSIGN and keeps its
@@ -31,16 +36,16 @@
  *   token. Ordinary inter-token whitespace/comments are permitted, but a
  *   logical NEWLINE still separates statements. '&&=' keeps AND_ASSIGN.
  * - Where ordinary tokenization would read '/' or '/=', first read a
- *   C_COMMENT, then, in operand position, a REGEX. Strings, templates and
- *   '#' comments are read whole before that, so neither starts inside
- *   them. A regular expression must close on its line, though an escaped
- *   line break continues it; otherwise '/' and '/=' keep their operator
- *   readings. Its flags are accepted and ignored. Operand position
- *   excludes a preceding name token, CLASS_REF, NUMBER, VERSION_INDEX,
- *   STRING, TEMPLATE, REGEX, ')', ']', '}' or THIS token. After any other
- *   token, TRUE, FALSE and NULL included, or at the start of the input, a
- *   '/' is in operand position: 'x = true / 2 / 1' reads the regular
- *   expression '/ 2 /'.
+ *   C_COMMENT, then, in operand position, a REGEX. Strings, string
+ *   templates, f-strings, templates and '#' comments are read whole before
+ *   that, so neither starts inside them. A regular expression must close
+ *   on its line, though an escaped line break continues it; otherwise '/'
+ *   and '/=' keep their operator readings. Its flags are accepted and
+ *   ignored. Operand position excludes a preceding name token, CLASS_REF,
+ *   NUMBER, VERSION_INDEX, STRING, STRING_TEMPLATE, FSTRING, TEMPLATE,
+ *   REGEX, ')', ']', '}' or THIS token. After any other token, TRUE, FALSE
+ *   and NULL included, or at the start of the input, a '/' is in operand
+ *   position: 'x = true / 2 / 1' reads the regular expression '/ 2 /'.
  * - C-style comments win over regular expressions and division. Line
  *   comments start with '//'; block comments end at the first star-slash, do
  *   not nest, and fail when unterminated. So '//' is a comment, never an
@@ -59,7 +64,8 @@
  * - Finish with the pending NEWLINE, all remaining DEDENTs, then EOF.
  * - Keep private token-end line metadata for listLineBreak. It is an
  *   inter-token physical LF, including an LF in comments or CRLF, never
- *   an LF inside a STRING, TEMPLATE or REGEX. A bare CR does not qualify.
+ *   an LF inside a STRING, STRING_TEMPLATE, FSTRING, TEMPLATE or REGEX. A
+ *   bare CR does not qualify.
  *   Public tokens, Spanned start positions and bracket layout stay unchanged;
  *   listLineBreak is a zero-token contextual boundary, not a new token.
  *
@@ -220,9 +226,10 @@ truthyValueAssignment
  * Is-assignment contract (NUC 93, NUC 94, NUC 95, NUC 96):
  * - No NEWLINE separates the path from 'is', and the token after 'is' must
  *   begin an expression: a name token, CLASS_REF, NUMBER, STRING,
- *   TEMPLATE, REGEX, LPAREN, LBRACK, LBRACE, BANG, MINUS, PLUS, TRUE,
- *   FALSE, NULL, THIS, SUPER, NEW, DELETE, FUNCTION, NOT or TYPEOF, or the
- *   AT of an atVariable whose name is not FIRST, LAST or PREVIOUS.
+ *   STRING_TEMPLATE, FSTRING, TEMPLATE, REGEX, LPAREN, LBRACK, LBRACE,
+ *   BANG, MINUS, PLUS, TRUE, FALSE, NULL, THIS, SUPER, NEW, DELETE,
+ *   FUNCTION, NOT or TYPEOF, or the AT of an atVariable whose name is not
+ *   FIRST, LAST or PREVIOUS.
  *   Otherwise 'is' stays a name that begins the next statement. 'why',
  *   'affects', 'stated' and 'derived' before 'is' are always a reasoning
  *   prefix with the operand 'is', so 'why is 1' is the selection 'why is'
@@ -312,9 +319,13 @@ enumBlock
 enumMember
     ::= name (ASSIGN scalarLiteral)?      /* Expr::Enum */
 
+/* A STRING_TEMPLATE here is the text its quoted string decodes to, with
+   '$' and '${' as text, as before NUC 177. An FSTRING is not a scalar
+   literal. */
 scalarLiteral
     ::= (MINUS | PLUS)? NUMBER
       | STRING
+      | STRING_TEMPLATE
       | TRUE
       | FALSE
       | NULL
@@ -884,6 +895,8 @@ primary
       | STRING
       | REGEX
       | templateLiteral
+      | stringTemplate
+      | fString
       | name
       | CLASS_REF
       | TRUE
@@ -902,8 +915,8 @@ primary
  * At-variable contract (NUC 96):
  * - AT and the name are adjacent: the name token starts in the column
  *   after AT on the same line, so no whitespace, comment or NEWLINE
- *   separates them. A keyword, CLASS_REF, NUMBER, VERSION_INDEX, STRING or
- *   LPAREN after AT is not a name.
+ *   separates them. A keyword, CLASS_REF, NUMBER, VERSION_INDEX, STRING,
+ *   STRING_TEMPLATE, FSTRING or LPAREN after AT is not a name.
  * - The rule applies only where an operand begins inside an at-variable
  *   region: an isAssignment value, wherever its item positions can lie, and
  *   the right operand of an 'is'/'is not' comparison. Neither region
@@ -1169,9 +1182,12 @@ numberLedObjectValue
 numberLedValueStart
     ::= ""  /* empty, only when the immediate next token is NUMBER */
 
+/* A STRING_TEMPLATE key is the text its quoted string decodes to, with '$'
+   and '${' as text, as before NUC 177. An FSTRING is not a key. */
 objectKey
     ::= name
       | STRING
+      | STRING_TEMPLATE
       | NUMBER
 
 /* Decode TEMPLATE as text/escapes/${interpolation}. An interpolation ends
@@ -1182,17 +1198,56 @@ objectKey
 templateLiteral
     ::= TEMPLATE                                            /* Expr::Template */
 
+/* NUC 177. Decode STRING_TEMPLATE as STRING decodes its text and escapes,
+   with two interpolations: '${', a wholeInterpolation, then its balancing
+   '}', found as in a templateLiteral, whose leftover tokens are "Unexpected
+   <token> in template expression"; and '$' with the longest run of name
+   characters after it, which is parsed as that run alone would be inside a
+   templateLiteral's '${' and '}'. An escaped '\$' and a '$' before any
+   other character are text. "$a.b" is "${a}.b". An unterminated '${' is
+   "Unterminated template expression" at its '$'. */
+stringTemplate
+    ::= STRING_TEMPLATE                                     /* Expr::Interpolated */
+
+/* NUC 177. Decode FSTRING as STRING decodes its text and escapes, with
+   '{', a wholeInterpolation, then its balancing '}', found as in a
+   templateLiteral, whose leftover tokens are "Unexpected <token> in
+   f-string expression". '{{' and '}}' are literal braces, as are an escaped
+   '\{' and '\}', and '$' is text. A '{' without its balancing '}' is
+   "Unterminated f-string expression" at the '{', and any other '}' is
+   "Single '}' is not allowed in an f-string" at the '}'. Without
+   interpolations it builds Expr::String. */
+fString
+    ::= FSTRING                                             /* Expr::Interpolated */
+
 interpolation
     ::= expression remainingTokens EOF
+
+/* NUC 177. The interpolation of an f-string's '{' or a string template's
+   '${': one conditional, parsed in interpolation context inside each parse
+   pass as an interpolation is, but with no top-level assignmentOperator,
+   and only layout after it. Any other token after the conditional is
+   "Unexpected <token> in f-string expression" or "Unexpected <token> in
+   template expression" at that token, so ':', '!', a trailing '=' and a
+   Python-style 'if' are reserved there; group them, as in '(a if c else
+   b)'. An empty interpolation is "Unexpected end of input". */
+wholeInterpolation
+    ::= layout* conditional layout* EOF
+
+layout
+    ::= NEWLINE
+      | INDENT
+      | DEDENT
 
 remainingTokens
     ::= anyToken*
 
 /* Any one token but EOF. */
 anyToken
-    ::= NAME | WORD_TOKEN | CLASS_REF | NUMBER | STRING | TEMPLATE | REGEX
-      | VERSION_INDEX | NEWLINE | INDENT | DEDENT | STRICT_EQUAL
-      | STRICT_NOT_EQUAL | POWER_ASSIGN | AND_ASSIGN | OR_ASSIGN | ARROW
+    ::= NAME | WORD_TOKEN | CLASS_REF | NUMBER | STRING | STRING_TEMPLATE
+      | FSTRING | TEMPLATE | REGEX | VERSION_INDEX | NEWLINE | INDENT
+      | DEDENT | STRICT_EQUAL | STRICT_NOT_EQUAL | POWER_ASSIGN | AND_ASSIGN
+      | OR_ASSIGN | ARROW
       | THIN_ARROW | VALUE_ASSIGN | PLUS_ASSIGN | MINUS_ASSIGN | STAR_ASSIGN
       | SLASH_ASSIGN | PERCENT_ASSIGN | EQUAL | NOT_EQUAL | LESS_EQUAL
       | GREATER_EQUAL | POWER | AND_AND | OR_OR | COALESCE | PIPE | LPAREN
@@ -1407,8 +1462,18 @@ NUMBER
 
 /* Strings decode \n, \t, \r and \0; other escapes stand for the character. */
 STRING
-    ::= '"' (ESCAPE | [^"#x5C])* '"'
-      | "'" (ESCAPE | [^'#x5C])* "'"
+    ::= QUOTED - STRING_TEMPLATE
+
+/* A quoted string whose text holds an unescaped '$' directly before '{' or a
+   name start; its text decodes as a STRING's (NUC 177). */
+STRING_TEMPLATE
+    ::= '"' (ESCAPE | [^"#x5C])* '$' [{A-Za-z_] (ESCAPE | [^"#x5C])* '"'
+      | "'" (ESCAPE | [^'#x5C])* '$' [{A-Za-z_] (ESCAPE | [^'#x5C])* "'"
+
+/* 'f' or 'F' directly before a quoted string; its text decodes as a
+   STRING's (NUC 177). */
+FSTRING
+    ::= [fF] QUOTED
 
 /* Templates decode \n and \t; other escapes stand for the character. */
 TEMPLATE
@@ -1453,6 +1518,10 @@ EXPONENT
 ESCAPE
     ::= #x5C [^#xA]
 
+QUOTED
+    ::= '"' (ESCAPE | [^"#x5C])* '"'
+      | "'" (ESCAPE | [^'#x5C])* "'"
+
 REGEX_LITERAL
     ::= '/' REGEX_CHAR* '/' [A-Za-z]*
 
@@ -1467,6 +1536,8 @@ REGEX_ESCAPE
 
 /*
  * Parse-pass contract:
+ * Here a template is a TEMPLATE, STRING_TEMPLATE or FSTRING token, and its
+ * text is the raw text between its delimiters (NUC 177).
  * Try the complete input, a program or the expressionInput of
  * parse_expression, without 'is' comparisons or comprehensions, then with
  * 'is', then with comprehensions, then with both. 'is' passes require an
@@ -1517,7 +1588,7 @@ REGEX_ESCAPE
  * into the source, by line and column; an interpolation maps its errors to
  * program positions before they are compared.
  * Only when that entire accepted sequence fails, and either the source has
- * an inter-token physical LF or the tokens hold a TEMPLATE, the whole
+ * an inter-token physical LF or the tokens hold a template, the whole
  * sequence runs once more from a fresh parser with listLineBreak enabled.
  * Interpolations scan their own boundaries even without an LF between the
  * outer tokens. Every pass and interpolation of that run retains the
@@ -1594,6 +1665,10 @@ REGEX_ESCAPE
  *
  * Lowerings and contextual values:
  * a op= b                  -> a = a op b, including &&= and ||=.
+ * "a$n b"                  -> "a${n} b", n the longest run of name
+ *                             characters after '$' (NUC 177).
+ * "a${e}b", f"a{e}b"       -> Expr::Interpolated [a, e, b], rendered as
+ *                             f"a{e}b" with literal braces doubled.
  * {a, b: c} = v            -> a = v.a; c = v.b.
  * a, b = v                 -> a = v[0]; b = v[1].
  * enum E: A, B = 1         -> E = an Expr::Enum; bare A stores "A".
@@ -1748,6 +1823,10 @@ REGEX_ESCAPE
  * Operators/postfix/primary: parser\expression.rs, parser\precedence.rs,
  * parser\postfix.rs and parser\primary.rs.
  * Comprehensions/templates: parser\comprehension.rs and parser\template.rs.
+ * F-strings and string templates: their tokens in src\lang\ast\lexer\raw.rs,
+ * their decoding in parser\interpolated.rs with the interpolation helpers
+ * of parser\template.rs, their rendering in src\lang\ast\generator.rs and
+ * their evaluation in src\lang\ast\template.rs.
  * Is assignments and their words: parser\is_assignment.rs, with the
  * conditional word positions in parser\expression.rs and the item
  * positions in parser\primary.rs, parser\postfix.rs and

@@ -108,4 +108,10 @@ impl Parser {
             self.position += 1;
         }
     }
+
+    pub(super) fn skip_layout(&mut self) {
+        while matches!(self.peek(), Token::Newline | Token::Indent | Token::Dedent) {
+            self.position += 1;
+        }
+    }
 }

@@ -60,9 +60,11 @@ impl Runtime {
             Expr::Call { .. } | Expr::Super(_) | Expr::Of { .. } => {
                 self.freeze_call(expression, scope)
             }
-            Expr::List(_) | Expr::ObjectLiteral(_) | Expr::SpreadObject(_) | Expr::Template(_) => {
-                self.freeze_collection(expression, scope)
-            }
+            Expr::List(_)
+            | Expr::ObjectLiteral(_)
+            | Expr::SpreadObject(_)
+            | Expr::Template(_)
+            | Expr::Interpolated(_) => self.freeze_collection(expression, scope),
             Expr::Reason { .. }
             | Expr::Depth { .. }
             | Expr::Path { .. }
@@ -310,19 +312,26 @@ impl Runtime {
                     })
                     .collect::<Result<_>>()?,
             ),
-            Expr::Template(parts) => Expr::Template(
-                parts
-                    .iter()
-                    .map(|part| match part {
-                        TemplatePart::Literal(text) => Ok(TemplatePart::Literal(text.clone())),
-                        TemplatePart::Expression(value) => {
-                            Ok(TemplatePart::Expression(self.freeze(value, scope)?))
-                        }
-                    })
-                    .collect::<Result<_>>()?,
-            ),
+            Expr::Template(parts) => Expr::Template(self.freeze_parts(parts, scope)?),
+            Expr::Interpolated(parts) => Expr::Interpolated(self.freeze_parts(parts, scope)?),
             other => other.clone(),
         })
+    }
+
+    fn freeze_parts(
+        &mut self,
+        parts: &[TemplatePart],
+        scope: &mut Scope,
+    ) -> Result<Vec<TemplatePart>> {
+        parts
+            .iter()
+            .map(|part| match part {
+                TemplatePart::Literal(text) => Ok(TemplatePart::Literal(text.clone())),
+                TemplatePart::Expression(value) => {
+                    Ok(TemplatePart::Expression(self.freeze(value, scope)?))
+                }
+            })
+            .collect()
     }
 }
 

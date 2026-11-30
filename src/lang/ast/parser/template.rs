@@ -2,10 +2,54 @@ use std::ops::Range;
 
 use super::{ExpressionContext, Parser};
 use crate::error::{Error, Position, Result};
-use crate::lang::ast::lexer::{excerpt, interpolation_end};
+use crate::lang::ast::lexer::{Token, excerpt, interpolation_end};
 use crate::lang::ast::{Expr, TemplatePart};
 
-fn template_position(relative: Position, origin: Position, prefix: &str) -> Position {
+pub(super) const UNTERMINATED_TEMPLATE: &str = "Unterminated template expression";
+
+#[derive(Clone, Copy)]
+pub(super) enum Remainder {
+    Ignored,
+    Rejected(&'static str),
+}
+
+#[derive(Default)]
+pub(super) struct Pieces {
+    parts: Vec<TemplatePart>,
+    literal: String,
+}
+
+impl Pieces {
+    pub(super) fn text(&mut self, character: char) {
+        self.literal.push(character);
+    }
+
+    pub(super) fn interpolation(&mut self, expression: Expr) {
+        self.flush();
+        self.parts.push(TemplatePart::Expression(expression));
+    }
+
+    pub(super) fn into_parts(mut self) -> Vec<TemplatePart> {
+        self.flush();
+        self.parts
+    }
+
+    pub(super) fn interpolated(self) -> Expr {
+        if self.parts.is_empty() {
+            return Expr::String(self.literal);
+        }
+        Expr::Interpolated(self.into_parts())
+    }
+
+    fn flush(&mut self) {
+        if !self.literal.is_empty() {
+            self.parts
+                .push(TemplatePart::Literal(std::mem::take(&mut self.literal)));
+        }
+    }
+}
+
+pub(super) fn template_position(relative: Position, origin: Position, prefix: &str) -> Position {
     let newlines = prefix.bytes().filter(|byte| *byte == b'\n').count();
     let column = match prefix.rsplit_once('\n') {
         Some((_, tail)) => tail.chars().count() + 1,
@@ -30,7 +74,11 @@ fn template_error(error: Error, origin: Position, prefix: &str) -> Error {
     error.at(template_position(relative, origin, prefix))
 }
 
-fn interpolation_close(raw: &str, start: usize, origin: Position) -> Result<Option<usize>> {
+pub(super) fn interpolation_close(
+    raw: &str,
+    start: usize,
+    origin: Position,
+) -> Result<Option<usize>> {
     let body = raw.get(start..).unwrap_or_default();
     Ok(interpolation_end(body)
         .map_err(|error| template_error(error, origin, excerpt(raw, 0..start)))?
@@ -40,14 +88,13 @@ fn interpolation_close(raw: &str, start: usize, origin: Position) -> Result<Opti
 impl Parser {
     pub(super) fn template(&mut self, raw: &str) -> Result<Expr> {
         let origin = self.previous_position();
-        let mut parts = Vec::new();
-        let mut literal = String::new();
+        let mut pieces = Pieces::default();
         let mut characters = raw.char_indices().peekable();
 
         while let Some((index, character)) = characters.next() {
             if character == '\\' {
                 if let Some((_, escaped)) = characters.next() {
-                    literal.push(match escaped {
+                    pieces.text(match escaped {
                         'n' => '\n',
                         't' => '\t',
                         other => other,
@@ -57,24 +104,21 @@ impl Parser {
             }
 
             if character != '$' || characters.peek().map(|(_, next)| *next) != Some('{') {
-                literal.push(character);
+                pieces.text(character);
                 continue;
             }
 
             let start = index + 2;
             let Some(end) = interpolation_close(raw, start, origin)? else {
-                return Err(self.error("Unterminated template expression"));
+                return Err(self.error(UNTERMINATED_TEMPLATE));
             };
 
-            if !literal.is_empty() {
-                parts.push(TemplatePart::Literal(std::mem::take(&mut literal)));
-            }
-
-            parts.push(TemplatePart::Expression(self.interpolation(
+            pieces.interpolation(self.interpolation(
                 raw,
                 start..end,
                 origin,
-            )?));
+                Remainder::Ignored,
+            )?);
 
             while let Some((offset, _)) = characters.peek() {
                 if *offset <= end {
@@ -85,11 +129,7 @@ impl Parser {
             }
         }
 
-        if !literal.is_empty() {
-            parts.push(TemplatePart::Literal(literal));
-        }
-
-        Ok(Expr::Template(parts))
+        Ok(Expr::Template(pieces.into_parts()))
     }
 
     pub(super) fn previous_position(&self) -> Position {
@@ -99,17 +139,25 @@ impl Parser {
             .map_or_else(|| self.here(), |spanned| spanned.position)
     }
 
-    fn interpolation(&mut self, raw: &str, span: Range<usize>, origin: Position) -> Result<Expr> {
+    pub(super) fn interpolation(
+        &mut self,
+        raw: &str,
+        span: Range<usize>,
+        origin: Position,
+        remainder: Remainder,
+    ) -> Result<Expr> {
         let prefix = excerpt(raw, 0..span.start);
-        // Trailing tokens after an interpolated expression are ignored,
-        // so a top-level `lambda` keeps its accepted name reading here
-        // and a trailing Python-style `if` stays ignored.
-        let (expression, misplaced_every) = self.interpolated_expression(excerpt(raw, span));
+        let (expression, misplaced_every) =
+            self.interpolated_expression(excerpt(raw, span), remainder);
         self.adopt(misplaced_every.map(|relative| template_position(relative, origin, prefix)));
         expression.map_err(|error| template_error(error, origin, prefix))
     }
 
-    fn interpolated_expression(&self, source: &str) -> (Result<Expr>, Option<Position>) {
+    fn interpolated_expression(
+        &self,
+        source: &str,
+        remainder: Remainder,
+    ) -> (Result<Expr>, Option<Position>) {
         let fresh = match Parser::from_source(source) {
             Ok(fresh) => fresh,
             Err(error) => return (Err(error), None),
@@ -130,7 +178,27 @@ impl Parser {
             if_statements: self.if_statements,
             ..fresh
         };
-        let expression = parser.leading_expression(ExpressionContext::Interpolation);
+        let expression = match remainder {
+            // Trailing tokens after an interpolated expression are ignored,
+            // so a top-level `lambda` keeps its accepted name reading here
+            // and a trailing Python-style `if` stays ignored.
+            Remainder::Ignored => parser.leading_expression(ExpressionContext::Interpolation),
+            Remainder::Rejected(form) => parser.whole_expression(form),
+        };
         (expression, parser.misplaced_every)
+    }
+
+    fn whole_expression(&mut self, form: &str) -> Result<Expr> {
+        self.skip_layout();
+        let expression =
+            self.nested_expression_in(ExpressionContext::Interpolation, Self::conditional)?;
+        self.skip_layout();
+        match self.peek() {
+            Token::Eof => Ok(expression),
+            other => Err(self.error(format!(
+                "Unexpected {} in {form} expression",
+                other.describe()
+            ))),
+        }
     }
 }

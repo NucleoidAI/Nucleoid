@@ -183,7 +183,7 @@ fn expression_assertions(expression: &Expr, assertions: &mut Vec<String>) {
             }
         }
         Expr::Function(function) => body_assertions(&function.body, assertions),
-        Expr::Template(parts) => {
+        Expr::Template(parts) | Expr::Interpolated(parts) => {
             for part in parts {
                 if let TemplatePart::Expression(expression) = part {
                     expression_assertions(expression, assertions);

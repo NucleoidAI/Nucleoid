@@ -26,10 +26,9 @@ impl Parser {
         self.tokens
             .iter()
             .enumerate()
-            .any(|(index, spanned)| match spanned.token {
-                Token::Template(_) => true,
+            .any(|(index, spanned)| match &spanned.token {
                 Token::Identifier(_) => counting::words(&self.tokens, index).is_some(),
-                _ => false,
+                token => token.template_text().is_some(),
             })
     }
 

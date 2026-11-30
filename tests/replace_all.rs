@@ -359,7 +359,7 @@ fn all_571_parent_sources_keep_exact_boundaries_order_comments_asts_canonical_as
         (
             383,
             [
-                15188015017421260451,
+                14725747545251583831,
                 6297702563039077619,
                 134657377144635479,
                 17046315188128762997,
@@ -368,7 +368,7 @@ fn all_571_parent_sources_keep_exact_boundaries_order_comments_asts_canonical_as
         (
             77,
             [
-                9194139556706992802,
+                10626369835600672035,
                 12605047110061484984,
                 3326160933199036696,
                 18249000666025700349,

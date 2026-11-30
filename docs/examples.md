@@ -4880,6 +4880,29 @@ fits
   it again. See [NUC 176](nuc-0176.md) and the
   [root contract](../nucleoid.spec.md#counting-quantifiers).
 
+## F-strings and string templates
+
+**F-strings and string templates keep a weather report live**
+
+```nuc
+city = "Oslo"
+temp = -3
+report = f"{city}: {temp} C"
+alert = "Frost in $city at ${temp} C"
+assert: report, "Oslo: -3 C"
+temp = -5
+assert: alert, "Frost in Oslo at -5 C"
+report
+# return: "Oslo: -5 C"
+```
+
+- `report` is an f-string and `alert` a string template: `{temp}` and
+  `${temp}` interpolate the temperature, and `$city` the name of the city.
+- Both follow every change of the values they read, as template literals
+  do: the colder reading reaches the report and the alert at once. See
+  [NUC 177](nuc-0177.md) and the
+  [root contract](../nucleoid.spec.md#f-strings-and-string-templates).
+
 ## Padding method aliases
 
 **Padding aliases keep every order's receipt line aligned**

@@ -227,7 +227,7 @@ fn frozen_history_keeps_boundary_whitespace_full_asts_returns_and_actual_prefix_
             368,
             373,
             [
-                756_201_041_972_111_351,
+                8_208_513_658_977_527_643,
                 7_163_576_774_319_617_178,
                 10_531_902_229_809_350_683,
             ],
@@ -236,7 +236,7 @@ fn frozen_history_keeps_boundary_whitespace_full_asts_returns_and_actual_prefix_
             74,
             75,
             [
-                1_442_963_248_971_915_969,
+                14_769_749_848_450_220_636,
                 17_012_481_147_454_982_509,
                 12_386_672_469_646_665_352,
             ],
@@ -428,10 +428,10 @@ fn all_synthesized_training_bytes_stay_frozen_without_session_fixtures() {
             // NUC48 appends two records, without changing the sealed 118-record
             // history. Protect the additions separately, not by refreshing it.
             let (history, added) = bytes.split_at(length);
-            assert_eq!(added.len(), 1_147);
+            assert_eq!(added.len(), 1_149);
             let mut signature = 0xcbf2_9ce4_8422_2325;
             seal_field(&mut signature, added);
-            assert_eq!(signature, 9_354_023_724_161_009_362);
+            assert_eq!(signature, 7_829_848_694_375_276_120);
             let count = added
                 .split(|byte| *byte == b'\n')
                 .filter(|line| !line.is_empty())

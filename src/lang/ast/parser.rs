@@ -8,6 +8,7 @@ mod destructuring;
 mod enumeration;
 mod expression;
 mod function;
+mod interpolated;
 mod is_assignment;
 mod list;
 mod postfix;
@@ -110,8 +111,9 @@ enum ExpressionContext {
     /// start), a conditional's consequent or a Python-style condition, whose
     /// top-level `:` or `else` belongs to the enclosing construct.
     Clause,
-    /// A template interpolation, whose trailing tokens are ignored, so a
-    /// top-level `lambda` and a Python-style `if` keep their accepted readings.
+    /// A template, f-string or string template interpolation. A template
+    /// literal ignores the tokens after its expression, so a top-level
+    /// `lambda` and a Python-style `if` keep their accepted readings.
     Interpolation,
     ComprehensionSource,
     Standalone,
@@ -350,18 +352,14 @@ impl Parser {
 
     fn mentions_comprehensions(&self) -> bool {
         self.tokens.iter().any(|spanned| {
-            matches!(
-                spanned.token,
-                Token::Keyword(Keyword::For) | Token::Template(_)
-            )
+            spanned.token == Token::Keyword(Keyword::For) || spanned.token.template_text().is_some()
         })
     }
 
     fn mentions_words(&self) -> bool {
         self.tokens.iter().any(|spanned| match &spanned.token {
             Token::Identifier(name) => name == "is",
-            Token::Template(_) => true,
-            _ => false,
+            token => token.template_text().is_some(),
         })
     }
 

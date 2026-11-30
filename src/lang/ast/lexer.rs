@@ -27,10 +27,19 @@ pub(crate) fn excerpt(source: &str, range: Range<usize>) -> &str {
     source.get(range).unwrap_or_default()
 }
 
-fn unescape(slice: &str) -> String {
-    let inner = delimited(slice);
-    let mut output = String::with_capacity(inner.len());
-    let mut characters = inner.chars();
+pub(crate) fn escaped(character: char) -> char {
+    match character {
+        'n' => '\n',
+        't' => '\t',
+        'r' => '\r',
+        '0' => '\0',
+        other => other,
+    }
+}
+
+pub(crate) fn unescape(text: &str) -> String {
+    let mut output = String::with_capacity(text.len());
+    let mut characters = text.chars();
 
     while let Some(character) = characters.next() {
         if character != '\\' {
@@ -39,16 +48,20 @@ fn unescape(slice: &str) -> String {
         }
 
         match characters.next() {
-            Some('n') => output.push('\n'),
-            Some('t') => output.push('\t'),
-            Some('r') => output.push('\r'),
-            Some('0') => output.push('\0'),
-            Some(other) => output.push(other),
+            Some(other) => output.push(escaped(other)),
             None => output.push('\\'),
         }
     }
 
     output
+}
+
+pub(crate) fn starts_name(character: char) -> bool {
+    character.is_ascii_alphabetic() || character == '_'
+}
+
+pub(crate) fn continues_name(character: char) -> bool {
+    character.is_ascii_alphanumeric() || character == '_'
 }
 
 /// A token and where it came from.

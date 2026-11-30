@@ -264,6 +264,80 @@ operator-chain diagnostics and source positions are preserved.
 - `tests/c_style_comments.rs`, `tests/c_style_comments_cli.rs` and the
   terminal unit suite execute this behavior.
 
+## F-strings and string templates
+
+- [NUC 177](docs/nuc-0177.md) adds the string interpolation of Python and
+  Kotlin beside template literals, which keep their behavior:
+  `f"Hi {name}"` and `F'{a + b} in total'` are f-strings, and quoted strings
+  are string templates, as `"Hi ${name}"` and `"Hi $name"` are.
+- **F-strings.** `f` or `F` directly before a single- or double-quoted
+  string makes one f-string; `f "a"` with a space stays the name `f` and a
+  string. Each `{expression}` interpolates, `{{` and `}}` are literal
+  braces, and `$` is text. An f-string without interpolations is the string
+  it spells: `f"{{a}}"` is `"{a}"`.
+- **String templates.** A single- or double-quoted string interpolates
+  `${expression}` and `$name`. A `$name` is the longest run of letters,
+  digits and underscores after a `$` that a letter or `_` begins, and reads
+  exactly as `${name}` does: `"$a.b"` is `"${a}.b"`, `"$this"` reads the
+  current instance, and `"$if"` raises the error that `"${if}"` raises. An
+  escaped `\$` is a literal dollar sign, and a `$` before anything else stays
+  text, as in `"$5"`, `"$&"`, `"$ "` and a final `$`. A quoted string without
+  `${` or such a `$name` is the string it was.
+- **Text and escapes.** Outside interpolations both forms read their text as
+  quoted strings do: `\n`, `\t`, `\r` and `\0` decode, and any other escaped
+  character stands for itself, so `\{` and `\}` in an f-string are literal
+  braces and `\$` in a string template is a literal dollar sign.
+- **Interpolations.** An interpolation ends at its balancing `}`, which braces
+  inside its strings, templates, regular expressions and comments do not
+  count, and is parsed as a template interpolation is. Everything this
+  specification says of template interpolations holds for these, including
+  the readings that their top level disables, with one difference: an
+  f-string's `{...}` and a string template's `${...}` hold exactly one
+  expression, read without a top-level assignment. A token after it raises
+  `SyntaxError("Unexpected <token> in f-string expression")` or
+  `SyntaxError("Unexpected <token> in template expression")` at that token,
+  as the `:` in `f"{x:.2f}"`, the `!` in `f"{x!r}"`, the `=` in `f"{x=}"`,
+  the `if` in `f"{a if c else b}"` and the `b` in `"${a b}"`; an empty
+  interpolation raises `SyntaxError("Unexpected end of input")`. Grouping
+  reads those forms, as in `f"{(a if c else b)}"` and `f"{(x = 1)}"`.
+  Template literals keep ignoring the tokens after their expression, and a
+  `$name` holds only its name. An interpolation cannot hold the quote that
+  delimits its string; the other quote can, as in `f"{d['k']}"`.
+- **Values.** An interpolation renders its value as a template interpolation
+  does, except that a list raises `TypeError("Cannot interpolate a list")`
+  and an object, an instance included, raises
+  `TypeError("Cannot interpolate an object")`. Template literals keep
+  rendering them, as `1,2` and `[object o]`.
+- **Liveness.** Interpolations record the reads they make, so the string
+  follows them as a template does: in assignments, conditions and
+  class-level rules, with `.value` snapshots, `why`, `affects`, transactions
+  and rollback. Both forms build one syntax tree, which renders as an
+  f-string, so `"Hi ${name}"` and `"Hi $name"` render as `f"Hi {name}"`.
+- **Literal positions.** Where only a literal is accepted, in a parameter or
+  enum default and as an object key, a quoted string keeps its text:
+  `def g(x = "$a")` defaults to the text `$a`, and `{"${k}": 1}` has the key
+  `${k}`. An f-string is not a literal there.
+- **Errors.** `"${a"` raises `SyntaxError("Unterminated template expression")`
+  at its `$`, `f"{a"` raises `SyntaxError("Unterminated f-string expression")`
+  at its `{`, a single `}` in an f-string raises
+  `SyntaxError("Single '}' is not allowed in an f-string")` at the `}`, and a
+  token after an interpolation's expression raises the error that
+  Interpolations gives. An error inside an interpolation reports its line and
+  column in the source.
+- **Compatibility.** Three readings change, as the user accepted: `f` or `F`
+  directly before a quote, which was the name followed by a separate string,
+  so `y = f"a"` assigned `f`; a quoted string holding `${`, which was text;
+  and a quoted string holding `$` before a letter or `_`, which was text.
+  Every other program keeps its parse and behavior. Entries that compare such
+  text, as `why` rules naming `$Human`, write `\$` instead, which reads the
+  same text before and after.
+- The entries beginning
+  `Nucleoid interpolates f-strings and keeps them live`
+  through
+  `Nucleoid keeps quoted text in literal-only positions`
+  specify the executable behavior. `tests/f_strings_and_string_templates.rs`
+  executes the rest.
+
 ## Reactive literal string replacement
 
 - `receiver.replaceAll(search, replacement)` is a string-instance method that
@@ -13373,7 +13447,7 @@ $Human.mortal = true
 socrates = Human("Socrates")
 
 assert((why socrates.mortal).length, 1)
-assert((why socrates.mortal)[0].rule, "$Human.mortal = true")
+assert((why socrates.mortal)[0].rule, "\$Human.mortal = true")
 assert((why socrates.mortal)[0].state, "derived")
 
 ---
@@ -15239,7 +15313,7 @@ if trigger > 0:
 remaining = trigger + 10
 trigger = 1
 
-assert(inventory.some(step => step.node == "$Temporary"), false)
+assert(inventory.some(step => step.node == "\$Temporary"), false)
 assert(inventory.find(step => step.node == "trigger").holds, 1)
 assert(inventory.find(step => step.node == "remaining").holds, 11)
 
@@ -19738,7 +19812,7 @@ assert(facts, [])
 assert(conclusions.length, 1)
 assert(conclusions[0].node, "item.active")
 assert(conclusions[0].from, [])
-assert(conclusions[0].rule, "$Subject.active = true")
+assert(conclusions[0].rule, "\$Subject.active = true")
 assert(conclusions[0].holds, true)
 ---
 # Nucleoid restores state filtered explanations and preserves snapshots
@@ -20473,7 +20547,7 @@ $Empty.x = $Empty.x@first.value
 try:
     absent = Empty()
 catch error:
-    assert(error, ReferenceError("$Empty.x@first is not defined"))
+    assert(error, ReferenceError("\$Empty.x@first is not defined"))
 assert(item.x, 10)
 assert(item.x@first, 10)
 assert(item.x@1, null)
@@ -26293,10 +26367,10 @@ revenue
 class Shipment(this.origin, this.weight)
 $Shipment.heavy = $Shipment.weight > 10
 parcel = Shipment("oslo", 3)
-assert((why parcel.weight).map(step -> step.rule), ["$Shipment.weight = weight"])
-assert((why parcel.heavy).map(step -> step.rule), ["$Shipment.heavy = $Shipment.weight>10", "$Shipment.weight = weight"])
+assert((why parcel.weight).map(step -> step.rule), ["\$Shipment.weight = weight"])
+assert((why parcel.heavy).map(step -> step.rule), ["\$Shipment.heavy = \$Shipment.weight>10", "\$Shipment.weight = weight"])
 parcel.weight = 12
-assert([parcel.heavy, (why parcel.weight)[0].rule], [true, "$Shipment.weight = 12"])
+assert([parcel.heavy, (why parcel.weight)[0].rule], [true, "\$Shipment.weight = 12"])
 parcel.heavy
 # return: true
 ---
@@ -26417,7 +26491,7 @@ pen = Item(2, 5)
 cup = Item(3, 1)
 assert(pen.via.map(s -> s.node), ["pen.total", "pen.subtotal", "pen.price"])
 assert(cup.via.map(s -> s.holds), [4, 3, 3])
-assert(pen.via[2].rule, "$Item.price = price")
+assert(pen.via[2].rule, "\$Item.price = price")
 pen.qty = 7
 assert(pen.via.map(s -> s.holds), [15, 14, 2])
 $Item.total = $Item.qty + 1
@@ -26922,7 +26996,7 @@ assert([first.total, second.total], [24, 20])
 $Order.change = .total - .total@first
 second.price = 3
 assert([first.change, second.change], [4, 10])
-assert((why first.total)[0].rule, "$Order.total = $Order.price*$Order.qty")
+assert((why first.total)[0].rule, "\$Order.total = \$Order.price*\$Order.qty")
 first.total
 # return: 24
 ---
@@ -27081,7 +27155,7 @@ any Human is wise
 socrates = Human("Socrates")
 assert([plato.mortal, socrates.mortal], [true, true])
 assert([plato.wise, socrates.wise], [true, true])
-assert((why socrates.mortal)[0].rule, "$Human.mortal = true")
+assert((why socrates.mortal)[0].rule, "\$Human.mortal = true")
 plato.wise = false
 assert([plato.wise, socrates.wise], [false, true])
 socrates.mortal
@@ -29588,7 +29662,7 @@ socrates = Human("Socrates")
 assert([plato.mortal, socrates.mortal], [true, true])
 $Human is wise
 assert(socrates.wise, true)
-assert((why socrates.mortal)[0].rule, "$Human.mortal = true")
+assert((why socrates.mortal)[0].rule, "\$Human.mortal = true")
 mortal = false
 assert(socrates.mortal, true)
 plato.mortal = false
@@ -30749,6 +30823,139 @@ assert: allowed, true
 Loan(member=bo)
 allowed
 # return: false
+---
+# Nucleoid interpolates f-strings and keeps them live
+
+name = "Ada"
+count = 2
+greeting = f"Hi {name}"
+summary = F'{count * 2} items for {name}'
+braces = f"{{literal}} {count}"
+assert(greeting, "Hi Ada")
+assert(summary, "4 items for Ada")
+assert(braces, "{literal} 2")
+name = "Bo"
+count = 5
+assert(greeting, "Hi Bo")
+assert(summary, "10 items for Bo")
+assert(braces, "{literal} 5")
+assert(f"plain", "plain")
+assert(f"$name costs {count}", "\$name costs 5")
+assert(f"{(name if count > 3 else 'nobody')} wins", "Bo wins")
+assert(f"{count > 3 ? 'many' : 'few'} items", "many items")
+---
+# Nucleoid reads f directly before a quote as an f-string
+
+f = 7
+joined = f"a{f}"
+spaced = f "b"
+assert(joined, "a7")
+assert(spaced, 7)
+f = 8
+assert(joined, "a8")
+assert(spaced, 8)
+---
+# Nucleoid interpolates string templates in quoted strings
+
+item = {name: "pen", price: 3}
+qty = 4
+line = "${qty} x ${item.name} = ${qty * item.price}"
+short = '$qty pens'
+dotted = "$qty.5"
+cost = "\$5 for $qty"
+assert(line, "4 x pen = 12")
+assert(short, "4 pens")
+assert(dotted, "4.5")
+assert(cost, "$5 for 4")
+qty = 2
+assert(line, "2 x pen = 6")
+assert(short, "2 pens")
+assert(dotted, "2.5")
+assert(cost, "$5 for 2")
+assert("$5 $& $".length, 7)
+assert("\$qty".length, 4)
+---
+# Nucleoid keeps f-strings and string templates live in class-level rules
+
+class Order(id, qty):
+    this.id = id
+    this.qty = qty
+
+unit = "pcs"
+$Order.label = f"#{$Order.id}: {$Order.qty} {unit}"
+$Order.note = "Order ${$Order.id} has $unit"
+order = Order(7, 2)
+assert(order.label, "#7: 2 pcs")
+assert(order.note, "Order 7 has pcs")
+order.qty = 5
+unit = "boxes"
+assert(order.label, "#7: 5 boxes")
+assert(order.note, "Order 7 has boxes")
+assert((why order.note)[0].rule, `$Order.note = f"Order {$Order.id} has {unit}"`)
+---
+# Nucleoid snapshots value reads inside f-strings and string templates
+
+base = 10
+frozen = f"{base.value} then {base}"
+held = "${base.value}/$base"
+assert(frozen, "10 then 10")
+base = 20
+assert(frozen, "10 then 20")
+assert(held, "10/20")
+---
+# Nucleoid raises TypeError for lists and objects in f-strings and string templates
+
+class Box
+box = Box()
+tags = ["a", "b"]
+point = {x: 1}
+
+try:
+    f"tags: {tags}"
+catch error:
+    assert(error, TypeError("Cannot interpolate a list"))
+
+try:
+    "point: $point"
+catch error:
+    assert(error, TypeError("Cannot interpolate an object"))
+
+try:
+    f"box: {box}"
+catch error:
+    assert(error, TypeError("Cannot interpolate an object"))
+
+assert(`tags: ${tags}`, "tags: a,b")
+assert(f"{tags.length} tags: {tags.join('+')}", "2 tags: a+b")
+---
+# Nucleoid rolls back a statement whose interpolation fails
+
+total = 1
+label = f"total {total}"
+
+try:
+    total = 2
+    broken = "${[total]}"
+catch error:
+    assert(error, TypeError("Cannot interpolate a list"))
+
+assert(total, 1)
+assert(label, "total 1")
+---
+# Nucleoid keeps quoted text in literal-only positions
+
+def tag(text = "$name"):
+    return text
+
+def sign(symbol = '${x}'):
+    return symbol
+
+prices = {"$usd": 1, "${eur}": 2}
+assert(tag(), "\$name")
+assert(sign(), "\${x}")
+assert(sign("EUR"), "EUR")
+assert(prices["\$usd"], 1)
+assert(prices["\${eur}"], 2)
 ---
 # Nucleoid pads strings with Python's and Ruby's rjust and ljust
 

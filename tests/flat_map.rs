@@ -287,7 +287,7 @@ fn all_563_historical_sources_keep_exact_boundaries_order_comments_asts_assertio
         (
             378,
             [
-                2_566_519_894_396_707_985,
+                17_125_027_670_377_490_877,
                 11_086_541_957_152_234_801,
                 13_192_226_042_441_415_281,
             ],
@@ -295,7 +295,7 @@ fn all_563_historical_sources_keep_exact_boundaries_order_comments_asts_assertio
         (
             76,
             [
-                7_588_065_465_599_684_719,
+                2_443_381_518_574_267_886,
                 4_233_585_456_964_045_452,
                 11_825_209_885_931_979_957,
             ],

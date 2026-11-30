@@ -183,6 +183,7 @@ pub enum Expr {
     Number(f64),
     String(String),
     Template(Vec<TemplatePart>),
+    Interpolated(Vec<TemplatePart>),
     Regex(String),
     Identifier(String),
     /// A class reference written as `$Person`.

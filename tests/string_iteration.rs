@@ -560,8 +560,8 @@ fn fingerprint(bytes: impl IntoIterator<Item = u8>) -> u64 {
 #[test]
 fn all_642_historical_measured_programs_remain_byte_exact_with_future_tails_allowed() {
     for ((document, cases), (name, count, seal)) in string_cases::documents().into_iter().zip([
-        ("spec", 433, 0xc3c9_c910_aed1_542e),
-        ("reference", 85, 0x04c7_51aa_3972_0d5c),
+        ("spec", 433, 0x6279_574b_ecbe_0efa),
+        ("reference", 85, 0x4bfc_5b3e_2f7c_21e8),
         ("readme", 34, 0x42f4_c74d_ed9d_8031),
         ("examples", 90, 0x34e0_8735_f827_8b7a),
     ]) {
@@ -609,7 +609,7 @@ fn all_1121_previous_synthesized_records_remain_byte_exact_with_future_tails_all
         ("18", 49, 0x7799_abc0_643e_0ab4),
         ("19", 51, 0x03e9_28d8_0609_2393),
         ("20", 48, 0xfb37_d596_1b7b_aae6),
-        ("21", 120, 0x8978_8ae3_ca5f_9f08),
+        ("21", 120, 0xcc0d_b40c_2dca_ffc0),
         ("22", 5, 0xd492_bb31_ff05_4791),
         ("23", 5, 0xa0f9_de1a_17b4_8e6c),
         ("24", 4, 0x911b_aa6b_0a59_211a),

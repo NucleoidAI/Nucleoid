@@ -114,6 +114,8 @@ fn atom_end(tokens: &[Spanned], index: usize) -> Option<usize> {
     match token(tokens, index)? {
         Token::Number(_)
         | Token::Str(_)
+        | Token::StringTemplate(_)
+        | Token::FString(_)
         | Token::Template(_)
         | Token::ClassRef(_)
         | Token::Keyword(Keyword::True | Keyword::False | Keyword::Null | Keyword::This) => {

@@ -1,7 +1,47 @@
 use logos::Logos;
 
 use super::token::{Keyword, Token};
-use super::{delimited, unescape};
+use super::{delimited, starts_name, unescape};
+
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Quoted {
+    Text(String),
+    Template(String),
+}
+
+fn interpolates(text: &str) -> bool {
+    let mut characters = text.chars().peekable();
+    while let Some(character) = characters.next() {
+        match character {
+            '\\' => {
+                characters.next();
+            }
+            '$' if characters
+                .peek()
+                .is_some_and(|next| *next == '{' || starts_name(*next)) =>
+            {
+                return true;
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+fn quoted(slice: &str) -> Quoted {
+    let text = delimited(slice);
+    if interpolates(text) {
+        Quoted::Template(text.to_string())
+    } else {
+        Quoted::Text(unescape(text))
+    }
+}
+
+fn formatted(slice: &str) -> String {
+    let mut characters = slice.chars();
+    characters.next();
+    delimited(characters.as_str()).to_string()
+}
 
 #[derive(Logos, Debug, Clone, PartialEq)]
 #[logos(skip r"[ \t\f\r]+")]
@@ -20,9 +60,13 @@ pub(super) enum Raw {
     #[regex(r"\.[0-9]+([eE][+-]?[0-9]+)?", |lexer| lexer.slice().parse::<f64>().ok(), priority = 4)]
     Number(f64),
 
-    #[regex(r#""([^"\\]|\\.)*""#, |lexer| unescape(lexer.slice()))]
-    #[regex(r"'([^'\\]|\\.)*'", |lexer| unescape(lexer.slice()))]
-    Str(String),
+    #[regex(r#""([^"\\]|\\.)*""#, |lexer| quoted(lexer.slice()))]
+    #[regex(r"'([^'\\]|\\.)*'", |lexer| quoted(lexer.slice()))]
+    Str(Quoted),
+
+    #[regex(r#"[fF]"([^"\\]|\\.)*""#, |lexer| formatted(lexer.slice()))]
+    #[regex(r"[fF]'([^'\\]|\\.)*'", |lexer| formatted(lexer.slice()))]
+    FString(String),
 
     #[regex(r"`([^`\\]|\\.)*`", |lexer| delimited(lexer.slice()).to_string())]
     Template(String),
@@ -125,7 +169,9 @@ impl Raw {
             },
             Raw::ClassRef(name) => Token::ClassRef(name),
             Raw::Number(number) => Token::Number(number),
-            Raw::Str(string) => Token::Str(string),
+            Raw::Str(Quoted::Text(string)) => Token::Str(string),
+            Raw::Str(Quoted::Template(template)) => Token::StringTemplate(template),
+            Raw::FString(template) => Token::FString(template),
             Raw::Template(template) => Token::Template(template),
             Raw::LeftParen => Token::LeftParen,
             Raw::RightParen => Token::RightParen,

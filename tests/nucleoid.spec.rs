@@ -3171,7 +3171,11 @@ fn names_the_class_level_rule_a_property_was_derived_from() {
     run("$Human.mortal = true");
     run(r#"socrates = Human("Socrates")"#);
     assert_eq!(run("(why socrates.mortal).length"), 1);
-    assert_eq!(run("(why socrates.mortal)[0].rule"), "$Human.mortal = true");
+    {
+        let actual = run("(why socrates.mortal)[0].rule");
+        let expected = run(r#"("\$Human.mortal = true")"#);
+        assert_eq!(actual, expected);
+    }
     assert_eq!(run("(why socrates.mortal)[0].state"), "derived");
 }
 
@@ -5009,7 +5013,7 @@ if trigger > 0:
 remaining = trigger + 10
 trigger = 1
 
-assert(inventory.some(step => step.node == "$Temporary"), false)
+assert(inventory.some(step => step.node == "\$Temporary"), false)
 assert(inventory.find(step => step.node == "trigger").holds, 1)
 assert(inventory.find(step => step.node == "remaining").holds, 11)"#);
 }
@@ -9886,7 +9890,11 @@ fn retains_derived_class_rules_without_input_edges_in_state_filters() {
     assert_eq!(run("conclusions.length"), 1);
     assert_eq!(run("conclusions[0].node"), "item.active");
     assert_eq!(run("conclusions[0].from"), serde_json::json!([]));
-    assert_eq!(run("conclusions[0].rule"), "$Subject.active = true");
+    {
+        let actual = run("conclusions[0].rule");
+        let expected = run(r#"("\$Subject.active = true")"#);
+        assert_eq!(actual, expected);
+    }
     assert_eq!(run("conclusions[0].holds"), true);
 }
 
@@ -10846,7 +10854,7 @@ $Empty.x = $Empty.x@first.value
 try:
     absent = Empty()
 catch error:
-    assert(error, ReferenceError("$Empty.x@first is not defined"))
+    assert(error, ReferenceError("\$Empty.x@first is not defined"))
 assert(item.x, 10)
 assert(item.x@first, 10)
 assert(item.x@1, null)
@@ -18214,10 +18222,22 @@ fn explains_initialized_properties_by_their_constructor_assignments() {
     run("class Shipment(this.origin, this.weight)");
     run("$Shipment.heavy = $Shipment.weight > 10");
     run(r#"parcel = Shipment("oslo", 3)"#);
-    assert_eq!(run("(why parcel.weight).map(step -> step.rule)"), serde_json::json!(["$Shipment.weight = weight"]));
-    assert_eq!(run("(why parcel.heavy).map(step -> step.rule)"), serde_json::json!(["$Shipment.heavy = $Shipment.weight>10", "$Shipment.weight = weight"]));
+    {
+        let actual = run("(why parcel.weight).map(step -> step.rule)");
+        let expected = run(r#"(["\$Shipment.weight = weight"])"#);
+        assert_eq!(actual, expected);
+    }
+    {
+        let actual = run("(why parcel.heavy).map(step -> step.rule)");
+        let expected = run(r#"(["\$Shipment.heavy = \$Shipment.weight>10", "\$Shipment.weight = weight"])"#);
+        assert_eq!(actual, expected);
+    }
     run("parcel.weight = 12");
-    assert_eq!(run("[parcel.heavy, (why parcel.weight)[0].rule]"), serde_json::json!([true, "$Shipment.weight = 12"]));
+    {
+        let actual = run("[parcel.heavy, (why parcel.weight)[0].rule]");
+        let expected = run(r#"([true, "\$Shipment.weight = 12"])"#);
+        assert_eq!(actual, expected);
+    }
     run(r#"parcel.heavy
 
 # return: true"#);
@@ -18367,7 +18387,11 @@ fn finds_derivation_paths_in_class_level_rules() {
     run("cup = Item(3, 1)");
     assert_eq!(run("pen.via.map(s -> s.node)"), serde_json::json!(["pen.total", "pen.subtotal", "pen.price"]));
     assert_eq!(run("cup.via.map(s -> s.holds)"), serde_json::json!([4, 3, 3]));
-    assert_eq!(run("pen.via[2].rule"), "$Item.price = price");
+    {
+        let actual = run("pen.via[2].rule");
+        let expected = run(r#"("\$Item.price = price")"#);
+        assert_eq!(actual, expected);
+    }
     run("pen.qty = 7");
     assert_eq!(run("pen.via.map(s -> s.holds)"), serde_json::json!([15, 14, 2]));
     run("$Item.total = $Item.qty + 1");
@@ -19032,7 +19056,11 @@ fn reads_receiver_properties_in_class_level_rules() {
     run("$Order.change = .total - .total@first");
     run("second.price = 3");
     assert_eq!(run("[first.change, second.change]"), serde_json::json!([4, 10]));
-    assert_eq!(run("(why first.total)[0].rule"), "$Order.total = $Order.price*$Order.qty");
+    {
+        let actual = run("(why first.total)[0].rule");
+        let expected = run(r#"("\$Order.total = \$Order.price*\$Order.qty")"#);
+        assert_eq!(actual, expected);
+    }
     run(r#"first.total
 
 # return: 24"#);
@@ -19244,7 +19272,11 @@ fn states_class_predicates_with_all_and_any() {
     run(r#"socrates = Human("Socrates")"#);
     assert_eq!(run("[plato.mortal, socrates.mortal]"), serde_json::json!([true, true]));
     assert_eq!(run("[plato.wise, socrates.wise]"), serde_json::json!([true, true]));
-    assert_eq!(run("(why socrates.mortal)[0].rule"), "$Human.mortal = true");
+    {
+        let actual = run("(why socrates.mortal)[0].rule");
+        let expected = run(r#"("\$Human.mortal = true")"#);
+        assert_eq!(actual, expected);
+    }
     run("plato.wise = false");
     assert_eq!(run("[plato.wise, socrates.wise]"), serde_json::json!([false, true]));
     run(r#"socrates.mortal
@@ -22346,7 +22378,11 @@ fn states_class_predicates_with_is() {
     assert_eq!(run("[plato.mortal, socrates.mortal]"), serde_json::json!([true, true]));
     run("$Human is wise");
     assert_eq!(run("socrates.wise"), true);
-    assert_eq!(run("(why socrates.mortal)[0].rule"), "$Human.mortal = true");
+    {
+        let actual = run("(why socrates.mortal)[0].rule");
+        let expected = run(r#"("\$Human.mortal = true")"#);
+        assert_eq!(actual, expected);
+    }
     run("mortal = false");
     assert_eq!(run("socrates.mortal"), true);
     run("plato.mortal = false");
@@ -23799,6 +23835,175 @@ assert: allowed, true
 Loan(member=bo)
 allowed
 # return: false"#);
+}
+
+/// Nucleoid interpolates f-strings and keeps them live
+#[rustfmt::skip]
+#[test]
+fn interpolates_f_strings_and_keeps_them_live() {
+    let mut run = runner();
+    run(r#"name = "Ada""#);
+    run("count = 2");
+    run(r#"greeting = f"Hi {name}""#);
+    run("summary = F'{count * 2} items for {name}'");
+    run(r#"braces = f"{{literal}} {count}""#);
+    assert_eq!(run("greeting"), "Hi Ada");
+    assert_eq!(run("summary"), "4 items for Ada");
+    assert_eq!(run("braces"), "{literal} 2");
+    run(r#"name = "Bo""#);
+    run("count = 5");
+    assert_eq!(run("greeting"), "Hi Bo");
+    assert_eq!(run("summary"), "10 items for Bo");
+    assert_eq!(run("braces"), "{literal} 5");
+    assert_eq!(run(r#"f"plain""#), "plain");
+    {
+        let actual = run(r#"f"$name costs {count}""#);
+        let expected = run(r#"("\$name costs 5")"#);
+        assert_eq!(actual, expected);
+    }
+    assert_eq!(run(r#"f"{(name if count > 3 else 'nobody')} wins""#), "Bo wins");
+    assert_eq!(run(r#"f"{count > 3 ? 'many' : 'few'} items""#), "many items");
+}
+
+/// Nucleoid reads f directly before a quote as an f-string
+#[rustfmt::skip]
+#[test]
+fn reads_f_directly_before_a_quote_as_an_f_string() {
+    let mut run = runner();
+    run("f = 7");
+    run(r#"joined = f"a{f}""#);
+    run(r#"spaced = f "b""#);
+    assert_eq!(run("joined"), "a7");
+    assert_eq!(run("spaced"), 7);
+    run("f = 8");
+    assert_eq!(run("joined"), "a8");
+    assert_eq!(run("spaced"), 8);
+}
+
+/// Nucleoid interpolates string templates in quoted strings
+#[rustfmt::skip]
+#[test]
+fn interpolates_string_templates_in_quoted_strings() {
+    let mut run = runner();
+    run(r#"item = {name: "pen", price: 3}"#);
+    run("qty = 4");
+    run(r#"line = "${qty} x ${item.name} = ${qty * item.price}""#);
+    run("short = '$qty pens'");
+    run(r#"dotted = "$qty.5""#);
+    run(r#"cost = "\$5 for $qty""#);
+    assert_eq!(run("line"), "4 x pen = 12");
+    assert_eq!(run("short"), "4 pens");
+    assert_eq!(run("dotted"), "4.5");
+    assert_eq!(run("cost"), "$5 for 4");
+    run("qty = 2");
+    assert_eq!(run("line"), "2 x pen = 6");
+    assert_eq!(run("short"), "2 pens");
+    assert_eq!(run("dotted"), "2.5");
+    assert_eq!(run("cost"), "$5 for 2");
+    assert_eq!(run(r#""$5 $& $".length"#), 7);
+    assert_eq!(run(r#""\$qty".length"#), 4);
+}
+
+/// Nucleoid keeps f-strings and string templates live in class-level rules
+#[rustfmt::skip]
+#[test]
+fn keeps_f_strings_and_string_templates_live_in_class_level_rules() {
+    let mut run = runner();
+    run(r##"class Order(id, qty):
+    this.id = id
+    this.qty = qty
+
+unit = "pcs"
+$Order.label = f"#{$Order.id}: {$Order.qty} {unit}"
+$Order.note = "Order ${$Order.id} has $unit"
+order = Order(7, 2)
+assert(order.label, "#7: 2 pcs")
+assert(order.note, "Order 7 has pcs")
+order.qty = 5
+unit = "boxes"
+assert(order.label, "#7: 5 boxes")
+assert(order.note, "Order 7 has boxes")
+assert((why order.note)[0].rule, `$Order.note = f"Order {$Order.id} has {unit}"`)"##);
+}
+
+/// Nucleoid snapshots value reads inside f-strings and string templates
+#[rustfmt::skip]
+#[test]
+fn snapshots_value_reads_inside_f_strings_and_string_templates() {
+    let mut run = runner();
+    run("base = 10");
+    run(r#"frozen = f"{base.value} then {base}""#);
+    run(r#"held = "${base.value}/$base""#);
+    assert_eq!(run("frozen"), "10 then 10");
+    run("base = 20");
+    assert_eq!(run("frozen"), "10 then 20");
+    assert_eq!(run("held"), "10/20");
+}
+
+/// Nucleoid raises TypeError for lists and objects in f-strings and string templates
+#[rustfmt::skip]
+#[test]
+fn raises_typeerror_for_lists_and_objects_in_f_strings_and_string_templates() {
+    let mut run = runner();
+    run(r#"class Box
+box = Box()
+tags = ["a", "b"]
+point = {x: 1}
+
+try:
+    f"tags: {tags}"
+catch error:
+    assert(error, TypeError("Cannot interpolate a list"))
+
+try:
+    "point: $point"
+catch error:
+    assert(error, TypeError("Cannot interpolate an object"))
+
+try:
+    f"box: {box}"
+catch error:
+    assert(error, TypeError("Cannot interpolate an object"))
+
+assert(`tags: ${tags}`, "tags: a,b")
+assert(f"{tags.length} tags: {tags.join('+')}", "2 tags: a+b")"#);
+}
+
+/// Nucleoid rolls back a statement whose interpolation fails
+#[rustfmt::skip]
+#[test]
+fn rolls_back_a_statement_whose_interpolation_fails() {
+    let mut run = runner();
+    run(r#"total = 1
+label = f"total {total}"
+
+try:
+    total = 2
+    broken = "${[total]}"
+catch error:
+    assert(error, TypeError("Cannot interpolate a list"))
+
+assert(total, 1)
+assert(label, "total 1")"#);
+}
+
+/// Nucleoid keeps quoted text in literal-only positions
+#[rustfmt::skip]
+#[test]
+fn keeps_quoted_text_in_literal_only_positions() {
+    let mut run = runner();
+    run(r#"def tag(text = "$name"):
+    return text
+
+def sign(symbol = '${x}'):
+    return symbol
+
+prices = {"$usd": 1, "${eur}": 2}
+assert(tag(), "\$name")
+assert(sign(), "\${x}")
+assert(sign("EUR"), "EUR")
+assert(prices["\$usd"], 1)
+assert(prices["\${eur}"], 2)"#);
 }
 
 /// Nucleoid pads strings with Python's and Ruby's rjust and ljust

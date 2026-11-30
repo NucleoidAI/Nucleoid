@@ -876,7 +876,7 @@ fn spelled_class_references_render_and_explain_as_their_dollar_spelling() {
     let mut runtime = Runtime::new();
     expect(
         &mut runtime,
-        "class Human(name):\n    this.name = name\nany Human is mortal\ns = Human(\"S\")\nassert((why s.mortal)[0].rule, \"$Human.mortal = true\")\nassert((why s.mortal)[0].state, \"derived\")\ns.mortal",
+        "class Human(name):\n    this.name = name\nany Human is mortal\ns = Human(\"S\")\nassert((why s.mortal)[0].rule, \"\\$Human.mortal = true\")\nassert((why s.mortal)[0].state, \"derived\")\ns.mortal",
         "true",
     );
 }

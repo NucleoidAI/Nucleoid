@@ -757,6 +757,9 @@ Full detail: [NUC 2](nuc-0002.md).
 - Numbers, including negatives and fractions.
 - Strings in single quotes, double quotes, or backticks.
 - Template literals interpolate with `${...}` and track their dependencies.
+- Quoted strings interpolate `${...}` and `$name` too, and `f` or `F` before a
+  quote makes an f-string; see
+  [F-strings and string templates](#f-strings-and-string-templates-nuc-177).
 - `true`, `false`, `null`.
 - Lists in brackets; objects in braces, with quoted or bare keys.
 - Regular expressions between slashes.
@@ -768,6 +771,44 @@ url = `http://${host}:${port}`
 ```
 
 - After `port = 9090`, `url` is `"http://localhost:9090"`.
+
+### F-strings and string templates (NUC 177)
+
+- Python's f-strings and Kotlin's string templates interpolate beside
+  template literals, whose behavior is unchanged.
+- `f` or `F` directly before a single- or double-quoted string makes an
+  f-string. Each `{expression}` interpolates, `{{` and `}}` are literal
+  braces, and `$` is text.
+- A single- or double-quoted string interpolates `${expression}` and
+  `$name`, the longest run of letters, digits and underscores after the `$`:
+  `"$a.b"` reads `"${a}.b"`. `\$` is a literal dollar sign, and a `$`
+  before anything else stays text, as in `"$5"`.
+- Escapes read as in quoted strings, so `\{` and `\}` are literal braces in
+  an f-string. An interpolation is parsed as a template interpolation is,
+  but holds exactly one expression without a top-level assignment: a token
+  after it, as in `f"{x:.2f}"`, `f"{x!r}"`, `f"{x=}"` or
+  `f"{a if c else b}"`, raises
+  `SyntaxError("Unexpected ':' in f-string expression")` and its kin, and
+  `f"{(a if c else b)}"` groups the conditional. Template literals keep
+  ignoring those tokens.
+- Interpolations stay live as template interpolations do, in assignments,
+  conditions and class-level rules. Values render as in templates, except
+  that a list raises `TypeError("Cannot interpolate a list")` and an object
+  or instance raises `TypeError("Cannot interpolate an object")`.
+- Parameter and enum defaults and object keys keep a quoted string's text:
+  `{"$a": 1}` has the key `$a`.
+
+```
+first = "Ada"
+count = 3
+greeting = f"Hi {first}, you have {count} new messages"
+note = "$first has ${count * 2} points"
+```
+
+- After `count = 4`, `greeting` is `"Hi Ada, you have 4 new messages"` and
+  `note` is `"Ada has 8 points"`.
+
+Full detail: [NUC 177](nuc-0177.md).
 
 ### Object-property shorthand (candidate)
 
@@ -6617,6 +6658,8 @@ Messages are exact and are part of the observable behaviour of the language.
 | A `repeat` loop whose count converts to more than 100,000, `Infinity` included, raised before the first iteration | `Repeat count is too large` |
 | A range bound `start..<end` or `start..=end` that is defined but not an integer number from `-9007199254740991` to `9007199254740991`, including `null`, a string, a boolean, a list, NaN, an infinity or a fraction | `Range bounds must be integers` |
 | A range of more than 100,000 integers, raised before any item is built | `Range is too large` |
+| Interpolating a list in an f-string or a quoted string template | `Cannot interpolate a list` |
+| Interpolating an object, an instance included, in an f-string or a quoted string template | `Cannot interpolate an object` |
 | A repeated constructor binding, including positional plus named | `Duplicate constructor argument '<name>' for <class>` |
 | A positional constructor argument following a label | `Positional constructor argument after named arguments for <class>` |
 | A label targeting a rest formal | `Rest parameter '<name>' cannot be a named constructor argument for <class>` |
@@ -6636,6 +6679,10 @@ Messages are exact and are part of the observable behaviour of the language.
 | `**` or `**=` where an operand is required | `Unexpected '**'`, `Unexpected '**='` |
 | Deleting something that is not a variable, property or instance, such as the power in `delete p.v ** 2` | `Cannot delete <expression>`, for example `Cannot delete p.v**2` |
 | A block or template that is never closed | `Unterminated block`, `Unterminated template expression` |
+| An f-string `{` whose interpolation is never closed | `Unterminated f-string expression` |
+| A single `}` in an f-string | `Single '}' is not allowed in an f-string` |
+| A token after the expression of an f-string interpolation, such as the `:` of `{x:.2f}` | `Unexpected <what> in f-string expression` |
+| A token after the expression of a quoted string's `${...}`, such as the `b` of `"${a b}"` | `Unexpected <what> in template expression` |
 | Nesting or a chain past the runtime's limit | `Expressions are nested too deeply`, `Expression has too many operands` |
 | A postfix chain, a compound path or a property selector beyond its limit | `Expression has too many parts` |
 | A destructuring with more than 128 targets | `Destructuring has too many targets` |
@@ -6787,6 +6834,8 @@ item not in collection                 its negation; not item in xs is (not item
 item !in collection                    Kotlin spelling: exactly item not in collection, ! and in adjacent (NUC 135)
 start..<end                            the list of integers from start up to, not including, end (NUC 148)
 start..=end                            the list of integers from start through end; between comparisons and + (NUC 148)
+f"text {expression}"                   f-string; {{ and }} are braces and $ is text (NUC 177)
+"text ${expression} $name"             quoted strings interpolate; \$ is a dollar sign (NUC 177)
 
 for name of source:                    class/object-list/scalar-string iteration
 for name in source:                    equivalent explicit iteration

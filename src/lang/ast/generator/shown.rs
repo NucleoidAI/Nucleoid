@@ -2,11 +2,12 @@ use std::fmt;
 
 use super::words::branch_words;
 use super::{
-    groups_power_exponent, join, power_operand, write_binary, write_function, write_logical,
-    write_object_literal, write_of, write_spread_object, write_template, write_unary,
+    groups_power_exponent, join, power_operand, write_binary, write_function, write_interpolated,
+    write_logical, write_object_literal, write_of, write_spread_object, write_template,
+    write_unary,
 };
 use crate::lang::ast::reason::{self, Link};
-use crate::lang::ast::{BinaryOp, Expr, LogicalOp, Quantifier, UnaryOp, VersionSelector};
+use crate::lang::ast::{BinaryOp, Expr, LogicalOp, Quantifier, UnaryOp};
 use crate::reasoning::Stage;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,12 +97,14 @@ impl<'a> Shown<'a> {
         }
     }
 
-    fn version(
-        self,
-        f: &mut fmt::Formatter<'_>,
-        reference: &'a Expr,
-        selector: VersionSelector,
-    ) -> fmt::Result {
+    fn version(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Expr::Version {
+            reference,
+            selector,
+        } = self.expression
+        else {
+            return Ok(());
+        };
         write!(f, "{}@{selector}", self.grouped(reference))
     }
 
@@ -299,6 +302,7 @@ impl fmt::Display for Shown<'_> {
             Expr::Number(number) => f.write_str(&crate::value::format_number(*number)),
             Expr::String(string) => write!(f, "\"{string}\""),
             Expr::Template(parts) => write_template(f, parts),
+            Expr::Interpolated(parts) => write_interpolated(f, parts),
             Expr::Regex(pattern) => write!(f, "/{pattern}/"),
             Expr::Identifier(name) => shown.name(f, name),
             Expr::ClassRef(name) => write!(f, "${name}"),
@@ -306,10 +310,7 @@ impl fmt::Display for Shown<'_> {
             Expr::This => f.write_str("this"),
             Expr::Super(arguments) => shown.super_call(f, arguments),
             Expr::Member { object, property } => write!(f, "{}.{property}", shown.grouped(object)),
-            Expr::Version {
-                reference,
-                selector,
-            } => shown.version(f, reference, *selector),
+            Expr::Version { .. } => shown.version(f),
             Expr::Index { object, index } => shown.index(f, object, index),
             Expr::Slice { .. } | Expr::SteppedSlice { .. } => shown.slice(f),
             Expr::Call { callee, arguments } => shown.call(f, callee, arguments),

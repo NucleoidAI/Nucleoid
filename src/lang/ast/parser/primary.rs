@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use super::{ArgumentContext, ExpressionContext, Parser};
 use crate::error::Result;
-use crate::lang::ast::lexer::{Keyword, Token};
+use crate::lang::ast::lexer::{Keyword, Token, unescape};
 use crate::lang::ast::{Expr, Function, FunctionBody, ObjectEntry, Parameter, Quantifier};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,6 +66,8 @@ impl Parser {
             Token::Dot if self.reads_behind() => self.receiver_read(),
             Token::Number(number) => Ok(Expr::Number(number)),
             Token::Str(string) => Ok(Expr::String(string)),
+            Token::StringTemplate(template) => self.string_template(&template),
+            Token::FString(template) => self.f_string(&template),
             Token::Template(template) => self.template(&template),
             Token::Regex(pattern) => Ok(Expr::Regex(pattern)),
             Token::Identifier(name) => Ok(Expr::Identifier(name)),
@@ -79,15 +81,7 @@ impl Parser {
                 let operand = self.nested_expression(Self::unary)?;
                 Ok(Expr::Delete(Box::new(operand)))
             }
-            Token::Keyword(Keyword::Super) => {
-                // Only an immediate `(` introduces arguments, not separators.
-                let arguments = if self.eat(&Token::LeftParen) {
-                    self.arguments(ArgumentContext::PotentialConstructor)?
-                } else {
-                    Vec::new()
-                };
-                Ok(Expr::Super(arguments))
-            }
+            Token::Keyword(Keyword::Super) => self.super_call(),
             Token::Keyword(Keyword::Function) => self.function_literal(),
             Token::LeftParen => self.unreserved(|parser| {
                 let expression = parser.within(true, Self::expression)?;
@@ -98,6 +92,16 @@ impl Parser {
             Token::LeftBrace => self.unreserved(Self::object_literal),
             other => Err(self.error(format!("Unexpected {}", other.describe()))),
         }
+    }
+
+    fn super_call(&mut self) -> Result<Expr> {
+        // Only an immediate `(` introduces arguments, not separators.
+        let arguments = if self.eat(&Token::LeftParen) {
+            self.arguments(ArgumentContext::PotentialConstructor)?
+        } else {
+            Vec::new()
+        };
+        Ok(Expr::Super(arguments))
     }
 
     fn function_literal(&mut self) -> Result<Expr> {
@@ -151,6 +155,7 @@ impl Parser {
 
         let (key, is_identifier) = match self.advance() {
             Token::Str(key) => (key, false),
+            Token::StringTemplate(key) => (unescape(&key), false),
             Token::Identifier(key) => (key, true),
             Token::Number(number) => (crate::value::format_number(number), false),
             other => {
@@ -180,7 +185,7 @@ impl Parser {
     fn starts_object_property(&self) -> bool {
         matches!(
             self.peek(),
-            Token::Str(_) | Token::Identifier(_) | Token::Number(_)
+            Token::Str(_) | Token::StringTemplate(_) | Token::Identifier(_) | Token::Number(_)
         ) && (self.peek_at(1) == &Token::Colon || self.starts_number_value(1))
     }
 

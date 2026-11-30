@@ -34,7 +34,10 @@ fn operator(window: &[Spanned]) -> Option<BinaryOp> {
 }
 
 fn mentions_range(spanned: &Spanned) -> bool {
-    matches!(&spanned.token, Token::Template(raw) if raw.contains("..<") || raw.contains("..="))
+    spanned
+        .token
+        .template_text()
+        .is_some_and(|raw| raw.contains("..<") || raw.contains("..="))
 }
 
 fn reserved_range(count: &[Spanned]) -> Option<&Spanned> {

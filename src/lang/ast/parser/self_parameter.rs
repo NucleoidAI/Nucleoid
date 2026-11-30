@@ -40,7 +40,7 @@ impl Parser {
     pub(super) fn mentions_self_parameters(&self) -> bool {
         self.tokens.iter().enumerate().any(|(index, spanned)| {
             receiver_window(&self.tokens, index)
-                || matches!(&spanned.token, Token::Template(template) if may_hold_receiver(template))
+                || spanned.token.template_text().is_some_and(may_hold_receiver)
         })
     }
 

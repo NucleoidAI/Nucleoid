@@ -61,7 +61,7 @@ impl Parser {
     pub(super) fn mentions_templates(&self) -> bool {
         self.tokens
             .iter()
-            .any(|spanned| matches!(spanned.token, Token::Template(_)))
+            .any(|spanned| spanned.token.template_text().is_some())
     }
 
     fn reads_at(&self, index: usize) -> bool {

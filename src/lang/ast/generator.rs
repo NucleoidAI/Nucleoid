@@ -94,6 +94,52 @@ fn write_template(f: &mut fmt::Formatter<'_>, parts: &[TemplatePart]) -> fmt::Re
     f.write_str("`")
 }
 
+struct Spaced<'a, 'b> {
+    f: &'a mut fmt::Formatter<'b>,
+    started: bool,
+}
+
+impl fmt::Write for Spaced<'_, '_> {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        if !self.started && !text.is_empty() {
+            self.started = true;
+            if text.starts_with('{') {
+                self.f.write_str(" ")?;
+            }
+        }
+        self.f.write_str(text)
+    }
+}
+
+fn write_interpolated(f: &mut fmt::Formatter<'_>, parts: &[TemplatePart]) -> fmt::Result {
+    use fmt::Write as _;
+
+    f.write_str("f\"")?;
+    for part in parts {
+        match part {
+            TemplatePart::Literal(literal) => {
+                for character in literal.chars() {
+                    match character {
+                        '{' => f.write_str("{{")?,
+                        '}' => f.write_str("}}")?,
+                        other => f.write_char(other)?,
+                    }
+                }
+            }
+            TemplatePart::Expression(expression) => {
+                f.write_str("{")?;
+                write!(
+                    Spaced { f, started: false },
+                    "{}",
+                    Grouped(Shown::plain(expression))
+                )?;
+                f.write_str("}")?;
+            }
+        }
+    }
+    f.write_str("\"")
+}
+
 fn write_unary(f: &mut fmt::Formatter<'_>, operator: UnaryOp, operand: Shown<'_>) -> fmt::Result {
     match operator {
         UnaryOp::Not => write!(f, "!{operand}"),

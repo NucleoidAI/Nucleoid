@@ -1076,3 +1076,11 @@ fn implicit_iterator_headers_buffer_only_one_identifier_until_commit() {
         ]
     );
 }
+
+#[test]
+fn colon_free_condition_headers_read_f_strings_and_string_templates_as_operands() {
+    for line in ["if \"$a\" is @C", "if f\"{a}\" is @C", "if \"${a}\" is @C"] {
+        assert!(indented_condition_header(line, Keyword::If), "{line:?}");
+        assert!(indented_body_header(line), "{line:?}");
+    }
+}

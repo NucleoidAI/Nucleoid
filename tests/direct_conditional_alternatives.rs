@@ -232,8 +232,8 @@ fn exact_eight_v2_pairs_preserve_eighteen_keyword_sites_and_execute_fifty_assert
 #[test]
 fn all_579_historical_source_boundaries_comments_order_and_returns_remain_exact() {
     for ((name, cases), (count, expected)) in documents().into_iter().zip([
-        (388, 0xad2a77d7bd1b981a_u64),
-        (78, 0xe0f48098c2cead7a),
+        (388, 0x73bf80991663c534_u64),
+        (78, 0xcfee7cb8e241f3e8),
         (29, 0x9cfbdb03631274e8),
         (84, 0x2e531e2d5e46bcd2),
     ]) {

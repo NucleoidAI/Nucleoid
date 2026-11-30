@@ -48,7 +48,9 @@ impl<'a> Ast<'a> {
             Expr::Call { .. } | Expr::Super(_) | Expr::Of { .. } => {
                 Ast::Call(call::Call::new(node))
             }
-            Expr::Template(_) => Ast::Template(template::Template::new(node)),
+            Expr::Template(_) | Expr::Interpolated(_) => {
+                Ast::Template(template::Template::new(node))
+            }
             Expr::Unary { .. }
             | Expr::Binary { .. }
             | Expr::Logical { .. }

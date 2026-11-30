@@ -326,7 +326,7 @@ fn appended_document_cases_run_every_assertion() {
     assert_eq!(assertions, 32);
     let last: Vec<&str> = spec
         .iter()
-        .skip(spec.len() - SPEC_TITLES.len() - 80)
+        .skip(spec.len() - SPEC_TITLES.len() - 88)
         .take(SPEC_TITLES.len())
         .map(|case| case.title.as_str())
         .collect();
@@ -346,7 +346,7 @@ fn appended_document_cases_run_every_assertion() {
             cases
                 .get(
                     cases.len()
-                        - 19
+                        - 20
                         - 12 * usize::from(
                             title == "Nucleoid states universal claims with every and is"
                         )
@@ -818,7 +818,7 @@ fn predicate_sentences_are_the_class_level_rules_they_state() {
     let mut runtime = Runtime::new();
     expect(
         &mut runtime,
-        "class Human(name):\n    this.name = name\nplato = Human(\"Plato\")\nmortal = 5\n$Human is mortal\nsocrates = Human(\"Socrates\")\nassert([plato.mortal, socrates.mortal], [true, true])\nassert(mortal, 5)\nassert((why socrates.mortal).map(step -> step.rule), [\"$Human.mortal = true\"])\nsocrates.mortal",
+        "class Human(name):\n    this.name = name\nplato = Human(\"Plato\")\nmortal = 5\n$Human is mortal\nsocrates = Human(\"Socrates\")\nassert([plato.mortal, socrates.mortal], [true, true])\nassert(mortal, 5)\nassert((why socrates.mortal).map(step -> step.rule), [\"\\$Human.mortal = true\"])\nsocrates.mortal",
         "true",
     );
     expect(
@@ -863,7 +863,7 @@ fn predicate_sentences_render_and_explain_as_their_equals_spelling() {
     let mut runtime = Runtime::new();
     expect(
         &mut runtime,
-        "class Human(name):\n    this.name = name\nevery Human is mortal\ns = Human(\"S\")\nassert((why s.mortal)[0].rule, \"$Human.mortal = true\")\nassert((why s.mortal)[0].state, \"derived\")\ns.mortal",
+        "class Human(name):\n    this.name = name\nevery Human is mortal\ns = Human(\"S\")\nassert((why s.mortal)[0].rule, \"\\$Human.mortal = true\")\nassert((why s.mortal)[0].state, \"derived\")\ns.mortal",
         "true",
     );
 }

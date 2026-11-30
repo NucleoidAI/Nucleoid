@@ -41,8 +41,9 @@ impl Parser {
         let stage = Stage::Isolated;
         if !self.tokens.iter().any(|spanned| match &spanned.token {
             Token::Identifier(name) => name == stage.as_str(),
-            Token::Template(raw) => raw.contains(stage.as_str()),
-            _ => false,
+            token => token
+                .template_text()
+                .is_some_and(|raw| raw.contains(stage.as_str())),
         }) {
             return Err(accepted);
         }

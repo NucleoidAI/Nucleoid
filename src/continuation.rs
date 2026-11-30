@@ -341,6 +341,8 @@ fn ends_operand(token: &Token) -> bool {
             | Token::Number(_)
             | Token::VersionIndex(_)
             | Token::Str(_)
+            | Token::StringTemplate(_)
+            | Token::FString(_)
             | Token::Template(_)
             | Token::Regex(_)
             | Token::RightParen

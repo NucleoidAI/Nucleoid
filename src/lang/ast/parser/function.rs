@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::class::initializer;
 use super::{FunctionSpelling, ParameterList, Parser, ScalarLiteral};
 use crate::error::{Position, Result};
-use crate::lang::ast::lexer::{Keyword, Token};
+use crate::lang::ast::lexer::{Keyword, Token, unescape};
 use crate::lang::ast::{Function, FunctionBody, Parameter, ParameterDefault, Stmt};
 
 impl Parser {
@@ -279,6 +279,10 @@ impl Parser {
             Token::Str(value) if negative.is_none() => {
                 self.advance();
                 ParameterDefault::String(value)
+            }
+            Token::StringTemplate(value) if negative.is_none() => {
+                self.advance();
+                ParameterDefault::String(unescape(&value))
             }
             Token::Keyword(Keyword::True | Keyword::False) if negative.is_none() => {
                 let value = self.eat_keyword(Keyword::True);

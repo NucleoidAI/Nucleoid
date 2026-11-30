@@ -755,3 +755,35 @@ fn colon_assign_is_one_adjacent_token_outside_literal_text() {
         7
     );
 }
+
+#[test]
+fn f_strings_and_string_templates_keep_raw_text_and_string_boundaries() {
+    let identifier = |name: &str| Token::Identifier(name.into());
+    for (source, mut expected) in [
+        ("f\"a{b}\"", vec![Token::FString("a{b}".into())]),
+        ("F'a\\'{b}'", vec![Token::FString("a\\'{b}".into())]),
+        ("f \"a\"", vec![identifier("f"), Token::Str("a".into())]),
+        (
+            "of\"a\"",
+            vec![Token::Keyword(Keyword::Of), Token::Str("a".into())],
+        ),
+        ("\"a$b\"", vec![Token::StringTemplate("a$b".into())]),
+        ("'${b}'", vec![Token::StringTemplate("${b}".into())]),
+        ("\"\\$b $5 $\"", vec![Token::Str("$b $5 $".into())]),
+        ("`$b`", vec![Token::Template("$b".into())]),
+    ] {
+        expected.push(Token::Eof);
+        assert_eq!(tokens(source), expected, "{source}");
+    }
+    assert_eq!(
+        tokens("\"$b\" / 2"),
+        [
+            Token::StringTemplate("$b".into()),
+            Token::Slash,
+            Token::Number(2.0),
+            Token::Eof,
+        ]
+    );
+    let spanned = tokenize("x = f\"{y}\"").unwrap();
+    assert_eq!(spanned[2].position, Position::new(1, 5));
+}

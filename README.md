@@ -3380,6 +3380,36 @@ fair
   rule again. See the
   [root contract](nucleoid.spec.md#counting-quantifiers).
 
+## F-strings and string templates
+
+**F-strings and string templates keep a shop's price tags live**
+
+```nuc
+class Item(name, price):
+    this.name = name
+    this.price = price
+currency = "EUR"
+$Item.tag = f"{$Item.name}: {$Item.price} {currency}"
+$Item.label = "${$Item.name} costs $currency ${$Item.price}"
+mug = Item("Mug", 8)
+assert: mug.tag, "Mug: 8 EUR"
+mug.price = 9
+currency = "USD"
+assert: mug.label, "Mug costs USD 9"
+mug.tag
+# return: "Mug: 9 USD"
+```
+
+- [NUC 177](docs/nuc-0177.md) adds Python's f-strings, where `f` before a
+  quote interpolates each `{expression}`, and Kotlin's string templates,
+  where a quoted string interpolates `${expression}` and `$name`. Template
+  literals keep their behavior.
+- Both class-level rules follow every change: a new price and a new
+  currency reach the tag and the label of every item. A list or an object
+  interpolated in the new forms raises a `TypeError`, and `\$` writes a
+  dollar sign. See the
+  [root contract](nucleoid.spec.md#f-strings-and-string-templates).
+
 ## Padding method aliases
 
 **Padding aliases keep a help desk's ticket board aligned**
