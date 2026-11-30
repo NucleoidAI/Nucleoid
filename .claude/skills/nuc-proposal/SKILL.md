@@ -64,6 +64,10 @@ repeats it:
    `NUC <number> <Title>`, that holds the final proposal along with its code
    changes when it is accepted, and push it right after, under the
    [outcome commit rule](#name-outcome-commits-caller-only).
+8. **Clear the build caches.** In single-proposal mode, once that push
+   succeeds, delete the Cargo build output the session created, without
+   asking, under the
+   [cache rule](#clear-build-caches-after-a-single-round-caller-only).
 
 - Pull again right before each commit and each push. When a pull brings in
   the drafted number, keep the other session's NUC and renumber the draft to
@@ -169,8 +173,9 @@ Every task that works on an allocated NUC, in either mode, keeps it claimed:
 `/nuc-proposal` defaults to continuous mode for open-ended proposal requests.
 If the user requests one specific NUC by number or path, one concrete feature,
 or a particular revision, use single-proposal mode instead. Complete that
-proposal's preparation, independent evaluation, and outcome recording, then
-stop; do not select or start another proposal unless the user explicitly
+proposal's preparation, independent evaluation, and outcome recording,
+[clear the session's build caches](#clear-build-caches-after-a-single-round-caller-only),
+then stop; do not select or start another proposal unless the user explicitly
 requests continuation.
 
 Preserve this mode through evaluation, including coordination through
@@ -524,6 +529,31 @@ the isolated candidate; stage explicit proposal/index paths, use a path-limited
 commit, and verify its file list. Preserve existing accepted NUC text and
 unrelated staged and unstaged work. Proposal and evaluation agents must not
 perform this caller-owned commit.
+
+## Clear build caches after a single round (caller only)
+
+A single-proposal round, including one that `/arc-purposal` requests, ends by
+clearing the Cargo build caches the session used. The user authorizes this in
+advance, so do it without asking.
+
+- **When:** right after the round's outcome commit is pushed, or once another
+  session has taken the NUC over or recorded its outcome first. A Blocked or
+  paused NUC keeps its caches, since resuming it continues from them.
+- **What to clear:** every Cargo target directory the session created, marked
+  by the `CACHEDIR.TAG` that Cargo writes at its root: those of the
+  candidate, baseline, proposer, improver, evaluator, probe and integration
+  builds, in the session workspace or in the session's worktrees. Clear each
+  one only when no build or process still uses it.
+- **What to keep:** the primary checkout's `target`, which other sessions
+  share and whose binaries the REPL and the ARC solver use; other sessions'
+  build output; everything that is not build output, such as worktrees and
+  their sources (a rejected candidate stays isolated there), baselines,
+  reports, receipts, rubrics, assessments and strategy checkpoints; and the
+  Cargo registry and the toolchains.
+- **Report:** list each cleared directory with the space it freed, and any
+  that could not be cleared, in the final report.
+
+Continuous cycles do not clear caches under this rule.
 
 ## Continue with the next NUC (caller only)
 

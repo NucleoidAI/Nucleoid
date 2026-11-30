@@ -483,7 +483,9 @@ proposal/evaluation pair.
 `/nuc-proposal` defaults to continuous mode for open-ended requests. A request
 for one specific NUC, concrete feature, or particular revision uses
 single-proposal mode: finish its preparation, independent evaluation, and
-outcome recording, then stop unless the user explicitly requests continuation.
+outcome recording,
+[clear the session's build caches](#clear-build-caches-after-a-single-round-caller-only),
+then stop unless the user explicitly requests continuation.
 Follow the [execution-mode rule](../skills/nuc-proposal/SKILL.md#choose-execution-mode-caller-only),
 including through `/nuc-evaluate`. Do not run the token non-regression gate
 for a single-proposal request: that means skipping token comparison,
@@ -516,3 +518,18 @@ a user stop.
 This is an agent-session policy for Claude Code and Copilot, not a filesystem
 watcher or GitHub Actions trigger. Do not claim that an edit outside an agent
 session launched an agent.
+
+## Clear build caches after a single round (caller only)
+
+A single-proposal round, including one that `/arc-purposal` requests, ends by
+clearing the Cargo build caches the session used, without asking the user,
+who authorizes it in advance. Right after the round's outcome commit is
+pushed, the caller deletes every Cargo target directory the session created,
+each marked by its `CACHEDIR.TAG`, and reports each one with the space it
+freed. It keeps the primary checkout's `target`, other sessions' build output,
+anything still in use, the caches of a Blocked or paused NUC, and everything
+that is not build output, such as worktrees, baselines, reports, receipts and
+strategy checkpoints. Continuous cycles do not clear caches under this rule.
+The
+[nuc-proposal skill](../skills/nuc-proposal/SKILL.md#clear-build-caches-after-a-single-round-caller-only)
+has the steps.

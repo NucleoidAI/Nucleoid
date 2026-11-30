@@ -331,7 +331,9 @@ the caller owns retaining that checkpoint (or old head for a legitimate skip).
 The caller preserves the proposal request's
 [execution mode](../nuc-proposal/SKILL.md#choose-execution-mode-caller-only).
 A single-proposal request does not enter a continuous cycle: finish its normal
-evaluation and outcome recording, then stop without starting another proposal
+evaluation and outcome recording,
+[clear the session's build caches](../nuc-proposal/SKILL.md#clear-build-caches-after-a-single-round-caller-only),
+then stop without starting another proposal
 or running the token non-regression gate (token comparison). Independent
 behavior/integrity, accepted-corpus baseline, compatibility, and development
 checks still apply.
