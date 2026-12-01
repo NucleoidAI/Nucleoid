@@ -1419,6 +1419,7 @@ Full detail: [NUC 148](nuc-0148.md).
 - Both slice bounds are expressions whose references are checked when a class-level rule is declared.
 - A step after a second colon, `[start:stop:step]`, takes every step-th item, and a negative step walks backward, as in Python: `xs[::2]`, `xs[1::2]` and `s[::-1]` ([Stepped slices](#stepped-slices), [NUC 125](nuc-0125.md)).
 - A range literal is not read at the top level of an index, a slice bound or a step, so `xs[0..<2]` stays a syntax error; `xs[(0..<2)]` indexes by a list, which converts to a number as any index does ([Integer range literals](#integer-range-literals), [NUC 148](nuc-0148.md)).
+- One subscript may hold several axes, an index or a slice each, applied from the outside in: `grid[r, c]` is `grid[r][c]`, and `grid[:, c]` is column `c` ([Multi-axis subscripts](#multi-axis-subscripts), [NUC 180](nuc-0180.md)).
 - `.length` is a dependency on the collection.
 
 ```
@@ -1428,6 +1429,25 @@ meeting.time[-17:]
 - The last 17 characters.
 
 Full detail: [NUC 10](nuc-0010.md).
+
+### Multi-axis subscripts
+
+```
+grid = [[1, 2, 3], [4, 5, 6]]
+def column(c) => grid[:, c]
+assert: [column(0), column(2)], [[1, 4], [3, 6]]
+grid.push([7, 8, 9])
+column(1)
+```
+
+- This is the complete `Nucleoid reads a column that a function parameter chooses with a multi-axis subscript` program in `tests/reference.md`, without its title and expected-return metadata; it returns `[2, 5, 8]`.
+- [NUC 180](nuc-0180.md) adds multi-axis subscripts `value[axis, axis, ...]`, the axis-per-comma subscripts of NumPy, Julia, MATLAB and C#. Each axis is an index or a slice, steps included, and the axes apply from the outside in: `grid[r, c]` is `grid[r][c]`, `grid[r, a:b]` is `grid[r][a:b]`, and a slice that other axes follow applies them to every item it takes, so `grid[:, c]` is column `c` and `grid[a:b, c:d]` the block of rows `a` up to `b` and columns `c` up to `d`.
+- `column(c)` reads the column that its parameter chooses. A callback cannot read the parameters of an enclosing function, so `def column(c) => grid.map(row -> row[c])` raises `ReferenceError("c is not defined")` when it is called, while the axes of a subscript are evaluated once, in the scope where the subscript stands. Each call reads the grid as it is, so after the push `column(1)` holds three items.
+- Over lists, `value[a:b, axes]` gives what `value[a:b].map(item -> item[axes])` gives, and a stored declaration whose subscript reads through a `null` item settles to `null`, as that callback does. A string slice applies the following axes to its characters, so with `word = "abc"`, `word[1:, 0]` is `["b", "c"]`, and a slice of any other value gives undefined. A declaration or class-level rule that holds a multi-axis subscript is live: it follows the value, the axes and every element that it read.
+- The `[` touches the value it subscripts: it follows a name, a `$Class` reference, a keyword other than the null keyword, `)`, `]` or `}` without a space. So `xs [0, 1]` with a space, `const [a, b] = pair` and a list line that starts with `[` keep their accepted syntax errors, a trailing comma or an empty axis stays a syntax error, and `(value)[r, c]` subscripts any other operand. Only inputs that the accepted parser rejects are read with multi-axis subscripts, so every accepted program keeps its reading; an input that it rejected may now report another error, the one where the final reading stops further.
+- Up to its first slice axis a multi-axis subscript is the chain of single subscripts, and it renders as that chain, as `grid[2][1]`, in `why`, in the standing conditions that `--graph` lists and in error messages; a slice that other axes follow renders as written without spaces, as `grid[:,3]`. Assigning to either raises `SyntaxError("Cannot assign to <target>")` with that rendering. See the authoritative [multi-axis subscripts](../nucleoid.spec.md#multi-axis-subscripts) section.
+
+Full detail: [NUC 180](nuc-0180.md).
 
 ---
 
@@ -6987,6 +7007,7 @@ Name[0]  Name["id"]  Name.find(...)    address an instance
 value[start:end]  value[-n:]           slice, negative counts from the end
 Name[start:end]  Name[:]  Name[-n:]    instance list range (NUC 61)
 value[start:stop:step]  value[::-1]    stepped slice; a negative step walks backward (NUC 125)
+value[r, c]  value[:, c]               an index or a slice for each axis, applied from the outside in (NUC 180)
 Name.list()  Name.all()                every instance, in population order (NUC 61)
 Name.remove(instance)                  delete every property of an instance, then the instance (NUC 162)
 Name.clear()                           remove every instance of the population, each as Name.remove does (NUC 167)

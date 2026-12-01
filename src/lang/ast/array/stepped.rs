@@ -18,13 +18,13 @@ enum Direction {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Step {
+pub(super) struct Step {
     direction: Direction,
     stride: NonZeroUsize,
 }
 
 impl Step {
-    fn of(step: Option<&Value>) -> Result<Self> {
+    pub(super) fn of(step: Option<&Value>) -> Result<Self> {
         let amount = step.map_or(1.0, Value::to_number);
         let stride = NonZeroUsize::new(number::to_usize(amount.abs()))
             .ok_or_else(|| Error::type_error(STEP_ERROR))?;
@@ -81,7 +81,12 @@ fn past_backward_bound(index: f64, length: usize) -> usize {
     number::to_usize((integer_or_infinity(counted) + 1.0).max(0.0).min(size))
 }
 
-fn stepped(base: Value, start: Option<&Value>, end: Option<&Value>, step: Step) -> Value {
+pub(super) fn stepped(
+    base: Value,
+    start: Option<&Value>,
+    end: Option<&Value>,
+    step: Step,
+) -> Value {
     match base {
         Value::List(items) => Value::List(step.select(items, start, end)),
         Value::String(string) => {

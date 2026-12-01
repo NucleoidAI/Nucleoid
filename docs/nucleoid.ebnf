@@ -723,8 +723,9 @@ relationalOperator
  *   operand fails with "Unexpected '.'" at its first DOT.
  * - Not at the top level, outside any LPAREN, LBRACK, LBRACE, call or stage
  *   argument and statement, of a subscript's index, slice start, slice end
- *   or slice step, or of a forStmt's source: there the postfix chain reads
- *   DOT as a member and the accepted error stays. A forStmt guard is not
+ *   or slice step on any axis, or of a forStmt's source: there the
+ *   postfix chain reads DOT as a member and the accepted error stays.
+ *   A forStmt guard is not
  *   part of its source, so it reads ranges as an ifStmt condition does. A
  *   repeatStmt whose count
  *   holds a rangeOperator at that top level fails with the same error at
@@ -829,11 +830,39 @@ property
  * - Only a COLON left after the first COLON or after the stop starts a
  *   step, building Expr::SteppedSlice, whose omitted step stays omitted:
  *   'xs[1:5:]' keeps its second COLON. A third COLON is an error.
+ *
+ * Multi-axis subscript contract (NUC 180):
+ * - A subscript reads more than one axis only in the axes run of the
+ *   parse-pass contract, and only when its LBRACK touches the token before
+ *   it: on that token's line, starting at the column right after its last
+ *   character, where that token is a name, a CLASS_REF, a keyword other
+ *   than NULL, RPAREN, RBRACK or RBRACE. NULL spells 'null', 'None' and
+ *   'undefined' in different lengths, and a STRING, NUMBER, TEMPLATE,
+ *   STRING_TEMPLATE, FSTRING, REGEX or VERSION_INDEX token does not show
+ *   where it ends, so after them, and after whitespace, a comment or a line
+ *   break, the COMMA keeps its accepted error. Grouping gives any value a
+ *   closing RPAREN: '(VALUE)[a, b]'.
+ * - A COMMA continues the axes only when the token after it is a COLON or
+ *   begins an operand, as the transitive-path contract defines it, so
+ *   'grid[1,]', 'grid[1,,2]', 'grid[,1]' and 'grid[:, ]' keep their
+ *   accepted errors. Inside such a subscript a slice stop and a slice step
+ *   also end before a COMMA. Each axis keeps the parts of the subscript
+ *   contract above.
+ * - Every further axis counts as one more part of the postfix chain, so
+ *   MAX_CHAIN bounds the axes as it bounds 'g[0][0]...'.
+ * - The axes up to the first slice that further axes follow lower to the
+ *   chain: 'grid[r, c]' is 'grid[r][c]', 'grid[r, a:b]' is 'grid[r][a:b]'.
+ *   From that slice on they build one Expr::Subscript with one Axis each,
+ *   rendered as written without spaces: 'grid[:,c]', and 'grid[r, :, c]'
+ *   is 'grid[r][:,c]'. An object that would not read back as the base of
+ *   a postfix chain renders in parentheses: '(a+b)[:,0]'.
  */
 subscript
-    ::= LBRACK
-        (COLON sliceTail | clauseExpression (COLON sliceTail)?)
-        RBRACK                                              /* Expr::Index, Expr::Slice or Expr::SteppedSlice */
+    ::= LBRACK axis (COMMA axis)* RBRACK                    /* Expr::Index, Expr::Slice, Expr::SteppedSlice or Expr::Subscript */
+
+axis
+    ::= COLON sliceTail
+      | clauseExpression (COLON sliceTail)?                 /* Axis::Index, Axis::Slice or Axis::SteppedSlice */
 
 sliceTail
     ::= expression? (COLON expression?)?                    /* a second COLON: Expr::SteppedSlice */
@@ -1693,6 +1722,21 @@ REGEX_ESCAPE
  * error. Every input that an earlier run parses keeps its parse, and so
  * does every expressionInput; one that failed there and holds a path
  * returns it and ignores the tokens after it, as for 'a.p+ )'.
+ * Only when that entire sequence fails, the path run included, and the
+ * tokens hold a COMMA directly inside an LBRACK that touches the token
+ * before it, as the multi-axis subscript contract defines it, or a
+ * template, the whole sequence runs once more from a fresh parser, with
+ * the original tokens and physical-line metadata, reading
+ * countingQuantifier, pathRepetition and the further axes of the
+ * multi-axis subscript contract: the axes run. Every restart, rewind,
+ * probe, tentative statement, range run, ISOLATED run and interpolation
+ * of that run reads all three. Its first success is the result. When it
+ * fails too, its error replaces the error above only when it lies further
+ * into the source, by line and column, so a tie keeps the earlier error.
+ * Every input that an earlier run parses keeps its parse, and so does
+ * every expressionInput; one that failed there and holds a multi-axis
+ * subscript returns it and ignores the tokens after it, as for
+ * 'grid[1, 2] )'.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -1748,6 +1792,11 @@ REGEX_ESCAPE
  *                             Repetition::OneOrMore or ZeroOrMore, in the
  *                             path run; '.p+' in an assignment value with a
  *                             receiver is the path over that receiver.
+ * g[r, c], g[r, a:b]       -> g[r][c], g[r][a:b], in the axes run: the axes
+ *                             up to the first slice that further axes
+ *                             follow; from that slice on, g[:, c] and
+ *                             g[r, :, c] -> Expr::Subscript over g and
+ *                             g[r] with one Axis each (NUC 180).
  * every C, any C, all C    -> $C; every C inside an ifStmt is an error.
  * $C is w                  -> $C.w = true, also spelled every C is w,
  *                             any C is w and all C is w.
@@ -1951,4 +2000,13 @@ REGEX_ESCAPE
  * src\lang\ast\transitive.rs, with the comparison that distinct uses in
  * src\lang\ast\object\equality.rs; the grouped rendering in
  * src\lang\ast\generator.rs and generator\shown.rs.
+ * Multi-axis subscripts: the Axes mode, the adjacency test, the gate, the
+ * axis loop and the lowering in parser\axes.rs, which the subscript arm of
+ * parser\postfix.rs calls, with the operand starts of parser\paths.rs; the
+ * axes run in parser\source.rs, with the mode carried through every
+ * restart there, the range run in parser\range.rs and interpolations in
+ * parser\template.rs; Axis in src\lang\ast\subscript.rs; the evaluation in
+ * src\lang\ast\array\axes.rs, with the population and the steps that
+ * array\index.rs and array\stepped.rs share; the rendering in
+ * generator\shown\axes.rs.
  */

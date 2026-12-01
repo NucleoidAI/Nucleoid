@@ -1,3 +1,5 @@
+mod axes;
+
 use std::fmt;
 
 use super::words::branch_words;
@@ -135,29 +137,21 @@ impl<'a> Shown<'a> {
     }
 
     fn slice(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (object, start, end, step) = match self.expression {
-            Expr::Slice { object, start, end } => (object, start, end, None),
+        match self.expression {
+            Expr::Slice { object, start, end } => {
+                write!(f, "{}[", self.grouped(object))?;
+                self.bounds(f, &[start.as_deref(), end.as_deref()])?;
+            }
             Expr::SteppedSlice {
                 object,
                 start,
                 end,
                 step,
-            } => (object, start, end, Some(step)),
-            _ => return Ok(()),
-        };
-        write!(f, "{}[", self.grouped(object))?;
-        if let Some(start) = start {
-            write!(f, "{}", self.inner(start))?;
-        }
-        f.write_str(":")?;
-        if let Some(end) = end {
-            write!(f, "{}", self.inner(end))?;
-        }
-        if let Some(step) = step {
-            f.write_str(":")?;
-            if let Some(step) = step {
-                write!(f, "{}", self.inner(step))?;
+            } => {
+                write!(f, "{}[", self.grouped(object))?;
+                self.bounds(f, &[start.as_deref(), end.as_deref(), step.as_deref()])?;
             }
+            _ => return Ok(()),
         }
         f.write_str("]")
     }
@@ -336,6 +330,7 @@ impl fmt::Display for Shown<'_> {
             Expr::Version { .. } => shown.version(f),
             Expr::Index { object, index } => shown.index(f, object, index),
             Expr::Slice { .. } | Expr::SteppedSlice { .. } => shown.slice(f),
+            Expr::Subscript { object, axes } => shown.subscript(f, object, axes),
             Expr::Call { callee, arguments } => shown.call(f, callee, arguments),
             Expr::Unary { operator, operand } => write_unary(f, *operator, shown.inner(operand)),
             Expr::Binary {
@@ -401,6 +396,7 @@ fn groups_count(count: &Expr, next: &str) -> bool {
         | Expr::Index { object, .. }
         | Expr::Slice { object, .. }
         | Expr::SteppedSlice { object, .. }
+        | Expr::Subscript { object, .. }
         | Expr::Version {
             reference: object, ..
         }

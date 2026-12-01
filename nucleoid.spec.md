@@ -8577,6 +8577,147 @@ t.promote(bob)
   `Nucleoid rolls back failed updates through stepped slices` specify the
   executable behavior. `tests/stepped_slices.rs` executes the rest.
 
+## Multi-axis subscripts
+
+- [NUC 180](docs/nuc-0180.md) adds multi-axis subscripts
+  `VALUE[AXIS, AXIS, ...]`, the axis-per-comma subscripts of NumPy, Julia,
+  MATLAB and C#: each axis is an index or a slice, and the axes apply from
+  the outside in. No keyword, token kind, error type or message is added.
+- **Forms.** A multi-axis subscript holds two or more axes separated by
+  commas at its own top level. Commas inside calls, lists, objects,
+  templates and parentheses keep their meaning. An axis is an index
+  expression or a slice in any form that a single subscript takes, steps
+  included: `a:b`, `a:`, `:b`, `:`, `a:b:c`, `::c` and the other forms of
+  [Stepped slices](#stepped-slices). Each part is parsed as the same part
+  of a single subscript is, so a conditional keeps its own colon, and a
+  range stays reserved at the top level of an index, a bound and a step, as
+  [Integer range literals](#integer-range-literals) reserves it. A comma
+  continues the axes only when the token after it is a colon or begins an
+  operand, so a trailing comma after the first axis, an empty axis and a
+  comma right after the `[` keep their accepted errors, as `grid[1,]`,
+  `grid[1,,2]`, `grid[,1]` and `grid[:, ]` do. Every other input that
+  failed to parse may report another error, the one where the final run
+  below stops further: `grid[1, 2,]` reports
+  `SyntaxError("Expected ']' but found ','")` at its last comma.
+- **Adjacency.** The `[` touches the token before it: it stands on that
+  token's line, in the column right after the token's last character. That
+  token is a name, a `$Class` reference, a keyword other than the null
+  keyword, whose spellings `null`, `None` and `undefined` differ in length,
+  or a closing `)`, `]` or `}`. After a space, a comment, a line break or
+  any other token, such as a string, a number, a template, an f-string, a
+  regular expression or a version index, a comma in the subscript keeps
+  its accepted error. So `const [a, b] = pair`, and a list line that starts
+  with `[2, 3]]` after `items = [[1]`, keep
+  `SyntaxError("Expected ']' but found ','")`; write `(VALUE)[AXIS, AXIS]`
+  to subscript any other operand.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision, the counting run of
+  [Counting quantifiers](#counting-quantifiers) and the path run of
+  [Transitive property paths](#transitive-property-paths) exactly as before,
+  with every retry pass, probe and tentative statement they hold. Only when
+  all three fail, and the tokens hold a touching `[` whose subscript holds a
+  comma at its own top level, or a template, the whole input is read once
+  more with multi-axis subscripts, counting quantifiers and paths all read,
+  in every pass, probe, tentative statement and template interpolation. Its
+  first success is the result. When that run fails too, the input reports
+  whichever error lies furthest into the source, by line and column, the
+  earlier one on a tie.
+- **Chains.** Up to its first slice axis, a multi-axis subscript is the
+  chain of single subscripts: `grid[r, c]` is `grid[r][c]` and
+  `cube[i, j, k]` is `cube[i][j][k]`, and a slice axis that ends it is a
+  single slice of that chain, so `grid[r, a:b]` is `grid[r][a:b]` and
+  `grid[r, ::-1]` is `grid[r][::-1]`. These forms parse to the chain's own
+  syntax tree, so they evaluate, depend, render and fail exactly as the
+  chain does, `@` versions and `delete` included.
+- **Slices that other axes follow.** A slice axis that other axes follow
+  keeps the items it takes and applies the following axes to each of them,
+  giving a list: `grid[:, c]` is column `c`, `grid[a:b, c:d]` the block of
+  rows `a` up to `b` and columns `c` up to `d`, and `cube[:, j, k]` reads
+  `[j][k]` of every layer. Over lists, `VALUE[a:b, AXES]` gives what
+  `VALUE[a:b].map(item -> item[AXES])` gives, except that each axis is
+  evaluated once, in the scope of the subscript, so an axis can read the
+  parameters of an enclosing function or lambda, which a callback cannot:
+  `[0, 2].map(i -> grid[:, i])` lists two columns.
+- The slice is taken as a single slice takes it: a list gives its items, a
+  declared class its instances in population order, and a string its
+  characters, each a string of one character, so `["ab", "cd"][:, 1]` is
+  `["b", "d"]`, and with `word = "abc"`, `word[1:, 0]` is `["b", "c"]`,
+  where the chained `word[1:][0]` is `"b"`. A slice of any other value
+  gives undefined, as a single slice does, and so does the whole subscript.
+  Each following axis applies to an item as it applies to a value: an index
+  reads `item[i]`, so an item without that position gives undefined in its
+  place, and a further slice that other axes follow fans out again. A
+  stored declaration, property or class-level rule whose subscript applies
+  the following axes to a `null` item settles to `null`, as the callback
+  spelling does when its parameter reads that item, while the expression
+  gives the list with undefined in that place: with
+  `rows = [[1, 2], null]`, `r = rows[:, 1]` stores `null`, and the
+  expression `rows[:, 1]` gives `[2, undefined]`.
+- **Order.** The value is evaluated first. The index axes before the first
+  slice that other axes follow read as the chain reads them, interleaved:
+  each evaluates its index and reads its element before the next axis is
+  evaluated. From the slice that other axes follow on, a declared class's
+  population is read before the bounds, as a single slice reads it; that
+  axis and every following axis are evaluated once, left to right, each
+  step checked right after its own axis; and then they apply, from the
+  outside in. So every such axis is evaluated once even when the slice
+  takes no item: `n[:, f()]` calls `f` when `n` is `null`, `r = n[:, k]`
+  depends on `k`, and an axis that changes an object or a population does
+  so before any item is read, where `n[:].map(row -> row[f()])` calls `f`
+  once for every item.
+- **Liveness.** Every read records what the equivalent single subscript or
+  slice records: the value's and the axes' own reads, a declared class's
+  population, and the property that an index reads from an object or
+  instance. A declaration or class-level rule that holds a multi-axis
+  subscript re-derives when the value, an axis or any element that it read
+  changes, and `why` lists those sources. `.value` snapshots a part as it
+  snapshots any operand. An error raised by the value or an axis propagates
+  through the existing transaction, so a failed statement rolls back, and
+  `suppose` sees and discards changes as usual.
+- **Where it stands.** A multi-axis subscript stands wherever a subscript
+  stands: in postfix chains, statements, assignments with `=` and `:=`,
+  returns, colon-led `assert:` statements, call arguments, list items,
+  object values, the conditions of `if`, `while` and conditional
+  expressions, the collections of `for`, `all`, `any` and counting
+  quantifiers, template interpolations, f-strings and string templates,
+  class-level rules, function, method, arrow and lambda bodies, and
+  comprehension sources. A header colon after it, as in
+  `for x in grid[:, 0]:`, ends the header, and the colons inside its
+  brackets are its own.
+- **Rendering.** A form that is a chain renders as that chain wherever a
+  rendering shows: `why` and `affects` report the rule
+  `cell = grid[2][1]` for `cell = grid[2, 1]`, `--graph` lists a standing
+  `if grid[k, 0] > 2:` as `if(grid[k][0]>2)`, and `grid[0, 1]()` raises
+  `TypeError("grid[0][1] is not a function")`. A slice that other axes
+  follow renders as written, with every axis after the value, separated by
+  commas without spaces, each axis as a single subscript renders it:
+  `grid[:,3]`, `grid[1:3,1:3]` and `grid[1][:,0]`, so `--graph` lists
+  `if(grid[:,0][k]>2)` and `grid[:, 0]()` raises
+  `TypeError("grid[:,0] is not a function")`. An object that would not
+  read back as the base of a postfix chain renders in parentheses, as in
+  `(a+b)[:,0]`. Every rendering reads back as the same syntax tree.
+- **Targets.** A multi-axis subscript is no assignment target, and through
+  each form an assignment, `delete` and `@` raise what they raise through
+  the chain or the slice that it is. `=` raises the accepted
+  `SyntaxError("Cannot assign to <target>")` with the rendering, as
+  `grid[1, 2] = 0` raises `SyntaxError("Cannot assign to grid[1][2]")` and
+  `grid[:, 1] = 0` raises `SyntaxError("Cannot assign to grid[:,1]")`; a
+  compound assignment raises
+  `SyntaxError("Invalid compound assignment target")` and `:=` raises
+  `SyntaxError("Invalid value assignment target")`, both at the operator.
+  `delete grid[0, 1]` and `grid[1, 0:2]@previous` act and raise as
+  `delete grid[0][1]` and `grid[1][0:2]@previous` do. A slice that other
+  axes follow is deleted and versioned as a slice is: `delete grid[:, 1]`
+  raises `SyntaxError("Cannot delete grid[:,1]")`, and `@` raises
+  `TypeError("State versions require a variable or object property")`.
+- Only inputs that failed to parse at the accepted revision change. The
+  three entries beginning
+  `Nucleoid reads cells, columns, blocks and parts of rows with multi-axis subscripts`
+  through
+  `Nucleoid applies a multi-axis subscript in a class level rule and rolls back a failed statement`
+  specify the executable behavior. `tests/multi_axis_subscripts.rs`
+  executes the rest.
+
 ## Integer range literals
 
 - [NUC 148](docs/nuc-0148.md) adds two range operators that build a list of
@@ -30986,6 +31127,40 @@ d = Person()
 c.parent = d
 b.ancestors
 # return: [{"ancestors":[{"ancestors":[],"id":"d"}],"id":"c","parent":{"ancestors":[],"id":"d"}},{"ancestors":[],"id":"d"}]
+---
+# Nucleoid reads cells, columns, blocks and parts of rows with multi-axis subscripts
+
+grid = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 0, 1, 2], [3, 4, 5, 6]]
+cell = grid[2, 1]
+column = grid[:, 3]
+block = grid[1:3, 1:3]
+part = grid[0, 1:3]
+assert: [cell, column, block, part], [0, [4, 8, 2, 6], [[6, 7], [0, 1]], [2, 3]]
+grid.shift()
+[cell, column, block, part]
+# return: [4,[8,2,6],[[0,1],[4,5]],[6,7]]
+---
+# Nucleoid reads three axes of nested lists with multi-axis subscripts
+
+cube = [[[1, 2], [3, 4]], [[5, 6], [7, 8]], [[9, 0], [1, 2]]]
+corner = cube[1, 1, 0]
+pillar = cube[:, 0, 1]
+assert: [corner, pillar], [7, [2, 6, 0]]
+cube.shift()
+[corner, pillar]
+# return: [1,[6,0]]
+---
+# Nucleoid applies a multi-axis subscript in a class level rule and rolls back a failed statement
+
+class Board
+$Board.left = $Board.cells[:, 0]
+b = Board(cells=[[1, 2], [3, 4]])
+if 0 in b.left: throw "blank"
+assert: b.left, [1, 3]
+try: b.cells = [[0, 2], [3, 4]] catch: assert: [error, b.left], ["blank", [1, 3]]
+c = Board(cells=[[5, 6], [7, 8]])
+c.left
+# return: [5,7]
 ---
 # Nucleoid counts related instances with exactly in a nested quantifier
 

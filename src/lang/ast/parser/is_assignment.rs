@@ -4,7 +4,7 @@ use super::expression::PathTarget;
 use super::{ArgumentContext, ExpressionContext, Parser, PythonCondition};
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Token};
-use crate::lang::ast::{Expr, ObjectEntry, Stmt, UnaryOp};
+use crate::lang::ast::{Axis, Expr, ObjectEntry, Stmt, UnaryOp};
 
 pub(super) fn begins_expression(token: &Token) -> bool {
     matches!(
@@ -94,6 +94,7 @@ fn push_children<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) 
             end,
             step,
         } => push_parts(object, [start, end, step], pending),
+        Expr::Subscript { object, axes } => push_axes(object, axes, pending),
         Expr::Conditional {
             condition,
             consequent,
@@ -153,6 +154,11 @@ fn push_parts<'a, const PARTS: usize>(
 ) {
     pending.push(object);
     pending.extend(parts.into_iter().flatten().map(Box::as_mut));
+}
+
+fn push_axes<'a>(object: &'a mut Expr, axes: &'a mut [Axis], pending: &mut Vec<&'a mut Expr>) {
+    pending.push(object);
+    pending.extend(axes.iter_mut().flat_map(Axis::parts_mut));
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

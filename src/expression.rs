@@ -6,7 +6,7 @@
 
 use crate::error::Result;
 use crate::lang::ast::reason::{self, Link};
-use crate::lang::ast::{BinaryOp, Expr, FunctionBody, TemplatePart, UnaryOp};
+use crate::lang::ast::{Axis, BinaryOp, Expr, FunctionBody, TemplatePart, UnaryOp};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
 
@@ -315,6 +315,7 @@ pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'
             end,
             step,
         } => visit_parts(object, [start, end, step].map(Option::as_deref), visit),
+        Expr::Subscript { object, axes } => visit_axes(object, axes, visit),
         Expr::Call { callee, arguments } => {
             visit(callee);
             visit_all(arguments, visit);
@@ -361,6 +362,13 @@ fn visit_parts<'a>(
 ) {
     visit(object);
     for part in parts.into_iter().flatten() {
+        visit(part);
+    }
+}
+
+fn visit_axes<'a>(object: &'a Expr, axes: &'a [Axis], visit: &mut impl FnMut(&'a Expr)) {
+    visit(object);
+    for part in axes.iter().flat_map(Axis::parts) {
         visit(part);
     }
 }
@@ -447,6 +455,7 @@ fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
         | Expr::Index { .. }
         | Expr::Slice { .. }
         | Expr::SteppedSlice { .. }
+        | Expr::Subscript { .. }
         | Expr::Call { .. }
         | Expr::List(_)
         | Expr::Super(_)

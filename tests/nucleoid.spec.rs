@@ -23815,6 +23815,56 @@ b.ancestors
 # return: [{"ancestors":[{"ancestors":[],"id":"d"}],"id":"c","parent":{"ancestors":[],"id":"d"}},{"ancestors":[],"id":"d"}]"#);
 }
 
+/// Nucleoid reads cells, columns, blocks and parts of rows with multi-axis subscripts
+#[rustfmt::skip]
+#[test]
+fn reads_cells_columns_blocks_and_parts_of_rows_with_multi_axis_subscripts() {
+    runner()("grid = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 0, 1, 2], [3, 4, 5, 6]]\ncell = grid[2, 1]\ncolumn = grid[:, 3]\nblock = grid[1:3, 1:3]\npart = grid[0, 1:3]\nassert: [cell, column, block, part], [0, [4, 8, 2, 6], [[6, 7], [0, 1]], [2, 3]]\ngrid.shift()\n[cell, column, block, part]\n# return: [4,[8,2,6],[[0,1],[4,5]],[6,7]]");
+    let mut run = runner();
+    run("grid = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 0, 1, 2], [3, 4, 5, 6]]");
+    run("cell = grid[2, 1]");
+    run("column = grid[:, 3]");
+    run("block = grid[1:3, 1:3]");
+    run("part = grid[0, 1:3]");
+    assert_eq!(run("[cell, column, block, part]"), serde_json::json!([0, [4, 8, 2, 6], [[6, 7], [0, 1]], [2, 3]]));
+    run("grid.shift()");
+    run(r#"[cell, column, block, part]
+
+# return: [4,[8,2,6],[[0,1],[4,5]],[6,7]]"#);
+}
+
+/// Nucleoid reads three axes of nested lists with multi-axis subscripts
+#[rustfmt::skip]
+#[test]
+fn reads_three_axes_of_nested_lists_with_multi_axis_subscripts() {
+    runner()("cube = [[[1, 2], [3, 4]], [[5, 6], [7, 8]], [[9, 0], [1, 2]]]\ncorner = cube[1, 1, 0]\npillar = cube[:, 0, 1]\nassert: [corner, pillar], [7, [2, 6, 0]]\ncube.shift()\n[corner, pillar]\n# return: [1,[6,0]]");
+    let mut run = runner();
+    run("cube = [[[1, 2], [3, 4]], [[5, 6], [7, 8]], [[9, 0], [1, 2]]]");
+    run("corner = cube[1, 1, 0]");
+    run("pillar = cube[:, 0, 1]");
+    assert_eq!(run("[corner, pillar]"), serde_json::json!([7, [2, 6, 0]]));
+    run("cube.shift()");
+    run(r#"[corner, pillar]
+
+# return: [1,[6,0]]"#);
+}
+
+/// Nucleoid applies a multi-axis subscript in a class level rule and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn applies_a_multi_axis_subscript_in_a_class_level_rule_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Board
+$Board.left = $Board.cells[:, 0]
+b = Board(cells=[[1, 2], [3, 4]])
+if 0 in b.left: throw "blank"
+assert: b.left, [1, 3]
+try: b.cells = [[0, 2], [3, 4]] catch: assert: [error, b.left], ["blank", [1, 3]]
+c = Board(cells=[[5, 6], [7, 8]])
+c.left
+# return: [5,7]"#);
+}
+
 /// Nucleoid counts related instances with exactly in a nested quantifier
 #[rustfmt::skip]
 #[test]

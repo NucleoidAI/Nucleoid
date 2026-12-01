@@ -1,3 +1,4 @@
+use super::axes::Axes;
 use super::counted::Counts;
 use super::paths::Paths;
 use super::primary::ObjectValues;
@@ -23,29 +24,43 @@ impl Parser {
             Err(error) => error,
         };
         let failed = if self.mentions_counting() {
-            *self = Parser {
-                line_breaks: line_breaks.clone(),
-                counts: Counts::Read,
-                ..Self::new(std::mem::take(&mut self.tokens))
-            };
-            match self.attempt_stages(&parse) {
+            let run = (Paths::Accepted, Axes::Accepted);
+            match self.attempt_run(&parse, &line_breaks, run) {
                 Ok(parsed) => return Ok(parsed),
                 Err(counted) => furthest(accepted, counted),
             }
         } else {
             accepted
         };
-        if !self.mentions_paths() {
+        let failed = if self.mentions_paths() {
+            match self.attempt_run(&parse, &line_breaks, (Paths::Read, Axes::Accepted)) {
+                Ok(parsed) => return Ok(parsed),
+                Err(pathed) => furthest(failed, pathed),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_axes() {
             return Err(failed);
         }
+        self.attempt_run(&parse, &line_breaks, (Paths::Read, Axes::Read))
+            .map_err(|subscripted| furthest(failed, subscripted))
+    }
+
+    fn attempt_run<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+        (paths, axes): (Paths, Axes),
+    ) -> Result<T> {
         *self = Parser {
-            line_breaks,
+            line_breaks: line_breaks.to_vec(),
             counts: Counts::Read,
-            paths: Paths::Read,
+            paths,
+            axes,
             ..Self::new(std::mem::take(&mut self.tokens))
         };
-        self.attempt_stages(&parse)
-            .map_err(|pathed| furthest(failed, pathed))
+        self.attempt_stages(parse)
     }
 
     fn attempt_stages<T>(&mut self, parse: &impl Fn(&mut Self) -> Result<T>) -> Result<T> {
@@ -67,6 +82,7 @@ impl Parser {
             additional_stage: Some(stage),
             counts: self.counts,
             paths: self.paths,
+            axes: self.axes,
             ..Self::new(std::mem::take(&mut self.tokens))
         };
         self.attempt_source(parse).map_err(|_| accepted)
@@ -84,6 +100,7 @@ impl Parser {
             additional_stage: self.additional_stage,
             counts: self.counts,
             paths: self.paths,
+            axes: self.axes,
             ..Self::new(std::mem::take(&mut self.tokens))
         };
         self.attempt_complete(parse, &line_breaks)
@@ -132,6 +149,7 @@ impl Parser {
             ranges: self.ranges,
             counts: self.counts,
             paths: self.paths,
+            axes: self.axes,
             ..Self::new(std::mem::take(&mut self.tokens))
         }
     }

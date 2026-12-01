@@ -1,0 +1,12 @@
+{"id":"synth-180-0001","description":"A multi-axis subscript reads one seat of a cinema by its row and its number","code":"seats = [[\"A1\", \"A2\", \"A3\"], [\"B1\", \"B2\", \"B3\"]]\nseats[1, 2]","return":"\"B3\""}
+{"id":"synth-180-0002","description":"A column of a sales sheet totals one product over every month","code":"sales = [[3, 5], [4, 1], [2, 6]]\nsales[:, 1].sum()","return":"12"}
+{"id":"synth-180-0003","description":"A block of rows and columns crops the middle of a picture","code":"picture = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 0, 1]]\npicture[1:3, 1:3]","return":"[[5,6],[9,0]]"}
+{"id":"synth-180-0004","description":"Part of a row reads the first three hours of one day of a timetable","code":"week = [[1, 2, 3, 4], [5, 6, 7, 8]]\nweek[1, 0:3]","return":"[5,6,7]"}
+{"id":"synth-180-0005","description":"Three axes read one color channel of one pixel","code":"image = [[[255, 0, 0], [0, 255, 0]], [[0, 0, 255], [9, 9, 9]]]\nimage[1, 0, 2]","return":"255"}
+{"id":"synth-180-0006","description":"A slice of strings gives each word to the next axis, which reads its first letter","code":"words = [\"tea\", \"oak\", \"pie\"]\nwords[:, 0].join(\"\")","return":"\"top\""}
+{"id":"synth-180-0007","description":"A lambda's parameter chooses each column, which transposes a grid","code":"grid = [[1, 2, 3], [4, 5, 6]]\n[0, 1, 2].map(c -> grid[:, c])","return":"[[1,4],[2,5],[3,6]]"}
+{"id":"synth-180-0008","description":"A function's parameter chooses the column of scores to total","code":"scores = [[9, 7], [6, 8], [5, 10]]\ndef total(player) => scores[:, player].sum()\n[total(0), total(1)]","return":"[20,25]"}
+{"id":"synth-180-0009","description":"A class level rule keeps the corner of every board as its cells change","code":"class Board\n$Board.corner = $Board.cells[1, 1]\nb = Board(cells=[[1, 2], [3, 4]])\nb.cells = [[5, 6], [7, 8]]\nb.corner","return":"8"}
+{"id":"synth-180-0010","description":"A column follows the grid when a row is added","code":"grid = [[1, 2], [3, 4]]\nright = grid[:, 1]\ngrid.push([5, 6])\nright","return":"[2,4,6]"}
+{"id":"synth-180-0011","description":"A column of records reads one field of every record","code":"orders = [{item: \"tea\", qty: 2}, {item: \"jam\", qty: 5}]\norders[:, \"qty\"]","return":"[2,5]"}
+{"id":"synth-180-0012","description":"Steps on both axes turn a grid upside down and mirror every row","code":"grid = [[1, 2, 3], [4, 5, 6]]\ngrid[::-1, ::-1]","return":"[[6,5,4],[3,2,1]]"}

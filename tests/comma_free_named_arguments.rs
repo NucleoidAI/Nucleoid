@@ -459,7 +459,7 @@ fn only_the_new_cases_write_comma_free_named_arguments_and_they_run_every_assert
     }
     assert_eq!(written, 6);
     assert_eq!(assertions, 10);
-    assert_eq!(cases, 1437);
+    assert_eq!(cases, 1443);
 }
 
 #[test]

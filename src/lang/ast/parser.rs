@@ -1,4 +1,5 @@
 mod at_variable;
+mod axes;
 mod class;
 mod comprehension;
 mod control;
@@ -31,6 +32,7 @@ use crate::error::{Error, Position, Result};
 use crate::lang::ast::{BinaryOp, Expr, LogicalOp, Parameter, ParameterDefault, Stmt};
 use crate::reasoning::Stage;
 use at_variable::Rejection;
+use axes::Axes;
 use counted::{CountedPrefix, Counts};
 use is_assignment::Items;
 use list::ListSeparators;
@@ -148,6 +150,7 @@ struct Parser {
     ranges: Ranges,
     counts: Counts,
     paths: Paths,
+    axes: Axes,
     reservation: Reservation,
     operand: Option<Expr>,
     /// Python-style conditional attempts by `if` token position and nesting
@@ -245,6 +248,7 @@ impl Parser {
             ranges: Ranges::Accepted,
             counts: Counts::Accepted,
             paths: Paths::Accepted,
+            axes: Axes::Accepted,
             reservation: Reservation::Open,
             operand: None,
             python_conditions: HashMap::new(),

@@ -3221,6 +3221,15 @@ cy.next = dee
 [turns.length, after.length]
 # return: [4,4]
 ---
+# Nucleoid reads a column that a function parameter chooses with a multi-axis subscript
+
+grid = [[1, 2, 3], [4, 5, 6]]
+def column(c) => grid[:, c]
+assert: [column(0), column(2)], [[1, 4], [3, 6]]
+grid.push([7, 8, 9])
+column(1)
+# return: [2,5,8]
+---
 # Nucleoid states how many instances meet a condition with at least
 
 class Shift

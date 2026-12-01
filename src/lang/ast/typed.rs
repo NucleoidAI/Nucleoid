@@ -39,9 +39,11 @@ impl<'a> Ast<'a> {
             | Expr::This
             | Expr::Member { .. }
             | Expr::Transitive { .. } => Ast::Identifier(identifier::Identifier::new(node)),
-            Expr::List(_) | Expr::Index { .. } | Expr::Slice { .. } | Expr::SteppedSlice { .. } => {
-                Ast::Array(array::Array::new(node))
-            }
+            Expr::List(_)
+            | Expr::Index { .. }
+            | Expr::Slice { .. }
+            | Expr::SteppedSlice { .. }
+            | Expr::Subscript { .. } => Ast::Array(array::Array::new(node)),
             Expr::ObjectLiteral(_) | Expr::SpreadObject(_) | Expr::Enum(_) => {
                 Ast::Object(object::Object::new(node))
             }

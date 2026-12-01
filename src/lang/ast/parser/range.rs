@@ -75,6 +75,7 @@ impl Parser {
             additional_stage: self.additional_stage,
             counts: self.counts,
             paths: self.paths,
+            axes: self.axes,
             ..Parser::new(std::mem::take(&mut self.tokens))
         };
         self.attempt_lines(parse)

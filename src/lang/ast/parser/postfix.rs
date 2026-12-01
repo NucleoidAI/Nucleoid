@@ -37,8 +37,7 @@ impl Parser {
                     expression = self.member(expression, property);
                 }
                 Token::LeftBracket => {
-                    self.advance();
-                    expression = self.subscript(expression)?;
+                    expression = self.subscript(expression, &mut chain)?;
                 }
                 Token::LeftParen => {
                     self.advance();
@@ -83,57 +82,6 @@ impl Parser {
             Token::Keyword(keyword) => Ok(keyword.as_str().to_string()),
             other => Err(self.error(expected_property(&other))),
         }
-    }
-
-    fn subscript(&mut self, object: Expr) -> Result<Expr> {
-        if self.eat(&Token::Colon) {
-            return self.slice(object, None);
-        }
-
-        let index = self.reserved(Self::clause_expression)?;
-
-        if self.eat(&Token::Colon) {
-            return self.slice(object, Some(Box::new(index)));
-        }
-
-        self.expect(&Token::RightBracket)?;
-
-        Ok(Expr::Index {
-            object: Box::new(object),
-            index: Box::new(index),
-        })
-    }
-
-    fn slice(&mut self, object: Expr, start: Option<Box<Expr>>) -> Result<Expr> {
-        let end = self.slice_part()?;
-
-        if !self.eat(&Token::Colon) {
-            self.expect(&Token::RightBracket)?;
-            return Ok(Expr::Slice {
-                object: Box::new(object),
-                start,
-                end,
-            });
-        }
-
-        let step = self.slice_part()?;
-        self.expect(&Token::RightBracket)?;
-
-        Ok(Expr::SteppedSlice {
-            object: Box::new(object),
-            start,
-            end,
-            step,
-        })
-    }
-
-    fn slice_part(&mut self) -> Result<Option<Box<Expr>>> {
-        if self.check(&Token::RightBracket) || self.check(&Token::Colon) {
-            return Ok(None);
-        }
-
-        let part = self.reserved(|parser| parser.within(true, Self::expression))?;
-        Ok(Some(Box::new(part)))
     }
 
     pub(super) fn arguments(&mut self, context: ArgumentContext) -> Result<Vec<Expr>> {

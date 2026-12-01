@@ -4,7 +4,7 @@
 
 use crate::error::{Error, Result};
 use crate::lang::ast::reason::{self, Link};
-use crate::lang::ast::{Expr, ObjectEntry, Stmt, TemplatePart, literal};
+use crate::lang::ast::{Axis, Expr, ObjectEntry, Stmt, TemplatePart, literal};
 use crate::nuc::Outcome;
 use crate::runtime::{MAX_DEPTH, Runtime};
 use crate::scope::Scope;
@@ -51,7 +51,8 @@ impl Runtime {
             | Expr::Version { .. }
             | Expr::Index { .. }
             | Expr::Slice { .. }
-            | Expr::SteppedSlice { .. } => self.freeze_access(expression, scope),
+            | Expr::SteppedSlice { .. }
+            | Expr::Subscript { .. } => self.freeze_access(expression, scope),
             Expr::Binary { .. }
             | Expr::Logical { .. }
             | Expr::Conditional { .. }
@@ -186,7 +187,29 @@ impl Runtime {
                 end: self.freeze_part(end.as_deref(), scope)?,
                 step: self.freeze_part(step.as_deref(), scope)?,
             },
+            Expr::Subscript { object, axes } => self.freeze_subscript(object, axes, scope)?,
             other => other.clone(),
+        })
+    }
+
+    fn freeze_subscript(
+        &mut self,
+        object: &Expr,
+        axes: &[Axis],
+        scope: &mut Scope,
+    ) -> Result<Expr> {
+        let object = Box::new(self.freeze(object, scope)?);
+        let mut frozen = Vec::with_capacity(axes.len());
+        for written in axes {
+            let mut copy = written.clone();
+            for part in copy.parts_mut() {
+                *part = self.freeze(part, scope)?;
+            }
+            frozen.push(copy);
+        }
+        Ok(Expr::Subscript {
+            object,
+            axes: frozen,
         })
     }
 

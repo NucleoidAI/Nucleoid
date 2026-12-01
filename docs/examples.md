@@ -4877,6 +4877,27 @@ trip.length
   out and the trip reaches three stations. See [NUC 179](nuc-0179.md) and
   the [root contract](../nucleoid.spec.md#transitive-property-paths).
 
+## Multi-axis subscripts
+
+**Multi-axis subscripts cut a picture into tiles**
+
+```nuc
+picture = [[1, 2, 3, 4], [5, 6, 7, 8]]
+tiles = [0, 2].map(c -> picture[:, c:c + 2])
+assert: tiles, [[[1, 2], [5, 6]], [[3, 4], [7, 8]]]
+picture.push([9, 0, 1, 2])
+tiles
+# return: [[[1,2],[5,6],[9,0]],[[3,4],[7,8],[1,2]]]
+```
+
+- `picture[:, c:c + 2]` keeps every row of the picture and, from each row,
+  the two pixels that start at column `c`, so each tile is a strip two
+  pixels wide. The callback's parameter `c` chooses the strip, which a
+  nested callback such as `picture.map(row -> row[c:c + 2])` cannot read.
+- `tiles` is live: a third row of pixels adds a row to both tiles. See
+  [NUC 180](nuc-0180.md) and the
+  [root contract](../nucleoid.spec.md#multi-axis-subscripts).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every room within its beds**

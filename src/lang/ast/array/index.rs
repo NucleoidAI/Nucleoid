@@ -92,13 +92,18 @@ impl Runtime {
     pub(super) fn slice_base(&mut self, object: &Expr, scope: &mut Scope) -> Result<Value> {
         // A class's instances are read before the bounds, as `Name.slice()`
         // reads them before its arguments, and sliced like a list.
-        Ok(match self.evaluate(object, scope)? {
+        let base = self.evaluate(object, scope)?;
+        Ok(self.population_of(base))
+    }
+
+    pub(super) fn population_of(&mut self, base: Value) -> Value {
+        match base {
             Value::Class(name) => match self.population(&name) {
                 Some(instances) => Value::List(instances),
                 None => Value::Class(name),
             },
             base => base,
-        })
+        }
     }
 
     pub(super) fn slice_part(

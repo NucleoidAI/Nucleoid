@@ -1,6 +1,6 @@
 //! Ordered canonical assertions, including nested function and template bodies.
 
-use nucleoid::lang::ast::{Expr, FunctionBody, Stmt, TemplatePart};
+use nucleoid::lang::ast::{Axis, Expr, FunctionBody, Stmt, TemplatePart};
 
 pub fn protected_assertions(statements: &[Stmt]) -> Vec<String> {
     let mut assertions = Vec::new();
@@ -145,6 +145,12 @@ fn expression_assertions(expression: &Expr, assertions: &mut Vec<String>) {
         } => {
             expression_assertions(object, assertions);
             for part in start.iter().chain(end).chain(step) {
+                expression_assertions(part, assertions);
+            }
+        }
+        Expr::Subscript { object, axes } => {
+            expression_assertions(object, assertions);
+            for part in axes.iter().flat_map(Axis::parts) {
                 expression_assertions(part, assertions);
             }
         }

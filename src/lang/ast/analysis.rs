@@ -52,7 +52,8 @@ impl Expr {
             Expr::Member { object, .. }
             | Expr::Index { object, .. }
             | Expr::Slice { object, .. }
-            | Expr::SteppedSlice { object, .. } => object.first(),
+            | Expr::SteppedSlice { object, .. }
+            | Expr::Subscript { object, .. } => object.first(),
             Expr::Version { reference, .. } => reference.first(),
             Expr::Call { callee, .. } => callee.first(),
             Expr::Of { operand, .. } => operand.first(),
@@ -67,7 +68,8 @@ impl Expr {
             Expr::Member { object, .. }
             | Expr::Index { object, .. }
             | Expr::Slice { object, .. }
-            | Expr::SteppedSlice { object, .. } => Some(object),
+            | Expr::SteppedSlice { object, .. }
+            | Expr::Subscript { object, .. } => Some(object),
             Expr::Version { reference, .. } => Some(reference),
             _ => None,
         }
@@ -87,7 +89,8 @@ impl Expr {
             | Expr::Transitive { object, .. }
             | Expr::Index { object, .. }
             | Expr::Slice { object, .. }
-            | Expr::SteppedSlice { object, .. } => object.contains_reasoning(),
+            | Expr::SteppedSlice { object, .. }
+            | Expr::Subscript { object, .. } => object.contains_reasoning(),
             Expr::Version { reference, .. } => reference.contains_reasoning(),
             Expr::Unary { operand, .. } | Expr::Delete(operand) | Expr::Of { operand, .. } => {
                 operand.contains_reasoning()
@@ -144,7 +147,8 @@ impl Expr {
             Expr::Member { object, .. }
             | Expr::Index { object, .. }
             | Expr::Slice { object, .. }
-            | Expr::SteppedSlice { object, .. } => object.version_view(),
+            | Expr::SteppedSlice { object, .. }
+            | Expr::Subscript { object, .. } => object.version_view(),
             _ => false,
         }
     }

@@ -3375,6 +3375,31 @@ ready
   reached as well, and the site waits until it goes live too. See the
   [root contract](nucleoid.spec.md#transitive-property-paths).
 
+## Multi-axis subscripts
+
+**Multi-axis subscripts read the down words of a crossword**
+
+```nuc
+rows = ["bats", "aloe", "dent"]
+down = [0, 1, 2, 3].map(c -> rows[:, c].join(""))
+assert: down, ["bad", "ale", "ton", "set"]
+rows = ["hats", "aloe", "dent"]
+down
+# return: ["had","ale","ton","set"]
+```
+
+- [NUC 180](docs/nuc-0180.md) adds multi-axis subscripts
+  `VALUE[AXIS, AXIS, ...]`, the axis-per-comma subscripts of NumPy, Julia
+  and MATLAB. Each axis is an index or a slice, applied from the outside
+  in: `rows[1, 2]` reads `rows[1][2]`, and a slice axis keeps the items it
+  takes and applies the remaining axes to each of them, so `rows[:, c]`
+  reads column `c`, one letter from every row.
+- `down` spells the crossword's down words, one for each column, and
+  follows every change: once the first across word is "hats", the first
+  down word is "had". Each column is chosen by the callback's own parameter
+  `c`, which a nested callback such as `rows.map(r -> r[c])` cannot read.
+  See the [root contract](nucleoid.spec.md#multi-axis-subscripts).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every match to two players**

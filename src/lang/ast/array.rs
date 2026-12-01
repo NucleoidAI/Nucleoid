@@ -1,6 +1,7 @@
 //! Lists: literals, indexing, slicing and list operations.
 
 mod aggregate;
+mod axes;
 mod flat;
 mod index;
 mod query;
@@ -79,6 +80,7 @@ impl<'a> Array<'a> {
                 step.as_deref(),
                 scope,
             ),
+            Expr::Subscript { object, axes } => runtime.evaluate_subscript(object, axes, scope),
             other => Err(Error::type_error(format!("{other} is not a list"))),
         }
     }

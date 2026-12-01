@@ -26,6 +26,7 @@ pub mod parameter;
 pub mod parser;
 pub mod quantified;
 pub mod reason;
+mod subscript;
 pub mod template;
 mod transitive;
 mod typed;
@@ -34,6 +35,7 @@ pub mod version;
 pub use counting::Counting;
 pub use parameter::ParameterDefault;
 pub use parser::{Program, parse, parse_expression, parse_program};
+pub use subscript::Axis;
 pub use transitive::Repetition;
 
 use std::sync::Arc;
@@ -223,6 +225,10 @@ pub enum Expr {
         start: Option<Box<Expr>>,
         end: Option<Box<Expr>>,
         step: Option<Box<Expr>>,
+    },
+    Subscript {
+        object: Box<Expr>,
+        axes: Vec<Axis>,
     },
     Call {
         callee: Box<Expr>,

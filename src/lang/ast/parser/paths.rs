@@ -18,7 +18,7 @@ fn repetition(token: &Token) -> Option<Repetition> {
     }
 }
 
-fn spelled(name: &Token, width: usize) -> bool {
+pub(super) fn spelled(name: &Token, width: usize) -> bool {
     match name {
         Token::Identifier(name) => name.chars().count() == width,
         Token::Keyword(keyword) => *keyword != Keyword::Null && keyword.as_str().len() == width,
@@ -74,7 +74,7 @@ impl Parser {
         (touches(name, suffix) && !self.begins_operand(1)).then_some(repetition)
     }
 
-    fn begins_operand(&self, offset: usize) -> bool {
+    pub(super) fn begins_operand(&self, offset: usize) -> bool {
         let index = self.position + offset;
         match self.peek_at(offset) {
             Token::Dot if self.dots == Dots::Accepted => receiver_dot(&self.tokens, index),

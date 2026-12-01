@@ -295,7 +295,7 @@ fn only_the_new_cases_call_remove_where_and_they_run_every_assertion() {
     }
     assert_eq!(removing, 7);
     assert_eq!(assertions, 21);
-    assert_eq!(cases, 1437);
+    assert_eq!(cases, 1443);
 }
 
 #[test]
