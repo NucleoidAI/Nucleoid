@@ -611,7 +611,7 @@ fn all_1121_previous_synthesized_records_remain_byte_exact_with_future_tails_all
         ("20", 48, 0xfb37_d596_1b7b_aae6),
         ("21", 120, 0xcc0d_b40c_2dca_ffc0),
         ("22", 5, 0xd492_bb31_ff05_4791),
-        ("23", 5, 0xa0f9_de1a_17b4_8e6c),
+        ("23", 5, 0xc616_3746_629f_71cc),
         ("24", 4, 0x911b_aa6b_0a59_211a),
         ("25", 4, 0x6971_3174_1a7a_2ae8),
         ("26", 4, 0x6720_a4fd_0211_18e1),

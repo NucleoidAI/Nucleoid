@@ -6,7 +6,7 @@ use crate::error::{Error, Result};
 use crate::lang::ast::Expr;
 use crate::lang::ast::lexer::{Keyword, Spanned, Token};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Dots {
     Accepted,
     Receivers,

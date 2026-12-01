@@ -6,6 +6,7 @@ use crate::lang::ast::lexer::{Token, excerpt, interpolation_end};
 use crate::lang::ast::{Expr, TemplatePart};
 
 pub(super) const UNTERMINATED_TEMPLATE: &str = "Unterminated template expression";
+pub(super) const TEMPLATE_FORM: &str = "template";
 
 #[derive(Clone, Copy)]
 pub(super) enum Remainder {
@@ -158,7 +159,8 @@ impl Parser {
         source: &str,
         remainder: Remainder,
     ) -> (Result<Expr>, Option<Position>) {
-        let fresh = match Parser::from_source(source) {
+        let origin = self.inner_origin(self.origin.ceiling, self.origin.tokens);
+        let fresh = match Parser::from_source_within(source, origin) {
             Ok(fresh) => fresh,
             Err(error) => return (Err(error), None),
         };
@@ -168,9 +170,6 @@ impl Parser {
             list_separators: self.list_separators,
             object_values: self.object_values,
             additional_stage: self.additional_stage,
-            in_class: self.in_class,
-            dots: self.dots,
-            receiver: self.receiver.clone(),
             selves: self.selves,
             sections: self.sections,
             ranges: self.ranges,
@@ -178,7 +177,6 @@ impl Parser {
             paths: self.paths,
             axes: self.axes,
             patterns: self.patterns,
-            if_statements: self.if_statements,
             ..fresh
         };
         let expression = match remainder {
@@ -191,7 +189,7 @@ impl Parser {
         (expression, parser.misplaced_every)
     }
 
-    fn whole_expression(&mut self, form: &str) -> Result<Expr> {
+    pub(super) fn whole_expression(&mut self, form: &str) -> Result<Expr> {
         self.skip_layout();
         let expression =
             self.nested_expression_in(ExpressionContext::Interpolation, Self::conditional)?;

@@ -68,7 +68,7 @@ impl Parser {
         match self.advance() {
             Token::Dot if self.reads_behind() => self.receiver_read(),
             Token::Number(number) => Ok(Expr::Number(number)),
-            Token::Str(string) => Ok(Expr::String(string)),
+            Token::Str(string) => self.quoted_string(string),
             Token::StringTemplate(template) => self.string_template(&template),
             Token::FString(template) => self.f_string(&template),
             Token::Template(template) => self.template(&template),

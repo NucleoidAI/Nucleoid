@@ -1,6 +1,7 @@
 mod indentation;
 mod raw;
 mod scanner;
+mod slashes;
 mod source;
 mod token;
 
@@ -8,7 +9,8 @@ use std::ops::Range;
 
 use crate::error::{Position, Result};
 use indentation::{Lines, layout};
-use scanner::scan_until;
+use scanner::{Input, Scan, Window, scan_until};
+pub(crate) use slashes::Slashes;
 pub(super) use source::tokenize_source;
 pub use token::{Keyword, Token};
 
@@ -71,22 +73,29 @@ pub struct Spanned {
     pub position: Position,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct BracedString {
+    pub(crate) position: Position,
+    pub(crate) raw: String,
+}
+
 pub(super) struct SourceTokens {
     pub(super) tokens: Vec<Spanned>,
     pub(super) line_breaks: Vec<Position>,
+    pub(super) braced: Vec<BracedString>,
 }
 
 pub fn tokenize(source: &str) -> Result<Vec<Spanned>> {
     let lines = Lines::new(source);
-    let (flat, _) = scan_until(source, &lines, |_| false)?;
-    Ok(layout(flat, lines.end()))
+    let scan = scan_until(source, &lines, Input::Whole, |_, _| false)?;
+    Ok(layout(scan.scanned, lines.end()))
 }
 
 /// Finds an interpolation's closing brace using the same literal/comment rules
 /// as its expression parser, without lexing the template text that follows it.
 pub(crate) fn interpolation_end(source: &str) -> Result<Option<usize>> {
     let mut depth = 0usize;
-    let (_, end) = scan_until(source, &Lines::new(source), |token| {
+    let scan = scan_until(source, &Lines::new(source), Input::Whole, |token, _| {
         match token {
             Token::LeftBrace => depth += 1,
             Token::RightBrace if depth == 0 => return true,
@@ -95,7 +104,189 @@ pub(crate) fn interpolation_end(source: &str) -> Result<Option<usize>> {
         }
         false
     })?;
-    Ok(end)
+    Ok(scan.stopped)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Extent {
+    pub(crate) end: usize,
+    pub(crate) tokens: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Frame {
+    Closed(Extent),
+    Open,
+}
+
+struct Pending {
+    left: usize,
+    first: usize,
+    shared: bool,
+}
+
+pub(crate) fn brace_frames(raw: &str, root: usize, slashes: &mut Slashes) -> Vec<(usize, Frame)> {
+    let body = root + 1;
+    let source = raw.get(body..).unwrap_or_default();
+    let mut frames = Vec::new();
+    let mut pending = vec![Pending {
+        left: root,
+        first: 0,
+        shared: true,
+    }];
+    let mut depth = 0usize;
+    let mut index = 0usize;
+    let input = Input::Window(Window {
+        raw,
+        base: body,
+        slashes,
+    });
+    let scanned = scan_until(source, &Lines::new(source), input, |token, start| {
+        let at = body + start;
+        match token {
+            Token::LeftParen | Token::LeftBracket => depth += 1,
+            Token::RightParen | Token::RightBracket => depth = depth.saturating_sub(1),
+            Token::LeftBrace => pending.push(Pending {
+                left: at,
+                first: index + 1,
+                shared: depth == 0,
+            }),
+            Token::RightBrace => {
+                if let Some(open) = pending.pop().filter(|open| open.shared) {
+                    let extent = Extent {
+                        end: at - (open.left + 1),
+                        tokens: index - open.first,
+                    };
+                    frames.push((open.left, Frame::Closed(extent)));
+                }
+            }
+            _ => {}
+        }
+        if *token != Token::Newline {
+            index += 1;
+        }
+        false
+    });
+    if scanned.is_ok() {
+        for open in pending.into_iter().filter(|open| open.shared) {
+            frames.push((open.left, Frame::Open));
+        }
+    }
+    frames
+}
+
+const FIRST_WINDOW: usize = 128;
+
+enum Found {
+    Closed(Extent),
+    Open,
+    Unread,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Cut {
+    Whole,
+    Spaced,
+    Rough,
+}
+
+fn rough_window(source: &str, bytes: usize) -> (&str, Cut) {
+    if bytes >= source.len() {
+        return (source, Cut::Whole);
+    }
+    let mut cut = bytes;
+    while !source.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    (excerpt(source, 0..cut), Cut::Rough)
+}
+
+fn spaced_window(source: &str, bytes: usize) -> (&str, Cut) {
+    if bytes >= source.len() {
+        return (source, Cut::Whole);
+    }
+    let space = source
+        .as_bytes()
+        .get(..bytes)
+        .and_then(|head| head.iter().rposition(u8::is_ascii_whitespace));
+    match space {
+        Some(space) if space > 0 => (excerpt(source, 0..space), Cut::Spaced),
+        _ => rough_window(source, bytes),
+    }
+}
+
+fn extent_within(
+    raw: &str,
+    body: usize,
+    (window, cut): (&str, Cut),
+    tokens: usize,
+    slashes: &mut Slashes,
+) -> Found {
+    let beyond = tokens + 1;
+    let mut depth = 0usize;
+    let mut counted = 0usize;
+    let mut closed = false;
+    let input = Input::Window(Window {
+        raw,
+        base: body,
+        slashes,
+    });
+    let scan = scan_until(window, &Lines::new(window), input, |token, _| {
+        match token {
+            Token::RightBrace if depth == 0 => {
+                closed = true;
+                return true;
+            }
+            Token::RightBrace => depth -= 1,
+            Token::LeftBrace => depth += 1,
+            _ => {}
+        }
+        if *token != Token::Newline {
+            counted += 1;
+        }
+        counted > beyond
+    });
+    match scan {
+        Ok(Scan {
+            stopped: Some(end), ..
+        }) if closed && counted <= tokens => Found::Closed(Extent {
+            end,
+            tokens: counted,
+        }),
+        Ok(_) if closed || counted > beyond => Found::Open,
+        _ if counted > tokens && cut != Cut::Rough => Found::Open,
+        _ if cut == Cut::Whole => Found::Open,
+        _ => Found::Unread,
+    }
+}
+
+pub(crate) fn brace_extent(
+    raw: &str,
+    body: usize,
+    bytes: usize,
+    tokens: usize,
+    slashes: &mut Slashes,
+) -> Option<Extent> {
+    let source = raw.get(body..)?;
+    let first = if bytes > FIRST_WINDOW {
+        extent_within(
+            raw,
+            body,
+            spaced_window(source, FIRST_WINDOW),
+            tokens,
+            slashes,
+        )
+    } else {
+        Found::Unread
+    };
+    let found = match first {
+        Found::Unread => extent_within(raw, body, rough_window(source, bytes), tokens, slashes),
+        found => found,
+    };
+    match found {
+        Found::Closed(extent) => Some(extent),
+        Found::Open | Found::Unread => None,
+    }
 }
 
 #[cfg(test)]

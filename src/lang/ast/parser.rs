@@ -1,5 +1,6 @@
 mod at_variable;
 mod axes;
+mod braces;
 mod class;
 mod comprehension;
 mod control;
@@ -28,12 +29,13 @@ mod template;
 
 use std::collections::{BTreeMap, HashMap};
 
-use super::lexer::{Keyword, Spanned, Token};
+use super::lexer::{BracedString, Keyword, Spanned, Token};
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::{BinaryOp, Expr, ListPattern, LogicalOp, Parameter, ParameterDefault, Stmt};
 use crate::reasoning::Stage;
 use at_variable::Rejection;
 use axes::Axes;
+use braces::{Memos, Origin};
 use counted::{CountedPrefix, Counts};
 use is_assignment::Items;
 use list::ListSeparators;
@@ -81,6 +83,9 @@ const EVERY_INSIDE_IF: &str = "Use all instead of every inside if";
 /// How deeply expressions and blocks may nest. Recursive descent uses the
 /// stack, so the limit is what keeps a pathological source from overflowing it.
 const MAX_NESTING: usize = 64;
+
+const EXPRESSIONS_TOO_DEEP: &str = "Expressions are nested too deeply";
+const STATEMENTS_TOO_DEEP: &str = "Statements are nested too deeply";
 
 /// How many operands one chain of operators may have. Chains are built
 /// iteratively so they escape `MAX_NESTING`, but they still produce a deep tree
@@ -170,6 +175,9 @@ struct Parser {
     if_statements: usize,
     guarded_assignment_depth: Option<usize>,
     misplaced_every: Option<Position>,
+    braced: Vec<BracedString>,
+    memos: Memos,
+    origin: Origin,
 }
 
 /// A qualified Python-style condition and the position after its `else`.
@@ -266,6 +274,9 @@ impl Parser {
             if_statements: 0,
             guarded_assignment_depth: None,
             misplaced_every: None,
+            braced: Vec::new(),
+            memos: Memos::default(),
+            origin: Origin::default(),
         }
     }
 
@@ -337,7 +348,7 @@ impl Parser {
     }
 
     fn settle<T>(&self, parsed: T) -> Result<T> {
-        debug_assert_eq!(self.if_statements, 0);
+        debug_assert_eq!(self.if_statements, self.origin.if_statements);
         match self.misplaced_every {
             Some(position) => Err(Error::syntax(EVERY_INSIDE_IF).at(position)),
             None => Ok(parsed),

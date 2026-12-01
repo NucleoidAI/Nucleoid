@@ -1,5 +1,5 @@
 use super::is_assignment::Items;
-use super::{ArgumentContext, MAX_NESTING, Parser, Program, SupposePremise};
+use super::{ArgumentContext, MAX_NESTING, Parser, Program, STATEMENTS_TOO_DEEP, SupposePremise};
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Token};
 use crate::lang::ast::{Expr, Stmt};
@@ -118,9 +118,9 @@ impl Parser {
         debug_assert_eq!(self.items, Items::Plain);
         self.depth += 1;
 
-        if self.depth > MAX_NESTING {
+        if self.depth > MAX_NESTING || self.origin.exceeds(self.depth) {
             self.depth -= 1;
-            return Err(self.error("Statements are nested too deeply"));
+            return Err(self.error(STATEMENTS_TOO_DEEP));
         }
 
         let depth = self.depth;

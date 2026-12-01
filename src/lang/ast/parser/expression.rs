@@ -1,5 +1,8 @@
 use super::is_assignment::Branches;
-use super::{CompoundOp, ExpressionContext, MAX_CHAIN, MAX_NESTING, Parser, PythonCondition};
+use super::{
+    CompoundOp, EXPRESSIONS_TOO_DEEP, ExpressionContext, MAX_CHAIN, MAX_NESTING, Parser,
+    PythonCondition,
+};
 use crate::error::{Error, Result};
 use crate::lang::ast::lexer::{Keyword, Token};
 use crate::lang::ast::{BinaryOp, Expr, LogicalOp, SetOperation};
@@ -78,9 +81,9 @@ impl Parser {
     ) -> Result<Expr> {
         self.depth += 1;
 
-        if self.depth > MAX_NESTING {
+        if self.depth > MAX_NESTING || self.origin.exceeds(self.depth) {
             self.depth -= 1;
-            return Err(self.error("Expressions are nested too deeply"));
+            return Err(self.error(EXPRESSIONS_TOO_DEEP));
         }
 
         let depth = self.depth;

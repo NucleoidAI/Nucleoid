@@ -77,7 +77,7 @@ impl Parser {
             paths: self.paths,
             axes: self.axes,
             patterns: self.patterns,
-            ..Parser::new(std::mem::take(&mut self.tokens))
+            ..self.renewed()
         };
         self.attempt_lines(parse)
             .map_err(|ranged| furthest(accepted, ranged))

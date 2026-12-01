@@ -2,10 +2,11 @@ use std::ops::Range;
 
 use logos::Logos;
 
-use super::indentation::{Lines, line_position, line_position_without_comments};
-use super::raw::Raw;
+use super::indentation::{Cursor, Lines};
+use super::raw::{Quoted, Raw};
+use super::slashes::Slashes;
 use super::token::Token;
-use super::{EXPECTED_VERSION_SELECTOR, excerpt};
+use super::{BracedString, EXPECTED_VERSION_SELECTOR, excerpt, unescape};
 use crate::error::{Error, Position, Result};
 
 pub(super) struct Scanned {
@@ -16,13 +17,31 @@ pub(super) struct Scanned {
     pub(super) indent: usize,
 }
 
+pub(super) enum Input<'a> {
+    Whole,
+    Window(Window<'a>),
+}
+
+pub(super) struct Window<'a> {
+    pub(super) raw: &'a str,
+    pub(super) base: usize,
+    pub(super) slashes: &'a mut Slashes,
+}
+
+pub(super) struct Scan {
+    pub(super) scanned: Vec<Scanned>,
+    pub(super) stopped: Option<usize>,
+    pub(super) braced: Vec<BracedString>,
+}
+
 pub(super) fn scan_until<'a>(
     source: &'a str,
     lines: &'a Lines<'a>,
-    mut stop: impl FnMut(&Token) -> bool,
-) -> Result<(Vec<Scanned>, Option<usize>)> {
+    input: Input<'a>,
+    mut stop: impl FnMut(&Token, usize) -> bool,
+) -> Result<Scan> {
     let mut lexer = Raw::lexer(source);
-    let mut scanner = Scanner::new(source, lines);
+    let mut scanner = Scanner::new(source, lines, input);
 
     while let Some(next) = lexer.next() {
         let span = lexer.span();
@@ -35,52 +54,74 @@ pub(super) fn scan_until<'a>(
             .at(lines.position(span.start))
         })?;
 
-        let token = match raw {
-            Raw::Number(_) if scanner.follows_at() => version_index(source, &span, lines)?,
+        let (token, braced) = match raw {
+            Raw::Number(_) if scanner.follows_at() => (version_index(source, &span, lines)?, None),
+            Raw::Str(Quoted::Braced(text)) => (Token::Str(unescape(&text)), Some(text)),
             slash @ (Raw::Slash | Raw::SlashAssign) => {
                 if let Some(end) = scanner.comment(span.start)? {
                     lexer.bump(end - span.end);
                     continue;
                 }
-                match scanner.regex(span.start) {
+                let token = match scanner.regex(span.start) {
                     Some((pattern, end)) => {
                         lexer.bump(end - span.end);
                         Token::Regex(pattern)
                     }
                     None => slash.plain(),
-                }
+                };
+                (token, None)
             }
-            other => other.plain(),
+            other => (other.plain(), None),
         };
 
-        if stop(&token) {
-            return Ok((scanner.scanned, Some(span.start)));
+        if stop(&token, span.start) {
+            return Ok(scanner.finish(Some(span.start)));
         }
-        scanner.record(token, span.start, lexer.span().end);
+        let position = scanner.record(token, span.start, lexer.span().end);
+        if let Some(text) = braced {
+            scanner.braced.push(BracedString {
+                position,
+                raw: text,
+            });
+        }
     }
 
-    Ok((scanner.scanned, None))
+    Ok(scanner.finish(None))
 }
 
 struct Scanner<'a> {
     source: &'a str,
     lines: &'a Lines<'a>,
+    input: Input<'a>,
     scanned: Vec<Scanned>,
     comments: Vec<Range<usize>>,
     layout_depth: usize,
     // Keep suppressed trivia runs from repeatedly searching past old newlines.
     last_non_newline: Option<usize>,
+    cursor: Cursor,
+    braced: Vec<BracedString>,
 }
 
 impl<'a> Scanner<'a> {
-    fn new(source: &'a str, lines: &'a Lines<'a>) -> Self {
+    fn new(source: &'a str, lines: &'a Lines<'a>, input: Input<'a>) -> Self {
         Scanner {
             source,
             lines,
+            input,
             scanned: Vec::new(),
             comments: Vec::new(),
             layout_depth: 0,
             last_non_newline: None,
+            cursor: Cursor::new(),
+            braced: Vec::new(),
+        }
+    }
+
+    fn finish(self, stopped: Option<usize>) -> Scan {
+        Scan {
+            scanned: self.scanned,
+            stopped,
+            braced: self.braced,
         }
     }
 
@@ -127,7 +168,7 @@ impl<'a> Scanner<'a> {
         Ok(Some(end))
     }
 
-    fn regex(&self, start: usize) -> Option<(String, usize)> {
+    fn regex(&mut self, start: usize) -> Option<(String, usize)> {
         let starts_regex = self
             .previous()
             .is_none_or(|previous| previous.token.precedes_regex());
@@ -136,11 +177,22 @@ impl<'a> Scanner<'a> {
         }
         // Logos may have consumed `/=`. In an operand position,
         // that `=` still belongs to an existing regex such as /=/.
-        let (pattern, consumed) = read_regex(self.source.get(start + 1..).unwrap_or_default())?;
+        let remainder = self.source.get(start + 1..).unwrap_or_default();
+        if let Input::Window(window) = &mut self.input {
+            let terminator = window
+                .slashes
+                .terminator(window.raw, window.base + start + 1)?;
+            if terminator >= window.base + self.source.len() {
+                return Some((String::new(), self.source.len()));
+            }
+        }
+        let read = read_regex(remainder);
+        debug_assert!(read.is_some() || matches!(self.input, Input::Whole));
+        let (pattern, consumed) = read?;
         Some((pattern, start + 1 + consumed))
     }
 
-    fn record(&mut self, token: Token, start: usize, end: usize) {
+    fn record(&mut self, token: Token, start: usize, end: usize) -> Position {
         match token {
             Token::LeftParen | Token::LeftBracket => self.layout_depth += 1,
             Token::RightParen | Token::RightBracket => {
@@ -148,21 +200,18 @@ impl<'a> Scanner<'a> {
             }
             _ => {}
         }
-        let (line_start, indent) = if self.comments.is_empty() {
-            line_position(self.source, start)
-        } else {
-            line_position_without_comments(self.source, start, &self.comments)
-        };
+        let located = self.cursor.locate(self.lines, &self.comments, start);
         if token != Token::Newline {
             self.last_non_newline = Some(self.scanned.len());
         }
         self.scanned.push(Scanned {
             token,
-            position: self.lines.position(start),
-            end_line: self.lines.position(end).line,
-            line_start,
-            indent,
+            position: located.position,
+            end_line: self.lines.line(end),
+            line_start: located.line_start,
+            indent: located.indent,
         });
+        located.position
     }
 }
 

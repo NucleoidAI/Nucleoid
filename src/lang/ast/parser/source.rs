@@ -1,21 +1,18 @@
 use super::axes::Axes;
+use super::braces::Origin;
 use super::counted::Counts;
 use super::paths::Paths;
 use super::patterns::Patterns;
 use super::primary::ObjectValues;
 use super::{Parser, furthest};
 use crate::error::{Position, Result};
-use crate::lang::ast::lexer::{Token, tokenize_source};
+use crate::lang::ast::lexer::Token;
 use crate::lang::ast::parser::list::ListSeparators;
 use crate::reasoning::Stage;
 
 impl Parser {
     pub(super) fn from_source(source: &str) -> Result<Self> {
-        let source = tokenize_source(source)?;
-        Ok(Parser {
-            line_breaks: source.line_breaks,
-            ..Self::new(source.tokens)
-        })
+        Self::from_source_within(source, Origin::default())
     }
 
     pub(super) fn attempt<T>(&mut self, parse: impl Fn(&mut Self) -> Result<T>) -> Result<T> {
@@ -71,7 +68,7 @@ impl Parser {
             paths,
             axes,
             patterns,
-            ..Self::new(std::mem::take(&mut self.tokens))
+            ..self.renewed()
         };
         self.attempt_stages(parse)
     }
@@ -97,7 +94,7 @@ impl Parser {
             paths: self.paths,
             axes: self.axes,
             patterns: self.patterns,
-            ..Self::new(std::mem::take(&mut self.tokens))
+            ..self.renewed()
         };
         self.attempt_source(parse).map_err(|_| accepted)
     }
@@ -116,7 +113,7 @@ impl Parser {
             paths: self.paths,
             axes: self.axes,
             patterns: self.patterns,
-            ..Self::new(std::mem::take(&mut self.tokens))
+            ..self.renewed()
         };
         self.attempt_complete(parse, &line_breaks)
             .map_err(|error| furthest(accepted, error))
@@ -166,7 +163,7 @@ impl Parser {
             paths: self.paths,
             axes: self.axes,
             patterns: self.patterns,
-            ..Self::new(std::mem::take(&mut self.tokens))
+            ..self.renewed()
         }
     }
 

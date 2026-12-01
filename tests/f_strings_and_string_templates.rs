@@ -29,6 +29,13 @@ const NUC_178_TITLES: [&str; 9] = [
     "JSON interpolations show a board's grid in its summary",
     "JSON interpolations keep a stock report live",
 ];
+const NUC_181_TITLES: [&str; 5] = [
+    "Nucleoid interpolates braces in quoted strings without the f prefix",
+    "Nucleoid reads doubled braces as literal braces once a quoted string interpolates through braces",
+    "Nucleoid reads escapes and dollar templates beside brace interpolations",
+    "Nucleoid renders brace interpolations of quoted strings as f-strings in class-level rules",
+    "Quoted strings interpolate braces without the f prefix",
+];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -103,7 +110,8 @@ fn only_the_new_cases_write_f_strings_or_string_templates_and_they_run_every_ass
             };
             assert_eq!(
                 interpolates(&case.source),
-                mine || NUC_178_TITLES.contains(&case.title.as_str()),
+                mine || NUC_178_TITLES.contains(&case.title.as_str())
+                    || NUC_181_TITLES.contains(&case.title.as_str()),
                 "{document}: {}",
                 case.title
             );
@@ -301,7 +309,7 @@ fn text_and_escapes_read_as_quoted_strings_do() {
         ("a = 1\n\"x\\ty${a}\\r\"", "\"x\\ty1\\r\""),
         ("a = 1\nf\"\\{a\\}\"", "\"{a}\""),
         ("a = 1\nf\"\\\\{a}\"", "\"\\\\1\""),
-        ("a = 1\n\"\\${a} \\$a\"", "\"${a} $a\""),
+        ("a = 1\n\"\\$\\{a\\} \\$a\"", "\"${a} $a\""),
         ("a = 1\n\"\\\\$a\"", "\"\\\\1\""),
         ("a = 1\nf\"$a {a}\"", "\"$a 1\""),
         ("a = 1\nb = 2\n\"$a$b$\"", "\"12$\""),
@@ -602,7 +610,7 @@ fn positions_that_take_only_a_literal_keep_quoted_text() {
         ("def g(x = '${a}') => x\ng()", "\"${a}\""),
         ("enum E:\n    A = \"$b\"\nE.A", "\"$b\""),
         (
-            "o = {\"$c\": 1, '${d}': 2}\n[o[\"\\$c\"], o[\"\\${d}\"]]",
+            "o = {\"$c\": 1, '${d}': 2}\n[o[\"\\$c\"], o[\"\\$\\{d\\}\"]]",
             "[1.0,2.0]",
         ),
         ("o = {a: 1 \"$b\": 2}\no[\"\\$b\"]", "2.0"),

@@ -3538,6 +3538,30 @@ board.summary
   as any read of the grid would. See the
   [root contract](nucleoid.spec.md#interpolated-lists-and-objects-as-json).
 
+## Optional f-string prefix
+
+**Quoted strings interpolate braces without the f prefix**
+
+```nuc
+class Sheet(cells):
+    this.cells = cells
+$Sheet.message = 'Sheet {$Sheet.cells} has {$Sheet.cells.length} rows'
+sheet = Sheet([[1, 2], [3, 4]])
+assert: sheet.message, "Sheet [[1,2],[3,4]] has 2 rows"
+sheet.cells.push([5, 6])
+sheet.message
+# return: "Sheet [[1,2],[3,4],[5,6]] has 3 rows"
+```
+
+- [NUC 181](docs/nuc-0181.md) makes the `f` of an f-string optional: a
+  quoted string reads a brace group that holds exactly one expression as an
+  f-string does, so the message needs no prefix and the cells render as
+  JSON.
+- Braces that hold no single expression stay text, as in `'{"rows":2}'`,
+  and a quoted string without a brace interpolation reads as it did, a
+  `${...}` template included. See the
+  [root contract](nucleoid.spec.md#optional-f-string-prefix).
+
 ## Padding method aliases
 
 **Padding aliases keep a help desk's ticket board aligned**

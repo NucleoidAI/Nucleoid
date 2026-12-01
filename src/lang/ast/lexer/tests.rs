@@ -787,3 +787,226 @@ fn f_strings_and_string_templates_keep_raw_text_and_string_boundaries() {
     let spanned = tokenize("x = f\"{y}\"").unwrap();
     assert_eq!(spanned[2].position, Position::new(1, 5));
 }
+
+fn brace_texts() -> Vec<String> {
+    let pieces = [
+        "{",
+        "}",
+        "{ ",
+        " }",
+        "(",
+        ")",
+        "[",
+        "]",
+        "\n",
+        "\"",
+        "'",
+        "`",
+        "/",
+        "/x/",
+        "#",
+        "//",
+        "/*",
+        "*/",
+        "@",
+        "1",
+        "1.5",
+        "a",
+        " ",
+        "\\",
+        "$",
+        ",",
+        ":",
+        "x.y",
+        "{a}",
+        "{\"k\": 1}",
+        "\n/",
+        "a\n/",
+        "@\n1",
+        "é",
+        "f\"",
+        "==",
+    ];
+    let mut seed: u64 = 0x9e37_79b9_7f4a_7c15;
+    let mut texts = Vec::new();
+    for length in [8, 24, 60, 160] {
+        for _ in 0..150 {
+            let mut text = String::new();
+            for _ in 0..length {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                let index = usize::try_from(seed % 36).unwrap();
+                text.push_str(pieces[index]);
+            }
+            texts.push(text);
+        }
+    }
+    texts
+}
+
+fn whole_scan(rest: &str) -> Option<Extent> {
+    let end = interpolation_end(rest).ok()??;
+    let group = rest.get(..end).unwrap();
+    let scan = scan_until(group, &Lines::new(group), Input::Whole, |_, _| false).unwrap();
+    let tokens = scan
+        .scanned
+        .iter()
+        .filter(|scanned| scanned.token != Token::Newline)
+        .count();
+    Some(Extent { end, tokens })
+}
+
+fn within(whole: Option<Extent>, bytes: usize, tokens: usize) -> Option<Extent> {
+    whole.filter(|extent| extent.end < bytes && extent.tokens <= tokens)
+}
+
+fn texts_with_tails() -> Vec<String> {
+    let far = "x".repeat(1_100);
+    let tails = [
+        String::new(),
+        " x".to_owned(),
+        far.clone(),
+        format!("{far} /"),
+        format!("{far}\n}}"),
+        " / ".to_owned(),
+        "\\/".to_owned(),
+        format!("]{far}/"),
+        format!("[{far}]/"),
+    ];
+    brace_texts()
+        .into_iter()
+        .enumerate()
+        .map(|(index, text)| format!("{text}{text}{}", tails[index % tails.len()]))
+        .collect()
+}
+
+#[test]
+fn brace_extents_read_as_an_f_string_finds_its_closing_brace() {
+    let (mut compared, mut read) = (0, 0);
+    for raw in texts_with_tails() {
+        let mut slashes = Slashes::default();
+        for (left, _) in raw.match_indices('{') {
+            let whole = whole_scan(raw.get(left + 1..).unwrap());
+            for tokens in [2, 8, 32] {
+                let extent = brace_extent(&raw, left + 1, 1_000, tokens, &mut slashes);
+                assert_eq!(extent, within(whole, 1_000, tokens), "{raw:?} at {left}");
+                compared += 1;
+                read += usize::from(extent.is_some());
+            }
+        }
+    }
+    assert!(compared > 20_000, "{compared}");
+    assert!(read > 5_000, "{read}");
+}
+
+#[test]
+fn window_scans_tokenize_as_whole_scans_do() {
+    let tokens_of = |scan: Result<Scan>| {
+        scan.map(|scan| {
+            scan.scanned
+                .into_iter()
+                .map(|scanned| scanned.token)
+                .collect::<Vec<_>>()
+        })
+        .ok()
+    };
+    let mut compared = 0;
+    for raw in texts_with_tails().into_iter().skip(150).take(300) {
+        let mut slashes = Slashes::default();
+        for (slash, _) in raw.match_indices('/').step_by(3) {
+            let base = (0..=slash.saturating_sub(3))
+                .rev()
+                .find(|&base| raw.is_char_boundary(base))
+                .unwrap();
+            let rest = raw.get(base..).unwrap();
+            let lines = Lines::new(rest);
+            let whole = tokens_of(scan_until(rest, &lines, Input::Whole, |_, _| false));
+            let window = Input::Window(Window {
+                raw: &raw,
+                base,
+                slashes: &mut slashes,
+            });
+            let windowed = tokens_of(scan_until(rest, &lines, window, |_, _| false));
+            assert_eq!(windowed, whole, "{raw:?} from {base}");
+            compared += 1;
+        }
+    }
+    assert!(compared > 1_000, "{compared}");
+}
+
+#[test]
+fn the_first_window_decides_as_the_whole_window_does() {
+    for text in brace_texts() {
+        let long = text.repeat(8);
+        let mut slashes = Slashes::default();
+        for (left, _) in long.match_indices('{') {
+            let rest = long.get(left + 1..).unwrap();
+            for tokens in [2, 8, 32] {
+                let whole = match extent_within(
+                    &long,
+                    left + 1,
+                    rough_window(rest, 1_000),
+                    tokens,
+                    &mut slashes,
+                ) {
+                    Found::Closed(extent) => Some(extent),
+                    Found::Open | Found::Unread => None,
+                };
+                assert_eq!(
+                    brace_extent(&long, left + 1, 1_000, tokens, &mut slashes),
+                    whole,
+                    "{rest:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn text_past_the_window_changes_a_brace_s_extent_only_through_a_slash() {
+    let mut compared = 0;
+    for text in brace_texts() {
+        let long = text.repeat(12);
+        for (left, _) in long.match_indices('{') {
+            let rest = long.get(left + 1..).unwrap();
+            let (window, cut) = rough_window(rest, 1_000);
+            if cut == Cut::Whole || window.len() != 1_000 {
+                continue;
+            }
+            let read = |tail: &str| {
+                let changed = format!("{{{window}{tail}{tail}");
+                brace_extent(&changed, 1, 1_000, 32, &mut Slashes::default())
+            };
+            let found = read("}");
+            for tail in ["\"", "\n}", "*/", " a }", "\u{e9}", "[", "\\"] {
+                assert_eq!(read(tail), found, "{rest:?}");
+                compared += 1;
+            }
+        }
+    }
+    assert!(compared > 2_000, "{compared}");
+}
+
+#[test]
+fn shared_frames_read_as_an_f_string_finds_its_closing_brace() {
+    let (mut compared, mut closed) = (0, 0);
+    for raw in texts_with_tails() {
+        let mut slashes = Slashes::default();
+        for (root, _) in raw.match_indices('{').take(4) {
+            for (left, frame) in brace_frames(&raw, root, &mut slashes) {
+                let whole = whole_scan(raw.get(left + 1..).unwrap());
+                match frame {
+                    Frame::Closed(extent) => {
+                        assert_eq!(Some(extent), whole, "{raw:?} at {left} from {root}");
+                        closed += 1;
+                    }
+                    Frame::Open => assert_eq!(whole, None, "{raw:?} at {left} from {root}"),
+                }
+                compared += 1;
+            }
+        }
+    }
+    assert!(compared > 2_000, "{compared}");
+    assert!(closed > 1_000, "{closed}");
+}

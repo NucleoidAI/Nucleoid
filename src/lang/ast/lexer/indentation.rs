@@ -24,16 +24,27 @@ impl<'a> Lines<'a> {
         Lines { source, starts }
     }
 
-    pub(super) fn position(&self, offset: usize) -> Position {
-        let offset = offset.min(self.source.len());
-
+    fn line_index(&self, offset: usize) -> usize {
         let line = match self.starts.binary_search(&offset) {
             Ok(index) => index,
             Err(index) => index.saturating_sub(1),
         };
-
         debug_assert!(line < self.starts.len());
-        let start = self.starts.get(line).copied().unwrap_or_default();
+        line
+    }
+
+    fn line_start(&self, line: usize) -> usize {
+        self.starts.get(line).copied().unwrap_or_default()
+    }
+
+    pub(super) fn line(&self, offset: usize) -> usize {
+        self.line_index(offset.min(self.source.len())) + 1
+    }
+
+    pub(super) fn position(&self, offset: usize) -> Position {
+        let offset = offset.min(self.source.len());
+        let line = self.line_index(offset);
+        let start = self.line_start(line);
         let column = excerpt(self.source, start..offset).chars().count() + 1;
 
         Position::new(line + 1, column)
@@ -44,49 +55,76 @@ impl<'a> Lines<'a> {
     }
 }
 
-/// Comments have zero indentation width. Only actual whitespace outside them
-/// may indent the first code token; whitespace inside a block is not layout.
-pub(super) fn line_position_without_comments(
-    source: &str,
-    start: usize,
-    comments: &[Range<usize>],
-) -> (bool, usize) {
-    let line_start = excerpt(source, 0..start)
-        .rfind('\n')
-        .map_or(0, |index| index + 1);
-    let first = comments.partition_point(|comment| comment.end <= line_start);
-    let mut cursor = line_start;
-    let mut indent = 0;
-    let mut leading = true;
-    for comment in comments.get(first..).unwrap_or_default() {
-        if comment.start >= start {
-            break;
-        }
-        let end = comment.start.max(cursor);
-        for character in excerpt(source, cursor..end).chars() {
-            leading &= character.is_whitespace();
-            indent += if character == '\t' { 4 } else { 1 };
-        }
-        cursor = comment.end.min(start);
-    }
-    for character in excerpt(source, cursor..start).chars() {
-        leading &= character.is_whitespace();
-        indent += if character == '\t' { 4 } else { 1 };
-    }
-    (leading, indent)
+pub(super) struct Located {
+    pub(super) position: Position,
+    pub(super) line_start: bool,
+    pub(super) indent: usize,
 }
 
-pub(super) fn line_position(source: &str, start: usize) -> (bool, usize) {
-    let before = excerpt(source, 0..start);
-    let line = before.rsplit_once('\n').map_or(before, |(_, line)| line);
+/// Comments have zero indentation width. Only actual whitespace outside them
+/// may indent the first code token; whitespace inside a block is not layout.
+pub(super) struct Cursor {
+    line: usize,
+    offset: usize,
+    column: usize,
+    blank: bool,
+    indent: usize,
+    comment: usize,
+}
 
-    let line_start = line.chars().all(char::is_whitespace);
-    let indent = line
-        .chars()
-        .map(|character| if character == '\t' { 4 } else { 1 })
-        .sum();
+impl Cursor {
+    pub(super) fn new() -> Self {
+        Cursor {
+            line: 0,
+            offset: 0,
+            column: 0,
+            blank: true,
+            indent: 0,
+            comment: 0,
+        }
+    }
 
-    (line_start, indent)
+    pub(super) fn locate(
+        &mut self,
+        lines: &Lines<'_>,
+        comments: &[Range<usize>],
+        start: usize,
+    ) -> Located {
+        let start = start.min(lines.source.len());
+        let line = lines.line_index(start);
+        if line != self.line || start < self.offset {
+            let comment = comments.partition_point(|comment| comment.end <= lines.line_start(line));
+            *self = Cursor {
+                line,
+                offset: lines.line_start(line),
+                comment,
+                ..Cursor::new()
+            };
+        }
+        for (index, character) in excerpt(lines.source, self.offset..start).char_indices() {
+            let at = self.offset + index;
+            while comments
+                .get(self.comment)
+                .is_some_and(|comment| comment.end <= at)
+            {
+                self.comment += 1;
+            }
+            self.column += 1;
+            if comments
+                .get(self.comment)
+                .is_none_or(|comment| comment.start > at)
+            {
+                self.blank &= character.is_whitespace();
+                self.indent += if character == '\t' { 4 } else { 1 };
+            }
+        }
+        self.offset = start;
+        Located {
+            position: Position::new(line + 1, self.column + 1),
+            line_start: self.blank,
+            indent: self.indent,
+        }
+    }
 }
 
 /// Turns the flat token stream into a block-structured one by inserting

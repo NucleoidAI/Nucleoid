@@ -112,7 +112,7 @@ impl Runtime {
             self.deleted.clear();
             let outcome =
                 self.execute_statements(&syntax.statements, &syntax.positions, &mut scope);
-            debug_assert!(self.transaction.hypotheses().is_empty());
+            debug_assert_eq!(self.transaction.hypotheses(), Vec::<usize>::new());
 
             match outcome {
                 Ok(Flow::Normal(value) | Flow::Return(value)) => results.push(value),
