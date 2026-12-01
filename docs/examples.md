@@ -4918,6 +4918,29 @@ times([1, 2], [3, 4])
   [NUC 182](nuc-0182.md) and the
   [root contract](../nucleoid.spec.md#destructured-list-parameters).
 
+## Kotlin aggregate method aliases
+
+**Kotlin aggregate names keep the stock of every shelf live**
+
+```nuc
+class Shelf
+$Shelf.stock = $Shelf.bins.sumOf(b -> b.qty)
+$Shelf.fullest = $Shelf.bins.maxOf(b -> b.qty)
+$Shelf.emptiest = $Shelf.bins.minOf(b -> b.qty)
+top = Shelf(bins=[{qty: 4}, {qty: 9}])
+assert: [top.stock, top.fullest, top.emptiest], [13, 9, 4]
+top.bins.push({qty: 1})
+[top.stock, top.fullest, top.emptiest]
+# return: [14,9,1]
+```
+
+- `sumOf`, `maxOf` and `minOf` are Kotlin's names for `sum`, `max` and
+  `min`. Each class-level rule totals or bounds a shelf's own bins, so every
+  shelf keeps its stock and its fullest and emptiest bin.
+- The rules follow each shelf's bins: a third bin of one item raises the
+  stock to 14 and becomes the emptiest. See [NUC 183](nuc-0183.md) and the
+  [root contract](../nucleoid.spec.md#kotlin-aggregate-method-aliases).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every room within its beds**

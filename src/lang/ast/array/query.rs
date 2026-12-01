@@ -30,6 +30,16 @@ pub(super) fn optional_selector(
     }
 }
 
+#[must_use]
+fn original_query(property: &str) -> &str {
+    match property {
+        "sumOf" => "sum",
+        "maxOf" => "max",
+        "minOf" => "min",
+        other => other,
+    }
+}
+
 impl Runtime {
     /// The read-only list operations, shared by lists and class instance lists.
     pub(crate) fn list_query(
@@ -41,6 +51,7 @@ impl Runtime {
         source: ListSource,
     ) -> Result<Value> {
         let predicate = arguments.first().cloned();
+        let property = original_query(property);
 
         match property {
             "find" | "findLast" => self.find_item(items, property, predicate),

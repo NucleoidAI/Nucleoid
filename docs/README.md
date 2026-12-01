@@ -3614,7 +3614,7 @@ assert(copied, -3)
 | `Math` | `pow`, `sqrt`, `floor`, `round`, `max`, `min`, `clamp` ([NUC 21](nuc-0021.md)), `lerp` ([NUC 22](nuc-0022.md)), `saturate` ([NUC 23](nuc-0023.md)), `smoothstep(lower, upper, value)` (accepted [NUC 33](nuc-0033.md)), `smootherstep(lower, upper, value)` (accepted [NUC 35](nuc-0035.md)), `remap(start, end, targetStart, targetEnd, value)` (accepted [NUC 39](nuc-0039.md)), `copySign(value, sign)` ([NUC 142](nuc-0142.md)), `hypot(value, ...)` ([NUC 159](nuc-0159.md)) |
 | `String` | `String.fromCharCode`; instance `charAt`, `length`, `lower`, `trim` and `strip`, their C# alias `Trim()` ([NUC 160](nuc-0160.md)), `replace`, `replaceAll` (accepted [NUC 42](nuc-0042.md)), `repeat`, `split`, `padStart` and `padEnd` ([NUC 111](nuc-0111.md)), their padding aliases `rjust` and `PadLeft` of `padStart` and `ljust` and `PadRight` of `padEnd` ([NUC 157](nuc-0157.md)), Python's `startswith`, `endswith` and `join(items)`, with the separator as the receiver ([NUC 110](nuc-0110.md)), Rust's `starts_with(prefix)` and `ends_with(suffix)` ([NUC 132](nuc-0132.md)), the size and emptiness methods `length()`, `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the case conversion aliases `uppercase()`, `to_uppercase()` and `uppercased()` of `toUpperCase()`, and `lowercase()`, `to_lowercase()` and `lowercased()` of `toLowerCase()` ([NUC 118](nuc-0118.md)), and the reversals `reverse()` and `reversed()`, exactly `text[::-1]` ([NUC 131](nuc-0131.md)) |
 | `Date` | `Date()`, `Date(string)`, `Date(number)`, `Date.now()`, `Date.parse()`; instance `getTime`, `getYear`, `toDateString` |
-| `List` | `push`, `pop`, `filter`, `map`, their Ruby aliases `select` and `collect` ([NUC 134](nuc-0134.md)), `flatMap` (accepted [NUC 41](nuc-0041.md)), `flat` ([NUC 103](nuc-0103.md)), `reduce`, `find`, `some`, `every`, `slice`, `reverse` (a new list in reverse order), `sort` (in place, [NUC 58](nuc-0058.md)), `join`, `length`, and the queries `at`, `includes`, `indexOf`, `lastIndexOf`, `findIndex`, `findLast`, `findLastIndex` and `concat` ([NUC 61](nuc-0061.md)), `sum` ([NUC 68](nuc-0068.md)), `max` and `min` ([NUC 69](nuc-0069.md)), `distinct` ([NUC 71](nuc-0071.md)), `count(predicate)` ([NUC 73](nuc-0073.md)), `mode` ([NUC 75](nuc-0075.md)), `maxBy` and `minBy` ([NUC 77](nuc-0077.md)), `average` ([NUC 80](nuc-0080.md)), `median` ([NUC 84](nuc-0084.md)), `sortBy` ([NUC 105](nuc-0105.md)), `partition` ([NUC 108](nuc-0108.md)), `product` ([NUC 114](nuc-0114.md)), `variance` and `stdev` ([NUC 123](nuc-0123.md)), `quantile` ([NUC 124](nuc-0124.md)), `zip(other)` and `zip(other, combine)` ([NUC 129](nuc-0129.md)), the size and emptiness aliases `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the first and last element aliases `first()`, `last()`, `first(predicate)` and `last(predicate)` ([NUC 117](nuc-0117.md)), and the reversal aliases `reversed()` and `toReversed()` of `reverse()` ([NUC 131](nuc-0131.md)); `sum`, `max`, `min` and `mode` also read as `sum of list` ([NUC 75](nuc-0075.md) revision 2) |
+| `List` | `push`, `pop`, `filter`, `map`, their Ruby aliases `select` and `collect` ([NUC 134](nuc-0134.md)), `flatMap` (accepted [NUC 41](nuc-0041.md)), `flat` ([NUC 103](nuc-0103.md)), `reduce`, `find`, `some`, `every`, `slice`, `reverse` (a new list in reverse order), `sort` (in place, [NUC 58](nuc-0058.md)), `join`, `length`, and the queries `at`, `includes`, `indexOf`, `lastIndexOf`, `findIndex`, `findLast`, `findLastIndex` and `concat` ([NUC 61](nuc-0061.md)), `sum` ([NUC 68](nuc-0068.md)), `max` and `min` ([NUC 69](nuc-0069.md)), `distinct` ([NUC 71](nuc-0071.md)), `count(predicate)` ([NUC 73](nuc-0073.md)), `mode` ([NUC 75](nuc-0075.md)), `maxBy` and `minBy` ([NUC 77](nuc-0077.md)), `average` ([NUC 80](nuc-0080.md)), `median` ([NUC 84](nuc-0084.md)), `sortBy` ([NUC 105](nuc-0105.md)), `partition` ([NUC 108](nuc-0108.md)), `product` ([NUC 114](nuc-0114.md)), `variance` and `stdev` ([NUC 123](nuc-0123.md)), `quantile` ([NUC 124](nuc-0124.md)), `zip(other)` and `zip(other, combine)` ([NUC 129](nuc-0129.md)), the size and emptiness aliases `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the first and last element aliases `first()`, `last()`, `first(predicate)` and `last(predicate)` ([NUC 117](nuc-0117.md)), the reversal aliases `reversed()` and `toReversed()` of `reverse()` ([NUC 131](nuc-0131.md)), and the Kotlin aggregate aliases `sumOf`, `maxOf` and `minOf` of `sum`, `max` and `min` ([NUC 183](nuc-0183.md)); `sum`, `max`, `min` and `mode` also read as `sum of list` ([NUC 75](nuc-0075.md) revision 2) |
 | `Class` | the global list of declared types; `Class.length` |
 
 ```
@@ -4923,6 +4923,48 @@ top
   `min`; instances keep calling the methods.
 - The authoritative contract is the
   [list and population extremes](../nucleoid.spec.md#list-and-population-extremes)
+  section.
+
+### Kotlin aggregate method aliases
+
+```
+cart = [{qty: 2, price: 3}, {qty: 1, price: 8}]
+total = cart.sumOf(line -> line.qty * line.price)
+class Bid(amount): this.amount = amount
+Bid(40)
+Bid(65)
+top = Bid.maxOf(bid -> bid.amount)
+low = Bid.minOf(bid -> bid.amount)
+assert: [total, top, low], [14, 65, 40]
+cart.push({qty: 3, price: 2})
+Bid(25)
+[total, top, low]
+```
+
+- This is the complete
+  `Nucleoid totals a cart and bounds bids with the Kotlin names sumOf maxOf and minOf`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `[20, 65, 25]`.
+- [NUC 183](nuc-0183.md) adds Kotlin's `sumOf`, `maxOf` and `minOf` as
+  method aliases of `sum`, `max` and `min`. A call of an alias is exactly the
+  same call of its original, on the same receivers, lists and class instance
+  lists, with the same arguments: no argument, or a selector.
+- The result, the empty receiver's `0`, `-Infinity` and `Infinity`, the
+  dependencies, live re-evaluation in declarations and class-level rules,
+  and rollback are the original's. A selector that is not a function raises
+  the original's error, which names the original:
+  `TypeError("sum expects a function")`, `TypeError("max expects a function")`
+  or `TypeError("min expects a function")`.
+- A call renders as written: after `t = xs.sumOf()`, the rule that `why`
+  reports is `t = xs.sumOf()`. On a class name the aliases are population
+  queries even when the class declares instance methods of the same names;
+  instances keep calling the methods.
+- Only calls change: `xs.sumOf` without a call stays undefined, object
+  properties and instance methods named `sumOf`, `maxOf` or `minOf` keep
+  their meaning, and no global name is added, so `x is sumOf` still reads the
+  text `"sumOf"`. `maxOfOrNull`, `minOfOrNull` and `averageOf` are not added.
+- The authoritative contract is the
+  [Kotlin aggregate method aliases](../nucleoid.spec.md#kotlin-aggregate-method-aliases)
   section.
 
 ### List and population distinct values
@@ -7063,6 +7105,7 @@ text.to_uppercase()  text.to_lowercase() Rust spellings: exactly text.toUpperCas
 text.uppercased()  text.lowercased()   Swift spellings: exactly text.toUpperCase(), text.toLowerCase() (NUC 118)
 items.reversed()  items.toReversed()   exactly items.reverse(), a new list; Name.reversed() lists the latest instance first (NUC 131)
 text.reversed()  text.reverse()        exactly text[::-1], the characters in reverse order (NUC 131)
+items.sumOf(f)  Name.maxOf(f)  minOf   Kotlin spellings: exactly items.sum(f), Name.max(f), min (NUC 183)
 mode of items  sum of Name.map(f)      noun query: exactly items.mode(), Name.map(f).sum() (NUC 75)
 sum of items ** 2                      a noun query applies to the whole power: sum of (items ** 2) (NUC 75)
 

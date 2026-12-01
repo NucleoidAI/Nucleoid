@@ -3425,6 +3425,32 @@ points
   call, as parameters are. See the
   [root contract](nucleoid.spec.md#destructured-list-parameters).
 
+## Kotlin aggregate method aliases
+
+**Kotlin aggregate names keep the revenue and the largest and smallest orders live**
+
+```nuc
+class Order(total): this.total = total
+Order(30)
+Order(45)
+revenue = Order.sumOf(o -> o.total)
+largest = Order.maxOf(o -> o.total)
+smallest = Order.minOf(o -> o.total)
+assert: [revenue, largest, smallest], [75, 45, 30]
+Order(20)
+[revenue, largest, smallest]
+# return: [95,45,20]
+```
+
+- [NUC 183](docs/nuc-0183.md) adds Kotlin's `sumOf`, `maxOf` and `minOf` as
+  method aliases of `sum`, `max` and `min` on lists and class populations:
+  `Order.sumOf(o -> o.total)` is exactly `Order.sum(o -> o.total)`, with the
+  same arguments, result, liveness and errors.
+- `revenue`, `largest` and `smallest` follow every order: the order of 20
+  raises the revenue to 95 and becomes the smallest. An empty list or class
+  gives `0`, `-Infinity` and `Infinity`, as `sum`, `max` and `min` do. See
+  the [root contract](nucleoid.spec.md#kotlin-aggregate-method-aliases).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every match to two players**

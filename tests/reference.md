@@ -3239,6 +3239,21 @@ cups.push([1, 4])
 total
 # return: [26,24]
 ---
+# Nucleoid totals a cart and bounds bids with the Kotlin names sumOf maxOf and minOf
+
+cart = [{qty: 2, price: 3}, {qty: 1, price: 8}]
+total = cart.sumOf(line -> line.qty * line.price)
+class Bid(amount): this.amount = amount
+Bid(40)
+Bid(65)
+top = Bid.maxOf(bid -> bid.amount)
+low = Bid.minOf(bid -> bid.amount)
+assert: [total, top, low], [14, 65, 40]
+cart.push({qty: 3, price: 2})
+Bid(25)
+[total, top, low]
+# return: [20,65,25]
+---
 # Nucleoid states how many instances meet a condition with at least
 
 class Shift

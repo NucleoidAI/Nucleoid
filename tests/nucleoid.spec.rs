@@ -23911,6 +23911,64 @@ r.slots.push([15, 17])
 # return: [5,4]"#);
 }
 
+/// Nucleoid totals and bounds a list with the Kotlin names sumOf maxOf and minOf
+#[rustfmt::skip]
+#[test]
+fn totals_and_bounds_a_list_with_the_kotlin_names_sumof_maxof_and_minof() {
+    runner()("lines = [{qty: 2, price: 3}, {qty: 1, price: 9}]\ntotal = lines.sumOf(l -> l.qty * l.price)\nmost = lines.maxOf(l -> l.qty * l.price)\nleast = lines.minOf(l -> l.qty * l.price)\nassert: [total, most, least], [15, 9, 6]\nlines = []\nassert: [total, most, least], [0, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY]\nlines.push({qty: 4, price: 5}, {qty: 1, price: 2})\n[total, most, least]\n# return: [22,20,2]");
+    let mut run = runner();
+    run("lines = [{qty: 2, price: 3}, {qty: 1, price: 9}]");
+    run("total = lines.sumOf(l -> l.qty * l.price)");
+    run("most = lines.maxOf(l -> l.qty * l.price)");
+    run("least = lines.minOf(l -> l.qty * l.price)");
+    assert_eq!(run("[total, most, least]"), serde_json::json!([15, 9, 6]));
+    run("lines = []");
+    {
+        let actual = run("[total, most, least]");
+        let expected = run("([0, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY])");
+        assert_eq!(actual, expected);
+    }
+    run("lines.push({qty: 4, price: 5}, {qty: 1, price: 2})");
+    run(r#"[total, most, least]
+
+# return: [22,20,2]"#);
+}
+
+/// Nucleoid keeps sumOf maxOf and minOf live over class populations and class level rules
+#[rustfmt::skip]
+#[test]
+fn keeps_sumof_maxof_and_minof_live_over_class_populations_and_class_level_rules() {
+    let mut run = runner();
+    run(r#"class Crate
+$Crate.load = $Crate.boxes.sumOf(x -> x.kg)
+$Crate.top = $Crate.boxes.maxOf(x -> x.kg)
+light = Crate.minOf(c -> c.load)
+a = Crate(boxes=[{kg: 3}, {kg: 5}])
+b = Crate(boxes=[{kg: 2}])
+assert: [a.load, a.top, light], [8, 5, 2]
+b.boxes.push({kg: 9})
+[b.load, b.top, light]
+# return: [11,9,8]"#);
+}
+
+/// Nucleoid names the original query in sumOf maxOf and minOf errors and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn names_the_original_query_in_sumof_maxof_and_minof_errors_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Shelf
+$Shelf.width = $Shelf.books.sumOf(x -> x.cm)
+s = Shelf(books=[{cm: 4}, {cm: 6}])
+if s.width > 12: throw "full"
+try: s.books.push({cm: 5}) catch: assert: [error, s.width], ["full", 10]
+try: s.books.sumOf(3) catch: assert: error, "TypeError: sum expects a function"
+try: s.books.maxOf(3) catch: assert: error, "TypeError: max expects a function"
+try: s.books.minOf(3) catch: assert: error, "TypeError: min expects a function"
+s.books.push({cm: 2})
+s.width
+# return: 12"#);
+}
+
 /// Nucleoid counts related instances with exactly in a nested quantifier
 #[rustfmt::skip]
 #[test]

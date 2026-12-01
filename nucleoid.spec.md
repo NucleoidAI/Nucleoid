@@ -7808,6 +7808,57 @@ t.promote(bob)
   `Nucleoid rolls back failed extreme updates` specify the executable
   behavior.
 
+## Kotlin aggregate method aliases
+
+- [NUC 183](docs/nuc-0183.md) adds Kotlin's names `sumOf`, `maxOf` and
+  `minOf` as method aliases of the list queries `sum`, `max` and `min`. No
+  syntax, keyword, global name, error type or message is added.
+- `RECEIVER.sumOf(...)` is exactly `RECEIVER.sum(...)`, `RECEIVER.maxOf(...)`
+  exactly `RECEIVER.max(...)`, and `RECEIVER.minOf(...)` exactly
+  `RECEIVER.min(...)`, with the same arguments: none, or a selector, which is
+  any function value, such as a lambda, a named function or a property
+  selector; further arguments are evaluated and ignored.
+- They accept exactly the receivers of the originals: a list, however it is
+  reached, and a class's instance list in population order, named by the
+  class or by a variable that holds the class. On a class name they are
+  population queries even when the class declares instance methods
+  `sumOf`, `maxOf` or `minOf`, as `sum`, `max` and `min` are; its instances
+  keep calling those methods.
+- The result is the original's: a number from the numeric conversion of the
+  values, undefined when a value is undefined, and `0`, `-Infinity` and
+  `Infinity` for an empty receiver, under
+  [list and population sums](#list-and-population-sums) and
+  [list and population extremes](#list-and-population-extremes). The reads,
+  the dependencies of a declaration or class-level rule, live re-evaluation,
+  rollback, `.value`, `suppose` and `why` are the original's too.
+- A supplied first argument that is not a function raises the original's
+  error, which names the original: `TypeError("sum expects a function")`,
+  `TypeError("max expects a function")` or `TypeError("min expects a function")`,
+  even on an empty receiver. Argument and selector errors propagate
+  unchanged.
+- A call renders as written: after `t = xs.sumOf()`, the rule that `why` and
+  `affects` show is `t = xs.sumOf()`, and `--graph` keys a standing
+  `if xs.sumOf() > 3` as `if(xs.sumOf()>3)`.
+- Only calls change. Property reads and method values without a call, such
+  as `xs.sumOf` and `f = xs.maxOf`, stay undefined. Object properties and
+  instance methods named `sumOf`, `maxOf` or `minOf` keep their meaning. A
+  null or undefined receiver yields undefined without evaluating the
+  arguments, and an object or instance without such a method or property
+  yields undefined, as `sum`, `max` and `min` do there. Every other receiver
+  keeps its error, such as `TypeError("abc.sumOf is not a function")` for
+  `"abc".sumOf()`, and so do `maxOfOrNull`, `minOfOrNull`, `averageOf` and
+  other spellings such as `SumOf`. No global name is added, so `x is sumOf`
+  still reads the text `"sumOf"`.
+- Unlike Kotlin, an empty receiver gives `-Infinity` and `Infinity` instead
+  of raising, values convert to numbers instead of comparing as they are,
+  and the selector is an argument in parentheses: a trailing lambda such as
+  `xs.sumOf { it * 2 }` is not this form.
+- The three entries beginning
+  `Nucleoid totals and bounds a list with the Kotlin names sumOf maxOf and minOf`
+  through
+  `Nucleoid names the original query in sumOf maxOf and minOf errors and rolls back a failed statement`
+  specify the executable behavior.
+
 ## List and population distinct values
 
 - [NUC 71](docs/nuc-0071.md) adds the read-only list query `distinct` to lists
@@ -31335,6 +31386,46 @@ try: r.slots.push([16, 15]) catch: assert: [error, r.booked], ["backwards", 3]
 r.slots.push([15, 17])
 [r.booked, Room(slots=[[8, 12]]).booked]
 # return: [5,4]
+---
+# Nucleoid totals and bounds a list with the Kotlin names sumOf maxOf and minOf
+
+lines = [{qty: 2, price: 3}, {qty: 1, price: 9}]
+total = lines.sumOf(l -> l.qty * l.price)
+most = lines.maxOf(l -> l.qty * l.price)
+least = lines.minOf(l -> l.qty * l.price)
+assert: [total, most, least], [15, 9, 6]
+lines = []
+assert: [total, most, least], [0, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY]
+lines.push({qty: 4, price: 5}, {qty: 1, price: 2})
+[total, most, least]
+# return: [22,20,2]
+---
+# Nucleoid keeps sumOf maxOf and minOf live over class populations and class level rules
+
+class Crate
+$Crate.load = $Crate.boxes.sumOf(x -> x.kg)
+$Crate.top = $Crate.boxes.maxOf(x -> x.kg)
+light = Crate.minOf(c -> c.load)
+a = Crate(boxes=[{kg: 3}, {kg: 5}])
+b = Crate(boxes=[{kg: 2}])
+assert: [a.load, a.top, light], [8, 5, 2]
+b.boxes.push({kg: 9})
+[b.load, b.top, light]
+# return: [11,9,8]
+---
+# Nucleoid names the original query in sumOf maxOf and minOf errors and rolls back a failed statement
+
+class Shelf
+$Shelf.width = $Shelf.books.sumOf(x -> x.cm)
+s = Shelf(books=[{cm: 4}, {cm: 6}])
+if s.width > 12: throw "full"
+try: s.books.push({cm: 5}) catch: assert: [error, s.width], ["full", 10]
+try: s.books.sumOf(3) catch: assert: error, "TypeError: sum expects a function"
+try: s.books.maxOf(3) catch: assert: error, "TypeError: max expects a function"
+try: s.books.minOf(3) catch: assert: error, "TypeError: min expects a function"
+s.books.push({cm: 2})
+s.width
+# return: 12
 ---
 # Nucleoid counts related instances with exactly in a nested quantifier
 
