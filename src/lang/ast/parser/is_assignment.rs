@@ -105,12 +105,7 @@ fn push_children<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) 
             pending.extend(arguments);
         }
         Expr::List(items) | Expr::Super(items) => pending.extend(items),
-        Expr::ObjectLiteral(entries) => pending.extend(entries.iter_mut().map(|(_, value)| value)),
-        Expr::SpreadObject(entries) => {
-            pending.extend(entries.iter_mut().map(|entry| match entry {
-                ObjectEntry::Property(_, value) | ObjectEntry::Spread(value) => value,
-            }));
-        }
+        Expr::ObjectLiteral(_) | Expr::SpreadObject(_) => push_entries(expression, pending),
         Expr::Null
         | Expr::Bool(_)
         | Expr::Number(_)
@@ -123,8 +118,19 @@ fn push_children<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) 
         | Expr::ObjectRef(_)
         | Expr::This
         | Expr::Function(_)
+        | Expr::Destructured { .. }
         | Expr::Model
         | Expr::Enum(_) => {}
+    }
+}
+
+fn push_entries<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) {
+    if let Expr::ObjectLiteral(entries) = expression {
+        pending.extend(entries.iter_mut().map(|(_, value)| value));
+    } else if let Expr::SpreadObject(entries) = expression {
+        pending.extend(entries.iter_mut().map(|entry| match entry {
+            ObjectEntry::Property(_, value) | ObjectEntry::Spread(value) => value,
+        }));
     }
 }
 

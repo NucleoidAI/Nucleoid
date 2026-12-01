@@ -76,6 +76,7 @@ impl Parser {
             counts: self.counts,
             paths: self.paths,
             axes: self.axes,
+            patterns: self.patterns,
             ..Parser::new(std::mem::take(&mut self.tokens))
         };
         self.attempt_lines(parse)

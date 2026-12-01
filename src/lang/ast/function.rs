@@ -3,9 +3,10 @@
 use std::sync::Arc;
 
 use crate::error::{Error, Result};
-use crate::lang::ast::{Expr, Function as FunctionDecl, FunctionBody, Parameter};
+use crate::lang::ast::{Expr, Function as FunctionDecl, FunctionBody, ListPattern, Parameter};
 use crate::lang::evaluation::Flow;
 use crate::nuc::object::ConstructorCall;
+use crate::number;
 use crate::runtime::Runtime;
 use crate::scope::Scope;
 use crate::value::{ObjectId, Value};
@@ -126,12 +127,15 @@ impl Runtime {
         scope.set_instance(self.instances.last().cloned());
 
         let mut arguments = arguments.iter().cloned().map(Some);
-        for parameter in &function.parameters {
+        for (parameter, pattern) in function.formals() {
             let value = parameter.bind_value(&mut arguments);
-            scope.declare(parameter.name.clone(), value);
+            match pattern {
+                Some(pattern) => self.bind_pattern(pattern, &value, &mut scope),
+                None => scope.declare(parameter.name.clone(), value),
+            }
         }
 
-        match &function.body {
+        match function.split().1 {
             FunctionBody::Expression(expression) => self.evaluate(expression, &mut scope),
             FunctionBody::Block(statements) => {
                 let flow = self.execute_all(statements, &mut scope)?;
@@ -141,6 +145,14 @@ impl Runtime {
                     Flow::Normal(_) => Value::Null,
                 })
             }
+        }
+    }
+
+    fn bind_pattern(&mut self, pattern: &ListPattern, value: &Value, scope: &mut Scope) {
+        self.note_nullish(value);
+        for (position, name) in pattern.names.iter().enumerate() {
+            let item = self.read_index(value, &Value::Number(number::from_usize(position)));
+            scope.declare(name.clone(), item);
         }
     }
 

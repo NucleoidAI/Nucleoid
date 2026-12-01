@@ -4,7 +4,27 @@ use super::class::initializer;
 use super::{FunctionSpelling, ParameterList, Parser, ScalarLiteral};
 use crate::error::{Position, Result};
 use crate::lang::ast::lexer::{Keyword, Token, unescape};
-use crate::lang::ast::{Function, FunctionBody, Parameter, ParameterDefault, Stmt};
+use crate::lang::ast::{Function, FunctionBody, ListPattern, Parameter, ParameterDefault, Stmt};
+
+impl ParameterList {
+    pub(super) fn plain(parameters: Vec<Parameter>) -> Self {
+        ParameterList {
+            parameters,
+            ..ParameterList::default()
+        }
+    }
+
+    pub(super) fn push_pattern(&mut self, names: Vec<String>) {
+        let pattern = ListPattern::new(self.parameters.len(), names);
+        self.parameters.push(pattern.hidden());
+        self.patterns.push(pattern);
+    }
+
+    fn binds(&self, name: &str) -> bool {
+        self.parameters.iter().any(|fixed| fixed.name == name)
+            || self.patterns.iter().any(|pattern| pattern.binds(name))
+    }
+}
 
 impl Parser {
     /// Offset of the delimiter after a complete bare list of at least two
@@ -92,17 +112,18 @@ impl Parser {
     pub(super) fn function_declaration(&mut self) -> Result<Arc<Function>> {
         let spelling = self.function_keyword()?;
         let name = self.function_name()?;
-        let parameters = match spelling {
+        let list = match spelling {
             FunctionSpelling::Def => self.named_parameters()?,
             FunctionSpelling::Function => self.parameters()?,
         };
         let body = self.declaration_body(spelling)?;
 
-        Ok(Arc::new(Function {
-            name: Some(name),
-            parameters,
-            body: FunctionBody::Block(body),
-        }))
+        Ok(Arc::new(Function::destructuring(
+            Some(name),
+            list.parameters,
+            list.patterns,
+            FunctionBody::Block(body),
+        )))
     }
 
     pub(super) fn function_keyword(&mut self) -> Result<FunctionSpelling> {
@@ -127,7 +148,7 @@ impl Parser {
         }
     }
 
-    fn named_parameters(&mut self) -> Result<Vec<Parameter>> {
+    fn named_parameters(&mut self) -> Result<ParameterList> {
         // Either arrow spelling, `=>` or `->`, ends a bare arrow header.
         let bare_arrow = matches!(self.peek(), Token::Identifier(_))
             && (self.peek_at(1).is_arrow()
@@ -155,19 +176,22 @@ impl Parser {
         let comma_free_end = self
             .comma_free_arrow_end()
             .or_else(|| self.comma_free_block_end());
-        if let Some(end) = comma_free_end {
-            (0..end).map(|_| self.untyped_parameter()).collect()
+        let parameters = if let Some(end) = comma_free_end {
+            (0..end)
+                .map(|_| self.untyped_parameter())
+                .collect::<Result<Vec<_>>>()?
         } else if let Some(end) = bare_multiple_end {
-            self.bare_parameters(self.position + end)
+            self.bare_parameters(self.position + end)?
         } else if bare_arrow || bare_typed_block {
-            Ok(vec![self.parameter()?])
+            vec![self.parameter()?]
         } else if bare_block {
-            Ok(vec![self.untyped_parameter()?])
+            vec![self.untyped_parameter()?]
         } else {
             // Do not skip separators or consume other prefixes: preserve the
             // parenthesized parameter parser's diagnostics and positions.
-            self.parameters()
-        }
+            return self.parameters();
+        };
+        Ok(ParameterList::plain(parameters))
     }
 
     fn bare_parameters(&mut self, delimiter_position: usize) -> Result<Vec<Parameter>> {
@@ -313,10 +337,10 @@ impl Parser {
         })
     }
 
-    pub(super) fn parameters(&mut self) -> Result<Vec<Parameter>> {
+    pub(super) fn parameters(&mut self) -> Result<ParameterList> {
         let list = self.parameter_list(false)?;
         debug_assert_eq!(list.initializers, Vec::<Stmt>::new());
-        Ok(list.parameters)
+        Ok(list)
     }
 
     pub(super) fn constructor_parameters(&mut self) -> Result<ParameterList> {
@@ -346,36 +370,18 @@ impl Parser {
     }
 
     pub(super) fn parameter_items(&mut self, initializing: bool) -> Result<ParameterList> {
-        let mut parameters: Vec<Parameter> = Vec::new();
-        let mut initializers = Vec::new();
+        let mut list = ParameterList::default();
 
         while !self.check(&Token::RightParen) {
             let rest = self.starts_rest_parameter();
             if rest {
                 self.position += 3;
             }
-            let initialized = initializing && self.starts_initializing_parameter();
-            if initialized {
-                self.position += 2;
+            if !rest && !initializing && self.starts_list_pattern() {
+                list.push_pattern(self.list_pattern()?);
+            } else {
+                self.formal_parameter(&mut list, initializing, rest)?;
             }
-            let mut parameter = self.parameter()?;
-            parameter.rest = rest;
-            if rest && parameters.iter().any(|fixed| fixed.name == parameter.name) {
-                return Err(self.error(format!(
-                    "Rest parameter '{}' duplicates a fixed parameter",
-                    parameter.name
-                )));
-            }
-            if self.eat(&Token::Assign) {
-                if rest {
-                    return Err(self.error("Rest parameter cannot have a default"));
-                }
-                parameter.default = Some(self.parameter_default()?);
-            }
-            if initialized {
-                initializers.push(initializer(&parameter.name));
-            }
-            parameters.push(parameter);
 
             if !self.eat(&Token::Comma) {
                 break;
@@ -386,10 +392,38 @@ impl Parser {
         }
 
         self.expect(&Token::RightParen)?;
-        debug_assert!(initializers.len() <= parameters.len());
-        Ok(ParameterList {
-            parameters,
-            initializers,
-        })
+        debug_assert!(list.initializers.len() <= list.parameters.len());
+        Ok(list)
+    }
+
+    fn formal_parameter(
+        &mut self,
+        list: &mut ParameterList,
+        initializing: bool,
+        rest: bool,
+    ) -> Result<()> {
+        let initialized = initializing && self.starts_initializing_parameter();
+        if initialized {
+            self.position += 2;
+        }
+        let mut parameter = self.parameter()?;
+        parameter.rest = rest;
+        if rest && list.binds(&parameter.name) {
+            return Err(self.error(format!(
+                "Rest parameter '{}' duplicates a fixed parameter",
+                parameter.name
+            )));
+        }
+        if self.eat(&Token::Assign) {
+            if rest {
+                return Err(self.error("Rest parameter cannot have a default"));
+            }
+            parameter.default = Some(self.parameter_default()?);
+        }
+        if initialized {
+            list.initializers.push(initializer(&parameter.name));
+        }
+        list.parameters.push(parameter);
+        Ok(())
     }
 }

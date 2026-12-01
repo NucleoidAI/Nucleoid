@@ -1,4 +1,6 @@
-use super::{WordValue, enum_source, has_binding_metadata, signature};
+use super::{
+    WordValue, enum_source, function_signature, has_binding_metadata, shows_signature, signature,
+};
 use crate::lang::ast::{ClassDecl, Expr, Function, FunctionBody, Stmt};
 
 /// Renders a run of statements as the body of a block, which is what a block or
@@ -35,14 +37,12 @@ pub fn generate(statement: &Stmt) -> String {
                 || declaration
                     .methods
                     .iter()
-                    .any(|method| has_binding_metadata(&method.parameters)) =>
+                    .any(|method| shows_signature(method)) =>
         {
             class_source(declaration)
         }
         Stmt::Class(declaration) => format!("class {}", declaration.name),
-        Stmt::Function(function) if has_binding_metadata(&function.parameters) => {
-            function_source(function)
-        }
+        Stmt::Function(function) if shows_signature(function) => function_source(function),
         Stmt::Function(function) => match &function.name {
             Some(name) => format!("def {name}"),
             None => "def".to_string(),
@@ -156,8 +156,8 @@ pub(super) fn source_all(statements: &[Stmt]) -> String {
 
 fn function_source(function: &Function) -> String {
     let name = function.name.as_deref().unwrap_or_default();
-    let header = format!("def {name}({})", signature(&function.parameters));
-    match &function.body {
+    let header = format!("def {name}({})", function_signature(function));
+    match function.split().1 {
         FunctionBody::Expression(body) => format!("{header}=>{body}"),
         FunctionBody::Block(body) => format!("{header}:\n{}", indent(&source_all(body))),
     }

@@ -4,7 +4,7 @@ use std::fmt;
 
 use super::words::branch_words;
 use super::{
-    groups_power_exponent, join, path_operand, power_operand, write_binary, write_function,
+    groups_power_exponent, join, path_operand, power_operand, write_binary, write_callable,
     write_interpolated, write_logical, write_object_literal, write_of, write_spread_object,
     write_template, write_unary,
 };
@@ -354,7 +354,7 @@ impl fmt::Display for Shown<'_> {
             Expr::List(items) => shown.list(f, items),
             Expr::ObjectLiteral(entries) => write_object_literal(f, shown, entries),
             Expr::SpreadObject(entries) => write_spread_object(f, shown, entries),
-            Expr::Function(function) => write_function(f, function),
+            Expr::Function(_) | Expr::Destructured { .. } => write_callable(f, self.expression),
             Expr::Assign { target, value } => write!(f, "{target}={value}"),
             Expr::Delete(operand) => shown.delete(f, operand),
             Expr::Reason { .. }

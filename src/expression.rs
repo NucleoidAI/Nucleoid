@@ -321,16 +321,7 @@ pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'
             visit_all(arguments, visit);
         }
         Expr::List(items) | Expr::Super(items) => visit_all(items, visit),
-        Expr::ObjectLiteral(entries) => {
-            for (_, value) in entries {
-                visit(value);
-            }
-        }
-        Expr::SpreadObject(entries) => {
-            for entry in entries {
-                visit(entry.value());
-            }
-        }
+        Expr::ObjectLiteral(_) | Expr::SpreadObject(_) => visit_entries(expression, visit),
         Expr::Template(parts) | Expr::Interpolated(parts) => visit_template(parts, visit),
         Expr::Unary { .. }
         | Expr::Delete(_)
@@ -340,6 +331,7 @@ pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'
         | Expr::Assign { .. }
         | Expr::Conditional { .. } => visit_operands(expression, visit),
         Expr::Quantified { .. } | Expr::Counted { .. } => visit_quantified(expression, visit),
+        Expr::Destructured { body, .. } => visit_body(body, visit),
         Expr::Null
         | Expr::Bool(_)
         | Expr::Number(_)
@@ -352,6 +344,25 @@ pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'
         | Expr::Function(_)
         | Expr::Enum(_)
         | Expr::Model => {}
+    }
+}
+
+fn visit_body<'a>(body: &'a FunctionBody, visit: &mut impl FnMut(&'a Expr)) {
+    if let FunctionBody::Expression(expression) = body {
+        visit(expression);
+    }
+}
+
+fn visit_entries<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
+    if let Expr::ObjectLiteral(entries) = expression {
+        for (_, value) in entries {
+            visit(value);
+        }
+    }
+    if let Expr::SpreadObject(entries) = expression {
+        for entry in entries {
+            visit(entry.value());
+        }
     }
 }
 
@@ -473,6 +484,7 @@ fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
         | Expr::ObjectRef(_)
         | Expr::This
         | Expr::Function(_)
+        | Expr::Destructured { .. }
         | Expr::Enum(_)
         | Expr::Model => {}
     }

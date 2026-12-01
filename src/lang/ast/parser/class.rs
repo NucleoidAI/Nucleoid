@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::{ParameterList, Parser};
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Token};
-use crate::lang::ast::{ClassDecl, Expr, Function, FunctionBody, Parameter, Stmt};
+use crate::lang::ast::{ClassDecl, Expr, Function, FunctionBody, ListPattern, Parameter, Stmt};
 
 pub(super) const CONSTRUCTOR: &str = "init";
 
@@ -13,8 +13,10 @@ fn class_declaration(
     ParameterList {
         parameters,
         initializers,
+        patterns,
     }: ParameterList,
 ) -> ClassDecl {
+    debug_assert_eq!(patterns, Vec::<ListPattern>::new());
     ClassDecl {
         name,
         parent,
@@ -40,15 +42,17 @@ pub(super) fn declared_method(
     ParameterList {
         parameters,
         initializers: mut statements,
+        patterns,
     }: ParameterList,
     body: Vec<Stmt>,
 ) -> Arc<Function> {
     statements.extend(body);
-    Arc::new(Function {
-        name: Some(name),
+    Arc::new(Function::destructuring(
+        Some(name),
         parameters,
-        body: FunctionBody::Block(statements),
-    })
+        patterns,
+        FunctionBody::Block(statements),
+    ))
 }
 
 impl Parser {

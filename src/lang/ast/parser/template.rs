@@ -177,6 +177,7 @@ impl Parser {
             counts: self.counts,
             paths: self.paths,
             axes: self.axes,
+            patterns: self.patterns,
             if_statements: self.if_statements,
             ..fresh
         };

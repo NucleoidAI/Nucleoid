@@ -13,6 +13,7 @@ mod analysis;
 pub mod array;
 pub mod call;
 mod counting;
+mod destructured;
 pub mod function;
 pub mod generator;
 pub mod identifier;
@@ -33,6 +34,7 @@ mod typed;
 pub mod version;
 
 pub use counting::Counting;
+pub use destructured::ListPattern;
 pub use parameter::ParameterDefault;
 pub use parser::{Program, parse, parse_expression, parse_program};
 pub use subscript::Axis;
@@ -260,6 +262,10 @@ pub enum Expr {
     ObjectLiteral(Vec<(String, Expr)>),
     SpreadObject(Vec<ObjectEntry>),
     Function(Arc<Function>),
+    Destructured {
+        patterns: Vec<ListPattern>,
+        body: Box<FunctionBody>,
+    },
     Assign {
         target: Box<Expr>,
         value: Box<Expr>,

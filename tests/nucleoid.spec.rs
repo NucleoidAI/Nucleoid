@@ -23865,6 +23865,52 @@ c.left
 # return: [5,7]"#);
 }
 
+/// Nucleoid lists the neighbors of grid cells with a destructured list parameter
+#[rustfmt::skip]
+#[test]
+fn lists_the_neighbors_of_grid_cells_with_a_destructured_list_parameter() {
+    runner()("cells = [[1, 1]]\naround = cells.flatMap([r, c] -> [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]])\nassert: around, [[0, 1], [2, 1], [1, 0], [1, 2]]\ncells.push([3, 0])\naround\n# return: [[0,1],[2,1],[1,0],[1,2],[2,0],[4,0],[3,-1],[3,1]]");
+    let mut run = runner();
+    run("cells = [[1, 1]]");
+    run("around = cells.flatMap([r, c] -> [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]])");
+    assert_eq!(run("around"), serde_json::json!([[0, 1], [2, 1], [1, 0], [1, 2]]));
+    run("cells.push([3, 0])");
+    run(r#"around
+
+# return: [[0,1],[2,1],[1,0],[1,2],[2,0],[4,0],[3,-1],[3,1]]"#);
+}
+
+/// Nucleoid binds the names of a destructured list parameter as locals of each call
+#[rustfmt::skip]
+#[test]
+fn binds_the_names_of_a_destructured_list_parameter_as_locals_of_each_call() {
+    runner()("home = \"Lions\"\ndef points([home, away], win) => home > away ? win : +(home == away)\nassert: [points([2, 1], 3), points(\"10\", 2), points([1, 1]), points([0, 2])], [3, 2, 1, 0]\nhome\n# return: \"Lions\"");
+    let mut run = runner();
+    run(r#"home = "Lions""#);
+    run("def points([home, away], win) => home > away ? win : +(home == away)");
+    assert_eq!(run(r#"[points([2, 1], 3), points("10", 2), points([1, 1]), points([0, 2])]"#), serde_json::json!([3, 2, 1, 0]));
+    run(r#"home
+
+# return: "Lions""#);
+}
+
+/// Nucleoid applies a destructured list parameter in a class level rule and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn applies_a_destructured_list_parameter_in_a_class_level_rule_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Room
+def length([start, end]):
+    if end <= start: throw "backwards"
+    return end - start
+$Room.booked = $Room.slots.sum(length)
+r = Room(slots=[[9, 11], [13, 14]])
+try: r.slots.push([16, 15]) catch: assert: [error, r.booked], ["backwards", 3]
+r.slots.push([15, 17])
+[r.booked, Room(slots=[[8, 12]]).booked]
+# return: [5,4]"#);
+}
+
 /// Nucleoid counts related instances with exactly in a nested quantifier
 #[rustfmt::skip]
 #[test]

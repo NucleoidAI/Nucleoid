@@ -478,6 +478,51 @@ parameters
    default, and cannot duplicate a fixed parameter's name. */
 parameter
     ::= rest? name (COLON name)? (ASSIGN scalarLiteral)?
+      | listPattern                       /* in the pattern run only (NUC 182) */
+
+/*
+ * List-pattern contract (NUC 182):
+ * - A listPattern is read only in the pattern run of the parse-pass
+ *   contract: as a parameter of 'parameters', which the lists of arrows,
+ *   FUNCTION literals and declarations, DEF declarations and methods read,
+ *   the receiverParameters of a method included, and as the operand of a
+ *   patternArrow. constructorParameters and receiverConstructorParameters,
+ *   and so classStmt headers and the constructors of methodDecl, as well as
+ *   defParameters' bare names, lambdaExpression, forStmt headers,
+ *   comprehension and quantifier binders, suppose premises and assignment
+ *   targets never read one and keep their accepted readings and errors. A
+ *   PYTHON_INIT method without a receiver is an ordinary method, and its
+ *   parameters may hold one.
+ * - Recognition is a bounded token scan from the LBRACK: names separated by
+ *   COMMA fill the brackets, with no trailing COMMA, and the token after
+ *   RBRACK is COMMA or RPAREN where a parameter stands, or an arrow where an
+ *   operand begins. Anything else keeps the accepted reading there: a
+ *   parameter list raises "Expected a parameter but found '['" at its
+ *   LBRACK, and an operand LBRACK begins a listDisplay. Line breaks inside
+ *   the brackets carry no layout; outside brackets a line break before the
+ *   arrow ends the statement, so 'f = [a, b]' followed by '-> a' keeps
+ *   "Unexpected '->'".
+ * - The names are ordinary identifiers; THIS ('this' or 'self') and the
+ *   other keywords are not names. A pattern holds at least one name and
+ *   takes no annotation, default or rest prefix itself.
+ * - A pattern is one parameter. The function holds a hidden parameter at
+ *   its place, named '[' position ']' by the parameter's position, which no
+ *   source name can spell, and its body is the Expr::Destructured of its
+ *   ListPatterns and the written body. A rest parameter whose name is one
+ *   of a pattern's names raises "Rest parameter '<name>' duplicates a fixed
+ *   parameter".
+ * - A function with a pattern renders its signature, each pattern as
+ *   written without spaces, '([a,b])=>a-b' or 'function([a,b]){...}', and
+ *   DEF headers render 'def f([a,b],c):'. Where the function stands whole,
+ *   the rendering reads back as the same tree; called or operated on where
+ *   it is written, it renders without its grouping, as a function with a
+ *   default does: '([a,b])=>a*2([5,2])'.
+ */
+listPattern
+    ::= LBRACK name (COMMA name)* RBRACK                    /* ListPattern */
+
+patternArrow
+    ::= listPattern arrow arrowBody                         /* Expr::Function with one hidden parameter */
 
 constructorParameters
     ::= LPAREN (constructorParameter (COMMA constructorParameter)* COMMA?)? RPAREN
@@ -954,6 +999,7 @@ primary
       | countingQuantifier
       | spelledClass
       | name arrow arrowBody
+      | patternArrow
       | lambdaExpression
       | parameters arrow arrowBody
       | NUMBER
@@ -1737,6 +1783,21 @@ REGEX_ESCAPE
  * every expressionInput; one that failed there and holds a multi-axis
  * subscript returns it and ignores the tokens after it, as for
  * 'grid[1, 2] )'.
+ * Only when that entire sequence fails, the axes run included, and the
+ * tokens hold LBRACK, names separated by COMMA and RBRACK followed by
+ * COMMA, RPAREN or an arrow, or a template, the whole sequence runs once
+ * more from a fresh parser, with the original tokens and physical-line
+ * metadata, reading countingQuantifier, pathRepetition, the further axes
+ * and the listPattern of the list-pattern contract: the pattern run. Every
+ * restart, rewind, probe, tentative statement, range run, ISOLATED run and
+ * interpolation of that run reads all four. Its first success is the
+ * result. When it fails too, its error replaces the error above only when
+ * it lies further into the source, by line and column, so a tie keeps the
+ * earlier error. Every input that an earlier run parses keeps its parse,
+ * and so does every expressionInput: parse_expression keeps the list
+ * '[a, b]' for '[a, b] -> a', and one that failed everywhere before and
+ * holds a pattern in a parameter list returns the function and ignores the
+ * tokens after it, as for '([a, b]) -> a )'.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -1797,6 +1858,12 @@ REGEX_ESCAPE
  *                             follow; from that slice on, g[:, c] and
  *                             g[r, :, c] -> Expr::Subscript over g and
  *                             g[r] with one Axis each (NUC 180).
+ * ([a, b], c) => e         -> Expr::Function with the parameters [0] and c
+ *                             and the body Expr::Destructured, whose
+ *                             ListPattern binds a and b to the items 0 and 1
+ *                             of the argument at position 0, in the pattern
+ *                             run; also [a, b] => e, with one parameter
+ *                             (NUC 182).
  * every C, any C, all C    -> $C; every C inside an ifStmt is an error.
  * $C is w                  -> $C.w = true, also spelled every C is w,
  *                             any C is w and all C is w.
@@ -2009,4 +2076,14 @@ REGEX_ESCAPE
  * src\lang\ast\array\axes.rs, with the population and the steps that
  * array\index.rs and array\stepped.rs share; the rendering in
  * generator\shown\axes.rs.
+ * List patterns: the Patterns mode, the gate, the bounded scan, the names
+ * of a pattern and the patternArrow in parser\patterns.rs, which the
+ * parameter loop of parser\function.rs, through ParameterList's
+ * push_pattern, and the operand arm of parser\primary.rs consult; the
+ * pattern run in parser\source.rs, with the mode carried through every
+ * restart there, the range run in parser\range.rs and interpolations in
+ * parser\template.rs; ListPattern, the hidden parameter and the wrapped
+ * body in src\lang\ast\destructured.rs; the binding in
+ * src\lang\ast\function.rs; the rendering in src\lang\ast\generator.rs,
+ * generator\shown.rs and generator\statement.rs.
  */

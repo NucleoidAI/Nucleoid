@@ -4754,6 +4754,150 @@ statement positions; caught values and transaction recovery are unchanged.
   surplus arguments. The five appended entries beginning `Nucleoid collects
   surplus positional arguments in fresh rest lists` specify this addition.
 
+## Destructured list parameters
+
+- [NUC 182](docs/nuc-0182.md) adds list patterns as parameters. A parameter
+  written `[NAME, NAME, ...]` takes one argument and binds each name to the
+  item at its position, as `ARGUMENT[0]`, `ARGUMENT[1]` and so on read them.
+  No keyword, token kind, error type or message is added.
+- **Forms.** A list pattern is `[`, one or more names separated by commas,
+  and `]`. A name is an ordinary identifier, so `this`, `self`, `true`,
+  `null` and the other keywords are not names. A pattern holds no literal,
+  member, nested pattern, rest item, default, annotation, hole or trailing
+  comma, and the pattern itself takes no annotation, default or `...`.
+  Spaces and line breaks may stand inside its brackets.
+- **Where it stands.** A pattern stands in every parenthesized parameter
+  list of a function, alone or beside ordinary, annotated, defaulted and
+  rest parameters, and is followed there by `,` or `)`: arrow lambdas
+  `([a, b], k) -> ...` and `([a, b]) => ...`, `function (...) { ... }`
+  literals, `def` and `function` declarations with `=>` or a block body,
+  and methods, methods with a leading `self` or `this` receiver included.
+  It also stands as the bare single parameter of an arrow, `[a, b] -> body`
+  and `[a, b] => body`, wherever a bare `name -> body` stands, with the
+  arrow right after the `]`.
+- **Not added.** Class headers, constructors (`init`, and `__init__` with a
+  `self` or `this` receiver; an `__init__` without one is an ordinary
+  method), bare `def` headers, `lambda`, `for` headers, comprehension and
+  quantifier binders, `suppose` targets and assignments take no pattern and
+  keep their accepted errors: `class P([a, b])`, `lambda [a, b]: a`,
+  `def f [a, b] -> a`, `for [a, b] in pairs:` and `[a, b] = pair` fail as
+  before. Object patterns such as `def f({x, y}) => x` keep
+  `SyntaxError("Expected a parameter but found '{'")`.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision, the counting run of
+  [Counting quantifiers](#counting-quantifiers), the path run of
+  [Transitive property paths](#transitive-property-paths) and the axes run
+  of [Multi-axis subscripts](#multi-axis-subscripts) exactly as before,
+  with every retry pass, probe and tentative statement they hold. Only when
+  all of them fail, and the tokens hold a complete list pattern followed by
+  `,`, `)` or an arrow, or a template, the whole input is read once more
+  with list patterns, multi-axis subscripts, counting quantifiers and paths
+  all read, in every pass, probe, tentative statement and template
+  interpolation. Its first success is the result. When that run fails too,
+  the input reports whichever error lies furthest into the source, by line
+  and column, the earlier one on a tie.
+- **Recognition.** In that run, a `[` where a parameter is expected starts
+  a list pattern only when names separated by commas fill its brackets and
+  `,` or `)` follows the `]`, and a `[` that starts an operand starts a
+  pattern arrow only when names separated by commas fill its brackets and
+  an arrow follows the `]`. Everything else reads as before, so a malformed
+  pattern keeps its accepted error: `([]) -> 1`, `([a,]) -> a`,
+  `([a, [b, c]]) -> a`, `([a, b] = [1, 2]) -> a`, `([a, b]: T) -> a` and
+  `(...[a, b]) -> a` keep `SyntaxError("Expected a parameter but found '['")`,
+  and a list whose arrow stands on the next line, as in `f = [a, b]`
+  followed by `-> a`, keeps `SyntaxError("Unexpected '->'")`.
+- **Binding.** A pattern takes one argument, as any parameter does: a
+  missing argument is `null`, and surplus arguments are evaluated and
+  ignored. A call binds its parameters left to right in its own frame. At a
+  pattern's place it reads the argument as the body's read of a parameter
+  that holds it would, and binds each name to what `ARGUMENT[i]` reads at
+  the name's position `i`: a list's item, a string's character, the
+  property `"0"`, `"1"` and so on of an object or instance, a class's
+  instance by population position, and undefined past the end of a list or
+  a string and for `null`, undefined, numbers, booleans and every other
+  value.
+  Binding raises nothing. A duplicate name follows the rule for duplicate
+  parameters, the later binding winning, so `([a, b], a) -> a` gives its
+  second argument and `([a, a]) -> a` the second item. A rest parameter
+  whose name is a pattern's name raises
+  `SyntaxError("Rest parameter '<name>' duplicates a fixed parameter")`, as
+  one named after a fixed parameter does.
+- **Locals.** The names are locals of the call, exactly as parameters are.
+  They shadow variables of the same names and leave them unchanged, they
+  are gone after the call, so `typeof a` there raises
+  `ReferenceError("a is not defined")`, an assignment to one inside a block
+  body assigns the local, and a callback nested in the body cannot read
+  them, as it cannot read the parameters.
+- **Once, at the call.** The call reads the items when it binds the
+  parameters, once each and before the body runs, whether or not the body
+  reads the names, and the names keep what it read. The index spelling
+  `p[i]` reads an item only when its body reads it. A list or a string
+  argument is the value that the caller passed, which a change to the
+  caller's variables does not reach, so for them both spellings read the
+  same items. They differ in three ways:
+  - A stored declaration, property or class-level rule records the reads
+    of the items even when the body never reads the names: with
+    `f = [a, b] -> 7` and an instance `o`, `r = f(o)` depends on `o`'s
+    properties `"0"` and `"1"`, and `r = f(P)` on the population of the
+    class `P`, where `g = p -> 7` makes `r = g(o)` depend on `o` alone and
+    `r = g(P)` on no population.
+  - A `null` argument settles a stored declaration to `null` even when the
+    body never reads the names, as described under **Null**:
+    `r = [null].map([a, b] -> 1)` stores `null`, where
+    `r = [null].map(p -> 1)` stores `[1]`.
+  - A class argument's items are its instances at the call: after
+    `x = P(n=1)` and `y = P(n=2)`, `[a, b] -> { P.remove(x); return b.n }`
+    called with `P` gives `2`, where `p -> { P.remove(x); return p[1] }`
+    reads the population after the removal and gives undefined.
+- **Null.** A stored declaration, property or class-level rule whose call
+  binds a pattern to a `null` argument settles to `null`, as one whose body
+  reads a parameter that holds `null` does, and so does one whose body
+  reads a name bound to a `null` item, as reading any parameter that holds
+  `null` does. This differs from the index spelling, which reads a `null`
+  item without that rule: after `rows = [[null, 1]]`,
+  `r = rows.map([a, b] -> a)` stores `null`, where
+  `r = rows.map(p -> p[0])` stores `[null]`, and
+  `r = rows.map([a, b] -> b)` stores `[1]` as `r = rows.map(p -> p[1])`
+  does.
+- **Liveness.** A function with a pattern is a function value like any
+  other. A declaration or class-level rule that calls one depends on what
+  the call reads: its arguments' sources, every property and population
+  that reading the items reads, and whatever the body reads, never on a
+  variable that only shares a name with a pattern's name. Errors roll back
+  through the existing transaction, and `suppose`, `.value` and `why` treat
+  these functions as they treat every other function.
+- **Rendering.** A list pattern is binding metadata, as a default or a rest
+  parameter is, so a function with one renders its signature, the pattern
+  where it was written: after `f = ([a, b]) -> a - b`, `why` reports the
+  rule `f = ([a,b])=>a-b`, a block body renders as `function([a,b]){...}`,
+  and a `def` with a pattern renders as `def f([a,b]):` with its body.
+  Wherever a function stands whole, as a declaration, a value, an argument,
+  an item or a branch, the rendering reads back as the same syntax tree. A
+  function that is called or operated on where it is written renders
+  without its grouping, as one with a default does:
+  `r = ([a, b] -> a * 2)([5, 2])` reports the rule
+  `r = ([a,b])=>a*2([5,2])`, as `r = ((a = 1) -> a * 2)(5)` reports
+  `r = (a=1)=>a*2(5)`.
+- **Compatibility.** Only inputs that failed to parse at the accepted
+  revision change. Every accepted program, template interpolation and
+  `parse_expression` result keeps its parse, positions, diagnostics and
+  behavior, and a list literal keeps its meaning wherever no arrow follows
+  it or it stands outside a parameter list. A pattern equals its index
+  spelling `p -> ... p[0] ... p[1] ...` apart from the differences that
+  **Once, at the call** and **Null** state. A program with a pattern that
+  fails to parse can report another error than its index spelling: only
+  the last run of **The accepted reading first** reads the pattern, and
+  that run also reads paths, counting quantifiers and multi-axis
+  subscripts, so it usually stops furthest. `f = ([a, b]) -> g(a.p+ ]`
+  reports `Expected ')' but found ']'`, where `f = (p) -> g(p[0].p+ ]`
+  reports `Unexpected ']'`.
+- The three entries beginning
+  `Nucleoid lists the neighbors of grid cells with a destructured list parameter`
+  through
+  `Nucleoid applies a destructured list parameter in a class level rule and rolls back a failed statement`
+  specify the executable behavior. `tests/destructured_list_parameters.rs`
+  executes the rest.
+
 ## Initializing constructor parameters
 
 - [NUC 87](docs/nuc-0087.md) lets a constructor parameter written
@@ -31161,6 +31305,36 @@ try: b.cells = [[0, 2], [3, 4]] catch: assert: [error, b.left], ["blank", [1, 3]
 c = Board(cells=[[5, 6], [7, 8]])
 c.left
 # return: [5,7]
+---
+# Nucleoid lists the neighbors of grid cells with a destructured list parameter
+
+cells = [[1, 1]]
+around = cells.flatMap([r, c] -> [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]])
+assert: around, [[0, 1], [2, 1], [1, 0], [1, 2]]
+cells.push([3, 0])
+around
+# return: [[0,1],[2,1],[1,0],[1,2],[2,0],[4,0],[3,-1],[3,1]]
+---
+# Nucleoid binds the names of a destructured list parameter as locals of each call
+
+home = "Lions"
+def points([home, away], win) => home > away ? win : +(home == away)
+assert: [points([2, 1], 3), points("10", 2), points([1, 1]), points([0, 2])], [3, 2, 1, 0]
+home
+# return: "Lions"
+---
+# Nucleoid applies a destructured list parameter in a class level rule and rolls back a failed statement
+
+class Room
+def length([start, end]):
+    if end <= start: throw "backwards"
+    return end - start
+$Room.booked = $Room.slots.sum(length)
+r = Room(slots=[[9, 11], [13, 14]])
+try: r.slots.push([16, 15]) catch: assert: [error, r.booked], ["backwards", 3]
+r.slots.push([15, 17])
+[r.booked, Room(slots=[[8, 12]]).booked]
+# return: [5,4]
 ---
 # Nucleoid counts related instances with exactly in a nested quantifier
 

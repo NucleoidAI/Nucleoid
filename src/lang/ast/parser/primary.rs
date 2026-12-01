@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
-use super::{ArgumentContext, ExpressionContext, Parser};
+use super::{ArgumentContext, ExpressionContext, ParameterList, Parser};
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Token, unescape};
-use crate::lang::ast::{Expr, Function, FunctionBody, ObjectEntry, Parameter, Quantifier};
+use crate::lang::ast::{Expr, Function, FunctionBody, ObjectEntry, Quantifier};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ObjectValues {
@@ -47,7 +47,10 @@ impl Parser {
         if matches!(self.peek(), Token::Identifier(_)) && self.peek_at(1).is_arrow() {
             let parameter = self.untyped_parameter()?;
             self.advance();
-            return self.arrow_body(vec![parameter]);
+            return self.arrow_body(ParameterList::plain(vec![parameter]));
+        }
+        if let Some(arrow) = self.pattern_arrow()? {
+            return Ok(arrow);
         }
 
         // `lambda a, b: ...`
@@ -57,9 +60,9 @@ impl Parser {
 
         // `(a, b) => ...` or `(a, b) -> ...`
         if self.check(&Token::LeftParen) && self.is_arrow_parameters() {
-            let parameters = self.parameters()?;
+            let list = self.parameters()?;
             self.expect_arrow()?;
-            return self.arrow_body(parameters);
+            return self.arrow_body(list);
         }
 
         match self.advance() {
@@ -105,16 +108,17 @@ impl Parser {
     }
 
     fn function_literal(&mut self) -> Result<Expr> {
-        let parameters = self.parameters()?;
+        let list = self.parameters()?;
         let items = self.leave_items();
         let body = self.without_instance(Self::braced);
         self.items = items;
         let body = body?;
-        Ok(Expr::Function(Arc::new(Function {
-            name: None,
-            parameters,
-            body: FunctionBody::Block(body),
-        })))
+        Ok(Expr::Function(Arc::new(Function::destructuring(
+            None,
+            list.parameters,
+            list.patterns,
+            FunctionBody::Block(body),
+        ))))
     }
 
     fn object_literal(&mut self) -> Result<Expr> {
@@ -200,7 +204,7 @@ impl Parser {
         })
     }
 
-    fn arrow_body(&mut self, parameters: Vec<Parameter>) -> Result<Expr> {
+    pub(super) fn arrow_body(&mut self, list: ParameterList) -> Result<Expr> {
         let items = self.leave_items();
         let body = self.without_instance(|parser| {
             if parser.check(&Token::LeftBrace) {
@@ -214,11 +218,12 @@ impl Parser {
         self.items = items;
         let body = body?;
 
-        Ok(Expr::Function(Arc::new(Function {
-            name: None,
-            parameters,
+        Ok(Expr::Function(Arc::new(Function::destructuring(
+            None,
+            list.parameters,
+            list.patterns,
             body,
-        })))
+        ))))
     }
 
     /// The parameter count of a `lambda` expression starting here, qualified

@@ -3230,6 +3230,15 @@ grid.push([7, 8, 9])
 column(1)
 # return: [2,5,8]
 ---
+# Nucleoid adds fractions with destructured list parameters
+
+cups = [[1, 2], [1, 3]]
+total = cups.reduce(([a, b], [c, d]) -> [a * d + c * b, b * d])
+assert: total, [5, 6]
+cups.push([1, 4])
+total
+# return: [26,24]
+---
 # Nucleoid states how many instances meet a condition with at least
 
 class Shift

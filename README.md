@@ -3400,6 +3400,31 @@ down
   `c`, which a nested callback such as `rows.map(r -> r[c])` cannot read.
   See the [root contract](nucleoid.spec.md#multi-axis-subscripts).
 
+## Destructured list parameters
+
+**Destructured list parameters score a league table**
+
+```nuc
+scores = [[2, 1], [0, 0], [3, 1]]
+points = scores.sum([home, away] -> home > away ? 3 : home == away)
+assert: points, 7
+scores.push([1, 1])
+points
+# return: 8
+```
+
+- [NUC 182](docs/nuc-0182.md) adds list patterns as parameters. A
+  parameter written `[home, away]` takes one argument and names its items
+  by position: `home` reads the item at position 0 and `away` the item at
+  position 1, as `score[0]` and `score[1]` would. A pattern stands alone
+  before an arrow, as here, or among the other parameters of a lambda, a
+  function or a method.
+- `points` gives three points for each home win and one for each draw, as
+  `sum` counts `home == away` as `1` or `0`, and follows every change: the
+  draw that `push` adds raises it from 7 to 8. The names are locals of each
+  call, as parameters are. See the
+  [root contract](nucleoid.spec.md#destructured-list-parameters).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every match to two players**

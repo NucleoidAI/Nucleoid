@@ -1,6 +1,7 @@
 use super::axes::Axes;
 use super::counted::Counts;
 use super::paths::Paths;
+use super::patterns::Patterns;
 use super::primary::ObjectValues;
 use super::{Parser, furthest};
 use crate::error::{Position, Result};
@@ -24,7 +25,7 @@ impl Parser {
             Err(error) => error,
         };
         let failed = if self.mentions_counting() {
-            let run = (Paths::Accepted, Axes::Accepted);
+            let run = (Paths::Accepted, Axes::Accepted, Patterns::Accepted);
             match self.attempt_run(&parse, &line_breaks, run) {
                 Ok(parsed) => return Ok(parsed),
                 Err(counted) => furthest(accepted, counted),
@@ -33,31 +34,43 @@ impl Parser {
             accepted
         };
         let failed = if self.mentions_paths() {
-            match self.attempt_run(&parse, &line_breaks, (Paths::Read, Axes::Accepted)) {
+            let run = (Paths::Read, Axes::Accepted, Patterns::Accepted);
+            match self.attempt_run(&parse, &line_breaks, run) {
                 Ok(parsed) => return Ok(parsed),
                 Err(pathed) => furthest(failed, pathed),
             }
         } else {
             failed
         };
-        if !self.mentions_axes() {
+        let failed = if self.mentions_axes() {
+            let run = (Paths::Read, Axes::Read, Patterns::Accepted);
+            match self.attempt_run(&parse, &line_breaks, run) {
+                Ok(parsed) => return Ok(parsed),
+                Err(subscripted) => furthest(failed, subscripted),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_patterns() {
             return Err(failed);
         }
-        self.attempt_run(&parse, &line_breaks, (Paths::Read, Axes::Read))
-            .map_err(|subscripted| furthest(failed, subscripted))
+        let run = (Paths::Read, Axes::Read, Patterns::Read);
+        self.attempt_run(&parse, &line_breaks, run)
+            .map_err(|destructured| furthest(failed, destructured))
     }
 
     fn attempt_run<T>(
         &mut self,
         parse: &impl Fn(&mut Self) -> Result<T>,
         line_breaks: &[Position],
-        (paths, axes): (Paths, Axes),
+        (paths, axes, patterns): (Paths, Axes, Patterns),
     ) -> Result<T> {
         *self = Parser {
             line_breaks: line_breaks.to_vec(),
             counts: Counts::Read,
             paths,
             axes,
+            patterns,
             ..Self::new(std::mem::take(&mut self.tokens))
         };
         self.attempt_stages(parse)
@@ -83,6 +96,7 @@ impl Parser {
             counts: self.counts,
             paths: self.paths,
             axes: self.axes,
+            patterns: self.patterns,
             ..Self::new(std::mem::take(&mut self.tokens))
         };
         self.attempt_source(parse).map_err(|_| accepted)
@@ -101,6 +115,7 @@ impl Parser {
             counts: self.counts,
             paths: self.paths,
             axes: self.axes,
+            patterns: self.patterns,
             ..Self::new(std::mem::take(&mut self.tokens))
         };
         self.attempt_complete(parse, &line_breaks)
@@ -150,6 +165,7 @@ impl Parser {
             counts: self.counts,
             paths: self.paths,
             axes: self.axes,
+            patterns: self.patterns,
             ..Self::new(std::mem::take(&mut self.tokens))
         }
     }

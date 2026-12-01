@@ -2611,7 +2611,7 @@ Normative detail: [exit-controlled repeat-until loops](../nucleoid.spec.md#exit-
 - For the single-parameter untyped forms, a bare identifier must be immediately followed by `=>`, or by `:` whose body starts with a logical newline/indent and supplies a real `Indent` after normal newline/semicolon layout. The colon guard only looks ahead; the existing suite parser consumes the body.
 - No logical newline, semicolon or comment-induced logical break is skipped within a bare header. Blank/comment lines before an indented body retain the existing layout rules.
 - All parenthesized definitions remain available, including `def add(left, right) => left + right`, `def add(left: int, right: int) => left + right` and typed/untyped `def add(left, right):` alternatives with the same indented body. Nullary, multiline-parameter, inline and brace-suite definitions keep their parentheses, as do calls; typed single/multiple-parameter indented blocks have the optional spellings below.
-- Bare inline/braced or missing-indent blocks, trailing bare commas, bare defaults, destructured or bare variadic parameters, dotted/union/generic/nullable/keyword/dollar/literal annotations, anonymous colon blocks, return annotations and call-parenthesis omissions are not added. Parenthesized scalar defaults and final rest parameters are specified separately below.
+- Bare inline/braced or missing-indent blocks, trailing bare commas, bare defaults, bare destructured or variadic parameters, dotted/union/generic/nullable/keyword/dollar/literal annotations, anonymous colon blocks, return annotations and call-parenthesis omissions are not added. Parenthesized scalar defaults, final rest parameters and destructured list parameters are specified separately below.
 - NUC18/20 single-parameter arrows and NUC19/24's exact untyped/typed indented-colon guards are unchanged; named return-block lowering, parameter metadata/order, argument binding, runtime behavior and canonical rendering remain those of the parenthesized counterparts.
 - Braces after a named arrow are object literals, not statement blocks. Parenthesized expressions may span physical lines, starting either on the header line or in the optional NUC32 real-indented body.
 - A call in an assignment depends on the function and its arguments.
@@ -2719,6 +2719,24 @@ def double amount => amount * 2
 ```
 
 - `double(3)` is `6`; `double(5)` is `10`, with the same named return-block AST and canonical rendering as `def double(amount) => amount * 2`.
+
+### Destructured list parameters
+
+```
+cups = [[1, 2], [1, 3]]
+total = cups.reduce(([a, b], [c, d]) -> [a * d + c * b, b * d])
+assert: total, [5, 6]
+cups.push([1, 4])
+total
+```
+
+- This is the complete `Nucleoid adds fractions with destructured list parameters` program in `tests/reference.md`, without its title and expected-return metadata; it returns `[26, 24]`.
+- [NUC 182](nuc-0182.md) adds list patterns as parameters: `[a, b]` takes one argument and binds `a` to what `argument[0]` reads and `b` to what `argument[1]` reads. A pattern stands in every parenthesized parameter list of an arrow lambda, a `function` literal, a `def` or `function` declaration and a method, alone or beside ordinary, annotated, defaulted and rest parameters, and as the bare single parameter of an arrow, as in `pairs.map([a, b] -> a - b)`.
+- `reduce` passes the running total and the next fraction, so both parameters of its callback are patterns and the sum reads as the formula is written, without `p[0]` or `q[1]`. `total` follows the list: after the push it adds the third fraction too, unreduced.
+- The names are locals of each call, exactly as parameters are: they shadow variables of the same names and leave them unchanged, they are gone after the call, and a callback nested in the body cannot read them. The items are read once, when the function is called; an item that the argument does not have reads as undefined, as `argument[i]` reads it, and a string gives its characters.
+- A pattern gives what its index spelling `p -> ... p[0] ... p[1] ...` gives, apart from what follows from binding parameters at the call: a stored declaration records the reads of every item, a `null` argument settles it to `null` even when the body never reads the names, a name bound to a `null` item settles it when the body reads it, as a parameter holding `null` does, and a class argument gives the instances it has at the call.
+- Class headers, constructors, bare `def` headers, `lambda`, `for` headers, comprehension and quantifier binders and assignments take no pattern, and a pattern holds names only, so `class P([a, b])`, `lambda [a, b]: a`, `for [a, b] in pairs:`, `([a, [b, c]]) -> a` and `def f({x, y}) => x` keep their accepted syntax errors. Only inputs that the accepted parser rejects are read with list patterns, so every accepted program keeps its reading; an input that it rejected may now report another error, the one where the final reading stops further.
+- A pattern is binding metadata, as a default is, so `why` shows it: after `f = ([a, b]) -> a - b`, the rule of `f` is `f = ([a,b])=>a-b`. See the authoritative [destructured list parameters](../nucleoid.spec.md#destructured-list-parameters) contract and `Nucleoid adds fractions with destructured list parameters` in `tests/reference.md`.
 
 ### Bare multiple parameter named arrows
 
@@ -6938,6 +6956,7 @@ until condition
 value => expression                    anonymous arrow; also (a, b) => expression
 value => { statement }                 anonymous arrow with a statement body
 value -> expression                    optional spelling wherever => is accepted (NUC 57)
+[a, b] => a - b                        list pattern: a = argument[0], b = argument[1] (NUC 182)
 lambda a, b: expression                optional lambda, exactly (a, b) => (expression) (NUC 57)
 f(.a.b)                                property selector argument, exactly f(v => v.a.b) (NUC 79)
 f(> 4)  f(* 2 + 1)                     operator section argument, exactly f(v => v > 4) (NUC 109)
@@ -6945,6 +6964,7 @@ f(> 4)  f(* 2 + 1)                     operator section argument, exactly f(v =>
 [expr for name of source if cond]      source.filter(name => cond).map(name => expr) (NUC 92)
 def name(params) => expression         single-return function
 def name(head = 1, ...tail) => expression final positional rest list (NUC 74)
+def name([a, b], c) => expression      list pattern beside other parameters (NUC 182)
 def name(params) =>                    optional indented single expression (NUC 32)
     expression
 def name left, right => expression    untyped multiple-parameter named arrow

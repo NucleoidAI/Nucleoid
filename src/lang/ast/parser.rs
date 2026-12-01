@@ -13,6 +13,7 @@ mod interpolated;
 mod is_assignment;
 mod list;
 mod paths;
+mod patterns;
 mod postfix;
 mod precedence;
 mod predicate;
@@ -29,7 +30,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use super::lexer::{Keyword, Spanned, Token};
 use crate::error::{Error, Position, Result};
-use crate::lang::ast::{BinaryOp, Expr, LogicalOp, Parameter, ParameterDefault, Stmt};
+use crate::lang::ast::{BinaryOp, Expr, ListPattern, LogicalOp, Parameter, ParameterDefault, Stmt};
 use crate::reasoning::Stage;
 use at_variable::Rejection;
 use axes::Axes;
@@ -37,6 +38,7 @@ use counted::{CountedPrefix, Counts};
 use is_assignment::Items;
 use list::ListSeparators;
 use paths::Paths;
+use patterns::Patterns;
 use primary::ObjectValues;
 use range::{Ranges, Reservation};
 use receiver::{Dots, Receiver};
@@ -151,6 +153,7 @@ struct Parser {
     counts: Counts,
     paths: Paths,
     axes: Axes,
+    patterns: Patterns,
     reservation: Reservation,
     operand: Option<Expr>,
     /// Python-style conditional attempts by `if` token position and nesting
@@ -201,6 +204,7 @@ enum FunctionSpelling {
 struct ParameterList {
     parameters: Vec<Parameter>,
     initializers: Vec<Stmt>,
+    patterns: Vec<ListPattern>,
 }
 
 enum ScalarLiteral {
@@ -249,6 +253,7 @@ impl Parser {
             counts: Counts::Accepted,
             paths: Paths::Accepted,
             axes: Axes::Accepted,
+            patterns: Patterns::Accepted,
             reservation: Reservation::Open,
             operand: None,
             python_conditions: HashMap::new(),

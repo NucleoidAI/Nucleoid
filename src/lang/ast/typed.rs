@@ -47,7 +47,9 @@ impl<'a> Ast<'a> {
             Expr::ObjectLiteral(_) | Expr::SpreadObject(_) | Expr::Enum(_) => {
                 Ast::Object(object::Object::new(node))
             }
-            Expr::Function(_) => Ast::Function(function::Function::new(node)),
+            Expr::Function(_) | Expr::Destructured { .. } => {
+                Ast::Function(function::Function::new(node))
+            }
             Expr::Call { .. } | Expr::Super(_) | Expr::Of { .. } => {
                 Ast::Call(call::Call::new(node))
             }

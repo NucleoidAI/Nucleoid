@@ -10,8 +10,8 @@ mod words;
 use std::fmt;
 
 use crate::lang::ast::{
-    BinaryOp, EnumMember, Expr, Function, FunctionBody, LogicalOp, ObjectEntry, Parameter,
-    ParameterDefault, TemplatePart, UnaryOp, VersionSelector,
+    BinaryOp, EnumMember, Expr, Function, FunctionBody, ListPattern, LogicalOp, ObjectEntry,
+    Parameter, ParameterDefault, TemplatePart, UnaryOp, VersionSelector,
 };
 use shown::{Grouped, Shown};
 pub use statement::{generate, generate_all};
@@ -24,8 +24,35 @@ fn has_binding_metadata(parameters: &[Parameter]) -> bool {
         .any(|parameter| parameter.default.is_some() || parameter.rest)
 }
 
+fn shows_signature(function: &Function) -> bool {
+    has_binding_metadata(&function.parameters) || !function.split().0.is_empty()
+}
+
 fn signature(parameters: &[Parameter]) -> impl fmt::Display {
     join(parameters)
+}
+
+#[derive(Clone, Copy)]
+struct Formal<'a> {
+    parameter: &'a Parameter,
+    pattern: Option<&'a ListPattern>,
+}
+
+impl fmt::Display for Formal<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.pattern {
+            Some(pattern) => fmt::Display::fmt(pattern, f),
+            None => fmt::Display::fmt(self.parameter, f),
+        }
+    }
+}
+
+fn function_signature(function: &Function) -> impl fmt::Display {
+    join(
+        function
+            .formals()
+            .map(|(parameter, pattern)| Formal { parameter, pattern }),
+    )
 }
 
 impl fmt::Display for VersionSelector {
@@ -233,18 +260,31 @@ fn write_spread_object(
     f.write_str("}")
 }
 
+fn write_callable(f: &mut fmt::Formatter<'_>, expression: &Expr) -> fmt::Result {
+    if let Expr::Function(function) = expression {
+        return write_function(f, function);
+    }
+    let Expr::Destructured { body, .. } = expression else {
+        return Ok(());
+    };
+    match body.as_ref() {
+        FunctionBody::Expression(body) => write!(f, "{body}"),
+        FunctionBody::Block(body) => write!(f, "{{{}}}", generate_all(body)),
+    }
+}
+
 fn write_function(f: &mut fmt::Formatter<'_>, function: &Function) -> fmt::Result {
     if let Some(path) = function.selector_path() {
         return write!(f, "{path}");
     }
-    if !has_binding_metadata(&function.parameters) {
+    if !shows_signature(function) {
         return match &function.name {
             Some(name) => write!(f, "{name}()"),
             None => f.write_str("function()"),
         };
     }
-    let parameters = signature(&function.parameters);
-    match &function.body {
+    let parameters = function_signature(function);
+    match function.split().1 {
         FunctionBody::Expression(body) => write!(f, "({parameters})=>{body}"),
         FunctionBody::Block(body) => {
             write!(

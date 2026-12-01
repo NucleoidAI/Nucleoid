@@ -4898,6 +4898,26 @@ tiles
   [NUC 180](nuc-0180.md) and the
   [root contract](../nucleoid.spec.md#multi-axis-subscripts).
 
+## Destructured list parameters
+
+**Destructured list parameters multiply complex numbers**
+
+```nuc
+def times([a, b], [c, d]) => [a * c - b * d, a * d + b * c]
+i = [0, 1]
+assert: times(i, i), [-1, 0]
+times([1, 2], [3, 4])
+# return: [-5,10]
+```
+
+- A complex number `a + bi` is the pair `[a, b]`, and `times` names the
+  parts of both of its arguments with two list patterns. Each name reads
+  the item at its position, so the product is written as the formula
+  `(ac - bd) + (ad + bc)i` reads, without `p[0]` or `q[1]`.
+- `times(i, i)` squares the imaginary unit to `-1`. See
+  [NUC 182](nuc-0182.md) and the
+  [root contract](../nucleoid.spec.md#destructured-list-parameters).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every room within its beds**
