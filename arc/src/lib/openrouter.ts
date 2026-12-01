@@ -7,7 +7,10 @@ import {
 } from "@openrouter/sdk/models/errors";
 import * as milestone from "./milestone.ts";
 
-export async function generate({ reasoning = false, messages = [] }) {
+export async function generate({
+  reasoning = { enabled: false },
+  messages = [],
+}) {
   const apiKey: string = process.env.OPENROUTER_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("OPENROUTER_API_KEY is required");
@@ -38,7 +41,7 @@ export async function generate({ reasoning = false, messages = [] }) {
           seed: 42,
           frequencyPenalty: 0,
           presencePenalty: 0,
-          reasoning: { enabled: reasoning },
+          reasoning,
           responseFormat: { type: "json_object" },
           provider: {
             only: ["deepinfra/fp8"],
