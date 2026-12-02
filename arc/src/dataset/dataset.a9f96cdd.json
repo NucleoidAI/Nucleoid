@@ -1,6 +1,7 @@
 {
   "class_declaration": "class Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int):\n    this.grid is grid\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume",
   "declarations": [
+    "if $Object.grid.flat().length is not 1:\n    throw 'Object grid {{$Object.grid}} is not one cell'",
     "if $Object.kind is l7544:\n    $Object.corner_colors is [[3, 6], [8, 7]]\n    $Object.x is min of [$Object.x@first - 1, $Object.x@first + 1].filter(column => column >= 0 and column < canvas_width)\n    $Object.y is min of [$Object.y@first - 1, $Object.y@first + 1].filter(row => row >= 0 and row < canvas_height)\n    $Object.width is max of [$Object.x@first - 1, $Object.x@first + 1].filter(column => column >= 0 and column < canvas_width) - $Object.x + 1\n    $Object.height is max of [$Object.y@first - 1, $Object.y@first + 1].filter(row => row >= 0 and row < canvas_height) - $Object.y + 1\n    $Object.volume is [$Object.x@first - 1, $Object.x@first + 1].filter(column => column >= 0 and column < canvas_width).length * [$Object.y@first - 1, $Object.y@first + 1].filter(row => row >= 0 and row < canvas_height).length"
   ],
   "output_canvas": "EXACT",

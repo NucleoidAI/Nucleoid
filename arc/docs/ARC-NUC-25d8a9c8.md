@@ -455,6 +455,39 @@ item, as in this dataset's `[[4, 4, 4]]`.
 No solver run has measured the change, so its difference is unknown, not
 zero.
 
+### Validation rule
+
+On 2-Dec-2026, at the user's request ("Add validation rule and if fails throw
+error in each dataset, but try to make it more declarative"), the declarations
+open with a validation rule, which throws when an object, whatever its kind,
+breaks the assumption that the rules make:
+
+```nuc
+if $Object.parts is not [cell for cell in $Object.grid.flat() if cell is not 0]:
+    throw 'Object parts {{$Object.parts}} are not the nonzero cells of grid {{$Object.grid}}'
+```
+
+It holds every row's `parts`, the list that its fill rule reads, to the nonzero
+cells of its grid in reading order: the list comprehension of
+[NUC 92](../../docs/nuc-0092.md) builds that list from the grid, and `is not`
+compares the two lists by their contents. A row whose `parts` leave out, add,
+or reorder a cell runs the body,
+`throw 'Object parts {{$Object.parts}} are not the nonzero cells of grid {{$Object.grid}}'`,
+and stops the run. Every row of the dataset lists its three cells, so the rule
+throws for none of them, and every snapshot is unchanged. An offline replay
+with the rule in place reproduced all 15 stored output states. The first
+training implementation with a `0` added to its `parts` stops the program with
+`Object parts [4,4,4,0] are not the nonzero cells of grid [[4,4,4]]`, along
+with the line and column of that implementation. The rule also held when every
+object of every pair was moved one cell right and down and turned a quarter
+turn, as synthesis does, and encoded from its own cells. For it, the
+[dataset grammar](../arc.ebnf) gained the list comprehension, which reserves
+`for`, and messages with several interpolations. The message and the class
+default `'default'` are the dataset's only quotes; its spaces and braces leave
+no bare-word spelling, so no quote-free NUC was started.
+[`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has measured
+this version, so its difference is unknown, not zero.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |
@@ -546,3 +579,15 @@ zero.
 - **The version without the use case is unmeasured.** No solver run has
   measured the 28-Nov-2026 version, so whether dropping the use case changes
   this puzzle's result is unknown.
+- **The validation version is unmeasured.** No solver run has measured the
+  2-Dec-2026 version, so whether its validation rule changes this puzzle's
+  result, or ever stops one of its runs, is unknown.
+  - A run needs a runtime from `73877d08` on, which holds NUC 187, so that the
+    message shows the grid.
+  - Every run's few-shot context now shows a validation rule in every
+    dataset, and the model may write its own. The solver catches a thrown
+    error in learning and prediction, where the attempt fails and retries, but
+    not in synthesis: `augmentation.synthesize` runs the induced rules on the
+    moved and turned copies without a `try`, so a rule that a copy breaks,
+    for example because the model encodes the copy inconsistently, stops the
+    run. This dataset's own rule holds for every consistently encoded copy.

@@ -478,6 +478,42 @@ item, as in this dataset's `[[5]]`.
 No solver run has measured the change, so its difference is unknown, not
 zero.
 
+### Validation rule
+
+On 2-Dec-2026, at the user's request ("Add validation rule and if fails throw
+error in each dataset, but try to make it more declarative"), the declarations
+open with a validation rule, which throws when an object, whatever its kind,
+breaks the assumption that the rules make:
+
+```nuc
+if not exactly 1 other in Object: other.y is $Object.y:
+    throw 'Object grid {{$Object.grid}} shares row {{$Object.y}} with another object'
+```
+
+It holds every marker to a row of its own: the counting quantifier of
+[NUC 176](../../docs/nuc-0176.md) counts the pair's objects in the marker's
+row, the marker itself included, and `not` negates it. The rule below fills the
+marker's whole row with the color of its column, so a second marker in the same
+row would claim that row too. A marker that shares its row runs the body,
+`throw 'Object grid {{$Object.grid}} shares row {{$Object.y}} with another object'`,
+and stops the run. The condition reads the population, so it is tested again as
+each instance is added, and the instance that first shares a row throws. No
+rule changes `y`, so the condition reads it live. Every pair of the dataset
+holds one marker in each row, so the rule throws for none of them, and every
+snapshot is unchanged. An offline replay with the rule in place reproduced all
+15 stored output states. The first training implementation with its second
+marker moved into the first one's row stops the program with
+`Object grid [[5]] shares row 0 with another object`, along with the line and
+column of that implementation. The rule also held when every object of every
+pair was moved one cell right and down and turned a quarter turn, as synthesis
+does, and encoded from its own cells. For it, the
+[dataset grammar](../arc.ebnf) gained `not` before the counting quantifier
+`exactly` and messages with several interpolations. The message and the class
+default `'default'` are the dataset's only quotes; its spaces and braces leave
+no bare-word spelling, so no quote-free NUC was started.
+[`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has measured
+this version, so its difference is unknown, not zero.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |
@@ -559,3 +595,15 @@ zero.
 - **The version without the use case is unmeasured.** No solver run has
   measured the 28-Nov-2026 version, so whether dropping the use case changes
   this puzzle's result is unknown.
+- **The validation version is unmeasured.** No solver run has measured the
+  2-Dec-2026 version, so whether its validation rule changes this puzzle's
+  result, or ever stops one of its runs, is unknown.
+  - A run needs a runtime from `73877d08` on, which holds NUC 187, so that the
+    message shows the grid.
+  - Every run's few-shot context now shows a validation rule in every
+    dataset, and the model may write its own. The solver catches a thrown
+    error in learning and prediction, where the attempt fails and retries, but
+    not in synthesis: `augmentation.synthesize` runs the induced rules on the
+    moved and turned copies without a `try`, so a rule that a copy breaks,
+    for example because the model encodes the copy inconsistently, stops the
+    run. This dataset's own rule holds for every consistently encoded copy.

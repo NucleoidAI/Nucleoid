@@ -1,6 +1,7 @@
 {
   "class_declaration": "class Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int):\n    this.grid is grid\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume",
   "declarations": [
+    "if $Object.width > canvas_width / 2:\n    throw 'Object grid {{$Object.grid}} is wider than half of the canvas'",
     "if $Object.kind is l9100 and $Object.x@first >= canvas_width / 2:\n    $Object.x is $Object.x@first - canvas_width / 2",
     "if $Object.kind is l9100:\n    $Object.fill_color is 6"
   ],

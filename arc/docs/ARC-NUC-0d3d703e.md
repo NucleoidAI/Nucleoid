@@ -466,6 +466,41 @@ item, as in this dataset's `[[3], [3], [3]]`.
 No solver run has measured the change, so its difference is unknown, not
 zero.
 
+### Validation rule
+
+On 2-Dec-2026, at the user's request ("Add validation rule and if fails throw
+error in each dataset, but try to make it more declarative"), the declarations
+open with a validation rule, which throws when an object, whatever its kind,
+breaks the assumption that the rules make:
+
+```nuc
+if any cell in $Object.grid.flat(): cell not in [0, $Object.color@first]:
+    throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color@first}}'
+```
+
+It holds every stripe to its own color: each cell of its grid is `0`, a cell of
+its box that the stripe does not cover, or its `color`. The lookup rule below
+maps one color to its partner, so a stripe needs one color. A stripe whose grid
+holds another color, because it merges two objects or its `color` names the
+wrong one, runs the body,
+`throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color@first}}'`,
+and stops the run. It reads the input color with `@first`, because that rule
+recolors each stripe to its partner color, and the live color would no longer
+match the grid. Every stripe of the dataset, the use case's included, holds
+only its own color, so the rule throws for none of them, and every snapshot is
+unchanged. An offline replay with the rule in place reproduced all 16 stored
+output states. The first training implementation with `color=5` stops the
+program with `Object grid [[3],[3],[3]] contains a color other than 5`, along
+with the line and column of that implementation. The rule also held when every
+object of every pair was moved one cell right and down and turned a quarter
+turn, as synthesis does, and encoded from its own cells. For it, the
+[dataset grammar](../arc.ebnf) gained the membership test `not in` and messages
+with several interpolations. The message and the class default `'default'` are
+the dataset's only quotes; its spaces and braces leave no bare-word spelling,
+so no quote-free NUC was started. [`dataset.pdf`](../dataset.pdf) was
+regenerated. No solver run has measured this version, so its difference is
+unknown, not zero.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |
@@ -562,3 +597,15 @@ zero.
   the arc-dataset profile reserves for the genesis datasets; the user asked
   for it. Its output is empty, because the `unknown` case gives its object
   no cell, as the user asked for every unknown object.
+- **The validation version is unmeasured.** No solver run has measured the
+  2-Dec-2026 version, so whether its validation rule changes this puzzle's
+  result, or ever stops one of its runs, is unknown.
+  - A run needs a runtime from `73877d08` on, which holds NUC 187, so that the
+    message shows the grid.
+  - Every run's few-shot context now shows a validation rule in every
+    dataset, and the model may write its own. The solver catches a thrown
+    error in learning and prediction, where the attempt fails and retries, but
+    not in synthesis: `augmentation.synthesize` runs the induced rules on the
+    moved and turned copies without a `try`, so a rule that a copy breaks,
+    for example because the model encodes the copy inconsistently, stops the
+    run. This dataset's own rule holds for every consistently encoded copy.

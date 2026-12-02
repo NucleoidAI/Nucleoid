@@ -435,6 +435,37 @@ item, as in this dataset's `[[3, 3, 3, 3, 3, 3]]`.
 No solver run has measured the change, so its difference is unknown, not
 zero.
 
+### Validation rule
+
+On 2-Dec-2026, at the user's request ("Add validation rule and if fails throw
+error in each dataset, but try to make it more declarative"), the declarations
+open with a validation rule, which throws when an object, whatever its kind,
+breaks the assumption that the rules make:
+
+```nuc
+if any cell in $Object.grid.flat(): any other in $Object.grid.flat(): cell is not 0 and other is not 0 and cell is not other:
+    throw 'Object grid {{$Object.grid}} contains more than one color'
+```
+
+It holds every bar to one color: the class has no color to compare with, so two
+nested quantifiers of [NUC 62](../../docs/nuc-0062.md) ask whether two of its
+nonzero cells differ. Each bar becomes one color of the checkerboard, so it
+must hold one color. A bar whose grid holds two colors runs the body,
+`throw 'Object grid {{$Object.grid}} contains more than one color'`, and stops
+the run. Every bar of the dataset is one color, so the rule throws for none of
+them, and every snapshot is unchanged. An offline replay with the rule in place
+reproduced all 6 stored output states. The first training implementation with
+its first cell recolored to 5 stops the program with
+`Object grid [[5,3,3,3,3,3]] contains more than one color`, along with the line
+and column of that implementation. The rule also held when every object of
+every pair was moved one cell right and down and turned a quarter turn, as
+synthesis does, and encoded from its own cells. The
+[dataset grammar](../arc.ebnf) already derived it. The message and the class
+default `'default'` are the dataset's only quotes; its spaces and braces leave
+no bare-word spelling, so no quote-free NUC was started.
+[`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has measured
+this version, so its difference is unknown, not zero.
+
 ## Runs
 
 | Date | Command | Runtime | Exit status | Difference | Elapsed |
@@ -510,3 +541,15 @@ zero.
 - **The version without the use case is unmeasured.** No solver run has
   measured the 28-Nov-2026 version, so whether dropping the use case changes
   this puzzle's result is unknown.
+- **The validation version is unmeasured.** No solver run has measured the
+  2-Dec-2026 version, so whether its validation rule changes this puzzle's
+  result, or ever stops one of its runs, is unknown.
+  - A run needs a runtime from `73877d08` on, which holds NUC 187, so that the
+    message shows the grid.
+  - Every run's few-shot context now shows a validation rule in every
+    dataset, and the model may write its own. The solver catches a thrown
+    error in learning and prediction, where the attempt fails and retries, but
+    not in synthesis: `augmentation.synthesize` runs the induced rules on the
+    moved and turned copies without a `try`, so a rule that a copy breaks,
+    for example because the model encodes the copy inconsistently, stops the
+    run. This dataset's own rule holds for every consistently encoded copy.

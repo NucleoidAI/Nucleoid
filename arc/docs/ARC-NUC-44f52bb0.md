@@ -548,6 +548,39 @@ item, as in this dataset's `[[2, 0, 2]]`.
 No solver run has measured the change, so its difference is unknown, not
 zero.
 
+### Validation rule
+
+On 2-Dec-2026, at the user's request ("Add validation rule and if fails throw
+error in each dataset, but try to make it more declarative"), the declarations
+open with a validation rule, which throws when an object, whatever its kind,
+breaks the assumption that the rules make:
+
+```nuc
+if $Object.points.length is not $Object.volume@first:
+    throw 'Object points {{$Object.points}} do not list the {{$Object.volume@first}} cells of grid {{$Object.grid}}'
+```
+
+It holds every pattern's `points`, the list that the symmetry rule reads, to
+one point per cell: as many points as its input `volume`, the number of nonzero
+cells in its grid. It reads the input volume with `@first`, because the rule
+below sets the output volume to 1. A pattern whose `points` leave out or add a
+cell runs the body,
+`throw 'Object points {{$Object.points}} do not list the {{$Object.volume@first}} cells of grid {{$Object.grid}}'`,
+and stops the run. Every pattern of the dataset lists each of its cells once,
+so the rule throws for none of them, and every snapshot is unchanged. An
+offline replay with the rule in place reproduced all 8 stored output states.
+The first training implementation with its last point left out stops the
+program with
+`Object points [[0,0],[2,0],[1,1],[0,2]] do not list the 5 cells of grid [[2,0,2],[0,2,0],[2,0,2]]`,
+along with the line and column of that implementation. The rule also held when
+every object of every pair was moved one cell right and down and turned a
+quarter turn, as synthesis does, and encoded from its own cells. For it, the
+[dataset grammar](../arc.ebnf) gained messages with several interpolations. The
+message and the class default `'default'` are the dataset's only quotes; its
+spaces and braces leave no bare-word spelling, so no quote-free NUC was
+started. [`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has
+measured this version, so its difference is unknown, not zero.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |
@@ -663,3 +696,15 @@ zero.
 - **The version without the use case is unmeasured.** No solver run has
   measured the 28-Nov-2026 version, so whether dropping the use case changes
   this puzzle's result is unknown.
+- **The validation version is unmeasured.** No solver run has measured the
+  2-Dec-2026 version, so whether its validation rule changes this puzzle's
+  result, or ever stops one of its runs, is unknown.
+  - A run needs a runtime from `73877d08` on, which holds NUC 187, so that the
+    message shows the grid.
+  - Every run's few-shot context now shows a validation rule in every
+    dataset, and the model may write its own. The solver catches a thrown
+    error in learning and prediction, where the attempt fails and retries, but
+    not in synthesis: `augmentation.synthesize` runs the induced rules on the
+    moved and turned copies without a `try`, so a rule that a copy breaks,
+    for example because the model encodes the copy inconsistently, stops the
+    run. This dataset's own rule holds for every consistently encoded copy.

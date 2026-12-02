@@ -1,6 +1,7 @@
 {
   "class_declaration": "class Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, vertex_color: int):\n    this.grid is grid\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.vertex_color is vertex_color",
   "declarations": [
+    "if $Object.grid is not [[$Object.vertex_color]]:\n    throw 'Object grid {{$Object.grid}} is not one cell of color {{$Object.vertex_color}}'",
     "if $Object.kind is l7544 and $Object.vertex_color is 1:\n    $Object.marker_color is 7\n    $Object.x is $Object.x@first - 1\n    $Object.y is $Object.y@first - 1\n    $Object.width is $Object.width@first + 2\n    $Object.height is $Object.height@first + 2\n    $Object.volume is $Object.volume@first + 4",
     "if $Object.kind is l7544 and $Object.vertex_color is 2:\n    $Object.marker_color is 4\n    $Object.x is $Object.x@first - 1\n    $Object.y is $Object.y@first - 1\n    $Object.width is $Object.width@first + 2\n    $Object.height is $Object.height@first + 2\n    $Object.volume is $Object.volume@first + 4",
     "if $Object.kind is unknown:\n    $Object.volume is 0"

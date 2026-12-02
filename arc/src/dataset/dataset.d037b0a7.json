@@ -1,6 +1,7 @@
 {
   "class_declaration": "class Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, color: int):\n    this.grid is grid\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.color is color",
   "declarations": [
+    "if $Object.grid is not [[$Object.color]]:\n    throw 'Object grid {{$Object.grid}} is not one cell of color {{$Object.color}}'",
     "if $Object.kind is l7544:\n    $Object.height is canvas_height - $Object.y@first\n    $Object.volume is $Object.width * $Object.height"
   ],
   "output_canvas": "EXACT",

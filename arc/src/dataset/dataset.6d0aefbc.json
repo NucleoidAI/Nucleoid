@@ -1,6 +1,7 @@
 {
   "class_declaration": "class Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int):\n    this.grid is grid\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume",
   "declarations": [
+    "if $Object.x + $Object.width@first is not canvas_width:\n    throw 'Object grid {{$Object.grid}} does not reach the right edge of the canvas'",
     "if $Object.kind is l9100:\n    $Object.width is $Object.width@first * 2\n    $Object.volume is $Object.volume@first * 2"
   ],
   "output_canvas": "EXACT",

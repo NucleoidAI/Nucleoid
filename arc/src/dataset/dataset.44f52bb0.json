@@ -1,6 +1,7 @@
 {
   "class_declaration": "class Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, points: list):\n    this.grid is grid\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.points is points",
   "declarations": [
+    "if $Object.points.length is not $Object.volume@first:\n    throw 'Object points {{$Object.points}} do not list the {{$Object.volume@first}} cells of grid {{$Object.grid}}'",
     "if $Object.kind is l9100:\n    $Object.width is 1\n    $Object.height is 1\n    $Object.orientation is 0\n    $Object.symmetric is all point in $Object.points: $Object.points.includes([canvas_width - 1 - point[0], point[1]])\n    $Object.fill_color is 1 if $Object.symmetric else 7\n    $Object.x is 0\n    $Object.y is 0\n    $Object.volume is $Object.width * $Object.height"
   ],
   "output_canvas": "FIT",

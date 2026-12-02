@@ -648,6 +648,41 @@ braces would keep their text, and both two-color grids would throw
 message's line changed. No solver run has measured this version, so its
 difference is unknown, not zero.
 
+### Declarative validation
+
+On 2-Dec-2026, at the user's request ("Add validation rule and if fails throw
+error in each dataset, but try to make it more declarative"), the one-color
+check is stated declaratively, in the style of the validation rule that every
+dataset now opens with:
+
+```nuc
+if any cell in $Object.grid.flat(): cell not in [0, $Object.color]:
+    throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color}}'
+```
+
+Its first form counted the grid's colors through a chain of calls,
+`$Object.grid.flat().filter(cell => cell is not 0).distinct().length > 1`. The
+new condition names the offending cell instead: the quantifier
+`any cell in ...: ...` of [NUC 62](../../docs/nuc-0062.md) asks whether one of
+the grid's cells is neither `0` nor the region's `color`, with the membership
+test `not in` of [NUC 97](../../docs/nuc-0097.md). It also catches a one-color
+region whose `color` names another color, which the first form let through and
+which would become a bar of the wrong color, and the message now names that
+color too. No rule changes `color`, so the condition reads it live.
+
+An offline replay with the new rule reproduced all 19 stored output states. The
+first training implementation with one cell recolored to 5 stops the program
+with `Object grid [[0,0,5],[0,0,1],[1,1,1]] contains a color other than 1`,
+where the first form threw
+`Object grid [[0,0,5],[0,0,1],[1,1,1]] contains more than one color`. The rule
+also held when every region of every pair was moved one cell right and down and
+turned a quarter turn, as synthesis does, and encoded from its own cells. The
+[dataset grammar](../arc.ebnf) gained the membership test `not in` and messages
+with several interpolations. The message is still the dataset's only quote
+besides the class default `'default'`, so again no quote-free NUC was started.
+[`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has measured
+this version, so its difference is unknown, not zero.
+
 ## Runs
 
 | Date | Run | Commit | Exit status | Difference | Seconds |
@@ -740,3 +775,14 @@ zero.
     `Object grid {{class Object.grid}} ...` instead of showing the grid.
   - Every run's few-shot context now shows a quoted string with a mustache
     interpolation where it showed single braces.
+- **The declarative validation is unmeasured.** No solver run has measured
+  the 2-Dec-2026 version, so whether the restated rule changes this puzzle's
+  result, or ever stops one of its runs, is unknown.
+  - A run needs a runtime from `73877d08` on, which holds NUC 187.
+  - Every run's few-shot context now shows a validation rule in every
+    dataset, and the model may write its own. The solver catches a thrown
+    error in learning and prediction, where the attempt fails and retries, but
+    not in synthesis: `augmentation.synthesize` runs the induced rules on the
+    moved and turned copies without a `try`, so a rule that a copy breaks,
+    for example because the model encodes the copy inconsistently, stops the
+    run. This dataset's own rule holds for every consistently encoded copy.

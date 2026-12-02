@@ -1,6 +1,7 @@
 {
   "class_declaration": "class Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int):\n    this.grid is grid\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume",
   "declarations": [
+    "if not exactly 1 other in Object: other.y is $Object.y:\n    throw 'Object grid {{$Object.grid}} shares row {{$Object.y}} with another object'",
     "if $Object.kind is l7544:\n    $Object.orientation is 90\n    $Object.fill_color is [2, 4, 3][$Object.x@first]\n    $Object.width is canvas_width\n    $Object.x is 0\n    $Object.volume is $Object.width * $Object.height"
   ],
   "output_canvas": "EXACT",

@@ -1,6 +1,7 @@
 {
   "class_declaration": "class Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int):\n    this.grid is grid\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume",
   "declarations": [
+    "if $Object.volume > canvas_width + 1:\n    throw 'Object grid {{$Object.grid}} holds more than one cell beyond a full row'",
     "if $Object.kind is l9100:\n    $Object.fill_color is 2\n    $Object.width is min of [$Object.volume, canvas_width]\n    $Object.height is 1 + $Object.volume - $Object.width\n    $Object.orientation is 90 if $Object.height is 1 and $Object.width > 1 else 0\n    $Object.x is 0\n    $Object.y is 0"
   ],
   "output_canvas": "EXACT",

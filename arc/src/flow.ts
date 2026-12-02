@@ -60,9 +60,13 @@ export async function start(puzzle_id: string = "9af7a82c") {
   for (let success = false; !success; ) {
     const attempt_number: number = train_attempts.length + 1;
     const attempt = {
-      class_declaration: undefined,
-      declarations: undefined,
-      output_canvas: undefined,
+      class_declaration,
+      declarations,
+      output_canvas,
+      input_matrix: undefined,
+      output_matrix: undefined,
+      instances: undefined,
+      status: undefined,
       error: undefined,
     };
 
@@ -75,10 +79,15 @@ export async function start(puzzle_id: string = "9af7a82c") {
           output_matrix: dataset.output_matrix,
         });
 
+        attempt.input_matrix = dataset.input_matrix;
+        attempt.output_matrix = dataset.output_matrix;
+
         const { instances } = await learning.segment({
           attempts: train_attempts,
           train: { ...train, dataset: [dataset] },
         });
+
+        attempt.instances = instances;
 
         milestone.training_objects_segmented({ instances });
 
@@ -131,7 +140,9 @@ export async function start(puzzle_id: string = "9af7a82c") {
         throw error;
       }
 
+      attempt.status = "ERROR";
       attempt.error = error.message;
+
       train_attempts.push(attempt);
       milestone.attempt_failed({
         phase: "learning",
@@ -216,13 +227,14 @@ export async function start(puzzle_id: string = "9af7a82c") {
   );
 
   let test_instances = [];
-  const test_attempts = [];
+  const test_attempts = [...train_attempts];
 
   for (let success = false; !success; ) {
     const attempt_number: number = test_attempts.length + 1;
     test_instances = [];
 
     const attempt = {
+      status: undefined,
       instances: undefined,
       error: undefined,
     };
@@ -291,6 +303,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
       if (test_attempts.length === 2) {
         throw error;
       }
+      attempt.status = "ERROR";
       attempt.error = error.message;
       test_attempts.push(attempt);
       milestone.attempt_failed({

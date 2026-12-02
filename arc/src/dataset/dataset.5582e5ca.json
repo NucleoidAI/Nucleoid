@@ -1,6 +1,7 @@
 {
   "class_declaration": "class Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, parts: list):\n    this.grid is grid\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.parts is parts",
   "declarations": [
+    "if $Object.parts is not [cell for cell in $Object.grid.flat() if cell is not 0]:\n    throw 'Object parts {{$Object.parts}} are not the nonzero cells of grid {{$Object.grid}}'",
     "if $Object.kind is l9100:\n    $Object.fill_color is mode of $Object.parts\n    $Object.volume is $Object.width * $Object.height"
   ],
   "output_canvas": "EXACT",

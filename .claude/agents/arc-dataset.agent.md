@@ -191,6 +191,22 @@ formatting exactly:
   populations, such as `Object.filter`, `map`, `reduce`, `some`, `every`,
   `find`, and reasoning selections, where they express the rule. Avoid `for`
   loops, imperative steps, and manual bookkeeping.
+- The first rule after the class declaration is one validation rule, as in
+  every dataset since 2-Dec-2026: a class-level `if` whose condition states
+  how an object breaks the assumption that the rules make about it, and whose
+  body throws a message that names the grid, such as
+  `if any cell in $Object.grid.flat(): cell not in [0, $Object.color]:` with
+  `throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color}}'`.
+  Write the condition declaratively, with quantifiers, counting quantifiers,
+  membership tests, list comparisons or comparisons of the standard entries,
+  rather than a chain of calls that computes a count. Give it no kind guard,
+  and read only input values: `grid`, a property that no rule changes, or the
+  `@first` value of one that a rule changes. Choose an assumption the rules
+  depend on, such as descriptive properties agreeing with the grid, a single
+  cell, or the box that the rules move, that every object of every pair meets
+  and that still holds when an object is moved one cell right and down and
+  turned a quarter turn: the solver's synthesis runs the rules on such copies
+  and does not catch an error.
 - A kind is `l` followed by four digits and names a geometry. It acts as a
   child class that the implementation assigns once and the rules only read.
   Each rule transforms only the kinds it is written for, in an `if` that opens
@@ -314,6 +330,10 @@ Verify with a throwaway script outside the repository; do not add tests:
   nonzero cells in the instance's input or output mask.
 - Every implementation's `grid`, and the `grid` of both its states, equals its
   input mask cropped to the nonzero bounding box.
+- No object of any pair breaks the validation rule, an object that breaks its
+  assumption throws its message, and every pair's objects, each moved one
+  cell right and down, turned a quarter turn and encoded from its own cells,
+  raise no error.
 - Every declaration and `implementation` starts with exactly one comment
   line in that convention, and no line inside a class or `if` body has one.
   Removing the comment lines leaves the code alone. Every statement in each

@@ -1,6 +1,7 @@
 {
   "class_declaration": "class Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, color: int):\n    this.grid is grid\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.color is color",
   "declarations": [
+    "if any cell in $Object.grid.flat(): cell not in [0, $Object.color@first]:\n    throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color@first}}'",
     "if $Object.kind is l9100 and any other in Object: other.volume > $Object.volume:\n    $Object.color is 5"
   ],
   "output_canvas": "EXACT",
