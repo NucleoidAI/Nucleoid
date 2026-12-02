@@ -607,6 +607,47 @@ one-color grid with `0` cells raised none. [`dataset.pdf`](../dataset.pdf)
 was regenerated; only the message's line changed. No solver run has measured
 this version, so its difference is unknown, not zero.
 
+### Mustache message
+
+On 2-Dec-2026, at the user's request ("Drop NUC 181 and add mustache like
+'Hi {{name}}', "Hi {{name}}""), the rule writes its message with double
+braces:
+
+```nuc
+if $Object.grid.flat().filter(cell => cell is not 0).distinct().length > 1:
+    throw 'Object grid {{$Object.grid}} contains more than one color'
+```
+
+The user requested [NUC 187](../../docs/nuc-0187.md), which replaces
+NUC 181: a quoted string reads `{{expression}}` as an f-string reads
+`{expression}` when its double braces hold exactly one expression, and its
+single braces are text again. `/nuc-proposal` decided it, and it was
+Accepted; it was not run against the puzzle. NUC 181 is Superseded. The
+message was the only brace interpolation of any dataset, so no other
+dataset changes.
+
+An implementation with `grid=[[2, 2], [2, 3]]` still stops the run with
+`Object grid [[2,2],[2,3]] contains more than one color`, along with the line
+and column of that implementation.
+
+The quoted string is still the dataset's only quote besides the class
+default `'default'`, and its text still holds spaces and braces that no bare
+word can spell, so again no quote-free NUC was started. In the
+[dataset grammar](../arc.ebnf), `quotedString` reads the grid between `{{`
+and `}}`.
+
+An offline replay compared the accepted runtime of `73877d08`, with the
+double braces, against that of `f69d5cd6`, which holds NUC 181, with the
+single braces. All five pairs gave identical output, and the double braces
+reproduced all 19 stored output states. Both two-color grids raised the
+same message with either: `Object grid [[2,2],[2,3]] ...` with
+`kind=l9100`, and `Object grid [[1,4]] ...` with the default kind. The
+one-color grid with `0` cells raised none. On the new runtime the single
+braces would keep their text, and both two-color grids would throw
+`Object grid {class Object.grid} contains more than one color`. [`dataset.pdf`](../dataset.pdf) was regenerated; only the
+message's line changed. No solver run has measured this version, so its
+difference is unknown, not zero.
+
 ## Runs
 
 | Date | Run | Commit | Exit status | Difference | Seconds |
@@ -690,3 +731,12 @@ zero.
     `Object grid {class Object.grid} ...` instead of showing the grid.
   - Every run's few-shot context now shows a quoted string with a brace
     interpolation where it showed an f-string.
+- **The mustache message is unmeasured.** No solver run has measured the
+  2-Dec-2026 version, so whether the double braces change this puzzle's
+  result is unknown.
+  - A run needs a runtime from `73877d08` on, which holds NUC 187. A
+    binary without it keeps the double braces as text and reads `$Object`
+    as NUC 177's `$name` template, so a two-color grid would throw
+    `Object grid {{class Object.grid}} ...` instead of showing the grid.
+  - Every run's few-shot context now shows a quoted string with a mustache
+    interpolation where it showed single braces.

@@ -42,7 +42,7 @@ primary              ::= quantified
                        | objectDisplay
 quantified           ::= ( 'all' | 'any' ) NAME 'in' expression ':' expression
 arrowFunction        ::= NAME '=>' expression
-quotedString         ::= "'" STRING_TEXT '{' postfix '}' STRING_TEXT "'"
+quotedString         ::= "'" STRING_TEXT '{{' postfix '}}' STRING_TEXT "'"
 listDisplay          ::= '[' expression ( ',' expression )+ ']'
 objectDisplay        ::= '{' objectEntry ( ',' objectEntry )+ '}'
 objectEntry          ::= ( NAME | INTEGER ) ':' expression
