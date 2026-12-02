@@ -13,7 +13,7 @@
  *
  * A parser built from this grammar is not a replacement for the Rust
  * implementation: its token source must supply INDENT, DEDENT, VERSION_INDEX,
- * REGEX and EOF, and keep the raw text of each STRING that holds '{'. The
+ * REGEX and EOF, and keep the raw text of each STRING that holds '{{'. The
  * grammar's alternatives do not express the Rust parser's committed
  * lookahead. Contextual decisions, tentative parses, lowerings and limits
  * described below remain part of the implementation contract, not grammar
@@ -29,9 +29,9 @@
  *   quoted string whose text holds an unescaped '$' directly before '{' or a
  *   name start reads as one STRING_TEMPLATE, never a STRING. Both end where
  *   a STRING would, so no other token boundary moves.
- * - A STRING whose text holds '{' keeps its raw text, escapes undecoded,
- *   beside its decoded text, so a quotedString can read its brace
- *   interpolations (NUC 181). Its token, its decoded text and every token
+ * - A STRING whose text holds '{{' keeps its raw text, escapes undecoded,
+ *   beside its decoded text, so a quotedString can read its mustache
+ *   interpolations (NUC 187). Its token, its decoded text and every token
  *   boundary are those it had.
  * - '??:=' is the existing COALESCE then VALUE_ASSIGN tokens, not a new
  *   token. Ordinary inter-token whitespace/comments are permitted; logical
@@ -324,7 +324,7 @@ enumBlock
 enumMember
     ::= name (ASSIGN scalarLiteral)?      /* Expr::Enum */
 
-/* A STRING here is its decoded text, braces included (NUC 181). A
+/* A STRING here is its decoded text, braces included (NUC 187). A
    STRING_TEMPLATE here is the text its quoted string decodes to, with '$'
    and '${' as text, as before NUC 177. An FSTRING is not a scalar
    literal. */
@@ -1299,7 +1299,7 @@ numberLedObjectValue
 numberLedValueStart
     ::= ""  /* empty, only when the immediate next token is NUMBER */
 
-/* A STRING key is its decoded text, braces included (NUC 181). A
+/* A STRING key is its decoded text, braces included (NUC 187). A
    STRING_TEMPLATE key is the text its quoted string decodes to, with '$'
    and '${' as text, as before NUC 177. An FSTRING is not a key. */
 objectKey
@@ -1323,20 +1323,20 @@ templateLiteral
    characters after it, which is parsed as that run alone would be inside a
    templateLiteral's '${' and '}'. An escaped '\$' and a '$' before any
    other character are text. "$a.b" is "${a}.b". An unterminated '${' is
-   "Unterminated template expression" at its '$'. NUC 181 adds the brace
-   interpolations of the brace-interpolation contract. When the text holds
-   one, '{{' and '}}' are literal braces and any other '{' or '}' that
-   begins no interpolation is text; without one the text reads as above,
-   every brace included. */
+   "Unterminated template expression" at its '$'. NUC 187 adds the mustache
+   interpolations of the mustache-interpolation contract. Around them the
+   text reads as above, every brace that opens or closes no interpolation
+   included, single braces and unmatched '{{' and '}}' as text. */
 stringTemplate
     ::= STRING_TEMPLATE                                     /* Expr::Interpolated */
 
-/* NUC 181. A STRING read as an expression. Its raw text, which the token
-   source keeps, is read for brace interpolations under the
-   brace-interpolation contract. When it holds one, the text between them
-   decodes as an FSTRING's does: '{{' and '}}' are literal braces, any other
-   '{' or '}' that begins no interpolation is text, never an error, and '$'
-   is text. Without one it builds Expr::String of its decoded text. */
+/* NUC 187. A STRING read as an expression. Its raw text, which the token
+   source keeps when it holds '{{', is read for mustache interpolations
+   under the mustache-interpolation contract. When it holds one, the text
+   between them decodes as the STRING's own text does: single braces and
+   any '{{' or '}}' that opens or closes no interpolation are text, never
+   an error, and '$' is text. Without one it builds Expr::String of its
+   decoded text. */
 quotedString
     ::= STRING                                    /* Expr::String or Expr::Interpolated */
 
@@ -1819,20 +1819,23 @@ REGEX_ESCAPE
  * holds a pattern in a parameter list returns the function and ignores the
  * tokens after it, as for '([a, b]) -> a )'.
  *
- * Brace-interpolation contract (NUC 181), for a quotedString and a
- * stringTemplate: read the raw text from the left, taking each ESCAPE and
- * each '{{' as a pair, and taking the '$' forms of a stringTemplate first
- * at a '$'. A '{' begins a brace interpolation when its balancing '}',
- * found as an interpolation's is, lies within the 1,000 bytes after it, the
- * text between holds at most 32 tokens, NEWLINE aside, and that text parses
- * as a wholeInterpolation where the string stands: on its own, through a
- * parse-pass sequence of its own from the first pass, every restart of
- * which keeps the context the string stands in: the enclosing ifStmt
- * count, the class body, the receiver and its dots. A group that reads an
- * EVERY spelledClass inside an ifStmt, or that no pass reads, is text, and
- * reading goes on after its '{'. A brace interpolation never makes a parse
- * pass fail and never asks for one, so no group's reading depends on how
- * another group or string reads, or on the pass that reads the program.
+ * Mustache-interpolation contract (NUC 187), for a quotedString and a
+ * stringTemplate: read the raw text from the left, taking each ESCAPE as a
+ * pair, and taking the '$' forms of a stringTemplate first at a '$'. A '{{'
+ * begins a mustache interpolation when the first '}' after it that
+ * balances no '{', found as an interpolation's balancing '}' is, lies
+ * within the 1,000 bytes after the '{{' and a second '}' follows it at
+ * once, the text between the '{{' and that '}}' holds at most 32 tokens,
+ * NEWLINE aside, and that text parses as a wholeInterpolation where the
+ * string stands: on its own, through a parse-pass sequence of its own from
+ * the first pass, every restart of which keeps the context the string
+ * stands in: the enclosing ifStmt count, the class body, the receiver and
+ * its dots. A group that reads an EVERY spelledClass inside an ifStmt, or
+ * that no pass reads, is text, and reading goes on after its '{{'. A
+ * mustache interpolation never makes a parse pass fail and never asks for
+ * one, so no group's reading depends on how another group or string reads.
+ * Its dots are those of the pass that reads its string, so a receiver dot
+ * in a group reads only when another statement asks for the receivers pass.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -1850,13 +1853,13 @@ REGEX_ESCAPE
  *   Destructuring has too many targets.
  * VERSION_INDEX at most the host's usize maximum:
  *   Expected a non-negative integer, 'first', 'last', or 'previous' after '@'.
- * Brace interpolations (NUC 181), never an error: the levels around a
+ * Mustache interpolations (NUC 187), never an error: the levels around a
  *   quoted string, those of the enclosing statements and expressions and of
- *   the interpolations it sits in, and those of its brace group's
+ *   the interpolations it sits in, and those of its mustache group's
  *   expression nest at most 24 levels, counted as MAX_NESTING counts them;
  *   a group holds at most 32 tokens, NEWLINE aside, which every
- *   interpolation inside it shares; and its balancing '}' lies within the
- *   1,000 bytes after its '{'. A group past a limit is text.
+ *   interpolation inside it shares; and its closing '}}' begins within the
+ *   1,000 bytes after its '{{'. A group past a limit is text.
  *
  * Lowerings and contextual values:
  * a op= b                  -> a = a op b, including &&= and ||=.
@@ -1864,8 +1867,8 @@ REGEX_ESCAPE
  *                             characters after '$' (NUC 177).
  * "a${e}b", f"a{e}b"       -> Expr::Interpolated [a, e, b], rendered as
  *                             f"a{e}b" with literal braces doubled.
- * "a{e}b"                  -> the same, when '{e}' is a brace
- *                             interpolation (NUC 181).
+ * "a{{e}}b"                -> the same, when '{{e}}' is a mustache
+ *                             interpolation (NUC 187).
  * {a, b: c} = v            -> a = v.a; c = v.b.
  * a, b = v                 -> a = v[0]; b = v[1].
  * enum E: A, B = 1         -> E = an Expr::Enum; bare A stores "A".

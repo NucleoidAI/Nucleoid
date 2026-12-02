@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use super::Groups;
-use crate::lang::ast::lexer::Extent;
+use super::{BRACE_BYTES, Groups};
+use crate::lang::ast::lexer::{Extent, Frame, Slashes, brace_frames};
 
 struct Generator(u64);
 
@@ -90,7 +90,7 @@ fn each_brace_reads_only_the_text_after_it() {
                 .iter()
                 .map(|&left| forward.extent(&text, left, tokens))
                 .collect();
-            shared += forward.shared.as_ref().map_or(0, HashMap::len);
+            shared += forward.shared.len();
             let mut backward = Groups::default();
             let mut behind: Vec<Option<Extent>> = lefts
                 .iter()
@@ -132,4 +132,24 @@ fn a_failed_group_before_a_slash_changes_no_extent() {
 
 fn groups_extent(raw: &str, left: usize) -> Option<Extent> {
     Groups::default().extent(raw, left, 32)
+}
+
+#[test]
+fn a_shared_scan_that_reaches_the_string_s_end_is_the_last() {
+    for raw in [
+        "({{x}}) ".repeat(120),
+        "{{x}} [{{x}}] ".repeat(70),
+        "{{(".repeat(333),
+    ] {
+        let inners: Vec<usize> = raw.match_indices("{{").map(|(left, _)| left + 1).collect();
+        let mut groups = Groups::default();
+        for &inner in &inners {
+            let alone = groups_extent(raw.get(inner..).unwrap(), 0);
+            assert_eq!(groups.extent(&raw, inner, 32), alone, "{raw:?} at {inner}");
+        }
+        let first = brace_frames(&raw, inners[0], BRACE_BYTES, &mut Slashes::default());
+        assert_eq!(first.end, raw.len(), "{raw:?}");
+        let found: HashMap<usize, Frame> = first.found.into_iter().collect();
+        assert_eq!(groups.shared, found, "{raw:?}");
+    }
 }

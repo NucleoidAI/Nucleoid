@@ -5058,14 +5058,14 @@ report
   fruit reach it at once. See [NUC 178](nuc-0178.md) and the
   [root contract](../nucleoid.spec.md#interpolated-lists-and-objects-as-json).
 
-## Optional f-string prefix
+## Mustache string interpolation
 
-**Brace interpolations keep a parcel label live**
+**Mustache interpolations keep a parcel label live**
 
 ```nuc
 parcel = "P-7"
 items = ["pen", "ink"]
-label = '{parcel}: {items.length} items {items}'
+label = '{{parcel}}: {{items.length}} items {{items}}'
 assert: label, 'P-7: 2 items ["pen","ink"]'
 items.push("pad")
 parcel = "P-8"
@@ -5073,11 +5073,11 @@ label
 # return: "P-8: 3 items [\"pen\",\"ink\",\"pad\"]"
 ```
 
-- `{items}` renders the list as JSON in a plain quoted string, as it would
-  in `f'...'`, and `{parcel}` reads the name.
+- `{{items}}` renders the list as JSON in a plain quoted string, as
+  `{items}` would in `f'...'`, and `{{parcel}}` reads the name.
 - The label follows both names, so a pushed item and a new parcel number
-  reach it at once. See [NUC 181](nuc-0181.md) and the
-  [root contract](../nucleoid.spec.md#optional-f-string-prefix).
+  reach it at once. See [NUC 187](nuc-0187.md) and the
+  [root contract](../nucleoid.spec.md#mustache-string-interpolation).
 
 ## Padding method aliases
 

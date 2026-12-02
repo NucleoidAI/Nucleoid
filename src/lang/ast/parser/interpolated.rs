@@ -34,7 +34,7 @@ fn name_end(raw: &str, start: usize) -> usize {
             .unwrap_or(rest.len())
 }
 
-fn holds_bare_brace(raw: &str) -> bool {
+fn holds_mustache(raw: &str) -> bool {
     let mut characters = raw.chars().peekable();
     while let Some(character) = characters.next() {
         match character {
@@ -44,7 +44,7 @@ fn holds_bare_brace(raw: &str) -> bool {
             '$' => {
                 characters.next_if_eq(&'{');
             }
-            '{' => return true,
+            '{' if characters.peek() == Some(&'{') => return true,
             _ => {}
         }
     }
@@ -55,8 +55,8 @@ impl Parser {
     pub(super) fn quoted_string(&mut self, text: String) -> Result<Expr> {
         let position = self.previous_position();
         let mut memos = std::mem::take(&mut self.memos);
-        let groups = match self.braced_text(position) {
-            Some(raw) => self.brace_groups(raw, Dollars::Text, &mut memos),
+        let groups = match self.mustache_text(position) {
+            Some(raw) => self.mustache_groups(raw, Dollars::Text, &mut memos),
             None => Vec::new(),
         };
         self.memos = memos;
@@ -64,16 +64,16 @@ impl Parser {
             return Ok(Expr::String(text));
         }
         let raw = self
-            .braced_text(position)
+            .mustache_text(position)
             .map(str::to_owned)
             .unwrap_or_default();
-        self.braced_reading(&raw, groups, Dollars::Text)
+        self.mustache_reading(&raw, groups, Dollars::Text)
     }
 
     pub(super) fn string_template(&mut self, raw: &str) -> Result<Expr> {
         let mut memos = std::mem::take(&mut self.memos);
-        let groups = if holds_bare_brace(raw) {
-            self.brace_groups(raw, Dollars::Interpolated, &mut memos)
+        let groups = if holds_mustache(raw) {
+            self.mustache_groups(raw, Dollars::Interpolated, &mut memos)
         } else {
             Vec::new()
         };
@@ -81,19 +81,23 @@ impl Parser {
         if groups.is_empty() {
             return self.dollar_template(raw);
         }
-        self.braced_reading(raw, groups, Dollars::Interpolated)
+        self.mustache_reading(raw, groups, Dollars::Interpolated)
     }
 
-    fn braced_text(&self, position: Position) -> Option<&str> {
+    fn mustache_text(&self, position: Position) -> Option<&str> {
         let key = (position.line, position.column);
         let index = self
-            .braced
-            .binary_search_by(|braced| (braced.position.line, braced.position.column).cmp(&key))
+            .mustaches
+            .binary_search_by(|mustache| {
+                (mustache.position.line, mustache.position.column).cmp(&key)
+            })
             .ok()?;
-        self.braced.get(index).map(|braced| braced.raw.as_str())
+        self.mustaches
+            .get(index)
+            .map(|mustache| mustache.raw.as_str())
     }
 
-    fn brace_groups(&self, raw: &str, dollars: Dollars, memos: &mut Memos) -> Vec<Group> {
+    fn mustache_groups(&self, raw: &str, dollars: Dollars, memos: &mut Memos) -> Vec<Group> {
         let memo = Memo::of(
             raw,
             &self.inner_origin(self.origin.ceiling, self.origin.tokens),
@@ -101,14 +105,14 @@ impl Parser {
         if let Some(groups) = memo.as_ref().and_then(|memo| memos.readings.get(memo)) {
             return groups.clone();
         }
-        let groups = self.read_brace_groups(raw, dollars, memos);
+        let groups = self.read_mustache_groups(raw, dollars, memos);
         if let Some(memo) = memo {
             memos.readings.insert(memo, groups.clone());
         }
         groups
     }
 
-    fn read_brace_groups(&self, raw: &str, dollars: Dollars, memos: &mut Memos) -> Vec<Group> {
+    fn read_mustache_groups(&self, raw: &str, dollars: Dollars, memos: &mut Memos) -> Vec<Group> {
         let origin = self.previous_position();
         let mut found = Groups::default();
         let mut groups = Vec::new();
@@ -117,7 +121,7 @@ impl Parser {
         while let Some((index, character)) = characters.next() {
             let next = characters.peek().map(|(_, next)| *next);
             let resume = match (character, next) {
-                ('\\', Some(_)) | ('{', Some('{')) => {
+                ('\\', Some(_)) => {
                     characters.next();
                     continue;
                 }
@@ -130,13 +134,13 @@ impl Parser {
                 ('$', Some(name)) if dollars == Dollars::Interpolated && starts_name(name) => {
                     name_end(raw, index + 1)
                 }
-                ('{', _) => match self.brace_group(&mut found, memos, raw, index) {
+                ('{', Some('{')) => match self.mustache_group(&mut found, memos, raw, index) {
                     Some(group) => {
                         let resume = group.end + 1;
                         groups.push(group);
                         resume
                     }
-                    None => continue,
+                    None => index + 2,
                 },
                 _ => continue,
             };
@@ -182,7 +186,12 @@ impl Parser {
         Ok(pieces.interpolated())
     }
 
-    fn braced_reading(&mut self, raw: &str, groups: Vec<Group>, dollars: Dollars) -> Result<Expr> {
+    fn mustache_reading(
+        &mut self,
+        raw: &str,
+        groups: Vec<Group>,
+        dollars: Dollars,
+    ) -> Result<Expr> {
         let origin = self.previous_position();
         let mut pieces = Pieces::default();
         let mut groups = groups.into_iter().peekable();
@@ -214,11 +223,6 @@ impl Parser {
                     let start = index + 1;
                     let end = name_end(raw, start);
                     (start..end, end, Remainder::Ignored)
-                }
-                ('{', Some('{')) | ('}', Some('}')) => {
-                    characters.next();
-                    pieces.text(character);
-                    continue;
                 }
                 _ => {
                     pieces.text(character);

@@ -21,6 +21,6 @@ pub(in crate::lang::ast) fn tokenize_source(source: &str) -> Result<SourceTokens
     Ok(SourceTokens {
         tokens: layout(scan.scanned, lines.end()),
         line_breaks,
-        braced: scan.braced,
+        mustaches: scan.mustaches,
     })
 }

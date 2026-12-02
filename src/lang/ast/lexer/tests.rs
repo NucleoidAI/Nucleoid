@@ -990,23 +990,38 @@ fn text_past_the_window_changes_a_brace_s_extent_only_through_a_slash() {
 
 #[test]
 fn shared_frames_read_as_an_f_string_finds_its_closing_brace() {
-    let (mut compared, mut closed) = (0, 0);
+    let (mut compared, mut closed, mut beyond) = (0, 0, 0);
     for raw in texts_with_tails() {
         let mut slashes = Slashes::default();
         for (root, _) in raw.match_indices('{').take(4) {
-            for (left, frame) in brace_frames(&raw, root, &mut slashes) {
-                let whole = whole_scan(raw.get(left + 1..).unwrap());
-                match frame {
-                    Frame::Closed(extent) => {
-                        assert_eq!(Some(extent), whole, "{raw:?} at {left} from {root}");
-                        closed += 1;
+            for bytes in [usize::MAX, 1_000, 40] {
+                let frames = brace_frames(&raw, root, bytes, &mut slashes);
+                assert!(frames.end <= raw.len(), "{raw:?} from {root}");
+                for (left, frame) in frames.found {
+                    let whole = whole_scan(raw.get(left + 1..).unwrap());
+                    match frame {
+                        Frame::Closed(extent) => {
+                            assert_eq!(Some(extent), whole, "{raw:?} at {left} from {root}");
+                            closed += 1;
+                        }
+                        Frame::Open => {
+                            assert_eq!(frames.end, raw.len(), "{raw:?} from {root}");
+                            assert_eq!(whole, None, "{raw:?} at {left} from {root}");
+                        }
+                        Frame::Beyond => {
+                            assert!(
+                                whole.is_none_or(|extent| extent.end >= bytes),
+                                "{raw:?} at {left} from {root}"
+                            );
+                            beyond += 1;
+                        }
                     }
-                    Frame::Open => assert_eq!(whole, None, "{raw:?} at {left} from {root}"),
+                    compared += 1;
                 }
-                compared += 1;
             }
         }
     }
     assert!(compared > 2_000, "{compared}");
     assert!(closed > 1_000, "{closed}");
+    assert!(beyond > 100, "{beyond}");
 }

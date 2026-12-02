@@ -6,7 +6,7 @@ use super::indentation::{Cursor, Lines};
 use super::raw::{Quoted, Raw};
 use super::slashes::Slashes;
 use super::token::Token;
-use super::{BracedString, EXPECTED_VERSION_SELECTOR, excerpt, unescape};
+use super::{EXPECTED_VERSION_SELECTOR, MustacheString, excerpt, unescape};
 use crate::error::{Error, Position, Result};
 
 pub(super) struct Scanned {
@@ -31,7 +31,7 @@ pub(super) struct Window<'a> {
 pub(super) struct Scan {
     pub(super) scanned: Vec<Scanned>,
     pub(super) stopped: Option<usize>,
-    pub(super) braced: Vec<BracedString>,
+    pub(super) mustaches: Vec<MustacheString>,
 }
 
 pub(super) fn scan_until<'a>(
@@ -54,9 +54,9 @@ pub(super) fn scan_until<'a>(
             .at(lines.position(span.start))
         })?;
 
-        let (token, braced) = match raw {
+        let (token, mustache) = match raw {
             Raw::Number(_) if scanner.follows_at() => (version_index(source, &span, lines)?, None),
-            Raw::Str(Quoted::Braced(text)) => (Token::Str(unescape(&text)), Some(text)),
+            Raw::Str(Quoted::Mustache(text)) => (Token::Str(unescape(&text)), Some(text)),
             slash @ (Raw::Slash | Raw::SlashAssign) => {
                 if let Some(end) = scanner.comment(span.start)? {
                     lexer.bump(end - span.end);
@@ -78,8 +78,8 @@ pub(super) fn scan_until<'a>(
             return Ok(scanner.finish(Some(span.start)));
         }
         let position = scanner.record(token, span.start, lexer.span().end);
-        if let Some(text) = braced {
-            scanner.braced.push(BracedString {
+        if let Some(text) = mustache {
+            scanner.mustaches.push(MustacheString {
                 position,
                 raw: text,
             });
@@ -99,7 +99,7 @@ struct Scanner<'a> {
     // Keep suppressed trivia runs from repeatedly searching past old newlines.
     last_non_newline: Option<usize>,
     cursor: Cursor,
-    braced: Vec<BracedString>,
+    mustaches: Vec<MustacheString>,
 }
 
 impl<'a> Scanner<'a> {
@@ -113,7 +113,7 @@ impl<'a> Scanner<'a> {
             layout_depth: 0,
             last_non_newline: None,
             cursor: Cursor::new(),
-            braced: Vec::new(),
+            mustaches: Vec::new(),
         }
     }
 
@@ -121,7 +121,7 @@ impl<'a> Scanner<'a> {
         Scan {
             scanned: self.scanned,
             stopped,
-            braced: self.braced,
+            mustaches: self.mustaches,
         }
     }
 

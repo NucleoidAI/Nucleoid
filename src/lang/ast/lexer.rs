@@ -74,7 +74,7 @@ pub struct Spanned {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct BracedString {
+pub(crate) struct MustacheString {
     pub(crate) position: Position,
     pub(crate) raw: String,
 }
@@ -82,7 +82,7 @@ pub(crate) struct BracedString {
 pub(super) struct SourceTokens {
     pub(super) tokens: Vec<Spanned>,
     pub(super) line_breaks: Vec<Position>,
-    pub(super) braced: Vec<BracedString>,
+    pub(super) mustaches: Vec<MustacheString>,
 }
 
 pub fn tokenize(source: &str) -> Result<Vec<Spanned>> {
@@ -117,6 +117,7 @@ pub(crate) struct Extent {
 pub(crate) enum Frame {
     Closed(Extent),
     Open,
+    Beyond,
 }
 
 struct Pending {
@@ -125,9 +126,18 @@ struct Pending {
     shared: bool,
 }
 
-pub(crate) fn brace_frames(raw: &str, root: usize, slashes: &mut Slashes) -> Vec<(usize, Frame)> {
+#[derive(Debug)]
+pub(crate) struct Frames {
+    pub(crate) found: Vec<(usize, Frame)>,
+    pub(crate) end: usize,
+}
+
+const SHARED_WINDOW_LIMITS: usize = 2;
+
+pub(crate) fn brace_frames(raw: &str, root: usize, bytes: usize, slashes: &mut Slashes) -> Frames {
     let body = root + 1;
-    let source = raw.get(body..).unwrap_or_default();
+    let window = bytes.saturating_mul(SHARED_WINDOW_LIMITS);
+    let (source, cut) = rough_window(raw.get(body..).unwrap_or_default(), window);
     let mut frames = Vec::new();
     let mut pending = vec![Pending {
         left: root,
@@ -136,6 +146,7 @@ pub(crate) fn brace_frames(raw: &str, root: usize, slashes: &mut Slashes) -> Vec
     }];
     let mut depth = 0usize;
     let mut index = 0usize;
+    let mut last = body;
     let input = Input::Window(Window {
         raw,
         base: body,
@@ -143,6 +154,7 @@ pub(crate) fn brace_frames(raw: &str, root: usize, slashes: &mut Slashes) -> Vec
     });
     let scanned = scan_until(source, &Lines::new(source), input, |token, start| {
         let at = body + start;
+        last = at;
         match token {
             Token::LeftParen | Token::LeftBracket => depth += 1,
             Token::RightParen | Token::RightBracket => depth = depth.saturating_sub(1),
@@ -167,12 +179,30 @@ pub(crate) fn brace_frames(raw: &str, root: usize, slashes: &mut Slashes) -> Vec
         }
         false
     });
-    if scanned.is_ok() {
-        for open in pending.into_iter().filter(|open| open.shared) {
-            frames.push((open.left, Frame::Open));
-        }
-    }
-    frames
+    let end = body + source.len();
+    let reach = match (scanned, cut) {
+        (Ok(_), Cut::Whole) => None,
+        (Ok(_), Cut::Spaced | Cut::Rough) => Some(end),
+        (Err(_), _) => Some(last),
+    };
+    frames.extend(unclosed(pending, reach, bytes));
+    Frames { found: frames, end }
+}
+
+fn unclosed(
+    pending: Vec<Pending>,
+    reach: Option<usize>,
+    bytes: usize,
+) -> impl Iterator<Item = (usize, Frame)> {
+    pending
+        .into_iter()
+        .filter(|open| open.shared)
+        .filter_map(move |open| match reach {
+            None => Some((open.left, Frame::Open)),
+            Some(reach) => {
+                (reach.saturating_sub(open.left + 1) >= bytes).then_some((open.left, Frame::Beyond))
+            }
+        })
 }
 
 const FIRST_WINDOW: usize = 128;

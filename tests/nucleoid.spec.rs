@@ -24516,16 +24516,16 @@ assert(chain, '{"id":"a","name":"a","next":{"id":"b","name":"b"}}')
 assert(f"{[b, b]}", '[{"id":"b","name":"b"},{"id":"b","name":"b"}]')"#);
 }
 
-/// Nucleoid interpolates braces in quoted strings without the f prefix
+/// Nucleoid interpolates mustache braces in quoted strings
 #[rustfmt::skip]
 #[test]
-fn interpolates_braces_in_quoted_strings_without_the_f_prefix() {
+fn interpolates_mustache_braces_in_quoted_strings() {
     let mut run = runner();
     run(r#"name = "Ada""#);
     run("count = 2");
-    run("greeting = 'Hi {name}'");
-    run(r#"summary = "{count * 2} items for {name}""#);
-    run("frozen = 'first {name.value}, now {name}'");
+    run("greeting = 'Hi {{name}}'");
+    run(r#"summary = "{{count * 2}} items for {{ name }}""#);
+    run("frozen = 'first {{name.value}}, now {{name}}'");
     assert_eq!(run("greeting"), "Hi Ada");
     assert_eq!(run("summary"), "4 items for Ada");
     {
@@ -24538,62 +24538,62 @@ fn interpolates_braces_in_quoted_strings_without_the_f_prefix() {
     assert_eq!(run("greeting"), "Hi Bo");
     assert_eq!(run("summary"), "10 items for Bo");
     assert_eq!(run("frozen"), "first Ada, now Bo");
-    assert_eq!(run(r#"'{count > 3 ? "many" : "few"} items'"#), "many items");
-    assert_eq!(run(r#"'{(name if count > 3 else "nobody")} wins'"#), "Bo wins");
+    assert_eq!(run(r#"'{{count > 3 ? "many" : "few"}} items'"#), "many items");
+    assert_eq!(run(r#"'{{(name if count > 3 else "nobody")}} wins'"#), "Bo wins");
 }
 
-/// Nucleoid keeps braces that hold no single expression as text
+/// Nucleoid keeps double braces that hold no single expression as text
 #[rustfmt::skip]
 #[test]
-fn keeps_braces_that_hold_no_single_expression_as_text() {
+fn keeps_double_braces_that_hold_no_single_expression_as_text() {
     let mut run = runner();
     run("a = 1");
     run("b = 2");
     {
-        let actual = run(r#"'{"x":1}'"#);
-        let expected = run(r#"('\{"x":1\}')"#);
+        let actual = run(r#"'{{"x":1}}'"#);
+        let expected = run(r#"('\{\{"x":1\}\}')"#);
         assert_eq!(actual, expected);
     }
     {
-        let actual = run(r#"'{"a":{"b":1}}'"#);
-        let expected = run(r#"('\{"a":\{"b":1\}\}')"#);
+        let actual = run(r#"'{{"a":{"b":1}}}'"#);
+        let expected = run(r#"('\{\{"a":\{"b":1\}\}\}')"#);
         assert_eq!(actual, expected);
     }
     {
-        let actual = run("'{} and { and }'");
-        let expected = run(r#"('\{\} and \{ and \}')"#);
+        let actual = run("'{{}} and {{ }} and {{'");
+        let expected = run(r#"('\{\{\}\} and \{\{ \}\} and \{\{')"#);
         assert_eq!(actual, expected);
     }
     {
-        let actual = run("'{a b} {a:.2f} {a!r} {a=}'");
-        let expected = run(r#"('\{a b\} \{a:.2f\} \{a!r\} \{a=\}')"#);
+        let actual = run("'{{a b}} {{a:.2f}} {{a!r}} {{a=}}'");
+        let expected = run(r#"('\{\{a b\}\} \{\{a:.2f\}\} \{\{a!r\}\} \{\{a=\}\}')"#);
         assert_eq!(actual, expected);
     }
     {
-        let actual = run("'{a if b else 0}'");
-        let expected = run(r#"('\{a if b else 0\}')"#);
+        let actual = run("'{{a if b else 0}}'");
+        let expected = run(r#"('\{\{a if b else 0\}\}')"#);
         assert_eq!(actual, expected);
     }
     {
-        let actual = run("'{{a}}'");
-        let expected = run(r#"('\{\{a\}\}')"#);
+        let actual = run("'{a}'");
+        let expected = run(r#"('\{a\}')"#);
         assert_eq!(actual, expected);
     }
     {
-        let actual = run(r#"'{"x":{a}}'"#);
+        let actual = run(r#"'{"x":{{a}}}'"#);
         let expected = run(r#"('\{"x":1\}')"#);
         assert_eq!(actual, expected);
     }
 }
 
-/// Nucleoid reads doubled braces as literal braces once a quoted string interpolates through braces
+/// Nucleoid reads single braces as text beside mustache interpolations
 #[rustfmt::skip]
 #[test]
-fn reads_doubled_braces_as_literal_braces_once_a_quoted_string_interpolates_through_braces() {
+fn reads_single_braces_as_text_beside_mustache_interpolations() {
     let mut run = runner();
     run("count = 2");
-    run("braces = '{{literal}} {count}'");
-    run(r#"mixed = "${count} and {{count}} and {count}""#);
+    run("braces = '{literal} {{count}}'");
+    run(r#"mixed = "${count} and {count} and {{count}}""#);
     run(r#"dollars = "${count} and {{count}} and $count""#);
     {
         let actual = run("braces");
@@ -24605,18 +24605,14 @@ fn reads_doubled_braces_as_literal_braces_once_a_quoted_string_interpolates_thro
         let expected = run(r#"("2 and \{count\} and 2")"#);
         assert_eq!(actual, expected);
     }
+    assert_eq!(run("dollars"), "2 and 2 and 2");
     {
-        let actual = run("dollars");
-        let expected = run(r#"("2 and \{\{count\}\} and 2")"#);
+        let actual = run("'{{count}}}}'");
+        let expected = run(r#"("2\}\}")"#);
         assert_eq!(actual, expected);
     }
     {
-        let actual = run("'{count}}}'");
-        let expected = run(r#"("2\}")"#);
-        assert_eq!(actual, expected);
-    }
-    {
-        let actual = run("'{count}}'");
+        let actual = run("'{{count}}}'");
         let expected = run(r#"("2\}")"#);
         assert_eq!(actual, expected);
     }
@@ -24631,30 +24627,26 @@ fn reads_doubled_braces_as_literal_braces_once_a_quoted_string_interpolates_thro
         let expected = run(r#"("3 and \{count\} and 3")"#);
         assert_eq!(actual, expected);
     }
-    {
-        let actual = run("dollars");
-        let expected = run(r#"("3 and \{\{count\}\} and 3")"#);
-        assert_eq!(actual, expected);
-    }
+    assert_eq!(run("dollars"), "3 and 3 and 3");
 }
 
-/// Nucleoid reads escapes and dollar templates beside brace interpolations
+/// Nucleoid reads escapes and dollar templates beside mustache interpolations
 #[rustfmt::skip]
 #[test]
-fn reads_escapes_and_dollar_templates_beside_brace_interpolations() {
+fn reads_escapes_and_dollar_templates_beside_mustache_interpolations() {
     let mut run = runner();
     run("price = 5");
     {
-        let actual = run(r#"'\${price}'"#);
+        let actual = run(r#"'\${{price}}'"#);
         let expected = run(r#"("\$5")"#);
         assert_eq!(actual, expected);
     }
-    assert_eq!(run(r#"'\{price\}'.length"#), 7);
-    assert_eq!(run("'$price{price}'"), "55");
-    assert_eq!(run(r#""${price} and {price}""#), "5 and 5");
+    assert_eq!(run(r#"'\{\{price\}\}'.length"#), 9);
+    assert_eq!(run("'$price{{price}}'"), "55");
+    assert_eq!(run(r#""${price} and {{price}}""#), "5 and 5");
     {
-        let actual = run("`{price}`");
-        let expected = run(r#"("\{price\}")"#);
+        let actual = run("`{{price}}`");
+        let expected = run(r#"("\{\{price\}\}")"#);
         assert_eq!(actual, expected);
     }
     {
@@ -24664,15 +24656,15 @@ fn reads_escapes_and_dollar_templates_beside_brace_interpolations() {
     }
 }
 
-/// Nucleoid renders brace interpolations of quoted strings as f-strings in class-level rules
+/// Nucleoid renders mustache interpolations of quoted strings as f-strings in class-level rules
 #[rustfmt::skip]
 #[test]
-fn renders_brace_interpolations_of_quoted_strings_as_f_strings_in_class_level_rules() {
+fn renders_mustache_interpolations_of_quoted_strings_as_f_strings_in_class_level_rules() {
     let mut run = runner();
     run(r#"class Object(grid):
     this.grid = grid
 
-$Object.message = 'Object grid {$Object.grid} contains more than one color'
+$Object.message = 'Object grid {{$Object.grid}} contains more than one color'
 shape = Object([[2, 2], [2, 3]])
 assert(shape.message, "Object grid [[2,2],[2,3]] contains more than one color")
 shape.grid = [[4]]
@@ -24680,17 +24672,17 @@ assert(shape.message, "Object grid [[4]] contains more than one color")
 assert((why shape.message)[0].rule, `$Object.message = f"Object grid {$Object.grid} contains more than one color"`)"#);
 }
 
-/// Nucleoid rolls back a statement whose brace interpolation fails
+/// Nucleoid rolls back a statement whose mustache interpolation fails
 #[rustfmt::skip]
 #[test]
-fn rolls_back_a_statement_whose_brace_interpolation_fails() {
+fn rolls_back_a_statement_whose_mustache_interpolation_fails() {
     let mut run = runner();
     run(r#"total = 1
-label = 'total {total}'
+label = 'total {{total}}'
 
 try:
     total = 2
-    broken = 'missing {missing}'
+    broken = 'missing {{missing}}'
 catch error:
     assert(error, ReferenceError("missing is not defined"))
 
@@ -24698,26 +24690,26 @@ assert(total, 1)
 assert(label, "total 1")"#);
 }
 
-/// Nucleoid keeps braced quoted text in literal-only positions
+/// Nucleoid keeps double-braced quoted text in literal-only positions
 #[rustfmt::skip]
 #[test]
-fn keeps_braced_quoted_text_in_literal_only_positions() {
+fn keeps_double_braced_quoted_text_in_literal_only_positions() {
     let mut run = runner();
-    run(r#"def tag(text = "{name}"):
+    run(r#"def tag(text = "{{name}}"):
     return text
 
-prices = {"{eur}": 2}
+prices = {"{{eur}}": 2}
 name = "Ada"
-assert(tag(), "\{name\}")
+assert(tag(), "\{\{name\}\}")
 assert(tag("x"), "x")
-assert(prices["\{eur\}"], 2)
-assert("{name}", "Ada")"#);
+assert(prices["\{\{eur\}\}"], 2)
+assert("{{name}}", "Ada")"#);
 }
 
-/// Nucleoid keeps a brace group as text where it cannot be read and reads the others
+/// Nucleoid keeps a mustache group as text where it cannot be read and reads the others
 #[rustfmt::skip]
 #[test]
-fn keeps_a_brace_group_as_text_where_it_cannot_be_read_and_reads_the_others() {
+fn keeps_a_mustache_group_as_text_where_it_cannot_be_read_and_reads_the_others() {
     let mut run = runner();
     run(r#"class Order(id):
     this.id = id"#);
@@ -24725,11 +24717,11 @@ fn keeps_a_brace_group_as_text_where_it_cannot_be_read_and_reads_the_others() {
     run("xs = [1, 2]");
     run("label = ''");
     run(r#"if true:
-    label = '{(every Order)} and {xs.length}'"#);
-    run("doubled = '{[v * 2 for v in xs]}'");
+    label = '{{(every Order)}} and {{xs.length}}'"#);
+    run("doubled = '{{[v * 2 for v in xs]}}'");
     {
         let actual = run("label");
-        let expected = run(r#"("\{(every Order)\} and 2")"#);
+        let expected = run(r#"("\{\{(every Order)\}\} and 2")"#);
         assert_eq!(actual, expected);
     }
     assert_eq!(run("doubled"), "[2,4]");

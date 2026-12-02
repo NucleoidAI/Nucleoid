@@ -29,7 +29,7 @@ mod template;
 
 use std::collections::{BTreeMap, HashMap};
 
-use super::lexer::{BracedString, Keyword, Spanned, Token};
+use super::lexer::{Keyword, MustacheString, Spanned, Token};
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::{BinaryOp, Expr, ListPattern, LogicalOp, Parameter, ParameterDefault, Stmt};
 use crate::reasoning::Stage;
@@ -175,7 +175,7 @@ struct Parser {
     if_statements: usize,
     guarded_assignment_depth: Option<usize>,
     misplaced_every: Option<Position>,
-    braced: Vec<BracedString>,
+    mustaches: Vec<MustacheString>,
     memos: Memos,
     origin: Origin,
 }
@@ -274,7 +274,7 @@ impl Parser {
             if_statements: 0,
             guarded_assignment_depth: None,
             misplaced_every: None,
-            braced: Vec::new(),
+            mustaches: Vec::new(),
             memos: Memos::default(),
             origin: Origin::default(),
         }

@@ -7,7 +7,7 @@ use super::{delimited, starts_name, unescape};
 pub(super) enum Quoted {
     Text(String),
     Template(String),
-    Braced(String),
+    Mustache(String),
 }
 
 fn interpolates(text: &str) -> bool {
@@ -33,8 +33,8 @@ fn quoted(slice: &str) -> Quoted {
     let text = delimited(slice);
     if interpolates(text) {
         Quoted::Template(text.to_string())
-    } else if text.contains('{') {
-        Quoted::Braced(text.to_string())
+    } else if text.contains("{{") {
+        Quoted::Mustache(text.to_string())
     } else {
         Quoted::Text(unescape(text))
     }
@@ -174,7 +174,7 @@ impl Raw {
             Raw::Number(number) => Token::Number(number),
             Raw::Str(Quoted::Text(string)) => Token::Str(string),
             Raw::Str(Quoted::Template(template)) => Token::StringTemplate(template),
-            Raw::Str(Quoted::Braced(text)) => Token::Str(unescape(&text)),
+            Raw::Str(Quoted::Mustache(text)) => Token::Str(unescape(&text)),
             Raw::FString(template) => Token::FString(template),
             Raw::Template(template) => Token::Template(template),
             Raw::LeftParen => Token::LeftParen,

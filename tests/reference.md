@@ -3321,12 +3321,12 @@ item.tags.push("red")
 
 assert(summary, 'Item: {"name":"pen","tags":["blue","red"]}')
 ---
-# Nucleoid interpolates braces in quoted strings
+# Nucleoid interpolates double braces in quoted strings
 
 grid = [[2, 2], [2, 3]]
 name = "pen"
-message = 'Object grid {grid} contains more than one color'
-label = '{name}: {grid.length} rows'
+message = 'Object grid {{grid}} contains more than one color'
+label = "{{name}}: {{grid.length}} rows"
 json = '{"rows":2}'
 
 assert(message, "Object grid [[2,2],[2,3]] contains more than one color")

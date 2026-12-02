@@ -89,7 +89,8 @@ pub(super) struct Memos {
 
 #[derive(Default)]
 pub(super) struct Groups {
-    shared: Option<HashMap<usize, Frame>>,
+    shared: HashMap<usize, Frame>,
+    covered: usize,
     slashes: Slashes,
 }
 
@@ -98,19 +99,21 @@ fn within(frame: Frame, tokens: usize) -> Option<Extent> {
         Frame::Closed(extent) => {
             (extent.tokens <= tokens && extent.end < BRACE_BYTES).then_some(extent)
         }
-        Frame::Open => None,
+        Frame::Open | Frame::Beyond => None,
     }
 }
 
 impl Groups {
     fn extent(&mut self, raw: &str, left: usize, tokens: usize) -> Option<Extent> {
-        let slashes = &mut self.slashes;
-        let shared = self
-            .shared
-            .get_or_insert_with(|| brace_frames(raw, left, slashes).into_iter().collect());
-        match shared.get(&left) {
+        let reads_further = self.covered < raw.len() && left + BRACE_BYTES > self.covered;
+        if reads_further && !self.shared.contains_key(&left) {
+            let frames = brace_frames(raw, left, BRACE_BYTES, &mut self.slashes);
+            self.shared.extend(frames.found);
+            self.covered = frames.end;
+        }
+        match self.shared.get(&left) {
             Some(frame) => within(*frame, tokens),
-            None => brace_extent(raw, left + 1, BRACE_BYTES, tokens, slashes),
+            None => brace_extent(raw, left + 1, BRACE_BYTES, tokens, &mut self.slashes),
         }
     }
 }
@@ -139,7 +142,7 @@ impl Parser {
         }
         Ok(Parser {
             line_breaks: source.line_breaks,
-            braced: source.braced,
+            mustaches: source.mustaches,
             if_statements: origin.if_statements,
             in_class: origin.in_class,
             dots: origin.dots,
@@ -151,7 +154,7 @@ impl Parser {
 
     pub(super) fn renewed(&mut self) -> Self {
         Parser {
-            braced: std::mem::take(&mut self.braced),
+            mustaches: std::mem::take(&mut self.mustaches),
             memos: std::mem::take(&mut self.memos),
             if_statements: self.origin.if_statements,
             in_class: self.origin.in_class,
@@ -174,7 +177,7 @@ impl Parser {
         }
     }
 
-    pub(super) fn brace_group(
+    pub(super) fn mustache_group(
         &self,
         groups: &mut Groups,
         memos: &mut Memos,
@@ -186,9 +189,14 @@ impl Parser {
             return None;
         }
         let tokens = self.origin.tokens.min(BRACE_TOKENS);
-        let body = left + 1;
-        let end = body + groups.extent(raw, left, tokens)?.end;
-        let text = excerpt(raw, body..end);
+        let inner = left + 1;
+        let body = inner + 1;
+        let close = body + groups.extent(raw, inner, tokens)?.end;
+        let end = close + 1;
+        if raw.as_bytes().get(end) != Some(&b'}') {
+            return None;
+        }
+        let text = excerpt(raw, body..close);
         let origin = self.inner_origin(ceiling, tokens);
         let expression = match Memo::of(text, &origin) {
             Some(memo) => memos

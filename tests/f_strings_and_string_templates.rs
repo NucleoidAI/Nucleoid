@@ -29,12 +29,12 @@ const NUC_178_TITLES: [&str; 9] = [
     "JSON interpolations show a board's grid in its summary",
     "JSON interpolations keep a stock report live",
 ];
-const NUC_181_TITLES: [&str; 5] = [
-    "Nucleoid interpolates braces in quoted strings without the f prefix",
-    "Nucleoid reads doubled braces as literal braces once a quoted string interpolates through braces",
-    "Nucleoid reads escapes and dollar templates beside brace interpolations",
-    "Nucleoid renders brace interpolations of quoted strings as f-strings in class-level rules",
-    "Quoted strings interpolate braces without the f prefix",
+const NUC_187_TITLES: [&str; 5] = [
+    "Nucleoid interpolates mustache braces in quoted strings",
+    "Nucleoid reads single braces as text beside mustache interpolations",
+    "Nucleoid reads escapes and dollar templates beside mustache interpolations",
+    "Nucleoid renders mustache interpolations of quoted strings as f-strings in class-level rules",
+    "Quoted strings interpolate mustache braces",
 ];
 
 #[derive(Deserialize)]
@@ -111,7 +111,7 @@ fn only_the_new_cases_write_f_strings_or_string_templates_and_they_run_every_ass
             assert_eq!(
                 interpolates(&case.source),
                 mine || NUC_178_TITLES.contains(&case.title.as_str())
-                    || NUC_181_TITLES.contains(&case.title.as_str()),
+                    || NUC_187_TITLES.contains(&case.title.as_str()),
                 "{document}: {}",
                 case.title
             );

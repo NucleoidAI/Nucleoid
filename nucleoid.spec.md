@@ -282,10 +282,10 @@ operator-chain diagnostics and source positions are preserved.
   current instance, and `"$if"` raises the error that `"${if}"` raises. An
   escaped `\$` is a literal dollar sign, and a `$` before anything else stays
   text, as in `"$5"`, `"$&"`, `"$ "` and a final `$`. A quoted string also
-  interpolates a brace group that holds exactly one expression, as
-  [Optional f-string prefix](#optional-f-string-prefix) specifies. A quoted
-  string without `${`, such a `$name` or such a brace group is the string it
-  was.
+  interpolates a `{{...}}` group that holds exactly one expression, as
+  [Mustache string interpolation](#mustache-string-interpolation) specifies.
+  A quoted string without `${`, such a `$name` or such a group is the string
+  it was.
 - **Text and escapes.** Outside interpolations both forms read their text as
   quoted strings do: `\n`, `\t`, `\r` and `\0` decode, and any other escaped
   character stands for itself, so `\{` and `\}` in an f-string are literal
@@ -411,42 +411,54 @@ operator-chain diagnostics and source positions are preserved.
   specify the executable behavior. `tests/interpolated_json.rs` executes the
   rest.
 
-## Optional f-string prefix
+## Mustache string interpolation
 
-- [NUC 181](docs/nuc-0181.md) makes the `f` of an f-string optional: a
-  single- or double-quoted string interpolates a brace group that holds
-  exactly one expression, as an f-string does, so `'Hi {name}'` reads as
-  `f'Hi {name}'` does. With `grid = [[2, 2], [2, 3]]`,
-  `'Object grid {grid} contains more than one color'` reads
+- [NUC 187](docs/nuc-0187.md) reads the double braces of Mustache,
+  Handlebars and Jinja in single- and double-quoted strings, and replaces
+  [NUC 181](docs/nuc-0181.md)'s single braces: `{{expression}}`
+  interpolates as an f-string's `{expression}` does. With `name = "Ada"`,
+  `'Hi {{name}}'` and `"Hi {{name}}"` read `Hi Ada`, and with
+  `grid = [[2, 2], [2, 3]]`,
+  `'Object grid {{grid}} contains more than one color'` reads
   `Object grid [[2,2],[2,3]] contains more than one color`. No token kind,
   keyword, syntax tree node or error type is added.
 - **Tokens are unchanged.** Every quoted string is the STRING or
   STRING_TEMPLATE token it was, with the same text. The token source also
-  keeps the raw text of each STRING that holds a `{`, and the parser reads
-  its brace groups where the string stands as an expression.
-- **Braces that interpolate.** Reading from the left, a `{` that is not part
-  of `{{` begins an interpolation when the text up to its balancing `}`,
-  found as an f-string finds it, holds exactly one expression where the
-  string stands. The group is read as an f-string's `{...}` is, one
-  conditional in interpolation context with nothing after it, on its own
-  with the context it stands in: through a parse-pass sequence of its own,
-  from the first pass, so a comprehension group reads in any program. A
-  group that none of its passes reads keeps its text, as does one that
-  reads an `every` class inside an `if`, which
-  [NUC 98](docs/nuc-0098.md) rejects there: inside an `if`,
-  `x = '{(every Order)}'` keeps the text `{(every Order)}`, where
-  `f'{(every Order)}'` raises
+  keeps the raw text of each STRING that holds `{{`, and the parser reads
+  its mustache groups where the string stands as an expression.
+- **Double braces that interpolate.** Reading from the left, a `{{` begins
+  an interpolation when the text up to its closing `}}` holds exactly one
+  expression where the string stands. The closing `}}` is found as an
+  f-string finds its balancing `}`: braces inside the expression's strings,
+  templates, regular expressions and comments do not count, nested braces
+  balance, and the first `}` that balances nothing closes the group when a
+  second `}` follows it at once. The group is read as an f-string's `{...}`
+  is, one conditional in interpolation context with nothing after it, on its
+  own with the context it stands in: through a parse-pass sequence of its
+  own, from the first pass, so a comprehension group reads in any program.
+  Whitespace may surround the expression, as in `{{ name }}`. A group that
+  none of its passes reads keeps its text, as does one that reads an
+  `every` class inside an `if`, which [NUC 98](docs/nuc-0098.md) rejects
+  there: inside an `if`, `x = '{{(every Order)}}'` keeps the text
+  `{{(every Order)}}`, where `f'{(every Order)}'` raises
   `SyntaxError("Use all instead of every inside if")`.
-- **Each group on its own.** A quoted string never asks for another parse
-  pass, and a group that keeps its text never makes a pass fail, so whether
-  a group interpolates depends only on its own text and the text after it,
-  never on how another group or string reads. A reading
-  that only another pass supplies stays out of reach: in
-  `$Order.label = '#{.id}'` the receiver dot reads nothing and the label is
-  `#{.id}`, while `f'#{.id}'`, whose f-string asks for that pass, reads the
-  order's `id`.
-- **Limits.** A group is read only when its balancing `}` lies within the
-  1,000 bytes after its `{`, the group holds at most 32 tokens, line breaks
+- **Nested and unmatched braces.** Nested braces belong to the expression,
+  so `'{{{x}}}'` and `'{{ {a: 1} }}'` interpolate the objects `{x}` and
+  `{a: 1}`, rendered as `{"x":1}` and `{"a":1}`. A `}` after a group's
+  closing `}}` is text: `'{{x}}}'` reads `x` and then `}`. A `{{` opens
+  nothing when the first `}` after it that balances nothing has no second
+  `}` right after it, as in `'{{x}'`, or when no such `}` follows, as in
+  `'{{x'`, and `'}}'` is text.
+- **Each group on its own.** A `{{` that opens nothing is two characters of
+  text, and reading goes on after it. A group that keeps its text never
+  makes a parse pass fail, so it never changes how another group or string
+  reads. A quoted string never asks for another parse pass, so a reading
+  that only another pass supplies stays out of reach unless another
+  statement asks for that pass: in `$Order.label = '#{{.id}}'` the receiver
+  dot reads nothing and the label is `#{{.id}}`, while `f'#{.id}'`, whose
+  f-string asks for that pass, reads the order's `id`.
+- **Limits.** A group is read only when its closing `}}` begins within the
+  1,000 bytes after its `{{`, the group holds at most 32 tokens, line breaks
   aside, and the levels around it, those of the enclosing statements and
   expressions and of any interpolation it sits in, and those of the group's
   own expression together nest at most 24 levels, counted as the parser
@@ -454,53 +466,57 @@ operator-chain diagnostics and source positions are preserved.
   inside the group shares the group's 32 tokens. A group past a limit keeps
   its text.
 - **Braces that stay text.** Every other brace is text, and no brace raises
-  a syntax error: an empty `{}`, a lone `{` or `}`, JSON text such as
-  `'{"x":1}'` and `'{"a":{"b":1}}'`, and a group that holds no single
-  expression, such as `{a b}`, `{x:.2f}`, `{x!r}`, `{x=}` and
-  `{a if c else b}`. A `{` that stays text is one character, so the braces
-  after it are read too: `'{"x":{a}}'` interpolates `a`.
-- **Strings without brace interpolations.** A quoted string that holds no
-  brace interpolation reads exactly as it did. A STRING is its text, `{{`
-  and `}}` included: `'{{a}}'` is the text `{{a}}`. A string template that
+  a syntax error: single braces, as before NUC 181, so `'Hi {name}'` is the
+  text `Hi {name}`; an empty `{{}}`; JSON text such as `'{"x":1}'`,
+  `'{{"x":1}}'` and `'{"a":{"b":1}}'`; and a group that holds no single
+  expression, such as `{{a b}}`, `{{x:.2f}}`, `{{x!r}}`, `{{x=}}` and
+  `{{a if c else b}}`. Braces around a group are read too: `'{"x":{{a}}}'`
+  interpolates `a`.
+- **Strings without mustache interpolations.** A quoted string that holds
+  no mustache interpolation reads exactly as it did before NUC 181. A
+  STRING is its text, every brace included. A string template that
   interpolates only through `${...}` or a `$name` keeps the reading of
   [F-strings and string templates](#f-strings-and-string-templates), every
-  brace included: `"${a} {{b}}"` is `1 {{b}}` when `a` is 1, and
-  `'{"user":{"name":"${name}"}}'` keeps both closing braces.
-- **Text between interpolations.** In a quoted string that holds a brace
-  interpolation, `{{` and `}}` are literal braces, as in an f-string, and
-  any other `{` or `}` that interpolates nothing is a character of text.
-  Every other character reads as quoted text does, so `\{`, `\}` and `\$`
-  are literal characters.
+  brace included: `'{"user":{"name":"${name}"}}'` keeps both closing
+  braces.
+- **Text between interpolations.** In a quoted string that holds a
+  mustache interpolation, the text between interpolations reads as quoted
+  text does: single braces, and a `{{` or `}}` that opens or closes no
+  interpolation, are characters of text, `\n`, `\t`, `\r` and `\0` decode,
+  and `\{`, `\}` and `\$` are literal characters, so `'\{\{a\}\}'` and
+  `'\{{a}}'` are the text `{{a}}`.
 - **Dollar templates first.** `${expression}` and `$name` keep their
-  reading and take precedence at a `$`: `'${x}'` is unchanged, `'$x{y}'`
-  interpolates both names, and `'\${x}'` is a literal `$` followed by an
-  interpolation of `x`. A brace group that a `{` begins first may hold a
-  `$`: `'{$Object.grid}'` interpolates `$Object.grid`.
+  reading and take precedence at a `$`: `'${x}'` is unchanged, `'$x{{y}}'`
+  interpolates both names, `'${{x}}'` interpolates the object `{x}` through
+  `${...}`, and `'\${{x}}'` is a literal `$` followed by an interpolation of
+  `x`. Inside a group a `$` belongs to the expression:
+  `'{{$Object.grid}}'` interpolates `$Object.grid`.
 - **Values, liveness and rendering.** An interpolated value renders as in an
   f-string, so a list, an object or an instance renders as JSON, as
   [Interpolated lists and objects as JSON](#interpolated-lists-and-objects-as-json)
   specifies. Liveness, `.value`, `why`, `affects`, rollback and the f-string
   rendering follow
   [F-strings and string templates](#f-strings-and-string-templates):
-  `'Hi {name}'` renders as `f"Hi {name}"`.
-- **Unchanged forms.** F-strings, backtick template literals and the
-  literal-only positions, parameter and enum defaults and object keys, keep
-  their behavior. A quoted string in a literal-only position keeps its text,
-  braces included, so `def g(x = "{a}")` defaults to the text `{a}`.
+  `'Hi {{name}}'` renders as `f"Hi {name}"`.
+- **Unchanged forms.** F-strings keep `{{` and `}}` as literal braces, and
+  backtick template literals and the literal-only positions, parameter and
+  enum defaults and object keys, keep their behavior. A quoted string in a
+  literal-only position keeps its text, braces included, so
+  `def g(x = "{{a}}")` defaults to the text `{{a}}`.
 - **Errors.** No syntax error is added or changed, and no brace in a
   quoted string raises one: a group that does not hold exactly one
   expression where the string stands, or that passes a limit, keeps its
-  text. A brace interpolation raises at run time what an f-string's raises,
-  as `ReferenceError("missing is not defined")` for `'{missing}'`.
-- **Compatibility.** Only quoted strings that held a brace group with
-  exactly one expression change, as the user accepted: they were text and
-  now interpolate. Entries that compare such text write `\{` and `\}`
-  instead, which reads the same text before and after.
+  text. A mustache interpolation raises at run time what an f-string's
+  raises, as `ReferenceError("missing is not defined")` for
+  `'{{missing}}'`.
+- **Compatibility.** As the user accepted, a single-brace interpolation of
+  NUC 181 is text again, and a `{{...}}` group that holds exactly one
+  expression, which was text, now interpolates.
 - The entries beginning
-  `Nucleoid interpolates braces in quoted strings without the f prefix`
+  `Nucleoid interpolates mustache braces in quoted strings`
   through
-  `Nucleoid keeps a brace group as text where it cannot be read and reads the others`
-  specify the executable behavior. `tests/optional_f_string_prefix.rs`
+  `Nucleoid keeps a mustache group as text where it cannot be read and reads the others`
+  specify the executable behavior. `tests/mustache_interpolation.rs`
   executes the rest.
 
 ## Reactive literal string replacement
@@ -32016,13 +32032,13 @@ assert(b.next, null)
 assert(chain, '{"id":"a","name":"a","next":{"id":"b","name":"b"}}')
 assert(f"{[b, b]}", '[{"id":"b","name":"b"},{"id":"b","name":"b"}]')
 ---
-# Nucleoid interpolates braces in quoted strings without the f prefix
+# Nucleoid interpolates mustache braces in quoted strings
 
 name = "Ada"
 count = 2
-greeting = 'Hi {name}'
-summary = "{count * 2} items for {name}"
-frozen = 'first {name.value}, now {name}'
+greeting = 'Hi {{name}}'
+summary = "{{count * 2}} items for {{ name }}"
+frozen = 'first {{name.value}}, now {{name}}'
 assert(greeting, "Hi Ada")
 assert(summary, "4 items for Ada")
 assert(greeting, f'Hi {name}')
@@ -32031,86 +32047,86 @@ count = 5
 assert(greeting, "Hi Bo")
 assert(summary, "10 items for Bo")
 assert(frozen, "first Ada, now Bo")
-assert('{count > 3 ? "many" : "few"} items', "many items")
-assert('{(name if count > 3 else "nobody")} wins', "Bo wins")
+assert('{{count > 3 ? "many" : "few"}} items', "many items")
+assert('{{(name if count > 3 else "nobody")}} wins', "Bo wins")
 ---
-# Nucleoid keeps braces that hold no single expression as text
+# Nucleoid keeps double braces that hold no single expression as text
 
 a = 1
 b = 2
-assert('{"x":1}', '\{"x":1\}')
-assert('{"a":{"b":1}}', '\{"a":\{"b":1\}\}')
-assert('{} and { and }', '\{\} and \{ and \}')
-assert('{a b} {a:.2f} {a!r} {a=}', '\{a b\} \{a:.2f\} \{a!r\} \{a=\}')
-assert('{a if b else 0}', '\{a if b else 0\}')
-assert('{{a}}', '\{\{a\}\}')
-assert('{"x":{a}}', '\{"x":1\}')
+assert('{{"x":1}}', '\{\{"x":1\}\}')
+assert('{{"a":{"b":1}}}', '\{\{"a":\{"b":1\}\}\}')
+assert('{{}} and {{ }} and {{', '\{\{\}\} and \{\{ \}\} and \{\{')
+assert('{{a b}} {{a:.2f}} {{a!r}} {{a=}}', '\{\{a b\}\} \{\{a:.2f\}\} \{\{a!r\}\} \{\{a=\}\}')
+assert('{{a if b else 0}}', '\{\{a if b else 0\}\}')
+assert('{a}', '\{a\}')
+assert('{"x":{{a}}}', '\{"x":1\}')
 ---
-# Nucleoid reads doubled braces as literal braces once a quoted string interpolates through braces
+# Nucleoid reads single braces as text beside mustache interpolations
 
 count = 2
-braces = '{{literal}} {count}'
-mixed = "${count} and {{count}} and {count}"
+braces = '{literal} {{count}}'
+mixed = "${count} and {count} and {{count}}"
 dollars = "${count} and {{count}} and $count"
 assert(braces, "\{literal\} 2")
 assert(mixed, "2 and \{count\} and 2")
-assert(dollars, "2 and \{\{count\}\} and 2")
-assert('{count}}}', "2\}")
-assert('{count}}', "2\}")
+assert(dollars, "2 and 2 and 2")
+assert('{{count}}}}', "2\}\}")
+assert('{{count}}}', "2\}")
 count = 3
 assert(braces, "\{literal\} 3")
 assert(mixed, "3 and \{count\} and 3")
-assert(dollars, "3 and \{\{count\}\} and 3")
+assert(dollars, "3 and 3 and 3")
 ---
-# Nucleoid reads escapes and dollar templates beside brace interpolations
+# Nucleoid reads escapes and dollar templates beside mustache interpolations
 
 price = 5
-assert('\${price}', "\$5")
-assert('\{price\}'.length, 7)
-assert('$price{price}', "55")
-assert("${price} and {price}", "5 and 5")
-assert(`{price}`, "\{price\}")
+assert('\${{price}}', "\$5")
+assert('\{\{price\}\}'.length, 9)
+assert('$price{{price}}', "55")
+assert("${price} and {{price}}", "5 and 5")
+assert(`{{price}}`, "\{\{price\}\}")
 assert(f'{{price}} {price}', "\{price\} 5")
 ---
-# Nucleoid renders brace interpolations of quoted strings as f-strings in class-level rules
+# Nucleoid renders mustache interpolations of quoted strings as f-strings in class-level rules
 
 class Object(grid):
     this.grid = grid
 
-$Object.message = 'Object grid {$Object.grid} contains more than one color'
+$Object.message = 'Object grid {{$Object.grid}} contains more than one color'
 shape = Object([[2, 2], [2, 3]])
 assert(shape.message, "Object grid [[2,2],[2,3]] contains more than one color")
 shape.grid = [[4]]
 assert(shape.message, "Object grid [[4]] contains more than one color")
 assert((why shape.message)[0].rule, `$Object.message = f"Object grid {$Object.grid} contains more than one color"`)
 ---
-# Nucleoid rolls back a statement whose brace interpolation fails
+# Nucleoid rolls back a statement whose mustache interpolation fails
 
 total = 1
-label = 'total {total}'
+label = 'total {{total}}'
 
 try:
     total = 2
-    broken = 'missing {missing}'
+    broken = 'missing {{missing}}'
 catch error:
     assert(error, ReferenceError("missing is not defined"))
 
 assert(total, 1)
 assert(label, "total 1")
 ---
-# Nucleoid keeps braced quoted text in literal-only positions
+# Nucleoid keeps double-braced quoted text in literal-only positions
 
-def tag(text = "{name}"):
+def tag(text = "{{name}}"):
     return text
 
-prices = {"{eur}": 2}
+prices = {"{{eur}}": 2}
 name = "Ada"
-assert(tag(), "\{name\}")
+assert(tag(), "\{\{name\}\}")
 assert(tag("x"), "x")
-assert(prices["\{eur\}"], 2)
-assert("{name}", "Ada")
+assert(prices["\{\{eur\}\}"], 2)
+assert("{{name}}", "Ada")
 ---
-# Nucleoid keeps a brace group as text where it cannot be read and reads the others
+# Nucleoid keeps a mustache group as text where it cannot be read and reads the others
 
 class Order(id):
     this.id = id
@@ -32119,9 +32135,9 @@ order = Order(1)
 xs = [1, 2]
 label = ''
 if true:
-    label = '{(every Order)} and {xs.length}'
-doubled = '{[v * 2 for v in xs]}'
-assert(label, "\{(every Order)\} and 2")
+    label = '{{(every Order)}} and {{xs.length}}'
+doubled = '{{[v * 2 for v in xs]}}'
+assert(label, "\{\{(every Order)\}\} and 2")
 assert(doubled, "[2,4]")
 xs.push(3)
 assert(doubled, "[2,4,6]")

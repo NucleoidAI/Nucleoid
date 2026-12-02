@@ -382,6 +382,8 @@ impl Parser {
         };
         let parsed = parse(&mut probe);
         self.tokens = probe.tokens;
+        self.mustaches = probe.mustaches;
+        self.memos = probe.memos;
         parsed
     }
 

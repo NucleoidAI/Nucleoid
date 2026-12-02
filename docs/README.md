@@ -760,9 +760,9 @@ Full detail: [NUC 2](nuc-0002.md).
 - Quoted strings interpolate `${...}` and `$name` too, and `f` or `F` before a
   quote makes an f-string; see
   [F-strings and string templates](#f-strings-and-string-templates-nuc-177).
-- A quoted string also reads a brace group that holds exactly one expression
-  as an f-string does, so the `f` is optional; see
-  [Optional f-string prefix](#optional-f-string-prefix-nuc-181).
+- A quoted string also reads `{{expression}}` as an f-string reads
+  `{expression}`; see
+  [Mustache string interpolation](#mustache-string-interpolation-nuc-187).
 - `true`, `false`, `null`.
 - Lists in brackets; objects in braces, with quoted or bare keys.
 - Regular expressions between slashes.
@@ -849,39 +849,42 @@ summary = "Item: $item"
 
 Full detail: [NUC 178](nuc-0178.md).
 
-### Optional f-string prefix (NUC 181)
+### Mustache string interpolation (NUC 187)
 
-- The `f` of an f-string is optional: a single- or double-quoted string
-  reads `{expression}` as an f-string does, so `'Hi {name}'` is
+- A single- or double-quoted string reads `{{expression}}`, the double
+  braces of Mustache, Handlebars and Jinja, as an f-string reads
+  `{expression}`: `'Hi {{name}}'` and `"Hi {{ name }}"` are
   `f'Hi {name}'`. Values render as in f-strings, so a list renders as JSON.
-- A `{` interpolates only when the text up to its balancing `}` holds
+- A `{{` interpolates only when the text up to its closing `}}` holds
   exactly one expression where the string stands, read as an f-string's
-  `{...}` is. Every other brace is text, and none raises an error: JSON
-  text such as `'{"x":1}'`, an empty `{}`, a lone `{` or `}`, and groups
-  such as `{a b}`, `{x:.2f}` and `{a if c else b}`.
+  `{...}` is. The closing `}}` is the first `}` that balances nothing,
+  found as an f-string finds it, with a second `}` right after it. Every
+  other brace is text, and none raises an error: single braces, as in
+  `'Hi {name}'`, JSON text such as `'{"x":1}'`, an empty `{{}}`, and groups
+  such as `{{a b}}`, `{{x:.2f}}` and `{{a if c else b}}`.
 - A group that cannot be read where it stands keeps its text too: inside an
-  `if`, `'{(every Order)}'` is the text `{(every Order)}`, where its
+  `if`, `'{{(every Order)}}'` is the text `{{(every Order)}}`, where its
   f-string raises `Use all instead of every inside if`. Each group is
   decided on its own, so one that keeps its text never changes another.
-- A group is read only when its `}` lies within 1,000 bytes of its `{`, it
-  holds at most 32 tokens, and it and the code and interpolations around
-  its string nest at most 24 levels. A larger group keeps its text; write
-  `f'...'` for it.
-- A quoted string without a brace interpolation reads as it did, doubled
-  braces included: `'{{a}}'` is `"{{a}}"`, and `"${a} {{b}}"` keeps its
-  `{{b}}`. Once a quoted string interpolates through braces, `{{` and `}}`
-  are literal braces, as in an f-string.
-- `\{`, `\}` and `\$` are literal characters. `${expression}` and `$name`
-  keep their reading and come first at a `$`, so `'\${x}'` is a dollar sign
-  before an interpolation of `x`.
-- F-strings, template literals, and parameter and enum defaults and object
-  keys keep their behavior: `def g(x = "{a}")` defaults to the text `{a}`.
+- A group is read only when its `}}` begins within 1,000 bytes of its
+  `{{`, it holds at most 32 tokens, and it and the code and interpolations
+  around its string nest at most 24 levels. A larger group keeps its text;
+  write `f'...'` for it.
+- A quoted string without a mustache interpolation reads as it did, every
+  brace included, and so does the text between interpolations: single
+  braces and a `{{` or `}}` that opens or closes nothing are text.
+- `\{`, `\}` and `\$` are literal characters, so `'\{{a}}'` is the text
+  `{{a}}`. `${expression}` and `$name` keep their reading and come first at
+  a `$`, so `'\${{x}}'` is a dollar sign before an interpolation of `x`.
+- F-strings, where `{{` and `}}` are literal braces, template literals, and
+  parameter and enum defaults and object keys keep their behavior:
+  `def g(x = "{{a}}")` defaults to the text `{{a}}`.
 
 ```
 grid = [[2, 2], [2, 3]]
 name = "pen"
-message = 'Object grid {grid} contains more than one color'
-label = '{name}: {grid.length} rows'
+message = 'Object grid {{grid}} contains more than one color'
+label = "{{name}}: {{grid.length}} rows"
 json = '{"rows":2}'
 ```
 
@@ -889,7 +892,7 @@ json = '{"rows":2}'
   `label` is `"pen: 2 rows"` and `json` keeps its text. After
   `grid.push([3, 3])`, `label` is `"pen: 3 rows"`.
 
-Full detail: [NUC 181](nuc-0181.md).
+Full detail: [NUC 187](nuc-0187.md).
 
 ### Object-property shorthand (candidate)
 
@@ -7098,7 +7101,7 @@ start..<end                            the list of integers from start up to, no
 start..=end                            the list of integers from start through end; between comparisons and + (NUC 148)
 f"text {expression}"                   f-string; {{ and }} are braces and $ is text (NUC 177)
 "text ${expression} $name"             quoted strings interpolate; \$ is a dollar sign (NUC 177)
-"text {expression}"                    the f is optional; other braces stay text (NUC 181)
+"text {{expression}}"                  mustache interpolation; other braces stay text (NUC 187)
 
 for name of source:                    class/object-list/scalar-string iteration
 for name in source:                    equivalent explicit iteration

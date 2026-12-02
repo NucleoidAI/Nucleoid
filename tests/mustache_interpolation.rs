@@ -6,18 +6,18 @@ use nucleoid::{ErrorKind, Position, Runtime};
 use serde::Deserialize;
 
 const SPEC_TITLES: [&str; 8] = [
-    "Nucleoid interpolates braces in quoted strings without the f prefix",
-    "Nucleoid keeps braces that hold no single expression as text",
-    "Nucleoid reads doubled braces as literal braces once a quoted string interpolates through braces",
-    "Nucleoid reads escapes and dollar templates beside brace interpolations",
-    "Nucleoid renders brace interpolations of quoted strings as f-strings in class-level rules",
-    "Nucleoid rolls back a statement whose brace interpolation fails",
-    "Nucleoid keeps braced quoted text in literal-only positions",
-    "Nucleoid keeps a brace group as text where it cannot be read and reads the others",
+    "Nucleoid interpolates mustache braces in quoted strings",
+    "Nucleoid keeps double braces that hold no single expression as text",
+    "Nucleoid reads single braces as text beside mustache interpolations",
+    "Nucleoid reads escapes and dollar templates beside mustache interpolations",
+    "Nucleoid renders mustache interpolations of quoted strings as f-strings in class-level rules",
+    "Nucleoid rolls back a statement whose mustache interpolation fails",
+    "Nucleoid keeps double-braced quoted text in literal-only positions",
+    "Nucleoid keeps a mustache group as text where it cannot be read and reads the others",
 ];
-const REFERENCE_TITLE: &str = "Nucleoid interpolates braces in quoted strings";
-const README_TITLE: &str = "Quoted strings interpolate braces without the f prefix";
-const EXAMPLES_TITLE: &str = "Brace interpolations keep a parcel label live";
+const REFERENCE_TITLE: &str = "Nucleoid interpolates double braces in quoted strings";
+const README_TITLE: &str = "Quoted strings interpolate mustache braces";
+const EXAMPLES_TITLE: &str = "Mustache interpolations keep a parcel label live";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -93,6 +93,22 @@ fn rendered(source: &str) -> String {
         .to_string()
 }
 
+fn f_spelling(mustache: &str) -> String {
+    let mut spelled = String::new();
+    let mut characters = mustache.chars().peekable();
+    while let Some(character) = characters.next() {
+        match character {
+            '{' | '}' if characters.next_if_eq(&character).is_some() => spelled.push(character),
+            '{' | '}' => {
+                spelled.push(character);
+                spelled.push(character);
+            }
+            other => spelled.push(other),
+        }
+    }
+    spelled
+}
+
 #[test]
 fn the_new_cases_interpolate_and_run_every_assertion() {
     let mut own = 0;
@@ -159,11 +175,11 @@ fn the_new_cases_stand_after_nuc_178_and_before_nuc_157() {
 }
 
 #[test]
-fn the_reference_documents_state_the_optional_prefix() {
+fn the_reference_documents_state_mustache_interpolation() {
     let reference = include_str!("../docs/README.md").replace("\r\n", "\n");
     let (_, section) = reference
-        .split_once("### Optional f-string prefix (NUC 181)\n")
-        .expect("the language reference documents the optional prefix");
+        .split_once("### Mustache string interpolation (NUC 187)\n")
+        .expect("the language reference documents mustache interpolation");
     let (_, example) = section.split_once("```\n").unwrap();
     let (example, _) = example.split_once("```").unwrap();
     let case = common::cases(include_str!("reference.md"))
@@ -174,40 +190,42 @@ fn the_reference_documents_state_the_optional_prefix() {
         assert!(case.source.contains(line), "{line}");
     }
     for line in [
-        "[Optional f-string prefix](#optional-f-string-prefix-nuc-181)",
-        "\"text {expression}\"                    the f is optional; other braces stay text (NUC 181)",
+        "[Mustache string interpolation](#mustache-string-interpolation-nuc-187)",
+        "\"text {{expression}}\"                  mustache interpolation; other braces stay text (NUC 187)",
         "f\"text {expression}\"                   f-string; {{ and }} are braces and $ is text (NUC 177)",
-        "Full detail: [NUC 181](nuc-0181.md).",
+        "Full detail: [NUC 187](nuc-0187.md).",
     ] {
         assert!(reference.contains(line), "{line}");
     }
     let specification = include_str!("../nucleoid.spec.md").replace("\r\n", "\n");
     let (_, contract) = specification
-        .split_once("\n## Optional f-string prefix\n")
-        .expect("the specification states the optional prefix");
+        .split_once("\n## Mustache string interpolation\n")
+        .expect("the specification states mustache interpolation");
     let (contract, _) = contract.split_once("\n## ").unwrap();
     let [first, .., last] = SPEC_TITLES;
     for title in [first, last] {
         assert!(contract.contains(&format!("`{title}`")), "{title}");
     }
-    assert!(contract.contains("`tests/optional_f_string_prefix.rs`"));
-    assert!(contract.contains("[NUC 181](docs/nuc-0181.md)"));
-    assert!(specification.contains("[Optional f-string prefix](#optional-f-string-prefix)"));
-    assert!(include_str!("../README.md").contains("[NUC 181](docs/nuc-0181.md)"));
-    assert!(include_str!("../docs/examples.md").contains("[NUC 181](nuc-0181.md)"));
+    assert!(contract.contains("`tests/mustache_interpolation.rs`"));
+    assert!(contract.contains("[NUC 187](docs/nuc-0187.md)"));
+    assert!(
+        specification.contains("[Mustache string interpolation](#mustache-string-interpolation)")
+    );
+    assert!(include_str!("../README.md").contains("[NUC 187](docs/nuc-0187.md)"));
+    assert!(include_str!("../docs/examples.md").contains("[NUC 187](nuc-0187.md)"));
 }
 
 #[test]
 fn quoted_strings_keep_their_tokens_and_interpolate_where_they_stand() {
     for (source, string) in [
-        ("'a{b}c'", "a{b}c"),
-        ("\"{b}\"", "{b}"),
-        ("'{ {k: 1}.k }'", "{ {k: 1}.k }"),
-        ("'{\"x\":{b}}'", "{\"x\":{b}}"),
-        ("'{{a}} {b}'", "{{a}} {b}"),
-        ("'\\{a\\} {b}'", "{a} {b}"),
-        ("'{[v for v in xs]}'", "{[v for v in xs]}"),
-        ("'{\n    b\n}'", "{\n    b\n}"),
+        ("'a{{b}}c'", "a{{b}}c"),
+        ("\"{{b}}\"", "{{b}}"),
+        ("'{{ {k: 1}.k }}'", "{{ {k: 1}.k }}"),
+        ("'{\"x\":{{b}}}'", "{\"x\":{{b}}}"),
+        ("'{a} {{b}}'", "{a} {{b}}"),
+        ("'\\{a\\} {{b}}'", "{a} {{b}}"),
+        ("'{{[v for v in xs]}}'", "{{[v for v in xs]}}"),
+        ("'{{\n    b\n}}'", "{{\n    b\n}}"),
     ] {
         assert_eq!(tokens(source), vec![Token::Str(string.into())], "{source}");
         assert!(
@@ -215,42 +233,44 @@ fn quoted_strings_keep_their_tokens_and_interpolate_where_they_stand() {
             "{source}"
         );
     }
-    let spanned = tokenize("x = '{y}' + \"{y}\"").unwrap();
+    let spanned = tokenize("x = '{{y}}' + \"{{y}}\"").unwrap();
     assert_eq!(spanned[2].position, Position::new(1, 5));
-    assert_eq!(spanned[4].position, Position::new(1, 13));
+    assert_eq!(spanned[4].position, Position::new(1, 15));
 }
 
 #[test]
-fn braces_without_one_expression_keep_the_string_token_and_its_text() {
+fn double_braces_without_one_expression_keep_the_string_token_and_its_text() {
     let setup = "a = 1\nb = 2\nc = true\nx = 3\nxs = [1]\n";
     for (source, string) in [
-        ("'{\"x\":1}'", "{\"x\":1}"),
-        ("'{\"a\":{\"b\":1}}'", "{\"a\":{\"b\":1}}"),
-        ("'{}'", "{}"),
-        ("'{ }'", "{ }"),
-        ("'a { b'", "a { b"),
-        ("'a } b'", "a } b"),
-        ("'{a b}'", "{a b}"),
-        ("'{a; b}'", "{a; b}"),
-        ("'{x:.2f}'", "{x:.2f}"),
-        ("'{x!r}'", "{x!r}"),
-        ("'{x=}'", "{x=}"),
-        ("'{x = 1}'", "{x = 1}"),
-        ("'{a if c else b}'", "{a if c else b}"),
-        ("'{a is 1}'", "{a is 1}"),
-        ("'{lambda: 1}'", "{lambda: 1}"),
-        ("'{all v in xs: v > 0}'", "{all v in xs: v > 0}"),
-        ("'{sum of xs}'", "{sum of xs}"),
-        ("'{a in xs}'", "{a in xs}"),
-        ("'{a +}'", "{a +}"),
-        ("'{a'", "{a"),
-        ("'{a # b}'", "{a # b}"),
-        ("'{{a}}'", "{{a}}"),
-        ("'{{{{a}}}}'", "{{{{a}}}}"),
-        ("'\\{a\\}'", "{a}"),
-        ("'\\{a}'", "{a}"),
-        ("'{a\\}'", "{a}"),
-        ("'x\\ty {}'", "x\ty {}"),
+        ("'{{\"x\":1}}'", "{{\"x\":1}}"),
+        ("'{{\"a\":{\"b\":1}}}'", "{{\"a\":{\"b\":1}}}"),
+        ("'{{}}'", "{{}}"),
+        ("'{{ }}'", "{{ }}"),
+        ("'a {{ b'", "a {{ b"),
+        ("'a }} b'", "a }} b"),
+        ("'{{a b}}'", "{{a b}}"),
+        ("'{{a; b}}'", "{{a; b}}"),
+        ("'{{x:.2f}}'", "{{x:.2f}}"),
+        ("'{{x!r}}'", "{{x!r}}"),
+        ("'{{x=}}'", "{{x=}}"),
+        ("'{{x = 1}}'", "{{x = 1}}"),
+        ("'{{a if c else b}}'", "{{a if c else b}}"),
+        ("'{{a is 1}}'", "{{a is 1}}"),
+        ("'{{lambda: 1}}'", "{{lambda: 1}}"),
+        ("'{{all v in xs: v > 0}}'", "{{all v in xs: v > 0}}"),
+        ("'{{sum of xs}}'", "{{sum of xs}}"),
+        ("'{{a in xs}}'", "{{a in xs}}"),
+        ("'{{a +}}'", "{{a +}}"),
+        ("'{{a'", "{{a"),
+        ("'{{a}'", "{{a}"),
+        ("'{{a} }'", "{{a} }"),
+        ("'{{a # b}}'", "{{a # b}}"),
+        ("'{a}'", "{a}"),
+        ("'{{{{a b}}}}'", "{{{{a b}}}}"),
+        ("'\\{\\{a\\}\\}'", "{{a}}"),
+        ("'\\{{a}}'", "{{a}}"),
+        ("'{{a\\}}'", "{{a}}"),
+        ("'x\\ty {{}}'", "x\ty {{}}"),
     ] {
         assert_eq!(tokens(source), vec![Token::Str(string.into())], "{source}");
         assert_eq!(
@@ -263,7 +283,7 @@ fn braces_without_one_expression_keep_the_string_token_and_its_text() {
 }
 
 #[test]
-fn brace_interpolations_build_the_f_string_tree_and_rendering() {
+fn mustache_interpolations_build_the_f_string_tree_and_rendering() {
     let tree = parse_expression("f'a{b}c'").unwrap();
     assert_eq!(
         tree,
@@ -273,95 +293,96 @@ fn brace_interpolations_build_the_f_string_tree_and_rendering() {
             TemplatePart::Literal("c".into()),
         ])
     );
-    for source in ["'a{b}c'", "\"a{b}c\"", "'a${b}c'"] {
+    for source in ["'a{{b}}c'", "\"a{{b}}c\"", "'a{{ b }}c'", "'a${b}c'"] {
         assert_eq!(parse_expression(source).unwrap(), tree, "{source}");
     }
     for (source, expected) in [
-        ("'Hi {name}'", "f\"Hi {name}\""),
-        ("\"{a + b} in total\"", "f\"{a+b} in total\""),
-        ("'{{a}} {b}'", "f\"{{a}} {b}\""),
-        ("'{b}}'", "f\"{b}}}\""),
-        ("'{ {k: 1}.k }'", "f\"{ {\"k\":1}.k}\""),
-        ("'$a and {b}'", "f\"{a} and {b}\""),
+        ("'Hi {{name}}'", "f\"Hi {name}\""),
+        ("\"{{a + b}} in total\"", "f\"{a+b} in total\""),
+        ("'{a} {{b}}'", "f\"{{a}} {b}\""),
+        ("'{{b}}}'", "f\"{b}}}\""),
+        ("'{{ {k: 1}.k }}'", "f\"{ {\"k\":1}.k}\""),
+        ("'$a and {{b}}'", "f\"{a} and {b}\""),
     ] {
         assert_eq!(rendered(source), expected, "{source}");
     }
 }
 
 #[test]
-fn text_between_interpolations_reads_as_an_f_strings_text() {
+fn text_between_interpolations_reads_as_quoted_text() {
     for (source, expected) in [
-        ("'{{a}} {a}'", "{a} 1"),
-        ("'${a} {{a}} {a}'", "1 {a} 1"),
-        ("'$a }} {{ {a}'", "1 } { 1"),
-        ("'{a}}'", "1}"),
-        ("'{a}}}'", "1}"),
-        ("'{{{a}}}'", "{1}"),
-        ("'{a} {'", "1 {"),
-        ("'}{a}'", "}1"),
-        ("'{a} {b c}'", "1 {b c}"),
-        ("'{\"x\":{a}}'", "{\"x\":1}"),
-        ("'\\{a\\} {a}'", "{a} 1"),
-        ("'x\\t{a}\\n'", "x\t1\n"),
-        ("'{a}\\$'", "1$"),
-        ("\"{'}'}{a}\"", "}1"),
-        ("'{a # }\n}'", "1"),
+        ("'{a} {{a}}'", "{a} 1"),
+        ("'${a} {a} {{a}}'", "1 {a} 1"),
+        ("'$a }} {{ {{a}}'", "1 }} {{ 1"),
+        ("'{{a}}}'", "1}"),
+        ("'{{a}}}}'", "1}}"),
+        ("'{{{a}}}'", "{\"a\":1}"),
+        ("'{{a}} {{'", "1 {{"),
+        ("'}}{{a}}'", "}}1"),
+        ("'{{a}} {{b c}}'", "1 {{b c}}"),
+        ("'{\"x\":{{a}}}'", "{\"x\":1}"),
+        ("'\\{\\{a\\}\\} {{a}}'", "{{a}} 1"),
+        ("'x\\t{{a}}\\n'", "x\t1\n"),
+        ("'{{a}}\\$'", "1$"),
+        ("\"{{'}}'}}{{a}}\"", "}}1"),
+        ("'{{a # }}\n}}'", "1"),
     ] {
         assert_eq!(text(&format!("a = 1\n{source}")), expected, "{source}");
     }
 }
 
 #[test]
-fn strings_without_brace_interpolations_read_exactly_as_before() {
+fn strings_without_mustache_interpolations_read_exactly_as_before() {
     let setup = "name = \"Ada\"\na = 1\n";
     for (source, expected) in [
         (
             "'{\"user\":{\"name\":\"${name}\"}}'",
             "{\"user\":{\"name\":\"Ada\"}}",
         ),
-        ("\"${a} {{b}}\"", "1 {{b}}"),
-        ("'${a} {{a}}'", "1 {{a}}"),
-        ("'$a }} {{'", "1 }} {{"),
-        ("\"${a} {b c}\"", "1 {b c}"),
+        ("\"${a} {b}\"", "1 {b}"),
+        ("'${a} {a}'", "1 {a}"),
+        ("'$a }} {'", "1 }} {"),
+        ("\"${a} {{b c}}\"", "1 {{b c}}"),
         ("'{{${a}}}'", "{{1}}"),
         ("'{\"a\":{\"b\":1}}'", "{\"a\":{\"b\":1}}"),
-        ("'{{a}}'", "{{a}}"),
+        ("'{a}'", "{a}"),
     ] {
         assert_eq!(text(&format!("{setup}{source}")), expected, "{source}");
     }
     assert_eq!(
-        tokens("\"${a} {{b}}\""),
-        vec![Token::StringTemplate("${a} {{b}}".into())]
+        tokens("\"${a} {b}\""),
+        vec![Token::StringTemplate("${a} {b}".into())]
     );
     assert_eq!(
-        parse_expression("\"${a} {{b}}\"").unwrap(),
+        parse_expression("\"${a} {b}\"").unwrap(),
         Expr::Interpolated(vec![
             TemplatePart::Expression(Expr::Identifier("a".into())),
-            TemplatePart::Literal(" {{b}}".into()),
+            TemplatePart::Literal(" {b}".into()),
         ])
     );
-    assert_eq!(rendered("\"${a} {{b}}\""), "f\"{a} {{{{b}}}}\"");
-    assert_eq!(
-        text(&format!("{setup}\"${{a}} {{{{b}}}} {{a}}\"")),
-        "1 {b} 1"
-    );
+    assert_eq!(rendered("\"${a} {b}\""), "f\"{a} {{b}}\"");
+    assert_eq!(text(&[setup, "\"${a} {b} {{a}}\""].concat()), "1 {b} 1");
 }
 
 #[test]
 fn dollar_templates_come_first_and_escaped_dollars_stay_text() {
     for (source, expected) in [
         ("'${a}'", "1"),
-        ("'$a{a}'", "11"),
-        ("'\\${a}'", "$1"),
-        ("'\\$a {a}'", "$a 1"),
-        ("'\\$\\{a\\} {a}'", "${a} 1"),
-        ("'${ {k: a}.k } {a}'", "1 1"),
-        ("'{\"$a\"}'", "1"),
-        ("'$5 {a}'", "$5 1"),
+        ("'$a{{a}}'", "11"),
+        ("'\\${{a}}'", "$1"),
+        ("'\\$a {{a}}'", "$a 1"),
+        ("'\\$\\{\\{a\\}\\} {{a}}'", "${{a}} 1"),
+        ("'${ {k: a}.k } {{a}}'", "1 1"),
+        ("'{{\"$a\"}}'", "1"),
+        ("'$5 {{a}}'", "$5 1"),
+        ("'${{a}}'", "{\"a\":1}"),
     ] {
         assert_eq!(text(&format!("a = 1\n{source}")), expected, "{source}");
     }
-    assert_eq!(tokens("'\\$\\{a\\}'"), vec![Token::Str("${a}".into())]);
+    assert_eq!(
+        tokens("'\\$\\{\\{a\\}\\}'"),
+        vec![Token::Str("${{a}}".into())]
+    );
 }
 
 #[test]
@@ -387,7 +408,7 @@ fn whole_expressions_read_as_f_string_interpolations_read_them() {
         let f_string = outcome(&format!("{setup}f'{{{expression}}}'"));
         assert!(!f_string.contains("Error"), "{expression}: {f_string}");
         assert_eq!(
-            outcome(&format!("{setup}'{{{expression}}}'")),
+            outcome(&format!("{setup}'{{{{{expression}}}}}'")),
             f_string,
             "{expression}"
         );
@@ -410,33 +431,33 @@ fn values_render_as_in_f_strings() {
         "Box.list()",
     ] {
         assert_eq!(
-            outcome(&format!("{setup}'{{ {value} }}'")),
+            outcome(&format!("{setup}'{{{{ {value} }}}}'")),
             outcome(&format!("{setup}f'{{ {value} }}'")),
             "{value}"
         );
     }
     assert_eq!(
-        text(&format!("{setup}'{{[[2, 2], [2, 3]]}}'")),
+        text(&[setup, "'{{[[2, 2], [2, 3]]}}'"].concat()),
         "[[2,2],[2,3]]"
     );
     assert_eq!(
-        text(&format!("{setup}'{{box}}'")),
+        text(&[setup, "'{{box}}'"].concat()),
         "{\"id\":\"box\",\"w\":4}"
     );
     assert_eq!(text(&format!("{setup}`${{[[2, 2], [2, 3]]}}`")), "2,2,2,3");
 }
 
 #[test]
-fn brace_interpolations_stay_live_as_f_strings_do() {
-    let program = |prefix: &str| {
+fn mustache_interpolations_stay_live_as_f_strings_do() {
+    let program = |prefix: &str, open: &str, close: &str| {
         format!(
-            "class Order(id, qty):\n    this.id = id\n    this.qty = qty\nunit = \"pcs\"\n$Order.label = {prefix}'#{{$Order.id}}: {{$Order.qty}} {{unit}}'\norder = Order(7, 2)\nbase = 10\nfrozen = {prefix}'{{base.value}} then {{base}}'\n"
+            "class Order(id, qty):\n    this.id = id\n    this.qty = qty\nunit = \"pcs\"\n$Order.label = {prefix}'#{open}$Order.id{close}: {open}$Order.qty{close} {open}unit{close}'\norder = Order(7, 2)\nbase = 10\nfrozen = {prefix}'{open}base.value{close} then {open}base{close}'\n"
         )
     };
     let mut plain = Runtime::new();
     let mut prefixed = Runtime::new();
-    plain.run(&program("")).unwrap();
-    prefixed.run(&program("f")).unwrap();
+    plain.run(&program("", "{{", "}}")).unwrap();
+    prefixed.run(&program("f", "{", "}")).unwrap();
     for source in [
         "order.label",
         "frozen",
@@ -460,44 +481,49 @@ fn brace_interpolations_stay_live_as_f_strings_do() {
 }
 
 #[test]
-fn failing_brace_interpolations_raise_at_run_time_and_roll_back() {
-    let error = Runtime::new().run("x = 1\ny = 'v {missing}'").unwrap_err();
+fn failing_mustache_interpolations_raise_at_run_time_and_roll_back() {
+    let error = Runtime::new()
+        .run("x = 1\ny = 'v {{missing}}'")
+        .unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Reference);
     assert_eq!(error.message(), "missing is not defined");
     assert_eq!(error.position(), Some(Position::new(2, 1)));
-    for prefix in ["", "f"] {
+    for literal in ["'{{a}}'", "f'{a}'"] {
         let error = Runtime::new()
             .run(&format!(
-                "class Node(name):\n    this.name = name\na = Node(\"a\")\na.me = a\n{prefix}'{{a}}'"
+                "class Node(name):\n    this.name = name\na = Node(\"a\")\na.me = a\n{literal}"
             ))
             .unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::Type, "{prefix}");
+        assert_eq!(error.kind(), ErrorKind::Type, "{literal}");
         assert_eq!(
             error.message(),
             "Converting circular structure to JSON",
-            "{prefix}"
+            "{literal}"
         );
     }
-    let program = |prefix: &str| {
+    let program = |prefix: &str, open: &str, close: &str| {
         format!(
-            "total = 1\nlabel = {prefix}'total {{total}}'\ntry:\n    total = 2\n    broken = {prefix}'v {{missing}}'\ncatch error:\n    assert(error, ReferenceError(\"missing is not defined\"))\n[total, label]"
+            "total = 1\nlabel = {prefix}'total {open}total{close}'\ntry:\n    total = 2\n    broken = {prefix}'v {open}missing{close}'\ncatch error:\n    assert(error, ReferenceError(\"missing is not defined\"))\n[total, label]"
         )
     };
-    assert_eq!(outcome(&program("")), "[1.0,\"total 1\"]");
-    assert_eq!(outcome(&program("")), outcome(&program("f")));
+    assert_eq!(outcome(&program("", "{{", "}}")), "[1.0,\"total 1\"]");
+    assert_eq!(
+        outcome(&program("", "{{", "}}")),
+        outcome(&program("f", "{", "}"))
+    );
 }
 
 #[test]
-fn literal_only_positions_keep_braced_text() {
+fn literal_only_positions_keep_double_braced_text() {
     for (source, expected) in [
-        ("def g(x = \"{a}\") => x\ng()", "\"{a}\""),
-        ("def g(x = '{{a}} {b}') => x\ng()", "\"{{a}} {b}\""),
-        ("enum E:\n    A = \"{b}\"\nE.A", "\"{b}\""),
+        ("def g(x = \"{{a}}\") => x\ng()", "\"{{a}}\""),
+        ("def g(x = '{a} {{b}}') => x\ng()", "\"{a} {{b}}\""),
+        ("enum E:\n    A = \"{{b}}\"\nE.A", "\"{{b}}\""),
         (
-            "o = {\"{c}\": 1, '{{d}} {e}': 2}\n[o[\"\\{c\\}\"], o['\\{\\{d\\}\\} \\{e\\}']]",
+            "o = {\"{{c}}\": 1, '{d} {{e}}': 2}\n[o[\"\\{\\{c\\}\\}\"], o['\\{d\\} \\{\\{e\\}\\}']]",
             "[1.0,2.0]",
         ),
-        ("o = {a: 1 \"{b}\": 2}\no[\"\\{b\\}\"]", "2.0"),
+        ("o = {a: 1 \"{{b}}\": 2}\no[\"\\{\\{b\\}\\}\"]", "2.0"),
     ] {
         assert_eq!(outcome(source), expected, "{source}");
     }
@@ -538,16 +564,18 @@ fn f_strings_template_literals_and_their_errors_keep_their_behavior() {
             Some(Position::new(1, 6))
         )
     );
-    assert_eq!(text("a = 1\n`{a} ${a}`"), "{a} 1");
+    assert_eq!(text("a = 1\n`{{a}} ${a}`"), "{{a}} 1");
     assert_eq!(text("a = 1\nf'{{a}} {a}'"), "{a} 1");
     for source in [
+        "x = '{{a b}}'",
+        "x = 'a}}b'",
+        "x = '{{a'",
+        "x = '{{}}'",
+        "x = '{{a:.2f}}'",
+        "x = \"{{ }}\"",
+        "x = '{{\"k\": {\"j\": [1, {}]}}}'",
         "x = '{a b}'",
         "x = 'a}b'",
-        "x = '{a'",
-        "x = '{}'",
-        "x = '{a:.2f}'",
-        "x = \"{ }\"",
-        "x = '{\"k\": {\"j\": [1, {}]}}'",
     ] {
         assert!(parse(source).is_ok(), "{source}");
     }
@@ -558,8 +586,8 @@ fn a_reading_that_only_another_pass_supplies_stays_text() {
     let setup = "class Order(id):\n    this.id = id\n";
     for (label, expected) in [
         ("f'#{.id}'", "#7"),
-        ("'#{.id}'", "#{.id}"),
-        ("'#{.id} {$Order.id}'", "#{.id} 7"),
+        ("'#{{.id}}'", "#{{.id}}"),
+        ("'#{{.id}} {{$Order.id}}'", "#{{.id}} 7"),
     ] {
         assert_eq!(
             text(&format!(
@@ -636,28 +664,28 @@ fn a_group_that_cannot_be_read_where_it_stands_keeps_its_text() {
     for (program, literal, expected) in [
         (
             "if true:\n    x = LITERAL\nx",
-            "'{(every Order)}'",
-            "\"{(every Order)}\"",
+            "'{{(every Order)}}'",
+            "\"{{(every Order)}}\"",
         ),
         (
             "if LITERAL == 'z':\n    x = 1\nelse:\n    x = 2\nx",
-            "'{(every Order)}'",
+            "'{{(every Order)}}'",
             "2.0",
         ),
         (
             "if false:\n    x = 1\nelif LITERAL == 'z':\n    x = 2\nelse:\n    x = 3\nx",
-            "'{(every Order)}'",
+            "'{{(every Order)}}'",
             "3.0",
         ),
         (
             "if true:\n    x = LITERAL\nx",
-            "'{{a}} {(every Order)}'",
-            "\"{{a}} {(every Order)}\"",
+            "'{a} {{(every Order)}}'",
+            "\"{a} {{(every Order)}}\"",
         ),
         (
             "def g():\n    if true:\n        return LITERAL\n    return 0\ng()",
-            "\"[{(every Order)}]\"",
-            "\"[{(every Order)}]\"",
+            "\"[{{(every Order)}}]\"",
+            "\"[{{(every Order)}}]\"",
         ),
     ] {
         let source = format!("{setup}{}", program.replace("LITERAL", literal));
@@ -666,7 +694,7 @@ fn a_group_that_cannot_be_read_where_it_stands_keeps_its_text() {
         assert!(!reads_interpolations(&source), "{source}");
         assert_eq!(parse(&source).unwrap(), parse(&plain).unwrap(), "{source}");
         assert_eq!(outcome(&source), expected, "{source}");
-        let prefixed = source.replace(literal, &format!("f{literal}"));
+        let prefixed = source.replace(literal, &format!("f{}", f_spelling(literal)));
         assert_eq!(
             parse(&prefixed).unwrap_err().message(),
             "Use all instead of every inside if",
@@ -674,19 +702,15 @@ fn a_group_that_cannot_be_read_where_it_stands_keeps_its_text() {
         );
     }
     assert_eq!(
-        outcome(&format!(
-            "{setup}if true:\n    x = '{{a}} {{(every Order)}}'\nx"
-        )),
-        "\"1 {(every Order)}\""
+        outcome(&[setup, "if true:\n    x = '{{a}} {{(every Order)}}'\nx"].concat()),
+        "\"1 {{(every Order)}}\""
     );
     assert_eq!(
-        outcome(&format!(
-            "{setup}if true:\n    x = f'{{\"{{(every Order)}}\"}}'\nx"
-        )),
-        "\"{(every Order)}\""
+        outcome(&[setup, "if true:\n    x = f'{\"{{(every Order)}}\"}'\nx"].concat()),
+        "\"{{(every Order)}}\""
     );
     assert_eq!(
-        outcome(&format!("{setup}x = '{{(every Order)}}'\nx")),
+        outcome(&[setup, "x = '{{(every Order)}}'\nx"].concat()),
         "\"class Order\""
     );
 }
@@ -694,26 +718,30 @@ fn a_group_that_cannot_be_read_where_it_stands_keeps_its_text() {
 #[test]
 fn a_group_that_keeps_its_text_changes_no_other_group() {
     let setup = "class Order(id):\n    this.id = id\no = Order(1)\nxs = [1, 2]\nlabel = 0\n";
-    let fallback = "if true:\n    label = '{(every Order)}'\n";
-    let groups = "doubled = '{[v * 2 for v in xs]}'\nshown = \"{xs.length} {(sum of xs)}\"\n";
+    let fallback = "if true:\n    label = '{{(every Order)}}'\n";
+    let groups = "doubled = '{{[v * 2 for v in xs]}}'\nshown = \"{{xs.length}} {{(sum of xs)}}\"\n";
     let read = "[label, doubled, shown]";
     assert_eq!(
-        outcome(&format!("{setup}{fallback}{groups}{read}")),
-        "[\"{(every Order)}\",\"[2,4]\",\"2 3\"]"
+        outcome(&[setup, fallback, groups, read].concat()),
+        "[\"{{(every Order)}}\",\"[2,4]\",\"2 3\"]"
     );
     assert_eq!(
-        outcome(&format!("{setup}{groups}{read}")),
+        outcome(&[setup, groups, read].concat()),
         "[0.0,\"[2,4]\",\"2 3\"]"
     );
     assert_eq!(
-        outcome(&format!(
-            "{setup}if true:\n    label = '{{(every Order)}} {{[v * 2 for v in xs]}}'\nlabel"
-        )),
-        "\"{(every Order)} [2,4]\""
+        outcome(
+            &[
+                setup,
+                "if true:\n    label = '{{(every Order)}} {{[v * 2 for v in xs]}}'\nlabel"
+            ]
+            .concat()
+        ),
+        "\"{{(every Order)}} [2,4]\""
     );
     for program in [
-        format!("{setup}{fallback}{groups}{read}"),
-        format!("{setup}{groups}{fallback}{read}"),
+        [setup, fallback, groups, read].concat(),
+        [setup, groups, fallback, read].concat(),
     ] {
         let tree = format!("{:?}", parse(&program).unwrap());
         assert_eq!(tree.matches("Interpolated(").count(), 2, "{program}");
@@ -721,41 +749,45 @@ fn a_group_that_keeps_its_text_changes_no_other_group() {
 }
 
 #[test]
-fn long_strings_read_each_brace_in_a_bounded_window() {
-    let open = "{ ".repeat(3_000);
+fn long_strings_read_each_mustache_in_a_bounded_window() {
+    let open = "{{ ".repeat(3_000);
     assert_eq!(tokens(&format!("'{open}'")), vec![Token::Str(open.clone())]);
     assert_eq!(text(&format!("'{open}'")), open);
-    let nested = format!("{}1{}", "{\"a\":".repeat(1_500), "}".repeat(1_500));
+    let nested = format!("{}1{}", "{{\"a\":".repeat(1_500), "}}".repeat(1_500));
     assert_eq!(text(&format!("'{nested}'")), nested);
     let flat = format!(
-        "{{{}\"end\":0}}",
+        "{{{{{}\"end\":0}}}}",
         (0..300)
-            .map(|index| format!("\"k{index}\":[{index},{{\"v\":\"x\"}}],"))
+            .map(|index| format!("\"k{index}\":[{index},{{{{\"v\":\"x\"}}}}],"))
             .collect::<String>()
     );
     assert_eq!(text(&format!("'{flat}'")), flat);
-    let deep = format!("{}{{x}}{}", "{\"a\": ".repeat(1_500), " }".repeat(1_500));
+    let deep = format!(
+        "{}{{{{x}}}}{}",
+        "{\"a\": ".repeat(1_500),
+        " }".repeat(1_500)
+    );
     assert_eq!(
         text(&format!("x = 7\n'{deep}'")),
         format!("{}7{}", "{\"a\": ".repeat(1_500), " }".repeat(1_500))
     );
-    let wide = "{x} ".repeat(2_000);
+    let wide = "{{x}} ".repeat(2_000);
     assert_eq!(text(&format!("x = 7\n'{wide}'")), "7 ".repeat(2_000));
     let blocks: String = (0..400)
-        .map(|index| format!("if (x) {{\n  y = [{{a: {index}}}]\n}}\n"))
+        .map(|index| format!("if (x) {{{{\n  y = [{{{{a: {index}}}}}]\n}}}}\n"))
         .collect();
     assert_eq!(text(&format!("x = 7\n'{blocks}'")), blocks);
     let calls: String = (0..400)
-        .map(|index| format!("call({{k: {index}}})\n"))
+        .map(|index| format!("call({{{{k: {index}}}}})\n"))
         .collect();
     assert_eq!(text(&format!("x = 7\n'{calls}'")), calls);
-    let hidden: String = (0..400).map(|_| "\" # {\n").collect();
+    let hidden: String = (0..400).map(|_| "\" # {{\n").collect();
     assert_eq!(text(&format!("'{hidden}'")), hidden);
     for (piece, read) in [
-        ("{\u{e9}", "{\u{e9}"),
-        ("{\\\\", "{\\"),
-        ("{/*", "{/*"),
-        ("{pr\u{e9}nom} {x} ", "{pr\u{e9}nom} 7 "),
+        ("{{\u{e9}", "{{\u{e9}"),
+        ("{{\\\\", "{{\\"),
+        ("{{/*", "{{/*"),
+        ("{{pr\u{e9}nom}} {{x}} ", "{{pr\u{e9}nom}} 7 "),
     ] {
         assert_eq!(
             text(&format!("x = 7\n'{}'", piece.repeat(500))),
@@ -763,47 +795,50 @@ fn long_strings_read_each_brace_in_a_bounded_window() {
             "{piece}"
         );
     }
-    let comments = format!("{{ {}*/\u{e9}", "/*{ ".repeat(500));
+    let comments = format!("{{{{ {}*/\u{e9}", "/*{{ ".repeat(500));
     assert_eq!(text(&format!("'{comments}'")), comments);
     let far = "x".repeat(1_100);
-    let ambiguous = "{a b} ({true / 2}) ";
+    let ambiguous = "{{a b}} ({{true / 2}}) ";
     assert_eq!(
         text(&format!("'{}{far}'", ambiguous.repeat(500))),
-        format!("{}{{a b}} (0.5) {far}", ambiguous.repeat(499))
+        format!("{}{{{{a b}}}} (0.5) {far}", ambiguous.repeat(499))
     );
-    for classes in [format!("{{{}", "(/[".repeat(3_000)), "{(/[".repeat(2_500)] {
+    for classes in [
+        format!("{{{{{}", "(/[".repeat(3_000)),
+        "{{(/[".repeat(2_500),
+    ] {
         assert_eq!(text(&format!("'{classes}'")), classes);
     }
 }
 
 #[test]
-fn a_brace_group_is_read_only_within_its_limits() {
+fn a_mustache_group_is_read_only_within_its_limits() {
     let setup = "x = 1\n";
     for (group, expected) in [
-        (format!("{{x{}}}", " ".repeat(998)), "1".to_string()),
+        (format!("{{{{x{}}}}}", " ".repeat(998)), "1".to_string()),
         (
-            format!("{{x{}}}", " ".repeat(999)),
-            format!("{{x{}}}", " ".repeat(999)),
+            format!("{{{{x{}}}}}", " ".repeat(999)),
+            format!("{{{{x{}}}}}", " ".repeat(999)),
         ),
         (
-            format!("{{- {}}}", vec!["x"; 16].join(" + ")),
+            format!("{{{{- {}}}}}", vec!["x"; 16].join(" + ")),
             "14".to_string(),
         ),
         (
-            format!("{{{}}}", vec!["x"; 17].join(" + ")),
-            format!("{{{}}}", vec!["x"; 17].join(" + ")),
+            format!("{{{{{}}}}}", vec!["x"; 17].join(" + ")),
+            format!("{{{{{}}}}}", vec!["x"; 17].join(" + ")),
         ),
-        (format!("{{{}x}}", "- ".repeat(21)), "-1".to_string()),
+        (format!("{{{{{}x}}}}", "- ".repeat(21)), "-1".to_string()),
         (
-            format!("{{{}x}}", "- ".repeat(22)),
-            format!("{{{}x}}", "- ".repeat(22)),
+            format!("{{{{{}x}}}}", "- ".repeat(22)),
+            format!("{{{{{}x}}}}", "- ".repeat(22)),
         ),
     ] {
         assert_eq!(text(&format!("{setup}'{group}'")), expected, "{group}");
     }
     let listed = |levels: usize| {
         outcome(&format!(
-            "x = 7\ny = {}'{{x}}'{}\ny",
+            "x = 7\ny = {}'{{{{x}}}}'{}\ny",
             "[".repeat(levels),
             "]".repeat(levels)
         ))
@@ -814,16 +849,16 @@ fn a_brace_group_is_read_only_within_its_limits() {
     );
     assert_eq!(
         listed(21),
-        format!("{}\"{{x}}\"{}", "[".repeat(21), "]".repeat(21))
+        format!("{}\"{{{{x}}}}\"{}", "[".repeat(21), "]".repeat(21))
     );
     let shared = |inner: usize| {
         let group = vec!["x"; inner].join(" + ");
-        text(&format!(
-            "x = 1\n'{{f\"{{{group}}}\" + \"\" + \"\" + \"\"}}'"
-        ))
+        let body = format!("{{{{f\"{{{group}}}\" + \"\" + \"\" + \"\"}}}}");
+        (text(&format!("x = 1\n'{body}'")), body)
     };
-    assert_eq!(shared(13), "13");
-    assert_eq!(shared(14), "{f\"14\" + \"\" + \"\" + \"\"}");
+    assert_eq!(shared(13).0, "13");
+    let (read, body) = shared(14);
+    assert_eq!(read, body);
 }
 
 #[test]
@@ -834,22 +869,28 @@ fn deep_groups_stay_text_without_overflowing_a_one_megabyte_stack() {
             let parens = format!("{}x{}", "(".repeat(levels), ")".repeat(levels));
             let lists = format!("{}x{}", "[".repeat(levels), "]".repeat(levels));
             [
-                (format!("'{{{parens}}}'"), format!("{{{parens}}}")),
-                (format!("'{{\"{{{parens}}}\"}}'"), format!("{{{parens}}}")),
-                (format!("'{{\"{{{lists}}}\"}}'"), format!("{{{lists}}}")),
+                (format!("'{{{{{parens}}}}}'"), format!("{{{{{parens}}}}}")),
+                (
+                    format!("'{{{{\"{{{{{parens}}}}}\"}}}}'"),
+                    format!("{{{{{parens}}}}}"),
+                ),
+                (
+                    format!("'{{{{\"{{{{{lists}}}}}\"}}}}'"),
+                    format!("{{{{{lists}}}}}"),
+                ),
             ]
         })
         .chain([
             (
                 format!(
-                    "{}'{{{}x{}}}'{}",
+                    "{}'{{{{{}x{}}}}}'{}",
                     "[".repeat(30),
                     "(".repeat(15),
                     ")".repeat(15),
                     "]".repeat(30)
                 ),
                 format!(
-                    "{}\"{{{}x{}}}\"{}",
+                    "{}\"{{{{{}x{}}}}}\"{}",
                     "[".repeat(30),
                     "(".repeat(15),
                     ")".repeat(15),
@@ -857,20 +898,51 @@ fn deep_groups_stay_text_without_overflowing_a_one_megabyte_stack() {
                 ),
             ),
             (
-                format!("'{{{}x{}}}'", "(".repeat(15), ")".repeat(15)),
-                "1".to_string(),
-            ),
-            (
-                format!("'{{\"{{{}x{}}}\"}}'", "(".repeat(14), ")".repeat(14)),
+                format!("'{{{{{}x{}}}}}'", "(".repeat(15), ")".repeat(15)),
                 "1".to_string(),
             ),
             (
                 format!(
-                    "'{{{}}}' + 1{}",
+                    "'{{{{\"{{{{{}x{}}}}}\"}}}}'",
+                    "(".repeat(14),
+                    ")".repeat(14)
+                ),
+                "1".to_string(),
+            ),
+            (
+                format!(
+                    "'{{{{{}}}}}' + 1{}",
                     vec!["x"; 16].join(" + "),
                     " + 1".repeat(126)
                 ),
                 format!("16{}", "1".repeat(127)),
+            ),
+            (
+                format!(
+                    "{}'{{{{x}}}} \"{}\"'{}",
+                    "(".repeat(20),
+                    "a".repeat(6_000),
+                    ")".repeat(20)
+                ),
+                format!("1 \"{}\"", "a".repeat(6_000)),
+            ),
+            (
+                format!(
+                    "{}\"${{x}} {{{{x}}}} '{}'\"{}",
+                    "(".repeat(20),
+                    "a".repeat(6_000),
+                    ")".repeat(20)
+                ),
+                format!("1 1 '{}'", "a".repeat(6_000)),
+            ),
+            (
+                format!(
+                    "{}'{{{{\"{}\"}}}}'{}",
+                    "(".repeat(20),
+                    "a".repeat(6_000),
+                    ")".repeat(20)
+                ),
+                format!("{{{{\"{}\"}}}}", "a".repeat(6_000)),
             ),
         ])
         .collect();
@@ -898,15 +970,15 @@ fn a_group_after_failed_groups_reads_as_its_f_string_does() {
     ];
     for length in lengths {
         let tail = "x".repeat(length);
-        for prefix in ["", "{a b} ", "{a b} {1 2} {(} "] {
+        for prefix in ["", "{{a b}} ", "{{a b}} {{1 2}} {{(}} "] {
             assert_eq!(
-                text(&format!("'{prefix}({{true / 2}}) {tail}'")),
+                text(&format!("'{prefix}({{{{true / 2}}}}) {tail}'")),
                 format!("{prefix}(0.5) {tail}"),
                 "{prefix} {length}"
             );
             assert_eq!(
-                text(&format!("'{prefix}({{true / 2}}) {tail} /'")),
-                format!("{prefix}({{true / 2}}) {tail} /"),
+                text(&format!("'{prefix}({{{{true / 2}}}}) {tail} /'")),
+                format!("{prefix}({{{{true / 2}}}}) {tail} /"),
                 "{prefix} {length}"
             );
         }
@@ -922,38 +994,46 @@ fn a_group_after_failed_groups_reads_as_its_f_string_does() {
     let tail = "x".repeat(1_100);
     assert_eq!(
         text(&format!(
-            "'{{a b}} {{1 2}} {{(}} {{]}} [({{true / 2}})] {tail}'"
+            "'{{{{a b}}}} {{{{1 2}}}} {{{{(}}}} {{{{]}}}} [({{{{true / 2}}}})] {tail}'"
         )),
-        format!("{{a b}} {{1 2}} {{(}} {{]}} [(0.5)] {tail}")
+        format!("{{{{a b}}}} {{{{1 2}}}} {{{{(}}}} {{{{]}}}} [(0.5)] {tail}")
     );
     assert_eq!(
         text(&format!(
-            "'{{a b}} [{{true / 2}}]\n({{true / 4}}) {{c d}}\n[({{true / 2}})] {tail}'"
+            "'{{{{a b}}}} [{{{{true / 2}}}}]\n({{{{true / 4}}}}) {{{{c d}}}}\n[({{{{true / 2}}}})] {tail}'"
         )),
-        format!("{{a b}} [0.5]\n(0.25) {{c d}}\n[(0.5)] {tail}")
+        format!("{{{{a b}}}} [0.5]\n(0.25) {{{{c d}}}}\n[(0.5)] {tail}")
     );
     assert_eq!(
         text(&format!(
-            "'[{{true / 2}}] ({{true / 4}}) [({{true / 2}})] {tail}'"
+            "'[{{{{true / 2}}}}] ({{{{true / 4}}}}) [({{{{true / 2}}}})] {tail}'"
         )),
-        format!("[{{true / 2}}] (0.25) [(0.5)] {tail}")
+        format!("[{{{{true / 2}}}}] (0.25) [(0.5)] {tail}")
     );
 }
 
 #[test]
 fn each_group_reads_the_same_alone_as_after_other_groups() {
     let failed = [
-        "{a b} ", "{1 2} ", "{} ", "{ } ", "{(} ", "{]} ", "({a b}) ", "[{1 2}] ", "{,} ",
+        "{{a b}} ",
+        "{{1 2}} ",
+        "{{}} ",
+        "{{ }} ",
+        "{{(}} ",
+        "{{]}} ",
+        "({{a b}}) ",
+        "[{{1 2}}] ",
+        "{{,}} ",
     ];
     let groups = [
-        "({true / 2})",
-        "[{true / 4}]",
-        "{true / 2}",
-        "({x})",
-        "{x + 1}",
-        "[({true / 2})]",
-        "{[1, 2]}",
-        "{(x)}",
+        "({{true / 2}})",
+        "[{{true / 4}}]",
+        "{{true / 2}}",
+        "({{x}})",
+        "{{x + 1}}",
+        "[({{true / 2}})]",
+        "{{[1, 2]}}",
+        "{{(x)}}",
     ];
     let far = "x".repeat(1_100);
     let tails: Vec<String> = [
@@ -981,7 +1061,7 @@ fn each_group_reads_the_same_alone_as_after_other_groups() {
                 format!("{prefix}{alone}"),
                 "{prefix}{group}{tail:?}"
             );
-            let f_string = outcome(&format!("x = 1\nf'{group}{tail}'"));
+            let f_string = outcome(&format!("x = 1\nf'{}{tail}'", f_spelling(group)));
             if f_string.starts_with("SyntaxError") {
                 assert_eq!(alone, format!("{group}{tail}"), "{group}{tail:?}");
             } else {
@@ -993,4 +1073,34 @@ fn each_group_reads_the_same_alone_as_after_other_groups() {
     }
     assert_eq!(compared, groups.len() * tails.len());
     assert!(interpolated > compared / 2, "{interpolated}");
+}
+
+#[test]
+fn a_group_reads_the_same_in_a_program_that_needs_the_words_pass() {
+    let bodies = |prefix: &str, open: &str, close: &str| {
+        [
+            format!(
+                "n = 0\nwhile n < 2:\n    n = n + 1\n    shown = {prefix}'{open}a{close}-{open}n{close}'\nshown"
+            ),
+            format!(
+                "n = 0\nrepeat 2:\n    n = n + 1\nshown = {prefix}'{open}a{close}-{open}n{close}'\nshown"
+            ),
+            format!(
+                "reading = 1\nlabel = {prefix}'{open}reading{close}'\nsuppose reading = 95:\n    assert(label, \"95\")\nshown = {prefix}'{open}a{close}-{open}reading{close}'\n[label, shown].join(\" \")"
+            ),
+        ]
+    };
+    let expected = ["3-2", "3-2", "1 3-1"];
+    for setup in [
+        "a = 3\nif a == 3:\n    b = 1\n",
+        "a = 3\nif a is 3:\n    b = 1\n",
+    ] {
+        let prefixed = bodies("f", "{", "}");
+        for ((body, f_body), expected) in bodies("", "{{", "}}").iter().zip(&prefixed).zip(expected)
+        {
+            let source = [setup, body].concat();
+            assert_eq!(text(&source), expected, "{source}");
+            assert_eq!(text(&[setup, f_body].concat()), expected, "{f_body}");
+        }
+    }
 }
