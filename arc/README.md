@@ -2177,14 +2177,16 @@ cells, the filter drops the `0` cells, which fill the parts of the box that the
 region does not cover, and `distinct()` keeps each color once. A grid with
 cells of two or more colors runs the body, which throws a message that
 explains the error and shows the grid,
-`f'Object grid {$Object.grid} contains more than one color'`,
+`'Object grid {$Object.grid} contains more than one color'`,
 and stops the run, so a region that merges two colors never becomes one bar.
 A grid of `[[2, 2], [2, 3]]` throws
-`Object grid [[2,2],[2,3]] contains more than one color`. The f-string,
-from [NUC 177](../docs/nuc-0177.md), interpolates the grid. In an f-string,
-[NUC 178](../docs/nuc-0178.md) writes a list as JSON, so each row keeps its
-brackets. A template literal or `+` would join every cell with a comma, as
-`2,2,2,3`, which loses the rows. The message is the dataset's only quote
+`Object grid [[2,2],[2,3]] contains more than one color`. Its braces
+interpolate the grid as an f-string's do:
+[NUC 181](../docs/nuc-0181.md) makes the `f` of
+[NUC 177](../docs/nuc-0177.md)'s f-strings optional, and
+[NUC 178](../docs/nuc-0178.md) writes an interpolated list as JSON, so each
+row keeps its brackets. A template literal or `+` would join every cell with
+a comma, as `2,2,2,3`, which loses the rows. The message is the dataset's only quote
 besides the class default `'default'`. Every region of the dataset holds one color, so the rule
 throws for none of them, and every snapshot is unchanged.
 The second, `if $Object.kind is l9100:`, selects every region of

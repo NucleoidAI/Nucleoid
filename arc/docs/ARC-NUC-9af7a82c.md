@@ -570,6 +570,43 @@ with the default kind. The one-color grid with `0` cells raised none.
 [`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has measured
 this version, so its difference is unknown, not zero.
 
+### Message without the f
+
+On 1-Dec-2026, at the user's request ("Apply NUC 181 to datasets includes
+9af7a82c"), the rule writes its message as an ordinary quoted string:
+
+```nuc
+if $Object.grid.flat().filter(cell => cell is not 0).distinct().length > 1:
+    throw 'Object grid {$Object.grid} contains more than one color'
+```
+
+The user requested [NUC 181](../../docs/nuc-0181.md) for this message. It
+makes the `f` of NUC 177's f-strings optional: a quoted string reads
+`{expression}` as an f-string does when its braces hold exactly one
+expression. `/nuc-proposal` decided it, and it was Accepted; it was not run
+against the puzzle. The message was the only f-string of any dataset, so no
+other dataset changes.
+
+An implementation with `grid=[[2, 2], [2, 3]]` still stops the run with
+`Object grid [[2,2],[2,3]] contains more than one color`, along with the line
+and column of that implementation.
+
+The quoted string is still the dataset's only quote besides the class
+default `'default'`, and its text still holds spaces and braces that no bare
+word can spell, so again no quote-free NUC was started. In the
+[dataset grammar](../arc.ebnf), `primary` derives the message through
+`quotedString`, named after NUC 181's rule, instead of `fString`, which no
+dataset uses anymore.
+
+An offline replay with the accepted runtime of `068903cc` gave identical
+output for all five pairs with the f-string and with the quoted string, and
+reproduced all 19 stored output states. Both two-color grids raised the same
+message with either spelling: `Object grid [[2,2],[2,3]] ...` with
+`kind=l9100`, and `Object grid [[1,4]] ...` with the default kind. The
+one-color grid with `0` cells raised none. [`dataset.pdf`](../dataset.pdf)
+was regenerated; only the message's line changed. No solver run has measured
+this version, so its difference is unknown, not zero.
+
 ## Runs
 
 | Date | Run | Commit | Exit status | Difference | Seconds |
@@ -644,3 +681,12 @@ zero.
     NUC 178. An older binary reads `f'...'` as the name `f` and a separate
     string.
   - Every run's few-shot context now shows an f-string.
+- **The message without the f is unmeasured.** No solver run has measured the
+  1-Dec-2026 version, so whether the quoted string changes this puzzle's
+  result is unknown.
+  - A run needs a runtime from `068903cc` on, which holds NUC 181. An older
+    binary reads `$Object` in the message as NUC 177's `$name` template and
+    keeps the braces as text, so a two-color grid would throw
+    `Object grid {class Object.grid} ...` instead of showing the grid.
+  - Every run's few-shot context now shows a quoted string with a brace
+    interpolation where it showed an f-string.
