@@ -1,0 +1,12 @@
+{"id":"synth-186-0001","description":"hasPrefix tests whether a branch name starts with a release prefix","code":"branch = \"release/2.4\"\nbranch.hasPrefix(\"release/\")","return":"true"}
+{"id":"synth-186-0002","description":"hasSuffix tests file extensions case-sensitively","code":"files = [\"a.csv\", \"b.CSV\", \"c.txt\"]\nfiles.map(f -> f.hasSuffix(\".csv\"))","return":"[true,false,false]"}
+{"id":"synth-186-0003","description":"hasPrefix and hasSuffix convert numbers and null to their text","code":"[\"2024-report\".hasPrefix(2024), \"null.txt\".hasPrefix(null), \"v10\".hasSuffix(10)]","return":"[true,true,true]"}
+{"id":"synth-186-0004","description":"An empty affix matches every string with hasPrefix and hasSuffix, even an empty one","code":"[\"\".hasPrefix(\"\"), \"abc\".hasSuffix(\"\")]","return":"[true,true]"}
+{"id":"synth-186-0005","description":"A declaration with hasSuffix re-derives when the file name changes","code":"file = \"data.json\"\nreadable = file.hasSuffix(\".json\")\nfile = \"data.yaml\"\nreadable","return":"false"}
+{"id":"synth-186-0006","description":"allSatisfy holds when every number passes the predicate","code":"[3, 5, 7].allSatisfy(n -> n % 2 == 1)","return":"true"}
+{"id":"synth-186-0007","description":"allSatisfy is true for an empty list, whatever the predicate","code":"[].allSatisfy(x -> false)","return":"true"}
+{"id":"synth-186-0008","description":"allSatisfy takes a property selector on a class population","code":"class Task(done): this.done = done\nTask(true)\nTask(false)\nTask.allSatisfy(.done)","return":"false"}
+{"id":"synth-186-0009","description":"allSatisfy takes an operator section and a lambda","code":"[[2, 3].allSatisfy(> 1), [2, 3].allSatisfy(lambda x: x > 2)]","return":"[true,false]"}
+{"id":"synth-186-0010","description":"A declaration with allSatisfy follows values pushed to its list","code":"temps = [20, 22]\ncomfy = temps.allSatisfy(t -> t < 25)\ntemps.push(30)\ncomfy","return":"false"}
+{"id":"synth-186-0011","description":"A class level rule with allSatisfy checks each crate's own lids","code":"class Crate\n$Crate.sealed = $Crate.lids.allSatisfy(l -> l.closed)\nc = Crate(lids=[{closed: true}])\nc.lids.push({closed: false})\nc.sealed","return":"false"}
+{"id":"synth-186-0012","description":"allSatisfy and hasSuffix check that every upload is an image, and why shows the rule as written","code":"def image(u) => u.hasSuffix(\".png\")\nuploads = [\"a.png\", \"b.png\"]\nok = uploads.allSatisfy(image)\n[ok, (why ok)[0].rule]","return":"[true,\"ok = uploads.allSatisfy(image)\"]"}

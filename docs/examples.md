@@ -4961,6 +4961,30 @@ mirror
   [NUC 184](nuc-0184.md) and the
   [root contract](../nucleoid.spec.md#list-and-population-chunks).
 
+## Swift boundary and predicate method aliases
+
+**Swift method names keep every order's express and shipping state live**
+
+```nuc
+class Order
+$Order.express = $Order.code.hasPrefix("EX-")
+$Order.shipped = $Order.parcels.allSatisfy(p -> p.sent)
+a = Order(code="EX-7", parcels=[{sent: true}, {sent: false}])
+b = Order(code="ST-9", parcels=[])
+assert: [a.express, a.shipped, b.express, b.shipped], [true, false, false, true]
+a.parcels.pop()
+[a.shipped, b.shipped]
+# return: [true,true]
+```
+
+- `hasPrefix` and `allSatisfy` are Swift's names for `startsWith` and
+  `every`. Each class-level rule reads an order's own code and parcels, so
+  every order keeps its express flag and its shipping state.
+- An order without parcels is shipped, since an empty list satisfies
+  `allSatisfy` as it satisfies `every`. Popping the unsent parcel ships the
+  first order too. See [NUC 186](nuc-0186.md) and the
+  [root contract](../nucleoid.spec.md#swift-boundary-and-predicate-method-aliases).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every room within its beds**

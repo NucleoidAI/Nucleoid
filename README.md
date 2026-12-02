@@ -3483,6 +3483,31 @@ rows
   `TypeError("chunk expects a positive whole number")`. See the
   [root contract](nucleoid.spec.md#list-and-population-chunks).
 
+## Swift boundary and predicate method aliases
+
+**Swift method names keep a release gate live**
+
+```nuc
+branch = "release/2.4"
+build = "app-2.4.zip"
+checks = [{ok: true}, {ok: false}]
+gate = [branch.hasPrefix("release/"), build.hasSuffix(".zip"), checks.allSatisfy(c -> c.ok)]
+assert: gate, [true, true, false]
+checks.pop()
+gate
+# return: [true,true,true]
+```
+
+- [NUC 186](docs/nuc-0186.md) adds Swift's `hasPrefix` and `hasSuffix` to
+  strings, as names of `startsWith` and `endsWith`, and `allSatisfy` to
+  lists and class populations, as a name of `every`:
+  `checks.allSatisfy(c -> c.ok)` is exactly `checks.every(c -> c.ok)`, with
+  the same arguments, result, liveness and errors.
+- `gate` follows every change: once the failing check is popped, every
+  check passes. An empty list or class satisfies `allSatisfy`, as it
+  satisfies `every`. See the
+  [root contract](nucleoid.spec.md#swift-boundary-and-predicate-method-aliases).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every match to two players**

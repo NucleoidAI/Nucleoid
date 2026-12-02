@@ -3263,6 +3263,18 @@ readings.push(42, 7)
 totals
 # return: [12,20,65,7]
 ---
+# Nucleoid checks an image name and readings with the Swift names hasPrefix hasSuffix and allSatisfy
+
+image = "img_042.png"
+kind = [image.hasPrefix("img_"), image.hasSuffix(".png")]
+readings = [21, 19]
+steady = readings.allSatisfy(r -> r > 20)
+assert: [kind, steady], [[true, true], false]
+image = "img_042.jpg"
+readings = []
+[kind, steady]
+# return: [[true,false],true]
+---
 # Nucleoid states how many instances meet a condition with at least
 
 class Shift

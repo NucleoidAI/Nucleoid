@@ -1010,6 +1010,68 @@ operator-chain diagnostics and source positions are preserved.
   `tests/rust_string_boundary_aliases.rs` covers the public built-in,
   evaluation order, receiver isolation and written rendering.
 
+## Swift boundary and predicate method aliases
+
+- [NUC 186](docs/nuc-0186.md) adds Swift's names `hasPrefix` and `hasSuffix`
+  on strings, as additional names of `startsWith` and `endsWith`, and
+  `allSatisfy` on lists and class populations, as an additional name of
+  `every`. No syntax, keyword, global name, error type or message is added.
+- `TEXT.hasPrefix(...)` is exactly `TEXT.startsWith(...)`, and
+  `TEXT.hasSuffix(...)` exactly `TEXT.endsWith(...)`, on the receivers of the
+  originals: strings, however they are reached. Matching follows
+  [Rust string boundary method aliases](#rust-string-boundary-method-aliases):
+  the first argument converts to its text, so `"12".hasPrefix(1)` and
+  `"null.csv".hasPrefix(null)` are `true` and a missing argument tests
+  `"undefined"`; matching is literal and case-sensitive; an empty affix
+  matches even an empty string; and further arguments are evaluated and
+  ignored, not positions, so `"swift".hasPrefix("wi", 1)` is `false`.
+- `RECEIVER.allSatisfy(...)` is exactly `RECEIVER.every(...)`, on the
+  receivers of the original: a list, however it is reached, and a class's
+  instance list in population order, named by the class or by a variable
+  that holds the class. Its argument is any function value, such as a
+  lambda, a named function, a property selector or an operator section, and
+  an empty receiver gives `true`. On a class name it is a population query
+  even when the class declares an instance method `allSatisfy`, as `every`
+  is; its instances keep calling that method.
+- The result, the order of evaluation, the reads, the dependencies of a
+  declaration or class-level rule, live re-evaluation, rollback, `.value`,
+  `suppose` and `why` are the original's.
+- A first argument of `allSatisfy` that is not a function, or none, raises
+  the original's error, which names the original:
+  `TypeError("every expects a function")`, even on an empty receiver.
+  Argument and predicate errors propagate unchanged. The boundary checks
+  raise nothing of their own.
+- A call renders as written: after `ok = name.hasSuffix(".csv")`, the rule
+  that `why` and `affects` show is `ok = name.hasSuffix(".csv")`.
+- Only calls change. Property reads and method values without a call, such
+  as `text.hasPrefix` and `f = xs.allSatisfy`, stay undefined, and
+  `text.hasPrefix = 1` keeps raising
+  `TypeError("Cannot assign 'hasPrefix' on string")`. Object properties and
+  instance methods named `hasPrefix`, `hasSuffix` or `allSatisfy` keep their
+  meaning, and a null or undefined receiver yields undefined without
+  evaluating the arguments. Every other receiver keeps the error that an
+  unknown method raises on it: lists, class populations, numbers and
+  booleans for `hasPrefix` and `hasSuffix`, such as
+  `TypeError("[1].hasSuffix is not a function")`, and strings, numbers and
+  booleans for `allSatisfy`, such as
+  `TypeError("abc.allSatisfy is not a function")`. So do static
+  `String.hasPrefix(...)`, C#'s `StartsWith` and `EndsWith`, `all(...)` on a
+  list, and other spellings such as `hasprefix`, `HasPrefix` and
+  `allsatisfy`. No global name or quantifier word is added, so
+  `x is allSatisfy` still reads the text `"allSatisfy"`.
+- Unlike Swift, the boundary checks compare Unicode scalar values, without
+  Swift's canonical equivalence or grapheme clusters: a composed `"é"` does
+  not match a decomposed one, and `"e"` is a prefix of a decomposed `"é"`.
+  Their argument converts to text, where Swift accepts only a string, and
+  further arguments are evaluated and ignored. The predicate of
+  `allSatisfy` is an argument in parentheses: Swift's trailing closure
+  `xs.allSatisfy { $0 > 0 }` is not this form.
+- The three entries beginning
+  `Nucleoid tests string boundaries with the Swift names hasPrefix and hasSuffix`
+  through
+  `Nucleoid rolls back a failed update through hasPrefix and hasSuffix rules and names every in allSatisfy errors`
+  specify the executable behavior.
+
 ## Reactive string padding
 
 - [NUC 111](docs/nuc-0111.md) adds JavaScript's standard padding methods to
@@ -31626,6 +31688,48 @@ try: g.width = 0 catch: assert: g.rows, [[2, 0], [2, 2], [0]]
 g.cells.push(1, 1)
 g.rows
 # return: [[2,0],[2,2],[0,1],[1]]
+---
+# Nucleoid tests string boundaries with the Swift names hasPrefix and hasSuffix
+
+name = "_draft"
+mark = "_"
+leading = name.hasPrefix(mark)
+trailing = name.hasSuffix(mark)
+assert: [leading, trailing], [true, false]
+name = "draft_"
+assert: [leading, trailing], [false, true]
+assert: ["2nd".hasPrefix(2), "v2".hasSuffix(2)], [true, true]
+mark = "d"
+[leading, trailing]
+# return: [true,false]
+---
+# Nucleoid tests lists and class populations with the Swift name allSatisfy
+
+scores = [72, 45]
+passed = scores.allSatisfy(s -> s >= 50)
+class Task
+done = Task.allSatisfy(t -> t.finished)
+assert: [passed, done], [false, true]
+late = Task(finished=false)
+assert: [passed, done], [false, false]
+scores = []
+late.finished = true
+[passed, done]
+# return: [true,true]
+---
+# Nucleoid rolls back a failed update through hasPrefix and hasSuffix rules and names every in allSatisfy errors
+
+class File
+$File.temp = $File.name.hasPrefix("~")
+$File.backup = $File.name.hasSuffix("~")
+f = File(name="~notes")
+assert: [f.temp, f.backup], [true, false]
+f.name = "notes~"
+if f.temp: throw "temporary"
+try: f.name = "~notes" catch: assert: [error, f.temp, f.backup], ["temporary", false, true]
+try: File.allSatisfy("~") catch: assert: error, "TypeError: every expects a function"
+[f.name, f.temp, f.backup]
+# return: ["notes~",false,true]
 ---
 # Nucleoid counts related instances with exactly in a nested quantifier
 

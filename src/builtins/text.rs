@@ -68,10 +68,10 @@ fn string_query(receiver: &str, name: &str, first: &Value) -> Option<Value> {
             }
         }
         "includes" | "contains" => Value::Bool(string_contains(receiver, first)),
-        "startsWith" | "startswith" | "starts_with" => {
+        "startsWith" | "startswith" | "starts_with" | "hasPrefix" => {
             Value::Bool(receiver.starts_with(&first.to_string()))
         }
-        "endsWith" | "endswith" | "ends_with" => {
+        "endsWith" | "endswith" | "ends_with" | "hasSuffix" => {
             Value::Bool(receiver.ends_with(&first.to_string()))
         }
         _ => return size_query(name, || receiver.chars().count()),

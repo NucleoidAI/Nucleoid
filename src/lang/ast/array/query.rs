@@ -37,6 +37,7 @@ fn original_query(property: &str) -> &str {
         "sumOf" => "sum",
         "maxOf" => "max",
         "minOf" => "min",
+        "allSatisfy" => "every",
         other => other,
     }
 }

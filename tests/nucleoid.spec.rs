@@ -24026,6 +24026,62 @@ g.rows
 # return: [[2,0],[2,2],[0,1],[1]]"#);
 }
 
+/// Nucleoid tests string boundaries with the Swift names hasPrefix and hasSuffix
+#[rustfmt::skip]
+#[test]
+fn tests_string_boundaries_with_the_swift_names_hasprefix_and_hassuffix() {
+    runner()("name = \"_draft\"\nmark = \"_\"\nleading = name.hasPrefix(mark)\ntrailing = name.hasSuffix(mark)\nassert: [leading, trailing], [true, false]\nname = \"draft_\"\nassert: [leading, trailing], [false, true]\nassert: [\"2nd\".hasPrefix(2), \"v2\".hasSuffix(2)], [true, true]\nmark = \"d\"\n[leading, trailing]\n# return: [true,false]");
+    let mut run = runner();
+    run(r#"name = "_draft""#);
+    run(r#"mark = "_""#);
+    run("leading = name.hasPrefix(mark)");
+    run("trailing = name.hasSuffix(mark)");
+    assert_eq!(run("[leading, trailing]"), serde_json::json!([true, false]));
+    run(r#"name = "draft_""#);
+    assert_eq!(run("[leading, trailing]"), serde_json::json!([false, true]));
+    assert_eq!(run(r#"["2nd".hasPrefix(2), "v2".hasSuffix(2)]"#), serde_json::json!([true, true]));
+    run(r#"mark = "d""#);
+    run(r#"[leading, trailing]
+
+# return: [true,false]"#);
+}
+
+/// Nucleoid tests lists and class populations with the Swift name allSatisfy
+#[rustfmt::skip]
+#[test]
+fn tests_lists_and_class_populations_with_the_swift_name_allsatisfy() {
+    let mut run = runner();
+    run(r#"scores = [72, 45]
+passed = scores.allSatisfy(s -> s >= 50)
+class Task
+done = Task.allSatisfy(t -> t.finished)
+assert: [passed, done], [false, true]
+late = Task(finished=false)
+assert: [passed, done], [false, false]
+scores = []
+late.finished = true
+[passed, done]
+# return: [true,true]"#);
+}
+
+/// Nucleoid rolls back a failed update through hasPrefix and hasSuffix rules and names every in allSatisfy errors
+#[rustfmt::skip]
+#[test]
+fn rolls_back_a_failed_update_through_hasprefix_and_hassuffix_rules_and_names_every_in_allsatisfy_errors() {
+    let mut run = runner();
+    run(r#"class File
+$File.temp = $File.name.hasPrefix("~")
+$File.backup = $File.name.hasSuffix("~")
+f = File(name="~notes")
+assert: [f.temp, f.backup], [true, false]
+f.name = "notes~"
+if f.temp: throw "temporary"
+try: f.name = "~notes" catch: assert: [error, f.temp, f.backup], ["temporary", false, true]
+try: File.allSatisfy("~") catch: assert: error, "TypeError: every expects a function"
+[f.name, f.temp, f.backup]
+# return: ["notes~",false,true]"#);
+}
+
 /// Nucleoid counts related instances with exactly in a nested quantifier
 #[rustfmt::skip]
 #[test]
