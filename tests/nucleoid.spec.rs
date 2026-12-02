@@ -23969,6 +23969,63 @@ s.width
 # return: 12"#);
 }
 
+/// Nucleoid splits a list into chunks of a given size with chunk
+#[rustfmt::skip]
+#[test]
+fn splits_a_list_into_chunks_of_a_given_size_with_chunk() {
+    runner()("cells = [5, 3, 5, 8, 1]\nw = 2\nrows = cells.chunk(w)\nassert: rows, [[5, 3], [5, 8], [1]]\ncells.push(9, 2)\nassert: rows, [[5, 3], [5, 8], [1, 9], [2]]\nw = 3\nrows\n# return: [[5,3,5],[8,1,9],[2]]");
+    let mut run = runner();
+    run("cells = [5, 3, 5, 8, 1]");
+    run("w = 2");
+    run("rows = cells.chunk(w)");
+    assert_eq!(run("rows"), serde_json::json!([[5, 3], [5, 8], [1]]));
+    run("cells.push(9, 2)");
+    assert_eq!(run("rows"), serde_json::json!([[5, 3], [5, 8], [1, 9], [2]]));
+    run("w = 3");
+    run(r#"rows
+
+# return: [[5,3,5],[8,1,9],[2]]"#);
+}
+
+/// Nucleoid chunks the instances of a class in population order with chunk
+#[rustfmt::skip]
+#[test]
+fn chunks_the_instances_of_a_class_in_population_order_with_chunk() {
+    runner()("class Seat\na = Seat()\nb = Seat()\nc = Seat()\nrows = Seat.chunk(2)\nassert: rows, [[a, b], [c]]\nd = Seat()\ne = Seat()\nassert: rows, [[a, b], [c, d], [e]]");
+    let mut run = runner();
+    run("class Seat");
+    run("a = Seat()");
+    run("b = Seat()");
+    run("c = Seat()");
+    run("rows = Seat.chunk(2)");
+    {
+        let actual = run("rows");
+        let expected = run("([[a, b], [c]])");
+        assert_eq!(actual, expected);
+    }
+    run("d = Seat()");
+    run("e = Seat()");
+    {
+        let actual = run("rows");
+        let expected = run("([[a, b], [c, d], [e]])");
+        assert_eq!(actual, expected);
+    }
+}
+
+/// Nucleoid applies chunk in a class level rule and rolls back a size that is not a positive whole number
+#[rustfmt::skip]
+#[test]
+fn applies_chunk_in_a_class_level_rule_and_rolls_back_a_size_that_is_not_a_positive_whole_number() {
+    let mut run = runner();
+    run(r#"class Grid
+$Grid.rows = $Grid.cells.chunk($Grid.width)
+g = Grid(cells=[2, 0, 2, 2, 0], width=2)
+try: g.width = 0 catch: assert: g.rows, [[2, 0], [2, 2], [0]]
+g.cells.push(1, 1)
+g.rows
+# return: [[2,0],[2,2],[0,1],[1]]"#);
+}
+
 /// Nucleoid counts related instances with exactly in a nested quantifier
 #[rustfmt::skip]
 #[test]

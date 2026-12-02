@@ -2,6 +2,7 @@
 
 mod aggregate;
 mod axes;
+mod chunk;
 mod flat;
 mod index;
 mod query;

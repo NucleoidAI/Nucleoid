@@ -334,7 +334,7 @@ fn only_the_new_cases_write_guarded_headers_and_they_run_every_assertion() {
     }
     assert_eq!(guarded, 7);
     assert_eq!(assertions, 17);
-    assert_eq!(cases, 1466);
+    assert_eq!(cases, 1472);
 }
 
 #[test]

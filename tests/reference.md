@@ -3254,6 +3254,15 @@ Bid(25)
 [total, top, low]
 # return: [20,65,25]
 ---
+# Nucleoid totals readings in batches with chunk
+
+readings = [4, 8, 4, 16, 23]
+totals = readings.chunk(2).map(b -> b.sum())
+assert: totals, [12, 20, 23]
+readings.push(42, 7)
+totals
+# return: [12,20,65,7]
+---
 # Nucleoid states how many instances meet a condition with at least
 
 class Shift

@@ -3659,7 +3659,7 @@ assert(copied, -3)
 | `Math` | `pow`, `sqrt`, `floor`, `round`, `max`, `min`, `clamp` ([NUC 21](nuc-0021.md)), `lerp` ([NUC 22](nuc-0022.md)), `saturate` ([NUC 23](nuc-0023.md)), `smoothstep(lower, upper, value)` (accepted [NUC 33](nuc-0033.md)), `smootherstep(lower, upper, value)` (accepted [NUC 35](nuc-0035.md)), `remap(start, end, targetStart, targetEnd, value)` (accepted [NUC 39](nuc-0039.md)), `copySign(value, sign)` ([NUC 142](nuc-0142.md)), `hypot(value, ...)` ([NUC 159](nuc-0159.md)) |
 | `String` | `String.fromCharCode`; instance `charAt`, `length`, `lower`, `trim` and `strip`, their C# alias `Trim()` ([NUC 160](nuc-0160.md)), `replace`, `replaceAll` (accepted [NUC 42](nuc-0042.md)), `repeat`, `split`, `padStart` and `padEnd` ([NUC 111](nuc-0111.md)), their padding aliases `rjust` and `PadLeft` of `padStart` and `ljust` and `PadRight` of `padEnd` ([NUC 157](nuc-0157.md)), Python's `startswith`, `endswith` and `join(items)`, with the separator as the receiver ([NUC 110](nuc-0110.md)), Rust's `starts_with(prefix)` and `ends_with(suffix)` ([NUC 132](nuc-0132.md)), the size and emptiness methods `length()`, `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the case conversion aliases `uppercase()`, `to_uppercase()` and `uppercased()` of `toUpperCase()`, and `lowercase()`, `to_lowercase()` and `lowercased()` of `toLowerCase()` ([NUC 118](nuc-0118.md)), and the reversals `reverse()` and `reversed()`, exactly `text[::-1]` ([NUC 131](nuc-0131.md)) |
 | `Date` | `Date()`, `Date(string)`, `Date(number)`, `Date.now()`, `Date.parse()`; instance `getTime`, `getYear`, `toDateString` |
-| `List` | `push`, `pop`, `filter`, `map`, their Ruby aliases `select` and `collect` ([NUC 134](nuc-0134.md)), `flatMap` (accepted [NUC 41](nuc-0041.md)), `flat` ([NUC 103](nuc-0103.md)), `reduce`, `find`, `some`, `every`, `slice`, `reverse` (a new list in reverse order), `sort` (in place, [NUC 58](nuc-0058.md)), `join`, `length`, and the queries `at`, `includes`, `indexOf`, `lastIndexOf`, `findIndex`, `findLast`, `findLastIndex` and `concat` ([NUC 61](nuc-0061.md)), `sum` ([NUC 68](nuc-0068.md)), `max` and `min` ([NUC 69](nuc-0069.md)), `distinct` ([NUC 71](nuc-0071.md)), `count(predicate)` ([NUC 73](nuc-0073.md)), `mode` ([NUC 75](nuc-0075.md)), `maxBy` and `minBy` ([NUC 77](nuc-0077.md)), `average` ([NUC 80](nuc-0080.md)), `median` ([NUC 84](nuc-0084.md)), `sortBy` ([NUC 105](nuc-0105.md)), `partition` ([NUC 108](nuc-0108.md)), `product` ([NUC 114](nuc-0114.md)), `variance` and `stdev` ([NUC 123](nuc-0123.md)), `quantile` ([NUC 124](nuc-0124.md)), `zip(other)` and `zip(other, combine)` ([NUC 129](nuc-0129.md)), the size and emptiness aliases `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the first and last element aliases `first()`, `last()`, `first(predicate)` and `last(predicate)` ([NUC 117](nuc-0117.md)), the reversal aliases `reversed()` and `toReversed()` of `reverse()` ([NUC 131](nuc-0131.md)), and the Kotlin aggregate aliases `sumOf`, `maxOf` and `minOf` of `sum`, `max` and `min` ([NUC 183](nuc-0183.md)); `sum`, `max`, `min` and `mode` also read as `sum of list` ([NUC 75](nuc-0075.md) revision 2) |
+| `List` | `push`, `pop`, `filter`, `map`, their Ruby aliases `select` and `collect` ([NUC 134](nuc-0134.md)), `flatMap` (accepted [NUC 41](nuc-0041.md)), `flat` ([NUC 103](nuc-0103.md)), `reduce`, `find`, `some`, `every`, `slice`, `reverse` (a new list in reverse order), `sort` (in place, [NUC 58](nuc-0058.md)), `join`, `length`, and the queries `at`, `includes`, `indexOf`, `lastIndexOf`, `findIndex`, `findLast`, `findLastIndex` and `concat` ([NUC 61](nuc-0061.md)), `sum` ([NUC 68](nuc-0068.md)), `max` and `min` ([NUC 69](nuc-0069.md)), `distinct` ([NUC 71](nuc-0071.md)), `count(predicate)` ([NUC 73](nuc-0073.md)), `mode` ([NUC 75](nuc-0075.md)), `maxBy` and `minBy` ([NUC 77](nuc-0077.md)), `average` ([NUC 80](nuc-0080.md)), `median` ([NUC 84](nuc-0084.md)), `sortBy` ([NUC 105](nuc-0105.md)), `partition` ([NUC 108](nuc-0108.md)), `product` ([NUC 114](nuc-0114.md)), `variance` and `stdev` ([NUC 123](nuc-0123.md)), `quantile` ([NUC 124](nuc-0124.md)), `zip(other)` and `zip(other, combine)` ([NUC 129](nuc-0129.md)), `chunk(size)` ([NUC 184](nuc-0184.md)), the size and emptiness aliases `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the first and last element aliases `first()`, `last()`, `first(predicate)` and `last(predicate)` ([NUC 117](nuc-0117.md)), the reversal aliases `reversed()` and `toReversed()` of `reverse()` ([NUC 131](nuc-0131.md)), and the Kotlin aggregate aliases `sumOf`, `maxOf` and `minOf` of `sum`, `max` and `min` ([NUC 183](nuc-0183.md)); `sum`, `max`, `min` and `mode` also read as `sum of list` ([NUC 75](nuc-0075.md) revision 2) |
 | `Class` | the global list of declared types; `Class.length` |
 
 ```
@@ -5702,6 +5702,45 @@ gaps
   [list and population zipping](../nucleoid.spec.md#list-and-population-zipping)
   section.
 
+### List and population chunks
+
+```
+readings = [4, 8, 4, 16, 23]
+totals = readings.chunk(2).map(b -> b.sum())
+assert: totals, [12, 20, 23]
+readings.push(42, 7)
+totals
+```
+
+- This is the complete
+  `Nucleoid totals readings in batches with chunk`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `[12, 20, 65, 7]`.
+- [NUC 184](nuc-0184.md) adds `chunk(size)` to lists and class instance
+  lists: a new list of consecutive sublists of `size` items each, in receiver
+  order, as lodash's `chunk`, Kotlin's `chunked` and Python's
+  `itertools.batched` split a sequence. The last sublist holds the items that
+  remain and may be shorter, and an empty receiver gives `[]`.
+- The size must be a number that is a positive whole number. Anything else,
+  a missing size, `0`, a fraction, NaN, a numeric string and `null` included,
+  raises `TypeError("chunk expects a positive whole number")`, even on an
+  empty receiver. Further arguments are evaluated and ignored.
+- The sublists hold the items themselves, so instances stay instances and a
+  `null` item stays in its sublist without settling a declaration to `null`.
+  For a positive whole number `n`, `xs.chunk(n)` gives what
+  `(0..<xs.length)[::n].map(i -> xs[i:i + n])` gives wherever that spelling
+  runs: its range holds at most 100,000 items, and its callback cannot read
+  the parameters of an enclosing callback or function.
+- Chunks are read-only and live: a declaration follows the list or
+  population and the size, in class-level rules too, and a size that a change
+  makes invalid rolls the change back. On a class name, `Name.chunk(...)` is
+  the population query even when the class declares an instance method
+  `chunk`; instances keep calling the method. `chunk` is not a noun query, so
+  `chunk of xs` stays a syntax error.
+- The authoritative contract is the
+  [list and population chunks](../nucleoid.spec.md#list-and-population-chunks)
+  section.
+
 ### Stepped slices
 
 ```
@@ -6814,6 +6853,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | A supplied `quantile` selector that is not a function, including `null`, even on an empty receiver | `quantile expects a function` |
 | A `zip` argument that is neither a list nor a declared class's instances, including a missing argument, a string or `null`, even on an empty receiver | `zip expects a list` |
 | A supplied `zip` combiner that is not a function, including `null`, even on an empty receiver | `zip expects a function` |
+| A `chunk` size that is not a positive whole number, including a missing size, `0`, a fraction, NaN, `null`, a numeric string or a boolean, even on an empty receiver | `chunk expects a positive whole number` |
 | A supplied `max` or `min` selector that is not a function, including `null`, even on an empty receiver | `max expects a function` or `min expects a function` |
 | A supplied `distinct` selector that is not a function, including `null`, even on an empty receiver | `distinct expects a function` |
 | Missing or non-function `count` predicate, including `null`, even on an empty receiver | `count expects a function` |
@@ -7135,6 +7175,7 @@ items.product()  Name.product(selector) live product from 1: exactly items.reduc
 items.variance()  Name.stdev(selector) live population variance from the mean, and its square root (NUC 123)
 items.quantile(q)  Name.quantile(q, f) live q quantile, linear between the two closest ranks of the sorted values (NUC 124)
 items.zip(other)  Name.zip(Other, f)  live [a, b] pairs by position, or f(a, b), up to the shorter sequence (NUC 129)
+items.chunk(size)  Name.chunk(size)    live consecutive sublists of size items; the last may be shorter (NUC 184)
 text.startswith(p)  text.endswith(s)  Python spellings: exactly text.startsWith(p), text.endsWith(s) (NUC 110)
 text.starts_with(p)  text.ends_with(s) Rust names: the same string boundary queries (NUC 132)
 ", ".join(items)  ", ".join(Name)      Python spelling: exactly items.join(", "), Name.join(", ") (NUC 110)

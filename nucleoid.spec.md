@@ -8788,6 +8788,77 @@ t.promote(bob)
   `Nucleoid rolls back failed zip updates` specify the executable behavior.
   `tests/list_zipping.rs` executes the rest.
 
+## List and population chunks
+
+- [NUC 184](docs/nuc-0184.md) adds the read-only list query `chunk` to lists
+  and class instance lists. No syntax, keyword, token or error type is added;
+  the message `chunk expects a positive whole number` is new.
+- `SEQUENCE.chunk(SIZE)` returns a new list of consecutive sublists of `SIZE`
+  items each, in the order of `SEQUENCE`, as lodash's `chunk`, Kotlin's
+  `chunked` and Python's `itertools.batched` split a sequence. The last
+  sublist holds the items that remain and may be shorter, and an empty
+  receiver gives `[]`: `[1, 2, 3, 4, 5].chunk(2)` is `[[1, 2], [3, 4], [5]]`,
+  `[1, 2].chunk(5)` is `[[1, 2]]` and `[].chunk(3)` is `[]`.
+- **Receivers.** The receiver is a list, however it is reached, or a class's
+  instance list in population order, named by the class, by a variable that
+  holds the class or by `$Name`. On a class name, `chunk` is the population
+  query even when the class declares an instance method `chunk`; its
+  instances keep calling that method.
+- **Items.** The sublists hold the items themselves, so an instance stays the
+  same instance and a nested list stays a list. `chunk` reads items, not
+  bindings, so a `null` item stays in its sublist without settling a
+  declaration to `null`, as `partition` keeps one. Every call builds new
+  lists.
+- **Size.** The size is required and must be a number that is a positive
+  whole number: finite, integral and at least `1`, so `2.0` is the size `2`.
+  Anything else raises `TypeError("chunk expects a positive whole number")`,
+  even on an empty receiver, after every argument is evaluated: a missing
+  size, `0`, `-0`, a negative number, a fraction such as `1.5`, NaN,
+  `Infinity`, `-Infinity`, a numeric string such as `"2"`, a boolean, `null`,
+  undefined, a list, an object, an instance, a class, a date, a regular
+  expression or a function. Arguments after the size are evaluated and
+  ignored.
+- **Accepted spelling.** For a positive whole number `n`, `xs.chunk(n)`
+  evaluates to what `(0..<xs.length)[::n].map(i -> xs[i:i + n])` evaluates
+  to, and `Name.chunk(n)` to what
+  `(0..<Name.length)[::n].map(i -> Name[i:i + n])` evaluates to. They differ
+  for other sizes: the spelling raises
+  `TypeError("Slice step must be a nonzero number")` for `0`, walks backward
+  for a negative size and truncates a fraction, so with `1.5` it gives
+  sublists of one item. The spelling also stops where `chunk` does not: its
+  range holds at most 100,000 items, so on a longer list it raises
+  `TypeError("Range is too large")`, and its callback cannot read the
+  parameters of an enclosing callback or function, so inside
+  `rows.map(r -> ...)` or `def f(n) => ...` it raises `ReferenceError` where
+  `r.chunk(2)` and `xs.chunk(n)` read them.
+- **Live.** `chunk` follows the shared rules of the list queries: it reads its
+  receiver before its arguments, evaluates every supplied argument once, left
+  to right, including unused extras, and never writes the receiver. A
+  declaration that uses it depends on the list or population and on its
+  argument expressions, the size included, so list mutations, new and deleted
+  instances and a changed size re-evaluate it, in class-level rules too. A
+  size that a change makes invalid raises through the existing transaction,
+  so the change rolls back. A null or undefined receiver yields undefined
+  without evaluating the arguments.
+- **Cost.** A call reads its receiver once and makes one pass over it, without
+  recursion, so its cost grows linearly with the receiver.
+- **Rendering.** The call keeps its ordinary rendering, so `rows = xs.chunk(2)`
+  explains as `rows = xs.chunk(2)`, and `why` lists the receiver among the
+  declaration's dependencies.
+- **Unchanged.** Only calls of `chunk` on lists and class populations change;
+  they raised `TypeError("<receiver>.chunk is not a function")`, and a `try`
+  that caught that error now receives the result. `chunk of xs` stays
+  `SyntaxError("Unexpected keyword 'of'")`: `chunk` is not one of the noun
+  queries. Property reads such as `xs.chunk`, bindings, functions and object
+  properties named `chunk`, objects without such a property, `chunk(...)`
+  without a definition, `Math.chunk` and the other built-in namespaces,
+  strings, numbers and booleans, `xs.chunked(...)` and `xs.chunks(...)`, and
+  instance methods and properties named `chunk` read on an instance keep their
+  accepted results. The three entries beginning
+  `Nucleoid splits a list into chunks of a given size with chunk` through
+  `Nucleoid applies chunk in a class level rule and rolls back a size that is not a positive whole number`
+  specify the executable behavior. `tests/list_chunks.rs` executes the rest.
+
 ## Stepped slices
 
 - [NUC 125](docs/nuc-0125.md) adds an optional step to slices:
@@ -31521,6 +31592,40 @@ try: s.books.minOf(3) catch: assert: error, "TypeError: min expects a function"
 s.books.push({cm: 2})
 s.width
 # return: 12
+---
+# Nucleoid splits a list into chunks of a given size with chunk
+
+cells = [5, 3, 5, 8, 1]
+w = 2
+rows = cells.chunk(w)
+assert: rows, [[5, 3], [5, 8], [1]]
+cells.push(9, 2)
+assert: rows, [[5, 3], [5, 8], [1, 9], [2]]
+w = 3
+rows
+# return: [[5,3,5],[8,1,9],[2]]
+---
+# Nucleoid chunks the instances of a class in population order with chunk
+
+class Seat
+a = Seat()
+b = Seat()
+c = Seat()
+rows = Seat.chunk(2)
+assert: rows, [[a, b], [c]]
+d = Seat()
+e = Seat()
+assert: rows, [[a, b], [c, d], [e]]
+---
+# Nucleoid applies chunk in a class level rule and rolls back a size that is not a positive whole number
+
+class Grid
+$Grid.rows = $Grid.cells.chunk($Grid.width)
+g = Grid(cells=[2, 0, 2, 2, 0], width=2)
+try: g.width = 0 catch: assert: g.rows, [[2, 0], [2, 2], [0]]
+g.cells.push(1, 1)
+g.rows
+# return: [[2,0],[2,2],[0,1],[1]]
 ---
 # Nucleoid counts related instances with exactly in a nested quantifier
 

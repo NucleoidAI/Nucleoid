@@ -279,6 +279,20 @@ fn completion_offers_zip_on_lists_and_instance_lists() {
 }
 
 #[test]
+fn completion_offers_chunk_on_lists_and_instance_lists() {
+    let mut runtime = Runtime::new();
+    runtime
+        .run("seats = [3, 1]\nclass Row\nRow()\nchunky = 1")
+        .unwrap();
+    for (prefix, expected) in [("seats.chu", ["seats.chunk"]), ("Row.chu", ["Row.chunk"])] {
+        let completion = Completion::find(&runtime, &editor::new(prefix), false).unwrap();
+        assert_eq!(completion.candidates, expected, "{prefix}");
+    }
+    let completion = Completion::find(&runtime, &editor::new("chu"), false).unwrap();
+    assert_eq!(completion.candidates, ["chunky"]);
+}
+
+#[test]
 fn completion_offers_suppose_beside_a_variable_of_the_same_prefix() {
     let mut runtime = Runtime::new();
     runtime.run("supply = 3").unwrap();

@@ -3451,6 +3451,31 @@ Order(20)
   gives `0`, `-Infinity` and `Infinity`, as `sum`, `max` and `min` do. See
   the [root contract](nucleoid.spec.md#kotlin-aggregate-method-aliases).
 
+## List and population chunks
+
+**Chunks keep a cinema's seats in rows of three**
+
+```nuc
+seats = ["A1", "A2", "A3", "B1", "B2"]
+rows = seats.chunk(3)
+assert: rows, [["A1", "A2", "A3"], ["B1", "B2"]]
+seats.push("B3", "C1")
+rows
+# return: [["A1","A2","A3"],["B1","B2","B3"],["C1"]]
+```
+
+- [NUC 184](docs/nuc-0184.md) adds `chunk(size)` to lists and class
+  instance lists. `seats.chunk(3)` splits the seats, in order, into
+  consecutive rows of three, as lodash's `chunk`, Kotlin's `chunked` and
+  Python's `itertools.batched` split a sequence; the last row holds the
+  seats that remain and may be shorter.
+- `rows` is live: B3 completes the second row and C1 starts a third. On a
+  class, `Seat.chunk(3)` splits its instances in the order they were
+  created, and each row holds the instances themselves. A size that is not a
+  positive whole number raises
+  `TypeError("chunk expects a positive whole number")`. See the
+  [root contract](nucleoid.spec.md#list-and-population-chunks).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every match to two players**

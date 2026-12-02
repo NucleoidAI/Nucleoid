@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use super::ListSource;
 use super::aggregate::{concat_items, join_items};
+use super::chunk::chunk_items;
 use super::index::{list_at, position_number, slice_items};
 use crate::builtins;
 use crate::error::{Error, Result};
@@ -91,6 +92,7 @@ impl Runtime {
             | "distinct" | "mode" => self.aggregate_items(items, property, predicate),
             "quantile" => self.quantile_items(items, arguments),
             "zip" => self.zip_items(items, arguments),
+            "chunk" => chunk_items(items, arguments),
             "maxBy" | "minBy" => self.extreme_item(items, property, predicate),
             "sortBy" => self.sort_by_key(items, predicate),
             // Lists sort in place through `call_list_method`; a class population

@@ -4941,6 +4941,26 @@ top.bins.push({qty: 1})
   stock to 14 and becomes the emptiest. See [NUC 183](nuc-0183.md) and the
   [root contract](../nucleoid.spec.md#kotlin-aggregate-method-aliases).
 
+## List and population chunks
+
+**Chunks mirror every row of a flattened grid**
+
+```nuc
+cells = [1, 2, 0, 0, 3, 4]
+mirror = cells.chunk(3).map(r -> r.reverse())
+assert: mirror, [[0, 2, 1], [4, 3, 0]]
+cells.push(5, 0, 0)
+mirror
+# return: [[0,2,1],[4,3,0],[0,0,5]]
+```
+
+- A grid is often kept flat, its cells read row by row, as ARC grids are
+  flattened and rebuilt. `cells.chunk(3)` rebuilds the rows of a grid three
+  cells wide, and `r.reverse()` mirrors each row from left to right.
+- `mirror` is live: three more cells add a third mirrored row. See
+  [NUC 184](nuc-0184.md) and the
+  [root contract](../nucleoid.spec.md#list-and-population-chunks).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every room within its beds**
