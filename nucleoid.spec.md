@@ -33869,3 +33869,58 @@ assert(solo.map(s -> s.node), ["alone"])
 - `run`, `run_compiled`, `check`, `clear`, runtime cloning and every accepted
   source form retain their existing behavior. This host-only capability adds
   no lexer/parser change, language spelling, built-in, dependency or version.
+
+## Execution step limits
+
+- [NUC 185](docs/nuc-0185.md) gives the Rust library's `Runtime` an optional
+  step limit. `set_step_limit(&mut self, limit: Option<NonZeroU64>)` sets it
+  and `step_limit(&self) -> Option<NonZeroU64>` reads it. `None`, the
+  default, means no limit.
+- Each call of `run`, `run_compiled` and `run_compiled_batch` starts a fresh
+  count at zero. A nonempty batch keeps one count for all its programs; an
+  empty batch changes nothing. Compiling spends no step.
+- A step is spent before the work it counts:
+  - each statement the runtime starts, wherever it runs: at the top level,
+    in blocks and `if` branches, in loop, function, method and constructor
+    bodies, in `try`, `catch` and `finally` bodies, in deferred suites and
+    `suppose` bodies, each class-level declaration applied to an instance,
+    and the assignment that stores a `suppose` value;
+  - each re-evaluation of a standing declaration that propagation makes;
+  - each call of a function, method or lambda, including the callbacks that
+    list queries, comprehensions, sorts, aggregates and removals call,
+    property selectors and operator sections;
+  - each constructor run: every instantiation and every `super(...)`;
+  - each iteration of `while`, `repeat COUNT:` and `repeat:`/`until`, and
+    each item a `for` loop visits;
+  - each member a quantifier or counting quantifier tests.
+- Nothing else spends a step: not a `defer` statement registering its suite,
+  built-in functions and methods, operators, or the reads, copies and graph
+  queries inside a step. Their cost grows with the values they handle, so a
+  limit counts steps, not time or memory.
+- A call spends one step and the statements of its body spend theirs. A
+  function or method declared `def NAME(...) => EXPRESSION` runs its body as
+  one `return` statement, so each call spends two steps; a call of a lambda
+  with an expression body, such as `x -> x * 2`, spends one.
+- The step that would take the count past the limit raises
+  `TypeError("Step limit exceeded")`. Like other errors without a position
+  of their own, it is placed at the running top-level statement, or at a
+  top-level `defer` whose suite is running. A program that completes in
+  exactly `N` steps completes under the limit `N` and fails under `N - 1`.
+- The run then fails like any other: everything it changed rolls back, and a
+  batch rolls back whole, earlier programs included. Assertions reached
+  before the limit keep their count and diagnostics.
+- Once the limit is exceeded, every further step of that run raises the same
+  error. A `try` statement does not catch it: when its body raises it,
+  neither its `catch` nor its `finally` runs. A deferred suite or `finally`
+  that runs afterwards raises it again at its first step, so nothing can
+  replace the error or resume the run.
+- A run that stays within its limit, and every run without one, behaves
+  exactly as before, existing limit errors included. The count is kept only
+  while a limit is set, with saturating arithmetic.
+- `Runtime::clone()` copies the limit, `clone_from` takes the source's, and
+  `clear()` keeps it.
+- The command line's `--max-steps N` sets a limit of `N`, a positive integer,
+  for a file run and for every submission in the line REPL and the
+  full-screen workspace; `.clear` keeps it. Without the flag no limit applies.
+- No syntax, keyword, lexer token, built-in or dependency is added, and no
+  program can read, set or lift the limit.

@@ -35,6 +35,7 @@ impl Try {
 
         let pending = match runtime.execute_all(&self.body, scope) {
             Ok(flow) => Ok(flow),
+            Err(error) if runtime.step_limit_exceeded() => return Err(error),
             Err(error) => {
                 runtime.rollback_to(savepoint);
                 self.recover(runtime, scope, &error)

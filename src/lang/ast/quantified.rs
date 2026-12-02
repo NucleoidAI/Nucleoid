@@ -71,17 +71,27 @@ impl Runtime {
         let decisive = quantifier == Quantifier::Any;
 
         for member in members {
-            scope.push();
-            scope.declare(binder, member);
-            let holds = self.evaluate(condition, scope);
-            scope.pop();
-
-            if holds?.truthy() == decisive {
+            if self.member_holds(binder, member, condition, scope)? == decisive {
                 return Ok(Value::Bool(decisive));
             }
         }
 
         Ok(Value::Bool(!decisive))
+    }
+
+    fn member_holds(
+        &mut self,
+        binder: &str,
+        member: Value,
+        condition: &Expr,
+        scope: &mut Scope,
+    ) -> Result<bool> {
+        self.spend_step()?;
+        scope.push();
+        scope.declare(binder, member);
+        let holds = self.evaluate(condition, scope);
+        scope.pop();
+        Ok(holds?.truthy())
     }
 
     fn evaluate_counted(
@@ -99,12 +109,7 @@ impl Runtime {
 
         let mut holding = 0_usize;
         for member in members {
-            scope.push();
-            scope.declare(binder, member);
-            let holds = self.evaluate(condition, scope);
-            scope.pop();
-
-            if holds?.truthy() {
+            if self.member_holds(binder, member, condition, scope)? {
                 holding += 1;
             }
         }

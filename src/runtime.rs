@@ -2,9 +2,11 @@
 //! after another through its four execution phases.
 
 mod deferred;
+mod step_limit;
 
 use indexmap::IndexSet;
 use std::collections::HashSet;
+use std::num::NonZeroU64;
 
 use crate::compiled_program::CompiledProgram;
 use crate::error::{Error, Result};
@@ -51,6 +53,8 @@ pub struct Runtime {
     /// is undefined rather than an error, so dependents settle to null instead
     /// of aborting the transaction.
     pub(crate) deleted: IndexSet<NodeKey>,
+    step_limit: Option<NonZeroU64>,
+    steps: u64,
 }
 
 impl Default for Runtime {
@@ -81,6 +85,8 @@ impl Runtime {
             undefined_read: false,
             instances: Vec::new(),
             deleted: IndexSet::new(),
+            step_limit: None,
+            steps: 0,
         }
     }
 
@@ -105,6 +111,7 @@ impl Runtime {
             .try_reserve_exact(programs.len())
             .map_err(|_| Error::type_error("Cannot allocate compiled batch results"))?;
 
+        self.steps = 0;
         self.transaction.start();
         for program in programs {
             let syntax = program.program();
@@ -129,6 +136,7 @@ impl Runtime {
     fn run_program(&mut self, program: &Program) -> Result<Value> {
         let mut scope = Scope::new();
 
+        self.steps = 0;
         self.transaction.start();
         self.deleted.clear();
 
@@ -233,6 +241,7 @@ impl Runtime {
     }
 
     pub(crate) fn execute(&mut self, statement: &Stmt, scope: &mut Scope) -> Result<Flow> {
+        self.spend_step()?;
         self.depth += 1;
 
         if self.depth > MAX_DEPTH {
@@ -254,6 +263,7 @@ impl Runtime {
     /// of the graph holding the node rather than the statement it was written
     /// as — but it is still the same four phases, and the same depth limit.
     pub(crate) fn rerun(&mut self, node: &mut Nuc, scope: &mut Scope) -> Result<Flow> {
+        self.spend_step()?;
         self.depth += 1;
 
         if self.depth > MAX_DEPTH {

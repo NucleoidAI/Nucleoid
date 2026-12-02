@@ -7518,3 +7518,28 @@ This document is licensed under the Apache License, Version 2.0. See
 - All existing APIs and language syntax remain unchanged. NUC 173 in
   `nuc-0173.md` and the normative "Atomic compiled program batches" section
   in `nucleoid.spec.md` specify this embedding capability.
+
+## Execution step limits (Rust library and command line)
+
+- [NUC 185](nuc-0185.md) lets a host bound programs it did not write.
+  `Runtime::set_step_limit(&mut self, limit: Option<NonZeroU64>)` sets an
+  optional limit and `Runtime::step_limit(&self)` reads it; there is none by
+  default.
+- Each `run`, `run_compiled` and `run_compiled_batch` call starts a fresh
+  count; a batch keeps one count for all its programs. On the command line,
+  `nucleoid --max-steps N` limits a file run and every submission in the
+  line REPL and the full-screen workspace.
+- A step is each statement the runtime starts, wherever it runs, each
+  re-evaluation propagation makes, each call of a function, method, lambda,
+  callback or constructor, each loop iteration and each member a quantifier
+  tests. Built-ins and operators spend no step of their own, so a limit
+  counts steps, not time.
+- The step past the limit raises `TypeError("Step limit exceeded")` at the
+  running top-level statement, and the whole run rolls back like any failed
+  run. Every further step of that run raises the same error; `try` does not
+  catch it, and no `finally` or deferred suite can replace it.
+- Without a limit, or within one, every program runs exactly as before. A
+  clone copies the limit and `clear` keeps it. No program can read or change
+  the limit, and no syntax is added. The
+  [normative contract](../nucleoid.spec.md#execution-step-limits) gives the
+  unit construct by construct.

@@ -118,6 +118,7 @@ impl Runtime {
         arguments: &[Value],
         this: Option<ObjectId>,
     ) -> Result<Value> {
+        self.spend_step()?;
         let mut scope = Scope::new();
         // A second frame keeps function locals out of the state.
         scope.push();

@@ -54,6 +54,7 @@ impl For {
         bind: impl Fn(&mut Scope, T),
     ) -> Result<Outcome> {
         for item in snapshot {
+            runtime.spend_step()?;
             scope.push();
             bind(scope, item);
             runtime.enter_imperative();

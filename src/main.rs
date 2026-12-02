@@ -47,6 +47,7 @@ mod interactive;
 mod terminal;
 
 use std::io::{self, IsTerminal};
+use std::num::NonZeroU64;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -79,11 +80,16 @@ struct Cli {
     /// Use the line-oriented REPL instead of the full-screen terminal workspace.
     #[arg(long)]
     plain: bool,
+
+    /// Fail any run that takes more than N execution steps.
+    #[arg(long, value_name = "N")]
+    max_steps: Option<NonZeroU64>,
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let mut runtime = Runtime::new();
+    runtime.set_step_limit(cli.max_steps);
 
     match cli.file {
         Some(path) => {

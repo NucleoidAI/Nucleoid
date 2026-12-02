@@ -99,6 +99,13 @@ prompt. Tab inserts four spaces; use Backspace to dedent and submit a blank
 line to run the complete block. Piped input is not reindented and must include
 its own whitespace.
 
+`nucleoid --max-steps N` bounds programs you did not write, such as models an
+LLM generates. It applies to a file run and to each submission in both
+interactive interfaces: a run that needs more than `N` execution steps fails
+with `TypeError: Step limit exceeded` and changes nothing. Without the flag
+nothing is limited. The Rust library's `Runtime::set_step_limit` does the
+same; see [NUC 185](docs/nuc-0185.md).
+
 ### C-style comments
 
 Hash (`#`) line comments, `//` line comments and non-nesting `/* ... */`

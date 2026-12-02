@@ -236,6 +236,7 @@ pub(super) fn visible(text: &str, multiline: bool) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::num::NonZeroU64;
 
     #[test]
     fn object_rows_union_columns_without_losing_null_or_missing_values() {
@@ -299,6 +300,21 @@ mod tests {
         assert!(runtime.take_assertions().is_empty());
         let error = Entry::execute(&mut runtime, "value = (".into(), false);
         assert!(error.output.is_error(View::Text));
+    }
+
+    #[test]
+    fn every_workspace_entry_runs_under_the_step_limit() {
+        let mut runtime = Runtime::new();
+        runtime.set_step_limit(NonZeroU64::new(3));
+        let stopped = Entry::execute(&mut runtime, "[1, 2, 3].map(v -> v)".into(), false);
+        assert!(stopped.output.is_error(View::Text));
+        assert_eq!(
+            stopped.output.text(View::Text),
+            "TypeError: Step limit exceeded (line 1, column 1)"
+        );
+        let finished = Entry::execute(&mut runtime, "[1, 2].map(v -> v)".into(), false);
+        assert!(!finished.output.is_error(View::Text));
+        assert_eq!(finished.output.text(View::Text), "1,2");
     }
 
     #[test]

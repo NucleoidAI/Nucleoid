@@ -406,6 +406,7 @@ fn run_iteration(
     scope: &mut Scope,
     statements: &[Stmt],
 ) -> Result<Option<Outcome>> {
+    runtime.spend_step()?;
     runtime.enter_imperative();
     let result = runtime.execute_all(statements, scope);
     runtime.leave_imperative();

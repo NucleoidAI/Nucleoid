@@ -342,6 +342,7 @@ impl Runtime {
         call: ConstructorCall,
         this: &ObjectId,
     ) -> Result<()> {
+        self.spend_step()?;
         let (class, arguments, labels) = match call {
             ConstructorCall::Positional(values) => (
                 ClassShape::of(self.effective_constructor(name)?),
