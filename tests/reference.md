@@ -3275,6 +3275,41 @@ readings = []
 [kind, steady]
 # return: [[true,false],true]
 ---
+# Nucleoid writes the properties a class level conditional sets with a leading dot
+
+class Tile
+t = Tile(wall=true, size=2)
+if $Tile.wall:
+    .color is gray
+    .layer is 2
+    .label = "brick"
+    .cost is .size * 3
+    .blocks is yes
+u = Tile(size=4)
+assert: [t.color, t.layer, t.label, t.cost, t.blocks, u.color, u.layer], ["gray", 2, "brick", 6, "yes", undefined, undefined]
+u.wall = true
+[u.color, u.cost]
+# return: ["gray",12]
+---
+# Nucleoid states that no open team lacks a lead with nested none quantifiers
+
+class Team
+class Worker
+red = Team(open=true)
+blue = Team()
+bo = Worker(team=red, leave=true)
+ana = Worker(team=blue, lead=true)
+staffed = none t in Team: t.open && none w in Worker: w.team == t && w.lead
+present = none w in Worker: w.lead && w.leave
+assert: [staffed, present], [false, true]
+ana.team = red
+assert: staffed, true
+bo.lead = true
+assert: present, false
+blue.open = true
+staffed
+# return: false
+---
 # Nucleoid states how many instances meet a condition with at least
 
 class Shift

@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use super::implicit::Targets;
 use super::receiver::{Dots, Receiver};
 use super::template::TEMPLATE_FORM;
 use super::{EXPRESSIONS_TOO_DEEP, Parser, STATEMENTS_TOO_DEEP};
@@ -27,6 +28,7 @@ pub(super) struct Origin {
     pub(super) in_class: bool,
     pub(super) dots: Dots,
     pub(super) receiver: Receiver,
+    pub(super) targets: Targets,
 }
 
 impl Default for Origin {
@@ -39,6 +41,7 @@ impl Default for Origin {
             in_class: false,
             dots: Dots::Accepted,
             receiver: Receiver::Absent,
+            targets: Targets::Accepted,
         }
     }
 }
@@ -147,6 +150,7 @@ impl Parser {
             in_class: origin.in_class,
             dots: origin.dots,
             receiver: origin.receiver.clone(),
+            targets: origin.targets,
             origin,
             ..Self::new(source.tokens)
         })
@@ -174,6 +178,7 @@ impl Parser {
             in_class: self.in_class,
             dots: self.dots,
             receiver: self.receiver.clone(),
+            targets: self.targets,
         }
     }
 
@@ -197,7 +202,10 @@ impl Parser {
             return None;
         }
         let text = excerpt(raw, body..close);
-        let origin = self.inner_origin(ceiling, tokens);
+        let origin = Origin {
+            targets: Targets::Written,
+            ..self.inner_origin(ceiling, tokens)
+        };
         let expression = match Memo::of(text, &origin) {
             Some(memo) => memos
                 .groups
@@ -222,7 +230,9 @@ fn read_group(source: &str, origin: Origin) -> Option<Expr> {
         _ => {}
     }
     Parser::from_source_within(source, origin)
-        .and_then(|mut parser| parser.attempt(|parser| parser.whole_expression(TEMPLATE_FORM)))
+        .and_then(|mut parser| {
+            parser.attempt_accepted_runs(|parser| parser.whole_expression(TEMPLATE_FORM))
+        })
         .ok()
 }
 

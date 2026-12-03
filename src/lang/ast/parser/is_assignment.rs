@@ -207,17 +207,27 @@ impl Parser {
     }
 
     pub(super) fn is_assignment(&mut self, target: Expr) -> Result<Stmt> {
+        self.is_statement(target, |parser, _| parser.without_reads(Self::is_value))
+    }
+
+    pub(super) fn is_value(&mut self) -> Result<Expr> {
+        self.nested_expression(|parser| {
+            parser.nested_expression_in(ExpressionContext::Ordinary, |value| {
+                value.assignment_expression(Branches::Words)
+            })
+        })
+    }
+
+    pub(super) fn is_statement(
+        &mut self,
+        target: Expr,
+        read: impl FnOnce(&mut Self, &Expr) -> Result<Expr>,
+    ) -> Result<Stmt> {
         self.advance();
         let start = self.position;
         self.record_value_start();
         let items = std::mem::replace(&mut self.items, Items::Words);
-        let value = self.without_reads(|parser| {
-            parser.nested_expression(|parser| {
-                parser.nested_expression_in(ExpressionContext::Ordinary, |value| {
-                    value.assignment_expression(Branches::Words)
-                })
-            })
-        });
+        let value = read(self, &target);
         self.items = items;
         let value = value?;
         let bare = is_word(start, self.position, &value);

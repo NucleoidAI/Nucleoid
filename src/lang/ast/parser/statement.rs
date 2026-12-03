@@ -221,6 +221,9 @@ impl Parser {
     }
 
     fn expression_statement(&mut self) -> Result<Stmt> {
+        if let Some(class) = self.implicit_class() {
+            return self.implicit_statement(class);
+        }
         let outer = self.guarded_assignment_depth.replace(self.depth + 1);
         let expression = self.without_head_read(Self::expression);
         self.guarded_assignment_depth = outer;
@@ -377,6 +380,8 @@ impl Parser {
             in_class: self.in_class,
             dots: self.dots.probed(),
             receiver: self.receiver.clone(),
+            class: self.class.clone(),
+            targets: self.targets,
             if_statements: self.if_statements,
             ..self.rewound()
         };

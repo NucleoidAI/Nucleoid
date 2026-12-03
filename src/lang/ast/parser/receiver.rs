@@ -184,7 +184,7 @@ impl Parser {
             .tokens
             .get(start)
             .is_some_and(|spanned| spanned.token == Token::Dot);
-        if self.dots == Dots::Accepted || !led_by_dot {
+        if self.dots == Dots::Accepted || !led_by_dot || self.implicit_head == Some(start) {
             return Ok(());
         }
         let position = self

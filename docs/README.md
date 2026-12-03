@@ -1988,7 +1988,7 @@ order.label
 - The forms are `=`, `:=`, `??:=`, `&&:=` and every compound assignment. The target is a plain path whose last link is a property, rooted in a name, `$Class`, `every Class`, `all Class` or `any Class`, `this` or `self`; a variable, a destructuring pattern or a computed target such as `xs[0].p` has no receiver.
 - The read continues as member access does, so `.a.b`, `.a[0]`, `.a()` and `.a@first` work, in every operand of the value: operators, `?:` and Python-style conditionals with their conditions, lists, objects, subscripts, lambda and function bodies and template interpolations. The innermost assignment decides, so in `o.p = (q.r = .a)` the dot reads `q.a`.
 - The parser builds the written-out member path, so evaluation, dependencies, `why`, `affects`, graph keys, rendering and rollback are those of that path, and `why` reports `$Order.total = $Order.price*$Order.qty`.
-- These keep their accepted readings and errors: a call argument that starts with `.`, which is a selector or its error; `is` assignments; a statement or target that starts with `.`; a dot after a name, such as `x .a`; the values of variables and destructuring declarations; and every position without a property target.
+- These keep their accepted readings and errors: a call argument that starts with `.`, which is a selector or its error; `is` assignments; a statement or target that starts with `.`, apart from the [implicit targets](#implicit-targets-in-class-level-conditionals) of class-level conditionals; a dot after a name, such as `x .a`; the values of variables and destructuring declarations; and every position without a property target.
 - Because `is` is a name and `not` a keyword, `o.p = (1 is .a)` keeps its error while `o.p = (1 is not .a)` reads `o.a`, as `(1 is not o.a)`. Without grouping, `o.p = 1 is not .a` is the three statements `o.p = 1`, `is` and `not .a`, and keeps its error.
 - Receivers are read only in a final parse that runs after every accepted parse has failed, so every input the accepted grammar reads keeps its reading. See the authoritative [implicit receiver properties](../nucleoid.spec.md#implicit-receiver-properties) section.
 
@@ -2011,7 +2011,7 @@ r.w = 5
 - The code is that of the methods a class declares with `def` or `function` in every parameter form, `self` parameters included, its `def init` and `def __init__` constructors and the statements of its own body, in subclasses too, with expression and indented bodies, every statement in them and template interpolations.
 - A property assignment keeps its own receiver, so in a method `other.p = .q` reads `other.q`, while the values of variables, label arguments and destructuring declarations read `this`. Computed, indexed and versioned targets give no receiver.
 - `this` is not defined in the lambdas, arrows, `function` expressions, operator sections, nested declarations and comprehension elements and conditions of a method, so their dots keep their errors; a comprehension's source and a quantifier's condition read the instance.
-- These keep their accepted readings and errors: a call argument that starts with `.`, which is a selector or its error; `is` values; a statement or target that starts with `.`; a dot after a name; and every dot outside a class body, such as `def f() => .a`, object functions and class-level rules.
+- These keep their accepted readings and errors: a call argument that starts with `.`, which is a selector or its error; `is` values; a statement or target that starts with `.`, since a class body gives no class to [implicit targets](#implicit-targets-in-class-level-conditionals); a dot after a name; and every dot outside a class body, such as `def f() => .a`, object functions and class-level rules.
 - A read builds the written-out `this.NAME`, so values, dependencies, live updates, `why`, `affects`, rendering, rollback and errors are those of that spelling, and only inputs that were syntax errors at the accepted revision change. See the authoritative [implicit receivers in method bodies](../nucleoid.spec.md#implicit-receivers-in-method-bodies) section.
 
 ---
@@ -2105,6 +2105,30 @@ else if $Grade.score > 79:
 else:
     $Grade.letter = "C"
 ```
+
+### Implicit targets in class-level conditionals
+
+```
+class Tile
+t = Tile(wall=true, size=2)
+if $Tile.wall:
+    .color is gray
+    .layer is 2
+    .label = "brick"
+    .cost is .size * 3
+    .blocks is yes
+u = Tile(size=4)
+assert: [t.color, t.layer, t.label, t.cost, t.blocks, u.color, u.layer], ["gray", 2, "brick", 6, "yes", undefined, undefined]
+u.wall = true
+[u.color, u.cost]
+```
+
+- This is the complete `Nucleoid writes the properties a class level conditional sets with a leading dot` program in `tests/reference.md`, without its title and expected-return metadata; it returns `["gray", 12]`.
+- [NUC 188](nuc-0188.md) reads an assignment statement that begins with a dot directly followed by a name, in a suite of a class-level conditional, as a statement about the class that its condition reads: under `if $Tile.wall:`, `.color is gray` is `$Tile.color is gray` and `.cost is .size * 3` is `$Tile.cost is $Tile.size * 3`.
+- The forms are `=`, `:=`, `??:=`, `&&:=`, every compound assignment and `is`, bare words and `is not` included, and the target continues as member access does. The value reads leading dots as the written-out target's value does, `is` values included, where a dot directly after `is` begins the value.
+- The class is the first class reference that the condition reads, `$Name`, `any Name` or `all Name`. An `else` takes the class of its `if`; an `elif`, `else if` or direct alternative takes its own condition's class or keeps the one it continues; nested `if`s without a class reference and the suites of loops, `try` and `suppose` keep it. Function and class bodies stop it: an `if` in a function body has only its own condition's class, and an `if` in a class body's code has none.
+- These keep their accepted errors: a dot-led statement in a suite without a class, a dot-led statement that is not an assignment, such as `.items.push(1)`, a dot-led target inside an expression or a destructuring, and dots in conditions. Written-out `is` targets keep their readings, so `$Obj.h is .h * 2` still runs as two statements.
+- The parser builds the written-out statement, so values, dependencies, liveness, `why`, `affects`, rendering, rollback and errors are those of `$CLASS.NAME ...`, and only inputs that failed to parse at the accepted revision change. See the authoritative [implicit targets in class-level conditionals](../nucleoid.spec.md#implicit-targets-in-class-level-conditionals) section.
 
 ### Aggregation
 
@@ -6753,6 +6777,50 @@ covered
 - The authoritative contract is the
   [counting quantifiers](../nucleoid.spec.md#counting-quantifiers) section.
 
+### None quantifiers
+
+```
+class Team
+class Worker
+red = Team(open=true)
+blue = Team()
+bo = Worker(team=red, leave=true)
+ana = Worker(team=blue, lead=true)
+staffed = none t in Team: t.open && none w in Worker: w.team == t && w.lead
+present = none w in Worker: w.lead && w.leave
+assert: [staffed, present], [false, true]
+ana.team = red
+assert: staffed, true
+bo.lead = true
+assert: present, false
+blue.open = true
+staffed
+```
+
+- This is the complete
+  `Nucleoid states that no open team lacks a lead with nested none quantifiers`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `false`.
+- [NUC 189](nuc-0189.md) adds `none NAME in COLLECTION: CONDITION`. It is
+  `false` at the first member whose condition is truthy and `true`
+  otherwise, so an empty collection is `true`: exactly the negation of
+  `any NAME in COLLECTION: CONDITION`, with the same reads, dependencies,
+  short-circuit and errors. A null collection stores `null`, as `any` does.
+- The collection and the condition read as in `all` and `any`, so the
+  condition reads enclosing binders, parameters, `this` and the instance of
+  a class-level rule, and none quantifiers nest: `staffed` holds when no
+  open team is without a lead. A declaration that uses one is live, and
+  `if`, `else if` and direct-alternative headers take none conditions, with
+  their header scans, including the native REPL's, pairing its colon.
+- `none` stays an ordinary name. Only an input that the accepted parser and
+  its later runs reject is read with none quantifiers, so without the
+  quantifier's colon `none c in C` stays two juxtaposed statements, and the
+  top level of a template interpolation needs parentheses:
+  `` `${(none x in xs: x)}` ``. Mustache groups never read them, so
+  `"{{none x in xs: x}}"` stays text.
+- The authoritative contract is the
+  [none quantifiers](../nucleoid.spec.md#none-quantifiers) section.
+
 ### Hypotheticals
 
 - `suppose PREMISE:` followed by a suite runs the premise statement and the
@@ -7012,6 +7080,8 @@ name.property = expression             property assignment
 name.property = .other + 1             .other reads name.other in a property value (NUC 102)
 $Type.property = expression            class-level rule
 $Type.property = .a * .b               $Type.property = $Type.a * $Type.b (NUC 102)
+if $Type.flag:                         a dot-led assignment in a class-level conditional's suite
+    .property = .a * 2                 is $Type.property = $Type.a * 2 (NUC 188)
 every Type.property = expression       the same class-level rule; every Type is $Type outside if (NUC 98)
 $Type is word                          predicate sentence: $Type.word = true (NUC 98)
 every Type is word                     the same predicate sentence, outside if (NUC 98)
@@ -7308,6 +7378,7 @@ any name in collection: condition     true when the condition holds for some mem
 exactly n name in collection: cond    true when cond holds for exactly n members (NUC 176)
 at least n name in collection: cond   true when cond holds for n or more members (NUC 176)
 at most n name in collection: cond    true when cond holds for n or fewer members (NUC 176)
+none name in collection: condition    true when the condition holds for no member (NUC 189)
 (all name in collection: condition)   parenthesize to combine with what follows (NUC 62)
 suppose premise: suite                run premise and suite, then roll both back (NUC 65)
 suppose: suite                        a hypothetical without a premise (NUC 65)

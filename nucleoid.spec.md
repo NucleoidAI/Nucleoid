@@ -5638,7 +5638,9 @@ statement positions; caught values and transaction recovery are unchanged.
     nested in it: `$Obj.h is .h * 2` and `o.p is .a` still run as two
     statements, and `$Obj.d is 2 * .h` keeps its error;
   - a dot that begins a statement or the target of an assignment, as in
-    `.a = 1`, `.a.push(1)` in a function body and `o.p = (.a = 1)`;
+    `.a = 1`, `.a.push(1)` in a function body and `o.p = (.a = 1)`, apart
+    from the implicit targets of
+    [Implicit targets in class-level conditionals](#implicit-targets-in-class-level-conditionals);
   - every position outside the value of an assignment with a receiver:
     statements, conditions and headers, `return`, `throw` and `assert` at
     the top level, the values of variables, destructuring declarations and
@@ -5737,7 +5739,9 @@ statement positions; caught values and transaction recovery are unchanged.
   - a dot that begins a statement or the target of an assignment, as in
     `.count += 1`, `.items.push(x)` and `(.w = 1)`, including the first
     statement of a same-line suite, as in `if c: .w` and
-    `suppose this.w = 5: .w * 2`;
+    `suppose this.w = 5: .w * 2`, since the code of a class body gives no
+    class to the implicit targets of
+    [Implicit targets in class-level conditionals](#implicit-targets-in-class-level-conditionals);
   - a dot after a token that is not in operand position, so `while .n > 0:`
     keeps its accepted error while `while 0 < .n:` reads, and `x .a` stays
     member access;
@@ -5849,6 +5853,110 @@ assert(t.raised(), [105, 95])
 t.promote(bob)
 # return: 95
 ~~~
+
+## Implicit targets in class-level conditionals
+
+- [NUC 188](docs/nuc-0188.md) lets the suites of a class-level conditional
+  write their targets with a leading dot: under `if $Tile.wall:`, the
+  statement `.color is gray` is `$Tile.color is gray`, and
+  `.cost is .size * 3` is `$Tile.cost is $Tile.size * 3`. No token, keyword,
+  syntax tree node, error type or message is added.
+- **Implicit targets.** An implicit target is an assignment statement whose
+  first token is `.`, directly followed by a name, in a suite that has a
+  class. The name is an identifier, or a keyword in its canonical spelling,
+  as after any `.`. The assignment forms are `=`, `:=`, `??:=`, `&&:=`, the
+  compound assignments `+=`, `-=`, `*=`, `**=`, `/=`, `%=`, `&&=` and `||=`,
+  and the `is` assignments of [Is assignments](#is-assignments), bare words
+  and `is not` included.
+- The parser places the class reference `$CLASS` before the dot, so the
+  statement is its written-out spelling `$CLASS.NAME ...`. The target
+  continues as member access does, so `.inner.flag = true` is
+  `$Box.inner.flag = true`, and a versioned, indexed or called target such
+  as `.x@first = 1` or `.xs[0] = 5` raises what its written-out spelling
+  raises when it runs.
+- **The class of a suite.** The suite of an `if`, an `elif`, an `else if`
+  or a direct alternative of
+  [Direct conditional alternatives](#direct-conditional-alternatives) has
+  the class of its condition: the first class reference that the condition
+  reads, written `$Name`, `any Name` or `all Name` and looked for inside
+  expression-bodied lambdas too, which is the class the runtime files the
+  conditional under. A clause whose condition reads no class reference keeps
+  the class of the clause it continues, and an `else` suite takes the class
+  of its `if`.
+- A nested `if` whose condition reads no class reference keeps the class of
+  the suite it stands in, as do the suites of `for`, `while`, `repeat`,
+  `try`, `catch`, `except`, `finally`, `defer` and `suppose` and the braced
+  blocks nested in such a suite, at any depth. Colon-free suites of
+  [Colon-free indented conditional suites](#colon-free-indented-conditional-suites)
+  and same-line suites have the class too.
+- The class never crosses into a function body or a class body. An `if` in
+  the body of a `def` or `function` declaration, a `function` expression, a
+  lambda, an arrow or an object method has the class of its own condition,
+  as at the top level, and every `if` in the code of a class body, its
+  methods and constructors included, gives no class. A condition that reads
+  no class reference gives its suites none, and a class that only the
+  suite's statements name never gives one.
+- Whether the class exists is decided when the program runs, exactly as for
+  the written-out spelling: a condition over an undeclared class gives the
+  results and errors of `$Name` written out.
+- **Values.** The value of an implicit target reads a leading dot as
+  [Implicit receiver properties](#implicit-receiver-properties) reads it in
+  the value of the written-out target: the receiver of `$CLASS.NAME` is
+  `$CLASS`, and the innermost assignment decides. That holds for `is` values
+  too, where a dot directly after `is` begins the value:
+  `.x is .x@first - 1` is `$CLASS.x is $CLASS.x@first - 1`, and
+  `.height is 1 + .volume - .width` reads `$CLASS.volume` and
+  `$CLASS.width`. A dot-led `is` statement is always this assignment, never
+  the two juxtaposed statements of [Is assignments](#is-assignments).
+- **Kept readings.** These keep their accepted readings and errors:
+  - a dot-led statement in a suite without a class: at the top level, in a
+    suite whose condition reads no class reference, in a function body
+    outside such an `if` and in the code of a class body, so `.a = 1` and
+    `x = 1` followed by `if x > 0: .a = 1` keep
+    `SyntaxError("Unexpected '.'")`;
+  - a dot-led statement that is not an assignment, such as `.items.push(1)`
+    and `.size`, and `delete .p` and `throw .p`;
+  - a dot-led target inside an expression, as in `.p = (.q = 1)`, and a
+    destructuring target, as in `.a, .b = [1, 2]`;
+  - dots in conditions, as in `if .a: x = 1`;
+  - written-out `is` assignments: `$Obj.h is .h * 2` still runs as the
+    statements `$Obj.h` and `is.h * 2`, and `$Obj.d is 2 * .h` keeps its
+    error, inside class-level suites too;
+  - a mustache group of
+    [Mustache string interpolation](#mustache-string-interpolation) whose
+    text holds a dot-led statement, as in
+    `"{{(function() { if $C.k: .x = 1 })}}"`, which stays text.
+- **The written-out spelling.** The parser builds the tree of the written-out
+  statement, so evaluation, dependencies, class-level rules, liveness,
+  `.value` snapshots, state versions, `why`, `affects`, rendering, graph and
+  block keys, rollback and run-time errors are those of `$CLASS.NAME ...`,
+  and rendering prints the written-out spelling.
+- **Parse passes.** Implicit targets are read only in the final parse of
+  [Implicit receiver properties](#implicit-receiver-properties) and the
+  final parses of the later runs, with their probes and interpolations,
+  which run after every accepted parse has failed. Mustache groups never
+  read them. Every implicit target holds a `.` directly followed by a name
+  at the start of a statement, which triggers that parse. When it fails
+  too, the input reports whichever of the accepted error and its own lies
+  further into the source, the accepted one on a tie. A condition that
+  writes `every Name` reports `Use all instead of every inside if`, as its
+  written-out spelling does.
+- Because an implicit target is read in that final parse, the program's
+  other parts are read there too, as with any receiver read: a mustache
+  group in it reads a leading dot as a receiver read, so under
+  `if $Tile.wall:` the value of `.label = "{{.size}}-tile"` reads
+  `$Tile.size`, as `$Tile.label = "{{.size}}-tile"` does in a program that
+  also holds a receiver read, while that line alone keeps the group as
+  text.
+- **Compatibility.** Only inputs that failed to parse at the accepted
+  revision change. At the accepted revision every implicit target raised
+  `SyntaxError("Unexpected '.'")` at the name after its dot.
+- The four entries beginning
+  `Nucleoid sets the properties of a class level conditional with implicit targets`
+  through
+  `Nucleoid reads the class in an is value that starts with a dot after an implicit target`
+  specify the executable behavior. `tests/implicit_targets.rs` executes the
+  rest.
 
 ## In-place list sorting
 
@@ -7109,6 +7217,132 @@ t.promote(bob)
   `Nucleoid keeps an at most count live as members and the population change`
   specify the executable behavior. `tests/counting_quantifiers.rs` executes
   the rest, the native REPL's buffering included.
+
+## None quantifiers
+
+- [NUC 189](docs/nuc-0189.md) adds the quantifier
+  `none NAME in COLLECTION: CONDITION` beside the quantifiers of
+  [Quantifiers](#quantifiers) and [Counting quantifiers](#counting-quantifiers).
+  No token, keyword, error type or message is added, and `none` stays an
+  ordinary identifier.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before: the accepted passes and the
+  counting, path, axes and pattern runs of
+  [Counting quantifiers](#counting-quantifiers),
+  [Transitive property paths](#transitive-property-paths),
+  [Multi-axis subscripts](#multi-axis-subscripts) and
+  [Destructured list parameters](#destructured-list-parameters), with every
+  retry pass, probe and tentative statement they hold. Only when all of them
+  fail, and the tokens hold the name `none` directly followed by a name and
+  the keyword `in`, or a template, f-string or string template whose text
+  holds `none`, the sequence runs once more, reading none quantifiers in
+  every pass, probe, tentative statement and template interpolation, with
+  the readings of the pattern run. Its first success is the result. When it
+  fails too, the input reports whichever error lies further into the
+  source, by line and column, the earlier one on a tie. So every input that
+  the accepted parser parses keeps its parse and behavior: the juxtaposed
+  statements `none c in C`, which read `none` and the membership test
+  `c in C`, `r = none x: x`, `r = none x in xs if x > 1: x` and
+  `r = none Order.late`, which read the variable `none`, `none = 1`,
+  `none(2)`, `{none: 1}`, `x.none`, `xs.none(f)`, `None`,
+  `all none in xs: none > 0`, `none x in lambda: x`, and
+  `exactly none x in xs: x`, a counting quantifier whose count is the
+  variable `none`. `parse_expression` keeps returning the name `none` for
+  `none x in xs: x`, its accepted result.
+- **Recognition.** In that final run a none quantifier starts where an
+  operand begins, outside the top level of a template interpolation, when
+  these follow each other: the name `none`, a binder name, the keyword `in`,
+  a complete collection and the `:` that ends it. The parser reads them
+  tentatively, and when any part is missing or does not parse it consumes
+  nothing and reads the tokens as the accepted parser does, so a
+  juxtaposition without the colon keeps its reading there too. After the
+  colon the condition is required. A counting quantifier's count that ends
+  with the name `none`, such as `none` itself or a member `a.none`, is read
+  as the accepted parser reads it, without none quantifiers. At the top
+  level of a template interpolation, whose trailing tokens are ignored,
+  `` `${none x in xs: x > 5}` `` still renders the variable `none`;
+  parenthesize the quantifier there, as in `` `${(none x in xs: x > 5)}` ``.
+- **Mustache groups never read none quantifiers,** in any pass or run of
+  their own parse sequence, so a group whose text holds one keeps its text,
+  as a group that none of its passes reads does under
+  [Mustache string interpolation](#mustache-string-interpolation):
+  `"{{none x in xs: x}}"` and `"{{(none x in xs: x)}}"` are those strings.
+- **The collection and the condition** read as in `all` and `any`. The
+  collection is a complete expression that ends at the quantifier's own
+  `:`, parsed like the source of a `for` header, and a collection that ends
+  with the name `lambda`, whose colon an accepted lambda owns, does not
+  start a none quantifier. The condition is a complete expression that
+  extends as far right as possible, so `x and none v in xs: v > 0 and y`
+  tests `v > 0 and y` for each member; in a statement header or another
+  clause, the clause's own `:` ends it. Parenthesize a none quantifier to
+  combine it with what follows. A none quantifier is one logical line;
+  parentheses and brackets continue it across lines.
+- **Meaning.** The collection is evaluated once. A declared class yields its
+  instances in population order and depends on the population. A list,
+  including a reasoning selection such as `why c`, yields its items. A null
+  or undefined collection tests no member and yields undefined, which a
+  declaration stores as `null`. Any other value raises
+  `TypeError("<collection> is not a collection")`, naming the collection's
+  path or canonical source.
+- For each member in order, the binder is bound to it in a new innermost
+  frame and the condition is tested with the truthiness of `if`. `none` is
+  `false` at the first member whose condition is truthy and `true`
+  otherwise, including for an empty collection. Members after the deciding
+  one are not visited and add no dependency.
+- So a none quantifier is exactly the negation of
+  `any NAME in COLLECTION: CONDITION` with the same binder, collection and
+  condition: it reads the same members, records the same dependencies,
+  spends the same steps and raises the same errors at the same positions,
+  and where `any` yields undefined, `none` yields undefined too. A stored
+  declaration whose evaluation read a null binding or property settles to
+  `null`, as with `any`.
+- The condition is evaluated in place, not as a function call: it reads
+  enclosing binders, so none quantifiers nest in either part of another
+  quantifier, function parameters and locals, `this` or `self`, and the
+  instance of a class-level rule. The binder shadows an outer name only
+  inside the condition and is not defined after the quantifier, and
+  functions called from the condition still do not see it. `.value` adds no
+  dependency: in the collection it is frozen when a declaration is stored,
+  and in the condition it is read at each test.
+- Class-level rule validation treats the binder as bound inside the
+  condition and checks every other name of the collection and the condition
+  when the rule is declared, and a `$Class` property that they read takes
+  part in `TypeError("Circular Dependency")` checks. Each instance evaluates
+  its own none quantifier. A none quantifier whose collection or condition
+  contains a reasoning operation is a reasoning observer. An error raised by
+  either part propagates through the existing transaction, so a failed
+  standing re-evaluation rolls back the change that triggered it.
+- **Where it stands.** A none quantifier is an operand wherever `all` and
+  `any` are: assignments, returns, colon-led `assert:` statements, call
+  arguments, list items, object values, subscripts, conditional
+  expressions, arrow, lambda and named-function bodies, class-level rules,
+  and statement headers with or without their own colon, such as
+  `if none v in xs: v > 0:`, the colon-free `if` of
+  [NUC 49](docs/nuc-0049.md), `else if` and the direct alternatives of
+  [NUC 43](docs/nuc-0043.md). The direct-alternative and native REPL header
+  scans count a top-level `none`, binder name and `in` as an opener whose
+  colon is not the suite colon, as they count a top-level `?`, the prefixes
+  of `all`, `every` and `any` and the counting prefixes, except where the
+  `none` stands in the count of a counting prefix, which only its binder
+  and the `in` after it end.
+- A none quantifier renders canonically and grouped as
+  `(none NAME in COLLECTION:CONDITION)` in graph keys, the `rule` that `why`
+  and `affects` report and error messages, so used as an assignment target
+  it raises `SyntaxError("Cannot assign to (none NAME in COLLECTION:CONDITION)")`
+  when the statement runs.
+- Only inputs that failed to parse at the accepted revision change. A
+  malformed none quantifier with its colon reports where the final run
+  stops, such as `SyntaxError("Unexpected end of input")` for
+  `ok = none v in xs:`, when that lies further than the accepted error. A
+  line keeps the reading of the run that parses its program, so in a
+  program that only the final run parses, `none x in all Foo: c` is a none
+  quantifier over `$Foo`, while alone it is the accepted juxtaposition that
+  ends in the typed declaration `Foo: c`.
+- The three entries beginning
+  `Nucleoid states that no instance meets a condition with none` through
+  `Nucleoid marks objects with none in class level rules and rolls back a failed statement`
+  specify the executable behavior. `tests/none_quantifiers.rs` executes the
+  rest, the native REPL's buffering included.
 
 ## Transitive property paths
 
@@ -31746,6 +31980,127 @@ try: f.name = "~notes" catch: assert: [error, f.temp, f.backup], ["temporary", f
 try: File.allSatisfy("~") catch: assert: error, "TypeError: every expects a function"
 [f.name, f.temp, f.backup]
 # return: ["notes~",false,true]
+---
+# Nucleoid sets the properties of a class level conditional with implicit targets
+
+class Shape
+a = Shape(flat=true)
+if $Shape.flat:
+    .color is red
+    .width is 3
+    .height is 1
+    .x is 0
+    .y is 2
+    .label = "bar"
+b = Shape()
+assert: [a.color, a.width, a.height, a.x, a.y, a.label, b.color, b.width], ["red", 3, 1, 0, 2, "bar", undefined, undefined]
+b.flat = true
+[b.color, b.width, b.height, b.x, b.y, b.label]
+# return: ["red",3,1,0,2,"bar"]
+---
+# Nucleoid gives the else and elif suites of a class level conditional implicit targets
+
+class Cell
+if $Cell.n > 5:
+    .size is big
+    .icon is star
+    .shade is 9
+    .score is .n * 2
+elif $Cell.n > 1:
+    .size is small
+    .shade is 4
+    .score is .n
+    .layer is 2
+else:
+    .size is none
+    .alert = "empty"
+    .layer is 3
+a = Cell(n=8)
+c = Cell(n=1)
+assert: [a.size, a.icon, a.shade, a.score, c.size, c.icon, c.alert, c.layer], ["big", "star", 9, 16, "none", undefined, "empty", 3]
+c.n = 3
+[c.size, c.shade, c.score, c.layer]
+# return: ["small",4,3,2]
+---
+# Nucleoid keeps implicit targets in a nested if and rolls them back with a failed update
+
+class Order
+express = false
+if $Order.paid:
+    .tier is gold
+    .gift = "mug"
+    .points is 5
+    .badge is star
+    if express:
+        .carrier is air
+        .days is 1
+        .fee = 9
+        .box is small
+a = Order(paid=true)
+b = Order()
+if b.fee: throw "unpaid"
+assert: [a.tier, a.gift, a.points, a.badge, a.carrier], ["gold", "mug", 5, "star", undefined]
+express = true
+assert: [a.carrier, a.days, a.fee, a.box], ["air", 1, 9, "small"]
+try: b.paid = true catch: assert: [error, b.tier, b.fee], ["unpaid", undefined, undefined]
+---
+# Nucleoid reads the class in an is value that starts with a dot after an implicit target
+
+class Piece
+dx = 1
+if $Piece.mover:
+    .x is .x@first + dx
+    .y is .y@first - dx
+    .color is blue
+    .layer is 2
+    .tag = "moved"
+a = Piece(mover=true, x=2, y=5)
+b = Piece()
+assert: [a.x, a.y, a.color, a.layer, a.tag, b.color, b.layer], [3, 4, "blue", 2, "moved", undefined, undefined]
+dx = 2
+[a.x, a.y]
+# return: [4,3]
+---
+# Nucleoid states that no instance meets a condition with none
+
+class Machine
+press = Machine(hot=true, running=true)
+safe = none m in Machine: m.hot && m.running
+idle = none m in Machine: m.running && m.loaded
+assert: [safe, idle], [false, true]
+belt = Machine(running=true, loaded=true)
+assert: idle, false
+press.running = false
+assert: safe, true
+belt.running = false
+idle
+# return: true
+---
+# Nucleoid applies none to explanation steps and list items in functions
+
+def avoids(names) => none s in why total: s.node in names
+def clean(words) => none w in words: w in ["spam", "ad"]
+fee = 4
+total = fee + 10
+assert: avoids(["vat", "fee"]), false
+total = 14
+assert: avoids(["vat", "fee"]), true
+[clean(["hi"]), clean(["spam", "hi"]), clean(["hi", "ad"])]
+# return: [true,false,false]
+---
+# Nucleoid marks objects with none in class level rules and rolls back a failed statement
+
+class Object
+a = Object(shown=true, volume=3, x=1)
+b = Object(shown=false, volume=9, x=0)
+c = Object(shown=true, volume=5, x=2)
+if none other in Object: other.shown && other.volume > $Object.volume:
+    $Object.largest = true
+$Object.leftmost = none other in Object: other.shown && other.x < $Object.x
+assert: [a.largest, b.largest, c.largest, a.leftmost, b.leftmost, c.leftmost], [undefined, true, true, true, true, false]
+try: c.shown = false; assert: a.largest, true; throw 1 catch: assert: error, 1
+[a.largest, c.shown]
+# return: [null,true]
 ---
 # Nucleoid counts related instances with exactly in a nested quantifier
 

@@ -9,8 +9,9 @@ pub(super) fn expected_property(found: &Token) -> String {
 
 impl Parser {
     pub(super) fn postfix(&mut self) -> Result<Expr> {
-        let mut chain = usize::from(self.reads_receiver());
-        let mut expression = match self.operand.take() {
+        let operand = self.operand.take();
+        let mut chain = usize::from(operand.is_none() && self.reads_receiver());
+        let mut expression = match operand {
             Some(operand) => operand,
             None => self.primary()?,
         };

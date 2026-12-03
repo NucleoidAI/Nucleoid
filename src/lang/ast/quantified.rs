@@ -68,15 +68,19 @@ impl Runtime {
             return Ok(Value::Undefined);
         };
 
-        let decisive = quantifier == Quantifier::Any;
+        let (decisive, decided) = match quantifier {
+            Quantifier::All => (false, false),
+            Quantifier::Any => (true, true),
+            Quantifier::None => (true, false),
+        };
 
         for member in members {
             if self.member_holds(binder, member, condition, scope)? == decisive {
-                return Ok(Value::Bool(decisive));
+                return Ok(Value::Bool(decided));
             }
         }
 
-        Ok(Value::Bool(!decisive))
+        Ok(Value::Bool(!decided))
     }
 
     fn member_holds(
