@@ -57,19 +57,19 @@ export async function start(puzzle_id: string = "9af7a82c") {
 
   const train_attempts = [];
 
-  for (let success = false; !success; ) {
-    const attempt_number: number = train_attempts.length + 1;
-    const attempt = {
-      dataset: {
-        input_matrix: undefined,
-        instances: undefined,
-      },
-      status: undefined,
-      error: undefined,
-    };
+  for (const [index, dataset] of train.dataset.entries()) {
+    for (let success = false; !success; ) {
+      const attempt_number: number = train_attempts.length + 1;
+      const attempt = {
+        dataset: {
+          input_matrix: undefined,
+          instances: undefined,
+        },
+        status: undefined,
+        error: undefined,
+      };
 
-    try {
-      for (const [index, dataset] of train.dataset.entries()) {
+      try {
         milestone.segmenting_training_objects({
           attempt_number,
           pair_number: index + 1,
@@ -128,23 +128,21 @@ export async function start(puzzle_id: string = "9af7a82c") {
         object.attach({ objects, instances });
 
         dataset.instances = instances;
+        success = true;
+      } catch (error) {
+        if (train_attempts.length === 2) {
+          throw error;
+        }
+
+        attempt.status = "ERROR";
+        attempt.error = error.message;
+        train_attempts.push(attempt);
+        milestone.attempt_failed({
+          phase: "learning",
+          attempt_number,
+          error: attempt.error,
+        });
       }
-
-      success = true;
-    } catch (error) {
-      if (train_attempts.length === 2) {
-        throw error;
-      }
-
-      attempt.status = "ERROR";
-      attempt.error = error.message;
-
-      train_attempts.push(attempt);
-      milestone.attempt_failed({
-        phase: "learning",
-        attempt_number,
-        error: attempt.error,
-      });
     }
   }
 
