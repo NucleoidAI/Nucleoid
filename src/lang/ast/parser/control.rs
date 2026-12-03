@@ -79,6 +79,7 @@ impl Parser {
     pub(super) fn has_direct_condition_suite(&self) -> bool {
         let mut delimiters = Vec::new();
         let mut conditionals = 0usize;
+        let mut count_end = 0usize;
         for (offset, spanned) in self.tokens.iter().skip(self.position).enumerate() {
             match &spanned.token {
                 token @ (Token::LeftParen | Token::LeftBracket | Token::LeftBrace) => {
@@ -96,9 +97,7 @@ impl Parser {
                 }
                 Token::Question if delimiters.is_empty() => conditionals += 1,
                 Token::Identifier(_)
-                    if delimiters.is_empty()
-                        && (self.quantifier_at(offset).is_some()
-                            || self.counting_at(offset).is_some()) =>
+                    if delimiters.is_empty() && self.opens_condition(offset, &mut count_end) =>
                 {
                     conditionals += 1;
                 }
@@ -118,6 +117,17 @@ impl Parser {
             }
         }
         false
+    }
+
+    fn opens_condition(&self, offset: usize, count_end: &mut usize) -> bool {
+        if self.quantifier_at(offset).is_some() {
+            return true;
+        }
+        if let Some(prefix) = self.counting_at(offset) {
+            *count_end = offset + prefix.binder;
+            return true;
+        }
+        offset >= *count_end && self.none_at(offset)
     }
 
     pub(super) fn while_condition(&mut self) -> Option<Expr> {

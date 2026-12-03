@@ -306,9 +306,12 @@ impl Parser {
     }
 
     fn quantified_operand(&mut self) -> Result<Option<Expr>> {
-        match self.quantifier_at(0) {
-            Some(quantifier) => self.quantified(quantifier).map(Some),
-            None => self.counted(),
+        if let Some(quantifier) = self.quantifier_at(0) {
+            return self.quantified(quantifier).map(Some);
+        }
+        match self.counted()? {
+            Some(counted) => Ok(Some(counted)),
+            None => self.negated(),
         }
     }
 

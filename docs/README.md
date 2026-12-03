@@ -6777,6 +6777,50 @@ covered
 - The authoritative contract is the
   [counting quantifiers](../nucleoid.spec.md#counting-quantifiers) section.
 
+### None quantifiers
+
+```
+class Team
+class Worker
+red = Team(open=true)
+blue = Team()
+bo = Worker(team=red, leave=true)
+ana = Worker(team=blue, lead=true)
+staffed = none t in Team: t.open && none w in Worker: w.team == t && w.lead
+present = none w in Worker: w.lead && w.leave
+assert: [staffed, present], [false, true]
+ana.team = red
+assert: staffed, true
+bo.lead = true
+assert: present, false
+blue.open = true
+staffed
+```
+
+- This is the complete
+  `Nucleoid states that no open team lacks a lead with nested none quantifiers`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `false`.
+- [NUC 189](nuc-0189.md) adds `none NAME in COLLECTION: CONDITION`. It is
+  `false` at the first member whose condition is truthy and `true`
+  otherwise, so an empty collection is `true`: exactly the negation of
+  `any NAME in COLLECTION: CONDITION`, with the same reads, dependencies,
+  short-circuit and errors. A null collection stores `null`, as `any` does.
+- The collection and the condition read as in `all` and `any`, so the
+  condition reads enclosing binders, parameters, `this` and the instance of
+  a class-level rule, and none quantifiers nest: `staffed` holds when no
+  open team is without a lead. A declaration that uses one is live, and
+  `if`, `else if` and direct-alternative headers take none conditions, with
+  their header scans, including the native REPL's, pairing its colon.
+- `none` stays an ordinary name. Only an input that the accepted parser and
+  its later runs reject is read with none quantifiers, so without the
+  quantifier's colon `none c in C` stays two juxtaposed statements, and the
+  top level of a template interpolation needs parentheses:
+  `` `${(none x in xs: x)}` ``. Mustache groups never read them, so
+  `"{{none x in xs: x}}"` stays text.
+- The authoritative contract is the
+  [none quantifiers](../nucleoid.spec.md#none-quantifiers) section.
+
 ### Hypotheticals
 
 - `suppose PREMISE:` followed by a suite runs the premise statement and the
@@ -7334,6 +7378,7 @@ any name in collection: condition     true when the condition holds for some mem
 exactly n name in collection: cond    true when cond holds for exactly n members (NUC 176)
 at least n name in collection: cond   true when cond holds for n or more members (NUC 176)
 at most n name in collection: cond    true when cond holds for n or fewer members (NUC 176)
+none name in collection: condition    true when the condition holds for no member (NUC 189)
 (all name in collection: condition)   parenthesize to combine with what follows (NUC 62)
 suppose premise: suite                run premise and suite, then roll both back (NUC 65)
 suppose: suite                        a hypothetical without a premise (NUC 65)

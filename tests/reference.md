@@ -3291,6 +3291,25 @@ u.wall = true
 [u.color, u.cost]
 # return: ["gray",12]
 ---
+# Nucleoid states that no open team lacks a lead with nested none quantifiers
+
+class Team
+class Worker
+red = Team(open=true)
+blue = Team()
+bo = Worker(team=red, leave=true)
+ana = Worker(team=blue, lead=true)
+staffed = none t in Team: t.open && none w in Worker: w.team == t && w.lead
+present = none w in Worker: w.lead && w.leave
+assert: [staffed, present], [false, true]
+ana.team = red
+assert: staffed, true
+bo.lead = true
+assert: present, false
+blue.open = true
+staffed
+# return: false
+---
 # Nucleoid states how many instances meet a condition with at least
 
 class Shift

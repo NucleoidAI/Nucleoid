@@ -5014,6 +5014,35 @@ i.order
   and its order follows `restock`. See [NUC 188](nuc-0188.md) and the
   [root contract](../nucleoid.spec.md#implicit-targets-in-class-level-conditionals).
 
+## None quantifiers
+
+**None quantifiers keep the rooms without a loud guest**
+
+```nuc
+class Room
+class Guest
+den = Room()
+loft = Room()
+ben = Guest(room=den, loud=true)
+kim = Guest(room=loft, late=true)
+calm = Room.filter(r -> none g in Guest: g.room == r && g.loud)
+settled = none g in Guest: g.loud && g.late
+assert: [calm, settled], [[loft], true]
+kim.loud = true
+assert: [calm, settled], [[], false]
+ben.loud = false
+calm
+# return: [{"id":"den"}]
+```
+
+- `calm` keeps the rooms in which no guest is loud: the quantifier in the
+  lambda reads the lambda's parameter `r` in place. `settled` holds while no
+  loud guest is also late.
+- Both follow every change: Kim turning loud empties `calm` and breaks
+  `settled`, and Ben quieting down brings the den back. See
+  [NUC 189](nuc-0189.md) and the
+  [root contract](../nucleoid.spec.md#none-quantifiers).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every room within its beds**

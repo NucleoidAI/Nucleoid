@@ -230,7 +230,9 @@ fn read_group(source: &str, origin: Origin) -> Option<Expr> {
         _ => {}
     }
     Parser::from_source_within(source, origin)
-        .and_then(|mut parser| parser.attempt(|parser| parser.whole_expression(TEMPLATE_FORM)))
+        .and_then(|mut parser| {
+            parser.attempt_accepted_runs(|parser| parser.whole_expression(TEMPLATE_FORM))
+        })
         .ok()
 }
 

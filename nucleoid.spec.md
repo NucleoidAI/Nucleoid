@@ -7218,6 +7218,132 @@ t.promote(bob)
   specify the executable behavior. `tests/counting_quantifiers.rs` executes
   the rest, the native REPL's buffering included.
 
+## None quantifiers
+
+- [NUC 189](docs/nuc-0189.md) adds the quantifier
+  `none NAME in COLLECTION: CONDITION` beside the quantifiers of
+  [Quantifiers](#quantifiers) and [Counting quantifiers](#counting-quantifiers).
+  No token, keyword, error type or message is added, and `none` stays an
+  ordinary identifier.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before: the accepted passes and the
+  counting, path, axes and pattern runs of
+  [Counting quantifiers](#counting-quantifiers),
+  [Transitive property paths](#transitive-property-paths),
+  [Multi-axis subscripts](#multi-axis-subscripts) and
+  [Destructured list parameters](#destructured-list-parameters), with every
+  retry pass, probe and tentative statement they hold. Only when all of them
+  fail, and the tokens hold the name `none` directly followed by a name and
+  the keyword `in`, or a template, f-string or string template whose text
+  holds `none`, the sequence runs once more, reading none quantifiers in
+  every pass, probe, tentative statement and template interpolation, with
+  the readings of the pattern run. Its first success is the result. When it
+  fails too, the input reports whichever error lies further into the
+  source, by line and column, the earlier one on a tie. So every input that
+  the accepted parser parses keeps its parse and behavior: the juxtaposed
+  statements `none c in C`, which read `none` and the membership test
+  `c in C`, `r = none x: x`, `r = none x in xs if x > 1: x` and
+  `r = none Order.late`, which read the variable `none`, `none = 1`,
+  `none(2)`, `{none: 1}`, `x.none`, `xs.none(f)`, `None`,
+  `all none in xs: none > 0`, `none x in lambda: x`, and
+  `exactly none x in xs: x`, a counting quantifier whose count is the
+  variable `none`. `parse_expression` keeps returning the name `none` for
+  `none x in xs: x`, its accepted result.
+- **Recognition.** In that final run a none quantifier starts where an
+  operand begins, outside the top level of a template interpolation, when
+  these follow each other: the name `none`, a binder name, the keyword `in`,
+  a complete collection and the `:` that ends it. The parser reads them
+  tentatively, and when any part is missing or does not parse it consumes
+  nothing and reads the tokens as the accepted parser does, so a
+  juxtaposition without the colon keeps its reading there too. After the
+  colon the condition is required. A counting quantifier's count that ends
+  with the name `none`, such as `none` itself or a member `a.none`, is read
+  as the accepted parser reads it, without none quantifiers. At the top
+  level of a template interpolation, whose trailing tokens are ignored,
+  `` `${none x in xs: x > 5}` `` still renders the variable `none`;
+  parenthesize the quantifier there, as in `` `${(none x in xs: x > 5)}` ``.
+- **Mustache groups never read none quantifiers,** in any pass or run of
+  their own parse sequence, so a group whose text holds one keeps its text,
+  as a group that none of its passes reads does under
+  [Mustache string interpolation](#mustache-string-interpolation):
+  `"{{none x in xs: x}}"` and `"{{(none x in xs: x)}}"` are those strings.
+- **The collection and the condition** read as in `all` and `any`. The
+  collection is a complete expression that ends at the quantifier's own
+  `:`, parsed like the source of a `for` header, and a collection that ends
+  with the name `lambda`, whose colon an accepted lambda owns, does not
+  start a none quantifier. The condition is a complete expression that
+  extends as far right as possible, so `x and none v in xs: v > 0 and y`
+  tests `v > 0 and y` for each member; in a statement header or another
+  clause, the clause's own `:` ends it. Parenthesize a none quantifier to
+  combine it with what follows. A none quantifier is one logical line;
+  parentheses and brackets continue it across lines.
+- **Meaning.** The collection is evaluated once. A declared class yields its
+  instances in population order and depends on the population. A list,
+  including a reasoning selection such as `why c`, yields its items. A null
+  or undefined collection tests no member and yields undefined, which a
+  declaration stores as `null`. Any other value raises
+  `TypeError("<collection> is not a collection")`, naming the collection's
+  path or canonical source.
+- For each member in order, the binder is bound to it in a new innermost
+  frame and the condition is tested with the truthiness of `if`. `none` is
+  `false` at the first member whose condition is truthy and `true`
+  otherwise, including for an empty collection. Members after the deciding
+  one are not visited and add no dependency.
+- So a none quantifier is exactly the negation of
+  `any NAME in COLLECTION: CONDITION` with the same binder, collection and
+  condition: it reads the same members, records the same dependencies,
+  spends the same steps and raises the same errors at the same positions,
+  and where `any` yields undefined, `none` yields undefined too. A stored
+  declaration whose evaluation read a null binding or property settles to
+  `null`, as with `any`.
+- The condition is evaluated in place, not as a function call: it reads
+  enclosing binders, so none quantifiers nest in either part of another
+  quantifier, function parameters and locals, `this` or `self`, and the
+  instance of a class-level rule. The binder shadows an outer name only
+  inside the condition and is not defined after the quantifier, and
+  functions called from the condition still do not see it. `.value` adds no
+  dependency: in the collection it is frozen when a declaration is stored,
+  and in the condition it is read at each test.
+- Class-level rule validation treats the binder as bound inside the
+  condition and checks every other name of the collection and the condition
+  when the rule is declared, and a `$Class` property that they read takes
+  part in `TypeError("Circular Dependency")` checks. Each instance evaluates
+  its own none quantifier. A none quantifier whose collection or condition
+  contains a reasoning operation is a reasoning observer. An error raised by
+  either part propagates through the existing transaction, so a failed
+  standing re-evaluation rolls back the change that triggered it.
+- **Where it stands.** A none quantifier is an operand wherever `all` and
+  `any` are: assignments, returns, colon-led `assert:` statements, call
+  arguments, list items, object values, subscripts, conditional
+  expressions, arrow, lambda and named-function bodies, class-level rules,
+  and statement headers with or without their own colon, such as
+  `if none v in xs: v > 0:`, the colon-free `if` of
+  [NUC 49](docs/nuc-0049.md), `else if` and the direct alternatives of
+  [NUC 43](docs/nuc-0043.md). The direct-alternative and native REPL header
+  scans count a top-level `none`, binder name and `in` as an opener whose
+  colon is not the suite colon, as they count a top-level `?`, the prefixes
+  of `all`, `every` and `any` and the counting prefixes, except where the
+  `none` stands in the count of a counting prefix, which only its binder
+  and the `in` after it end.
+- A none quantifier renders canonically and grouped as
+  `(none NAME in COLLECTION:CONDITION)` in graph keys, the `rule` that `why`
+  and `affects` report and error messages, so used as an assignment target
+  it raises `SyntaxError("Cannot assign to (none NAME in COLLECTION:CONDITION)")`
+  when the statement runs.
+- Only inputs that failed to parse at the accepted revision change. A
+  malformed none quantifier with its colon reports where the final run
+  stops, such as `SyntaxError("Unexpected end of input")` for
+  `ok = none v in xs:`, when that lies further than the accepted error. A
+  line keeps the reading of the run that parses its program, so in a
+  program that only the final run parses, `none x in all Foo: c` is a none
+  quantifier over `$Foo`, while alone it is the accepted juxtaposition that
+  ends in the typed declaration `Foo: c`.
+- The three entries beginning
+  `Nucleoid states that no instance meets a condition with none` through
+  `Nucleoid marks objects with none in class level rules and rolls back a failed statement`
+  specify the executable behavior. `tests/none_quantifiers.rs` executes the
+  rest, the native REPL's buffering included.
+
 ## Transitive property paths
 
 - [NUC 179](docs/nuc-0179.md) adds the transitive property paths
@@ -31934,6 +32060,47 @@ assert: [a.x, a.y, a.color, a.layer, a.tag, b.color, b.layer], [3, 4, "blue", 2,
 dx = 2
 [a.x, a.y]
 # return: [4,3]
+---
+# Nucleoid states that no instance meets a condition with none
+
+class Machine
+press = Machine(hot=true, running=true)
+safe = none m in Machine: m.hot && m.running
+idle = none m in Machine: m.running && m.loaded
+assert: [safe, idle], [false, true]
+belt = Machine(running=true, loaded=true)
+assert: idle, false
+press.running = false
+assert: safe, true
+belt.running = false
+idle
+# return: true
+---
+# Nucleoid applies none to explanation steps and list items in functions
+
+def avoids(names) => none s in why total: s.node in names
+def clean(words) => none w in words: w in ["spam", "ad"]
+fee = 4
+total = fee + 10
+assert: avoids(["vat", "fee"]), false
+total = 14
+assert: avoids(["vat", "fee"]), true
+[clean(["hi"]), clean(["spam", "hi"]), clean(["hi", "ad"])]
+# return: [true,false,false]
+---
+# Nucleoid marks objects with none in class level rules and rolls back a failed statement
+
+class Object
+a = Object(shown=true, volume=3, x=1)
+b = Object(shown=false, volume=9, x=0)
+c = Object(shown=true, volume=5, x=2)
+if none other in Object: other.shown && other.volume > $Object.volume:
+    $Object.largest = true
+$Object.leftmost = none other in Object: other.shown && other.x < $Object.x
+assert: [a.largest, b.largest, c.largest, a.leftmost, b.leftmost, c.leftmost], [undefined, true, true, true, true, false]
+try: c.shown = false; assert: a.largest, true; throw 1 catch: assert: error, 1
+[a.largest, c.shown]
+# return: [null,true]
 ---
 # Nucleoid counts related instances with exactly in a nested quantifier
 

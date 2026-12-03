@@ -250,6 +250,7 @@ fn indented_condition_header(line: &str, keyword: Keyword) -> bool {
     let mut nonempty = false;
     let mut delimiters = Vec::new();
     let mut conditionals = 0usize;
+    let mut counting = false;
     while let Some((index, token)) = tokens.next() {
         match token {
             Token::At if reads_at(&header, index) => {
@@ -267,11 +268,12 @@ fn indented_condition_header(line: &str, keyword: Keyword) -> bool {
             Token::Question if delimiters.is_empty() => conditionals += 1,
             Token::Identifier(_)
                 if delimiters.is_empty()
-                    && (starts_quantifier(token, tokens.clone().map(|(_, rest)| rest))
-                        || Counting::starting(header.get(index..).unwrap_or_default())
-                            .is_some()) =>
+                    && opens_condition(header.get(index..).unwrap_or_default(), &mut counting) =>
             {
                 conditionals += 1;
+            }
+            Token::Keyword(Keyword::In) if delimiters.is_empty() => {
+                counting &= names_member(&header, index);
             }
             Token::Colon if delimiters.is_empty() && conditionals > 0 => conditionals -= 1,
             Token::Colon | Token::ColonAssign | Token::Semicolon | Token::Indent
@@ -363,11 +365,30 @@ fn closes(open: Option<&Token>, close: &Token) -> bool {
     )
 }
 
-fn starts_quantifier<'a>(word: &Token, mut rest: impl Iterator<Item = &'a Token>) -> bool {
-    match (rest.next(), rest.next()) {
-        (Some(binder), Some(keyword)) => Quantifier::starting(word, binder, keyword).is_some(),
+fn opens_condition(window: &[Spanned], counting: &mut bool) -> bool {
+    if Counting::starting(window).is_some() {
+        *counting = true;
+        return true;
+    }
+    match window {
+        [word, binder, keyword, ..] => {
+            Quantifier::starting(&word.token, &binder.token, &keyword.token).is_some()
+                || (!*counting && opens_none(&word.token, &binder.token, &keyword.token))
+        }
         _ => false,
     }
+}
+
+fn opens_none(word: &Token, binder: &Token, keyword: &Token) -> bool {
+    matches!(word, Token::Identifier(name) if name == Quantifier::None.as_str())
+        && matches!(binder, Token::Identifier(_))
+        && *keyword == Token::Keyword(Keyword::In)
+}
+
+fn names_member(tokens: &[Spanned], at: usize) -> bool {
+    at.checked_sub(1)
+        .and_then(|index| tokens.get(index))
+        .is_some_and(|spanned| spanned.token == Token::Dot)
 }
 
 /// Buffer a lexical named-arrow header, not anonymous arrows or arrow text in

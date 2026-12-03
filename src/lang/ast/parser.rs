@@ -14,6 +14,7 @@ mod implicit;
 mod interpolated;
 mod is_assignment;
 mod list;
+mod nones;
 mod paths;
 mod patterns;
 mod postfix;
@@ -27,6 +28,7 @@ mod self_parameter;
 mod source;
 mod statement;
 mod template;
+mod tentative;
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -37,10 +39,11 @@ use crate::reasoning::Stage;
 use at_variable::Rejection;
 use axes::Axes;
 use braces::{Memos, Origin};
-use counted::{CountedPrefix, Counts};
+use counted::Counts;
 use implicit::Targets;
 use is_assignment::Items;
 use list::ListSeparators;
+use nones::Nones;
 use paths::Paths;
 use patterns::Patterns;
 use primary::ObjectValues;
@@ -48,6 +51,7 @@ use range::{Ranges, Reservation};
 use receiver::{Dots, Receiver};
 use section::Sections;
 use self_parameter::Selves;
+use tentative::Prefixes;
 
 pub(crate) use class::initializer;
 
@@ -164,6 +168,7 @@ struct Parser {
     paths: Paths,
     axes: Axes,
     patterns: Patterns,
+    nones: Nones,
     reservation: Reservation,
     operand: Option<Expr>,
     /// Python-style conditional attempts by `if` token position and nesting
@@ -176,7 +181,8 @@ struct Parser {
     at_variables: BTreeMap<usize, Rejection>,
     suppose_premises: HashMap<(usize, usize), Option<SupposePremise>>,
     while_conditions: HashMap<(usize, usize), Option<LoopCondition>>,
-    counted_prefixes: HashMap<(usize, usize, Items), Option<CountedPrefix>>,
+    counted_prefixes: Prefixes<(Expr, String, Expr)>,
+    none_prefixes: Prefixes<(String, Expr)>,
     if_statements: usize,
     guarded_assignment_depth: Option<usize>,
     misplaced_every: Option<Position>,
@@ -270,6 +276,7 @@ impl Parser {
             paths: Paths::Accepted,
             axes: Axes::Accepted,
             patterns: Patterns::Accepted,
+            nones: Nones::Accepted,
             reservation: Reservation::Open,
             operand: None,
             python_conditions: HashMap::new(),
@@ -279,6 +286,7 @@ impl Parser {
             suppose_premises: HashMap::new(),
             while_conditions: HashMap::new(),
             counted_prefixes: HashMap::new(),
+            none_prefixes: HashMap::new(),
             if_statements: 0,
             guarded_assignment_depth: None,
             misplaced_every: None,

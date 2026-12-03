@@ -242,7 +242,7 @@ fn only_the_new_cases_write_implicit_targets_and_they_run_every_assertion() {
     }
     assert_eq!(targets, 45);
     assert_eq!(assertions, 10);
-    assert_eq!(cases, 1485);
+    assert_eq!(cases, 1491);
 }
 
 #[test]

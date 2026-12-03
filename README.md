@@ -3536,6 +3536,33 @@ o.vip = true
   nested suites keep the class; function and class bodies do not. See the
   [root contract](nucleoid.spec.md#implicit-targets-in-class-level-conditionals).
 
+## None quantifiers
+
+**None quantifiers keep recalled products off the shelf**
+
+```nuc
+class Product
+eggs = Product(recalled=true, listed=true)
+safe = none p in Product: p.recalled && p.listed
+stocked = none p in Product: p.listed && p.empty
+assert: [safe, stocked], [false, true]
+milk = Product(listed=true, empty=true)
+assert: stocked, false
+eggs.listed = false
+assert: safe, true
+milk.listed = false
+stocked
+# return: true
+```
+
+- [NUC 189](docs/nuc-0189.md) adds the quantifier
+  `none NAME in COLLECTION: CONDITION` beside `all`, `any` and the counts.
+  It holds when the condition holds for no member: `safe` while no recalled
+  product is listed, and `stocked` while no listed product is empty.
+- Both claims stay live. The listed recalled eggs break `safe` and the
+  empty milk breaks `stocked`; taking each off the shelf mends its claim.
+  See the [root contract](nucleoid.spec.md#none-quantifiers).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every match to two players**

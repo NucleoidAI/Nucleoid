@@ -24178,6 +24178,61 @@ dx = 2
 # return: [4,3]"#);
 }
 
+/// Nucleoid states that no instance meets a condition with none
+#[rustfmt::skip]
+#[test]
+fn states_that_no_instance_meets_a_condition_with_none() {
+    let mut run = runner();
+    run(r#"class Machine
+press = Machine(hot=true, running=true)
+safe = none m in Machine: m.hot && m.running
+idle = none m in Machine: m.running && m.loaded
+assert: [safe, idle], [false, true]
+belt = Machine(running=true, loaded=true)
+assert: idle, false
+press.running = false
+assert: safe, true
+belt.running = false
+idle
+# return: true"#);
+}
+
+/// Nucleoid applies none to explanation steps and list items in functions
+#[rustfmt::skip]
+#[test]
+fn applies_none_to_explanation_steps_and_list_items_in_functions() {
+    runner()("def avoids(names) => none s in why total: s.node in names\ndef clean(words) => none w in words: w in [\"spam\", \"ad\"]\nfee = 4\ntotal = fee + 10\nassert: avoids([\"vat\", \"fee\"]), false\ntotal = 14\nassert: avoids([\"vat\", \"fee\"]), true\n[clean([\"hi\"]), clean([\"spam\", \"hi\"]), clean([\"hi\", \"ad\"])]\n# return: [true,false,false]");
+    let mut run = runner();
+    run("def avoids(names) => none s in why total: s.node in names");
+    run(r#"def clean(words) => none w in words: w in ["spam", "ad"]"#);
+    run("fee = 4");
+    run("total = fee + 10");
+    assert_eq!(run(r#"avoids(["vat", "fee"])"#), false);
+    run("total = 14");
+    assert_eq!(run(r#"avoids(["vat", "fee"])"#), true);
+    run(r#"[clean(["hi"]), clean(["spam", "hi"]), clean(["hi", "ad"])]
+
+# return: [true,false,false]"#);
+}
+
+/// Nucleoid marks objects with none in class level rules and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn marks_objects_with_none_in_class_level_rules_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Object
+a = Object(shown=true, volume=3, x=1)
+b = Object(shown=false, volume=9, x=0)
+c = Object(shown=true, volume=5, x=2)
+if none other in Object: other.shown && other.volume > $Object.volume:
+    $Object.largest = true
+$Object.leftmost = none other in Object: other.shown && other.x < $Object.x
+assert: [a.largest, b.largest, c.largest, a.leftmost, b.leftmost, c.leftmost], [undefined, true, true, true, true, false]
+try: c.shown = false; assert: a.largest, true; throw 1 catch: assert: error, 1
+[a.largest, c.shown]
+# return: [null,true]"#);
+}
+
 /// Nucleoid counts related instances with exactly in a nested quantifier
 #[rustfmt::skip]
 #[test]

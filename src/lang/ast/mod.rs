@@ -381,6 +381,7 @@ impl Noun {
 pub enum Quantifier {
     All,
     Any,
+    None,
 }
 
 impl Quantifier {
@@ -389,6 +390,7 @@ impl Quantifier {
         match self {
             Quantifier::All => "all",
             Quantifier::Any => "any",
+            Quantifier::None => "none",
         }
     }
 

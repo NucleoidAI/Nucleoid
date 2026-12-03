@@ -1,6 +1,5 @@
 use super::Parser;
-use super::at_variable::Rejection;
-use crate::error::{Position, Result};
+use crate::error::Result;
 use crate::lang::ast::Expr;
 use crate::lang::ast::counting::{self, Prefix};
 use crate::lang::ast::lexer::{Keyword, Token};
@@ -9,16 +8,6 @@ use crate::lang::ast::lexer::{Keyword, Token};
 pub(super) enum Counts {
     Accepted,
     Read,
-}
-
-#[derive(Clone)]
-pub(super) struct CountedPrefix {
-    count: Expr,
-    binder: String,
-    collection: Expr,
-    end: usize,
-    misplaced_every: Option<Position>,
-    at_variables: Vec<(usize, Rejection)>,
 }
 
 impl Parser {
@@ -47,28 +36,12 @@ impl Parser {
         let Some(prefix) = self.counting_at(0) else {
             return Ok(None);
         };
-        let attempt = (self.position, self.depth, self.items);
-        let outcome = if let Some(outcome) = self.counted_prefixes.get(&attempt) {
-            outcome.clone()
-        } else {
-            let outcome = self.attempt_counted_prefix(prefix);
-            self.counted_prefixes.insert(attempt, outcome.clone());
-            outcome
-        };
-        let Some(CountedPrefix {
-            count,
-            binder,
-            collection,
-            end,
-            misplaced_every,
-            at_variables,
-        }) = outcome
-        else {
+        let Some((count, binder, collection)) = self.tentative_prefix(
+            |parser| &mut parser.counted_prefixes,
+            |parser, start| parser.counting_prefix(start, prefix),
+        ) else {
             return Ok(None);
         };
-        self.position = end;
-        self.at_variables.extend(at_variables);
-        self.adopt(misplaced_every);
         let condition = self.expression_in(self.context)?;
         Ok(Some(Expr::Counted {
             counting: prefix.counting,
@@ -79,34 +52,13 @@ impl Parser {
         }))
     }
 
-    fn attempt_counted_prefix(&mut self, prefix: Prefix) -> Option<CountedPrefix> {
-        let start = self.position;
-        let at_variables = self.at_variables.clone();
-        let (parsed, misplaced_every) =
-            self.tentatively(|parser| parser.counting_prefix(start, prefix));
-        let end = self.position;
-        let recorded = self
-            .at_variables
-            .range(start..end)
-            .map(|(&at, &rejection)| (at, rejection))
-            .collect();
-        self.position = start;
-        self.at_variables = at_variables;
-        let (count, binder, collection) = parsed?;
-        Some(CountedPrefix {
-            count,
-            binder,
-            collection,
-            end,
-            misplaced_every,
-            at_variables: recorded,
-        })
-    }
-
     fn counting_prefix(&mut self, start: usize, prefix: Prefix) -> Option<(Expr, String, Expr)> {
         self.position = start + prefix.words;
-        let count = self.nested_expression(Self::unary).ok()?;
-        if self.position != start + prefix.binder {
+        let binder_at = start + prefix.binder;
+        let count = self
+            .reading_count(binder_at, |parser| parser.nested_expression(Self::unary))
+            .ok()?;
+        if self.position != binder_at {
             return None;
         }
         let Token::Identifier(binder) = self.advance() else {
