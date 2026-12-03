@@ -60,12 +60,10 @@ export async function start(puzzle_id: string = "9af7a82c") {
   for (let success = false; !success; ) {
     const attempt_number: number = train_attempts.length + 1;
     const attempt = {
-      class_declaration,
-      declarations,
-      output_canvas,
-      input_matrix: undefined,
-      output_matrix: undefined,
-      instances: undefined,
+      dataset: {
+        input_matrix: undefined,
+        instances: undefined,
+      },
       status: undefined,
       error: undefined,
     };
@@ -79,15 +77,13 @@ export async function start(puzzle_id: string = "9af7a82c") {
           output_matrix: dataset.output_matrix,
         });
 
-        attempt.input_matrix = dataset.input_matrix;
-        attempt.output_matrix = dataset.output_matrix;
-
         const { instances } = await learning.segment({
           attempts: train_attempts,
           train: { ...train, dataset: [dataset] },
         });
 
-        attempt.instances = instances;
+        attempt.dataset.input_matrix = dataset.input_matrix;
+        attempt.dataset.instances = instances;
 
         milestone.training_objects_segmented({ instances });
 
@@ -234,8 +230,11 @@ export async function start(puzzle_id: string = "9af7a82c") {
     test_instances = [];
 
     const attempt = {
+      dataset: {
+        input_matrix: undefined,
+        instances: undefined,
+      },
       status: undefined,
-      instances: undefined,
       error: undefined,
     };
 
@@ -252,7 +251,8 @@ export async function start(puzzle_id: string = "9af7a82c") {
 
     milestone.test_input_segmented({ instances });
 
-    attempt.instances = instances;
+    attempt.dataset.input_matrix = test_input_matrix;
+    attempt.dataset.instances = instances;
 
     for (const { input_instance_matrix } of instances) {
       const instance_name: string = next_instance_name();
