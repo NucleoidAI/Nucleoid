@@ -170,6 +170,7 @@ statement
       | valueAssignment
       | isAssignment
       | predicateSentence
+      | implicitTarget                    /* the statement of its written-out target */
       | expression                        /* Stmt::Assign or Stmt::Expression */
 
 /* Without a value only before NEWLINE, ';', DEDENT, '}' or EOF; any other
@@ -289,6 +290,50 @@ classReference
     ::= CLASS_REF
       | spelledClass
       | LPAREN classReference RPAREN
+
+/*
+ * Implicit-target contract (NUC 188):
+ * - Recognition: only in the final parse of the parse-pass contract and the
+ *   final parses of its later runs, with their header probes, which carry
+ *   the class, and their interpolations, which start without one, never
+ *   in a pass that reads no receivers. A
+ *   statement whose first token is DOT, directly followed by a name or
+ *   keyword and itself after a token in operand position (NEWLINE, INDENT,
+ *   DEDENT, ';', COLON or LBRACE at a statement start), standing in a suite
+ *   that has a class, is an implicitTarget of that class.
+ * - The class of a suite: an ifStmt clause, an elseClause's ifStmt or a
+ *   directCondition gives its body the first class reference that its
+ *   clauseExpression holds, as Expression::class_reference finds it:
+ *   CLASS_REF and the 'any C' and 'all C' spellings, inside
+ *   expression-bodied lambdas too. A clause whose condition holds none, an
+ *   else body, and the bodies of the other statements keep the class of
+ *   the body they stand in. The top level has none; function, lambda and
+ *   arrow bodies start with none, and in classBody code no ifStmt gives one.
+ * - The statement is read as 'CLASS_REF DOT property ...' is read, with the
+ *   class as the CLASS_REF before the DOT: its target continues as a postfix
+ *   chain, counted as the written-out chain, and the statement must be an
+ *   assignment: assignmentOperator, VALUE_ASSIGN, the COALESCE VALUE_ASSIGN
+ *   or AND_AND VALUE_ASSIGN pair, or IS. Any other dot-led statement, such as
+ *   an expression statement, DELETE or THROW, keeps "Unexpected '.'" at its
+ *   property.
+ * - The value has the receiver of the written-out target under the
+ *   receiver-read contract. After IS the value is read as the isAssignment
+ *   value is, words included, but with that receiver, and where that
+ *   contract reads receivers a DOT directly after IS and followed by a name
+ *   begins a receiverRead; an implicitTarget with IS is never juxtaposed.
+ *   Written-out isAssignment values keep their readings, and inside them
+ *   dots read no receivers.
+ * - A mustache interpolation never reads an implicitTarget, in any of its
+ *   passes, so a group that holds one stays text.
+ * - It builds the tree of the written-out spelling, and no node records it.
+ */
+implicitTarget
+    ::= DOT property (version | member | subscript | call)*
+        ( assignmentOperator expression
+        | VALUE_ASSIGN expression
+        | COALESCE VALUE_ASSIGN expression
+        | AND_AND VALUE_ASSIGN expression
+        | IS expression )                 /* Stmt::Assign and the others, as CLASS_REF DOT property ... */
 
 /* Only where the pattern begins the input or follows NEWLINE, ';', INDENT,
    DEDENT, LBRACE or COLON, so never after another statement on its line;
@@ -1075,9 +1120,11 @@ atVariable
  *   of an interpolation. Never at the start of a statement, of a call
  *   argument or of an assertStmt argument, where selector and the accepted
  *   errors keep their readings, and never in an isAssignment value,
- *   including assignments nested in it.
+ *   including assignments nested in it, apart from the IS value of an
+ *   implicitTarget under the implicit-target contract.
  * - An assignment whose target begins with a receiverRead keeps the
- *   accepted error "Unexpected '.'" at its property.
+ *   accepted error "Unexpected '.'" at its property, unless it is an
+ *   implicitTarget.
  * - It builds Expr::Member over a copy of the receiver path, the tree of
  *   'receiver DOT property'. Postfix suffixes continue it as one chain, as
  *   after '(' receiver ')' DOT property.
@@ -1697,7 +1744,8 @@ REGEX_ESCAPE
  * start) or a template, one final parse reads receiverRead, with 'is'
  * comparisons when the source holds 'is' or a template and with
  * comprehensions when it holds 'for' or a template, and with the THIS
- * receivers of the instance-read contract. When it fails too, its
+ * receivers of the instance-read contract and the implicitTarget of the
+ * implicit-target contract. When it fails too, its
  * error replaces the accepted one only when it lies further into the source.
  * Passes run and succeed or fail exactly as without the EVERY rule of the
  * spelled-class contract. When the kept pass read an EVERY spelledClass
@@ -1835,7 +1883,8 @@ REGEX_ESCAPE
  * mustache interpolation never makes a parse pass fail and never asks for
  * one, so no group's reading depends on how another group or string reads.
  * Its dots are those of the pass that reads its string, so a receiver dot
- * in a group reads only when another statement asks for the receivers pass.
+ * in a group reads only when another statement asks for the receivers pass,
+ * as an implicitTarget does. A group never reads an implicitTarget itself.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -1915,6 +1964,9 @@ REGEX_ESCAPE
  * $C is w                  -> $C.w = true, also spelled every C is w,
  *                             any C is w and all C is w.
  * o.p = .a + .b            -> o.p = o.a + o.b, in the final parse.
+ * if $C.k: .p is .q        -> if $C.k: $C.p is $C.q, in the final parse; the
+ *                             same for every assignment operator, in every
+ *                             suite that has the class C (NUC 188).
  * def m() => .a + .b       -> def m() => this.a + this.b, in a classBody's
  *                             final parse.
  * new X(...)               -> X(...).
@@ -2066,6 +2118,16 @@ REGEX_ESCAPE
  * src\lang\ast\parser.rs, receivers set in parser\expression.rs and
  * parser\statement.rs, reads in parser\primary.rs and parser\postfix.rs, and
  * the operand-position rule in src\lang\ast\lexer\token.rs.
+ * Implicit targets: parser\implicit.rs, with the final-parse mode set in
+ * src\lang\ast\parser.rs, the class of each clause in parser\control.rs,
+ * the statement head in parser\statement.rs, the resets for function
+ * bodies in parser\function.rs and parser\primary.rs and for class bodies
+ * in parser\class.rs, the target-start exemption in parser\receiver.rs,
+ * the operand slot in parser\postfix.rs, the is statement and the shared
+ * is value in parser\is_assignment.rs, the class and the mode carried into the
+ * accepted probe in parser\statement.rs, and the mode carried through
+ * Origin into interpolations, with the Written mode of mustache groups, in
+ * parser\braces.rs.
  * Instance receivers: parser\receiver.rs, set for class bodies in
  * parser\class.rs, kept for variables in parser\destructuring.rs, left out
  * of nested functions in parser\primary.rs, parser\function.rs,

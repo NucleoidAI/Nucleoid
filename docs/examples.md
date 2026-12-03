@@ -4985,6 +4985,35 @@ a.parcels.pop()
   first order too. See [NUC 186](nuc-0186.md) and the
   [root contract](../nucleoid.spec.md#swift-boundary-and-predicate-method-aliases).
 
+## Implicit targets in class-level conditionals
+
+**Implicit targets keep every item's reorder state**
+
+```nuc
+class Item
+restock = 20
+if $Item.low:
+    .status is low
+    .order = restock
+    .supplier = "acme"
+    .priority is 1
+    .label = "reorder"
+i = Item()
+assert: [i.status, i.order], [undefined, undefined]
+i.low = true
+assert: [i.status, i.order, i.supplier, i.priority, i.label], ["low", 20, "acme", 1, "reorder"]
+restock = 30
+i.order
+# return: 30
+```
+
+- One condition states the rule of every item that runs low: its status,
+  order size, supplier, priority and label. The condition `$Item.low`
+  names the class, so each line of the suite begins with a dot.
+- The suite is a class-level rule: it reaches each item once it runs low,
+  and its order follows `restock`. See [NUC 188](nuc-0188.md) and the
+  [root contract](../nucleoid.spec.md#implicit-targets-in-class-level-conditionals).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every room within its beds**

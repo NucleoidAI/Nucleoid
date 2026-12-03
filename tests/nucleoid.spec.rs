@@ -24082,6 +24082,102 @@ try: File.allSatisfy("~") catch: assert: error, "TypeError: every expects a func
 # return: ["notes~",false,true]"#);
 }
 
+/// Nucleoid sets the properties of a class level conditional with implicit targets
+#[rustfmt::skip]
+#[test]
+fn sets_the_properties_of_a_class_level_conditional_with_implicit_targets() {
+    let mut run = runner();
+    run(r#"class Shape
+a = Shape(flat=true)
+if $Shape.flat:
+    .color is red
+    .width is 3
+    .height is 1
+    .x is 0
+    .y is 2
+    .label = "bar"
+b = Shape()
+assert: [a.color, a.width, a.height, a.x, a.y, a.label, b.color, b.width], ["red", 3, 1, 0, 2, "bar", undefined, undefined]
+b.flat = true
+[b.color, b.width, b.height, b.x, b.y, b.label]
+# return: ["red",3,1,0,2,"bar"]"#);
+}
+
+/// Nucleoid gives the else and elif suites of a class level conditional implicit targets
+#[rustfmt::skip]
+#[test]
+fn gives_the_else_and_elif_suites_of_a_class_level_conditional_implicit_targets() {
+    let mut run = runner();
+    run(r#"class Cell
+if $Cell.n > 5:
+    .size is big
+    .icon is star
+    .shade is 9
+    .score is .n * 2
+elif $Cell.n > 1:
+    .size is small
+    .shade is 4
+    .score is .n
+    .layer is 2
+else:
+    .size is none
+    .alert = "empty"
+    .layer is 3
+a = Cell(n=8)
+c = Cell(n=1)
+assert: [a.size, a.icon, a.shade, a.score, c.size, c.icon, c.alert, c.layer], ["big", "star", 9, 16, "none", undefined, "empty", 3]
+c.n = 3
+[c.size, c.shade, c.score, c.layer]
+# return: ["small",4,3,2]"#);
+}
+
+/// Nucleoid keeps implicit targets in a nested if and rolls them back with a failed update
+#[rustfmt::skip]
+#[test]
+fn keeps_implicit_targets_in_a_nested_if_and_rolls_them_back_with_a_failed_update() {
+    let mut run = runner();
+    run(r#"class Order
+express = false
+if $Order.paid:
+    .tier is gold
+    .gift = "mug"
+    .points is 5
+    .badge is star
+    if express:
+        .carrier is air
+        .days is 1
+        .fee = 9
+        .box is small
+a = Order(paid=true)
+b = Order()
+if b.fee: throw "unpaid"
+assert: [a.tier, a.gift, a.points, a.badge, a.carrier], ["gold", "mug", 5, "star", undefined]
+express = true
+assert: [a.carrier, a.days, a.fee, a.box], ["air", 1, 9, "small"]
+try: b.paid = true catch: assert: [error, b.tier, b.fee], ["unpaid", undefined, undefined]"#);
+}
+
+/// Nucleoid reads the class in an is value that starts with a dot after an implicit target
+#[rustfmt::skip]
+#[test]
+fn reads_the_class_in_an_is_value_that_starts_with_a_dot_after_an_implicit_target() {
+    let mut run = runner();
+    run(r#"class Piece
+dx = 1
+if $Piece.mover:
+    .x is .x@first + dx
+    .y is .y@first - dx
+    .color is blue
+    .layer is 2
+    .tag = "moved"
+a = Piece(mover=true, x=2, y=5)
+b = Piece()
+assert: [a.x, a.y, a.color, a.layer, a.tag, b.color, b.layer], [3, 4, "blue", 2, "moved", undefined, undefined]
+dx = 2
+[a.x, a.y]
+# return: [4,3]"#);
+}
+
 /// Nucleoid counts related instances with exactly in a nested quantifier
 #[rustfmt::skip]
 #[test]

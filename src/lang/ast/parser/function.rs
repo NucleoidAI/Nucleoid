@@ -97,7 +97,7 @@ impl Parser {
     }
 
     pub(super) fn function_statement(&mut self) -> Result<Stmt> {
-        self.without_instance(Self::function_declaration)
+        self.function_body(Self::function_declaration)
             .map(Stmt::Function)
     }
 

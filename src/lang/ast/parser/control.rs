@@ -27,6 +27,19 @@ impl Parser {
     fn condition_clause(&mut self) -> Result<Stmt> {
         self.if_statements += 1;
         let condition = self.clause_expression()?;
+        let class = self.clause_class(&condition);
+        let (consequent, alternate) = self.with_class(class, Self::clause_suites)?;
+
+        debug_assert!(self.if_statements > 0);
+        self.if_statements -= 1;
+        Ok(Stmt::If {
+            condition,
+            consequent,
+            alternate,
+        })
+    }
+
+    fn clause_suites(&mut self) -> Result<(Vec<Stmt>, Option<Box<Stmt>>)> {
         // Explicit colons retain every accepted suite and diagnostic. Only a
         // real indented body can select the optional conditional spelling.
         let consequent = if self.check(&Token::Colon) || !self.has_indented_body(0) {
@@ -56,13 +69,7 @@ impl Parser {
             self.position = checkpoint;
         }
 
-        debug_assert!(self.if_statements > 0);
-        self.if_statements -= 1;
-        Ok(Stmt::If {
-            condition,
-            consequent,
-            alternate,
-        })
+        Ok((consequent, alternate))
     }
 
     /// Qualify a nonempty, balanced header without consuming tokens or parsing

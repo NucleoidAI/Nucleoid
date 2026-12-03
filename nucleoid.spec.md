@@ -5638,7 +5638,9 @@ statement positions; caught values and transaction recovery are unchanged.
     nested in it: `$Obj.h is .h * 2` and `o.p is .a` still run as two
     statements, and `$Obj.d is 2 * .h` keeps its error;
   - a dot that begins a statement or the target of an assignment, as in
-    `.a = 1`, `.a.push(1)` in a function body and `o.p = (.a = 1)`;
+    `.a = 1`, `.a.push(1)` in a function body and `o.p = (.a = 1)`, apart
+    from the implicit targets of
+    [Implicit targets in class-level conditionals](#implicit-targets-in-class-level-conditionals);
   - every position outside the value of an assignment with a receiver:
     statements, conditions and headers, `return`, `throw` and `assert` at
     the top level, the values of variables, destructuring declarations and
@@ -5737,7 +5739,9 @@ statement positions; caught values and transaction recovery are unchanged.
   - a dot that begins a statement or the target of an assignment, as in
     `.count += 1`, `.items.push(x)` and `(.w = 1)`, including the first
     statement of a same-line suite, as in `if c: .w` and
-    `suppose this.w = 5: .w * 2`;
+    `suppose this.w = 5: .w * 2`, since the code of a class body gives no
+    class to the implicit targets of
+    [Implicit targets in class-level conditionals](#implicit-targets-in-class-level-conditionals);
   - a dot after a token that is not in operand position, so `while .n > 0:`
     keeps its accepted error while `while 0 < .n:` reads, and `x .a` stays
     member access;
@@ -5849,6 +5853,110 @@ assert(t.raised(), [105, 95])
 t.promote(bob)
 # return: 95
 ~~~
+
+## Implicit targets in class-level conditionals
+
+- [NUC 188](docs/nuc-0188.md) lets the suites of a class-level conditional
+  write their targets with a leading dot: under `if $Tile.wall:`, the
+  statement `.color is gray` is `$Tile.color is gray`, and
+  `.cost is .size * 3` is `$Tile.cost is $Tile.size * 3`. No token, keyword,
+  syntax tree node, error type or message is added.
+- **Implicit targets.** An implicit target is an assignment statement whose
+  first token is `.`, directly followed by a name, in a suite that has a
+  class. The name is an identifier, or a keyword in its canonical spelling,
+  as after any `.`. The assignment forms are `=`, `:=`, `??:=`, `&&:=`, the
+  compound assignments `+=`, `-=`, `*=`, `**=`, `/=`, `%=`, `&&=` and `||=`,
+  and the `is` assignments of [Is assignments](#is-assignments), bare words
+  and `is not` included.
+- The parser places the class reference `$CLASS` before the dot, so the
+  statement is its written-out spelling `$CLASS.NAME ...`. The target
+  continues as member access does, so `.inner.flag = true` is
+  `$Box.inner.flag = true`, and a versioned, indexed or called target such
+  as `.x@first = 1` or `.xs[0] = 5` raises what its written-out spelling
+  raises when it runs.
+- **The class of a suite.** The suite of an `if`, an `elif`, an `else if`
+  or a direct alternative of
+  [Direct conditional alternatives](#direct-conditional-alternatives) has
+  the class of its condition: the first class reference that the condition
+  reads, written `$Name`, `any Name` or `all Name` and looked for inside
+  expression-bodied lambdas too, which is the class the runtime files the
+  conditional under. A clause whose condition reads no class reference keeps
+  the class of the clause it continues, and an `else` suite takes the class
+  of its `if`.
+- A nested `if` whose condition reads no class reference keeps the class of
+  the suite it stands in, as do the suites of `for`, `while`, `repeat`,
+  `try`, `catch`, `except`, `finally`, `defer` and `suppose` and the braced
+  blocks nested in such a suite, at any depth. Colon-free suites of
+  [Colon-free indented conditional suites](#colon-free-indented-conditional-suites)
+  and same-line suites have the class too.
+- The class never crosses into a function body or a class body. An `if` in
+  the body of a `def` or `function` declaration, a `function` expression, a
+  lambda, an arrow or an object method has the class of its own condition,
+  as at the top level, and every `if` in the code of a class body, its
+  methods and constructors included, gives no class. A condition that reads
+  no class reference gives its suites none, and a class that only the
+  suite's statements name never gives one.
+- Whether the class exists is decided when the program runs, exactly as for
+  the written-out spelling: a condition over an undeclared class gives the
+  results and errors of `$Name` written out.
+- **Values.** The value of an implicit target reads a leading dot as
+  [Implicit receiver properties](#implicit-receiver-properties) reads it in
+  the value of the written-out target: the receiver of `$CLASS.NAME` is
+  `$CLASS`, and the innermost assignment decides. That holds for `is` values
+  too, where a dot directly after `is` begins the value:
+  `.x is .x@first - 1` is `$CLASS.x is $CLASS.x@first - 1`, and
+  `.height is 1 + .volume - .width` reads `$CLASS.volume` and
+  `$CLASS.width`. A dot-led `is` statement is always this assignment, never
+  the two juxtaposed statements of [Is assignments](#is-assignments).
+- **Kept readings.** These keep their accepted readings and errors:
+  - a dot-led statement in a suite without a class: at the top level, in a
+    suite whose condition reads no class reference, in a function body
+    outside such an `if` and in the code of a class body, so `.a = 1` and
+    `x = 1` followed by `if x > 0: .a = 1` keep
+    `SyntaxError("Unexpected '.'")`;
+  - a dot-led statement that is not an assignment, such as `.items.push(1)`
+    and `.size`, and `delete .p` and `throw .p`;
+  - a dot-led target inside an expression, as in `.p = (.q = 1)`, and a
+    destructuring target, as in `.a, .b = [1, 2]`;
+  - dots in conditions, as in `if .a: x = 1`;
+  - written-out `is` assignments: `$Obj.h is .h * 2` still runs as the
+    statements `$Obj.h` and `is.h * 2`, and `$Obj.d is 2 * .h` keeps its
+    error, inside class-level suites too;
+  - a mustache group of
+    [Mustache string interpolation](#mustache-string-interpolation) whose
+    text holds a dot-led statement, as in
+    `"{{(function() { if $C.k: .x = 1 })}}"`, which stays text.
+- **The written-out spelling.** The parser builds the tree of the written-out
+  statement, so evaluation, dependencies, class-level rules, liveness,
+  `.value` snapshots, state versions, `why`, `affects`, rendering, graph and
+  block keys, rollback and run-time errors are those of `$CLASS.NAME ...`,
+  and rendering prints the written-out spelling.
+- **Parse passes.** Implicit targets are read only in the final parse of
+  [Implicit receiver properties](#implicit-receiver-properties) and the
+  final parses of the later runs, with their probes and interpolations,
+  which run after every accepted parse has failed. Mustache groups never
+  read them. Every implicit target holds a `.` directly followed by a name
+  at the start of a statement, which triggers that parse. When it fails
+  too, the input reports whichever of the accepted error and its own lies
+  further into the source, the accepted one on a tie. A condition that
+  writes `every Name` reports `Use all instead of every inside if`, as its
+  written-out spelling does.
+- Because an implicit target is read in that final parse, the program's
+  other parts are read there too, as with any receiver read: a mustache
+  group in it reads a leading dot as a receiver read, so under
+  `if $Tile.wall:` the value of `.label = "{{.size}}-tile"` reads
+  `$Tile.size`, as `$Tile.label = "{{.size}}-tile"` does in a program that
+  also holds a receiver read, while that line alone keeps the group as
+  text.
+- **Compatibility.** Only inputs that failed to parse at the accepted
+  revision change. At the accepted revision every implicit target raised
+  `SyntaxError("Unexpected '.'")` at the name after its dot.
+- The four entries beginning
+  `Nucleoid sets the properties of a class level conditional with implicit targets`
+  through
+  `Nucleoid reads the class in an is value that starts with a dot after an implicit target`
+  specify the executable behavior. `tests/implicit_targets.rs` executes the
+  rest.
 
 ## In-place list sorting
 
@@ -31746,6 +31854,86 @@ try: f.name = "~notes" catch: assert: [error, f.temp, f.backup], ["temporary", f
 try: File.allSatisfy("~") catch: assert: error, "TypeError: every expects a function"
 [f.name, f.temp, f.backup]
 # return: ["notes~",false,true]
+---
+# Nucleoid sets the properties of a class level conditional with implicit targets
+
+class Shape
+a = Shape(flat=true)
+if $Shape.flat:
+    .color is red
+    .width is 3
+    .height is 1
+    .x is 0
+    .y is 2
+    .label = "bar"
+b = Shape()
+assert: [a.color, a.width, a.height, a.x, a.y, a.label, b.color, b.width], ["red", 3, 1, 0, 2, "bar", undefined, undefined]
+b.flat = true
+[b.color, b.width, b.height, b.x, b.y, b.label]
+# return: ["red",3,1,0,2,"bar"]
+---
+# Nucleoid gives the else and elif suites of a class level conditional implicit targets
+
+class Cell
+if $Cell.n > 5:
+    .size is big
+    .icon is star
+    .shade is 9
+    .score is .n * 2
+elif $Cell.n > 1:
+    .size is small
+    .shade is 4
+    .score is .n
+    .layer is 2
+else:
+    .size is none
+    .alert = "empty"
+    .layer is 3
+a = Cell(n=8)
+c = Cell(n=1)
+assert: [a.size, a.icon, a.shade, a.score, c.size, c.icon, c.alert, c.layer], ["big", "star", 9, 16, "none", undefined, "empty", 3]
+c.n = 3
+[c.size, c.shade, c.score, c.layer]
+# return: ["small",4,3,2]
+---
+# Nucleoid keeps implicit targets in a nested if and rolls them back with a failed update
+
+class Order
+express = false
+if $Order.paid:
+    .tier is gold
+    .gift = "mug"
+    .points is 5
+    .badge is star
+    if express:
+        .carrier is air
+        .days is 1
+        .fee = 9
+        .box is small
+a = Order(paid=true)
+b = Order()
+if b.fee: throw "unpaid"
+assert: [a.tier, a.gift, a.points, a.badge, a.carrier], ["gold", "mug", 5, "star", undefined]
+express = true
+assert: [a.carrier, a.days, a.fee, a.box], ["air", 1, 9, "small"]
+try: b.paid = true catch: assert: [error, b.tier, b.fee], ["unpaid", undefined, undefined]
+---
+# Nucleoid reads the class in an is value that starts with a dot after an implicit target
+
+class Piece
+dx = 1
+if $Piece.mover:
+    .x is .x@first + dx
+    .y is .y@first - dx
+    .color is blue
+    .layer is 2
+    .tag = "moved"
+a = Piece(mover=true, x=2, y=5)
+b = Piece()
+assert: [a.x, a.y, a.color, a.layer, a.tag, b.color, b.layer], [3, 4, "blue", 2, "moved", undefined, undefined]
+dx = 2
+[a.x, a.y]
+# return: [4,3]
 ---
 # Nucleoid counts related instances with exactly in a nested quantifier
 

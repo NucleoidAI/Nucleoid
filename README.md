@@ -3508,6 +3508,34 @@ gate
   satisfies `every`. See the
   [root contract](nucleoid.spec.md#swift-boundary-and-predicate-method-aliases).
 
+## Implicit targets in class-level conditionals
+
+**Implicit targets state an order's perks once**
+
+```nuc
+class Order
+if $Order.vip:
+    .tier is gold
+    .shipping is 0
+    .gift = "mug"
+    .points is 2
+    .support = "phone"
+o = Order()
+assert: [o.tier, o.shipping], [undefined, undefined]
+o.vip = true
+[o.tier, o.shipping, o.gift, o.points, o.support]
+# return: ["gold",0,"mug",2,"phone"]
+```
+
+- [NUC 188](docs/nuc-0188.md) lets a class-level conditional name its class
+  once. In the suite of `if $Order.vip:`, an assignment that begins with a
+  dot states a property of that class: `.tier is gold` is
+  `$Order.tier is gold` and `.gift = "mug"` is `$Order.gift = "mug"`.
+- The suite is the same live rule as its written-out spelling: `o` has no
+  perks until it turns VIP, and then every line applies to it. `else` and
+  nested suites keep the class; function and class bodies do not. See the
+  [root contract](nucleoid.spec.md#implicit-targets-in-class-level-conditionals).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every match to two players**

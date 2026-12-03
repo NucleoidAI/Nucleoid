@@ -10,6 +10,7 @@ mod destructuring;
 mod enumeration;
 mod expression;
 mod function;
+mod implicit;
 mod interpolated;
 mod is_assignment;
 mod list;
@@ -37,6 +38,7 @@ use at_variable::Rejection;
 use axes::Axes;
 use braces::{Memos, Origin};
 use counted::{CountedPrefix, Counts};
+use implicit::Targets;
 use is_assignment::Items;
 use list::ListSeparators;
 use paths::Paths;
@@ -152,6 +154,9 @@ struct Parser {
     in_class: bool,
     dots: Dots,
     receiver: Receiver,
+    class: Option<String>,
+    implicit_head: Option<usize>,
+    targets: Targets,
     selves: Selves,
     sections: Sections,
     ranges: Ranges,
@@ -255,6 +260,9 @@ impl Parser {
             in_class: false,
             dots: Dots::Accepted,
             receiver: Receiver::Absent,
+            class: None,
+            implicit_head: None,
+            targets: Targets::Accepted,
             selves: Selves::Accepted,
             sections: Sections::Accepted,
             ranges: Ranges::Accepted,
@@ -313,6 +321,7 @@ impl Parser {
             words,
             lists,
             dots: Dots::Receivers,
+            targets: self.origin.targets.received(),
             ..self.rewound()
         };
         let parsed = parse(self).map_err(|reread| furthest(accepted, reread))?;

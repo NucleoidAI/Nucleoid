@@ -110,7 +110,7 @@ impl Parser {
     fn function_literal(&mut self) -> Result<Expr> {
         let list = self.parameters()?;
         let items = self.leave_items();
-        let body = self.without_instance(Self::braced);
+        let body = self.function_body(Self::braced);
         self.items = items;
         let body = body?;
         Ok(Expr::Function(Arc::new(Function::destructuring(
@@ -206,7 +206,7 @@ impl Parser {
 
     pub(super) fn arrow_body(&mut self, list: ParameterList) -> Result<Expr> {
         let items = self.leave_items();
-        let body = self.without_instance(|parser| {
+        let body = self.function_body(|parser| {
             if parser.check(&Token::LeftBrace) {
                 parser.braced().map(FunctionBody::Block)
             } else {
@@ -286,7 +286,7 @@ impl Parser {
         }
         self.expect(&Token::Colon)?;
         let items = self.leave_items();
-        let body = self.without_instance(|parser| parser.expression_in(parser.context));
+        let body = self.function_body(|parser| parser.expression_in(parser.context));
         self.items = items;
         let body = body?;
 
