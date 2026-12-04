@@ -67,6 +67,7 @@ const INDENT: &str = "    ";
     version,
     about = "Nucleoid declarative logic runtime"
 )]
+#[expect(clippy::struct_excessive_bools)]
 struct Cli {
     /// A source file to run. Without one, statements are read from the terminal.
     file: Option<PathBuf>,
@@ -95,6 +96,13 @@ struct Cli {
         help = "Fix the current time, in milliseconds since the Unix epoch or as a date"
     )]
     now: Option<SystemTime>,
+
+    #[arg(
+        long,
+        requires = "file",
+        help = "Check the file's syntax without running it"
+    )]
+    check: bool,
 }
 
 fn main() -> ExitCode {
@@ -112,6 +120,10 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
+
+            if cli.check {
+                return check_syntax(&source);
+            }
 
             match runtime.run(&source) {
                 Ok(value) => {
@@ -147,6 +159,16 @@ fn main() -> ExitCode {
             }
         }
         None => interactive::repl(&mut runtime, cli.json, cli.graph),
+    }
+}
+
+fn check_syntax(source: &str) -> ExitCode {
+    match Runtime::check(source) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
     }
 }
 

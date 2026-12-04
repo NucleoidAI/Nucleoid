@@ -34836,3 +34836,50 @@ assert(solo.map(s -> s.node), ["alone"])
 - No syntax, keyword, lexer token, built-in or dependency is added. No
   program can set or remove the setting, or read it other than through the
   three readings.
+
+## Command-line syntax check
+
+- [NUC 194](docs/nuc-0194.md) gives the command line a syntax check.
+  `nucleoid --check FILE`, or `nucleoid FILE --check`, reads `FILE` exactly
+  as a file run reads it and calls `Runtime::check` on its text, which
+  compiles it with `statement::compile`, the step `run` takes before it
+  executes anything.
+- Nothing runs: no statement executes, no declaration is filed, no
+  assertion is evaluated, the clock is not read and no step is spent, so no
+  result, graph or value is printed.
+- A file that compiles prints nothing, on standard output or standard error,
+  and exits with status 0.
+- A file that does not compile prints the error that compiling reports,
+  followed by a line break, on standard error, and exits with status 1. It
+  is exactly the text that a run of the same file prints: the error's kind,
+  its message and, when it has one, its position, as in
+  `SyntaxError: Unexpected ',' (line 2, column 10)`.
+  - The lexer and the parser raise `SyntaxError`s: unexpected characters,
+    an unterminated string or template literal among them, unexpected
+    tokens, unterminated blocks, block comments, template and f-string
+    expressions, missing indented blocks, and the nesting and size limits.
+  - The parser also raises `TypeError("<name> is not an operation")`, without
+    a position, for a word after `|>` that names no operation, so
+    `y = x |> foo` prints `TypeError: foo is not an operation`.
+- A file that cannot be read prints `nucleoid: cannot read <path>: <reason>`
+  on standard error and exits with status 1, as a run does. A file that is
+  not UTF-8 gives the reason `stream did not contain valid UTF-8`.
+- For every file, `--check` therefore fails exactly when a run of the file
+  fails before its first statement starts, with the same standard error and
+  exit status, and succeeds otherwise.
+- Errors that a run raises while statements execute are out of its reach:
+  `ReferenceError`s, `TypeError`s, thrown values, failed assertions, the loop
+  and step limits, and run-time `SyntaxError`s such as
+  `Cannot assign to [a,b]` from `[a, b] = pair` and
+  `Invalid regular expression: ...` from an invalid regex literal.
+- `--json`, `--graph`, `--plain`, `--max-steps N` and `--now TIME` only
+  configure a run or an interactive session, so with `--check` they are
+  accepted and have no effect. Clap still validates their values and its
+  other usage rules, and fails with its usage error and exit status 2
+  before the file is read.
+- `--check` needs a file. Without one, clap fails with
+  `error: the following required arguments were not provided:`, naming
+  `<FILE>`, and exit status 2, so no REPL or workspace opens.
+- `--help` lists `--check` with `Check the file's syntax without running it`.
+- Without `--check`, every invocation behaves as before. No syntax, keyword,
+  lexer token, built-in, library API or dependency is added.

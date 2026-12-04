@@ -115,6 +115,15 @@ both interactive interfaces, and combines with `--max-steps`. Without the
 option the system clock is read. The Rust library's
 `Runtime::set_fixed_time` does the same; see [NUC 191](docs/nuc-0191.md).
 
+`nucleoid --check FILE` checks that a file parses without running it, for
+tools that generate programs and need to know before they run, store or show
+them. It prints nothing and exits with status 0 when the file parses, and
+otherwise prints the error that a run would print, such as
+`SyntaxError: Unexpected ',' (line 2, column 10)`, and exits with status 1.
+Errors that only running finds, such as an undefined name, are not reported.
+The Rust library's `Runtime::check` does the same; see
+[NUC 194](docs/nuc-0194.md).
+
 ### C-style comments
 
 Hash (`#`) line comments, `//` line comments and non-nesting `/* ... */`

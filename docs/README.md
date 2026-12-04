@@ -7812,3 +7812,22 @@ This document is licensed under the Apache License, Version 2.0. See
   it, and no syntax is added. The
   [normative contract](../nucleoid.spec.md#fixed-runtime-clock) gives the
   rounding, the limits and the times `--now` accepts.
+
+## Command-line syntax check
+
+- [NUC 194](nuc-0194.md) lets a script or an agent ask whether a file parses
+  without running it. `nucleoid --check FILE` reads the file as a run does
+  and compiles it with `Runtime::check`, the step a run takes before any
+  statement executes. Nothing runs, so nothing is printed or derived, and
+  the clock is not read.
+- A file that compiles prints nothing and exits with status 0. A file that
+  does not prints exactly the error that a run of it prints, such as
+  `SyntaxError: Unexpected ',' (line 2, column 10)`, on standard error and
+  exits with status 1, and so does a file that cannot be read.
+- Errors raised while a program runs, run-time `SyntaxError`s such as
+  `Cannot assign to [a,b]` included, are out of its reach. `--json`,
+  `--graph`, `--plain`, `--max-steps` and `--now` are accepted and have no
+  effect, `--check` without a file is a usage error with exit status 2, and
+  runs without `--check` are unchanged. The
+  [normative contract](../nucleoid.spec.md#command-line-syntax-check)
+  describes the errors it reports.
