@@ -1,0 +1,1772 @@
+{
+  "class_declaration": "class Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, color: int, marker_color: int):\n    this.grid is grid\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.color is color\n    this.marker_color is marker_color",
+  "declarations": [
+    "if $Object.marker_color is 0 or [cell for cell in $Object.grid.flat() if cell is not $Object.color@first] is not [$Object.marker_color]:\n    throw 'Object grid {{$Object.grid}} is not a box of color {{$Object.color@first}} with one marker of color {{$Object.marker_color}}'",
+    "if $Object.kind is l8685:\n    $Object.color is $Object.marker_color"
+  ],
+  "output_canvas": "EXACT",
+  "rejected_attempts": [
+    {
+      "dataset": {
+        "input_matrix": [
+          [0, 0, 0, 0, 0, 0],
+          [1, 4, 1, 2, 2, 0],
+          [1, 1, 1, 8, 2, 0],
+          [0, 0, 0, 0, 0, 0]
+        ],
+        "instances": [
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [1, 4, 1, 2, 2, 0],
+              [1, 1, 1, 8, 2, 0],
+              [0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [4, 4, 4, 8, 8, 0],
+              [4, 4, 4, 8, 8, 0],
+              [0, 0, 0, 0, 0, 0]
+            ]
+          }
+        ]
+      },
+      "status": "REJECTED",
+      "error": "Nucleoid execution failed: Object grid [[1,4,1,2,2],[1,1,1,8,2]] is not a box of color 1 with one marker of color 4 (line 23, column 1)"
+    },
+    {
+      "dataset": {
+        "input_matrix": [
+          [6, 6, 6, 0, 0, 0],
+          [6, 3, 6, 0, 5, 5],
+          [6, 6, 6, 0, 5, 5],
+          [0, 0, 0, 0, 5, 9]
+        ],
+        "instances": [
+          {
+            "input_instance_matrix": [
+              [6, 6, 6, 0, 0, 0],
+              [6, 0, 6, 0, 0, 0],
+              [6, 6, 6, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [3, 3, 3, 0, 0, 0],
+              [3, 0, 3, 0, 0, 0],
+              [3, 3, 3, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 3, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 3, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 5, 5],
+              [0, 0, 0, 0, 5, 5],
+              [0, 0, 0, 0, 5, 0]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 9, 9],
+              [0, 0, 0, 0, 9, 9],
+              [0, 0, 0, 0, 9, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 9]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 9]
+            ]
+          }
+        ]
+      },
+      "status": "REJECTED",
+      "error": "Nucleoid execution failed: Object grid [[6,6,6],[6,0,6],[6,6,6]] is not a box of color 6 with one marker of color 0 (line 23, column 1)"
+    },
+    {
+      "dataset": {
+        "input_matrix": [
+          [3, 3, 3, 7, 0],
+          [5, 3, 3, 3, 0],
+          [0, 0, 3, 3, 0],
+          [0, 0, 0, 0, 0]
+        ],
+        "instances": [
+          {
+            "input_instance_matrix": [
+              [3, 3, 3, 7, 0],
+              [5, 3, 3, 3, 0],
+              [0, 0, 3, 3, 0],
+              [0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [5, 5, 7, 7, 0],
+              [5, 5, 7, 7, 0],
+              [0, 0, 7, 7, 0],
+              [0, 0, 0, 0, 0]
+            ]
+          }
+        ]
+      },
+      "status": "REJECTED",
+      "error": "Nucleoid execution failed: Object grid [[3,3,3,7],[5,3,3,3],[0,0,3,3]] is not a box of color 3 with one marker of color 7 (line 23, column 1)"
+    },
+    {
+      "dataset": {
+        "input_matrix": [
+          [3, 3, 3, 7, 0],
+          [5, 3, 3, 3, 0],
+          [0, 0, 3, 3, 0],
+          [0, 0, 0, 0, 0]
+        ],
+        "instances": [
+          {
+            "input_instance_matrix": [
+              [3, 3, 3, 0, 0],
+              [0, 3, 3, 3, 0],
+              [0, 0, 3, 3, 0],
+              [0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [5, 5, 7, 0, 0],
+              [0, 5, 7, 7, 0],
+              [0, 0, 7, 7, 0],
+              [0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 7, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 7, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0],
+              [5, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0],
+              [5, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0]
+            ]
+          }
+        ]
+      },
+      "status": "REJECTED",
+      "error": "Nucleoid execution failed: Object grid [[3,3,3,0],[0,3,3,3],[0,0,3,3]] is not a box of color 3 with one marker of color 0 (line 23, column 1)"
+    },
+    {
+      "dataset": {
+        "input_matrix": [
+          [8, 8, 4, 0, 0, 0],
+          [8, 8, 8, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0],
+          [2, 6, 0, 0, 2, 2],
+          [2, 2, 0, 0, 9, 2]
+        ],
+        "instances": [
+          {
+            "input_instance_matrix": [
+              [8, 8, 4, 0, 0, 0],
+              [8, 8, 8, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [4, 4, 4, 0, 0, 0],
+              [4, 4, 4, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [2, 6, 0, 0, 2, 2],
+              [2, 2, 0, 0, 9, 2]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [6, 6, 0, 0, 9, 9],
+              [6, 6, 0, 0, 9, 9]
+            ]
+          }
+        ]
+      },
+      "status": "REJECTED",
+      "error": "Nucleoid execution failed: Object grid [[2,6,0,0,2,2],[2,2,0,0,9,2]] is not a box of color 2 with one marker of color 6 (line 25, column 1)"
+    },
+    {
+      "dataset": {
+        "input_matrix": [
+          [6, 9, 0, 0, 0],
+          [9, 9, 0, 0, 0],
+          [0, 0, 1, 1, 1],
+          [0, 0, 1, 1, 5]
+        ],
+        "instances": [
+          {
+            "input_instance_matrix": [
+              [6, 9, 0, 0, 0],
+              [9, 9, 0, 0, 0],
+              [0, 0, 1, 1, 1],
+              [0, 0, 1, 1, 5]
+            ],
+            "output_instance_matrix": [
+              [6, 6, 0, 0, 0],
+              [6, 6, 0, 0, 0],
+              [0, 0, 5, 5, 5],
+              [0, 0, 5, 5, 5]
+            ]
+          }
+        ]
+      },
+      "status": "REJECTED",
+      "error": "Nucleoid execution failed: Object grid [[6,9,0,0,0],[9,9,0,0,0],[0,0,1,1,1],[0,0,1,1,5]] is not a box of color 1 with one marker of color 6 (line 23, column 1)"
+    },
+    {
+      "dataset": {
+        "input_matrix": [
+          [4, 4, 4, 6, 0],
+          [4, 4, 4, 4, 0],
+          [0, 0, 0, 0, 0],
+          [1, 1, 9, 2, 9],
+          [3, 1, 9, 9, 9]
+        ],
+        "instances": [
+          {
+            "input_instance_matrix": [
+              [4, 4, 0, 0, 0],
+              [4, 4, 0, 0, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [6, 6, 0, 0, 0],
+              [6, 6, 0, 0, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 4, 6, 0],
+              [0, 0, 4, 4, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 6, 6, 0],
+              [0, 0, 6, 6, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0],
+              [1, 1, 9, 2, 9],
+              [3, 1, 9, 9, 9]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0],
+              [3, 3, 2, 2, 2],
+              [3, 3, 2, 2, 2]
+            ]
+          }
+        ]
+      },
+      "status": "REJECTED",
+      "error": "Nucleoid execution failed: Object grid [[4,4],[4,4]] is not a box of color 4 with one marker of color 0 (line 23, column 1)"
+    },
+    {
+      "dataset": {
+        "input_matrix": [
+          [0, 2, 2, 2],
+          [0, 2, 7, 2],
+          [6, 6, 6, 0],
+          [6, 6, 6, 0],
+          [1, 6, 6, 0]
+        ],
+        "instances": [
+          {
+            "input_instance_matrix": [
+              [0, 2, 2, 2],
+              [0, 2, 7, 2],
+              [6, 6, 6, 0],
+              [6, 6, 6, 0],
+              [1, 6, 6, 0]
+            ],
+            "output_instance_matrix": [
+              [0, 7, 7, 7],
+              [0, 7, 7, 7],
+              [1, 1, 1, 0],
+              [1, 1, 1, 0],
+              [1, 1, 1, 0]
+            ]
+          }
+        ]
+      },
+      "status": "REJECTED",
+      "error": "Nucleoid execution failed: Object grid [[0,2,2,2],[0,2,7,2],[6,6,6,0],[6,6,6,0],[1,6,6,0]] is not a box of color 6 with one marker of color 2 (line 23, column 1)"
+    },
+    {
+      "dataset": {
+        "input_matrix": [
+          [0, 0, 3, 3, 3, 0, 0],
+          [8, 5, 3, 3, 3, 1, 4],
+          [5, 5, 3, 9, 3, 1, 1],
+          [0, 0, 0, 0, 0, 1, 1]
+        ],
+        "instances": [
+          {
+            "input_instance_matrix": [
+              [0, 0, 3, 3, 3, 0, 0],
+              [8, 5, 3, 3, 3, 1, 4],
+              [5, 5, 3, 9, 3, 1, 1],
+              [0, 0, 0, 0, 0, 1, 1]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 9, 9, 9, 0, 0],
+              [8, 8, 9, 9, 9, 4, 4],
+              [8, 8, 9, 9, 9, 4, 4],
+              [0, 0, 0, 0, 0, 4, 4]
+            ]
+          }
+        ]
+      },
+      "status": "REJECTED",
+      "error": "Nucleoid execution failed: Object grid [[0,0,3,3,3,0,0],[8,5,3,3,3,1,4],[5,5,3,9,3,1,1],[0,0,0,0,0,1,1]] is not a box of color 3 with one marker of color 8 (line 23, column 1)"
+    },
+    {
+      "dataset": {
+        "input_matrix": [
+          [0, 0, 3, 3, 3, 0, 0],
+          [8, 5, 3, 3, 3, 1, 4],
+          [5, 5, 3, 9, 3, 1, 1],
+          [0, 0, 0, 0, 0, 1, 1]
+        ],
+        "instances": [
+          {
+            "input_instance_matrix": [
+              [0, 0, 3, 3, 3, 0, 0],
+              [8, 5, 3, 3, 3, 0, 0],
+              [5, 5, 3, 9, 3, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 9, 9, 9, 0, 0],
+              [8, 8, 9, 9, 9, 0, 0],
+              [8, 8, 9, 9, 9, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 1, 4],
+              [0, 0, 0, 0, 0, 1, 1],
+              [0, 0, 0, 0, 0, 1, 1]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 4, 4],
+              [0, 0, 0, 0, 0, 4, 4],
+              [0, 0, 0, 0, 0, 4, 4]
+            ]
+          }
+        ]
+      },
+      "status": "REJECTED",
+      "error": "Nucleoid execution failed: Object grid [[0,0,3,3,3],[8,5,3,3,3],[5,5,3,9,3]] is not a box of color 3 with one marker of color 8 (line 23, column 1)"
+    },
+    {
+      "dataset": {
+        "input_matrix": [
+          [7, 7, 0, 0, 0],
+          [7, 7, 3, 8, 8],
+          [6, 7, 8, 8, 8],
+          [0, 0, 8, 8, 8]
+        ],
+        "instances": [
+          {
+            "input_instance_matrix": [
+              [7, 7, 0, 0, 0],
+              [7, 7, 3, 0, 0],
+              [6, 7, 0, 0, 0],
+              [0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [6, 6, 0, 0, 0],
+              [6, 6, 3, 0, 0],
+              [6, 6, 0, 0, 0],
+              [0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 8, 8],
+              [0, 0, 8, 8, 8],
+              [0, 0, 8, 8, 8]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0],
+              [0, 0, 0, 3, 3],
+              [0, 0, 3, 3, 3],
+              [0, 0, 3, 3, 3]
+            ]
+          }
+        ]
+      },
+      "status": "REJECTED",
+      "error": "Nucleoid execution failed: Object grid [[7,7,0],[7,7,3],[6,7,0]] is not a box of color 7 with one marker of color 3 (line 23, column 1)"
+    },
+    {
+      "dataset": {
+        "input_matrix": [
+          [9, 5, 9, 0, 2, 2],
+          [9, 9, 9, 0, 1, 2],
+          [0, 0, 0, 0, 0, 0],
+          [4, 4, 6, 6, 6, 8],
+          [4, 7, 6, 6, 6, 6]
+        ],
+        "instances": [
+          {
+            "input_instance_matrix": [
+              [9, 5, 0, 0, 0, 0],
+              [9, 9, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [5, 5, 0, 0, 0, 0],
+              [5, 5, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 9, 0, 0, 0],
+              [0, 0, 9, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 5, 0, 0, 0],
+              [0, 0, 5, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 2, 2],
+              [0, 0, 0, 0, 1, 2],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 1, 1],
+              [0, 0, 0, 0, 1, 1],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [4, 4, 6, 6, 6, 8],
+              [4, 7, 6, 6, 6, 6]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [7, 7, 8, 8, 8, 8],
+              [7, 7, 8, 8, 8, 8]
+            ]
+          }
+        ]
+      },
+      "status": "REJECTED",
+      "error": "Nucleoid execution failed: Object grid [[9],[9]] is not a box of color 9 with one marker of color 0 (line 25, column 1)"
+    },
+    {
+      "dataset": {
+        "input_matrix": [
+          [9, 5, 9, 0, 2, 2],
+          [9, 9, 9, 0, 1, 2],
+          [0, 0, 0, 0, 0, 0],
+          [4, 4, 6, 6, 6, 8],
+          [4, 7, 6, 6, 6, 6]
+        ],
+        "instances": [
+          {
+            "input_instance_matrix": [
+              [9, 5, 9, 0, 0, 0],
+              [9, 9, 9, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [5, 5, 5, 0, 0, 0],
+              [5, 5, 5, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 2, 2],
+              [0, 0, 0, 0, 1, 2],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 1, 1],
+              [0, 0, 0, 0, 1, 1],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [4, 4, 6, 6, 6, 8],
+              [4, 7, 6, 6, 6, 6]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [7, 7, 8, 8, 8, 8],
+              [7, 7, 8, 8, 8, 8]
+            ]
+          }
+        ]
+      },
+      "status": "REJECTED",
+      "error": "Nucleoid execution failed: Object grid [[4,4,6,6,6,8],[4,7,6,6,6,6]] is not a box of color 6 with one marker of color 4 (line 27, column 1)"
+    },
+    {
+      "dataset": {
+        "input_matrix": [
+          [5, 5, 5, 5, 0, 0],
+          [5, 5, 5, 5, 0, 0],
+          [5, 2, 5, 5, 0, 0],
+          [0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 4, 4, 8],
+          [0, 0, 0, 4, 4, 4]
+        ],
+        "instances": [
+          {
+            "input_instance_matrix": [
+              [5, 5, 5, 5, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [2, 2, 2, 2, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [5, 5, 5, 5, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [2, 2, 2, 2, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [5, 2, 5, 5, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [2, 2, 2, 2, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 4, 4, 8],
+              [0, 0, 0, 4, 4, 4]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 8, 8, 8],
+              [0, 0, 0, 8, 8, 8]
+            ]
+          }
+        ]
+      },
+      "status": "REJECTED",
+      "error": "Nucleoid execution failed: Object grid [[5,5,5,5]] is not a box of color 5 with one marker of color 0 (line 23, column 1)"
+    },
+    {
+      "dataset": {
+        "input_matrix": [
+          [6, 6, 1, 0, 9, 9, 9],
+          [6, 6, 6, 0, 9, 7, 9],
+          [0, 0, 0, 0, 0, 0, 0],
+          [2, 2, 0, 4, 5, 0, 0],
+          [2, 2, 0, 5, 5, 0, 0],
+          [8, 2, 0, 0, 0, 3, 3],
+          [0, 0, 0, 0, 0, 3, 9]
+        ],
+        "instances": [
+          {
+            "input_instance_matrix": [
+              [6, 6, 1, 0, 0, 0, 0],
+              [6, 6, 6, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [1, 1, 1, 0, 0, 0, 0],
+              [1, 1, 1, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 9, 9, 9],
+              [0, 0, 0, 0, 9, 7, 9],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 7, 7, 7],
+              [0, 0, 0, 0, 7, 7, 7],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [2, 2, 0, 0, 0, 0, 0],
+              [2, 2, 0, 0, 0, 0, 0],
+              [8, 2, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [8, 8, 0, 0, 0, 0, 0],
+              [8, 8, 0, 0, 0, 0, 0],
+              [8, 8, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0]
+            ]
+          },
+          {
+            "input_instance_matrix": [
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 4, 5, 0, 0],
+              [0, 0, 0, 5, 5, 0, 0],
+              [0, 0, 0, 0, 0, 3, 3],
+              [0, 0, 0, 0, 0, 3, 9]
+            ],
+            "output_instance_matrix": [
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0],
+              [0, 0, 0, 4, 4, 0, 0],
+              [0, 0, 0, 4, 4, 0, 0],
+              [0, 0, 0, 0, 0, 9, 9],
+              [0, 0, 0, 0, 0, 9, 9]
+            ]
+          }
+        ]
+      },
+      "status": "REJECTED",
+      "error": "Nucleoid execution failed: Object grid [[4,5,0,0],[5,5,0,0],[0,0,3,3],[0,0,3,9]] is not a box of color 5 with one marker of color 4 (line 29, column 1)"
+    }
+  ],
+  "dataset": [
+    {
+      "input_matrix": [
+        [0, 0, 0, 0, 0, 0],
+        [1, 4, 1, 2, 2, 0],
+        [1, 1, 1, 8, 2, 0],
+        [0, 0, 0, 0, 0, 0]
+      ],
+      "output_matrix": [
+        [0, 0, 0, 0, 0, 0],
+        [4, 4, 4, 8, 8, 0],
+        [4, 4, 4, 8, 8, 0],
+        [0, 0, 0, 0, 0, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "oa3783d2c5970",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [1, 4, 1, 0, 0, 0],
+            [1, 1, 1, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [4, 4, 4, 0, 0, 0],
+            [4, 4, 4, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "oa3783d2c5970 is Object(grid=[[1, 4, 1], [1, 1, 1]], kind=l8685, x=0, y=1, width=3, height=2, orientation=0, volume=6, color=1, marker_color=4)",
+          "input_value": {"color":1,"grid":[[1,4,1],[1,1,1]],"height":2,"id":"oa3783d2c5970","kind":"l8685","marker_color":4,"orientation":0,"volume":6,"width":3,"x":0,"y":1},
+          "output_value": {"color":4,"grid":[[1,4,1],[1,1,1]],"height":2,"id":"oa3783d2c5970","kind":"l8685","marker_color":4,"orientation":0,"volume":6,"width":3,"x":0,"y":1}
+        },
+        {
+          "instance_name": "o4d788f33bd47",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 2, 2, 0],
+            [0, 0, 0, 8, 2, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 8, 8, 0],
+            [0, 0, 0, 8, 8, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "o4d788f33bd47 is Object(grid=[[2, 2], [8, 2]], kind=l8685, x=3, y=1, width=2, height=2, orientation=0, volume=4, color=2, marker_color=8)",
+          "input_value": {"color":2,"grid":[[2,2],[8,2]],"height":2,"id":"o4d788f33bd47","kind":"l8685","marker_color":8,"orientation":0,"volume":4,"width":2,"x":3,"y":1},
+          "output_value": {"color":8,"grid":[[2,2],[8,2]],"height":2,"id":"o4d788f33bd47","kind":"l8685","marker_color":8,"orientation":0,"volume":4,"width":2,"x":3,"y":1}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [6, 6, 6, 0, 0, 0],
+        [6, 3, 6, 0, 5, 5],
+        [6, 6, 6, 0, 5, 5],
+        [0, 0, 0, 0, 5, 9]
+      ],
+      "output_matrix": [
+        [3, 3, 3, 0, 0, 0],
+        [3, 3, 3, 0, 9, 9],
+        [3, 3, 3, 0, 9, 9],
+        [0, 0, 0, 0, 9, 9]
+      ],
+      "instances": [
+        {
+          "instance_name": "o5a531aa21454",
+          "input_instance_matrix": [
+            [6, 6, 6, 0, 0, 0],
+            [6, 3, 6, 0, 0, 0],
+            [6, 6, 6, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [3, 3, 3, 0, 0, 0],
+            [3, 3, 3, 0, 0, 0],
+            [3, 3, 3, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "o5a531aa21454 is Object(grid=[[6, 6, 6], [6, 3, 6], [6, 6, 6]], kind=l8685, x=0, y=0, width=3, height=3, orientation=0, volume=9, color=6, marker_color=3)",
+          "input_value": {"color":6,"grid":[[6,6,6],[6,3,6],[6,6,6]],"height":3,"id":"o5a531aa21454","kind":"l8685","marker_color":3,"orientation":0,"volume":9,"width":3,"x":0,"y":0},
+          "output_value": {"color":3,"grid":[[6,6,6],[6,3,6],[6,6,6]],"height":3,"id":"o5a531aa21454","kind":"l8685","marker_color":3,"orientation":0,"volume":9,"width":3,"x":0,"y":0}
+        },
+        {
+          "instance_name": "oc4f88e835ba9",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 5, 5],
+            [0, 0, 0, 0, 5, 5],
+            [0, 0, 0, 0, 5, 9]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 9, 9],
+            [0, 0, 0, 0, 9, 9],
+            [0, 0, 0, 0, 9, 9]
+          ],
+          "implementation": "oc4f88e835ba9 is Object(grid=[[5, 5], [5, 5], [5, 9]], kind=l8685, x=4, y=1, width=2, height=3, orientation=0, volume=6, color=5, marker_color=9)",
+          "input_value": {"color":5,"grid":[[5,5],[5,5],[5,9]],"height":3,"id":"oc4f88e835ba9","kind":"l8685","marker_color":9,"orientation":0,"volume":6,"width":2,"x":4,"y":1},
+          "output_value": {"color":9,"grid":[[5,5],[5,5],[5,9]],"height":3,"id":"oc4f88e835ba9","kind":"l8685","marker_color":9,"orientation":0,"volume":6,"width":2,"x":4,"y":1}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [7, 2, 0, 0, 0, 0],
+        [7, 7, 0, 4, 4, 4],
+        [0, 0, 0, 4, 4, 1],
+        [0, 0, 0, 4, 4, 4]
+      ],
+      "output_matrix": [
+        [2, 2, 0, 0, 0, 0],
+        [2, 2, 0, 1, 1, 1],
+        [0, 0, 0, 1, 1, 1],
+        [0, 0, 0, 1, 1, 1]
+      ],
+      "instances": [
+        {
+          "instance_name": "o97612a9ce6b0",
+          "input_instance_matrix": [
+            [7, 2, 0, 0, 0, 0],
+            [7, 7, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [2, 2, 0, 0, 0, 0],
+            [2, 2, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "o97612a9ce6b0 is Object(grid=[[7, 2], [7, 7]], kind=l8685, x=0, y=0, width=2, height=2, orientation=0, volume=4, color=7, marker_color=2)",
+          "input_value": {"color":7,"grid":[[7,2],[7,7]],"height":2,"id":"o97612a9ce6b0","kind":"l8685","marker_color":2,"orientation":0,"volume":4,"width":2,"x":0,"y":0},
+          "output_value": {"color":2,"grid":[[7,2],[7,7]],"height":2,"id":"o97612a9ce6b0","kind":"l8685","marker_color":2,"orientation":0,"volume":4,"width":2,"x":0,"y":0}
+        },
+        {
+          "instance_name": "o487e60f5b137",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 4, 4, 4],
+            [0, 0, 0, 4, 4, 1],
+            [0, 0, 0, 4, 4, 4]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 1, 1, 1],
+            [0, 0, 0, 1, 1, 1],
+            [0, 0, 0, 1, 1, 1]
+          ],
+          "implementation": "o487e60f5b137 is Object(grid=[[4, 4, 4], [4, 4, 1], [4, 4, 4]], kind=l8685, x=3, y=1, width=3, height=3, orientation=0, volume=9, color=4, marker_color=1)",
+          "input_value": {"color":4,"grid":[[4,4,4],[4,4,1],[4,4,4]],"height":3,"id":"o487e60f5b137","kind":"l8685","marker_color":1,"orientation":0,"volume":9,"width":3,"x":3,"y":1},
+          "output_value": {"color":1,"grid":[[4,4,4],[4,4,1],[4,4,4]],"height":3,"id":"o487e60f5b137","kind":"l8685","marker_color":1,"orientation":0,"volume":9,"width":3,"x":3,"y":1}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [3, 3, 3, 7, 0],
+        [5, 3, 3, 3, 0],
+        [0, 0, 3, 3, 0],
+        [0, 0, 0, 0, 0]
+      ],
+      "output_matrix": [
+        [5, 5, 7, 7, 0],
+        [5, 5, 7, 7, 0],
+        [0, 0, 7, 7, 0],
+        [0, 0, 0, 0, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "o6d68f8890cda",
+          "input_instance_matrix": [
+            [3, 3, 0, 0, 0],
+            [5, 3, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [5, 5, 0, 0, 0],
+            [5, 5, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0]
+          ],
+          "implementation": "o6d68f8890cda is Object(grid=[[3, 3], [5, 3]], kind=l8685, x=0, y=0, width=2, height=2, orientation=0, volume=4, color=3, marker_color=5)",
+          "input_value": {"color":3,"grid":[[3,3],[5,3]],"height":2,"id":"o6d68f8890cda","kind":"l8685","marker_color":5,"orientation":0,"volume":4,"width":2,"x":0,"y":0},
+          "output_value": {"color":5,"grid":[[3,3],[5,3]],"height":2,"id":"o6d68f8890cda","kind":"l8685","marker_color":5,"orientation":0,"volume":4,"width":2,"x":0,"y":0}
+        },
+        {
+          "instance_name": "o5c17c50c813f",
+          "input_instance_matrix": [
+            [0, 0, 3, 7, 0],
+            [0, 0, 3, 3, 0],
+            [0, 0, 3, 3, 0],
+            [0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 7, 7, 0],
+            [0, 0, 7, 7, 0],
+            [0, 0, 7, 7, 0],
+            [0, 0, 0, 0, 0]
+          ],
+          "implementation": "o5c17c50c813f is Object(grid=[[3, 7], [3, 3], [3, 3]], kind=l8685, x=2, y=0, width=2, height=3, orientation=0, volume=6, color=3, marker_color=7)",
+          "input_value": {"color":3,"grid":[[3,7],[3,3],[3,3]],"height":3,"id":"o5c17c50c813f","kind":"l8685","marker_color":7,"orientation":0,"volume":6,"width":2,"x":2,"y":0},
+          "output_value": {"color":7,"grid":[[3,7],[3,3],[3,3]],"height":3,"id":"o5c17c50c813f","kind":"l8685","marker_color":7,"orientation":0,"volume":6,"width":2,"x":2,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [8, 8, 4, 0, 0, 0],
+        [8, 8, 8, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0],
+        [2, 6, 0, 0, 2, 2],
+        [2, 2, 0, 0, 9, 2]
+      ],
+      "output_matrix": [
+        [4, 4, 4, 0, 0, 0],
+        [4, 4, 4, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0],
+        [6, 6, 0, 0, 9, 9],
+        [6, 6, 0, 0, 9, 9]
+      ],
+      "instances": [
+        {
+          "instance_name": "oc570a1d74576",
+          "input_instance_matrix": [
+            [8, 8, 4, 0, 0, 0],
+            [8, 8, 8, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [4, 4, 4, 0, 0, 0],
+            [4, 4, 4, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "oc570a1d74576 is Object(grid=[[8, 8, 4], [8, 8, 8]], kind=l8685, x=0, y=0, width=3, height=2, orientation=0, volume=6, color=8, marker_color=4)",
+          "input_value": {"color":8,"grid":[[8,8,4],[8,8,8]],"height":2,"id":"oc570a1d74576","kind":"l8685","marker_color":4,"orientation":0,"volume":6,"width":3,"x":0,"y":0},
+          "output_value": {"color":4,"grid":[[8,8,4],[8,8,8]],"height":2,"id":"oc570a1d74576","kind":"l8685","marker_color":4,"orientation":0,"volume":6,"width":3,"x":0,"y":0}
+        },
+        {
+          "instance_name": "o267be6a928a3",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [2, 6, 0, 0, 0, 0],
+            [2, 2, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [6, 6, 0, 0, 0, 0],
+            [6, 6, 0, 0, 0, 0]
+          ],
+          "implementation": "o267be6a928a3 is Object(grid=[[2, 6], [2, 2]], kind=l8685, x=0, y=3, width=2, height=2, orientation=0, volume=4, color=2, marker_color=6)",
+          "input_value": {"color":2,"grid":[[2,6],[2,2]],"height":2,"id":"o267be6a928a3","kind":"l8685","marker_color":6,"orientation":0,"volume":4,"width":2,"x":0,"y":3},
+          "output_value": {"color":6,"grid":[[2,6],[2,2]],"height":2,"id":"o267be6a928a3","kind":"l8685","marker_color":6,"orientation":0,"volume":4,"width":2,"x":0,"y":3}
+        },
+        {
+          "instance_name": "o2d38b20e417c",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 2, 2],
+            [0, 0, 0, 0, 9, 2]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 9, 9],
+            [0, 0, 0, 0, 9, 9]
+          ],
+          "implementation": "o2d38b20e417c is Object(grid=[[2, 2], [9, 2]], kind=l8685, x=4, y=3, width=2, height=2, orientation=0, volume=4, color=2, marker_color=9)",
+          "input_value": {"color":2,"grid":[[2,2],[9,2]],"height":2,"id":"o2d38b20e417c","kind":"l8685","marker_color":9,"orientation":0,"volume":4,"width":2,"x":4,"y":3},
+          "output_value": {"color":9,"grid":[[2,2],[9,2]],"height":2,"id":"o2d38b20e417c","kind":"l8685","marker_color":9,"orientation":0,"volume":4,"width":2,"x":4,"y":3}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [6, 9, 0, 0, 0],
+        [9, 9, 0, 0, 0],
+        [0, 0, 1, 1, 1],
+        [0, 0, 1, 1, 5]
+      ],
+      "output_matrix": [
+        [6, 6, 0, 0, 0],
+        [6, 6, 0, 0, 0],
+        [0, 0, 5, 5, 5],
+        [0, 0, 5, 5, 5]
+      ],
+      "instances": [
+        {
+          "instance_name": "oe93d3651f523",
+          "input_instance_matrix": [
+            [6, 9, 0, 0, 0],
+            [9, 9, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [6, 6, 0, 0, 0],
+            [6, 6, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0]
+          ],
+          "implementation": "oe93d3651f523 is Object(grid=[[6, 9], [9, 9]], kind=l8685, x=0, y=0, width=2, height=2, orientation=0, volume=4, color=9, marker_color=6)",
+          "input_value": {"color":9,"grid":[[6,9],[9,9]],"height":2,"id":"oe93d3651f523","kind":"l8685","marker_color":6,"orientation":0,"volume":4,"width":2,"x":0,"y":0},
+          "output_value": {"color":6,"grid":[[6,9],[9,9]],"height":2,"id":"oe93d3651f523","kind":"l8685","marker_color":6,"orientation":0,"volume":4,"width":2,"x":0,"y":0}
+        },
+        {
+          "instance_name": "o5befc08cbc49",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 1, 1, 1],
+            [0, 0, 1, 1, 5]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 5, 5, 5],
+            [0, 0, 5, 5, 5]
+          ],
+          "implementation": "o5befc08cbc49 is Object(grid=[[1, 1, 1], [1, 1, 5]], kind=l8685, x=2, y=2, width=3, height=2, orientation=0, volume=6, color=1, marker_color=5)",
+          "input_value": {"color":1,"grid":[[1,1,1],[1,1,5]],"height":2,"id":"o5befc08cbc49","kind":"l8685","marker_color":5,"orientation":0,"volume":6,"width":3,"x":2,"y":2},
+          "output_value": {"color":5,"grid":[[1,1,1],[1,1,5]],"height":2,"id":"o5befc08cbc49","kind":"l8685","marker_color":5,"orientation":0,"volume":6,"width":3,"x":2,"y":2}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [4, 4, 4, 6, 0],
+        [4, 4, 4, 4, 0],
+        [0, 0, 0, 0, 0],
+        [1, 1, 9, 2, 9],
+        [3, 1, 9, 9, 9]
+      ],
+      "output_matrix": [
+        [6, 6, 6, 6, 0],
+        [6, 6, 6, 6, 0],
+        [0, 0, 0, 0, 0],
+        [3, 3, 2, 2, 2],
+        [3, 3, 2, 2, 2]
+      ],
+      "instances": [
+        {
+          "instance_name": "o5e01c22a9614",
+          "input_instance_matrix": [
+            [4, 4, 4, 6, 0],
+            [4, 4, 4, 4, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [6, 6, 6, 6, 0],
+            [6, 6, 6, 6, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0]
+          ],
+          "implementation": "o5e01c22a9614 is Object(grid=[[4, 4, 4, 6], [4, 4, 4, 4]], kind=l8685, x=0, y=0, width=4, height=2, orientation=0, volume=8, color=4, marker_color=6)",
+          "input_value": {"color":4,"grid":[[4,4,4,6],[4,4,4,4]],"height":2,"id":"o5e01c22a9614","kind":"l8685","marker_color":6,"orientation":0,"volume":8,"width":4,"x":0,"y":0},
+          "output_value": {"color":6,"grid":[[4,4,4,6],[4,4,4,4]],"height":2,"id":"o5e01c22a9614","kind":"l8685","marker_color":6,"orientation":0,"volume":8,"width":4,"x":0,"y":0}
+        },
+        {
+          "instance_name": "o22a8ae42117e",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [1, 1, 0, 0, 0],
+            [3, 1, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [3, 3, 0, 0, 0],
+            [3, 3, 0, 0, 0]
+          ],
+          "implementation": "o22a8ae42117e is Object(grid=[[1, 1], [3, 1]], kind=l8685, x=0, y=3, width=2, height=2, orientation=0, volume=4, color=1, marker_color=3)",
+          "input_value": {"color":1,"grid":[[1,1],[3,1]],"height":2,"id":"o22a8ae42117e","kind":"l8685","marker_color":3,"orientation":0,"volume":4,"width":2,"x":0,"y":3},
+          "output_value": {"color":3,"grid":[[1,1],[3,1]],"height":2,"id":"o22a8ae42117e","kind":"l8685","marker_color":3,"orientation":0,"volume":4,"width":2,"x":0,"y":3}
+        },
+        {
+          "instance_name": "o3bf25b7a0e53",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 9, 2, 9],
+            [0, 0, 9, 9, 9]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0],
+            [0, 0, 2, 2, 2],
+            [0, 0, 2, 2, 2]
+          ],
+          "implementation": "o3bf25b7a0e53 is Object(grid=[[9, 2, 9], [9, 9, 9]], kind=l8685, x=2, y=3, width=3, height=2, orientation=0, volume=6, color=9, marker_color=2)",
+          "input_value": {"color":9,"grid":[[9,2,9],[9,9,9]],"height":2,"id":"o3bf25b7a0e53","kind":"l8685","marker_color":2,"orientation":0,"volume":6,"width":3,"x":2,"y":3},
+          "output_value": {"color":2,"grid":[[9,2,9],[9,9,9]],"height":2,"id":"o3bf25b7a0e53","kind":"l8685","marker_color":2,"orientation":0,"volume":6,"width":3,"x":2,"y":3}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [0, 2, 2, 2],
+        [0, 2, 7, 2],
+        [6, 6, 6, 0],
+        [6, 6, 6, 0],
+        [1, 6, 6, 0]
+      ],
+      "output_matrix": [
+        [0, 7, 7, 7],
+        [0, 7, 7, 7],
+        [1, 1, 1, 0],
+        [1, 1, 1, 0],
+        [1, 1, 1, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "o8b4248a2bfb0",
+          "input_instance_matrix": [
+            [0, 2, 2, 2],
+            [0, 2, 7, 2],
+            [0, 0, 0, 0],
+            [0, 0, 0, 0],
+            [0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 7, 7, 7],
+            [0, 7, 7, 7],
+            [0, 0, 0, 0],
+            [0, 0, 0, 0],
+            [0, 0, 0, 0]
+          ],
+          "implementation": "o8b4248a2bfb0 is Object(grid=[[2, 2, 2], [2, 7, 2]], kind=l8685, x=1, y=0, width=3, height=2, orientation=0, volume=6, color=2, marker_color=7)",
+          "input_value": {"color":2,"grid":[[2,2,2],[2,7,2]],"height":2,"id":"o8b4248a2bfb0","kind":"l8685","marker_color":7,"orientation":0,"volume":6,"width":3,"x":1,"y":0},
+          "output_value": {"color":7,"grid":[[2,2,2],[2,7,2]],"height":2,"id":"o8b4248a2bfb0","kind":"l8685","marker_color":7,"orientation":0,"volume":6,"width":3,"x":1,"y":0}
+        },
+        {
+          "instance_name": "obbdaa62486e5",
+          "input_instance_matrix": [
+            [0, 0, 0, 0],
+            [0, 0, 0, 0],
+            [6, 6, 6, 0],
+            [6, 6, 6, 0],
+            [1, 6, 6, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0],
+            [0, 0, 0, 0],
+            [1, 1, 1, 0],
+            [1, 1, 1, 0],
+            [1, 1, 1, 0]
+          ],
+          "implementation": "obbdaa62486e5 is Object(grid=[[6, 6, 6], [6, 6, 6], [1, 6, 6]], kind=l8685, x=0, y=2, width=3, height=3, orientation=0, volume=9, color=6, marker_color=1)",
+          "input_value": {"color":6,"grid":[[6,6,6],[6,6,6],[1,6,6]],"height":3,"id":"obbdaa62486e5","kind":"l8685","marker_color":1,"orientation":0,"volume":9,"width":3,"x":0,"y":2},
+          "output_value": {"color":1,"grid":[[6,6,6],[6,6,6],[1,6,6]],"height":3,"id":"obbdaa62486e5","kind":"l8685","marker_color":1,"orientation":0,"volume":9,"width":3,"x":0,"y":2}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [0, 0, 3, 3, 3, 0, 0],
+        [8, 5, 3, 3, 3, 1, 4],
+        [5, 5, 3, 9, 3, 1, 1],
+        [0, 0, 0, 0, 0, 1, 1]
+      ],
+      "output_matrix": [
+        [0, 0, 9, 9, 9, 0, 0],
+        [8, 8, 9, 9, 9, 4, 4],
+        [8, 8, 9, 9, 9, 4, 4],
+        [0, 0, 0, 0, 0, 4, 4]
+      ],
+      "instances": [
+        {
+          "instance_name": "o03e289f27824",
+          "input_instance_matrix": [
+            [0, 0, 3, 3, 3, 0, 0],
+            [0, 0, 3, 3, 3, 0, 0],
+            [0, 0, 3, 9, 3, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 9, 9, 9, 0, 0],
+            [0, 0, 9, 9, 9, 0, 0],
+            [0, 0, 9, 9, 9, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "o03e289f27824 is Object(grid=[[3, 3, 3], [3, 3, 3], [3, 9, 3]], kind=l8685, x=2, y=0, width=3, height=3, orientation=0, volume=9, color=3, marker_color=9)",
+          "input_value": {"color":3,"grid":[[3,3,3],[3,3,3],[3,9,3]],"height":3,"id":"o03e289f27824","kind":"l8685","marker_color":9,"orientation":0,"volume":9,"width":3,"x":2,"y":0},
+          "output_value": {"color":9,"grid":[[3,3,3],[3,3,3],[3,9,3]],"height":3,"id":"o03e289f27824","kind":"l8685","marker_color":9,"orientation":0,"volume":9,"width":3,"x":2,"y":0}
+        },
+        {
+          "instance_name": "o07e930eb204e",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [8, 5, 0, 0, 0, 0, 0],
+            [5, 5, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [8, 8, 0, 0, 0, 0, 0],
+            [8, 8, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "o07e930eb204e is Object(grid=[[8, 5], [5, 5]], kind=l8685, x=0, y=1, width=2, height=2, orientation=0, volume=4, color=5, marker_color=8)",
+          "input_value": {"color":5,"grid":[[8,5],[5,5]],"height":2,"id":"o07e930eb204e","kind":"l8685","marker_color":8,"orientation":0,"volume":4,"width":2,"x":0,"y":1},
+          "output_value": {"color":8,"grid":[[8,5],[5,5]],"height":2,"id":"o07e930eb204e","kind":"l8685","marker_color":8,"orientation":0,"volume":4,"width":2,"x":0,"y":1}
+        },
+        {
+          "instance_name": "o9a6f12c6c609",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 1, 4],
+            [0, 0, 0, 0, 0, 1, 1],
+            [0, 0, 0, 0, 0, 1, 1]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 4, 4],
+            [0, 0, 0, 0, 0, 4, 4],
+            [0, 0, 0, 0, 0, 4, 4]
+          ],
+          "implementation": "o9a6f12c6c609 is Object(grid=[[1, 4], [1, 1], [1, 1]], kind=l8685, x=5, y=1, width=2, height=3, orientation=0, volume=6, color=1, marker_color=4)",
+          "input_value": {"color":1,"grid":[[1,4],[1,1],[1,1]],"height":3,"id":"o9a6f12c6c609","kind":"l8685","marker_color":4,"orientation":0,"volume":6,"width":2,"x":5,"y":1},
+          "output_value": {"color":4,"grid":[[1,4],[1,1],[1,1]],"height":3,"id":"o9a6f12c6c609","kind":"l8685","marker_color":4,"orientation":0,"volume":6,"width":2,"x":5,"y":1}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [7, 7, 0, 0, 0],
+        [7, 7, 3, 8, 8],
+        [6, 7, 8, 8, 8],
+        [0, 0, 8, 8, 8]
+      ],
+      "output_matrix": [
+        [6, 6, 0, 0, 0],
+        [6, 6, 3, 3, 3],
+        [6, 6, 3, 3, 3],
+        [0, 0, 3, 3, 3]
+      ],
+      "instances": [
+        {
+          "instance_name": "o8c6d5ec94b41",
+          "input_instance_matrix": [
+            [7, 7, 0, 0, 0],
+            [7, 7, 0, 0, 0],
+            [6, 7, 0, 0, 0],
+            [0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [6, 6, 0, 0, 0],
+            [6, 6, 0, 0, 0],
+            [6, 6, 0, 0, 0],
+            [0, 0, 0, 0, 0]
+          ],
+          "implementation": "o8c6d5ec94b41 is Object(grid=[[7, 7], [7, 7], [6, 7]], kind=l8685, x=0, y=0, width=2, height=3, orientation=0, volume=6, color=7, marker_color=6)",
+          "input_value": {"color":7,"grid":[[7,7],[7,7],[6,7]],"height":3,"id":"o8c6d5ec94b41","kind":"l8685","marker_color":6,"orientation":0,"volume":6,"width":2,"x":0,"y":0},
+          "output_value": {"color":6,"grid":[[7,7],[7,7],[6,7]],"height":3,"id":"o8c6d5ec94b41","kind":"l8685","marker_color":6,"orientation":0,"volume":6,"width":2,"x":0,"y":0}
+        },
+        {
+          "instance_name": "o8f112759ab45",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0],
+            [0, 0, 3, 8, 8],
+            [0, 0, 8, 8, 8],
+            [0, 0, 8, 8, 8]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0],
+            [0, 0, 3, 3, 3],
+            [0, 0, 3, 3, 3],
+            [0, 0, 3, 3, 3]
+          ],
+          "implementation": "o8f112759ab45 is Object(grid=[[3, 8, 8], [8, 8, 8], [8, 8, 8]], kind=l8685, x=2, y=1, width=3, height=3, orientation=0, volume=9, color=8, marker_color=3)",
+          "input_value": {"color":8,"grid":[[3,8,8],[8,8,8],[8,8,8]],"height":3,"id":"o8f112759ab45","kind":"l8685","marker_color":3,"orientation":0,"volume":9,"width":3,"x":2,"y":1},
+          "output_value": {"color":3,"grid":[[3,8,8],[8,8,8],[8,8,8]],"height":3,"id":"o8f112759ab45","kind":"l8685","marker_color":3,"orientation":0,"volume":9,"width":3,"x":2,"y":1}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [9, 5, 9, 0, 2, 2],
+        [9, 9, 9, 0, 1, 2],
+        [0, 0, 0, 0, 0, 0],
+        [4, 4, 6, 6, 6, 8],
+        [4, 7, 6, 6, 6, 6]
+      ],
+      "output_matrix": [
+        [5, 5, 5, 0, 1, 1],
+        [5, 5, 5, 0, 1, 1],
+        [0, 0, 0, 0, 0, 0],
+        [7, 7, 8, 8, 8, 8],
+        [7, 7, 8, 8, 8, 8]
+      ],
+      "instances": [
+        {
+          "instance_name": "o7007e3e1792c",
+          "input_instance_matrix": [
+            [9, 5, 9, 0, 0, 0],
+            [9, 9, 9, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [5, 5, 5, 0, 0, 0],
+            [5, 5, 5, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "o7007e3e1792c is Object(grid=[[9, 5, 9], [9, 9, 9]], kind=l8685, x=0, y=0, width=3, height=2, orientation=0, volume=6, color=9, marker_color=5)",
+          "input_value": {"color":9,"grid":[[9,5,9],[9,9,9]],"height":2,"id":"o7007e3e1792c","kind":"l8685","marker_color":5,"orientation":0,"volume":6,"width":3,"x":0,"y":0},
+          "output_value": {"color":5,"grid":[[9,5,9],[9,9,9]],"height":2,"id":"o7007e3e1792c","kind":"l8685","marker_color":5,"orientation":0,"volume":6,"width":3,"x":0,"y":0}
+        },
+        {
+          "instance_name": "o18ffa72e4c29",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 2, 2],
+            [0, 0, 0, 0, 1, 2],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 1, 1],
+            [0, 0, 0, 0, 1, 1],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "o18ffa72e4c29 is Object(grid=[[2, 2], [1, 2]], kind=l8685, x=4, y=0, width=2, height=2, orientation=0, volume=4, color=2, marker_color=1)",
+          "input_value": {"color":2,"grid":[[2,2],[1,2]],"height":2,"id":"o18ffa72e4c29","kind":"l8685","marker_color":1,"orientation":0,"volume":4,"width":2,"x":4,"y":0},
+          "output_value": {"color":1,"grid":[[2,2],[1,2]],"height":2,"id":"o18ffa72e4c29","kind":"l8685","marker_color":1,"orientation":0,"volume":4,"width":2,"x":4,"y":0}
+        },
+        {
+          "instance_name": "oa42b8ba64436",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [4, 4, 0, 0, 0, 0],
+            [4, 7, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [7, 7, 0, 0, 0, 0],
+            [7, 7, 0, 0, 0, 0]
+          ],
+          "implementation": "oa42b8ba64436 is Object(grid=[[4, 4], [4, 7]], kind=l8685, x=0, y=3, width=2, height=2, orientation=0, volume=4, color=4, marker_color=7)",
+          "input_value": {"color":4,"grid":[[4,4],[4,7]],"height":2,"id":"oa42b8ba64436","kind":"l8685","marker_color":7,"orientation":0,"volume":4,"width":2,"x":0,"y":3},
+          "output_value": {"color":7,"grid":[[4,4],[4,7]],"height":2,"id":"oa42b8ba64436","kind":"l8685","marker_color":7,"orientation":0,"volume":4,"width":2,"x":0,"y":3}
+        },
+        {
+          "instance_name": "ocbc3d8fcff32",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 6, 6, 6, 8],
+            [0, 0, 6, 6, 6, 6]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 8, 8, 8, 8],
+            [0, 0, 8, 8, 8, 8]
+          ],
+          "implementation": "ocbc3d8fcff32 is Object(grid=[[6, 6, 6, 8], [6, 6, 6, 6]], kind=l8685, x=2, y=3, width=4, height=2, orientation=0, volume=8, color=6, marker_color=8)",
+          "input_value": {"color":6,"grid":[[6,6,6,8],[6,6,6,6]],"height":2,"id":"ocbc3d8fcff32","kind":"l8685","marker_color":8,"orientation":0,"volume":8,"width":4,"x":2,"y":3},
+          "output_value": {"color":8,"grid":[[6,6,6,8],[6,6,6,6]],"height":2,"id":"ocbc3d8fcff32","kind":"l8685","marker_color":8,"orientation":0,"volume":8,"width":4,"x":2,"y":3}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [5, 5, 5, 5, 0, 0],
+        [5, 5, 5, 5, 0, 0],
+        [5, 2, 5, 5, 0, 0],
+        [0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 4, 4, 8],
+        [0, 0, 0, 4, 4, 4]
+      ],
+      "output_matrix": [
+        [2, 2, 2, 2, 0, 0],
+        [2, 2, 2, 2, 0, 0],
+        [2, 2, 2, 2, 0, 0],
+        [0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 8, 8, 8],
+        [0, 0, 0, 8, 8, 8]
+      ],
+      "instances": [
+        {
+          "instance_name": "o5492ca4b323f",
+          "input_instance_matrix": [
+            [5, 5, 5, 5, 0, 0],
+            [5, 5, 5, 5, 0, 0],
+            [5, 2, 5, 5, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [2, 2, 2, 2, 0, 0],
+            [2, 2, 2, 2, 0, 0],
+            [2, 2, 2, 2, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "o5492ca4b323f is Object(grid=[[5, 5, 5, 5], [5, 5, 5, 5], [5, 2, 5, 5]], kind=l8685, x=0, y=0, width=4, height=3, orientation=0, volume=12, color=5, marker_color=2)",
+          "input_value": {"color":5,"grid":[[5,5,5,5],[5,5,5,5],[5,2,5,5]],"height":3,"id":"o5492ca4b323f","kind":"l8685","marker_color":2,"orientation":0,"volume":12,"width":4,"x":0,"y":0},
+          "output_value": {"color":2,"grid":[[5,5,5,5],[5,5,5,5],[5,2,5,5]],"height":3,"id":"o5492ca4b323f","kind":"l8685","marker_color":2,"orientation":0,"volume":12,"width":4,"x":0,"y":0}
+        },
+        {
+          "instance_name": "ofe9397be02ce",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 4, 4, 8],
+            [0, 0, 0, 4, 4, 4]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 8, 8, 8],
+            [0, 0, 0, 8, 8, 8]
+          ],
+          "implementation": "ofe9397be02ce is Object(grid=[[4, 4, 8], [4, 4, 4]], kind=l8685, x=3, y=4, width=3, height=2, orientation=0, volume=6, color=4, marker_color=8)",
+          "input_value": {"color":4,"grid":[[4,4,8],[4,4,4]],"height":2,"id":"ofe9397be02ce","kind":"l8685","marker_color":8,"orientation":0,"volume":6,"width":3,"x":3,"y":4},
+          "output_value": {"color":8,"grid":[[4,4,8],[4,4,4]],"height":2,"id":"ofe9397be02ce","kind":"l8685","marker_color":8,"orientation":0,"volume":6,"width":3,"x":3,"y":4}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [6, 6, 1, 0, 9, 9, 9],
+        [6, 6, 6, 0, 9, 7, 9],
+        [0, 0, 0, 0, 0, 0, 0],
+        [2, 2, 0, 4, 5, 0, 0],
+        [2, 2, 0, 5, 5, 0, 0],
+        [8, 2, 0, 0, 0, 3, 3],
+        [0, 0, 0, 0, 0, 3, 9]
+      ],
+      "output_matrix": [
+        [1, 1, 1, 0, 7, 7, 7],
+        [1, 1, 1, 0, 7, 7, 7],
+        [0, 0, 0, 0, 0, 0, 0],
+        [8, 8, 0, 4, 4, 0, 0],
+        [8, 8, 0, 4, 4, 0, 0],
+        [8, 8, 0, 0, 0, 9, 9],
+        [0, 0, 0, 0, 0, 9, 9]
+      ],
+      "instances": [
+        {
+          "instance_name": "of53acbb89d83",
+          "input_instance_matrix": [
+            [6, 6, 1, 0, 0, 0, 0],
+            [6, 6, 6, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [1, 1, 1, 0, 0, 0, 0],
+            [1, 1, 1, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "of53acbb89d83 is Object(grid=[[6, 6, 1], [6, 6, 6]], kind=l8685, x=0, y=0, width=3, height=2, orientation=0, volume=6, color=6, marker_color=1)",
+          "input_value": {"color":6,"grid":[[6,6,1],[6,6,6]],"height":2,"id":"of53acbb89d83","kind":"l8685","marker_color":1,"orientation":0,"volume":6,"width":3,"x":0,"y":0},
+          "output_value": {"color":1,"grid":[[6,6,1],[6,6,6]],"height":2,"id":"of53acbb89d83","kind":"l8685","marker_color":1,"orientation":0,"volume":6,"width":3,"x":0,"y":0}
+        },
+        {
+          "instance_name": "oedc5933c6794",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 9, 9, 9],
+            [0, 0, 0, 0, 9, 7, 9],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 7, 7, 7],
+            [0, 0, 0, 0, 7, 7, 7],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "oedc5933c6794 is Object(grid=[[9, 9, 9], [9, 7, 9]], kind=l8685, x=4, y=0, width=3, height=2, orientation=0, volume=6, color=9, marker_color=7)",
+          "input_value": {"color":9,"grid":[[9,9,9],[9,7,9]],"height":2,"id":"oedc5933c6794","kind":"l8685","marker_color":7,"orientation":0,"volume":6,"width":3,"x":4,"y":0},
+          "output_value": {"color":7,"grid":[[9,9,9],[9,7,9]],"height":2,"id":"oedc5933c6794","kind":"l8685","marker_color":7,"orientation":0,"volume":6,"width":3,"x":4,"y":0}
+        },
+        {
+          "instance_name": "o6fafdad75915",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [2, 2, 0, 0, 0, 0, 0],
+            [2, 2, 0, 0, 0, 0, 0],
+            [8, 2, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [8, 8, 0, 0, 0, 0, 0],
+            [8, 8, 0, 0, 0, 0, 0],
+            [8, 8, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "o6fafdad75915 is Object(grid=[[2, 2], [2, 2], [8, 2]], kind=l8685, x=0, y=3, width=2, height=3, orientation=0, volume=6, color=2, marker_color=8)",
+          "input_value": {"color":2,"grid":[[2,2],[2,2],[8,2]],"height":3,"id":"o6fafdad75915","kind":"l8685","marker_color":8,"orientation":0,"volume":6,"width":2,"x":0,"y":3},
+          "output_value": {"color":8,"grid":[[2,2],[2,2],[8,2]],"height":3,"id":"o6fafdad75915","kind":"l8685","marker_color":8,"orientation":0,"volume":6,"width":2,"x":0,"y":3}
+        },
+        {
+          "instance_name": "oc58505568736",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 4, 5, 0, 0],
+            [0, 0, 0, 5, 5, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 4, 4, 0, 0],
+            [0, 0, 0, 4, 4, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "oc58505568736 is Object(grid=[[4, 5], [5, 5]], kind=l8685, x=3, y=3, width=2, height=2, orientation=0, volume=4, color=5, marker_color=4)",
+          "input_value": {"color":5,"grid":[[4,5],[5,5]],"height":2,"id":"oc58505568736","kind":"l8685","marker_color":4,"orientation":0,"volume":4,"width":2,"x":3,"y":3},
+          "output_value": {"color":4,"grid":[[4,5],[5,5]],"height":2,"id":"oc58505568736","kind":"l8685","marker_color":4,"orientation":0,"volume":4,"width":2,"x":3,"y":3}
+        },
+        {
+          "instance_name": "o5268cf829e01",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 3, 3],
+            [0, 0, 0, 0, 0, 3, 9]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 9, 9],
+            [0, 0, 0, 0, 0, 9, 9]
+          ],
+          "implementation": "o5268cf829e01 is Object(grid=[[3, 3], [3, 9]], kind=l8685, x=5, y=5, width=2, height=2, orientation=0, volume=4, color=3, marker_color=9)",
+          "input_value": {"color":3,"grid":[[3,3],[3,9]],"height":2,"id":"o5268cf829e01","kind":"l8685","marker_color":9,"orientation":0,"volume":4,"width":2,"x":5,"y":5},
+          "output_value": {"color":9,"grid":[[3,3],[3,9]],"height":2,"id":"o5268cf829e01","kind":"l8685","marker_color":9,"orientation":0,"volume":4,"width":2,"x":5,"y":5}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [6, 1, 1, 0, 0, 0],
+        [1, 1, 1, 0, 7, 7],
+        [8, 8, 8, 0, 3, 7],
+        [8, 8, 5, 0, 0, 0]
+      ],
+      "output_matrix": [
+        [6, 6, 6, 0, 0, 0],
+        [6, 6, 6, 0, 3, 3],
+        [5, 5, 5, 0, 3, 3],
+        [5, 5, 5, 0, 0, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "od94df99cf80d",
+          "input_instance_matrix": [
+            [6, 1, 1, 0, 0, 0],
+            [1, 1, 1, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [6, 6, 6, 0, 0, 0],
+            [6, 6, 6, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "od94df99cf80d is Object(grid=[[6, 1, 1], [1, 1, 1]], kind=l8685, x=0, y=0, width=3, height=2, orientation=0, volume=6, color=1, marker_color=6)",
+          "input_value": {"color":1,"grid":[[6,1,1],[1,1,1]],"height":2,"id":"od94df99cf80d","kind":"l8685","marker_color":6,"orientation":0,"volume":6,"width":3,"x":0,"y":0},
+          "output_value": {"color":6,"grid":[[6,1,1],[1,1,1]],"height":2,"id":"od94df99cf80d","kind":"l8685","marker_color":6,"orientation":0,"volume":6,"width":3,"x":0,"y":0}
+        },
+        {
+          "instance_name": "o01e466b8ef92",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 7, 7],
+            [0, 0, 0, 0, 3, 7],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 3, 3],
+            [0, 0, 0, 0, 3, 3],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "o01e466b8ef92 is Object(grid=[[7, 7], [3, 7]], kind=l8685, x=4, y=1, width=2, height=2, orientation=0, volume=4, color=7, marker_color=3)",
+          "input_value": {"color":7,"grid":[[7,7],[3,7]],"height":2,"id":"o01e466b8ef92","kind":"l8685","marker_color":3,"orientation":0,"volume":4,"width":2,"x":4,"y":1},
+          "output_value": {"color":3,"grid":[[7,7],[3,7]],"height":2,"id":"o01e466b8ef92","kind":"l8685","marker_color":3,"orientation":0,"volume":4,"width":2,"x":4,"y":1}
+        },
+        {
+          "instance_name": "oacd618097106",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [8, 8, 8, 0, 0, 0],
+            [8, 8, 5, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [5, 5, 5, 0, 0, 0],
+            [5, 5, 5, 0, 0, 0]
+          ],
+          "implementation": "oacd618097106 is Object(grid=[[8, 8, 8], [8, 8, 5]], kind=l8685, x=0, y=2, width=3, height=2, orientation=0, volume=6, color=8, marker_color=5)",
+          "input_value": {"color":8,"grid":[[8,8,8],[8,8,5]],"height":2,"id":"oacd618097106","kind":"l8685","marker_color":5,"orientation":0,"volume":6,"width":3,"x":0,"y":2},
+          "output_value": {"color":5,"grid":[[8,8,8],[8,8,5]],"height":2,"id":"oacd618097106","kind":"l8685","marker_color":5,"orientation":0,"volume":6,"width":3,"x":0,"y":2}
+        }
+      ]
+    }
+  ]
+}

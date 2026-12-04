@@ -364,8 +364,9 @@ make a check pass.
 
 ## Update the dataset PDF
 
-`arc/dataset.pdf` shows every JSON instruction dataset in `arc/src/dataset/`,
-in the filename order in which `document()` reads them: each dataset's
+`arc/dataset.pdf` shows every JSON instruction dataset in `arc/src/dataset/`
+except the special `dataset.attempts.json`, which `catalog.ts` leaves out, in
+the filename order in which `document()` reads them: each dataset's
 `class_declaration`, `declarations` and `output_canvas`, then one box per
 pair with its `input_matrix` and `output_matrix` drawn as colored grids and,
 for each instance, its `input_instance_matrix`, `output_instance_matrix` and

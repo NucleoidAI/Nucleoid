@@ -68,11 +68,13 @@ to load `data\training\0d3d703e.json`. This makes live OpenRouter calls; type
 checking, linting, and offline inspection do not require model calls.
 
 Add the `--only-puzzle-dataset` flag, before or after the puzzle ID, to limit
-the few-shot context to the genesis datasets and the puzzle's own dataset, for
-example `bun run start 0d3d703e --only-puzzle-dataset`. The
+the few-shot context to the genesis datasets, `dataset.attempts.json`, and the
+puzzle's own dataset, for example
+`bun run start 0d3d703e --only-puzzle-dataset`. The
 [genesis puzzle](#genesis-puzzle), which has no dataset of its own, then
-receives only the genesis datasets. The flag is off by default, so a run
-otherwise receives all [instruction datasets](#instruction-datasets), and the
+receives only the genesis datasets and `dataset.attempts.json`. The flag is
+off by default, so a run otherwise receives all
+[instruction datasets](#instruction-datasets), and the
 run log records it as `only_puzzle_dataset`. When the flag is on, the
 [terminal header](#terminal-presentation) also shows `--only-puzzle-dataset`
 below the puzzle ID; a run without it does not mention the flag.
@@ -211,10 +213,14 @@ the first one. Each segmentation step and each state table names the attempt
 it belongs to, such as `1.14 Learning · State · Attempt 1`. When a training
 attempt fails, for example because a rule throws, a yellow
 `⚠ Training attempt <k> failed · <error> · retrying` alert follows outside any
-box, and segmentation starts again at the first training pair under the next
+box, and segmentation starts again at the pair that failed under the next
 attempt, its steps continuing their numbering; a third failure stops the run
 with the error's failure box. The run log lists each failed attempt's `error`
-in `attempts`, and every later segmentation prompt receives that list. After
+in `attempts`, and every later segmentation prompt receives that list as
+`rejected_attempts`. Sampling stays at `temperature: 0`, so a retry cannot
+count on sampling to change the answer;
+[`dataset.attempts.json`](#instruction-datasets) teaches the model to answer
+with its next-best segmentation instead of repeating a rejected one. After
 the last `Learning · State` table, a
 `Synthesizing training pairs` step precedes the synthesis call. Each
 synthesized instance's output is then rendered as a test object's is, under
@@ -351,11 +357,12 @@ receives all instruction datasets, including the shared genesis examples, and
 the puzzle-ID argument does not filter the files. With its second argument,
 `only_puzzle_dataset`, set to `true`, as the
 [`--only-puzzle-dataset`](#development) flag does, `document()` keeps the
-genesis datasets and the running puzzle's own `dataset.<puzzle_id>.json`, and
-drops every other puzzle's dataset. Puzzle datasets are recognized by their
-eight-digit hexadecimal ARC IDs and matched case-insensitively; every other
-file counts as a genesis dataset. The genesis puzzle has no dataset of its
-own, so it then receives only the genesis datasets. Each file
+genesis datasets, `dataset.attempts.json`, and the running puzzle's own
+`dataset.<puzzle_id>.json`, and drops every other puzzle's dataset. Puzzle
+datasets are recognized by their eight-digit hexadecimal ARC IDs and matched
+case-insensitively; every other file is kept, as the genesis datasets are.
+The genesis puzzle has no dataset of its own, so it then receives only the
+genesis datasets and `dataset.attempts.json`. Each file
 is minified by removing whitespace between JSON tokens; string contents,
 numbers, and key order stay exactly as written. The return value is one JSON
 array, with a separate entry per file. New JSON files need no additional
@@ -518,6 +525,122 @@ because those rules grow it. No rule changes the colors, so the other three
 read them live. Every object of the four datasets, the use cases' included,
 passes its rule, so the rules throw for none of them, and every snapshot is
 unchanged.
+
+`dataset.attempts.json` belongs to no puzzle: it teaches the retry policy of
+training segmentation. When a training attempt fails, `src\flow.ts` adds a
+record to `train_attempts`: the pair's `input_matrix` and segmented
+`instances` under `dataset`, `status` `REJECTED`, and the `error` that stopped
+it. Every later `learning.segment` call sends that list to the model as
+`rejected_attempts`. Sampling stays at `temperature: 0`, so the same query
+would bring back the rejected answer; this dataset shows the model what to do
+with the list instead. Besides a world model and pairs like every other
+dataset's, it holds its own `rejected_attempts` between `output_canvas` and
+`dataset`, in that record form and in the order of the pairs the records
+belong to. A record and its pair share their `input_matrix`, and the pair's
+`instances` are the next-best segmentation: one that no record of that input
+holds and that resolves their errors. A record keeps only the two masks
+per instance that segmentation returns, `input_instance_matrix` and
+`output_instance_matrix`, with no implementation or state. Each `error` is the
+text the solver records, `Nucleoid execution failed:` followed by the
+runtime's message with its line and column in the program that
+`object.execute` runs, captured by running the rejected segmentation's
+objects through the dataset's rules. Each rejected object is encoded with its
+most frequent color as `color`, the first in reading order on a tie, and its
+first other color in reading order, or `0` when it has none, as
+`marker_color`. Every object of its pairs passes the validation rule; only
+objects of the rejected attempts break it.
+
+Its pairs are synthesized and come from no puzzle; in particular, none
+resembles the color bars of `9af7a82c`. Each object is a filled box of one
+color with one marker cell of another color inside it, of the kind `l8685`, at
+orientation 0, and the class adds `color` and `marker_color`. The validation
+rule,
+`if $Object.marker_color is 0 or [cell for cell in $Object.grid.flat() if cell is not $Object.color@first] is not [$Object.marker_color]:`,
+throws
+`'Object grid {{$Object.grid}} is not a box of color {{$Object.color@first}} with one marker of color {{$Object.marker_color}}'`
+for an object whose cells other than its color are not exactly its one
+marker, so it catches both two boxes taken as one and a box taken apart from
+its marker. The one rule, `if $Object.kind is l8685:` with
+`$Object.color is $Object.marker_color`, fills every box with its marker's
+color. The fourteen pairs, with sizes in rows by columns, cover the ways a
+retry moves on:
+
+- The first, on a 4 by 6 canvas, holds a 2 by 3 color-1 box with a color-4
+  marker touching a 2 by 2 color-2 box with a color-8 marker. Its record took
+  both as one object, `[[1,4,1,2,2],[1,1,1,8,2]]`, and the pair splits them
+  into the two boxes.
+- The second, on 4 by 6, holds a 3 by 3 color-6 box with a color-3 marker in
+  its center and a separate 3 by 2 color-5 box with a color-9 marker. Its
+  record split every color apart, which left the color-6 cells,
+  `[[6,6,6],[6,0,6],[6,6,6]]`, without a marker, and the pair joins each
+  marker to its box: the next-best answer can merge as well as split.
+- The third, on 4 by 6, holds a 2 by 2 color-7 box and a 3 by 3 color-4 box,
+  apart, and has no record: its first segmentation stands.
+- The fourth, on 4 by 5, holds two touching color-3 boxes, 2 by 2 with a
+  color-5 marker and 3 by 2 with a color-7 marker, and has two records in
+  order: the first took the whole figure as one object, and the second split
+  off both markers, which left the color-3 cells without one. The pair's
+  answer is the third-best, two boxes that each keep their marker.
+- The fifth, on 5 by 6, holds a 2 by 3 color-8 box and two separate 2 by 2
+  color-2 boxes. Its record kept the color-8 box but took both color-2 boxes
+  as one object, `[[2,6,0,0,2,2],[2,2,0,0,9,2]]`; its error comes from that
+  second object, at line 25 rather than 23, and the pair splits only that
+  object.
+- The sixth, on 4 by 5, holds a 2 by 2 color-9 box with a color-6 marker
+  whose corner meets the corner of a 2 by 3 color-1 box with a color-5
+  marker. Its record joined the two through that corner,
+  `[[6,9,0,0,0],[9,9,0,0,0],[0,0,1,1,1],[0,0,1,1,5]]`, and the pair splits
+  them where they meet.
+- The seventh, on 5 by 5, holds a 2 by 4 color-4 box with a color-6 marker
+  above a 2 by 2 color-1 box with a color-3 marker that touches a 2 by 3
+  color-9 box with a color-2 marker. Its record made two mistakes: it cut the
+  color-4 box into two halves and took the two touching boxes as one object.
+  Execution stops at the first object that fails, so the error names only the
+  half without a marker, `[[4,4],[4,4]]`; the pair corrects both mistakes at
+  once, since a retry that corrected only the named object would fail again
+  on the other.
+- The eighth, on 5 by 4, holds a 2 by 3 color-2 box with a color-7 marker
+  resting on a 3 by 3 color-6 box with a color-1 marker, one column to its
+  left. Its record took both as one object, and the pair splits them along
+  the row where they meet: boxes touch from above as well as from the side.
+- The ninth, on 4 by 7, holds a chain of three touching boxes: 2 by 2 of
+  color 5 with a color-8 marker, 3 by 3 of color 3 with a color-9 marker, and
+  3 by 2 of color 1 with a color-4 marker. Its first record took the whole
+  chain as one object; its second split off the color-1 box but kept the
+  other two together, `[[0,0,3,3,3],[8,5,3,3,3],[5,5,3,9,3]]`, and the pair
+  splits all three, an answer that differs from both records.
+- The tenth, on 4 by 5, holds a 3 by 2 color-7 box with a color-6 marker
+  touching a 3 by 3 color-8 box whose color-3 marker sits against the color-7
+  box. Its record gave that marker to the color-7 box,
+  `[[7,7,0],[7,7,3],[6,7,0]]`, and the pair returns it to the box that
+  encloses it.
+- The eleventh, on 5 by 6, holds a 2 by 3 color-9 box and a 2 by 2 color-2
+  box, and below them two touching boxes, 2 by 2 of color 4 and 2 by 4 of
+  color 6. Its first record cut a one-column strip off the color-9 box and
+  took the two touching boxes as one object; the error names only the strip,
+  `[[9],[9]]`, at line 25. Its second record restored the color-9 box and
+  nothing else, so it failed on the merged object at line 27, and the pair's
+  answer corrects both: the retry that the seventh pair avoids.
+- The twelfth, on 6 by 6, holds a 3 by 4 color-5 box with a color-2 marker
+  and a 2 by 3 color-4 box with a color-8 marker. Its record cut the color-5
+  box into its three rows, the first of which, `[[5,5,5,5]]`, has no marker,
+  and the pair keeps the box whole.
+- The thirteenth, on 7 by 7, holds five boxes, two of which, a 2 by 2 color-5
+  box with a color-4 marker and a 2 by 2 color-3 box with a color-9 marker,
+  meet at a corner. Its record took those two as one object, the fourth, at
+  line 29, and the pair splits them and keeps the other three objects as they
+  were.
+- The fourteenth, on 4 by 6, holds a 2 by 3 color-1 box with a color-6 marker
+  on top of a 2 by 3 color-8 box with a color-5 marker, and a separate 2 by 2
+  color-7 box with a color-3 marker. It has no record: touching boxes of
+  different colors can come out right the first time.
+
+The list holds fifteen records, more than a run's list ever does, since a run
+keeps at most two and a third failure stops it, so that it covers more cases.
+Only `learning.segment` sends the list to the model: test segmentation,
+`prediction.segment`, receives neither the list nor any instruction dataset.
+As a special case, `src\dataset\catalog.ts` leaves this dataset out of
+[`dataset.pdf`](dataset.pdf).
 
 Instance `implementation` snippets use named constructor arguments whose names
 match the parameters in their class declarations. The canvas size is not one
@@ -698,9 +821,10 @@ cropped to the nonzero bounding box of their content. `dataset.27a28665.json`,
 `dataset.28bf18c6.json`, `dataset.44f52bb0.json`, `dataset.9af7a82c.json`, and
 `dataset.d631b094.json` are `FIT`; the other datasets are `EXACT`.
 
-[`dataset.pdf`](dataset.pdf) shows every instruction dataset for reading.
-Its contents page lists each dataset's `output_canvas`, pair and instance
-counts, and page, with links and bookmarks. Each dataset follows in filename
+[`dataset.pdf`](dataset.pdf) shows every instruction dataset for reading,
+except the special `dataset.attempts.json`. Its contents page lists each
+dataset's `output_canvas`, pair and instance counts, and page, with links and
+bookmarks. Each dataset follows in filename
 order, on its own pages, with its `class_declaration`, `declarations`, and
 `output_canvas`, then one box per pair: its `input_matrix` and
 `output_matrix` drawn as grids in the terminal's colors, and one row per

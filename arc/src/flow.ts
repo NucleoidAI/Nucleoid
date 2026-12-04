@@ -83,7 +83,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
         });
 
         attempt.dataset.input_matrix = dataset.input_matrix;
-        attempt.dataset.instances = instances;
+        attempt.dataset.instances = { ...instances };
 
         milestone.training_objects_segmented({ instances });
 
@@ -134,7 +134,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
           throw error;
         }
 
-        attempt.status = "ERROR";
+        attempt.status = "REJECTED";
         attempt.error = error.message;
         train_attempts.push(attempt);
         milestone.attempt_failed({
@@ -301,7 +301,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
       if (test_attempts.length === 2) {
         throw error;
       }
-      attempt.status = "ERROR";
+      attempt.status = "REJECTED";
       attempt.error = error.message;
       test_attempts.push(attempt);
       milestone.attempt_failed({
