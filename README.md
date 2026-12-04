@@ -3593,6 +3593,28 @@ months.map(m -> m.sum())
   `transpose` raises a `TypeError`. See the
   [root contract](nucleoid.spec.md#list-transposition).
 
+## List and population windows
+
+**Windows keep a three-day average of temperatures live**
+
+```nuc
+temps = [18, 24, 21, 27]
+spans = temps.windows(3)
+assert: spans, [[18, 24, 21], [24, 21, 27]]
+temps.push(30)
+spans.map(s -> s.average())
+# return: [21,24,26]
+```
+
+- [NUC 192](docs/nuc-0192.md) adds `windows(size)` to lists and class
+  instance lists. `temps.windows(3)` lists every run of three consecutive
+  temperatures, so each window shares two days with the next.
+- `spans` is live: the new reading adds a window, and `s.average()` turns
+  every window into a three-day average. A list shorter than the size gives
+  `[]`, and a size that is not a positive whole number raises a
+  `TypeError`. See the
+  [root contract](nucleoid.spec.md#list-and-population-windows).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every match to two players**

@@ -5064,6 +5064,30 @@ shape
   keeps that column too. See [NUC 190](nuc-0190.md) and the
   [root contract](../nucleoid.spec.md#list-transposition).
 
+## List and population windows
+
+**Windows keep the average of every three laps live**
+
+```nuc
+class Lap
+a = Lap(time=62)
+b = Lap(time=58)
+c = Lap(time=60)
+stints = Lap.windows(3)
+assert: stints, [[a, b, c]]
+Lap(time=56)
+stints.map(s -> s.average(l -> l.time))
+# return: [60,58]
+```
+
+- `Lap.windows(3)` reads the laps of the class in population order, three
+  at a time, so every stint holds three consecutive laps, the instances
+  themselves.
+- `stints` follows the population: the fourth lap adds the stint of the last
+  three laps, and `s.average(l -> l.time)` gives each stint's mean lap time.
+  See [NUC 192](nuc-0192.md) and the
+  [root contract](../nucleoid.spec.md#list-and-population-windows).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every room within its beds**

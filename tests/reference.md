@@ -3319,6 +3319,15 @@ grid.push([0, 0, 0])
 turned
 # return: [[0,7,4,1],[0,8,5,2],[0,9,6,3]]
 ---
+# Nucleoid finds the summits among consecutive heights with windows
+
+heights = [2, 5, 3, 4]
+summits = heights.windows(3).filter(w -> w[1] == w.max())
+assert: summits, [[2, 5, 3]]
+heights.push(1)
+summits
+# return: [[2,5,3],[3,4,1]]
+---
 # Nucleoid states how many instances meet a condition with at least
 
 class Shift

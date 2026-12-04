@@ -9261,6 +9261,94 @@ t.promote(bob)
   specify the executable behavior. `tests/list_transposition.rs` executes
   the rest.
 
+## List and population windows
+
+- [NUC 192](docs/nuc-0192.md) adds the read-only list query `windows` to
+  lists and class instance lists. No syntax, keyword, token or error type is
+  added; the message `windows expects a positive whole number` is new.
+- `SEQUENCE.windows(SIZE)` returns a new list of every run of `SIZE`
+  consecutive items of `SEQUENCE`, in its order, as Rust's `windows`,
+  Kotlin's `windowed` and Ruby's `each_cons` read a sequence: window `i`
+  lists items `i` through `i + SIZE - 1`, for every `i` from `0` through
+  `length - SIZE`, so consecutive windows share `SIZE - 1` items. A receiver
+  with fewer than `SIZE` items, an empty one included, gives `[]`, and a
+  receiver of exactly `SIZE` items gives one window:
+  `[1, 2, 3, 4].windows(3)` is `[[1, 2, 3], [2, 3, 4]]`,
+  `[1, 2, 3].windows(3)` is `[[1, 2, 3]]`, `[1, 2].windows(3)` and
+  `[].windows(3)` are `[]`, and `[1, 2, 3].windows(1)` is
+  `[[1], [2], [3]]`.
+- **Receivers.** The receiver is a list, however it is reached, or a class's
+  instance list in population order, named by the class, by a variable that
+  holds the class or by `$Name`. On a class name, `windows` is the
+  population query even when the class declares an instance method
+  `windows`; its instances keep calling that method. Strings are not
+  list-query receivers, so `"abcd".windows(2)` keeps raising
+  `TypeError("abcd.windows is not a function")`, as `"abcd".chunk(2)`
+  raises `TypeError("abcd.chunk is not a function")`.
+- **Items.** The windows hold the items themselves, so an instance stays the
+  same instance and a nested list stays a list, and an item stands in every
+  window that spans it. `windows` reads items, not bindings, so a `null`
+  item stays in its windows without settling a declaration to `null`, as
+  `chunk` keeps one. Every call builds new lists, and the receiver is never
+  written.
+- **Size.** The size is required and must be a number that is a positive
+  whole number: finite, integral and at least `1`, so `3.0` is the size `3`,
+  and a size larger than the receiver, however large, gives `[]`. Anything
+  else raises `TypeError("windows expects a positive whole number")`, even
+  on an empty receiver, after every argument is evaluated: a missing size,
+  `0`, `-0`, a negative number, a fraction such as `1.5`, NaN, `Infinity`,
+  `-Infinity`, a numeric string such as `"2"`, a boolean, `null`, undefined,
+  a list, an object, an instance, a class, a date, a regular expression or a
+  function. Arguments after the size are evaluated and ignored.
+- **Accepted spelling.** For a positive whole number `n`, `xs.windows(n)`
+  evaluates to what `[xs[i:i + n] for i in 0..=xs.length - n]` evaluates to,
+  and `Name.windows(n)` to what `[Name[i:i + n] for i in 0..=Name.length - n]`
+  evaluates to, with the comprehensions of [NUC 92](docs/nuc-0092.md), the
+  ranges of [NUC 148](docs/nuc-0148.md) and the instance list slices of
+  [NUC 61](docs/nuc-0061.md); `xs.windows(2)` also evaluates to what
+  `xs.zip(xs[1:])` evaluates to, with the `zip` of
+  [NUC 129](docs/nuc-0129.md). They differ for other sizes: the spelling
+  gives `length + 1` empty lists for `0`, slices that count from the end for
+  a negative size and other lists for a numeric string, and raises
+  `TypeError("Range bounds must be integers")` for a fraction. It also stops
+  where `windows` does not: its range holds at most 100,000 items, so it
+  raises `TypeError("Range is too large")` for a receiver of `n` + 100,000
+  items or more, and inside a callback or a function it cannot read their
+  parameters, so `lists.map(xs -> [xs[i:i + 3] for i in 0..=xs.length - 3])`
+  raises `ReferenceError("xs is not defined")` where
+  `lists.map(xs -> xs.windows(3))` reads every list.
+- **Live.** `windows` follows the shared rules of the list queries: it reads
+  its receiver before its arguments, evaluates every supplied argument once,
+  left to right, including unused extras, and never writes the receiver. A
+  declaration that uses it depends on the list or population and on its
+  argument expressions, the size included, so list mutations, new and
+  deleted instances and a changed size re-evaluate it, in class-level rules
+  too. A size that a change makes invalid raises through the existing
+  transaction, so the change rolls back. A null or undefined receiver yields
+  undefined without evaluating the arguments.
+- **Cost.** A call reads its receiver once and builds `length - SIZE + 1`
+  windows of `SIZE` items each, without recursion, so its cost grows with
+  the number of items it writes, the product of the two.
+- **Rendering.** The call keeps its ordinary rendering, so
+  `trios = xs.windows(3)` explains as `trios = xs.windows(3)`, and `why`
+  lists the receiver among the declaration's dependencies.
+- **Unchanged.** Only calls of `windows` on lists and class populations
+  change; they raised `TypeError("<receiver>.windows is not a function")`,
+  and a `try` that caught that error now receives the windows or the size
+  error. `windows of xs` stays `SyntaxError("Unexpected keyword 'of'")`:
+  `windows` is not one of the noun queries. Property reads such as
+  `xs.windows`, bindings, functions and object properties named `windows`,
+  objects without such a property, `windows(...)` without a definition,
+  `x is windows`, `Math.windows` and the other built-in namespaces, strings,
+  numbers and booleans, the other languages' names `xs.windowed(...)`,
+  `xs.sliding(...)` and `xs.pairwise(...)`, and instance methods and
+  properties named `windows` read on an instance keep their accepted
+  results. The three entries beginning
+  `Nucleoid lists every run of consecutive items of a list with windows`
+  through
+  `Nucleoid applies windows in a class level rule and rolls back a size that is not a positive whole number`
+  specify the executable behavior. `tests/list_windows.rs` executes the rest.
+
 ## Stepped slices
 
 - [NUC 125](docs/nuc-0125.md) adds an optional step to slices:
@@ -32223,6 +32311,39 @@ try: grid.push(0) catch: assert: grid.length, 3
 grid.push([7, 0, 8])
 cols
 # return: [[1,3,0,7],[0,4,5,0],[2,0,6,8]]
+---
+# Nucleoid lists every run of consecutive items of a list with windows
+
+readings = [3, 1, 4, 1]
+trios = readings.windows(3)
+assert: trios, [[3, 1, 4], [1, 4, 1]]
+readings.push(5)
+assert: trios, [[3, 1, 4], [1, 4, 1], [4, 1, 5]]
+readings = [9, 2, 6]
+trios
+# return: [[9,2,6]]
+---
+# Nucleoid lists consecutive instances of a class in population order with windows
+
+class Frame
+a = Frame()
+b = Frame()
+c = Frame()
+clips = Frame.windows(3)
+assert: clips, [[a, b, c]]
+d = Frame()
+assert: clips, [[a, b, c], [b, c, d]]
+---
+# Nucleoid applies windows in a class level rule and rolls back a size that is not a positive whole number
+
+class Sensor
+span = 3
+Sensor(readings=[9, 5, 2, 1])
+$Sensor.runs = $Sensor.readings.windows(span)
+Sensor(readings=[6, 2, 5])
+try: span = 2.5 catch: assert: Sensor.map(s -> s.runs), [[[9, 5, 2], [5, 2, 1]], [[6, 2, 5]]]
+span = 4
+assert: Sensor.map(s -> s.runs), [[[9, 5, 2, 1]], []]
 ---
 # Nucleoid counts related instances with exactly in a nested quantifier
 

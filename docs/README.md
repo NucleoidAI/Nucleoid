@@ -3686,7 +3686,7 @@ assert(copied, -3)
 | `Math` | `pow`, `sqrt`, `floor`, `round`, `max`, `min`, `clamp` ([NUC 21](nuc-0021.md)), `lerp` ([NUC 22](nuc-0022.md)), `saturate` ([NUC 23](nuc-0023.md)), `smoothstep(lower, upper, value)` (accepted [NUC 33](nuc-0033.md)), `smootherstep(lower, upper, value)` (accepted [NUC 35](nuc-0035.md)), `remap(start, end, targetStart, targetEnd, value)` (accepted [NUC 39](nuc-0039.md)), `copySign(value, sign)` ([NUC 142](nuc-0142.md)), `hypot(value, ...)` ([NUC 159](nuc-0159.md)) |
 | `String` | `String.fromCharCode`; instance `charAt`, `length`, `lower`, `trim` and `strip`, their C# alias `Trim()` ([NUC 160](nuc-0160.md)), `replace`, `replaceAll` (accepted [NUC 42](nuc-0042.md)), `repeat`, `split`, `padStart` and `padEnd` ([NUC 111](nuc-0111.md)), their padding aliases `rjust` and `PadLeft` of `padStart` and `ljust` and `PadRight` of `padEnd` ([NUC 157](nuc-0157.md)), Python's `startswith`, `endswith` and `join(items)`, with the separator as the receiver ([NUC 110](nuc-0110.md)), Rust's `starts_with(prefix)` and `ends_with(suffix)` ([NUC 132](nuc-0132.md)), Swift's `hasPrefix(prefix)` and `hasSuffix(suffix)` ([NUC 186](nuc-0186.md)), the size and emptiness methods `length()`, `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the case conversion aliases `uppercase()`, `to_uppercase()` and `uppercased()` of `toUpperCase()`, and `lowercase()`, `to_lowercase()` and `lowercased()` of `toLowerCase()` ([NUC 118](nuc-0118.md)), and the reversals `reverse()` and `reversed()`, exactly `text[::-1]` ([NUC 131](nuc-0131.md)) |
 | `Date` | `Date()`, `Date(string)`, `Date(number)`, `Date.now()`, `Date.parse()`; instance `getTime`, `getYear`, `toDateString` |
-| `List` | `push`, `pop`, `filter`, `map`, their Ruby aliases `select` and `collect` ([NUC 134](nuc-0134.md)), `flatMap` (accepted [NUC 41](nuc-0041.md)), `flat` ([NUC 103](nuc-0103.md)), `reduce`, `find`, `some`, `every`, `slice`, `reverse` (a new list in reverse order), `sort` (in place, [NUC 58](nuc-0058.md)), `join`, `length`, and the queries `at`, `includes`, `indexOf`, `lastIndexOf`, `findIndex`, `findLast`, `findLastIndex` and `concat` ([NUC 61](nuc-0061.md)), `sum` ([NUC 68](nuc-0068.md)), `max` and `min` ([NUC 69](nuc-0069.md)), `distinct` ([NUC 71](nuc-0071.md)), `count(predicate)` ([NUC 73](nuc-0073.md)), `mode` ([NUC 75](nuc-0075.md)), `maxBy` and `minBy` ([NUC 77](nuc-0077.md)), `average` ([NUC 80](nuc-0080.md)), `median` ([NUC 84](nuc-0084.md)), `sortBy` ([NUC 105](nuc-0105.md)), `partition` ([NUC 108](nuc-0108.md)), `product` ([NUC 114](nuc-0114.md)), `variance` and `stdev` ([NUC 123](nuc-0123.md)), `quantile` ([NUC 124](nuc-0124.md)), `zip(other)` and `zip(other, combine)` ([NUC 129](nuc-0129.md)), `chunk(size)` ([NUC 184](nuc-0184.md)), `transpose()` ([NUC 190](nuc-0190.md)), the size and emptiness aliases `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the first and last element aliases `first()`, `last()`, `first(predicate)` and `last(predicate)` ([NUC 117](nuc-0117.md)), the reversal aliases `reversed()` and `toReversed()` of `reverse()` ([NUC 131](nuc-0131.md)), the Swift alias `allSatisfy(predicate)` of `every(predicate)` ([NUC 186](nuc-0186.md)), and the Kotlin aggregate aliases `sumOf`, `maxOf` and `minOf` of `sum`, `max` and `min` ([NUC 183](nuc-0183.md)); `sum`, `max`, `min` and `mode` also read as `sum of list` ([NUC 75](nuc-0075.md) revision 2) |
+| `List` | `push`, `pop`, `filter`, `map`, their Ruby aliases `select` and `collect` ([NUC 134](nuc-0134.md)), `flatMap` (accepted [NUC 41](nuc-0041.md)), `flat` ([NUC 103](nuc-0103.md)), `reduce`, `find`, `some`, `every`, `slice`, `reverse` (a new list in reverse order), `sort` (in place, [NUC 58](nuc-0058.md)), `join`, `length`, and the queries `at`, `includes`, `indexOf`, `lastIndexOf`, `findIndex`, `findLast`, `findLastIndex` and `concat` ([NUC 61](nuc-0061.md)), `sum` ([NUC 68](nuc-0068.md)), `max` and `min` ([NUC 69](nuc-0069.md)), `distinct` ([NUC 71](nuc-0071.md)), `count(predicate)` ([NUC 73](nuc-0073.md)), `mode` ([NUC 75](nuc-0075.md)), `maxBy` and `minBy` ([NUC 77](nuc-0077.md)), `average` ([NUC 80](nuc-0080.md)), `median` ([NUC 84](nuc-0084.md)), `sortBy` ([NUC 105](nuc-0105.md)), `partition` ([NUC 108](nuc-0108.md)), `product` ([NUC 114](nuc-0114.md)), `variance` and `stdev` ([NUC 123](nuc-0123.md)), `quantile` ([NUC 124](nuc-0124.md)), `zip(other)` and `zip(other, combine)` ([NUC 129](nuc-0129.md)), `chunk(size)` ([NUC 184](nuc-0184.md)), `transpose()` ([NUC 190](nuc-0190.md)), `windows(size)` ([NUC 192](nuc-0192.md)), the size and emptiness aliases `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the first and last element aliases `first()`, `last()`, `first(predicate)` and `last(predicate)` ([NUC 117](nuc-0117.md)), the reversal aliases `reversed()` and `toReversed()` of `reverse()` ([NUC 131](nuc-0131.md)), the Swift alias `allSatisfy(predicate)` of `every(predicate)` ([NUC 186](nuc-0186.md)), and the Kotlin aggregate aliases `sumOf`, `maxOf` and `minOf` of `sum`, `max` and `min` ([NUC 183](nuc-0183.md)); `sum`, `max`, `min` and `mode` also read as `sum of list` ([NUC 75](nuc-0075.md) revision 2) |
 | `Class` | the global list of declared types; `Class.length` |
 
 ```
@@ -5847,6 +5847,49 @@ turned
 - The authoritative contract is the
   [list transposition](../nucleoid.spec.md#list-transposition) section.
 
+### List and population windows
+
+```
+heights = [2, 5, 3, 4]
+summits = heights.windows(3).filter(w -> w[1] == w.max())
+assert: summits, [[2, 5, 3]]
+heights.push(1)
+summits
+```
+
+- This is the complete
+  `Nucleoid finds the summits among consecutive heights with windows`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `[[2, 5, 3], [3, 4, 1]]`.
+- [NUC 192](nuc-0192.md) adds `windows(size)` to lists and class instance
+  lists: a new list of every run of `size` consecutive items, in receiver
+  order, as Rust's `windows`, Kotlin's `windowed` and Ruby's `each_cons`
+  read a sequence. Window `i` lists items `i` through `i + size - 1`, so
+  consecutive windows overlap, and a receiver with fewer than `size` items
+  gives `[]`. Here every window is a height with its two neighbours, and
+  `filter` keeps those whose middle height is the highest of the three.
+- The size must be a number that is a positive whole number. Anything else,
+  a missing size, `0`, a fraction, NaN, a numeric string and `null`
+  included, raises `TypeError("windows expects a positive whole number")`,
+  even on an empty receiver. Further arguments are evaluated and ignored.
+- The windows hold the items themselves, so instances stay instances and a
+  `null` item stays in its windows without settling a declaration to `null`.
+  For a positive whole number `n`, `xs.windows(n)` gives what
+  `[xs[i:i + n] for i in 0..=xs.length - n]` gives wherever that spelling
+  runs: its range holds at most 100,000 items, and it cannot read the
+  parameters of an enclosing callback or function.
+- Windows are read-only and live: a declaration follows the list or
+  population and the size, in class-level rules too, and a size that a
+  change makes invalid rolls the change back. On a class name,
+  `Name.windows(...)` is the population query even when the class declares
+  an instance method `windows`; instances keep calling the method.
+  `windows` is not a noun query, so `windows of xs` stays a syntax error,
+  and the other languages' names `windowed`, `sliding` and `pairwise` stay
+  unknown methods.
+- The authoritative contract is the
+  [list and population windows](../nucleoid.spec.md#list-and-population-windows)
+  section.
+
 ### Stepped slices
 
 ```
@@ -7006,6 +7049,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | A `chunk` size that is not a positive whole number, including a missing size, `0`, a fraction, NaN, `null`, a numeric string or a boolean, even on an empty receiver | `chunk expects a positive whole number` |
 | A `transpose` row that is not a list, including `null`, a string, a number or a class's instance, the first failing row in row order deciding | `<receiver>.transpose expects a list of lists` |
 | A `transpose` row whose length differs from the first row's, the first failing row in row order deciding | `<receiver>.transpose expects rows of equal length` |
+| A `windows` size that is not a positive whole number, including a missing size, `0`, a fraction, NaN, `null`, a numeric string or a boolean, even on an empty receiver | `windows expects a positive whole number` |
 | A supplied `max` or `min` selector that is not a function, including `null`, even on an empty receiver | `max expects a function` or `min expects a function` |
 | A supplied `distinct` selector that is not a function, including `null`, even on an empty receiver | `distinct expects a function` |
 | Missing or non-function `count` predicate, including `null`, even on an empty receiver | `count expects a function` |
@@ -7331,6 +7375,7 @@ items.quantile(q)  Name.quantile(q, f) live q quantile, linear between the two c
 items.zip(other)  Name.zip(Other, f)  live [a, b] pairs by position, or f(a, b), up to the shorter sequence (NUC 129)
 items.chunk(size)  Name.chunk(size)    live consecutive sublists of size items; the last may be shorter (NUC 184)
 items.transpose()                      live columns of a list of equal-length rows (NUC 190)
+items.windows(size)                    live windows of size consecutive items (NUC 192)
 text.startswith(p)  text.endswith(s)  Python spellings: exactly text.startsWith(p), text.endsWith(s) (NUC 110)
 text.starts_with(p)  text.ends_with(s) Rust names: the same string boundary queries (NUC 132)
 text.hasPrefix(p)  text.hasSuffix(s)   Swift names: the same string boundary queries (NUC 186)

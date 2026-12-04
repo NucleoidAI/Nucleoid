@@ -1196,7 +1196,7 @@ fn only_the_new_cases_write_distances_and_they_run_every_assertion() {
     }
     assert_eq!(writing, 7);
     assert_eq!(assertions, 29);
-    assert_eq!(cases, 1497);
+    assert_eq!(cases, 1503);
 }
 
 #[test]

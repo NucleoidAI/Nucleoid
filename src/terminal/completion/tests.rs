@@ -310,6 +310,23 @@ fn completion_offers_transpose_on_lists_and_instance_lists() {
 }
 
 #[test]
+fn completion_offers_windows_on_lists_and_instance_lists() {
+    let mut runtime = Runtime::new();
+    runtime
+        .run("temps = [3, 1, 4]\nclass Lap\nLap()\nwinter = 1")
+        .unwrap();
+    for (prefix, expected) in [
+        ("temps.win", ["temps.windows"]),
+        ("Lap.win", ["Lap.windows"]),
+    ] {
+        let completion = Completion::find(&runtime, &editor::new(prefix), false).unwrap();
+        assert_eq!(completion.candidates, expected, "{prefix}");
+    }
+    let completion = Completion::find(&runtime, &editor::new("win"), false).unwrap();
+    assert_eq!(completion.candidates, ["winter"]);
+}
+
+#[test]
 fn completion_offers_suppose_beside_a_variable_of_the_same_prefix() {
     let mut runtime = Runtime::new();
     runtime.run("supply = 3").unwrap();

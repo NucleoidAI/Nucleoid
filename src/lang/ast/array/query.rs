@@ -1,3 +1,4 @@
+use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use super::ListSource;
@@ -5,6 +6,7 @@ use super::aggregate::{concat_items, join_items};
 use super::chunk::chunk_items;
 use super::index::{list_at, position_number, slice_items};
 use super::transpose::transpose_items;
+use super::windows::window_items;
 use crate::builtins;
 use crate::error::{Error, Result};
 use crate::graph::NodeKey;
@@ -30,6 +32,19 @@ pub(super) fn optional_selector(
         Some(Value::Function(function)) => Ok(Some(function)),
         Some(_) => Err(Error::type_error(format!("{query} expects a function"))),
     }
+}
+
+pub(super) fn positive_whole_number(
+    argument: Option<&Value>,
+    message: &str,
+) -> Result<NonZeroUsize> {
+    let whole = match argument {
+        Some(Value::Number(number)) => number::non_negative_integer(*number),
+        _ => None,
+    };
+    whole
+        .and_then(NonZeroUsize::new)
+        .ok_or_else(|| Error::type_error(message))
 }
 
 #[must_use]
@@ -96,6 +111,7 @@ impl Runtime {
             "zip" => self.zip_items(items, arguments),
             "chunk" => chunk_items(items, arguments),
             "transpose" => transpose_items(items, receiver),
+            "windows" => window_items(&items, arguments),
             "maxBy" | "minBy" => self.extreme_item(items, property, predicate),
             "sortBy" => self.sort_by_key(items, predicate),
             // Lists sort in place through `call_list_method`; a class population

@@ -24279,6 +24279,62 @@ cols
 # return: [[1,3,0,7],[0,4,5,0],[2,0,6,8]]"#);
 }
 
+/// Nucleoid lists every run of consecutive items of a list with windows
+#[rustfmt::skip]
+#[test]
+fn lists_every_run_of_consecutive_items_of_a_list_with_windows() {
+    runner()("readings = [3, 1, 4, 1]\ntrios = readings.windows(3)\nassert: trios, [[3, 1, 4], [1, 4, 1]]\nreadings.push(5)\nassert: trios, [[3, 1, 4], [1, 4, 1], [4, 1, 5]]\nreadings = [9, 2, 6]\ntrios\n# return: [[9,2,6]]");
+    let mut run = runner();
+    run("readings = [3, 1, 4, 1]");
+    run("trios = readings.windows(3)");
+    assert_eq!(run("trios"), serde_json::json!([[3, 1, 4], [1, 4, 1]]));
+    run("readings.push(5)");
+    assert_eq!(run("trios"), serde_json::json!([[3, 1, 4], [1, 4, 1], [4, 1, 5]]));
+    run("readings = [9, 2, 6]");
+    run(r#"trios
+
+# return: [[9,2,6]]"#);
+}
+
+/// Nucleoid lists consecutive instances of a class in population order with windows
+#[rustfmt::skip]
+#[test]
+fn lists_consecutive_instances_of_a_class_in_population_order_with_windows() {
+    runner()("class Frame\na = Frame()\nb = Frame()\nc = Frame()\nclips = Frame.windows(3)\nassert: clips, [[a, b, c]]\nd = Frame()\nassert: clips, [[a, b, c], [b, c, d]]");
+    let mut run = runner();
+    run("class Frame");
+    run("a = Frame()");
+    run("b = Frame()");
+    run("c = Frame()");
+    run("clips = Frame.windows(3)");
+    {
+        let actual = run("clips");
+        let expected = run("([[a, b, c]])");
+        assert_eq!(actual, expected);
+    }
+    run("d = Frame()");
+    {
+        let actual = run("clips");
+        let expected = run("([[a, b, c], [b, c, d]])");
+        assert_eq!(actual, expected);
+    }
+}
+
+/// Nucleoid applies windows in a class level rule and rolls back a size that is not a positive whole number
+#[rustfmt::skip]
+#[test]
+fn applies_windows_in_a_class_level_rule_and_rolls_back_a_size_that_is_not_a_positive_whole_number() {
+    let mut run = runner();
+    run(r#"class Sensor
+span = 3
+Sensor(readings=[9, 5, 2, 1])
+$Sensor.runs = $Sensor.readings.windows(span)
+Sensor(readings=[6, 2, 5])
+try: span = 2.5 catch: assert: Sensor.map(s -> s.runs), [[[9, 5, 2], [5, 2, 1]], [[6, 2, 5]]]
+span = 4
+assert: Sensor.map(s -> s.runs), [[[9, 5, 2, 1]], []]"#);
+}
+
 /// Nucleoid counts related instances with exactly in a nested quantifier
 #[rustfmt::skip]
 #[test]

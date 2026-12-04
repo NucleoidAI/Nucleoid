@@ -9,6 +9,7 @@ mod query;
 mod sort_by_key;
 mod stepped;
 mod transpose;
+mod windows;
 mod zip;
 
 use crate::error::{Error, Result};

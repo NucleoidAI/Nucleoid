@@ -97,6 +97,7 @@ const LIST_MEMBERS: &[&str] = &[
     "zip",
     "chunk",
     "transpose",
+    "windows",
     "join",
     "flatMap",
     "flat",

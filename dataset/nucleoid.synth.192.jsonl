@@ -1,0 +1,12 @@
+{"id":"synth-192-0001","description":"windows lists every run of consecutive items of a list","code":"[1, 2, 3, 4].windows(2)","return":"[[1,2],[2,3],[3,4]]"}
+{"id":"synth-192-0002","description":"A moving average reads every three consecutive readings","code":"readings = [3, 6, 9, 12, 15]\nreadings.windows(3).map(w -> w.average())","return":"[6,9,12]"}
+{"id":"synth-192-0003","description":"A declaration holding windows follows a pushed item","code":"xs = [3, 1, 4]\nws = xs.windows(2)\nxs.push(9)\nws","return":"[[3,1],[1,4],[4,9]]"}
+{"id":"synth-192-0004","description":"A list shorter than the size has no window","code":"[1, 2].windows(3)","return":"[]"}
+{"id":"synth-192-0005","description":"A changed size re-derives the sums of the windows","code":"xs = [5, 1, 4, 2]\nn = 3\nsums = xs.windows(n).map(w -> w.sum())\nn = 2\nsums","return":"[6,5,6]"}
+{"id":"synth-192-0006","description":"windows reads the instances of a class in population order","code":"class Item\nItem(v=1)\nItem(v=2)\nItem(v=4)\nItem.windows(2).map(w -> w[0].v + w[1].v)","return":"[3,6]"}
+{"id":"synth-192-0007","description":"A class-level rule counts the windows of each instance's points","code":"class Track\n$Track.steps = $Track.points.windows(3).length\nt = Track(points=[1, 2, 3, 4, 5])\nt.steps","return":"3"}
+{"id":"synth-192-0008","description":"A size of zero raises and its assignment rolls back","code":"xs = [1, 2, 3]\nn = 2\nws = xs.windows(n)\ntry: n = 0 catch: 1\n[n, ws]","return":"[2,[[1,2],[2,3]]]"}
+{"id":"synth-192-0009","description":"Windows of letters join into every three-letter run","code":"letters = [\"a\", \"b\", \"c\", \"d\"]\nletters.windows(3).map(w -> w.join(\"\"))","return":"[\"abc\",\"bcd\"]"}
+{"id":"synth-192-0010","description":"Windows whose middle item is the highest mark the summits","code":"heights = [2, 5, 3, 4, 1]\nheights.windows(3).filter(w -> w[1] == w.max())","return":"[[2,5,3],[3,4,1]]"}
+{"id":"synth-192-0011","description":"The change between consecutive readings comes from windows of two","code":"xs = [4, 8, 15, 16]\nxs.windows(2).map(w -> w[1] - w[0])","return":"[4,7,1]"}
+{"id":"synth-192-0012","description":"A rising run of three appears among the prices","code":"prices = [3, 5, 4, 6, 8]\nprices.windows(3).some(w -> w[0] < w[1] && w[1] < w[2])","return":"true"}
