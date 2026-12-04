@@ -3310,6 +3310,15 @@ blue.open = true
 staffed
 # return: false
 ---
+# Nucleoid turns a grid a quarter clockwise with reverse and transpose
+
+grid = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+turned = grid.reverse().transpose()
+assert: turned, [[7, 4, 1], [8, 5, 2], [9, 6, 3]]
+grid.push([0, 0, 0])
+turned
+# return: [[0,7,4,1],[0,8,5,2],[0,9,6,3]]
+---
 # Nucleoid states how many instances meet a condition with at least
 
 class Shift

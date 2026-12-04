@@ -1,0 +1,12 @@
+{"id":"synth-190-0001","description":"transpose turns the rows of a matrix into its columns","code":"[[1, 2, 3], [4, 5, 6]].transpose()","return":"[[1,4],[2,5],[3,6]]"}
+{"id":"synth-190-0002","description":"Each month's total is the sum of a column of a sales table","code":"sales = [[3, 5], [4, 1], [2, 2]]\nsales.transpose().map(m -> m.sum())","return":"[9,8]"}
+{"id":"synth-190-0003","description":"A declaration holding the columns follows a pushed row","code":"grid = [[1, 2], [3, 4]]\ncols = grid.transpose()\ngrid.push([5, 6])\ncols","return":"[[1,3,5],[2,4,6]]"}
+{"id":"synth-190-0004","description":"Reversing the rows and transposing turns a grid a quarter clockwise","code":"grid = [[1, 2], [3, 4], [5, 6]]\ngrid.reverse().transpose()","return":"[[5,3,1],[6,4,2]]"}
+{"id":"synth-190-0005","description":"A column of three crosses wins a tic-tac-toe board","code":"board = [[\"x\", \"o\", \"\"], [\"x\", \"\", \"o\"], [\"x\", \"o\", \"\"]]\nboard.transpose().some(c -> c.every(v -> v == \"x\"))","return":"true"}
+{"id":"synth-190-0006","description":"A class-level rule keeps the columns of every sheet","code":"class Sheet\n$Sheet.cols = $Sheet.rows.transpose()\ns = Sheet(rows=[[1, 2], [3, 4]])\ns.cols","return":"[[1,3],[2,4]]"}
+{"id":"synth-190-0007","description":"Transposing twice gives the rows back","code":"m = [[1, 2, 3], [4, 5, 6]]\nm.transpose().transpose()","return":"[[1,2,3],[4,5,6]]"}
+{"id":"synth-190-0008","description":"The empty columns of a sprite drop out between two transpositions","code":"sprite = [[0, 1, 0], [0, 2, 3]]\nsprite.transpose().filter(c -> c.sum()).transpose()","return":"[[1,0],[2,3]]"}
+{"id":"synth-190-0009","description":"The columns follow a row variable that changes","code":"top = [1, 2]\ngrid = [top, [3, 4]]\ncols = grid.transpose()\ntop = [9, 8]\ncols","return":"[[9,3],[8,4]]"}
+{"id":"synth-190-0010","description":"A function transposes the grid it receives","code":"def columns(g) => g.transpose()\ncolumns([[1, 2], [3, 4], [5, 6]])","return":"[[1,3,5],[2,4,6]]"}
+{"id":"synth-190-0011","description":"A lambda transposes every grid in a list","code":"[[[1, 2]], [[3], [4]]].map(g -> g.transpose())","return":"[[[1],[2]],[[3,4]]]"}
+{"id":"synth-190-0012","description":"An index into the columns reads one column of the grid","code":"grid = [[1, 2, 3], [4, 5, 6]]\ngrid.transpose()[2]","return":"[3,6]"}

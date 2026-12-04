@@ -24233,6 +24233,52 @@ try: c.shown = false; assert: a.largest, true; throw 1 catch: assert: error, 1
 # return: [null,true]"#);
 }
 
+/// Nucleoid transposes the rows of a grid into live columns with transpose
+#[rustfmt::skip]
+#[test]
+fn transposes_the_rows_of_a_grid_into_live_columns_with_transpose() {
+    runner()("top = [3, 1, 4]\ngrid = [top, [1, 5, 9], [2, 6, 5]]\ncols = grid.transpose()\npeaks = cols.map(c -> c.max())\nassert: [cols, peaks], [[[3, 1, 2], [1, 5, 6], [4, 9, 5]], [3, 6, 9]]\ntop = [7, 0, 0]\nassert: peaks, [7, 6, 9]\ngrid = [[1, 2], [3, 4], [5, 6]]\ncols\n# return: [[1,3,5],[2,4,6]]");
+    let mut run = runner();
+    run("top = [3, 1, 4]");
+    run("grid = [top, [1, 5, 9], [2, 6, 5]]");
+    run("cols = grid.transpose()");
+    run("peaks = cols.map(c -> c.max())");
+    assert_eq!(run("[cols, peaks]"), serde_json::json!([[[3, 1, 2], [1, 5, 6], [4, 9, 5]], [3, 6, 9]]));
+    run("top = [7, 0, 0]");
+    assert_eq!(run("peaks"), serde_json::json!([7, 6, 9]));
+    run("grid = [[1, 2], [3, 4], [5, 6]]");
+    run(r#"cols
+
+# return: [[1,3,5],[2,4,6]]"#);
+}
+
+/// Nucleoid applies transpose in a class level rule and rolls back a grid with rows of different lengths
+#[rustfmt::skip]
+#[test]
+fn applies_transpose_in_a_class_level_rule_and_rolls_back_a_grid_with_rows_of_different_lengths() {
+    let mut run = runner();
+    run(r#"class Board
+Board(grid=[["a", "b", "c"], ["d", "e", "f"], ["g", "h", "i"]])
+$Board.cols = $Board.grid.transpose()
+try: Board(grid=[[1, 2], [3], [4, 5]]) catch: assert: Board.length, 1
+Board(grid=[[1, 2], [3, 4], [5, 6]])
+Board.map(b -> b.cols)
+# return: [[["a","d","g"],["b","e","h"],["c","f","i"]],[[1,3,5],[2,4,6]]]"#);
+}
+
+/// Nucleoid rolls back a row that is not a list under a standing transpose
+#[rustfmt::skip]
+#[test]
+fn rolls_back_a_row_that_is_not_a_list_under_a_standing_transpose() {
+    let mut run = runner();
+    run(r#"grid = [[1, 0, 2], [3, 4, 0], [0, 5, 6]]
+cols = grid.transpose()
+try: grid.push(0) catch: assert: grid.length, 3
+grid.push([7, 0, 8])
+cols
+# return: [[1,3,0,7],[0,4,5,0],[2,0,6,8]]"#);
+}
+
 /// Nucleoid counts related instances with exactly in a nested quantifier
 #[rustfmt::skip]
 #[test]

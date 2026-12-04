@@ -9171,6 +9171,96 @@ t.promote(bob)
   `Nucleoid applies chunk in a class level rule and rolls back a size that is not a positive whole number`
   specify the executable behavior. `tests/list_chunks.rs` executes the rest.
 
+## List transposition
+
+- [NUC 190](docs/nuc-0190.md) adds the read-only list query `transpose` to
+  lists of rows. No syntax, keyword, token or error type is added; the
+  messages `<receiver>.transpose expects a list of lists` and
+  `<receiver>.transpose expects rows of equal length` are new.
+- `ROWS.transpose()` returns a new list of columns, as Ruby's
+  `Array#transpose`, Haskell's `transpose` and NumPy's `transpose` turn a
+  matrix: column `j` lists item `j` of every row, in row order, so the result
+  has as many columns as each row has items, and each column as many items
+  as there are rows. `[[1, 2, 3], [4, 5, 6]].transpose()` is
+  `[[1, 4], [2, 5], [3, 6]]`, `[[1, 2, 3]].transpose()` is
+  `[[1], [2], [3]]`, and `[]` and `[[], []]` give `[]`.
+- **Receivers.** The receiver is a list, however it is reached: a variable, a
+  property, an index, a slice, a call result, a literal, a `.value` snapshot
+  or a selected version. A class's instance list, named by the class, by a
+  variable that holds the class or by `$Name`, is a receiver as for every
+  list query, but its members are instances, not rows, so a class with
+  instances raises the first error below and a class without any gives
+  `[]`. On a class name, `transpose` is the population query even when the
+  class declares an instance method `transpose`; its instances keep calling
+  that method.
+- **Rows.** Every row must be a list, and every row must have as many items
+  as the first. The rows are checked in order, and the first that fails
+  raises: a row that is not a list, `null`, a string, a number and an
+  instance included, raises
+  `TypeError("<receiver>.transpose expects a list of lists")`, and a list
+  whose length differs from the first row's raises
+  `TypeError("<receiver>.transpose expects rows of equal length")`.
+  `<receiver>` is the receiver as the accepted
+  `TypeError("<receiver>.transpose is not a function")` wrote it, such as
+  `grid`, `Board.grid` in a class-level rule over `$Board.grid`, or
+  `[[1,2],[3]]` for the literal `[[1, 2], [3]]`. Rows are never truncated
+  or padded, so a grid that lost a cell raises instead of shrinking.
+- **Items.** The columns hold the items themselves, so an instance stays the
+  same instance and a nested list stays a list: only the two outer levels
+  turn. `transpose` reads items, not bindings, so a `null` item stays in its
+  column without settling a declaration to `null`, as `zip` keeps one. Every
+  call builds new lists, and the receiver and its rows are never written.
+- **Arguments.** `transpose` takes none. Supplied arguments are evaluated
+  once, left to right, after the receiver, and ignored, as `reverse` ignores
+  them, so `[[1, 2], [3, 4]].transpose(1)` is `[[1, 3], [2, 4]]`; an
+  argument that raises, such as an undefined name, raises before the rows
+  are checked.
+- **Accepted spelling.** For a non-empty list of lists of one length,
+  `rows.transpose()` evaluates to what
+  `[rows[:, j] for j in 0..<rows[0].length]` evaluates to, with the
+  multi-axis subscripts of [NUC 180](docs/nuc-0180.md), the ranges of
+  [NUC 148](docs/nuc-0148.md) and the comprehensions of
+  [NUC 92](docs/nuc-0092.md). They differ elsewhere. For `[]` the spelling
+  gives undefined. For rows of other lengths it reads undefined where a row
+  is shorter than the first and leaves out the items past the first row's
+  length. It reads the characters of string rows, and a declaration that
+  holds it settles to `null` when a row is `null`. Inside a callback or a
+  function it cannot read the parameter that holds the rows, so
+  `grids.map(g -> [g[:, j] for j in 0..<g[0].length])` raises
+  `ReferenceError("g is not defined")` where
+  `grids.map(g -> g.transpose())` turns every grid.
+- **Live.** `transpose` follows the shared rules of the list queries: it
+  reads its receiver before its arguments and never writes it. A declaration
+  that uses it depends on what its receiver reads, so a reassigned list, a
+  pushed or popped row and a row read from a variable or property that
+  changes re-evaluate it, in class-level rules too. A row that a change
+  makes invalid raises through the existing transaction, so the change rolls
+  back. A null or undefined receiver yields undefined without evaluating the
+  arguments.
+- **Cost.** A call reads its receiver once, checks every row once and builds
+  the columns in one pass over the items, without recursion, so its cost
+  grows linearly with the number of items.
+- **Rendering.** The call keeps its ordinary rendering, so
+  `cols = grid.transpose()` explains as `cols = grid.transpose()`, and `why`
+  lists the receiver among the declaration's dependencies.
+- **Unchanged.** Only calls of `transpose` on lists and class populations
+  change; they raised `TypeError("<receiver>.transpose is not a function")`,
+  and a `try` that caught that error now receives the columns or one of the
+  two errors above. `transpose of xs` stays
+  `SyntaxError("Unexpected keyword 'of'")`: `transpose` is not one of the
+  noun queries. Property reads such as `xs.transpose`, bindings, functions
+  and object properties named `transpose`, objects without such a property,
+  `transpose(...)` without a definition, `x is transpose`, `Math.transpose`
+  and the other built-in namespaces, strings, numbers and booleans,
+  `xs.transposed()`, and instance methods and properties named `transpose`
+  read on an instance keep their accepted results. The three entries
+  beginning
+  `Nucleoid transposes the rows of a grid into live columns with transpose`
+  through
+  `Nucleoid rolls back a row that is not a list under a standing transpose`
+  specify the executable behavior. `tests/list_transposition.rs` executes
+  the rest.
+
 ## Stepped slices
 
 - [NUC 125](docs/nuc-0125.md) adds an optional step to slices:
@@ -32101,6 +32191,38 @@ assert: [a.largest, b.largest, c.largest, a.leftmost, b.leftmost, c.leftmost], [
 try: c.shown = false; assert: a.largest, true; throw 1 catch: assert: error, 1
 [a.largest, c.shown]
 # return: [null,true]
+---
+# Nucleoid transposes the rows of a grid into live columns with transpose
+
+top = [3, 1, 4]
+grid = [top, [1, 5, 9], [2, 6, 5]]
+cols = grid.transpose()
+peaks = cols.map(c -> c.max())
+assert: [cols, peaks], [[[3, 1, 2], [1, 5, 6], [4, 9, 5]], [3, 6, 9]]
+top = [7, 0, 0]
+assert: peaks, [7, 6, 9]
+grid = [[1, 2], [3, 4], [5, 6]]
+cols
+# return: [[1,3,5],[2,4,6]]
+---
+# Nucleoid applies transpose in a class level rule and rolls back a grid with rows of different lengths
+
+class Board
+Board(grid=[["a", "b", "c"], ["d", "e", "f"], ["g", "h", "i"]])
+$Board.cols = $Board.grid.transpose()
+try: Board(grid=[[1, 2], [3], [4, 5]]) catch: assert: Board.length, 1
+Board(grid=[[1, 2], [3, 4], [5, 6]])
+Board.map(b -> b.cols)
+# return: [[["a","d","g"],["b","e","h"],["c","f","i"]],[[1,3,5],[2,4,6]]]
+---
+# Nucleoid rolls back a row that is not a list under a standing transpose
+
+grid = [[1, 0, 2], [3, 4, 0], [0, 5, 6]]
+cols = grid.transpose()
+try: grid.push(0) catch: assert: grid.length, 3
+grid.push([7, 0, 8])
+cols
+# return: [[1,3,0,7],[0,4,5,0],[2,0,6,8]]
 ---
 # Nucleoid counts related instances with exactly in a nested quantifier
 

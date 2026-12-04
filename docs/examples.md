@@ -5043,6 +5043,27 @@ calm
   [NUC 189](nuc-0189.md) and the
   [root contract](../nucleoid.spec.md#none-quantifiers).
 
+## List transposition
+
+**Transposition drops the empty columns of a sprite**
+
+```nuc
+sprite = [[0, 1, 0, 2, 3], [0, 4, 0, 0, 5], [0, 6, 0, 7, 0]]
+shape = sprite.transpose().filter(c -> c.sum()).transpose()
+assert: shape, [[1, 2, 3], [4, 0, 5], [6, 7, 0]]
+sprite.push([8, 0, 0, 0, 0])
+shape
+# return: [[0,1,2,3],[0,4,0,5],[0,6,7,0],[8,0,0,0]]
+```
+
+- A sprite is a grid of colors with `0` as its background, as ARC grids
+  are. `sprite.transpose()` lists its columns, `filter(c -> c.sum())` keeps
+  those that hold a color, since no color is negative, and the second
+  `transpose()` turns the kept columns back into rows.
+- `shape` is live: the new bottom row colors the first column, so the shape
+  keeps that column too. See [NUC 190](nuc-0190.md) and the
+  [root contract](../nucleoid.spec.md#list-transposition).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every room within its beds**

@@ -3563,6 +3563,27 @@ stocked
   empty milk breaks `stocked`; taking each off the shelf mends its claim.
   See the [root contract](nucleoid.spec.md#none-quantifiers).
 
+## List transposition
+
+**Transposition keeps the months of a sales table live**
+
+```nuc
+sales = [[3, 5, 2], [4, 1, 6], [2, 2, 2]]
+months = sales.transpose()
+assert: months, [[3, 4, 2], [5, 1, 2], [2, 6, 2]]
+sales.push([1, 0, 4])
+months.map(m -> m.sum())
+# return: [10,8,14]
+```
+
+- [NUC 190](docs/nuc-0190.md) adds `transpose()` to lists of rows. Each row
+  of `sales` is a product and each column a month, so `sales.transpose()`
+  lists the months, each with every product's sales.
+- `months` is live: a new product's row adds its sales to every month, and
+  `m.sum()` then totals each month. The rows must be lists of one length, or
+  `transpose` raises a `TypeError`. See the
+  [root contract](nucleoid.spec.md#list-transposition).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every match to two players**

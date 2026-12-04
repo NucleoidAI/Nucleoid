@@ -8,6 +8,7 @@ mod index;
 mod query;
 mod sort_by_key;
 mod stepped;
+mod transpose;
 mod zip;
 
 use crate::error::{Error, Result};

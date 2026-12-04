@@ -293,6 +293,23 @@ fn completion_offers_chunk_on_lists_and_instance_lists() {
 }
 
 #[test]
+fn completion_offers_transpose_on_lists_and_instance_lists() {
+    let mut runtime = Runtime::new();
+    runtime
+        .run("grid = [[3, 1], [2, 4]]\nclass Board\nBoard()\ntransit = 1")
+        .unwrap();
+    for (prefix, expected) in [
+        ("grid.tran", ["grid.transpose"]),
+        ("Board.tran", ["Board.transpose"]),
+    ] {
+        let completion = Completion::find(&runtime, &editor::new(prefix), false).unwrap();
+        assert_eq!(completion.candidates, expected, "{prefix}");
+    }
+    let completion = Completion::find(&runtime, &editor::new("tran"), false).unwrap();
+    assert_eq!(completion.candidates, ["transit"]);
+}
+
+#[test]
 fn completion_offers_suppose_beside_a_variable_of_the_same_prefix() {
     let mut runtime = Runtime::new();
     runtime.run("supply = 3").unwrap();
