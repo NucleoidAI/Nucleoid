@@ -237,6 +237,7 @@ mod tests {
     use super::*;
     use serde_json::json;
     use std::num::NonZeroU64;
+    use std::time::{Duration, UNIX_EPOCH};
 
     #[test]
     fn object_rows_union_columns_without_losing_null_or_missing_values() {
@@ -315,6 +316,23 @@ mod tests {
         let finished = Entry::execute(&mut runtime, "[1, 2].map(v -> v)".into(), false);
         assert!(!finished.output.is_error(View::Text));
         assert_eq!(finished.output.text(View::Text), "1,2");
+    }
+
+    #[test]
+    fn every_workspace_entry_reads_the_fixed_time() {
+        let mut runtime = Runtime::new();
+        runtime.set_fixed_time(Some(UNIX_EPOCH + Duration::from_secs(1_796_299_200)));
+        let stamped = Entry::execute(&mut runtime, "Date().toISOString()".into(), false);
+        assert_eq!(stamped.output.text(View::Text), "2026-12-03T12:00:00.000Z");
+        let now = Entry::execute(
+            &mut runtime,
+            "[Date.now(), Date.UTC(2020, 0, 1)]".into(),
+            false,
+        );
+        assert_eq!(now.output.text(View::Text), "1796299200000,1796299200000");
+        runtime.set_fixed_time(Some(UNIX_EPOCH - Duration::from_secs(1)));
+        let earlier = Entry::execute(&mut runtime, "Date().toISOString()".into(), false);
+        assert_eq!(earlier.output.text(View::Text), "1969-12-31T23:59:59.000Z");
     }
 
     #[test]

@@ -50,8 +50,10 @@ use std::io::{self, IsTerminal};
 use std::num::NonZeroU64;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use clap::Parser;
+use nucleoid::builtins::date;
 use nucleoid::graph::NodeKey;
 use nucleoid::{Runtime, Value};
 
@@ -84,12 +86,22 @@ struct Cli {
     /// Fail any run that takes more than N execution steps.
     #[arg(long, value_name = "N")]
     max_steps: Option<NonZeroU64>,
+
+    #[arg(
+        long,
+        value_name = "TIME",
+        allow_negative_numbers = true,
+        value_parser = parse_time,
+        help = "Fix the current time, in milliseconds since the Unix epoch or as a date"
+    )]
+    now: Option<SystemTime>,
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let mut runtime = Runtime::new();
     runtime.set_step_limit(cli.max_steps);
+    runtime.set_fixed_time(cli.now);
 
     match cli.file {
         Some(path) => {
@@ -136,6 +148,30 @@ fn main() -> ExitCode {
         }
         None => interactive::repl(&mut runtime, cli.json, cli.graph),
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+enum TimeError {
+    #[error("expected milliseconds since the Unix epoch or a date")]
+    Invalid,
+    #[error("time is out of range")]
+    OutOfRange,
+}
+
+fn parse_time(text: &str) -> Result<SystemTime, TimeError> {
+    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+    let millis = if !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        text.parse::<i64>().map_err(|_| TimeError::OutOfRange)?
+    } else {
+        date::parse(text).ok_or(TimeError::Invalid)?
+    };
+    let offset = Duration::from_millis(millis.unsigned_abs());
+    let time = if millis < 0 {
+        UNIX_EPOCH.checked_sub(offset)
+    } else {
+        UNIX_EPOCH.checked_add(offset)
+    };
+    time.ok_or(TimeError::OutOfRange)
 }
 
 fn render(runtime: &Runtime, value: &Value, json: bool) -> nucleoid::Result<String> {

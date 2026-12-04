@@ -2,11 +2,13 @@
 //! after another through its four execution phases.
 
 mod deferred;
+mod fixed_time;
 mod step_limit;
 
 use indexmap::IndexSet;
 use std::collections::HashSet;
 use std::num::NonZeroU64;
+use std::time::SystemTime;
 
 use crate::compiled_program::CompiledProgram;
 use crate::error::{Error, Result};
@@ -55,6 +57,7 @@ pub struct Runtime {
     pub(crate) deleted: IndexSet<NodeKey>,
     step_limit: Option<NonZeroU64>,
     steps: u64,
+    fixed_time: Option<SystemTime>,
 }
 
 impl Default for Runtime {
@@ -87,6 +90,7 @@ impl Runtime {
             deleted: IndexSet::new(),
             step_limit: None,
             steps: 0,
+            fixed_time: None,
         }
     }
 

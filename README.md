@@ -106,6 +106,15 @@ with `TypeError: Step limit exceeded` and changes nothing. Without the flag
 nothing is limited. The Rust library's `Runtime::set_step_limit` does the
 same; see [NUC 185](docs/nuc-0185.md).
 
+`nucleoid --now TIME` fixes the current time, so a model that reads the
+clock gives the same result on every run: `Date()` without an argument,
+`Date.now()` and `Date.UTC()` read `TIME`, a whole number of milliseconds
+since the Unix epoch, such as `1796299200000`, or a date text such as
+`2026-12-03T12:00:00Z`. It applies to a file run and to each submission in
+both interactive interfaces, and combines with `--max-steps`. Without the
+option the system clock is read. The Rust library's
+`Runtime::set_fixed_time` does the same; see [NUC 191](docs/nuc-0191.md).
+
 ### C-style comments
 
 Hash (`#`) line comments, `//` line comments and non-nesting `/* ... */`

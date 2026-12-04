@@ -163,7 +163,10 @@ impl Runtime {
             Some(Global::Number) => {
                 Value::Number(self.first_argument(arguments, scope)?.to_number())
             }
-            Some(Global::Date) => builtins::date::construct(&self.evaluate_all(arguments, scope)?)?,
+            Some(Global::Date) => {
+                let values = self.evaluate_all(arguments, scope)?;
+                builtins::date::construct_on(self.clock(), &values)?
+            }
             Some(Global::List) => Value::List(self.evaluate_all(arguments, scope)?),
             _ => return Ok(None),
         }))
@@ -345,7 +348,7 @@ impl Runtime {
             Statics::Math => builtins::math(property, &values)?,
             Statics::Number => builtins::number(property, &values)?,
             Statics::String => builtins::string(property, &values)?,
-            Statics::Date => builtins::date::statics(property, &values)?,
+            Statics::Date => builtins::date::statics_on(self.clock(), property, &values)?,
         }))
     }
 }

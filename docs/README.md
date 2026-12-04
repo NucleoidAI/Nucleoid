@@ -7701,3 +7701,27 @@ This document is licensed under the Apache License, Version 2.0. See
   the limit, and no syntax is added. The
   [normative contract](../nucleoid.spec.md#execution-step-limits) gives the
   unit construct by construct.
+
+## Fixed runtime clock (Rust library and command line)
+
+- [NUC 191](nuc-0191.md) lets a host fix the current time, so that world
+  models that read the clock can be replayed, compared, cached and tested.
+  `Runtime::set_fixed_time(&mut self, time: Option<SystemTime>)` sets it and
+  `Runtime::fixed_time(&self)` returns it; by default there is none, and
+  every reading uses the system clock.
+- With a fixed time, `Date()` without an argument returns that date, and
+  `Date.now()` and `Date.UTC(...)`, whatever its arguments, return its
+  milliseconds since the Unix epoch, rounded down to a whole millisecond.
+  Every other date operation is unchanged.
+- On the command line, `nucleoid --now TIME`, beside `--max-steps N`, fixes
+  the time for a file run and every submission in the line REPL and the
+  full-screen workspace. `TIME` is a whole number of milliseconds, such as
+  `1796299200000` or `-1000`, or a date text that `Date(text)` accepts, such
+  as `2026-12-03T12:00:00Z`.
+- The setting configures the runtime: readings record no dependency, so
+  changing it re-derives nothing until something a declaration reads
+  changes. Rollback leaves it, `clear` keeps it, a clone copies it, and
+  compiled programs and batches read it when they run. No program can change
+  it, and no syntax is added. The
+  [normative contract](../nucleoid.spec.md#fixed-runtime-clock) gives the
+  rounding, the limits and the times `--now` accepts.

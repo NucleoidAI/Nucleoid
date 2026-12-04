@@ -10,6 +10,22 @@ pub fn now() -> i64 {
     Utc::now().timestamp_millis()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Clock {
+    System,
+    Fixed(i64),
+}
+
+impl Clock {
+    #[must_use]
+    pub(crate) fn now(self) -> i64 {
+        match self {
+            Clock::System => now(),
+            Clock::Fixed(millis) => millis,
+        }
+    }
+}
+
 /// Parses the date forms the language accepts: `YYYY-M-D`, an ISO timestamp, or
 /// an RFC 2822 style string such as `04 Dec 1995 00:12:00 GMT`.
 #[must_use]
@@ -121,8 +137,12 @@ pub fn get_seconds(millis: i64) -> i64 {
 
 /// `Date(...)`.
 pub fn construct(arguments: &[Value]) -> Result<Value> {
+    construct_on(Clock::System, arguments)
+}
+
+pub(crate) fn construct_on(clock: Clock, arguments: &[Value]) -> Result<Value> {
     match arguments.first() {
-        None => Ok(Value::Date(now())),
+        None => Ok(Value::Date(clock.now())),
         Some(Value::Number(millis)) => Ok(Value::Date(number::to_i64(*millis))),
         Some(Value::Date(millis)) => Ok(Value::Date(*millis)),
         Some(Value::String(text)) => match parse(text) {
@@ -138,8 +158,12 @@ pub fn construct(arguments: &[Value]) -> Result<Value> {
 
 /// `Date.now()` and friends, called on the namespace rather than a date.
 pub fn statics(name: &str, arguments: &[Value]) -> Result<Value> {
+    statics_on(Clock::System, name, arguments)
+}
+
+pub(crate) fn statics_on(clock: Clock, name: &str, arguments: &[Value]) -> Result<Value> {
     match name {
-        "now" | "UTC" => Ok(Value::Number(number::from_i64(now()))),
+        "now" | "UTC" => Ok(Value::Number(number::from_i64(clock.now()))),
         "parse" => {
             let text = arguments
                 .first()

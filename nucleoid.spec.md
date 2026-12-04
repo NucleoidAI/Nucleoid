@@ -34521,3 +34521,52 @@ assert(solo.map(s -> s.node), ["alone"])
   full-screen workspace; `.clear` keeps it. Without the flag no limit applies.
 - No syntax, keyword, lexer token, built-in or dependency is added, and no
   program can read, set or lift the limit.
+
+## Fixed runtime clock
+
+- [NUC 191](docs/nuc-0191.md) lets the Rust library's `Runtime` fix the
+  current time. `set_fixed_time(&mut self, time: Option<SystemTime>)` sets
+  it and `fixed_time(&self) -> Option<SystemTime>` returns exactly what was
+  set. `None`, the default, reads the system clock at every reading.
+- With a fixed time, exactly three readings return it as one whole number
+  `n` of milliseconds since the Unix epoch, `1970-01-01T00:00:00Z`:
+  - `Date()` without an argument, `new Date()` included, returns `Date(n)`;
+  - `Date.now()` returns `n`;
+  - `Date.UTC(...)` returns `n` whatever its arguments, which it still
+    evaluates, left to right, and ignores.
+  - Static calls through a value that holds the class, as `calendar = Date`
+    followed by `calendar.now()`, read the same way.
+- `n` rounds the time down to a whole millisecond, toward the past: a time
+  1.5 ms after the epoch reads `1`, and a time 0.5 ms before it reads `-1`.
+  A time beyond the signed 64-bit range of milliseconds reads as the nearest
+  end of that range, `9223372036854775807` or `-9223372036854775808`, as
+  `Date(number)` reads a number beyond it. A fixed reading therefore always
+  equals what `Date(n)` or `Date(n).getTime()` gives, formatting included.
+- Every other date behavior is unchanged: dates built from a number, a text
+  or a date, `Date.parse`, every date method, formatting, JSON output,
+  comparisons, arithmetic and every date error.
+- The fixed time configures the runtime and belongs to no program:
+  - a reading records no dependency, so changing the setting re-derives
+    nothing, and a declaration that is re-evaluated later, because something
+    it reads changed, reads the setting in force then;
+  - rollback of a failed statement, run or batch leaves the setting as it
+    is, and `suppose` blocks read it;
+  - `clear()` keeps it, `Runtime::clone()` copies it and `clone_from` takes
+    the source's;
+  - `run`, `run_compiled` and `run_compiled_batch` read it when they run,
+    not when a program is compiled;
+  - no graph node or edge, `--graph` line, `why` or `affects` step or
+    canonical rendering shows it. Only the values that readings return carry
+    it, as `stamp := Date()` renders as `stamp = Date(n)`.
+- The command line's `--now <TIME>`, or `--now=TIME`, fixes the time for a
+  file run and for every submission in the line REPL and the full-screen
+  workspace; `.clear` keeps it. `TIME` is a whole number of milliseconds
+  since the Unix epoch, an optional sign and decimal digits such as `-1000`,
+  or a date text that `Date(text)` accepts, such as `2026-12-03T12:00:00Z`,
+  read as `Date(text)` reads it. It must be a time the platform's
+  `SystemTime` holds: on Windows, from `1601-01-01T00:00:00Z` to
+  `+30828-09-14T02:48:05.477Z`. Clap rejects any other value with its usage
+  error and exit status 2. Without `--now` the system clock is read.
+- No syntax, keyword, lexer token, built-in or dependency is added. No
+  program can set or remove the setting, or read it other than through the
+  three readings.
