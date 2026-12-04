@@ -3328,6 +3328,17 @@ heights.push(1)
 summits
 # return: [[2,5,3],[3,4,1]]
 ---
+# Nucleoid keeps a live copy and a snapshot of readings with copy and toList
+
+readings = [21, 19, 24]
+live = readings.copy()
+before = readings.value.toList()
+readings.push(18)
+assert: [live, before], [[21, 19, 24, 18], [21, 19, 24]]
+live.sort((a, b) -> a - b)
+[readings, live]
+# return: [[21,19,24,18],[18,19,21,24]]
+---
 # Nucleoid states how many instances meet a condition with at least
 
 class Shift

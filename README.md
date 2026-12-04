@@ -3615,6 +3615,29 @@ spans.map(s -> s.average())
   `TypeError`. See the
   [root contract](nucleoid.spec.md#list-and-population-windows).
 
+## List copy method aliases
+
+**Copies keep a game's move log live while a snapshot keeps the opening**
+
+```nuc
+moves = ["e4", "e5"]
+log = moves.clone()
+opening = moves.value.copy()
+moves.push("Nf3")
+assert: [log, opening], [["e4", "e5", "Nf3"], ["e4", "e5"]]
+log.length
+# return: 3
+```
+
+- [NUC 193](docs/nuc-0193.md) adds Python's `copy()`, Kotlin's `toList()`
+  and Rust's `to_vec()` and `clone()` to lists and class instance lists, as
+  names of the accepted `slice()` without arguments: a new list of the same
+  items in the same order.
+- `log` is a declaration, so its copy follows `moves` and takes in the new
+  move. `opening` copies the `.value` snapshot, so it keeps the first two
+  moves. See the
+  [root contract](nucleoid.spec.md#list-copy-method-aliases).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every match to two players**

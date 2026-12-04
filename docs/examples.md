@@ -5088,6 +5088,29 @@ stints.map(s -> s.average(l -> l.time))
   See [NUC 192](nuc-0192.md) and the
   [root contract](../nucleoid.spec.md#list-and-population-windows).
 
+## List copy method aliases
+
+**Copies of a class list share its instances and follow new ones**
+
+```nuc
+class Task
+a = Task(title="ship", done=false)
+b = Task(title="test", done=false)
+board = Task.toList()
+board[0].done = true
+assert: [a.done, board.length], [true, 2]
+Task(title="docs", done=false)
+board.map(t -> t.title)
+# return: ["ship","test","docs"]
+```
+
+- `Task.toList()` copies the instance list of `Task` in population order.
+  The copy holds the instances themselves, so marking `board[0]` done marks
+  the task `a`.
+- `board` is a declaration, so it follows the population: the new task
+  joins it. See [NUC 193](nuc-0193.md) and the
+  [root contract](../nucleoid.spec.md#list-copy-method-aliases).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every room within its beds**
