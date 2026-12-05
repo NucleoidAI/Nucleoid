@@ -217,9 +217,10 @@ genesis datasets are `EXACT`.
   beyond the placed objects. Such puzzles need another mode, for example
   dimensions computed by the world model.
 - `FIT` returns `[]` for an all-zero result.
-- The value is checked only when `Matrix.canvas` runs, after every model call
-  in the run, so an unknown value fails at the end rather than when the
-  analyzer receives it.
+- The value is checked only when `Matrix.canvas` runs: when synthesis composes
+  its first synthesized pair, whose output it frames the same way, or
+  otherwise after every model call in the run. An unknown value therefore
+  fails then rather than when the analyzer receives it.
 
 ### Is assignments
 

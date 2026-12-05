@@ -219,8 +219,13 @@ returned, copied before encoding adds to them. The run log lists the records in
 `attempts`, and every later segmentation prompt, the test input's included,
 receives them as `rejected_attempts`. After
 the last `Learning · State` table, a
-`Synthesizing training pairs` step precedes the synthesis call. Each
-synthesized instance's output is then rendered as a test object's is, under
+`Synthesizing training pairs` step precedes the synthesis call. A synthesized
+pair keeps one canvas: it starts at its training pair's input size and grows
+only when an object, moved one cell right and down and turned a quarter turn,
+needs more room, and every synthesized `Input`, like the `canvas_width` and
+`canvas_height` of the pair's Nucleoid runs, has its size. Each synthesized
+instance's output is then rendered as a test object's is, starting at that
+canvas and growing when the object reaches past it, under
 its `Rendering the output object · <instance>` step, and the instance shows
 as soon as it is generated, before the next one is rendered. An instance that
 passes validation shows one box titled `Synthesized <n> · <instance>`, where
@@ -238,7 +243,10 @@ last instance has been validated or rejected, a pair with
 at least one validated instance shows one box titled `Synthesized <n>`: the
 pair's full `Input` and `Output` side by side, merged from its validated
 instances, such as `1.20.1 Input` and `1.21.1 Output` for the first pair when
-none of its instances is rejected. After the last pair, a
+none of its instances is rejected. `Matrix.canvas` then frames only that
+merged `Output` with the induced `output_canvas`, as it frames the predicted
+test output: `EXACT` leaves it unchanged, and `FIT` crops it to its objects.
+After the last pair, a
 `<count> training pairs synthesized` step (`pair` for one) closes the
 synthesis. Model token usage remains attached to its active
 milestone. Instance-specific steps, and the headers of instance panels shown

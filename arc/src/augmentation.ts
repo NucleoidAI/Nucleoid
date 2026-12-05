@@ -6,12 +6,34 @@ const SYNTHESIZING_ROUTINE = [{ x: 1, y: 1, rotation: 90 }];
 
 async function synthesize({ train, dataset, index, routine }) {
   const { x, y, rotation } = routine;
-  const potential_instances = [];
 
-  for (const instance of dataset.instances) {
-    const input_instance_matrix = Matrix.rotate_instance(
+  const copies = dataset.instances.map((instance) => ({
+    instance,
+    matrix: Matrix.rotate_instance(
       Matrix.move_instance(instance.input_instance_matrix, x, y),
       rotation
+    ),
+  }));
+
+  const matrices = [
+    dataset.input_matrix,
+    ...copies.map(({ matrix }) => matrix),
+  ];
+  const canvas_width: number = Math.max(
+    ...matrices.map((matrix) => matrix[0]?.length ?? 0)
+  );
+  const canvas_height: number = Math.max(
+    ...matrices.map((matrix) => matrix.length)
+  );
+  const potential_instances = [];
+
+  for (const { instance, matrix } of copies) {
+    const input_instance_matrix = Matrix.pad(
+      matrix,
+      canvas_height,
+      canvas_width,
+      0,
+      0
     );
 
     const synthesized_instance_name = instance.instance_name + "s" + index;
@@ -49,15 +71,11 @@ async function synthesize({ train, dataset, index, routine }) {
       volume: input_volume,
     });
 
-    const canvas_width: number = input_instance_matrix[0].length;
-    const canvas_height: number = input_instance_matrix.length;
-    const class_declaration = train.class_declaration;
-
     synthesized_instance.input_value = await nucleoid.run(
       [
         `canvas_width = ${canvas_width}`,
         `canvas_height = ${canvas_height}`,
-        class_declaration,
+        train.class_declaration,
         synthesized_instance.implementation,
         `${synthesized_instance_name}`,
       ].join("\n\n")
@@ -69,11 +87,6 @@ async function synthesize({ train, dataset, index, routine }) {
   const implementations = potential_instances.map(
     ({ implementation }) => implementation
   );
-
-  const canvas_width: number =
-    potential_instances[0].input_instance_matrix[0].length;
-  const canvas_height: number =
-    potential_instances[0].input_instance_matrix.length;
 
   const potential_objects = await nucleoid.run(
     [
@@ -124,15 +137,16 @@ function validate({ instance }) {
   };
 }
 
-function compose({ instances }) {
+function compose({ instances, output_canvas }) {
   return {
-    input_matrix: instances.reduce(
-      (acc, instance) => Matrix.merge(acc, instance.input_instance_matrix),
-      [[0]]
+    input_matrix: Matrix.merge(
+      ...instances.map(({ input_instance_matrix }) => input_instance_matrix)
     ),
-    output_matrix: instances.reduce(
-      (acc, instance) => Matrix.merge(acc, instance.output_instance_matrix),
-      [[0]]
+    output_matrix: Matrix.canvas(
+      Matrix.merge(
+        ...instances.map(({ output_instance_matrix }) => output_instance_matrix)
+      ),
+      output_canvas
     ),
     instances,
   };

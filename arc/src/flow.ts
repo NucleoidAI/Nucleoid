@@ -198,6 +198,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
       if (validated_instances.length > 0) {
         const synthesized_dataset = augmentation.compose({
           instances: validated_instances,
+          output_canvas,
         });
 
         validated_dataset.push(synthesized_dataset);
