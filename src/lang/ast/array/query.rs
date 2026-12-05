@@ -108,6 +108,19 @@ impl Runtime {
             "sum" | "product" | "average" | "median" | "variance" | "stdev" | "max" | "min"
             | "distinct" | "mode" => self.aggregate_items(items, property, predicate),
             "quantile" => self.quantile_items(items, arguments),
+            _ => self.arrangement_query(items, property, predicate, arguments, receiver),
+        }
+    }
+
+    fn arrangement_query(
+        &mut self,
+        items: Vec<Value>,
+        property: &str,
+        predicate: Option<Value>,
+        arguments: &[Value],
+        receiver: &str,
+    ) -> Result<Value> {
+        match property {
             "zip" => self.zip_items(items, arguments),
             "chunk" => chunk_items(items, arguments),
             "transpose" => transpose_items(items, receiver),
@@ -122,6 +135,7 @@ impl Runtime {
                 arguments.first(),
                 arguments.get(1),
             ))),
+            "copy" | "toList" | "to_vec" | "clone" => Ok(Value::List(items)),
             "reverse" | "reversed" | "toReversed" => {
                 let mut reversed = items;
                 reversed.reverse();

@@ -1088,6 +1088,106 @@ operator-chain diagnostics and source positions are preserved.
   `Nucleoid rolls back a failed update through hasPrefix and hasSuffix rules and names every in allSatisfy errors`
   specify the executable behavior.
 
+## List copy method aliases
+
+- [NUC 193](docs/nuc-0193.md) adds the copy methods of Python, Kotlin and
+  Rust to lists and class populations: `copy()`, `toList()`, `to_vec()` and
+  `clone()`, each the accepted `slice()` without arguments. No token,
+  keyword, global name, error type or message is added.
+- `RECEIVER.copy()`, `RECEIVER.toList()`, `RECEIVER.to_vec()` and
+  `RECEIVER.clone()` return a new list holding the receiver's items in
+  receiver order, the items themselves, as `RECEIVER.slice()` does:
+  `[3, 1, 2].copy()` is `[3, 1, 2]`, a class's copy lists its instances in
+  population order, and an empty list or a class without instances gives
+  `[]`. The receiver is not changed: pushing onto, popping or sorting the
+  copy leaves the receiver as it is.
+- Lists, strings and numbers are values, so the copy holds equal values,
+  while objects and instances are the receiver's own: a property written
+  through the copy, such as `seats[0].row = 5`, shows in the receiver.
+- **Arguments.** Supplied arguments are evaluated once, left to right, after
+  the receiver, and ignored, as `reverse()` and the size queries ignore
+  theirs, so the copy is always whole: `xs.copy(1)` is `xs.slice()`, not
+  `xs.slice(1)`. An argument's error, such as
+  `ReferenceError("missing is not defined")`, propagates before the copy is
+  made. What an argument reads still joins the dependencies of a
+  declaration that holds the call, as for `reverse(...)`: after
+  `t = xs.value.copy(limit)`, a write of `limit` derives `t` again from the
+  current `xs`, exactly as `t = [xs.value.slice(), limit][0]` does.
+- **Receivers.** A list however it is reached, including a literal, a name,
+  a property, an index or a slice, a call or query result, a range, a
+  `.value` snapshot and a list read from a state version; and a declared
+  class's instances, named by the class, by a variable or parameter that
+  holds it, or by `$Name` outside a class-level rule or conditional. On a
+  class name the population copy wins over an instance method of the same
+  name, as `Name.slice()` does, and the instances keep calling the method.
+- **Live.** A declaration or class-level rule that holds a copy depends on
+  what its receiver and its arguments read, as one holding the `slice()`
+  spelling does:
+  `spare = queue.copy()` follows pushes, pops, sorts and replacements of
+  `queue`, `seats = Seat.clone()` follows new and removed instances, and
+  `$Track.saved = $Track.points.copy()` follows each track's points. A write
+  to a declared copy, such as `spare.push(9)`, holds until the receiver next
+  changes and the copy is derived again. `before := queue.copy()` and
+  `queue.value.copy()` keep the copy as it was. Errors roll back through the
+  existing transaction.
+- **Per evaluation.** The receiver decides the reading each time a call is
+  evaluated. When a later write replaces a held receiver with another kind
+  of value, the re-evaluated call reads its name on that value, as it reads
+  any other method name. After `ys = xs.copy()` over a list, writing
+  `xs = "abc"` raises `TypeError("abc.copy is not a function")` and rolls
+  back, where `xs.slice()` slices the string; writing `xs = 5` raises
+  `TypeError("number.copy is not a function")` and rolls back, where
+  `slice()` names `slice`; and an object whose `copy` is a function runs it.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys show
+  the call as written. Its dependencies are those of the `slice()` spelling,
+  so `why spare` after `spare = queue.copy()` shows the rule
+  `spare = queue.copy()` and `spare` read from `queue`.
+- **Unchanged.** Only calls of `copy`, `toList`, `to_vec` and `clone` on a
+  list or class population receiver change; each raised
+  `TypeError("<receiver>.<name> is not a function")`, or an argument's error
+  first, which stays.
+  - Objects and instances keep their routing: instance methods and callable
+    properties named `copy`, `toList`, `to_vec` or `clone` keep running, a
+    property of that name that is not a function keeps its `TypeError`, and
+    a missing member stays undefined, so after `o = {a: 1}`, `o.copy()`
+    reads `null`.
+    Inside a class-level rule or conditional `$Name` is the instance, so
+    `$Name.copy()` there keeps calling the instance's method or giving
+    undefined.
+  - Strings, numbers, booleans, functions, dates and regular expressions
+    keep their `TypeError`: `"ab".copy()` raises
+    `TypeError("ab.copy is not a function")` and `(5).clone()` raises
+    `TypeError("number.clone is not a function")`.
+  - A class declared as `Math`, `Number`, `String` or `Date` reaches that
+    namespace's static methods, so `Math.copy()` keeps raising
+    `TypeError("Math.copy is not a function")`. `Boolean`, `Class`,
+    `Object`, `List`, `Function`, `JSON` and `RegExp`, without a declared
+    class of that name, keep `ReferenceError("<name> is not defined")`.
+  - A `null` or undefined receiver stays undefined without evaluating the
+    arguments. Reads without a call, such as `xs.copy`, stay undefined, and
+    `xs.copy = 1` keeps raising `TypeError("Cannot assign 'copy' on list")`.
+    Functions and variables named `copy` or `clone` keep their readings,
+    `copy([1, 2])` keeps raising `ReferenceError("copy is not defined")`,
+    `x is copy` still reads the text `"copy"`, and `copy of xs` keeps
+    raising `SyntaxError("Unexpected keyword 'of'")`.
+  - Other spellings keep the error of an unknown method, among them `Copy`,
+    `ToList`, `toMutableList`, `toArray`, `dup`, `cloned` and `to_owned`.
+- **Source-language differences.** Python's `list.copy()`, Java's
+  `ArrayList.clone()` and Ruby's `Array#clone` make shallow copies, as the
+  aliases do. Kotlin's `toList()` returns a read-only `List`, where the copy
+  is an ordinary list that `push` and `sort` write. Rust's `to_vec()` and
+  `clone()` clone every item through its `Clone` implementation, copying
+  owned items such as nested vectors, where the copy holds the receiver's
+  items themselves. Python's `copy.copy(xs)`, `copy.deepcopy(xs)` and
+  `list(xs)`, Kotlin's `toMutableList()`, C#'s `ToList()`, Ruby's `dup`,
+  Rust's `cloned()` and `to_owned()` and deep copies are not added.
+- The three entries beginning
+  `Nucleoid copies a list with copy and toList and keeps the copies live`
+  through
+  `Nucleoid copies lists in a class level rule and a function and rolls back points that are not a list`
+  specify the executable behavior. `tests/list_copy_aliases.rs` executes the
+  rest.
+
 ## Reactive string padding
 
 - [NUC 111](docs/nuc-0111.md) adds JavaScript's standard padding methods to
@@ -32345,6 +32445,51 @@ try: span = 2.5 catch: assert: Sensor.map(s -> s.runs), [[[9, 5, 2], [5, 2, 1]],
 span = 4
 assert: Sensor.map(s -> s.runs), [[[9, 5, 2, 1]], []]
 ---
+# Nucleoid copies a list with copy and toList and keeps the copies live
+
+queue = [3, 1, 2]
+spare = queue.copy()
+plan = queue.toList()
+spare.push(9)
+plan.sort((a, b) -> a - b)
+assert: [queue, spare, plan], [[3, 1, 2], [3, 1, 2, 9], [1, 2, 3]]
+queue.push(4)
+[spare, plan]
+# return: [[3,1,2,4],[3,1,2,4]]
+---
+# Nucleoid copies the instances of a class with to_vec and clone and shares them with the class
+
+class Seat
+a = Seat(row=2)
+b = Seat(row=1)
+seats = Seat.to_vec()
+spare = Seat.clone()
+assert: [seats, spare], [[a, b], [a, b]]
+seats[0].row = 5
+assert: a.row, 5
+c = Seat(row=3)
+assert: seats, [a, b, c]
+spare.pop()
+[spare.length, Seat.length]
+# return: [2,3]
+---
+# Nucleoid copies lists in a class level rule and a function and rolls back points that are not a list
+
+class Track
+$Track.saved = $Track.points.copy()
+def totaled(scores):
+    board = scores.to_vec()
+    board.push(board.sum())
+    return board
+t = Track(points=[2, 9, 4])
+summary = totaled(t.points)
+assert: [t.saved, summary, t.points], [[2, 9, 4], [2, 9, 4, 15], [2, 9, 4]]
+t.points.push(7)
+assert: [t.saved, summary], [[2, 9, 4, 7], [2, 9, 4, 7, 22]]
+try: t.points = 5 catch: assert: t.points, [2, 9, 4, 7]
+summary
+# return: [2,9,4,7,22]
+---
 # Nucleoid counts related instances with exactly in a nested quantifier
 
 class Team
@@ -34691,3 +34836,50 @@ assert(solo.map(s -> s.node), ["alone"])
 - No syntax, keyword, lexer token, built-in or dependency is added. No
   program can set or remove the setting, or read it other than through the
   three readings.
+
+## Command-line syntax check
+
+- [NUC 194](docs/nuc-0194.md) gives the command line a syntax check.
+  `nucleoid --check FILE`, or `nucleoid FILE --check`, reads `FILE` exactly
+  as a file run reads it and calls `Runtime::check` on its text, which
+  compiles it with `statement::compile`, the step `run` takes before it
+  executes anything.
+- Nothing runs: no statement executes, no declaration is filed, no
+  assertion is evaluated, the clock is not read and no step is spent, so no
+  result, graph or value is printed.
+- A file that compiles prints nothing, on standard output or standard error,
+  and exits with status 0.
+- A file that does not compile prints the error that compiling reports,
+  followed by a line break, on standard error, and exits with status 1. It
+  is exactly the text that a run of the same file prints: the error's kind,
+  its message and, when it has one, its position, as in
+  `SyntaxError: Unexpected ',' (line 2, column 10)`.
+  - The lexer and the parser raise `SyntaxError`s: unexpected characters,
+    an unterminated string or template literal among them, unexpected
+    tokens, unterminated blocks, block comments, template and f-string
+    expressions, missing indented blocks, and the nesting and size limits.
+  - The parser also raises `TypeError("<name> is not an operation")`, without
+    a position, for a word after `|>` that names no operation, so
+    `y = x |> foo` prints `TypeError: foo is not an operation`.
+- A file that cannot be read prints `nucleoid: cannot read <path>: <reason>`
+  on standard error and exits with status 1, as a run does. A file that is
+  not UTF-8 gives the reason `stream did not contain valid UTF-8`.
+- For every file, `--check` therefore fails exactly when a run of the file
+  fails before its first statement starts, with the same standard error and
+  exit status, and succeeds otherwise.
+- Errors that a run raises while statements execute are out of its reach:
+  `ReferenceError`s, `TypeError`s, thrown values, failed assertions, the loop
+  and step limits, and run-time `SyntaxError`s such as
+  `Cannot assign to [a,b]` from `[a, b] = pair` and
+  `Invalid regular expression: ...` from an invalid regex literal.
+- `--json`, `--graph`, `--plain`, `--max-steps N` and `--now TIME` only
+  configure a run or an interactive session, so with `--check` they are
+  accepted and have no effect. Clap still validates their values and its
+  other usage rules, and fails with its usage error and exit status 2
+  before the file is read.
+- `--check` needs a file. Without one, clap fails with
+  `error: the following required arguments were not provided:`, naming
+  `<FILE>`, and exit status 2, so no REPL or workspace opens.
+- `--help` lists `--check` with `Check the file's syntax without running it`.
+- Without `--check`, every invocation behaves as before. No syntax, keyword,
+  lexer token, built-in, library API or dependency is added.

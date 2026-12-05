@@ -1,0 +1,12 @@
+{"id":"synth-193-0001","description":"copy returns a new list of the same items in the same order","code":"[3, 1, 2].copy()","return":"[3,1,2]"}
+{"id":"synth-193-0002","description":"Pushing onto a copy leaves the original list as it is","code":"xs = [1, 2]\nys = xs.copy()\nys.push(3)\n[xs, ys]","return":"[[1,2],[1,2,3]]"}
+{"id":"synth-193-0003","description":"toList lists the instances of a class in population order","code":"class Plane\nPlane(code=\"A1\")\nPlane(code=\"B2\")\nPlane.toList().map(p -> p.code)","return":"[\"A1\",\"B2\"]"}
+{"id":"synth-193-0004","description":"to_vec copies a list before sorting the copy","code":"scores = [72, 95, 88]\nranked = scores.to_vec()\nranked.sort((a, b) -> b - a)\n[scores, ranked]","return":"[[72,95,88],[95,88,72]]"}
+{"id":"synth-193-0005","description":"A cloned list holds the same instances as the list it was cloned from","code":"class Box\na = Box(w=1)\nboxes = [a]\nspare = boxes.clone()\nspare[0].w = 5\na.w","return":"5"}
+{"id":"synth-193-0006","description":"A declaration holding a copy follows its list","code":"xs = [1, 2]\nys = xs.copy()\nxs.push(3)\nys","return":"[1,2,3]"}
+{"id":"synth-193-0007","description":"A value assignment keeps a copy as it was","code":"xs = [1, 2]\nbefore := xs.toList()\nxs.push(3)\n[before, xs]","return":"[[1,2],[1,2,3]]"}
+{"id":"synth-193-0008","description":"Arguments of copy are evaluated and ignored, so the copy stays whole","code":"xs = [4, 5, 6]\nxs.copy(1)","return":"[4,5,6]"}
+{"id":"synth-193-0009","description":"A class without instances clones to an empty list","code":"class Ghost\nGhost.clone()","return":"[]"}
+{"id":"synth-193-0010","description":"A class-level rule keeps a copy of each instance's list","code":"class Route\n$Route.backup = $Route.stops.to_vec()\nr = Route(stops=[\"a\", \"b\"])\nr.stops.push(\"c\")\nr.backup","return":"[\"a\",\"b\",\"c\"]"}
+{"id":"synth-193-0011","description":"A function copies its parameter before changing the copy","code":"def withZero(xs):\n    ys = xs.copy()\n    ys.push(0)\n    return ys\nnums = [1, 2]\n[withZero(nums), nums]","return":"[[1,2,0],[1,2]]"}
+{"id":"synth-193-0012","description":"A copy of a value snapshot keeps the first readings","code":"readings = [20, 22]\nfirst = readings.value.clone()\nreadings.push(25)\n[first, readings]","return":"[[20,22],[20,22,25]]"}

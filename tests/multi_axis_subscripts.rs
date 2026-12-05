@@ -374,7 +374,7 @@ fn only_the_new_cases_write_multi_axis_subscripts_and_they_run_every_assertion()
     assert_eq!(written, 6);
     assert_eq!(subscripts, 10);
     assert_eq!(assertions, 7);
-    assert_eq!(cases, 1503);
+    assert_eq!(cases, 1509);
     for (source, count) in [
         ("x = grid[1, 2]", 1),
         ("x = grid [1, 2]", 0),

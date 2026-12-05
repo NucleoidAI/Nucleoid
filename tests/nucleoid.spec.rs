@@ -24335,6 +24335,65 @@ span = 4
 assert: Sensor.map(s -> s.runs), [[[9, 5, 2, 1]], []]"#);
 }
 
+/// Nucleoid copies a list with copy and toList and keeps the copies live
+#[rustfmt::skip]
+#[test]
+fn copies_a_list_with_copy_and_tolist_and_keeps_the_copies_live() {
+    runner()("queue = [3, 1, 2]\nspare = queue.copy()\nplan = queue.toList()\nspare.push(9)\nplan.sort((a, b) -> a - b)\nassert: [queue, spare, plan], [[3, 1, 2], [3, 1, 2, 9], [1, 2, 3]]\nqueue.push(4)\n[spare, plan]\n# return: [[3,1,2,4],[3,1,2,4]]");
+    let mut run = runner();
+    run("queue = [3, 1, 2]");
+    run("spare = queue.copy()");
+    run("plan = queue.toList()");
+    run("spare.push(9)");
+    run("plan.sort((a, b) -> a - b)");
+    assert_eq!(run("[queue, spare, plan]"), serde_json::json!([[3, 1, 2], [3, 1, 2, 9], [1, 2, 3]]));
+    run("queue.push(4)");
+    run(r#"[spare, plan]
+
+# return: [[3,1,2,4],[3,1,2,4]]"#);
+}
+
+/// Nucleoid copies the instances of a class with to_vec and clone and shares them with the class
+#[rustfmt::skip]
+#[test]
+fn copies_the_instances_of_a_class_with_to_vec_and_clone_and_shares_them_with_the_class() {
+    let mut run = runner();
+    run(r#"class Seat
+a = Seat(row=2)
+b = Seat(row=1)
+seats = Seat.to_vec()
+spare = Seat.clone()
+assert: [seats, spare], [[a, b], [a, b]]
+seats[0].row = 5
+assert: a.row, 5
+c = Seat(row=3)
+assert: seats, [a, b, c]
+spare.pop()
+[spare.length, Seat.length]
+# return: [2,3]"#);
+}
+
+/// Nucleoid copies lists in a class level rule and a function and rolls back points that are not a list
+#[rustfmt::skip]
+#[test]
+fn copies_lists_in_a_class_level_rule_and_a_function_and_rolls_back_points_that_are_not_a_list() {
+    let mut run = runner();
+    run(r#"class Track
+$Track.saved = $Track.points.copy()
+def totaled(scores):
+    board = scores.to_vec()
+    board.push(board.sum())
+    return board
+t = Track(points=[2, 9, 4])
+summary = totaled(t.points)
+assert: [t.saved, summary, t.points], [[2, 9, 4], [2, 9, 4, 15], [2, 9, 4]]
+t.points.push(7)
+assert: [t.saved, summary], [[2, 9, 4, 7], [2, 9, 4, 7, 22]]
+try: t.points = 5 catch: assert: t.points, [2, 9, 4, 7]
+summary
+# return: [2,9,4,7,22]"#);
+}
+
 /// Nucleoid counts related instances with exactly in a nested quantifier
 #[rustfmt::skip]
 #[test]

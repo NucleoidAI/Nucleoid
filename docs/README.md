@@ -3686,7 +3686,7 @@ assert(copied, -3)
 | `Math` | `pow`, `sqrt`, `floor`, `round`, `max`, `min`, `clamp` ([NUC 21](nuc-0021.md)), `lerp` ([NUC 22](nuc-0022.md)), `saturate` ([NUC 23](nuc-0023.md)), `smoothstep(lower, upper, value)` (accepted [NUC 33](nuc-0033.md)), `smootherstep(lower, upper, value)` (accepted [NUC 35](nuc-0035.md)), `remap(start, end, targetStart, targetEnd, value)` (accepted [NUC 39](nuc-0039.md)), `copySign(value, sign)` ([NUC 142](nuc-0142.md)), `hypot(value, ...)` ([NUC 159](nuc-0159.md)) |
 | `String` | `String.fromCharCode`; instance `charAt`, `length`, `lower`, `trim` and `strip`, their C# alias `Trim()` ([NUC 160](nuc-0160.md)), `replace`, `replaceAll` (accepted [NUC 42](nuc-0042.md)), `repeat`, `split`, `padStart` and `padEnd` ([NUC 111](nuc-0111.md)), their padding aliases `rjust` and `PadLeft` of `padStart` and `ljust` and `PadRight` of `padEnd` ([NUC 157](nuc-0157.md)), Python's `startswith`, `endswith` and `join(items)`, with the separator as the receiver ([NUC 110](nuc-0110.md)), Rust's `starts_with(prefix)` and `ends_with(suffix)` ([NUC 132](nuc-0132.md)), Swift's `hasPrefix(prefix)` and `hasSuffix(suffix)` ([NUC 186](nuc-0186.md)), the size and emptiness methods `length()`, `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the case conversion aliases `uppercase()`, `to_uppercase()` and `uppercased()` of `toUpperCase()`, and `lowercase()`, `to_lowercase()` and `lowercased()` of `toLowerCase()` ([NUC 118](nuc-0118.md)), and the reversals `reverse()` and `reversed()`, exactly `text[::-1]` ([NUC 131](nuc-0131.md)) |
 | `Date` | `Date()`, `Date(string)`, `Date(number)`, `Date.now()`, `Date.parse()`; instance `getTime`, `getYear`, `toDateString` |
-| `List` | `push`, `pop`, `filter`, `map`, their Ruby aliases `select` and `collect` ([NUC 134](nuc-0134.md)), `flatMap` (accepted [NUC 41](nuc-0041.md)), `flat` ([NUC 103](nuc-0103.md)), `reduce`, `find`, `some`, `every`, `slice`, `reverse` (a new list in reverse order), `sort` (in place, [NUC 58](nuc-0058.md)), `join`, `length`, and the queries `at`, `includes`, `indexOf`, `lastIndexOf`, `findIndex`, `findLast`, `findLastIndex` and `concat` ([NUC 61](nuc-0061.md)), `sum` ([NUC 68](nuc-0068.md)), `max` and `min` ([NUC 69](nuc-0069.md)), `distinct` ([NUC 71](nuc-0071.md)), `count(predicate)` ([NUC 73](nuc-0073.md)), `mode` ([NUC 75](nuc-0075.md)), `maxBy` and `minBy` ([NUC 77](nuc-0077.md)), `average` ([NUC 80](nuc-0080.md)), `median` ([NUC 84](nuc-0084.md)), `sortBy` ([NUC 105](nuc-0105.md)), `partition` ([NUC 108](nuc-0108.md)), `product` ([NUC 114](nuc-0114.md)), `variance` and `stdev` ([NUC 123](nuc-0123.md)), `quantile` ([NUC 124](nuc-0124.md)), `zip(other)` and `zip(other, combine)` ([NUC 129](nuc-0129.md)), `chunk(size)` ([NUC 184](nuc-0184.md)), `transpose()` ([NUC 190](nuc-0190.md)), `windows(size)` ([NUC 192](nuc-0192.md)), the size and emptiness aliases `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the first and last element aliases `first()`, `last()`, `first(predicate)` and `last(predicate)` ([NUC 117](nuc-0117.md)), the reversal aliases `reversed()` and `toReversed()` of `reverse()` ([NUC 131](nuc-0131.md)), the Swift alias `allSatisfy(predicate)` of `every(predicate)` ([NUC 186](nuc-0186.md)), and the Kotlin aggregate aliases `sumOf`, `maxOf` and `minOf` of `sum`, `max` and `min` ([NUC 183](nuc-0183.md)); `sum`, `max`, `min` and `mode` also read as `sum of list` ([NUC 75](nuc-0075.md) revision 2) |
+| `List` | `push`, `pop`, `filter`, `map`, their Ruby aliases `select` and `collect` ([NUC 134](nuc-0134.md)), `flatMap` (accepted [NUC 41](nuc-0041.md)), `flat` ([NUC 103](nuc-0103.md)), `reduce`, `find`, `some`, `every`, `slice`, `reverse` (a new list in reverse order), `sort` (in place, [NUC 58](nuc-0058.md)), `join`, `length`, and the queries `at`, `includes`, `indexOf`, `lastIndexOf`, `findIndex`, `findLast`, `findLastIndex` and `concat` ([NUC 61](nuc-0061.md)), `sum` ([NUC 68](nuc-0068.md)), `max` and `min` ([NUC 69](nuc-0069.md)), `distinct` ([NUC 71](nuc-0071.md)), `count(predicate)` ([NUC 73](nuc-0073.md)), `mode` ([NUC 75](nuc-0075.md)), `maxBy` and `minBy` ([NUC 77](nuc-0077.md)), `average` ([NUC 80](nuc-0080.md)), `median` ([NUC 84](nuc-0084.md)), `sortBy` ([NUC 105](nuc-0105.md)), `partition` ([NUC 108](nuc-0108.md)), `product` ([NUC 114](nuc-0114.md)), `variance` and `stdev` ([NUC 123](nuc-0123.md)), `quantile` ([NUC 124](nuc-0124.md)), `zip(other)` and `zip(other, combine)` ([NUC 129](nuc-0129.md)), `chunk(size)` ([NUC 184](nuc-0184.md)), `transpose()` ([NUC 190](nuc-0190.md)), `windows(size)` ([NUC 192](nuc-0192.md)), the size and emptiness aliases `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the first and last element aliases `first()`, `last()`, `first(predicate)` and `last(predicate)` ([NUC 117](nuc-0117.md)), the reversal aliases `reversed()` and `toReversed()` of `reverse()` ([NUC 131](nuc-0131.md)), the Swift alias `allSatisfy(predicate)` of `every(predicate)` ([NUC 186](nuc-0186.md)), the copy aliases `copy()`, `toList()`, `to_vec()` and `clone()` of `slice()` ([NUC 193](nuc-0193.md)), and the Kotlin aggregate aliases `sumOf`, `maxOf` and `minOf` of `sum`, `max` and `min` ([NUC 183](nuc-0183.md)); `sum`, `max`, `min` and `mode` also read as `sum of list` ([NUC 75](nuc-0075.md) revision 2) |
 | `Class` | the global list of declared types; `Class.length` |
 
 ```
@@ -4071,6 +4071,46 @@ readings = []
   in `tests/reference.md`. The
   [root contract](../nucleoid.spec.md#swift-boundary-and-predicate-method-aliases)
   and its three entries define the results, liveness and rollback.
+
+### List copy method aliases
+
+```
+readings = [21, 19, 24]
+live = readings.copy()
+before = readings.value.toList()
+readings.push(18)
+assert: [live, before], [[21, 19, 24, 18], [21, 19, 24]]
+live.sort((a, b) -> a - b)
+[readings, live]
+```
+
+- [NUC 193](nuc-0193.md) adds Python's `copy()`, Kotlin's `toList()` and
+  Rust's `to_vec()` and `clone()` to lists and class populations, as names
+  of the accepted `slice()` without arguments: a new list of the receiver's
+  items in receiver order, the items themselves. A class's copy lists its
+  instances in population order.
+- `live` is a declaration, so it follows `readings` and takes in the pushed
+  reading, while `before` copies the `.value` snapshot and keeps the
+  readings as they were; `before := readings.copy()` keeps them too.
+  Sorting `live` sorts the copy and leaves `readings` as it is, so the last
+  line holds `[21, 19, 24, 18]` and `[18, 19, 21, 24]`.
+- Arguments are evaluated and ignored, so the copy is always whole:
+  `readings.copy(1)` is `readings.slice()`. Objects and instances in a copy
+  are the receiver's own, so a property written through the copy shows in
+  the receiver.
+- Calls render as written: after `live = readings.copy()`, the rule that
+  `why` shows is `live = readings.copy()`. Only calls on lists and class
+  populations change: objects and instances keep their own members,
+  strings and numbers keep their errors, and reads such as
+  `readings.copy` without a call stay undefined.
+- These are the familiar names, not their languages' semantics: Kotlin's
+  `toList()` is read-only and Rust's `clone()` clones each item, while the
+  copy is an ordinary list of the receiver's own items.
+- This is the executable entry
+  `Nucleoid keeps a live copy and a snapshot of readings with copy and toList`
+  in `tests/reference.md`. The
+  [root contract](../nucleoid.spec.md#list-copy-method-aliases) and its
+  three entries define the results, liveness and rollback.
 
 ### Reactive string padding
 
@@ -7395,6 +7435,8 @@ items.reversed()  items.toReversed()   exactly items.reverse(), a new list; Name
 text.reversed()  text.reverse()        exactly text[::-1], the characters in reverse order (NUC 131)
 items.sumOf(f)  Name.maxOf(f)  minOf   Kotlin spellings: exactly items.sum(f), Name.max(f), min (NUC 183)
 items.allSatisfy(f)  Name.allSatisfy(f) Swift spelling: exactly items.every(f), Name.every(f); true when empty (NUC 186)
+items.copy()  items.toList()           Python and Kotlin spellings: exactly items.slice(), a new list of the same items (NUC 193)
+items.to_vec()  Name.clone()           Rust spellings: exactly items.slice(), Name.slice(); arguments are ignored (NUC 193)
 mode of items  sum of Name.map(f)      noun query: exactly items.mode(), Name.map(f).sum() (NUC 75)
 sum of items ** 2                      a noun query applies to the whole power: sum of (items ** 2) (NUC 75)
 
@@ -7770,3 +7812,22 @@ This document is licensed under the Apache License, Version 2.0. See
   it, and no syntax is added. The
   [normative contract](../nucleoid.spec.md#fixed-runtime-clock) gives the
   rounding, the limits and the times `--now` accepts.
+
+## Command-line syntax check
+
+- [NUC 194](nuc-0194.md) lets a script or an agent ask whether a file parses
+  without running it. `nucleoid --check FILE` reads the file as a run does
+  and compiles it with `Runtime::check`, the step a run takes before any
+  statement executes. Nothing runs, so nothing is printed or derived, and
+  the clock is not read.
+- A file that compiles prints nothing and exits with status 0. A file that
+  does not prints exactly the error that a run of it prints, such as
+  `SyntaxError: Unexpected ',' (line 2, column 10)`, on standard error and
+  exits with status 1, and so does a file that cannot be read.
+- Errors raised while a program runs, run-time `SyntaxError`s such as
+  `Cannot assign to [a,b]` included, are out of its reach. `--json`,
+  `--graph`, `--plain`, `--max-steps` and `--now` are accepted and have no
+  effect, `--check` without a file is a usage error with exit status 2, and
+  runs without `--check` are unchanged. The
+  [normative contract](../nucleoid.spec.md#command-line-syntax-check)
+  describes the errors it reports.

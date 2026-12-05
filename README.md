@@ -115,6 +115,15 @@ both interactive interfaces, and combines with `--max-steps`. Without the
 option the system clock is read. The Rust library's
 `Runtime::set_fixed_time` does the same; see [NUC 191](docs/nuc-0191.md).
 
+`nucleoid --check FILE` checks that a file parses without running it, for
+tools that generate programs and need to know before they run, store or show
+them. It prints nothing and exits with status 0 when the file parses, and
+otherwise prints the error that a run would print, such as
+`SyntaxError: Unexpected ',' (line 2, column 10)`, and exits with status 1.
+Errors that only running finds, such as an undefined name, are not reported.
+The Rust library's `Runtime::check` does the same; see
+[NUC 194](docs/nuc-0194.md).
+
 ### C-style comments
 
 Hash (`#`) line comments, `//` line comments and non-nesting `/* ... */`
@@ -3614,6 +3623,29 @@ spans.map(s -> s.average())
   `[]`, and a size that is not a positive whole number raises a
   `TypeError`. See the
   [root contract](nucleoid.spec.md#list-and-population-windows).
+
+## List copy method aliases
+
+**Copies keep a game's move log live while a snapshot keeps the opening**
+
+```nuc
+moves = ["e4", "e5"]
+log = moves.clone()
+opening = moves.value.copy()
+moves.push("Nf3")
+assert: [log, opening], [["e4", "e5", "Nf3"], ["e4", "e5"]]
+log.length
+# return: 3
+```
+
+- [NUC 193](docs/nuc-0193.md) adds Python's `copy()`, Kotlin's `toList()`
+  and Rust's `to_vec()` and `clone()` to lists and class instance lists, as
+  names of the accepted `slice()` without arguments: a new list of the same
+  items in the same order.
+- `log` is a declaration, so its copy follows `moves` and takes in the new
+  move. `opening` copies the `.value` snapshot, so it keeps the first two
+  moves. See the
+  [root contract](nucleoid.spec.md#list-copy-method-aliases).
 
 ## Counting quantifiers
 
