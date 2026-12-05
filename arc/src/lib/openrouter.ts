@@ -7,10 +7,7 @@ import {
 } from "@openrouter/sdk/models/errors";
 import * as milestone from "./milestone.ts";
 
-export async function generate({
-  reasoning = { enabled: false },
-  messages = [],
-}) {
+export async function generate({ messages = [] }) {
   const apiKey: string = process.env.OPENROUTER_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("OPENROUTER_API_KEY is required");
@@ -41,7 +38,7 @@ export async function generate({
           seed: 42,
           frequencyPenalty: 0,
           presencePenalty: 0,
-          reasoning,
+          reasoning: { enabled: false },
           responseFormat: { type: "json_object" },
           provider: {
             only: ["deepinfra/fp8"],
@@ -68,13 +65,7 @@ export async function generate({
     throw new Error("OpenRouter returned a cached response");
   }
 
-  const message = data.choices[0]?.message;
-
-  if (reasoning) {
-    milestone.reasoning({ reasoning: message?.reasoning });
-  }
-
-  const content = message?.content;
+  const content = data.choices[0]?.message?.content;
   if (typeof content !== "string" || !content.trim()) {
     throw new Error("OpenRouter returned no text content");
   }

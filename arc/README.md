@@ -30,10 +30,10 @@ OpenRouter is the only LLM provider. Set `OPENROUTER_API_KEY` in `.env`.
 with the SDK's retries turned off, so each generation is a single request.
 It fixes the model to `qwen/qwen3.8-27b`, served only by
 the `deepinfra/bf16` provider without fallbacks, with JSON output requested
-through `response_format: { type: "json_object" }`. Reasoning stays disabled
-except in `segment` in `src\prediction.ts`, whose test-input segmentation
-passes `reasoning: true` to `llm.generate`. No setting or request argument
-changes the model. The legacy `LLM` selector is no longer needed.
+through `response_format: { type: "json_object" }`. Every call disables
+reasoning with `reasoning: { enabled: false }`, and no setting or request
+argument changes the model or turns reasoning on. The legacy `LLM` selector is
+no longer needed.
 
 Sampling defaults to `temperature: 0`, `top_k: 1`, `top_p: 1`, and `seed: 42`,
 with frequency and presence penalties set to `0`. These settings favor greedy,
@@ -292,11 +292,6 @@ score rendered with keycap digit emojis and padded to at least two digits
 Elapsed time is prefixed with `⏱️`.
 Model token usage stays visible underneath the active step, and failures go to
 standard error with a boxed stack trace.
-A call made with reasoning enabled prints the model's reasoning text above its
-usage line, in gray under `↳ Model reasoning`, before its answer is checked, so
-an empty or unparsable answer still shows the reasoning behind it. A response
-without reasoning text prints `↳ Model reasoning  none returned`; calls without
-reasoning print neither.
 
 Colors follow the terminal automatically. Set `NO_COLOR=1` for uncolored output;
 redirected output is uncolored unless `FORCE_COLOR=1` is set. Styling uses
@@ -316,8 +311,8 @@ only callers of the `src\lib\terminal.ts` renderer. `src\flow.ts` calls every
 milestone of the learning, augmentation, and prediction stages itself, before
 or after the step it marks, so `src\learning.ts`, `src\augmentation.ts`,
 `src\prediction.ts`, and `src\object.ts` display nothing. Elsewhere, only the
-OpenRouter client shows each model call's reasoning, usage, and cache alert,
-and the entry point the failure box.
+OpenRouter client shows each model call's usage and cache alert, and the entry
+point the failure box.
 
 `milestone.state` displays one `Learning · State · Attempt <k>` table for each
 training pair, once the pair's instances are encoded, and one

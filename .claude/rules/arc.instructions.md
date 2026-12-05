@@ -179,16 +179,16 @@ is generated:
   as soon as its last result exists: each synthesized instance's box follows
   its rendering, and each validated synthesized pair's box, its merged
   `Input` and `Output`, follows its last instance.
-- One-line progress steps, model reasoning and usage lines, alerts and the
-  failure box stay outside the groups.
+- One-line progress steps, model usage lines, alerts and the failure box stay
+  outside the groups.
 
 ## Milestones at the flow level
 
 All milestones in `arc/src/lib/milestone.ts` are called at the flow level, by
 `arc/src/flow.ts`, just before or after the step they mark. The only
 exceptions are the OpenRouter client, `arc/src/lib/openrouter.ts`, which
-prints each model call's reasoning, usage line and prompt-cache alert as the
-call returns, and the entry point, `arc/arc.ts`, which prints the failure box,
+prints each model call's usage line and prompt-cache alert as the call
+returns, and the entry point, `arc/arc.ts`, which prints the failure box,
 also for errors raised before the flow starts. No other module calls a
 milestone.
 
