@@ -30,7 +30,7 @@ export async function generate({ messages = [] }) {
     .send(
       {
         chatRequest: {
-          model: "qwen/qwen3.8-27b",
+          model: "qwen/qwen4-35b-a3b",
           messages,
           temperature: 0,
           topP: 1,
@@ -41,7 +41,7 @@ export async function generate({ messages = [] }) {
           reasoning: { enabled: false },
           responseFormat: { type: "json_object" },
           provider: {
-            only: ["deepinfra/fp8"],
+            only: ["venice/fp8"],
             allowFallbacks: false,
           },
         },
