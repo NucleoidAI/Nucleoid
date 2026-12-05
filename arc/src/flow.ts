@@ -83,7 +83,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
         });
 
         attempt.dataset.input_matrix = dataset.input_matrix;
-        attempt.dataset.instances = { ...instances };
+        attempt.dataset.instances = instances;
 
         milestone.training_objects_segmented({ instances });
 
@@ -221,7 +221,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
   );
 
   let test_instances = [];
-  const test_attempts = [...train_attempts];
+  const test_attempts = [];
 
   for (let success = false; !success; ) {
     const attempt_number: number = test_attempts.length + 1;
@@ -243,6 +243,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
     milestone.test_input_separated({ test_input_matrix, partial_matrices });
 
     const { instances } = await prediction.segment({
+      attempts: [...train_attempts, ...test_attempts],
       train,
       partial_matrices,
     });
@@ -349,7 +350,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
   const debug = {
     puzzle_id,
     train,
-    attempts: train_attempts,
+    attempts: [...train_attempts, ...test_attempts],
     test_instances,
     test_input_matrix,
     test_output_matrix,

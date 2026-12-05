@@ -213,9 +213,11 @@ attempt fails, for example because a rule throws, a yellow
 `⚠ Training attempt <k> failed · <error> · retrying` alert follows outside any
 box, and segmentation starts again at the pair that failed under the next
 attempt, its steps continuing their numbering; a third failure stops the run
-with the error's failure box. The run log lists each failed attempt's `error`
-in `attempts`, and every later segmentation prompt receives that list as
-`rejected_attempts`. After
+with the error's failure box. Each failed attempt is recorded as `REJECTED`
+with its `error`, the pair's `input_matrix` and the `instances` segmentation
+returned, copied before encoding adds to them. The run log lists the records in
+`attempts`, and every later segmentation prompt, the test input's included,
+receives them as `rejected_attempts`. After
 the last `Learning · State` table, a
 `Synthesizing training pairs` step precedes the synthesis call. Each
 synthesized instance's output is then rendered as a test object's is, under
@@ -257,8 +259,12 @@ When the rules then fail on the test objects, for example because one throws, a
 yellow `⚠ Test attempt <k> failed · <error> · retrying` alert follows and the
 test input is segmented again under the next attempt; its steps keep their
 numbers, repeated panels continue their occurrence numbers, and a third failure
-stops the run with the error's failure box. Failed test attempts are not
-written to the run log. After the `Prediction · State · Attempt <k>` table,
+stops the run with the error's failure box. Test attempts count from 1 and get
+their own three tries, whatever the training needed. Each failed test attempt
+is recorded like a training one, with the test input and its segmented
+objects, after the training's records: every later test segmentation prompt
+receives them all as `rejected_attempts`, and the run log lists them in
+`attempts`. After the `Prediction · State · Attempt <k>` table,
 whose rows are the objects' output states, each object's `Rendering the output object · <instance>` step opens with the
 object it renders, before the model call: one box titled with the instance
 holds its full-size `Input` beside its `Output state`, such as `2.12.1 Input`

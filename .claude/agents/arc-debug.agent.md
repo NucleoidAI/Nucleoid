@@ -116,18 +116,26 @@ between that code and the log. At the time of writing, `start()` writes
    `output_value`. Every
    pair, synthesized or not, is one world on its own canvas. Steps 3 to 5
    form one training attempt, run up to three times: each failed attempt
-   before the last adds `{ error }`, the failure's message, to the top-level
-   `attempts` (the `train_attempts` list in `flow.ts`), and every later
-   `learning.segment` prompt receives that list. Logs written before
-   29-Nov-2026 have no `attempts`.
+   before the last adds `{ dataset: { input_matrix, instances }, status:
+   "REJECTED", error }` to the top-level `attempts` (the `train_attempts`
+   list in `flow.ts`), its `instances` copied as segmentation returned them,
+   and every later `learning.segment` and `prediction.segment` prompt
+   receives that list as `rejected_attempts`. Logs written before
+   29-Nov-2026 have no `attempts`; those written before 5-Dec-2026 hold each
+   attempt's `instances` as an object keyed `0`, `1`, … with the fields that
+   encoding added.
 6. `prediction.segment` (LLM): the test `input_instances[].input_instance_matrix`.
 7. `prediction.encode` (LLM), then `prediction.instantiate` (Nucleoid): test
    `implementation`, `input_value`.
 8. `object.execute` (Nucleoid), then `object.attach`: test `output_value`.
    Steps 6 to 8 form one
-   test attempt, also run up to three times when step 8 fails. The log's
-   `test_instances` are the successful attempt's; failed test attempts show
-   only in the terminal.
+   test attempt, also run up to three times when step 8 fails, counted apart
+   from the training attempts. The log's `test_instances` are the successful
+   attempt's; each failed test attempt before the last is recorded like a
+   training one, with `test_input_matrix` and the test segmentation, after
+   the training attempts in `attempts`, and later `prediction.segment`
+   prompts receive it. Logs written before 5-Dec-2026 show failed test
+   attempts only in the terminal.
 9. `prediction.render` (LLM): the instance's matrix, padded by
    `Matrix.pad` at `output_value.x` / `output_value.y` to the test input's size.
 10. `Matrix.merge` of the test output instances, then

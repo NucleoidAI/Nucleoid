@@ -42,7 +42,7 @@ export async function segment({ attempts, train }) {
       {
         role: "user",
         content: `
-          attempts:
+          rejected_attempts:
           ${JSON.stringify(attempts)}
           query:
           ${JSON.stringify({

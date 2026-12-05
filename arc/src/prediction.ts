@@ -9,7 +9,7 @@ export function separate({ test_input_matrix }) {
   return { partial_matrices };
 }
 
-export async function segment({ train, partial_matrices }) {
+export async function segment({ attempts, train, partial_matrices }) {
   const partial_instances = [];
 
   for (const partial_matrix of partial_matrices) {
@@ -55,6 +55,8 @@ export async function segment({ train, partial_matrices }) {
         {
           role: "user",
           content: `
+          rejected_attempts:
+          ${JSON.stringify(attempts)}
           query:
           ${JSON.stringify({
             class_declaration: train.class_declaration,
