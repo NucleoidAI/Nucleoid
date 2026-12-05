@@ -238,9 +238,18 @@ shows instead, such as
 `1.20.1 Rejected <instance> · Output state ≠ Placed output · volume 5 ≠ 4`
 when the first pair's second instance is rejected, naming each disagreeing
 property with the state's value first, followed by one box titled with the
-instance that holds the same three panels. As soon as a synthesized pair's
-last instance has been validated or rejected, a pair with
-at least one validated instance shows one box titled `Synthesized <n>`: the
+instance that holds the same three panels. Synthesis never retries what
+fails. When rendering or validating an instance throws, a yellow
+`⚠ Synthesis of <instance> failed · <error> · continuing` alert follows its
+step, then one box titled with the instance that holds its `Input` and
+`Output state`, and its pair continues without it. When anything else in a
+synthesized pair throws, such as a model call that encodes a moved and turned
+copy, a rule that throws for one of them in the pair's Nucleoid run, or the
+merge, a yellow `⚠ Synthesis from Train <n> failed · <error> · continuing`
+alert shows instead of that pair, naming its training pair as the `Train <n>`
+box does, and synthesis continues with the next one. As soon as a synthesized
+pair's last instance has been validated, rejected or dropped, a pair with at
+least one validated instance shows one box titled `Synthesized <n>`: the
 pair's full `Input` and `Output` side by side, merged from its validated
 instances, such as `1.20.1 Input` and `1.21.1 Output` for the first pair when
 none of its instances is rejected. `Matrix.canvas` then frames only that
@@ -606,9 +615,10 @@ as JSON, through the mustache interpolation of [NUC 187](../docs/nuc-0187.md).
 Every object of every dataset passes its validation rule, so the rules throw
 for none of them, and every snapshot is unchanged. Each rule also holds for the
 copies that synthesis makes, each object moved one cell right and down and
-turned a quarter turn, as long as a copy is encoded consistently, because the
-solver runs the induced rules on those copies without catching an error, so a
-rule that a consistent copy breaks would stop the run. Each dataset's own
+turned a quarter turn, as long as a copy is encoded consistently. The solver
+runs the induced rules on those copies too, and a rule that a copy breaks
+drops that synthesized pair, without a retry, while synthesis continues with
+the next one. Each dataset's own
 paragraph below names its rule. Every dataset has had one since 2-Dec-2026, at
 the user's request; the first, the one-color check of `dataset.9af7a82c.json`,
 dates from 29-Nov-2026 and was rewritten on 2-Dec-2026 in the same declarative

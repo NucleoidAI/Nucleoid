@@ -143,6 +143,42 @@ export function synthesized_instance_rejected({
   ]);
 }
 
+export function synthesized_instance_failed({
+  instance_name,
+  input_instance_matrix,
+  output_value,
+  error,
+}) {
+  terminal.alert(
+    `Synthesis of ${instance_name} failed · ${error} · continuing`
+  );
+  terminal.panels(instance_name, [
+    [
+      terminal.gridPanel("Input", input_instance_matrix, {
+        key: "failed_input",
+        loop: true,
+      }),
+      terminal.valuePanel(
+        oriented("Output state", output_value?.orientation),
+        output_value,
+        { key: "failed_output_state", loop: true }
+      ),
+    ],
+  ]);
+}
+
+export function synthesis_failed({
+  pair_number,
+  error,
+}: {
+  pair_number: number;
+  error: string;
+}) {
+  terminal.alert(
+    `Synthesis from Train ${pair_number} failed · ${error} · continuing`
+  );
+}
+
 export function synthesized_instance_validated({
   pair_number,
   instance_name,

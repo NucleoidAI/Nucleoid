@@ -150,62 +150,77 @@ export async function start(puzzle_id: string = "9af7a82c") {
 
   const validated_dataset = [];
 
-  for (const dataset of train.dataset) {
+  for (const [pair_index, dataset] of train.dataset.entries()) {
     for (const [index, routine] of augmentation.routines.entries()) {
-      const { instances: potential_instances } = await augmentation.synthesize({
-        train,
-        dataset,
-        index,
-        routine,
-      });
-
-      const validated_instances = [];
-
-      for (const potential_instance of potential_instances) {
-        milestone.rendering_output({
-          phase: "learning",
-          instance_name: potential_instance.instance_name,
-          input_instance_matrix: potential_instance.input_instance_matrix,
-          output_value: potential_instance.output_value,
-        });
-
-        const { output_instance_matrix } = await prediction.render({
-          test_input_matrix: potential_instance.input_instance_matrix,
-          train,
-          instance: potential_instance,
-        });
-
-        potential_instance.output_instance_matrix = output_instance_matrix;
-
-        const { validated, output_measurement } = augmentation.validate({
-          instance: potential_instance,
-        });
-
-        if (validated) {
-          validated_instances.push(potential_instance);
-          milestone.synthesized_instance_validated({
-            pair_number: validated_dataset.length + 1,
-            ...potential_instance,
+      try {
+        const { instances: potential_instances } =
+          await augmentation.synthesize({
+            train,
+            dataset,
+            index,
+            routine,
           });
-        } else {
-          milestone.synthesized_instance_rejected({
-            ...potential_instance,
-            output_measurement,
+
+        const validated_instances = [];
+
+        for (const potential_instance of potential_instances) {
+          milestone.rendering_output({
+            phase: "learning",
+            instance_name: potential_instance.instance_name,
+            input_instance_matrix: potential_instance.input_instance_matrix,
+            output_value: potential_instance.output_value,
+          });
+
+          try {
+            const { output_instance_matrix } = await prediction.render({
+              test_input_matrix: potential_instance.input_instance_matrix,
+              train,
+              instance: potential_instance,
+            });
+
+            potential_instance.output_instance_matrix = output_instance_matrix;
+
+            const { validated, output_measurement } = augmentation.validate({
+              instance: potential_instance,
+            });
+
+            if (validated) {
+              validated_instances.push(potential_instance);
+              milestone.synthesized_instance_validated({
+                pair_number: validated_dataset.length + 1,
+                ...potential_instance,
+              });
+            } else {
+              milestone.synthesized_instance_rejected({
+                ...potential_instance,
+                output_measurement,
+              });
+            }
+          } catch (error) {
+            milestone.synthesized_instance_failed({
+              ...potential_instance,
+              error: error.message,
+            });
+          }
+        }
+
+        if (validated_instances.length > 0) {
+          const synthesized_dataset = augmentation.compose({
+            instances: validated_instances,
+            output_canvas,
+          });
+
+          validated_dataset.push(synthesized_dataset);
+          milestone.synthesized_dataset_validated({
+            pair_number: validated_dataset.length,
+            input_matrix: synthesized_dataset.input_matrix,
+            output_matrix: synthesized_dataset.output_matrix,
           });
         }
-      }
-
-      if (validated_instances.length > 0) {
-        const synthesized_dataset = augmentation.compose({
-          instances: validated_instances,
-          output_canvas,
-        });
-
-        validated_dataset.push(synthesized_dataset);
-        milestone.synthesized_dataset_validated({
-          pair_number: validated_dataset.length,
-          input_matrix: synthesized_dataset.input_matrix,
-          output_matrix: synthesized_dataset.output_matrix,
+      } catch (error) {
+        milestone.synthesis_failed({
+          pair_number: pair_index + 1,
+          error: error.message,
         });
       }
     }

@@ -556,8 +556,8 @@ zero.
     message shows the grid.
   - Every run's few-shot context now shows a validation rule in every
     dataset, and the model may write its own. The solver catches a thrown
-    error in learning and prediction, where the attempt fails and retries, but
-    not in synthesis: `augmentation.synthesize` runs the induced rules on the
-    moved and turned copies without a `try`, so a rule that a copy breaks,
-    for example because the model encodes the copy inconsistently, stops the
-    run. This dataset's own rule holds for every consistently encoded copy.
+    error in learning and prediction, where the attempt fails and retries, and
+    in synthesis, where it does not retry: a rule that a moved and turned copy
+    breaks, for example because the model encodes the copy inconsistently,
+    drops that synthesized pair, and synthesis continues with the next one.
+    This dataset's own rule holds for every consistently encoded copy.

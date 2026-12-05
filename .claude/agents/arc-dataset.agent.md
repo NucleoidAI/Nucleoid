@@ -206,7 +206,7 @@ formatting exactly:
   cell, or the box that the rules move, that every object of every pair meets
   and that still holds when an object is moved one cell right and down and
   turned a quarter turn: the solver's synthesis runs the rules on such copies
-  and does not catch an error.
+  and, without a retry, drops the synthesized pair of a copy that breaks one.
 - A kind is `l` followed by four digits and names a geometry. It acts as a
   child class that the implementation assigns once and the rules only read.
   Each rule transforms only the kinds it is written for, in an `if` that opens
