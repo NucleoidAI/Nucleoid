@@ -6,7 +6,6 @@ import * as pdf from "../lib/pdf";
 
 const output_path: string = join(__dirname, "..", "..", "dataset.pdf");
 const document_title: string = "Nucleoid ARC instruction datasets";
-const special_dataset: string = "dataset.attempts.json";
 const introduction = [
   "Every JSON instruction dataset in arc/src/dataset, in the filename order in which document() reads them for the solver's few-shot examples. Generated from the dataset files by bun run dataset:pdf in arc/; regenerate it whenever a dataset changes instead of editing it.",
   "Each dataset shows its class_declaration, its declarations and its output_canvas, then one box per pair in dataset order: the pair's input_matrix and output_matrix, followed by one row per instance with its input_instance_matrix, its output_instance_matrix and its implementation. Sizes read rows×columns, and cells show colors 0 to 9 in the solver's terminal palette.",
@@ -134,12 +133,10 @@ function load() {
       "The dataset files differ from the instruction datasets document() reads"
     );
   }
-  return files
-    .map((file: string, index: number) => ({
-      file,
-      dataset: datasets[index],
-    }))
-    .filter(({ file }) => file.toLowerCase() !== special_dataset);
+  return files.map((file: string, index: number) => ({
+    file,
+    dataset: datasets[index],
+  }));
 }
 
 function wrap_text(text: string, style, width: number) {
