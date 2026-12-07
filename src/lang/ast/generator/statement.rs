@@ -59,6 +59,7 @@ pub fn generate(statement: &Stmt) -> String {
         Stmt::While { condition, body } => loop_key("while", condition, body),
         Stmt::Repeat { count, body } => loop_key("repeat", count, body),
         Stmt::RepeatUntil { body, condition } => until_key(body, condition),
+        Stmt::RepeatAs { count, name, body } => indexed_key(count, name, body),
         Stmt::Try { .. } | Stmt::TryFinally { .. } => "try".to_string(),
         Stmt::Declaration { name, type_name } => format!("{name}:{type_name}"),
         Stmt::Pass => "pass".to_string(),
@@ -106,6 +107,14 @@ fn until_key(body: &[Stmt], condition: &Expr) -> String {
 
 fn until_suite(body: &[Stmt], condition: &Expr) -> String {
     format!("repeat:\n{}\nuntil {condition}", indent(&source_all(body)))
+}
+
+fn indexed_key(count: &Expr, name: &str, body: &[Stmt]) -> String {
+    format!("repeat({count} as {name}){{{}}}", generate_all(body))
+}
+
+fn indexed_suite(count: &Expr, name: &str, body: &[Stmt]) -> String {
+    format!("repeat {count} as {name}:\n{}", indent(&source_all(body)))
 }
 
 fn try_suite(body: &[Stmt], parameter: &str, catch: &[Stmt]) -> String {
@@ -221,6 +230,7 @@ fn source(statement: &Stmt) -> String {
         Stmt::While { condition, body } => loop_suite("while", condition, body),
         Stmt::Repeat { count, body } => loop_suite("repeat", count, body),
         Stmt::RepeatUntil { body, condition } => until_suite(body, condition),
+        Stmt::RepeatAs { count, name, body } => indexed_suite(count, name, body),
         Stmt::Try {
             body,
             parameter,

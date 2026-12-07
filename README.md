@@ -3647,6 +3647,25 @@ log.length
   moves. See the
   [root contract](nucleoid.spec.md#list-copy-method-aliases).
 
+## Indexed repeat loops
+
+**An indexed repeat loop pairs every player with each one listed before**
+
+```nuc
+players = ["cy", "ana", "bo"]
+class Match
+repeat players.length as i: repeat i as j: Match(home=players[j], away=players[i])
+Match.map(m -> m.home + "-" + m.away)
+# return: ["cy-ana","cy-bo","ana-bo"]
+```
+
+- [NUC 195](docs/nuc-0195.md) adds `repeat COUNT as NAME:`, which runs its
+  body `COUNT` times as `repeat COUNT:` does and first sets NAME to the
+  number of each pass: `0` on the first pass and `COUNT - 1` on the last.
+- The inner loop runs `i` times, so the player at position `i` meets every
+  player listed before it, and each pair plays once. See the
+  [root contract](nucleoid.spec.md#indexed-repeat-loops).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every match to two players**

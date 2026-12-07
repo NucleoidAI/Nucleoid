@@ -212,7 +212,7 @@ fn only_the_appended_cases_hold_except_clauses_and_they_run_every_assertion() {
     }
     assert_eq!(clauses, 15);
     assert_eq!(assertions, 16);
-    assert_eq!(cases, 1509);
+    assert_eq!(cases, 1515);
 }
 
 #[test]
@@ -295,7 +295,7 @@ fn the_appended_cases_stand_after_nuc_121_and_before_nuc_103() {
         let index = cases.iter().position(|case| case.title == title).unwrap();
         assert_eq!(
             index,
-            cases.len() - 44 - 12 * usize::from(title == REFERENCE_TITLE),
+            cases.len() - 45 - 12 * usize::from(title == REFERENCE_TITLE),
             "{title}"
         );
         assert_eq!(cases[index - 1].title, previous);

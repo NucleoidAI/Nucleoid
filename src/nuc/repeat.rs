@@ -18,7 +18,7 @@ impl Repeat {
     }
 
     pub(crate) fn run(&self, runtime: &mut Runtime, scope: &mut Scope) -> Result<Outcome> {
-        let iterations = self.iterations(runtime, scope)?;
+        let iterations = iterations(&self.count, runtime, scope)?;
 
         for _ in 0..iterations {
             if let Some(returned) = nuc::run_iteration(runtime, scope, &self.statements)? {
@@ -28,13 +28,13 @@ impl Repeat {
 
         Ok(Outcome::null())
     }
+}
 
-    fn iterations(&self, runtime: &mut Runtime, scope: &mut Scope) -> Result<usize> {
-        let (count, _) = runtime.evaluate_condition(&self.count, scope)?;
-        let iterations = number::repetitions(count.to_number());
-        if iterations > MAX_ITERATIONS {
-            return Err(Error::type_error("Repeat count is too large"));
-        }
-        Ok(iterations)
+pub(super) fn iterations(count: &Expr, runtime: &mut Runtime, scope: &mut Scope) -> Result<usize> {
+    let (value, _) = runtime.evaluate_condition(count, scope)?;
+    let iterations = number::repetitions(value.to_number());
+    if iterations > MAX_ITERATIONS {
+        return Err(Error::type_error("Repeat count is too large"));
     }
+    Ok(iterations)
 }

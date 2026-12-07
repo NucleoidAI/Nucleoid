@@ -1,6 +1,7 @@
 use super::axes::Axes;
 use super::braces::Origin;
 use super::counted::Counts;
+use super::indexed::Indexed;
 use super::nones::Nones;
 use super::paths::Paths;
 use super::patterns::Patterns;
@@ -22,12 +23,20 @@ impl Parser {
             Ok(parsed) => return Ok(parsed),
             Err(error) => error,
         };
-        if !self.mentions_nones() {
+        let run = (Paths::Read, Axes::Read, Patterns::Read, Nones::Read);
+        let failed = if self.mentions_nones() {
+            match self.attempt_run(&parse, &line_breaks, run, Indexed::Accepted) {
+                Ok(parsed) => return Ok(parsed),
+                Err(negated) => furthest(failed, negated),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_indexed() {
             return Err(failed);
         }
-        let run = (Paths::Read, Axes::Read, Patterns::Read, Nones::Read);
-        self.attempt_run(&parse, &line_breaks, run)
-            .map_err(|negated| furthest(failed, negated))
+        self.attempt_run(&parse, &line_breaks, run, Indexed::Read)
+            .map_err(|indexed| furthest(failed, indexed))
     }
 
     pub(super) fn attempt_accepted_runs<T>(
@@ -54,7 +63,7 @@ impl Parser {
                 Patterns::Accepted,
                 Nones::Accepted,
             );
-            match self.attempt_run(parse, line_breaks, run) {
+            match self.attempt_run(parse, line_breaks, run, Indexed::Accepted) {
                 Ok(parsed) => return Ok(parsed),
                 Err(counted) => furthest(accepted, counted),
             }
@@ -68,7 +77,7 @@ impl Parser {
                 Patterns::Accepted,
                 Nones::Accepted,
             );
-            match self.attempt_run(parse, line_breaks, run) {
+            match self.attempt_run(parse, line_breaks, run, Indexed::Accepted) {
                 Ok(parsed) => return Ok(parsed),
                 Err(pathed) => furthest(failed, pathed),
             }
@@ -77,7 +86,7 @@ impl Parser {
         };
         let failed = if self.mentions_axes() {
             let run = (Paths::Read, Axes::Read, Patterns::Accepted, Nones::Accepted);
-            match self.attempt_run(parse, line_breaks, run) {
+            match self.attempt_run(parse, line_breaks, run, Indexed::Accepted) {
                 Ok(parsed) => return Ok(parsed),
                 Err(subscripted) => furthest(failed, subscripted),
             }
@@ -88,7 +97,7 @@ impl Parser {
             return Err(failed);
         }
         let run = (Paths::Read, Axes::Read, Patterns::Read, Nones::Accepted);
-        self.attempt_run(parse, line_breaks, run)
+        self.attempt_run(parse, line_breaks, run, Indexed::Accepted)
             .map_err(|destructured| furthest(failed, destructured))
     }
 
@@ -97,6 +106,7 @@ impl Parser {
         parse: &impl Fn(&mut Self) -> Result<T>,
         line_breaks: &[Position],
         (paths, axes, patterns, nones): (Paths, Axes, Patterns, Nones),
+        indexed: Indexed,
     ) -> Result<T> {
         *self = Parser {
             line_breaks: line_breaks.to_vec(),
@@ -105,6 +115,7 @@ impl Parser {
             axes,
             patterns,
             nones,
+            indexed,
             ..self.renewed()
         };
         self.attempt_stages(parse)
@@ -132,6 +143,7 @@ impl Parser {
             axes: self.axes,
             patterns: self.patterns,
             nones: self.nones,
+            indexed: self.indexed,
             ..self.renewed()
         };
         self.attempt_source(parse).map_err(|_| accepted)
@@ -152,6 +164,7 @@ impl Parser {
             axes: self.axes,
             patterns: self.patterns,
             nones: self.nones,
+            indexed: self.indexed,
             ..self.renewed()
         };
         self.attempt_complete(parse, &line_breaks)
@@ -203,6 +216,7 @@ impl Parser {
             axes: self.axes,
             patterns: self.patterns,
             nones: self.nones,
+            indexed: self.indexed,
             ..self.renewed()
         }
     }

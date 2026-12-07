@@ -6,13 +6,13 @@ use crate::lang::ast::{Expr, Stmt};
 
 const DEFAULT_PARAMETER: &str = "error";
 
-const REPEAT: &str = "repeat";
+pub(super) const REPEAT: &str = "repeat";
 
 const UNTIL: &str = "until";
 
 const MISSING_UNTIL: &str = "Expected 'until' after 'repeat'";
 
-fn is_identifier(token: &Token, name: &str) -> bool {
+pub(super) fn is_identifier(token: &Token, name: &str) -> bool {
     matches!(token, Token::Identifier(identifier) if identifier == name)
 }
 

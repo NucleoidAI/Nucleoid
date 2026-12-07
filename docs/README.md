@@ -2657,6 +2657,42 @@ today
 
 Normative detail: [exit-controlled repeat-until loops](../nucleoid.spec.md#exit-controlled-repeat-until-loops).
 
+### repeat as
+
+```
+class Step
+repeat 3 as k: Step(n=k, prev=Step.at(-1))
+assert: Step.at(-1).prev.prev.n, 0
+k
+```
+
+- This is the complete
+  `Nucleoid builds linked steps with an indexed repeat loop and keeps the last index`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `2`. Each step records the number of its pass and
+  links to the step made before it, and `k` keeps the last number after the
+  loop.
+- `repeat <count> as <name>:` runs its body `count` times, as
+  `repeat <count>:` does, under [NUC 195](nuc-0195.md), and before each pass
+  assigns `name` the number of that pass, `0` on the first and `count - 1`
+  on the last, exactly as the assignment `name = k` at the start of the body
+  would. The body is an indented block, or statements on the same line
+  separated by `;`.
+- The count is read, converted and bounded once, before the first pass, as
+  for `repeat <count>:`. The numbers come from the loop, not from the name,
+  so a body that assigns the name changes it only until the next pass
+  begins. A loop that runs no pass leaves the name as it was.
+- The body runs as a `while` body does: imperatively, in the enclosing scope,
+  with no scope frame, so a local of the enclosing function accumulates
+  across passes. `return` leaves the enclosing function.
+- `repeat` and `as` are not reserved, and every program that parsed before
+  keeps its reading. `repeat <count> as NAME: TYPE` and the names `suppose`,
+  `lambda`, `assert` and `repeat` after `as` keep their accepted readings as
+  separate statements, and a range literal is still not read at the top level
+  of the count.
+
+Normative detail: [indexed repeat loops](../nucleoid.spec.md#indexed-repeat-loops).
+
 ---
 
 ## 9. Functions
@@ -7318,6 +7354,9 @@ repeat:                                run the body, then again until the condit
 until condition
 repeat: statement                      same loop with a same-line body
 until condition
+repeat count as name:                  counted loop; name is 0 to count - 1 before each pass (NUC 195)
+    statement
+repeat count as name: statement        same loop with a same-line body
 
 value => expression                    anonymous arrow; also (a, b) => expression
 value => { statement }                 anonymous arrow with a statement body

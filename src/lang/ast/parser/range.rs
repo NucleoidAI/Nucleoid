@@ -78,6 +78,7 @@ impl Parser {
             axes: self.axes,
             patterns: self.patterns,
             nones: self.nones,
+            indexed: self.indexed,
             ..self.renewed()
         };
         self.attempt_lines(parse)

@@ -142,14 +142,16 @@ block
    expression statement reads its expression as far as it continues, so
    'xs [1]' is a subscript, never 'xs' followed by the statement '[1]'.
    At statement start, '{' is a block or pattern, never an object literal.
-   Destructuring, whileStmt and repeatStmt are tentative; other recognized
-   statement headers commit even if a later token fails to match, as
-   repeatUntilStmt commits at 'REPEAT COLON' outside a typeDeclaration. */
+   Destructuring, whileStmt, repeatStmt and the header of repeatAsStmt are
+   tentative; other recognized statement headers commit even if a later
+   token fails to match, as repeatUntilStmt commits at 'REPEAT COLON'
+   outside a typeDeclaration. */
 statement
     ::= destructuring
       | whileStmt
       | repeatUntilStmt
       | repeatStmt
+      | repeatAsStmt
       | enumStmt
       | ifStmt
       | forStmt
@@ -435,6 +437,33 @@ whileStmt
    header test. It is evaluated once, before the first iteration. */
 repeatStmt
     ::= REPEAT clauseExpression suite     /* Stmt::Repeat */
+
+/* Read only in the indexed run of the parse-pass contract (NUC 195), so
+   every input that an earlier run parses keeps its reading, and only where
+   a statement starts with REPEAT and no whileStmt, repeatUntilStmt or
+   repeatStmt stands there. REPEAT and AS stay names everywhere else. The
+   header is tentative: the count is read as a repeatStmt count is, but it
+   must end exactly at AS, and AS, the loopName and COLON follow it at once.
+   It is no header where 'loopName COLON name' is a typeDeclaration, before
+   NEWLINE, ';', DEDENT or EOF, also when an indentedBlock follows, or where
+   the loopName is 'suppose', 'lambda', 'assert' or 'repeat'; there the
+   accepted statements stand. A loopName is one Rust Identifier, so a
+   keyword, a CLASS_REF, a number, a dotted path, a call, a string and two
+   names never form a header. The header is decided once for each token
+   position, nesting depth and item count, and the header probe does not
+   apply to it. Once the header stands the loop commits: a count holding a
+   rangeOperator at its top level fails as a repeatStmt count does, at the
+   operator's third token, and an unindented line after the header is
+   "Expected an indented block but found ..." at that line. Each pass
+   assigns its number, 0 to COUNT - 1, to the loopName before the body, as
+   the assignment 'loopName = k' would as the body's first statement. Graph
+   keys render the loop as 'repeat(COUNT as NAME){BODY}', and declaration
+   sources as 'repeat COUNT as NAME:' with an indented body. */
+repeatAsStmt
+    ::= REPEAT clauseExpression AS loopName suite  /* Stmt::RepeatAs */
+
+loopName
+    ::= name - (SUPPOSE | LAMBDA | ASSERT | REPEAT)
 
 /* REPEAT COLON starts a repeatUntilStmt, except where a typeDeclaration
    'REPEAT COLON name' stands before NEWLINE, ';', DEDENT or EOF, which keeps
@@ -1921,6 +1950,21 @@ REGEX_ESCAPE
  * keeps the earlier error. Every input that an earlier run parses keeps
  * its parse, and so does every expressionInput: parse_expression returns
  * the name 'none' for 'none x in xs: x', its accepted reading.
+ * Only when that entire sequence fails, the none run included, and the
+ * tokens hold REPEAT and also AS directly followed by a name and COLON, or
+ * a template whose text holds 'repeat', the whole sequence runs once more
+ * from a fresh parser, with the original tokens and physical-line
+ * metadata, reading countingQuantifier, pathRepetition, the further axes,
+ * the listPattern, the noneQuantifier and the repeatAsStmt of NUC 195: the
+ * indexed run. Every restart, rewind, probe, tentative statement, range
+ * run, ISOLATED run and interpolation of that run reads all six. Its first
+ * success is the result. When it fails too, its error replaces the error
+ * above only when it lies further into the source, by line and column, so
+ * a tie keeps the earlier error: before NEWLINE, 'repeat 3 as i: )' keeps
+ * the accepted "Unexpected ':'", since both errors lie at the RPAREN, while
+ * 'repeat 3 as i: x = )' reports the indexed run's "Unexpected ')'", which
+ * lies further. Every input that an earlier run parses keeps its parse, and
+ * so does every expressionInput.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -1941,8 +1985,9 @@ REGEX_ESCAPE
  * in a group reads only when another statement asks for the receivers pass,
  * as an implicitTarget does. A group never reads an implicitTarget itself.
  * A group's own sequence ends with the pattern run and never takes the
- * none run, even in a program that the none run reads, so a group such as
- * '{{(none x in xs: x)}}' is text (NUC 189).
+ * none run or the indexed run, even in a program that those runs read, so
+ * a group such as '{{(none x in xs: x)}}' is text (NUC 189), and so is
+ * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195).
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -2269,4 +2314,17 @@ REGEX_ESCAPE
  * parser\template.rs, and the accepted runs that mustache groups keep in
  * parser\braces.rs; Quantifier::None in src\lang\ast\mod.rs and the
  * evaluation in src\lang\ast\quantified.rs.
+ * Indexed repeat loops: the Indexed mode, the gate, the tentative header
+ * and the refused names in parser\indexed.rs, which parser\statement.rs
+ * consults after repeatStmt, with the REPEAT word and the identifier test
+ * it shares with repeatStmt and repeatUntilStmt in parser\control.rs, the
+ * memo, the adopted position, at variables and misplaced EVERY of
+ * parser\tentative.rs, the typeDeclaration test of parser\statement.rs and
+ * the count reservation of parser\range.rs; the indexed run in
+ * parser\source.rs, with the mode carried through every restart there, the
+ * range run in parser\range.rs and interpolations in parser\template.rs,
+ * and the accepted runs that mustache groups keep in parser\braces.rs;
+ * Stmt::RepeatAs in src\lang\ast\mod.rs, its renderings in
+ * src\lang\ast\generator\statement.rs, and the loop in src\nuc\repeat_as.rs,
+ * with the count conversion and bound it shares with src\nuc\repeat.rs.
  */

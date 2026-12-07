@@ -23,6 +23,7 @@ pub mod function;
 pub mod object;
 pub mod property;
 pub mod repeat;
+pub mod repeat_as;
 pub mod repeat_until;
 pub mod suppose;
 pub mod throw;
@@ -65,6 +66,7 @@ use r#if::If;
 use r#let::Let;
 use property::{Owner, Property};
 use repeat::Repeat;
+use repeat_as::RepeatAs;
 use repeat_until::RepeatUntil;
 use r#return::Return;
 use suppose::Suppose;
@@ -120,6 +122,7 @@ pub enum Nuc {
     While(While),
     Repeat(Repeat),
     RepeatUntil(RepeatUntil),
+    RepeatAs(RepeatAs),
     Function(Function),
     Return(Return),
     Throw(Throw),
@@ -176,6 +179,7 @@ impl Nuc {
             }
             Stmt::Repeat { count, body } => Nuc::Repeat(Repeat::new(count.clone(), body.clone())),
             Stmt::RepeatUntil { body, condition } => repeat_until(body, condition),
+            Stmt::RepeatAs { count, name, body } => repeat_as(count, name, body),
             Stmt::Return(value) => Nuc::Return(Return::new(value.clone())),
             Stmt::Throw(exception) => Nuc::Throw(Throw::new(exception.clone())),
             Stmt::Delete(target) => Nuc::Delete(Delete::new(target.clone())),
@@ -314,6 +318,7 @@ impl Nuc {
             Nuc::While(node) => node.run(runtime, scope),
             Nuc::Repeat(node) => node.run(runtime, scope),
             Nuc::RepeatUntil(node) => node.run(runtime, scope),
+            Nuc::RepeatAs(node) => node.run(runtime, scope),
             Nuc::Function(node) => node.run(runtime, scope),
             Nuc::Return(node) => node.run(runtime, scope),
             Nuc::Throw(node) => node.run(runtime, scope),
@@ -392,6 +397,10 @@ fn for_entries(key: &str, value: &str, iterable: &Expr, body: &[Stmt]) -> Nuc {
 
 fn repeat_until(body: &[Stmt], condition: &Expr) -> Nuc {
     Nuc::RepeatUntil(RepeatUntil::new(body.to_vec(), condition.clone()))
+}
+
+fn repeat_as(count: &Expr, name: &str, body: &[Stmt]) -> Nuc {
+    Nuc::RepeatAs(RepeatAs::new(count.clone(), name, body))
 }
 
 fn try_finally(body: &[Stmt], parameter: &str, catch: &[Stmt], finally: &[Stmt]) -> Nuc {

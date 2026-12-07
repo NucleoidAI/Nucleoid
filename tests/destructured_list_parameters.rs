@@ -277,7 +277,7 @@ fn only_the_new_cases_write_list_patterns_and_they_run_every_assertion() {
     assert_eq!(written, 6);
     assert_eq!(patterns, 8);
     assert_eq!(assertions, 6);
-    assert_eq!(cases, 1509);
+    assert_eq!(cases, 1515);
     for (source, count) in [
         ("f = [a, b] -> a", 1),
         ("f = ([a, b], [c, d]) -> a", 2),

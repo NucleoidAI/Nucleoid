@@ -180,6 +180,10 @@ impl Parser {
             return Ok(Stmt::Repeat { count, body });
         }
 
+        if let Some(statement) = self.indexed_statement()? {
+            return Ok(statement);
+        }
+
         if let Some(name) = self.enum_header() {
             return self.enum_declaration(name);
         }

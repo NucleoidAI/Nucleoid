@@ -3339,6 +3339,14 @@ live.sort((a, b) -> a - b)
 [readings, live]
 # return: [[21,19,24,18],[18,19,21,24]]
 ---
+# Nucleoid builds linked steps with an indexed repeat loop and keeps the last index
+
+class Step
+repeat 3 as k: Step(n=k, prev=Step.at(-1))
+assert: Step.at(-1).prev.prev.n, 0
+k
+# return: 2
+---
 # Nucleoid states how many instances meet a condition with at least
 
 class Shift

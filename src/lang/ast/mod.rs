@@ -100,6 +100,11 @@ pub enum Stmt {
         body: Vec<Stmt>,
         condition: Expr,
     },
+    RepeatAs {
+        count: Expr,
+        name: String,
+        body: Vec<Stmt>,
+    },
     Return(Option<Expr>),
     Throw(Expr),
     Delete(Expr),

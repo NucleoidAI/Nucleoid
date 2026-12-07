@@ -24394,6 +24394,53 @@ summary
 # return: [2,9,4,7,22]"#);
 }
 
+/// Nucleoid numbers instances with the index of a repeat loop and links each to the one before
+#[rustfmt::skip]
+#[test]
+fn numbers_instances_with_the_index_of_a_repeat_loop_and_links_each_to_the_one_before() {
+    let mut run = runner();
+    run(r#"class Floor
+def tower(name, floors): repeat floors as k: Floor(label=name + k, below=k ? Floor.at(-1) : null)
+tower("A", 2)
+tower("B", 3)
+Floor.map(f -> [f.label, f.below && f.below.label])
+# return: [["A0",null],["A1","A0"],["B0",null],["B1","B0"],["B2","B1"]]"#);
+}
+
+/// Nucleoid nests indexed repeat loops over the rows and columns of a grid in a function
+#[rustfmt::skip]
+#[test]
+fn nests_indexed_repeat_loops_over_the_rows_and_columns_of_a_grid_in_a_function() {
+    runner()("def cells(grid, background):\n    found = []\n    repeat grid.length as r: repeat grid[r].length as c: if grid[r][c] != background: found.push([r, c])\n    return found\nassert: cells([[0, 2], [2, 2]], 0), [[0, 1], [1, 0], [1, 1]]\ncells([[5, 3, 5]], 5)\n# return: [[0,1]]");
+    let mut run = runner();
+    run(r#"def cells(grid, background):
+    found = []
+    repeat grid.length as r: repeat grid[r].length as c: if grid[r][c] != background: found.push([r, c])
+    return found"#);
+    assert_eq!(run("cells([[0, 2], [2, 2]], 0)"), serde_json::json!([[0, 1], [1, 0], [1, 1]]));
+    run(r#"cells([[5, 3, 5]], 5)
+
+# return: [[0,1]]"#);
+}
+
+/// Nucleoid carries a row and an offset across the passes of an indexed repeat loop in a function
+#[rustfmt::skip]
+#[test]
+fn carries_a_row_and_an_offset_across_the_passes_of_an_indexed_repeat_loop_in_a_function() {
+    let mut run = runner();
+    run(r#"class Box
+def pack(widths, limit):
+    row = x = 0
+    repeat widths.length as k:
+        if x + widths[k] > limit: row += 1; x = 0
+        Box(n=k, row=row, x=x)
+        x += widths[k]
+pack([3, 2, 4, 1], 5)
+pack([4, 4], 6)
+Box.map(b -> [b.n, b.row, b.x])
+# return: [[0,0,0],[1,0,3],[2,1,0],[3,1,4],[0,0,0],[1,1,0]]"#);
+}
+
 /// Nucleoid counts related instances with exactly in a nested quantifier
 #[rustfmt::skip]
 #[test]

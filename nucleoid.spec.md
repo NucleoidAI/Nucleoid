@@ -10348,6 +10348,101 @@ t.promote(bob)
   specify the executable behavior. `tests/repeat_until_loops.rs` executes the
   rest.
 
+## Indexed repeat loops
+
+- [NUC 195](docs/nuc-0195.md) adds the indexed repeat loop
+  `repeat COUNT as NAME:` followed by a suite: an indented block, or
+  statements on the same line separated by `;`. The suite runs `COUNT` times,
+  as the suite of a [count-controlled repeat loop](#count-controlled-repeat-loops)
+  does, and before each pass NAME is assigned the number of that pass,
+  counting from `0`. No keyword or lexer token is added, and `repeat` and
+  `as` stay ordinary names everywhere else.
+- A statement is an indexed repeat loop when it starts with the name `repeat`
+  and the tokens after it form one complete count, immediately followed by
+  the name `as`, one name NAME and `:`. The count is recognized exactly as
+  the count of `repeat COUNT:` is, so a range literal is not read at its top
+  level, and `repeat 0..<3 as i: x = i` stays a `SyntaxError`. NAME is a
+  single name. A keyword such as `this`, `self`, `true`, `null` or `try`, a
+  `$Class` reference, a number, a dotted path or two names after `as` never
+  form a header, and those spellings keep their accepted errors.
+- Every program that parses at the accepted revision keeps its reading. The
+  accepted readings are tried first, and a program that fails to parse, and
+  holds the name `repeat` and the tokens `as`, a name and `:`, is read once
+  more with indexed headers; whichever error lies further is reported, the
+  earlier reading's on a tie. Only inputs that failed to parse at the accepted
+  revision change. So that a statement that parses on its own keeps its
+  reading in a program that does not, two spellings never form a header in
+  that second reading either:
+  - `repeat COUNT as NAME: TYPE` before a newline, `;`, dedent or the end of
+    input is the juxtaposed statements `repeat`, `COUNT` and `as` followed by
+    the typed declaration `NAME: TYPE`, also when an indented block follows
+    it, so running `repeat 3 as i: x` raises
+    `ReferenceError("repeat is not defined")`. `repeat 3 as i: x()`,
+    `repeat 3 as i: x = 1` and an indented `x` body are loops.
+  - NAME `suppose`, `lambda`, `assert` or `repeat` keeps the accepted
+    reading of the colon-led form it starts: `repeat 3 as suppose:` before a
+    suite is `repeat`, `3` and `as` followed by a `suppose` block,
+    `repeat 3 as lambda: 1` holds the lambda `lambda: 1`,
+    `repeat 3 as assert: x, 1` the assertion `assert: x, 1`, and
+    `repeat 3 as repeat:` before a suite and an `until` line a repeat-until
+    loop.
+- The count is evaluated once, in the current state, before the first pass,
+  and its errors propagate unchanged. It converts and is bounded as the count
+  of `repeat COUNT:` is: NaN and negative numbers give 0, and fractions
+  truncate, so `2.9` runs two passes and `"3"` three, while `0`, `-1` and
+  `null` run none. A count that converts to more than 100,000 raises
+  `TypeError("Repeat count is too large")` before the first pass, positioned
+  at the running top-level statement, NAME is not assigned, and the
+  transaction rolls back.
+- Each pass first assigns NAME its number, `0` on the first pass and
+  `COUNT - 1` on the last, exactly as the assignment `NAME = k`, with `k`
+  that number, would as the first statement of the body. NAME is therefore a
+  variable at the top level, whose dependents follow each assignment, and
+  inside a function, method or block body it is assigned as that assignment
+  would assign it there. The next number never reads NAME back: a body that
+  assigns NAME changes it until the next pass begins, and the passes keep
+  their count and their numbers.
+- After the loop NAME keeps what its last pass left, `COUNT - 1` unless the
+  body assigned it. A loop that runs no pass leaves NAME as it was, undefined
+  included.
+- The body runs exactly as a `while` body does. Each pass is carried out
+  imperatively, in the enclosing scope, with no scope frame, and its
+  assignments, and the propagation they cause, are visible to the rest of the
+  body and to the next pass. Inside a function, method, loop or block body, a
+  local that the enclosing body assigned therefore accumulates, where a `for`
+  loop over a string of the count's length would leave it unchanged.
+  `return` in the body leaves the enclosing function, method, block or loop,
+  as from a `while` body. At the top level it ends the program with its value.
+- A completed loop yields `null`. Apart from its assignments to NAME, which
+  act as the assignment statement does, the loop files nothing in the graph
+  and does not run again when its count's inputs, or anything its body read,
+  change later. A loop inside the body of a standing rule runs again whenever
+  that rule runs.
+- An indexed repeat statement is never kept on a class, and `$Class` in its
+  count or body reads as in `repeat COUNT:`: outside a class-level rule it
+  reads the declared class, an undeclared `$Name` raises
+  `ReferenceError("Name is not defined")`, and inside the body of a
+  class-level rule the loop runs for each instance.
+- Errors raised by the count or the body, and thrown values, propagate
+  through the existing transaction unchanged. A caught failure restores the
+  state from before the enclosing `try` body, including every pass that
+  already ran and NAME.
+- Canonical rendering is `repeat(COUNT as NAME){BODY}` in graph keys and
+  `repeat COUNT as NAME:` with an indented body inside default-bearing
+  declarations.
+- The native REPL already buffers a line that ends in `:` until a blank line,
+  so `repeat COUNT as NAME:` waits for its indented body.
+- A malformed loop reports the further of the two readings' errors, so an
+  unindented line after `repeat 3 as i:` raises
+  `SyntaxError("Expected an indented block but found ...")` where the
+  accepted revision raised `SyntaxError("Unexpected ':'")`. The three entries
+  beginning
+  `Nucleoid numbers instances with the index of a repeat loop and links each to the one before`
+  through
+  `Nucleoid carries a row and an offset across the passes of an indexed repeat loop in a function`
+  specify the executable behavior. `tests/indexed_repeat_loops.rs` executes
+  the rest.
+
 ## Destructuring declarations
 
 - [NUC 67](docs/nuc-0067.md) adds destructuring declarations: object patterns
@@ -32489,6 +32584,39 @@ assert: [t.saved, summary], [[2, 9, 4, 7], [2, 9, 4, 7, 22]]
 try: t.points = 5 catch: assert: t.points, [2, 9, 4, 7]
 summary
 # return: [2,9,4,7,22]
+---
+# Nucleoid numbers instances with the index of a repeat loop and links each to the one before
+
+class Floor
+def tower(name, floors): repeat floors as k: Floor(label=name + k, below=k ? Floor.at(-1) : null)
+tower("A", 2)
+tower("B", 3)
+Floor.map(f -> [f.label, f.below && f.below.label])
+# return: [["A0",null],["A1","A0"],["B0",null],["B1","B0"],["B2","B1"]]
+---
+# Nucleoid nests indexed repeat loops over the rows and columns of a grid in a function
+
+def cells(grid, background):
+    found = []
+    repeat grid.length as r: repeat grid[r].length as c: if grid[r][c] != background: found.push([r, c])
+    return found
+assert: cells([[0, 2], [2, 2]], 0), [[0, 1], [1, 0], [1, 1]]
+cells([[5, 3, 5]], 5)
+# return: [[0,1]]
+---
+# Nucleoid carries a row and an offset across the passes of an indexed repeat loop in a function
+
+class Box
+def pack(widths, limit):
+    row = x = 0
+    repeat widths.length as k:
+        if x + widths[k] > limit: row += 1; x = 0
+        Box(n=k, row=row, x=x)
+        x += widths[k]
+pack([3, 2, 4, 1], 5)
+pack([4, 4], 6)
+Box.map(b -> [b.n, b.row, b.x])
+# return: [[0,0,0],[1,0,3],[2,1,0],[3,1,4],[0,0,0],[1,1,0]]
 ---
 # Nucleoid counts related instances with exactly in a nested quantifier
 

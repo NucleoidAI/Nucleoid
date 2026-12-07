@@ -178,6 +178,7 @@ impl Parser {
             axes: self.axes,
             patterns: self.patterns,
             nones: self.nones,
+            indexed: self.indexed,
             ..fresh
         };
         let expression = match remainder {

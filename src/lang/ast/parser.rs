@@ -11,6 +11,7 @@ mod enumeration;
 mod expression;
 mod function;
 mod implicit;
+mod indexed;
 mod interpolated;
 mod is_assignment;
 mod list;
@@ -41,6 +42,7 @@ use axes::Axes;
 use braces::{Memos, Origin};
 use counted::Counts;
 use implicit::Targets;
+use indexed::Indexed;
 use is_assignment::Items;
 use list::ListSeparators;
 use nones::Nones;
@@ -169,6 +171,7 @@ struct Parser {
     axes: Axes,
     patterns: Patterns,
     nones: Nones,
+    indexed: Indexed,
     reservation: Reservation,
     operand: Option<Expr>,
     /// Python-style conditional attempts by `if` token position and nesting
@@ -183,6 +186,7 @@ struct Parser {
     while_conditions: HashMap<(usize, usize), Option<LoopCondition>>,
     counted_prefixes: Prefixes<(Expr, String, Expr)>,
     none_prefixes: Prefixes<(String, Expr)>,
+    indexed_prefixes: Prefixes<(Expr, String)>,
     if_statements: usize,
     guarded_assignment_depth: Option<usize>,
     misplaced_every: Option<Position>,
@@ -277,6 +281,7 @@ impl Parser {
             axes: Axes::Accepted,
             patterns: Patterns::Accepted,
             nones: Nones::Accepted,
+            indexed: Indexed::Accepted,
             reservation: Reservation::Open,
             operand: None,
             python_conditions: HashMap::new(),
@@ -287,6 +292,7 @@ impl Parser {
             while_conditions: HashMap::new(),
             counted_prefixes: HashMap::new(),
             none_prefixes: HashMap::new(),
+            indexed_prefixes: HashMap::new(),
             if_statements: 0,
             guarded_assignment_depth: None,
             misplaced_every: None,

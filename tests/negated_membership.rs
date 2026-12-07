@@ -293,7 +293,7 @@ fn only_the_appended_cases_write_bang_in() {
         }
     }
     assert_eq!(written, 25);
-    assert_eq!(cases, 1509);
+    assert_eq!(cases, 1515);
 }
 
 #[test]

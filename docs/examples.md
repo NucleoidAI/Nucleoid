@@ -5111,6 +5111,29 @@ board.map(t -> t.title)
   joins it. See [NUC 193](nuc-0193.md) and the
   [root contract](../nucleoid.spec.md#list-copy-method-aliases).
 
+## Indexed repeat loops
+
+**An indexed repeat loop pairs each closing bracket with its opening one**
+
+```nuc
+def pairs(text):
+    open = []
+    out = []
+    repeat text.length as k: text[k] == "(" ? open.push(k) : out.push([open.pop(), k])
+    return out
+assert: pairs("(()())"), [[1, 2], [3, 4], [0, 5]]
+pairs("()()")
+# return: [[0,1],[2,3]]
+```
+
+- `repeat text.length as k:` visits every position of the text, with `k`
+  counting from `0`. An opening bracket pushes its position on `open`, and a
+  closing one pairs the latest open position with its own.
+- The body runs in the scope of `pairs` with no frame of its own, so it
+  reads and changes the locals `open` and `out` directly. See
+  [NUC 195](nuc-0195.md) and the
+  [root contract](../nucleoid.spec.md#indexed-repeat-loops).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every room within its beds**
