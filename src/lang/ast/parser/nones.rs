@@ -38,7 +38,7 @@ impl Parser {
     }
 
     pub(super) fn none_at(&self, offset: usize) -> bool {
-        self.nones == Nones::Read
+        self.run.nones == Nones::Read
             && opens(
                 self.tokens
                     .get(self.position + offset..)
@@ -58,9 +58,9 @@ impl Parser {
         if !counts_none {
             return parse(self);
         }
-        let nones = mem::replace(&mut self.nones, Nones::Accepted);
+        let nones = mem::replace(&mut self.run.nones, Nones::Accepted);
         let parsed = parse(self);
-        self.nones = nones;
+        self.run.nones = nones;
         parsed
     }
 

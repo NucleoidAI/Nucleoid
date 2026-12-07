@@ -1077,8 +1077,19 @@ settings.size
   `$Order.view = {...$Order, paid: false}` never nests an older view. Two
   class-level rules that spread the same receiver read each other and raise
   `TypeError("Circular Dependency")` when an instance applies both.
+- [NUC 196](nuc-0196.md) adds `**SOURCE`, the spelling of Python's
+  dictionary displays and Ruby's hash literals, as the same spread entry:
+  `{**defaults, **prefs}` is `{...defaults, ...prefs}`, and the spellings
+  mix. It stands where three dots may begin a spread, and renderings show
+  it with three dots. After a value `**` stays the power operator, so
+  `{b: 3 **o}` reads `3 ** o` and `{**a **b}` spreads `a ** b`; call
+  arguments keep the operator section `f(**3)`, and statement-leading
+  braces stay blocks. A mustache group reads only the accepted forms, so a
+  group that merges writes three dots.
 - The authoritative contract is the
-  [object spread entries](../nucleoid.spec.md#object-spread-entries) section.
+  [object spread entries](../nucleoid.spec.md#object-spread-entries) and
+  [double-star spread entries](../nucleoid.spec.md#double-star-spread-entries)
+  sections.
 
 ### Operators
 
@@ -7138,7 +7149,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | An `in`, `not in` or `!in` membership test over a value that is neither null nor a list, a string or a declared class's instances | `<collection> is not a collection` |
 | A `depth` stage limit that is neither `null`, undefined nor a non-negative integer number | `<limit> is not a non-negative integer` |
 | A two-name `for key, value of source` loop over a value that is not an object | `<source> is not an object` |
-| A spread entry `...source` whose source is neither an object nor `null` or undefined | `<source> is not an object` |
+| A spread entry `...source` or `**source` whose source is neither an object nor `null` or undefined | `<source> is not an object` |
 | Assigning, adding or deleting a property of an enum's object, through any name that holds it | `Enums are read-only` |
 | Assigning a `suppose` block whose last statement is not an expression | `suppose has no value` |
 | Evaluating a `diff` stage while no `suppose` block is running | `Cannot use 'diff' outside suppose` |
@@ -7394,6 +7405,7 @@ function name(params) { statement }    the same block function, braced spelling 
 record = { amount, label }             object shorthand (candidate NUC 17)
 record = {amount: amount unit: "C"}    optional explicit-property comma (NUC 44)
 record = {...base, qty: 1}             copy base's entries in order; later entries win (NUC 81)
+record = {**base, "qty": 1}            the same spread, as Python and Ruby write it (NUC 196)
 
 throw value                            raise a value
 try:                                   run the body; a failure rolls it back

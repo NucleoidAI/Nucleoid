@@ -1393,7 +1393,22 @@ objectEntries
 
 explicitObjectEntry
     ::= rest expression                                     /* spread */
+      | doubleStarSpread expression                         /* spread */
       | valuedObjectProperty
+
+/* Read only in the starred run of the parse-pass contract (NUC 196), so
+   every input that an earlier run parses keeps its reading, and never in a
+   mustache group. It begins an entry wherever rest may, and builds the same
+   ObjectEntry::Spread: the expression after it is read as after rest, and
+   what may follow it is what may follow a rest entry, so '{**o c: 3}'
+   spreads 'o' and then keys 'c'. Everywhere else POWER keeps its readings:
+   after a complete value it is the power operator, so '{b: 3 **o}' keys
+   '3 ** o' and '{**a **b}' spreads 'a ** b'; in call arguments it is an
+   operator section; and a statement-leading brace, an anonymous arrow's
+   braced body, a list item, a grouping, a key's value, a parameter and a
+   pattern gain no doubleStarSpread. Renderings write rest. */
+doubleStarSpread
+    ::= POWER
 
 /* After a complete value, consume COMMA first. Without it, only an existing
    key immediately followed by COLON, or NUMBER in the number-led fallback,
@@ -1965,6 +1980,21 @@ REGEX_ESCAPE
  * 'repeat 3 as i: x = )' reports the indexed run's "Unexpected ')'", which
  * lies further. Every input that an earlier run parses keeps its parse, and
  * so does every expressionInput.
+ * Only when that entire sequence fails, the indexed run included, and the
+ * tokens hold POWER, or a template whose text holds '**', the whole
+ * sequence runs once more from a fresh parser, with the original tokens
+ * and physical-line metadata, reading countingQuantifier, pathRepetition,
+ * the further axes, the listPattern, the noneQuantifier, the repeatAsStmt
+ * and the doubleStarSpread of NUC 196: the starred run. Every restart,
+ * rewind, probe, tentative statement, range run, ISOLATED run and
+ * interpolation of that run reads all seven. Its first success is the
+ * result. When it fails too, its error replaces the error above only when
+ * it lies further into the source, by line and column, so a tie keeps the
+ * earlier error: before NEWLINE, 'x = {**}' keeps the accepted "Expected a
+ * key but found '**'", since both errors lie at the RBRACE, while
+ * 'x = {**,}' reports the starred run's "Unexpected ','", which lies
+ * further. Every input that an earlier run parses keeps its parse, and so
+ * does every expressionInput.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -1985,9 +2015,11 @@ REGEX_ESCAPE
  * in a group reads only when another statement asks for the receivers pass,
  * as an implicitTarget does. A group never reads an implicitTarget itself.
  * A group's own sequence ends with the pattern run and never takes the
- * none run or the indexed run, even in a program that those runs read, so
- * a group such as '{{(none x in xs: x)}}' is text (NUC 189), and so is
- * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195).
+ * none run, the indexed run or the starred run, even in a program that
+ * those runs read, so a group such as '{{(none x in xs: x)}}' is text
+ * (NUC 189), and so are
+ * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195) and
+ * '{{ {**o}.a }}' (NUC 196), while '{{ {...o}.a }}' interpolates.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -2327,4 +2359,16 @@ REGEX_ESCAPE
  * Stmt::RepeatAs in src\lang\ast\mod.rs, its renderings in
  * src\lang\ast\generator\statement.rs, and the loop in src\nuc\repeat_as.rs,
  * with the count conversion and bound it shares with src\nuc\repeat.rs.
+ * Double-star spread entries: the DoubleStars mode, the gate and the
+ * marker test in parser\double_stars.rs, which the object entries of
+ * parser\primary.rs consult before a key; Run in parser\run.rs, which
+ * holds the seven readings of every run above as one value, with the
+ * constants ACCEPTED, COUNTED, PATHED, SUBSCRIPTED, DESTRUCTURED, NEGATED,
+ * INDEXED and STARRED, each the one before with one more reading; the
+ * starred run in parser\source.rs, with the run carried whole through
+ * every restart there, the range run in parser\range.rs and
+ * interpolations in parser\template.rs, and the accepted runs that
+ * mustache groups keep in parser\braces.rs; the unchanged
+ * ObjectEntry::Spread in src\lang\ast\mod.rs, its evaluation and its
+ * rendering.
  */

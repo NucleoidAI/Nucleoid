@@ -50,7 +50,8 @@ impl Parser {
     }
 
     pub(super) fn starts_list_pattern(&self) -> bool {
-        self.patterns == Patterns::Read && followed(&self.tokens, self.position, closes_parameter)
+        self.run.patterns == Patterns::Read
+            && followed(&self.tokens, self.position, closes_parameter)
     }
 
     pub(super) fn list_pattern(&mut self) -> Result<Vec<String>> {
@@ -74,7 +75,8 @@ impl Parser {
     }
 
     pub(super) fn pattern_arrow(&mut self) -> Result<Option<Expr>> {
-        if self.patterns != Patterns::Read || !followed(&self.tokens, self.position, opens_body) {
+        if self.run.patterns != Patterns::Read || !followed(&self.tokens, self.position, opens_body)
+        {
             return Ok(None);
         }
         let mut list = ParameterList::default();

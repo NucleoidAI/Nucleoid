@@ -151,8 +151,8 @@ impl Parser {
     }
 
     fn object_entry(&mut self) -> Result<ObjectEntry> {
-        if self.starts_rest_parameter() {
-            self.position += 3;
+        if let Some(length) = self.spread_marker_length() {
+            self.position += length;
             let source = self.object_value()?;
             return Ok(ObjectEntry::Spread(source));
         }

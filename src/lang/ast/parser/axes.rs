@@ -69,7 +69,7 @@ impl Parser {
     }
 
     pub(super) fn subscript(&mut self, object: Expr, chain: &mut usize) -> Result<Expr> {
-        let multiple = self.axes == Axes::Read && touching(&self.tokens, self.position);
+        let multiple = self.run.axes == Axes::Read && touching(&self.tokens, self.position);
         self.advance();
         let mut axes = vec![self.axis(multiple)?];
         while multiple && self.continues_axes() {

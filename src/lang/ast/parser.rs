@@ -7,6 +7,7 @@ mod control;
 mod counted;
 mod cursor;
 mod destructuring;
+mod double_stars;
 mod enumeration;
 mod expression;
 mod function;
@@ -24,6 +25,7 @@ mod predicate;
 mod primary;
 mod range;
 mod receiver;
+mod run;
 mod section;
 mod self_parameter;
 mod source;
@@ -38,19 +40,14 @@ use crate::error::{Error, Position, Result};
 use crate::lang::ast::{BinaryOp, Expr, ListPattern, LogicalOp, Parameter, ParameterDefault, Stmt};
 use crate::reasoning::Stage;
 use at_variable::Rejection;
-use axes::Axes;
 use braces::{Memos, Origin};
-use counted::Counts;
 use implicit::Targets;
-use indexed::Indexed;
 use is_assignment::Items;
 use list::ListSeparators;
-use nones::Nones;
-use paths::Paths;
-use patterns::Patterns;
 use primary::ObjectValues;
 use range::{Ranges, Reservation};
 use receiver::{Dots, Receiver};
+use run::Run;
 use section::Sections;
 use self_parameter::Selves;
 use tentative::Prefixes;
@@ -166,12 +163,7 @@ struct Parser {
     selves: Selves,
     sections: Sections,
     ranges: Ranges,
-    counts: Counts,
-    paths: Paths,
-    axes: Axes,
-    patterns: Patterns,
-    nones: Nones,
-    indexed: Indexed,
+    run: Run,
     reservation: Reservation,
     operand: Option<Expr>,
     /// Python-style conditional attempts by `if` token position and nesting
@@ -276,12 +268,7 @@ impl Parser {
             selves: Selves::Accepted,
             sections: Sections::Accepted,
             ranges: Ranges::Accepted,
-            counts: Counts::Accepted,
-            paths: Paths::Accepted,
-            axes: Axes::Accepted,
-            patterns: Patterns::Accepted,
-            nones: Nones::Accepted,
-            indexed: Indexed::Accepted,
+            run: Run::ACCEPTED,
             reservation: Reservation::Open,
             operand: None,
             python_conditions: HashMap::new(),

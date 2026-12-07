@@ -73,12 +73,7 @@ impl Parser {
             ranges: Ranges::Read,
             object_values: self.object_values,
             additional_stage: self.additional_stage,
-            counts: self.counts,
-            paths: self.paths,
-            axes: self.axes,
-            patterns: self.patterns,
-            nones: self.nones,
-            indexed: self.indexed,
+            run: self.run,
             ..self.renewed()
         };
         self.attempt_lines(parse)

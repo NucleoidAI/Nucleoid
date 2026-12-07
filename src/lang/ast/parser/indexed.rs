@@ -41,7 +41,7 @@ impl Parser {
     }
 
     pub(super) fn indexed_statement(&mut self) -> Result<Option<Stmt>> {
-        if self.indexed == Indexed::Accepted || !is_identifier(self.peek(), REPEAT) {
+        if self.run.indexed == Indexed::Accepted || !is_identifier(self.peek(), REPEAT) {
             return Ok(None);
         }
         let start = self.position;

@@ -1965,6 +1965,12 @@ assert: [lamp.listing, draft], [{id: "lamp", name: "lamp", price: 60, stock: 3, 
   records. A class-level rule that spreads its own receiver leaves out the
   property it declares, so `listing` never holds an older listing. See the
   [root contract](nucleoid.spec.md#object-spread-entries).
+- [NUC 196](docs/nuc-0196.md) adds `**SOURCE`, the spelling of Python's
+  dictionary displays and Ruby's hash literals, for the same spread entry:
+  `{**base, "qty": 1}` is the spread that `{...base, "qty": 1}` writes. A
+  value that `**` continues stays a power, so `{b: 3 **o}` keeps `3 ** o`
+  as the value of `b`. See the
+  [root contract](nucleoid.spec.md#double-star-spread-entries).
 
 ## Depth-limited reasoning selections
 

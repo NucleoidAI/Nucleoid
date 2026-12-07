@@ -1,0 +1,65 @@
+use super::axes::Axes;
+use super::counted::Counts;
+use super::double_stars::DoubleStars;
+use super::indexed::Indexed;
+use super::nones::Nones;
+use super::paths::Paths;
+use super::patterns::Patterns;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Run {
+    pub(super) counts: Counts,
+    pub(super) paths: Paths,
+    pub(super) axes: Axes,
+    pub(super) patterns: Patterns,
+    pub(super) nones: Nones,
+    pub(super) indexed: Indexed,
+    pub(super) double_stars: DoubleStars,
+}
+
+impl Run {
+    pub(super) const ACCEPTED: Self = Self {
+        counts: Counts::Accepted,
+        paths: Paths::Accepted,
+        axes: Axes::Accepted,
+        patterns: Patterns::Accepted,
+        nones: Nones::Accepted,
+        indexed: Indexed::Accepted,
+        double_stars: DoubleStars::Accepted,
+    };
+
+    pub(super) const COUNTED: Self = Self {
+        counts: Counts::Read,
+        ..Self::ACCEPTED
+    };
+
+    pub(super) const PATHED: Self = Self {
+        paths: Paths::Read,
+        ..Self::COUNTED
+    };
+
+    pub(super) const SUBSCRIPTED: Self = Self {
+        axes: Axes::Read,
+        ..Self::PATHED
+    };
+
+    pub(super) const DESTRUCTURED: Self = Self {
+        patterns: Patterns::Read,
+        ..Self::SUBSCRIPTED
+    };
+
+    pub(super) const NEGATED: Self = Self {
+        nones: Nones::Read,
+        ..Self::DESTRUCTURED
+    };
+
+    pub(super) const INDEXED: Self = Self {
+        indexed: Indexed::Read,
+        ..Self::NEGATED
+    };
+
+    pub(super) const STARRED: Self = Self {
+        double_stars: DoubleStars::Read,
+        ..Self::INDEXED
+    };
+}

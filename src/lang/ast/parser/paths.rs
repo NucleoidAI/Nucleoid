@@ -65,7 +65,7 @@ impl Parser {
     }
 
     fn path_suffix(&self, property: &str) -> Option<Repetition> {
-        if self.paths == Paths::Accepted || property == "value" {
+        if self.run.paths == Paths::Accepted || property == "value" {
             return None;
         }
         let name = self.tokens.get(self.position.checked_sub(1)?)?;

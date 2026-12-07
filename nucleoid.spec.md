@@ -10041,6 +10041,58 @@ t.promote(bob)
   `Nucleoid rolls back failed spread updates` specify the executable
   behavior.
 
+## Double-star spread entries
+
+- [NUC 196](docs/nuc-0196.md) adds `**SOURCE` as a second spelling of the
+  spread entry of [Object spread entries](#object-spread-entries), the
+  merge that Python's dictionary displays and Ruby's hash literals write:
+  `{**base, "qty": 1}` is `{...base, "qty": 1}`. No keyword, token, error
+  type or syntax-tree variant is added.
+- `**` followed by a source is a spread entry wherever three dots may begin
+  one: first in the braces or after a comma, with the line breaks a key
+  allows before it. The source is read as it is after three dots, and what
+  may follow the entry is what may follow a spread, a keyed entry written
+  without a comma included, as in `{**base qty: 1}`. Both spellings mix in
+  one literal, as in `{**defaults, ...overrides}`.
+- It is the same spread entry. Its source is evaluated once, its entries are
+  copied in order, a later entry replaces an earlier one in its first
+  position, and liveness, `null`, undefined and non-object sources, their
+  errors, `why`, `affects`, the dependency graph, rollback and the
+  `--graph` listing are those of the spread written with three dots. Graph
+  and block keys, conditions and `why` rules render it with three dots:
+  after `lab = {temp: 21}`, `view = {**lab, "unit": "C"}` renders as
+  `view = {...lab,"unit":"C"}`.
+- Every other reading of `**` is unchanged:
+  - After a complete value it is the power operator, so `{b: 3 **o}` reads
+    `3 ** o` as the value of `b`, and `{**a **b}` spreads the one source
+    `a ** b`, as `{...a **b}` does. Two spreads need a comma between them.
+  - In call arguments it keeps its operator section, so `f(**3)` passes
+    `x -> x ** 3`.
+  - A brace that begins a statement and an anonymous arrow body in braces
+    are still blocks, so `{**o}` there keeps
+    `SyntaxError("Unexpected '**'")`, and so do `**` at the start of a list
+    item, of a parenthesized expression and of a key's value.
+  - `**=` where a key is expected keeps
+    `SyntaxError("Expected a key but found '**='")`, and parameters,
+    patterns, lists and calls gain no `**` or `*` form.
+- The parser reads `**` entries only after every accepted reading of an
+  input has failed, and only when the input holds `**`, in template text
+  too. Every input that parsed before keeps its parse. An input that fails
+  in both readings reports the error that lies further into the source, the
+  accepted one on a tie.
+- Template, f-string and `$`-template interpolations read `**` entries, so
+  `` `${ {**o, b: 2}.b }` `` interpolates. A mustache group never reads
+  one: it reads only the accepted forms, so `"x {{ {**o}.a }} y"` stays
+  the text it was, and a group that merges writes three dots, as
+  `"{{ {...o, b: 2}.b }}"` does.
+- Only inputs that failed to parse change, those in which a `**` begins an
+  object entry: the accepted parser rejects them, as it rejects
+  `x = {**base}` with `SyntaxError("Expected a key but found '**'")`. No
+  case of this specification writes `**` entries, because the audit of
+  [NUC 81](docs/nuc-0081.md) keeps spread entries to its own cases; the
+  synthesized records from `synth-196-0001` and
+  `tests/double_star_spread_entries.rs` run the behavior.
+
 ## While loops
 
 - [NUC 63](docs/nuc-0063.md) adds the condition-controlled loop

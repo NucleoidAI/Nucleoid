@@ -22,7 +22,7 @@ impl Parser {
     }
 
     pub(super) fn counting_at(&self, offset: usize) -> Option<Prefix> {
-        if self.counts == Counts::Accepted {
+        if self.run.counts == Counts::Accepted {
             return None;
         }
         counting::prefix(
