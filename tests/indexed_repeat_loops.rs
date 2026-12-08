@@ -245,7 +245,7 @@ fn only_the_new_cases_hold_indexed_loops_and_they_run_every_assertion() {
     }
     assert_eq!(indexed, 8);
     assert_eq!(assertions, 3);
-    assert_eq!(cases, 1515);
+    assert_eq!(cases, 1521);
 }
 
 #[test]

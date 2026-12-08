@@ -289,7 +289,7 @@ fn no_earlier_document_case_writes_a_spread_entry() {
         with_spreads += usize::from(uses);
     }
     assert_eq!(with_spreads, 11);
-    assert_eq!(cases, 1515);
+    assert_eq!(cases, 1521);
 }
 
 #[test]
@@ -315,7 +315,7 @@ fn programs_without_spreads_file_no_entry_observations() {
         }
         programs += 1;
     }
-    assert_eq!(programs, 1504);
+    assert_eq!(programs, 1510);
 }
 
 #[test]

@@ -327,6 +327,20 @@ fn completion_offers_windows_on_lists_and_instance_lists() {
 }
 
 #[test]
+fn completion_offers_repeat_on_lists_and_instance_lists() {
+    let mut runtime = Runtime::new();
+    runtime
+        .run("beat = [1, 0]\nclass Step\nStep()\nreply = 1")
+        .unwrap();
+    for (prefix, expected) in [("beat.rep", ["beat.repeat"]), ("Step.rep", ["Step.repeat"])] {
+        let completion = Completion::find(&runtime, &editor::new(prefix), false).unwrap();
+        assert_eq!(completion.candidates, expected, "{prefix}");
+    }
+    let completion = Completion::find(&runtime, &editor::new("rep"), false).unwrap();
+    assert_eq!(completion.candidates, ["repeat", "reply"]);
+}
+
+#[test]
 fn completion_offers_suppose_beside_a_variable_of_the_same_prefix() {
     let mut runtime = Runtime::new();
     runtime.run("supply = 3").unwrap();

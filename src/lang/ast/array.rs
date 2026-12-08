@@ -6,6 +6,7 @@ mod chunk;
 mod flat;
 mod index;
 mod query;
+mod repeat;
 mod sort_by_key;
 mod stepped;
 mod transpose;

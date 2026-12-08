@@ -9449,6 +9449,92 @@ t.promote(bob)
   `Nucleoid applies windows in a class level rule and rolls back a size that is not a positive whole number`
   specify the executable behavior. `tests/list_windows.rs` executes the rest.
 
+## List and population repetition
+
+- [NUC 197](docs/nuc-0197.md) adds the read-only list query `repeat` to
+  lists and class instance lists. No syntax, keyword, token or error type is
+  added; the message `Repeated list is too large` is new.
+- `SEQUENCE.repeat(COUNT)` returns a new list that holds the items of
+  `SEQUENCE`, in its order, `COUNT` times over, as Rust's `repeat`, Python's
+  and Ruby's `xs * n` and Haskell's `concat (replicate n xs)` repeat a
+  sequence, and as `TEXT.repeat(COUNT)` repeats a string:
+  `[1, 2].repeat(3)` is `[1, 2, 1, 2, 1, 2]`,
+  `[[1, 2], [3, 4]].repeat(2)` is `[[1, 2], [3, 4], [1, 2], [3, 4]]`, and
+  `[1, 2].repeat(0)` and `[].repeat(3)` are `[]`.
+- **Receivers.** The receiver is a list, however it is reached, or a class's
+  instance list in population order, named by the class, by a variable that
+  holds the class or by `$Name`. On a class name, `repeat` is the
+  population query even when the class declares an instance method
+  `repeat`; its instances keep calling that method. A string receiver keeps
+  the string method, so `"ab".repeat(2)` is still `"abab"`.
+- **Items.** The result holds the items themselves, so an instance stays the
+  same instance, a nested list stays a list, and `null` and undefined items
+  stay in place. Every call builds a new list, and the receiver is never
+  written.
+- **Count.** The count is the first argument, converted exactly as
+  `TEXT.repeat(COUNT)` converts its count: the value is read as a number, a
+  fraction counts its whole part, and a negative number, NaN, a missing
+  count and `null` count `0`, so `[1, 2].repeat(2.9)` is `[1, 2, 1, 2]` and
+  `[1, 2].repeat(-1)`, `[1, 2].repeat()` and `[1, 2].repeat(null)` are `[]`;
+  numeric strings, booleans and one-item lists count as they count for the
+  string method. A result too large to hold, whose length overflows or whose
+  memory cannot be reserved, raises `TypeError("Repeated list is too large")`
+  after every argument is evaluated and before any item is written, so
+  `[1, 2].repeat(1 / 0)` raises it, while an empty receiver gives `[]` for
+  every count. Arguments after the count are evaluated and ignored.
+- **Accepted spelling.** For a whole number `n` from `0` to 100,000,
+  `xs.repeat(n)` evaluates to what `(0..<n).flatMap(i -> xs)` evaluates to,
+  and `Name.repeat(n)` to what `(0..<n).flatMap(i -> Name[:])` evaluates to,
+  with the ranges of [NUC 148](docs/nuc-0148.md), the `flatMap` of
+  [NUC 41](docs/nuc-0041.md) and the instance list slices of
+  [NUC 61](docs/nuc-0061.md); for a count fixed when the program is
+  written, such as `3`, it is `xs.concat(xs, xs)`. They differ for other
+  counts: the range raises `TypeError("Range bounds must be integers")` for
+  a count that is not an integer within `Number.MAX_SAFE_INTEGER` of zero,
+  such as a fraction, `null`, a numeric string, a boolean, a one-item list,
+  NaN or an infinity, and `TypeError("Range is too large")` for an integer
+  count from 100,001 to `Number.MAX_SAFE_INTEGER`, and inside a callback or
+  a function it cannot read their parameters, so
+  `grid.map(row -> (0..<n).flatMap(i -> row))` raises
+  `ReferenceError("row is not defined")` where
+  `grid.map(row -> row.repeat(n))` repeats every row.
+- **Live.** `repeat` follows the shared rules of the list queries: it reads
+  its receiver before its arguments, evaluates every supplied argument once,
+  left to right, including unused extras, and never writes the receiver. A
+  declaration that uses it depends on the list or population and on its
+  argument expressions, the count included, so list mutations, new and
+  deleted instances and a changed count re-evaluate it, in class-level rules
+  too. A count that a change makes too large raises through the existing
+  transaction, so the change rolls back. A null or undefined receiver yields
+  undefined without evaluating the arguments.
+- **Cost.** A call reads its receiver once, reserves its result once and
+  appends the receiver's items `COUNT` times, without recursion, so its cost
+  grows with the number of items it writes, the product of the length and
+  the count.
+- **Rendering.** The call keeps its ordinary rendering, so
+  `track = beat.repeat(times)` explains as `track = beat.repeat(times)`, and
+  `why` lists the receiver and the count among the declaration's
+  dependencies.
+- **Unchanged.** Only calls of `repeat` on lists and class populations
+  change; they raised `TypeError("<receiver>.repeat is not a function")`,
+  and a `try` that caught that error now receives the repetition or the
+  size error. `repeat of xs` stays `SyntaxError("Unexpected keyword 'of'")`:
+  `repeat` is not one of the noun queries. The string method, the loops
+  `repeat COUNT:`, `repeat:` with `until` and `repeat COUNT as NAME:`,
+  property reads such as `xs.repeat`, bindings, functions and object
+  properties named `repeat`, objects without such a property, `repeat(...)`
+  without a definition, `x is repeat`, `Math.repeat` and the other built-in
+  namespaces, numbers and booleans, the other languages' names
+  `xs.repeated(...)`, `xs.times(...)`, `xs.replicate(...)`, `xs.tile(...)`
+  and `xs.cycle(...)`, list `*`, and instance methods and properties named
+  `repeat` read on an instance keep their accepted results. The three
+  entries beginning
+  `Nucleoid repeats the items of a list a live number of times with repeat`
+  through
+  `Nucleoid applies repeat in a class level rule and rolls back a count too large to hold`
+  specify the executable behavior. `tests/list_repetition.rs` executes the
+  rest.
+
 ## Stepped slices
 
 - [NUC 125](docs/nuc-0125.md) adds an optional step to slices:
@@ -32669,6 +32755,41 @@ pack([3, 2, 4, 1], 5)
 pack([4, 4], 6)
 Box.map(b -> [b.n, b.row, b.x])
 # return: [[0,0,0],[1,0,3],[2,1,0],[3,1,4],[0,0,0],[1,1,0]]
+---
+# Nucleoid repeats the items of a list a live number of times with repeat
+
+beat = [1, 0]
+times = 3
+track = beat.repeat(times)
+assert: track, [1, 0, 1, 0, 1, 0]
+times = 2
+assert: track, [1, 0, 1, 0]
+beat.push(2)
+track
+# return: [1,0,2,1,0,2]
+---
+# Nucleoid repeats the instances of a class in population order with repeat
+
+class Step
+a = Step()
+b = Step()
+times = 2
+dance = Step.repeat(times)
+assert: dance, [a, b, a, b]
+c = Step()
+times = 3
+assert: dance, [a, b, c, a, b, c, a, b, c]
+---
+# Nucleoid applies repeat in a class level rule and rolls back a count too large to hold
+
+class Strip
+times = 2
+Strip(pattern=[1, 0])
+$Strip.tiles = $Strip.pattern.repeat(times)
+Strip(pattern=[5])
+try: times = 1 / 0 catch: assert: Strip.map(s -> s.tiles), [[1, 0, 1, 0], [5, 5]]
+times = 3
+assert: Strip.map(s -> s.tiles), [[1, 0, 1, 0, 1, 0], [5, 5, 5]]
 ---
 # Nucleoid counts related instances with exactly in a nested quantifier
 

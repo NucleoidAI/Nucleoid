@@ -24441,6 +24441,64 @@ Box.map(b -> [b.n, b.row, b.x])
 # return: [[0,0,0],[1,0,3],[2,1,0],[3,1,4],[0,0,0],[1,1,0]]"#);
 }
 
+/// Nucleoid repeats the items of a list a live number of times with repeat
+#[rustfmt::skip]
+#[test]
+fn repeats_the_items_of_a_list_a_live_number_of_times_with_repeat() {
+    runner()("beat = [1, 0]\ntimes = 3\ntrack = beat.repeat(times)\nassert: track, [1, 0, 1, 0, 1, 0]\ntimes = 2\nassert: track, [1, 0, 1, 0]\nbeat.push(2)\ntrack\n# return: [1,0,2,1,0,2]");
+    let mut run = runner();
+    run("beat = [1, 0]");
+    run("times = 3");
+    run("track = beat.repeat(times)");
+    assert_eq!(run("track"), serde_json::json!([1, 0, 1, 0, 1, 0]));
+    run("times = 2");
+    assert_eq!(run("track"), serde_json::json!([1, 0, 1, 0]));
+    run("beat.push(2)");
+    run(r#"track
+
+# return: [1,0,2,1,0,2]"#);
+}
+
+/// Nucleoid repeats the instances of a class in population order with repeat
+#[rustfmt::skip]
+#[test]
+fn repeats_the_instances_of_a_class_in_population_order_with_repeat() {
+    runner()("class Step\na = Step()\nb = Step()\ntimes = 2\ndance = Step.repeat(times)\nassert: dance, [a, b, a, b]\nc = Step()\ntimes = 3\nassert: dance, [a, b, c, a, b, c, a, b, c]");
+    let mut run = runner();
+    run("class Step");
+    run("a = Step()");
+    run("b = Step()");
+    run("times = 2");
+    run("dance = Step.repeat(times)");
+    {
+        let actual = run("dance");
+        let expected = run("([a, b, a, b])");
+        assert_eq!(actual, expected);
+    }
+    run("c = Step()");
+    run("times = 3");
+    {
+        let actual = run("dance");
+        let expected = run("([a, b, c, a, b, c, a, b, c])");
+        assert_eq!(actual, expected);
+    }
+}
+
+/// Nucleoid applies repeat in a class level rule and rolls back a count too large to hold
+#[rustfmt::skip]
+#[test]
+fn applies_repeat_in_a_class_level_rule_and_rolls_back_a_count_too_large_to_hold() {
+    let mut run = runner();
+    run(r#"class Strip
+times = 2
+Strip(pattern=[1, 0])
+$Strip.tiles = $Strip.pattern.repeat(times)
+Strip(pattern=[5])
+try: times = 1 / 0 catch: assert: Strip.map(s -> s.tiles), [[1, 0, 1, 0], [5, 5]]
+times = 3
+assert: Strip.map(s -> s.tiles), [[1, 0, 1, 0, 1, 0], [5, 5, 5]]"#);
+}
+
 /// Nucleoid counts related instances with exactly in a nested quantifier
 #[rustfmt::skip]
 #[test]

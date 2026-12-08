@@ -98,6 +98,7 @@ const LIST_MEMBERS: &[&str] = &[
     "chunk",
     "transpose",
     "windows",
+    "repeat",
     "join",
     "flatMap",
     "flat",

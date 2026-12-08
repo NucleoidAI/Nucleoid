@@ -3347,6 +3347,15 @@ assert: Step.at(-1).prev.prev.n, 0
 k
 # return: 2
 ---
+# Nucleoid tiles a grid across and down with repeat
+
+k = 2
+floor = [[1, 2], [3, 4]].repeat(k).map(row -> row.repeat(k))
+assert: floor, [[1, 2, 1, 2], [3, 4, 3, 4], [1, 2, 1, 2], [3, 4, 3, 4]]
+k = 3
+floor
+# return: [[1,2,1,2,1,2],[3,4,3,4,3,4],[1,2,1,2,1,2],[3,4,3,4,3,4],[1,2,1,2,1,2],[3,4,3,4,3,4]]
+---
 # Nucleoid states how many instances meet a condition with at least
 
 class Shift

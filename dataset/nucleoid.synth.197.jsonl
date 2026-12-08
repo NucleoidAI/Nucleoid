@@ -1,0 +1,12 @@
+{"id":"synth-197-0001","description":"repeat lists the items of a list a number of times in order","code":"[1, 2].repeat(3)","return":"[1,2,1,2,1,2]"}
+{"id":"synth-197-0002","description":"A grid repeated twice stacks its rows again below them","code":"[[1, 2], [3, 4]].repeat(2)","return":"[[1,2],[3,4],[1,2],[3,4]]"}
+{"id":"synth-197-0003","description":"A declaration holding a repetition follows a pushed item","code":"beat = [1, 0]\ntrack = beat.repeat(2)\nbeat.push(2)\ntrack","return":"[1,0,2,1,0,2]"}
+{"id":"synth-197-0004","description":"A changed count re-derives the repetition","code":"xs = [\"a\", \"b\"]\nn = 3\nys = xs.repeat(n)\nn = 1\nys","return":"[\"a\",\"b\"]"}
+{"id":"synth-197-0005","description":"A count of zero and an empty list give an empty list","code":"[[1, 2].repeat(0), [].repeat(5)]","return":"[[],[]]"}
+{"id":"synth-197-0006","description":"A fraction counts its whole part as the count of the string method does","code":"[7].repeat(2.9)","return":"[7,7]"}
+{"id":"synth-197-0007","description":"repeat reads the instances of a class in population order","code":"class Seat\nSeat(n=1)\nSeat(n=2)\nSeat.repeat(2).map(s -> s.n)","return":"[1,2,1,2]"}
+{"id":"synth-197-0008","description":"A class-level rule repeats each instance's pattern by its own count","code":"class Strip\n$Strip.tiles = $Strip.pattern.repeat($Strip.times)\ns = Strip(pattern=[1, 0], times=2)\ns.times = 3\ns.tiles","return":"[1,0,1,0,1,0]"}
+{"id":"synth-197-0009","description":"A count too large to hold raises and its assignment rolls back","code":"xs = [1, 2]\nn = 2\nys = xs.repeat(n)\ntry: n = 1 / 0 catch: 0\n[n, ys]","return":"[2,[1,2,1,2]]"}
+{"id":"synth-197-0010","description":"map repeats every row of a grid across","code":"grid = [[1, 2], [3, 4]]\ngrid.map(row -> row.repeat(2))","return":"[[1,2,1,2],[3,4,3,4]]"}
+{"id":"synth-197-0011","description":"A result too large to hold raises a TypeError","code":"try: [1].repeat(1 / 0) catch: error","return":"\"TypeError: Repeated list is too large\""}
+{"id":"synth-197-0012","description":"Arguments after the count are evaluated and ignored","code":"[1, 2].repeat(2, 9)","return":"[1,2,1,2]"}

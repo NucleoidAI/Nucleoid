@@ -3672,6 +3672,30 @@ Match.map(m -> m.home + "-" + m.away)
   player listed before it, and each pair plays once. See the
   [root contract](nucleoid.spec.md#indexed-repeat-loops).
 
+## List and population repetition
+
+**Repeat keeps a training plan live across its weeks**
+
+```nuc
+week = ["run", "rest"]
+weeks = 3
+plan = week.repeat(weeks)
+assert: plan, ["run", "rest", "run", "rest", "run", "rest"]
+weeks = 2
+assert: plan, ["run", "rest", "run", "rest"]
+week.push("swim")
+plan
+# return: ["run","rest","swim","run","rest","swim"]
+```
+
+- [NUC 197](docs/nuc-0197.md) adds `repeat(count)` to lists and class
+  instance lists. `week.repeat(weeks)` lists the week's sessions `weeks`
+  times over, in order.
+- `plan` is live: fewer weeks shorten it and a new session joins every
+  week. A count of `0` gives `[]`, and a fraction counts its whole part, as
+  `"ab".repeat(2.5)` does. See the
+  [root contract](nucleoid.spec.md#list-and-population-repetition).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every match to two players**

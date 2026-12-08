@@ -5134,6 +5134,30 @@ pairs("()()")
   [NUC 195](nuc-0195.md) and the
   [root contract](../nucleoid.spec.md#indexed-repeat-loops).
 
+## List and population repetition
+
+**Repeat keeps the turn order of every round live**
+
+```nuc
+class Player
+ann = Player(name="ann")
+ben = Player(name="ben")
+rounds = 2
+turns = Player.repeat(rounds)
+assert: turns, [ann, ben, ann, ben]
+Player(name="cy")
+rounds = 3
+turns.map(p -> p.name)
+# return: ["ann","ben","cy","ann","ben","cy","ann","ben","cy"]
+```
+
+- `Player.repeat(rounds)` lists the players of the class in population
+  order, once for every round, so each turn holds a player instance itself.
+- `turns` follows the population and the count: the new player joins every
+  round, and the third round adds a pass through all three. See
+  [NUC 197](nuc-0197.md) and the
+  [root contract](../nucleoid.spec.md#list-and-population-repetition).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every room within its beds**
