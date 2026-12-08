@@ -8,7 +8,7 @@
 ![Banner](.github/media/banner.gif)
 
 <p align="center">
-  <b>Logic Language for World Models 🌱🐋🌍</b>
+  <b>Logic Language 🌱🐋🌍</b>
 </p>
 
 <br/>
