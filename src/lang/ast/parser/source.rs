@@ -2,7 +2,7 @@ use super::braces::Origin;
 use super::primary::ObjectValues;
 use super::run::Run;
 use super::{Parser, furthest};
-use crate::error::{Position, Result};
+use crate::error::{Error, Position, Result};
 use crate::lang::ast::lexer::Token;
 use crate::lang::ast::parser::list::ListSeparators;
 use crate::reasoning::Stage;
@@ -34,11 +34,28 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_double_stars() {
+        self.attempt_final_runs(&parse, &line_breaks, failed)
+    }
+
+    fn attempt_final_runs<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+        failed: Error,
+    ) -> Result<T> {
+        let failed = if self.mentions_double_stars() {
+            match self.attempt_run(parse, line_breaks, Run::STARRED) {
+                Ok(parsed) => return Ok(parsed),
+                Err(starred) => furthest(failed, starred),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_descriptions() {
             return Err(failed);
         }
-        self.attempt_run(&parse, &line_breaks, Run::STARRED)
-            .map_err(|starred| furthest(failed, starred))
+        self.attempt_run(parse, line_breaks, Run::DESCRIBED)
+            .map_err(|described| furthest(failed, described))
     }
 
     pub(super) fn attempt_accepted_runs<T>(

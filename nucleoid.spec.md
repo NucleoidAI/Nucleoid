@@ -7444,6 +7444,148 @@ t.promote(bob)
   specify the executable behavior. `tests/none_quantifiers.rs` executes the
   rest, the native REPL's buffering included.
 
+## Definite descriptions
+
+- [NUC 198](docs/nuc-0198.md) adds the definite description
+  `the NAME in COLLECTION: CONDITION` beside the quantifiers of
+  [Quantifiers](#quantifiers), [Counting quantifiers](#counting-quantifiers)
+  and [None quantifiers](#none-quantifiers). It is the one member of the
+  collection that meets the condition, and `null` when no member or more
+  than one member meets it, as Kotlin's `singleOrNull(predicate)` answers:
+  with `xs = [1, 5, 2]`, `the v in xs: v > 4` is `5`, while
+  `the v in xs: v > 9` and `the v in xs: v > 1` are `null`. No token,
+  keyword, error type or message is added, and `the` stays an ordinary
+  identifier.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before: the accepted passes and the
+  runs of [None quantifiers](#none-quantifiers),
+  [Indexed repeat loops](#indexed-repeat-loops),
+  [Double-star spread entries](#double-star-spread-entries) and the runs
+  before them, with every retry pass, probe and tentative statement they
+  hold. Only when all of them fail, and the tokens hold the name `the`
+  directly followed by a name and the keyword `in`, or a template, f-string
+  or string template whose text holds `the`, the sequence runs once more,
+  reading definite descriptions in every pass, probe, tentative statement
+  and template interpolation, with the readings of the double-star run. Its
+  first success is the result. When it fails too, the input reports
+  whichever error lies further into the source, by line and column, the
+  earlier one on a tie. So every input that the accepted parser parses keeps
+  its parse and behavior: the juxtaposed statements `the v in xs`, which
+  read `the` and the membership test `v in xs`, `r = the x: x`,
+  `r = the x in xs if x > 1: x` and `r = the Order.late`, which read the
+  variable `the`, `the = 5`, `the + 1`, `the(2)`, `{the: 1}`, `x.the`,
+  `xs.the(f)`, `The`, `all the in xs: the > 0`, `the x in lambda: x`, and
+  `exactly the x in xs: x`, a counting quantifier whose count is the
+  variable `the`. `parse_expression` keeps returning the name `the` for
+  `the x in xs: x`, its accepted result.
+- **Recognition.** In that final run a definite description starts where an
+  operand begins, outside the top level of a template interpolation, when
+  these follow each other: the name `the`, a binder name, the keyword `in`,
+  a complete collection and the `:` that ends it. The parser reads them
+  tentatively, and when any part is missing or does not parse it consumes
+  nothing and reads the tokens as the accepted parser does, so a
+  juxtaposition without the colon keeps its reading there too. After the
+  colon the condition is required. A counting quantifier's count that ends
+  with the name `the`, such as `the` itself or a member `a.the`, is read as
+  the accepted parser reads it, without definite descriptions. At the top
+  level of a template interpolation, whose trailing tokens are ignored,
+  `` `${the x in xs: x > 5}` `` still renders the variable `the`;
+  parenthesize the description there, as in
+  `` `${(the x in xs: x > 5)}` ``.
+- **Mustache groups never read definite descriptions,** in any pass or run
+  of their own parse sequence, so a group whose text holds one keeps its
+  text, as a group that none of its passes reads does under
+  [Mustache string interpolation](#mustache-string-interpolation):
+  `"{{the x in xs: x}}"` and `"{{(the x in xs: x)}}"` are those strings.
+- **The collection and the condition** read as in the quantifiers. The
+  collection is a complete expression that ends at the description's own
+  `:`, parsed like the source of a `for` header, and a collection that ends
+  with the name `lambda`, whose colon an accepted lambda owns, does not
+  start a description. The condition is a complete expression that extends
+  as far right as possible, so `x and the v in xs: v > 0 and y` tests
+  `v > 0 and y` for each member; in a statement header or another clause,
+  the clause's own `:` ends it. Parenthesize a description to combine it
+  with what follows, as in `(the c in Customer: c.id == 7).name`. A
+  description is one logical line; parentheses and brackets continue it
+  across lines.
+- **Meaning.** The collection is evaluated once. A declared class yields its
+  instances in population order and depends on the population. A list,
+  including a reasoning selection such as `why c`, yields its items. A null
+  or undefined collection tests no member and yields undefined, which a
+  declaration stores as `null`. Any other value, a string included, raises
+  `TypeError("<collection> is not a collection")`, naming the collection's
+  path or canonical source.
+- For each member in order, the binder is bound to it in a new innermost
+  frame and the condition is tested with the truthiness of `if`, spending
+  one step as a quantifier's test does. The description is the member whose
+  condition is truthy when it is the only one, and `null` when no member's
+  condition is truthy. At the second member whose condition is truthy the
+  walk stops and the description is `null`; members after it are not
+  visited and add no dependency. Members are counted, not distinct values,
+  so `the v in [1, 1]: v == 1` is `null`.
+- The result is the member itself, so a described instance is that
+  instance: `(the c in C: c.n == 2) == b` holds for the instance `b`, and
+  the description reads its properties as `b` does. A list member is a
+  list value, as an item read with `xs[0]` is.
+- The `null` that a description yields when no member or more than one
+  meets the condition is a value, as the `null` that `find` returns is, not
+  a read of a null binding, so `(the v in xs: v > 9) ?? 0` is `0`, in a
+  declaration too. A stored declaration whose evaluation read a null
+  binding or property, the binder bound to a null member included, settles
+  to `null`, as with `any`.
+- The condition is evaluated in place, not as a function call: it reads
+  enclosing binders, so definite descriptions nest in either part of a
+  quantifier or another description, function parameters and locals,
+  callback parameters, `this` or `self`, and the instance of a class-level
+  rule. The binder shadows an outer name only inside the condition and is
+  not defined after the description, and functions called from the
+  condition still do not see it. `.value` adds no dependency: in the
+  collection it is frozen when a declaration is stored, exactly as in
+  [Quantifiers](#quantifiers), where a list is read again at each
+  evaluation, and in the condition it is read at each test.
+- Class-level rule validation treats the binder as bound inside the
+  condition and checks every other name of the collection and the condition
+  when the rule is declared, and a `$Class` property that they read takes
+  part in `TypeError("Circular Dependency")` checks. Each instance evaluates
+  its own description. A description whose collection or condition contains
+  a reasoning operation is a reasoning observer. An error raised by either
+  part propagates through the existing transaction, so a failed standing
+  re-evaluation rolls back the change that triggered it.
+- **Where it stands.** A definite description is an operand wherever `all`,
+  `any` and `none` are: assignments, returns, colon-led `assert:`
+  statements, call arguments, list items, object values, subscripts,
+  conditional expressions, arrow, lambda and named-function bodies,
+  class-level rules, and statement headers with or without their own
+  colon, such as `if the v in xs: v > 0:`, the colon-free `if` of
+  [NUC 49](docs/nuc-0049.md), `else if` and the direct alternatives of
+  [NUC 43](docs/nuc-0043.md). A header tests the described member with the
+  truthiness of `if`, so `if the v in [0, 5]: v < 1:` skips its suite: the
+  one member below `1` is `0`. The direct-alternative and native REPL header
+  scans count a top-level `the`, binder name and `in` as an opener whose
+  colon is not the suite colon, as they count a top-level `none`, except
+  where the `the` stands in the count of a counting prefix, which only its
+  binder and the `in` after it end.
+- A definite description renders canonically and grouped as
+  `(the NAME in COLLECTION:CONDITION)` in graph keys, the `rule` that `why`
+  and `affects` report and error messages, so used as an assignment target
+  it raises `SyntaxError("Cannot assign to (the NAME in COLLECTION:CONDITION)")`
+  when the statement runs.
+- Only inputs that failed to parse at the accepted revision change: there
+  `the v in xs: v > 4` raised `SyntaxError("Unexpected keyword 'in'")`. A
+  malformed description with its colon reports where the final run stops,
+  such as `SyntaxError("Unexpected end of input")` for `ok = the v in xs:`,
+  when that lies further than the accepted error. A line keeps the reading
+  of the run that parses its program, so in a program that only the final
+  run parses, `the x in all Foo: c` is a description over `$Foo`, while
+  alone it is the accepted juxtaposition that ends in the typed declaration
+  `Foo: c`.
+- The three entries beginning
+  `Nucleoid picks the one list item that meets a condition and counts equal items apart`
+  through
+  `Nucleoid applies definite descriptions in class level rules and rolls back a failed statement`
+  specify the executable behavior. `tests/definite_descriptions.rs` executes
+  the rest, the native REPL's buffering included.
+
 ## Transitive property paths
 
 - [NUC 179](docs/nuc-0179.md) adds the transitive property paths
@@ -32790,6 +32932,47 @@ Strip(pattern=[5])
 try: times = 1 / 0 catch: assert: Strip.map(s -> s.tiles), [[1, 0, 1, 0], [5, 5]]
 times = 3
 assert: Strip.map(s -> s.tiles), [[1, 0, 1, 0, 1, 0], [5, 5, 5]]
+---
+# Nucleoid picks the one list item that meets a condition and counts equal items apart
+
+words = ["ant", "bee", "cat"]
+letter = "b"
+word = the w in words: w.startsWith(letter)
+assert: word, "bee"
+words.push("bee")
+assert: word, null
+letter = "c"
+assert: word, "cat"
+letter = "d"
+word
+# return: null
+---
+# Nucleoid reads a function parameter in place in a definite description
+
+class Employee
+ana = Employee(badge=1)
+bo = Employee(badge=2)
+def holder(badge) => the e in Employee: e.badge == badge
+assert: [holder(1), holder(2)], [ana, bo]
+bo.badge = 1
+assert: [holder(1), holder(2)], [null, null]
+---
+# Nucleoid applies definite descriptions in class level rules and rolls back a failed statement
+
+class Team
+class Worker
+red = Team()
+blue = Team()
+ana = Worker(team=red, lead=true)
+cy = Worker(team=red)
+$Team.lead = the w in Worker: w.team == $Team && w.lead
+bo = Worker(team=blue, lead=true)
+assert: [red.lead, blue.lead], [ana, bo]
+try: cy.lead = true; assert: red.lead, null; throw 1 catch: assert: error, 1
+assert: red.lead, ana
+ana.team = blue
+[red.lead, blue.lead]
+# return: [null,null]
 ---
 # Nucleoid counts related instances with exactly in a nested quantifier
 

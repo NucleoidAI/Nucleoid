@@ -4,6 +4,8 @@ use nucleoid::{ErrorKind, Position};
 
 use super::INDENT;
 
+const BINDER_WORDS: [Quantifier; 2] = [Quantifier::None, Quantifier::The];
+
 #[derive(Default)]
 pub(super) struct Pending {
     pub(super) source: String,
@@ -373,14 +375,15 @@ fn opens_condition(window: &[Spanned], counting: &mut bool) -> bool {
     match window {
         [word, binder, keyword, ..] => {
             Quantifier::starting(&word.token, &binder.token, &keyword.token).is_some()
-                || (!*counting && opens_none(&word.token, &binder.token, &keyword.token))
+                || (!*counting && opens_binder_word(&word.token, &binder.token, &keyword.token))
         }
         _ => false,
     }
 }
 
-fn opens_none(word: &Token, binder: &Token, keyword: &Token) -> bool {
-    matches!(word, Token::Identifier(name) if name == Quantifier::None.as_str())
+fn opens_binder_word(word: &Token, binder: &Token, keyword: &Token) -> bool {
+    matches!(word, Token::Identifier(name)
+        if BINDER_WORDS.iter().any(|quantifier| name == quantifier.as_str()))
         && matches!(binder, Token::Identifier(_))
         && *keyword == Token::Keyword(Keyword::In)
 }

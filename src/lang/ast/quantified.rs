@@ -72,6 +72,7 @@ impl Runtime {
             Quantifier::All => (false, false),
             Quantifier::Any => (true, true),
             Quantifier::None => (true, false),
+            Quantifier::The => return self.described_member(binder, members, condition, scope),
         };
 
         for member in members {
@@ -81,6 +82,29 @@ impl Runtime {
         }
 
         Ok(Value::Bool(!decided))
+    }
+
+    fn described_member(
+        &mut self,
+        binder: &str,
+        members: Vec<Value>,
+        condition: &Expr,
+        scope: &mut Scope,
+    ) -> Result<Value> {
+        let mut members = members.into_iter();
+        let mut described = Value::Null;
+        for member in members.by_ref() {
+            if self.member_holds(binder, member.clone(), condition, scope)? {
+                described = member;
+                break;
+            }
+        }
+        for member in members {
+            if self.member_holds(binder, member, condition, scope)? {
+                return Ok(Value::Null);
+            }
+        }
+        Ok(described)
     }
 
     fn member_holds(

@@ -24499,6 +24499,61 @@ times = 3
 assert: Strip.map(s -> s.tiles), [[1, 0, 1, 0, 1, 0], [5, 5, 5]]"#);
 }
 
+/// Nucleoid picks the one list item that meets a condition and counts equal items apart
+#[rustfmt::skip]
+#[test]
+fn picks_the_one_list_item_that_meets_a_condition_and_counts_equal_items_apart() {
+    runner()("words = [\"ant\", \"bee\", \"cat\"]\nletter = \"b\"\nword = the w in words: w.startsWith(letter)\nassert: word, \"bee\"\nwords.push(\"bee\")\nassert: word, null\nletter = \"c\"\nassert: word, \"cat\"\nletter = \"d\"\nword\n# return: null");
+    let mut run = runner();
+    run(r#"words = ["ant", "bee", "cat"]"#);
+    run(r#"letter = "b""#);
+    run("word = the w in words: w.startsWith(letter)");
+    assert_eq!(run("word"), "bee");
+    run(r#"words.push("bee")"#);
+    assert_eq!(run("word"), serde_json::Value::Null);
+    run(r#"letter = "c""#);
+    assert_eq!(run("word"), "cat");
+    run(r#"letter = "d""#);
+    run(r#"word
+
+# return: null"#);
+}
+
+/// Nucleoid reads a function parameter in place in a definite description
+#[rustfmt::skip]
+#[test]
+fn reads_a_function_parameter_in_place_in_a_definite_description() {
+    let mut run = runner();
+    run(r#"class Employee
+ana = Employee(badge=1)
+bo = Employee(badge=2)
+def holder(badge) => the e in Employee: e.badge == badge
+assert: [holder(1), holder(2)], [ana, bo]
+bo.badge = 1
+assert: [holder(1), holder(2)], [null, null]"#);
+}
+
+/// Nucleoid applies definite descriptions in class level rules and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn applies_definite_descriptions_in_class_level_rules_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Team
+class Worker
+red = Team()
+blue = Team()
+ana = Worker(team=red, lead=true)
+cy = Worker(team=red)
+$Team.lead = the w in Worker: w.team == $Team && w.lead
+bo = Worker(team=blue, lead=true)
+assert: [red.lead, blue.lead], [ana, bo]
+try: cy.lead = true; assert: red.lead, null; throw 1 catch: assert: error, 1
+assert: red.lead, ana
+ana.team = blue
+[red.lead, blue.lead]
+# return: [null,null]"#);
+}
+
 /// Nucleoid counts related instances with exactly in a nested quantifier
 #[rustfmt::skip]
 #[test]

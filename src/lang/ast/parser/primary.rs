@@ -311,7 +311,7 @@ impl Parser {
         }
         match self.counted()? {
             Some(counted) => Ok(Some(counted)),
-            None => self.negated(),
+            None => self.binder_quantified(),
         }
     }
 

@@ -1,5 +1,6 @@
 use super::axes::Axes;
 use super::counted::Counts;
+use super::descriptions::Descriptions;
 use super::double_stars::DoubleStars;
 use super::indexed::Indexed;
 use super::nones::Nones;
@@ -15,6 +16,7 @@ pub(super) struct Run {
     pub(super) nones: Nones,
     pub(super) indexed: Indexed,
     pub(super) double_stars: DoubleStars,
+    pub(super) descriptions: Descriptions,
 }
 
 impl Run {
@@ -26,6 +28,7 @@ impl Run {
         nones: Nones::Accepted,
         indexed: Indexed::Accepted,
         double_stars: DoubleStars::Accepted,
+        descriptions: Descriptions::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -61,5 +64,10 @@ impl Run {
     pub(super) const STARRED: Self = Self {
         double_stars: DoubleStars::Read,
         ..Self::INDEXED
+    };
+
+    pub(super) const DESCRIBED: Self = Self {
+        descriptions: Descriptions::Read,
+        ..Self::STARRED
     };
 }

@@ -3356,6 +3356,20 @@ k = 3
 floor
 # return: [[1,2,1,2,1,2],[3,4,3,4,3,4],[1,2,1,2,1,2],[3,4,3,4,3,4],[1,2,1,2,1,2],[3,4,3,4,3,4]]
 ---
+# Nucleoid refers to the one instance that meets a condition with a definite description
+
+class Account
+ana = Account(number=7)
+owner = the a in Account: a.number == 7
+assert: owner, ana
+bo = Account(number=7)
+assert: owner, null
+ana.number = 9
+assert: owner, bo
+bo.number = 8
+owner
+# return: null
+---
 # Nucleoid states how many instances meet a condition with at least
 
 class Shift

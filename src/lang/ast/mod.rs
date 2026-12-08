@@ -387,6 +387,7 @@ pub enum Quantifier {
     All,
     Any,
     None,
+    The,
 }
 
 impl Quantifier {
@@ -396,6 +397,7 @@ impl Quantifier {
             Quantifier::All => "all",
             Quantifier::Any => "any",
             Quantifier::None => "none",
+            Quantifier::The => "the",
         }
     }
 

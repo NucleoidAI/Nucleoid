@@ -5158,6 +5158,34 @@ turns.map(p -> p.name)
   [NUC 197](nuc-0197.md) and the
   [root contract](../nucleoid.spec.md#list-and-population-repetition).
 
+## Definite descriptions
+
+**Definite descriptions find the one guest of every room**
+
+```nuc
+class Room
+class Guest
+den = Room()
+loft = Room()
+ben = Guest(room=den)
+kim = Guest(room=loft)
+solo = Room.map(r -> the g in Guest: g.room == r)
+assert: solo, [ben, kim]
+Guest(room=den)
+assert: solo, [null, kim]
+kim.room = den
+solo
+# return: [null,null]
+```
+
+- `Room.map(r -> the g in Guest: g.room == r)` lists, room by room, the one
+  guest who stays there, or `null` for a room with no guest or with
+  several. The description reads the callback's parameter `r` in place.
+- `solo` follows the guests: a second guest in the den makes its entry
+  `null`, and moving `kim` to the den leaves the loft without one. See
+  [NUC 198](nuc-0198.md) and the
+  [root contract](../nucleoid.spec.md#definite-descriptions).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every room within its beds**

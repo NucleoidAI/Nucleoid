@@ -7036,6 +7036,53 @@ staffed
 - The authoritative contract is the
   [none quantifiers](../nucleoid.spec.md#none-quantifiers) section.
 
+### Definite descriptions
+
+```
+class Account
+ana = Account(number=7)
+owner = the a in Account: a.number == 7
+assert: owner, ana
+bo = Account(number=7)
+assert: owner, null
+ana.number = 9
+assert: owner, bo
+bo.number = 8
+owner
+```
+
+- This is the complete
+  `Nucleoid refers to the one instance that meets a condition with a definite description`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `null`.
+- [NUC 198](nuc-0198.md) adds `the NAME in COLLECTION: CONDITION`. It is the
+  one member of the collection whose condition is truthy, and `null` when
+  no member's condition is or more than one member's is, as Kotlin's
+  `singleOrNull(predicate)` answers. The walk stops at a second member that
+  meets the condition, and members are counted, not distinct values, so
+  `the v in [1, 1]: v == 1` is `null`.
+- The result is the member itself, so `owner` above is the instance `ana`,
+  then `null` while two accounts carry the number, then `bo`. The
+  collection and the condition read as in `all` and `any`: the condition
+  reads enclosing binders, parameters, `this` and the instance of a
+  class-level rule, a null collection stores `null`, and any other value
+  that is not a list or a class's instances raises
+  `TypeError("<collection> is not a collection")`. A declaration that holds
+  a description is live, and `if`, `else if` and direct-alternative headers
+  take one, testing the member with the truthiness of `if`.
+- The `null` of no member or several is a value, as `find`'s is, so
+  `(the v in xs: v > 9) ?? 0` is `0`. Parenthesize a description to read
+  from it, as in `(the c in Customer: c.id == 7).name`.
+- `the` stays an ordinary name. Only an input that the accepted parser and
+  its later runs reject is read with definite descriptions, so without the
+  description's colon `the v in xs` stays two juxtaposed statements, and the
+  top level of a template interpolation needs parentheses:
+  `` `${(the x in xs: x)}` ``. Mustache groups never read them, so
+  `"{{the x in xs: x}}"` stays text.
+- The authoritative contract is the
+  [definite descriptions](../nucleoid.spec.md#definite-descriptions)
+  section.
+
 ### Hypotheticals
 
 - `suppose PREMISE:` followed by a suite runs the premise statement and the
@@ -7191,6 +7238,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | Missing or non-function `partition` predicate, including `null`, even on an empty receiver | `partition expects a function` |
 | An `all` or `any` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `exactly`, `at least` or `at most` counting quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
+| A `the` definite description over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `in`, `not in` or `!in` membership test over a value that is neither null nor a list, a string or a declared class's instances | `<collection> is not a collection` |
 | A `depth` stage limit that is neither `null`, undefined nor a non-negative integer number | `<limit> is not a non-negative integer` |
 | A two-name `for key, value of source` loop over a value that is not an object | `<source> is not an object` |
@@ -7607,6 +7655,7 @@ exactly n name in collection: cond    true when cond holds for exactly n members
 at least n name in collection: cond   true when cond holds for n or more members (NUC 176)
 at most n name in collection: cond    true when cond holds for n or fewer members (NUC 176)
 none name in collection: condition    true when the condition holds for no member (NUC 189)
+the name in collection: condition     the one member that meets the condition, else null (NUC 198)
 (all name in collection: condition)   parenthesize to combine with what follows (NUC 62)
 suppose premise: suite                run premise and suite, then roll both back (NUC 65)
 suppose: suite                        a hypothetical without a premise (NUC 65)

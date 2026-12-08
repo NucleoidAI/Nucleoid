@@ -3698,6 +3698,31 @@ plan
   `"ab".repeat(2.5)` does. See the
   [root contract](nucleoid.spec.md#list-and-population-repetition).
 
+## Definite descriptions
+
+**Definite descriptions keep the scanned product live**
+
+```nuc
+class Product
+tea = Product(code=7)
+scan = 8
+item = the p in Product: p.code == scan
+assert: item, null
+scan = 7
+assert: item, tea
+Product(code=7)
+item
+# return: null
+```
+
+- [NUC 198](docs/nuc-0198.md) adds the definite description
+  `the NAME in COLLECTION: CONDITION`, the one member of the collection that
+  meets the condition, or `null` when no member or more than one does.
+- `item` is live: it is `null` while no product carries the scanned code,
+  refers to `tea` once the scan matches it, and is `null` again when a
+  second product carries the code. See the
+  [root contract](nucleoid.spec.md#definite-descriptions).
+
 ## Counting quantifiers
 
 **Counting quantifiers keep every match to two players**

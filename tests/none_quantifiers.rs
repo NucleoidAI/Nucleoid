@@ -416,7 +416,7 @@ fn only_the_new_cases_write_none_quantifiers_and_they_run_every_assertion() {
     }
     assert_eq!(written, 6);
     assert_eq!(assertions, 16);
-    assert_eq!(cases, 1521);
+    assert_eq!(cases, 1527);
 }
 
 #[test]

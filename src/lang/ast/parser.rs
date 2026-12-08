@@ -6,6 +6,7 @@ mod comprehension;
 mod control;
 mod counted;
 mod cursor;
+mod descriptions;
 mod destructuring;
 mod double_stars;
 mod enumeration;
@@ -37,7 +38,9 @@ use std::collections::{BTreeMap, HashMap};
 
 use super::lexer::{Keyword, MustacheString, Spanned, Token};
 use crate::error::{Error, Position, Result};
-use crate::lang::ast::{BinaryOp, Expr, ListPattern, LogicalOp, Parameter, ParameterDefault, Stmt};
+use crate::lang::ast::{
+    BinaryOp, Expr, ListPattern, LogicalOp, Parameter, ParameterDefault, Quantifier, Stmt,
+};
 use crate::reasoning::Stage;
 use at_variable::Rejection;
 use braces::{Memos, Origin};
@@ -177,7 +180,7 @@ struct Parser {
     suppose_premises: HashMap<(usize, usize), Option<SupposePremise>>,
     while_conditions: HashMap<(usize, usize), Option<LoopCondition>>,
     counted_prefixes: Prefixes<(Expr, String, Expr)>,
-    none_prefixes: Prefixes<(String, Expr)>,
+    binder_prefixes: Prefixes<(Quantifier, String, Expr)>,
     indexed_prefixes: Prefixes<(Expr, String)>,
     if_statements: usize,
     guarded_assignment_depth: Option<usize>,
@@ -278,7 +281,7 @@ impl Parser {
             suppose_premises: HashMap::new(),
             while_conditions: HashMap::new(),
             counted_prefixes: HashMap::new(),
-            none_prefixes: HashMap::new(),
+            binder_prefixes: HashMap::new(),
             indexed_prefixes: HashMap::new(),
             if_statements: 0,
             guarded_assignment_depth: None,
