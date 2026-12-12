@@ -3781,6 +3781,28 @@ grid
   cells that read it. See the
   [root contract](nucleoid.spec.md#semicolon-separated-list-rows).
 
+## Property picks
+
+**Property picks keep a public view of every user**
+
+```nuc
+class User
+User(name="Ann", role="admin", pin=1234)
+team = User.map(u -> u.{name, role})
+assert: team, [{name: "Ann", role: "admin"}]
+User(name="Bo", role="dev", pin=5678)
+team
+# return: [{"name":"Ann","role":"admin"},{"name":"Bo","role":"dev"}]
+```
+
+- [NUC 201](docs/nuc-0201.md) adds property picks: `RECEIVER.{NAME, NAME}`
+  builds a new object with one key per name, each holding what
+  `RECEIVER.NAME` reads, so `u.{name, role}` is
+  `{name: u.name, role: u.role}` with the receiver written once.
+- `team` lists every user's name and role and leaves each `pin` out. It maps
+  over the population, so the user created after it joins the list. See the
+  [root contract](nucleoid.spec.md#property-picks).
+
 ## F-strings and string templates
 
 **F-strings and string templates keep a shop's price tags live**

@@ -4,9 +4,13 @@
 //! [`Expression::roots`] stops at a function body because a lambda's parameters
 //! are not names the surrounding declaration reads.
 
+mod children;
+
+pub(crate) use children::visit_children;
+
 use crate::error::Result;
-use crate::lang::ast::reason::{self, Link};
-use crate::lang::ast::{Axis, BinaryOp, Expr, FunctionBody, TemplatePart, UnaryOp};
+use crate::lang::ast::identifier::SNAPSHOT;
+use crate::lang::ast::{BinaryOp, Expr, FunctionBody, UnaryOp};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
 
@@ -230,12 +234,17 @@ fn class_properties(expression: &Expr, class: &str, anchors: bool, reads: &mut C
                 class_properties(child, class, anchors, reads);
             }),
         },
-        Expr::Member { property, .. } if property == "value" => {}
+        Expr::Member { property, .. } if property == SNAPSHOT => {}
         Expr::Member { object, property }
         | Expr::Transitive {
             object, property, ..
         } => {
             member_properties(object, property, class, anchors, reads);
+        }
+        Expr::Pick { object, properties } => {
+            for property in properties.iter().filter(|property| *property != SNAPSHOT) {
+                member_properties(object, property, class, anchors, reads);
+            }
         }
         // The method form `OPERAND.NOUN()` reads its callee `OPERAND.NOUN`, so
         // `NOUN of OPERAND` reads what that member read does: the class
@@ -281,7 +290,7 @@ fn member_properties(
 /// `$Class.property` or `$Class["property"]`.
 fn class_property<'e>(expression: &'e Expr, class: &str) -> Option<&'e str> {
     let (object, property) = match expression {
-        Expr::Member { object, property } if property != "value" => (object, property),
+        Expr::Member { object, property } if property != SNAPSHOT => (object, property),
         Expr::Index { object, index } => match index.as_ref() {
             Expr::String(property) => (object, property),
             _ => return None,
@@ -289,209 +298,4 @@ fn class_property<'e>(expression: &'e Expr, class: &str) -> Option<&'e str> {
         _ => return None,
     };
     matches!(object.as_ref(), Expr::ClassRef(name) if name == class).then_some(property.as_str())
-}
-
-/// Visits immediate expression children without entering a function's scope.
-pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
-    match expression {
-        Expr::Member { object, .. } | Expr::Transitive { object, .. } => visit(object),
-        Expr::Version { reference, .. } => visit(reference),
-        Expr::Reason { .. }
-        | Expr::Depth { .. }
-        | Expr::Path { .. }
-        | Expr::Combine { .. }
-        | Expr::Union { .. }
-        | Expr::Xor { .. } => visit_link(expression, visit),
-        Expr::Index { object, index } => {
-            visit(object);
-            visit(index);
-        }
-        Expr::Slice { object, start, end } => {
-            visit_parts(object, [start, end].map(Option::as_deref), visit);
-        }
-        Expr::SteppedSlice {
-            object,
-            start,
-            end,
-            step,
-        } => visit_parts(object, [start, end, step].map(Option::as_deref), visit),
-        Expr::Subscript { object, axes } => visit_axes(object, axes, visit),
-        Expr::Call { callee, arguments } => {
-            visit(callee);
-            visit_all(arguments, visit);
-        }
-        Expr::List(items) | Expr::Super(items) => visit_all(items, visit),
-        Expr::ObjectLiteral(_) | Expr::SpreadObject(_) => visit_entries(expression, visit),
-        Expr::Template(parts) | Expr::Interpolated(parts) => visit_template(parts, visit),
-        Expr::Unary { .. }
-        | Expr::Delete(_)
-        | Expr::Of { .. }
-        | Expr::Binary { .. }
-        | Expr::Logical { .. }
-        | Expr::Assign { .. }
-        | Expr::Conditional { .. } => visit_operands(expression, visit),
-        Expr::Quantified { .. } | Expr::Counted { .. } => visit_quantified(expression, visit),
-        Expr::Destructured { body, .. } => visit_body(body, visit),
-        Expr::Null
-        | Expr::Bool(_)
-        | Expr::Number(_)
-        | Expr::String(_)
-        | Expr::Regex(_)
-        | Expr::Identifier(_)
-        | Expr::ClassRef(_)
-        | Expr::ObjectRef(_)
-        | Expr::This
-        | Expr::Function(_)
-        | Expr::Enum(_)
-        | Expr::Model => {}
-    }
-}
-
-fn visit_body<'a>(body: &'a FunctionBody, visit: &mut impl FnMut(&'a Expr)) {
-    if let FunctionBody::Expression(expression) = body {
-        visit(expression);
-    }
-}
-
-fn visit_entries<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
-    if let Expr::ObjectLiteral(entries) = expression {
-        for (_, value) in entries {
-            visit(value);
-        }
-    }
-    if let Expr::SpreadObject(entries) = expression {
-        for entry in entries {
-            visit(entry.value());
-        }
-    }
-}
-
-fn visit_parts<'a>(
-    object: &'a Expr,
-    parts: impl IntoIterator<Item = Option<&'a Expr>>,
-    visit: &mut impl FnMut(&'a Expr),
-) {
-    visit(object);
-    for part in parts.into_iter().flatten() {
-        visit(part);
-    }
-}
-
-fn visit_axes<'a>(object: &'a Expr, axes: &'a [Axis], visit: &mut impl FnMut(&'a Expr)) {
-    visit(object);
-    for part in axes.iter().flat_map(Axis::parts) {
-        visit(part);
-    }
-}
-
-fn visit_link<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
-    let Some((link, source)) = reason::split(expression) else {
-        return;
-    };
-    visit(source);
-    match link {
-        Link::Stage(_) => {}
-        Link::Depth(argument)
-        | Link::Path(argument)
-        | Link::Combine(_, argument)
-        | Link::Union(argument)
-        | Link::Xor(argument) => visit(argument),
-    }
-}
-
-fn visit_template<'a>(parts: &'a [TemplatePart], visit: &mut impl FnMut(&'a Expr)) {
-    for part in parts {
-        if let TemplatePart::Expression(embedded) = part {
-            visit(embedded);
-        }
-    }
-}
-
-fn visit_quantified<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
-    if let Expr::Counted { count, .. } = expression {
-        visit(count);
-    }
-    if let Expr::Quantified {
-        collection,
-        condition,
-        ..
-    }
-    | Expr::Counted {
-        collection,
-        condition,
-        ..
-    } = expression
-    {
-        visit(collection);
-        visit(condition);
-    }
-}
-
-fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
-    match expression {
-        Expr::Unary { operand, .. } | Expr::Delete(operand) | Expr::Of { operand, .. } => {
-            visit(operand);
-        }
-        Expr::Binary { left, right, .. }
-        | Expr::Logical { left, right, .. }
-        | Expr::Assign {
-            target: left,
-            value: right,
-        } => {
-            visit(left);
-            visit(right);
-        }
-        // Static queries see every branch, as with a skipped logical operand;
-        // evaluation reads only the selected one.
-        Expr::Conditional {
-            condition,
-            consequent,
-            alternate,
-        } => {
-            visit(condition);
-            visit(consequent);
-            visit(alternate);
-        }
-        Expr::Quantified { .. }
-        | Expr::Counted { .. }
-        | Expr::Member { .. }
-        | Expr::Transitive { .. }
-        | Expr::Version { .. }
-        | Expr::Reason { .. }
-        | Expr::Depth { .. }
-        | Expr::Path { .. }
-        | Expr::Combine { .. }
-        | Expr::Union { .. }
-        | Expr::Xor { .. }
-        | Expr::Index { .. }
-        | Expr::Slice { .. }
-        | Expr::SteppedSlice { .. }
-        | Expr::Subscript { .. }
-        | Expr::Call { .. }
-        | Expr::List(_)
-        | Expr::Super(_)
-        | Expr::ObjectLiteral(_)
-        | Expr::SpreadObject(_)
-        | Expr::Template(_)
-        | Expr::Interpolated(_)
-        | Expr::Null
-        | Expr::Bool(_)
-        | Expr::Number(_)
-        | Expr::String(_)
-        | Expr::Regex(_)
-        | Expr::Identifier(_)
-        | Expr::ClassRef(_)
-        | Expr::ObjectRef(_)
-        | Expr::This
-        | Expr::Function(_)
-        | Expr::Destructured { .. }
-        | Expr::Enum(_)
-        | Expr::Model => {}
-    }
-}
-
-fn visit_all<'a>(expressions: &'a [Expr], visit: &mut impl FnMut(&'a Expr)) {
-    for expression in expressions {
-        visit(expression);
-    }
 }

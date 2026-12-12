@@ -24681,6 +24681,49 @@ t.box
 # return: [[4,0],[0,5]]"#);
 }
 
+/// Nucleoid picks the properties of a found instance into a live record
+#[rustfmt::skip]
+#[test]
+fn picks_the_properties_of_a_found_instance_into_a_live_record() {
+    let mut run = runner();
+    run(r#"class Order
+due = Order.find(o -> o.urgent).{code, total}
+assert: due, {}
+Order(code=2, total=150, urgent=true)
+due
+# return: {"code":2,"total":150}"#);
+}
+
+/// Nucleoid picks properties in a lambda over a class and follows its instances
+#[rustfmt::skip]
+#[test]
+fn picks_properties_in_a_lambda_over_a_class_and_follows_its_instances() {
+    let mut run = runner();
+    run(r#"class Book
+dune = Book(title="Dune", year=1965, pages=412)
+shelf = Book.map(b -> b.{title, year})
+assert: shelf, [{title: "Dune", year: 1965}]
+dune.year = 1966
+Book(title="Emma", year=1815, pages=474)
+shelf
+# return: [{"title":"Dune","year":1966},{"title":"Emma","year":1815}]"#);
+}
+
+/// Nucleoid picks properties in a class level rule and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn picks_properties_in_a_class_level_rule_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Panel
+$Panel.size = $Panel.{w, h}
+p = Panel(w=2, h=4, max=12)
+if p.w * p.h > p.max: throw "big"
+try: p.h = 7 catch: assert: [error, p.size], ["big", {w: 2, h: 4}]
+p.w = 3
+p.size
+# return: {"w":3,"h":4}"#);
+}
+
 /// Nucleoid interpolates f-strings and keeps them live
 #[rustfmt::skip]
 #[test]

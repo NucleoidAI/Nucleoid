@@ -10380,6 +10380,132 @@ t.promote(bob)
   synthesized records from `synth-196-0001` and
   `tests/double_star_spread_entries.rs` run the behavior.
 
+## Property picks
+
+- [NUC 201](docs/nuc-0201.md) adds property picks, the postfix
+  `RECEIVER.{NAME, NAME, ...}`, which builds the object that the spelled
+  literal `{NAME: RECEIVER.NAME, ...}` builds while writing the receiver and
+  each name once: after `ann = {name: "Ann", age: 36, city: "Oslo"}`,
+  `ann.{name, age}` is `{name: "Ann", age: 36}`. No keyword, token kind,
+  error type or message is added.
+- **Forms.** A pick is a dot, then braces that hold one or more names
+  separated by commas. Each name is one identifier, as an unquoted object
+  key is. A comma may follow the last name, and unindented line breaks may
+  stand after the opening brace, around each comma and before the closing
+  brace, as they may between the entries of an object literal, but a line
+  break never takes the place of a comma. Spaces may stand around the dot,
+  as around the dot of a member read. Inside parentheses and brackets,
+  where line breaks are not tokens, a pick may break before or after its
+  dot, as a member read may, and its names may stand on indented lines, as
+  the entries of an object literal may there.
+- **Where it stands.** A pick stands wherever a member read may follow its
+  receiver, as after a name, `this`, a class reference, a literal, a
+  parenthesized expression, a call, a subscript, a member read, a version
+  selector and another pick, in every expression position, the bodies of
+  functions, methods and lambdas, class-level rules and the counts of
+  counting quantifiers included. It chains like any postfix, so
+  `ann.{name, age}.age` reads the picked object and
+  `ann.{name, age}.{age}` picks from it, and
+  `exactly o.{a}.a x in xs: x > 1` counts with `o.{a}.a`. The REPL waits
+  for the indented body of a colon-free `if` or `else if` header whose
+  count holds a pick, as it does when the count holds a member read.
+- **Meaning.** The receiver is evaluated once, before any name is read.
+  Then the pick builds a new object with one key per name, in the order
+  written, each holding exactly what the member read `RECEIVER.NAME` gives
+  on that receiver value, with its errors and its `null` and undefined
+  rules. Every identifier is a name, words such as `is`, `the`, `type` and
+  `length` included, while keywords are not. A name written twice gives one
+  key, in its first position. A missing property reads as undefined, so its
+  key is left out until the property is assigned. A `null` receiver behaves
+  as in the spelled literal: a declaration whose receiver is a path that
+  holds `null` settles to `null`, while a call that gives `null`, and a
+  `null` receiver inside a function body, leave every key out, so
+  `Order.find(o -> o.urgent).{code, total}` is `{}` while no order is
+  urgent. An undefined name as the receiver raises
+  `ReferenceError("<name> is not defined")`.
+- **Liveness.** A pick records the reads, dependencies and observations of
+  its spelled literal, so a declaration or class-level rule that holds one
+  stays live as the literal does: `card = ann.{name, age}` follows
+  `ann.name` and `ann.age` and ignores `ann.city`, and
+  `$Person.card = $Person.{name, age}` gives every person a record that
+  follows its own properties. `why` and `affects` list the same nodes,
+  `--graph` shows the same edges, and rollback restores the same state. A
+  call receiver runs once where the spelled literal runs it once for each
+  name, and a receiver that builds a new object each time it runs, such as
+  another pick, builds one where the literal builds one for each name.
+- **Snapshots.** The name `value` reads what `RECEIVER.value` reads: the
+  receiver's current value, without a dependency on it. Storing a
+  declaration or class-level rule takes each `.value` snapshot at that
+  moment, so one whose pick holds `value` is stored as its spelled literal
+  with the snapshot taken: after `o = {a: 1}`, `r = o.{a, value}` follows
+  `o.a`, keeps the object that `o` held when `r` was declared, explains as
+  `r = {"a":o.a,"value":obj:0}`, and runs a receiver with effects once for
+  each name, as the literal does. Everywhere else such a pick stays a pick.
+  On an undefined receiver a pick that holds `value` raises
+  `ReferenceError`, as `RECEIVER.value` does, even in a condition, before
+  `??` and in a lambda body, where a pick without `value` gives `{}`, as
+  its spelled literal does: after `o = {a: 1}`, `if o.z.{a, value}: ...`
+  raises `ReferenceError("o.z is not defined")`, while `if o.z.{a}: ...`
+  runs its body.
+- **Rendering.** Graph keys, conditions, `why` rules and error messages
+  render a pick as its receiver, a dot and its names between braces, joined
+  by commas without spaces, such as `card = ann.{name,age}`. A receiver
+  that is not a name, `this`, `super`, a class reference, a call, a member
+  read, a subscript, a slice, a list, another pick or a version read
+  without an index renders inside parentheses, so `(a + b).{c}` renders
+  `(a+b).{c}` and `"ab".{length}` renders `("ab").{length}`. In the count
+  of a counting quantifier a pick takes the parentheses that a member read
+  on the same receiver takes there. The rendering parses back to the same
+  pick.
+- **Not a target.** A pick is a value, and each target form treats it as
+  it treats a call result. Assigning to one or deleting one parses and
+  fails when it runs: `o.{a} = 2` raises
+  `SyntaxError("Cannot assign to o.{a}")` and `delete o.{a}` raises
+  `SyntaxError("Cannot delete o.{a}")`. A compound assignment raises
+  `SyntaxError("Invalid compound assignment target")`, and `o.{a} := 1`
+  raises `SyntaxError("Invalid value assignment target")`, at the operator.
+  An increment or decrement after a pick is none, so `r = o.{a}++` raises
+  `SyntaxError("Unexpected end of line")`, as `r = f()++` does.
+- **Braces after a pick** open a block, as they do after a member read:
+  `r = o.{a}{x = 2}` declares `r` and then runs the block, and
+  `r = o.{a}{b}` raises `ReferenceError("b is not defined")` at the
+  block's `{`, as `r = o.a{b}` does at its own.
+- **The accepted reading first.** The parser reads picks only after every
+  accepted reading of an input has failed, the runs of
+  [Semicolon-separated list rows](#semicolon-separated-list-rows) and the
+  runs before them included, and only when the input holds a dot directly
+  followed by an opening brace, or a template, f-string or string template
+  whose text holds a `.` with a `{` anywhere after it. That last run holds
+  every earlier reading. Every input that parsed before keeps its parse. An
+  input that fails in both readings reports the error that lies further
+  into the source, the accepted one on a tie.
+- **Malformed picks.** A `.{` whose braces do not hold a well-formed pick
+  is read as the accepted parser reads it, so `o.{}`, keyword, `this`,
+  quoted, number, class-reference and computed names, renamed entries
+  `o.{b: a}`, values `o.{a: 1}`, nested paths `o.{a.b}`, nested braces,
+  spreads, names without commas, `o.{a; b}`, doubled, leading and missing
+  commas, an unclosed brace and, outside parentheses and brackets, an
+  indented line keep `SyntaxError("Expected a property but found '{'")`.
+  `.{a}` without a receiver and `o?.{a}` keep
+  `SyntaxError("Unexpected '.'")`, and a line break between the dot and the
+  brace outside parentheses and brackets keeps
+  `SyntaxError("Expected a property but found end of line")`. A malformed
+  pick in the count of a counting quantifier ends the count where the
+  accepted reading ends it, so its input keeps the accepted error too.
+- **Interpolations.** Template and f-string interpolations and the
+  `${...}` interpolations of string templates read picks, so
+  `` `${o.{a}.a}` `` interpolates. A `$name` holds only its name, so
+  `"x $b.{b} y"` keeps `.{b}` as text. A mustache group never reads one:
+  it reads only the accepted forms, so `"x {{ o.{a} }} y"` stays the text
+  it was, and a group that picks writes the spelled literal.
+- Only inputs that failed to parse at the accepted revision change. The
+  three entries beginning
+  `Nucleoid picks the properties of a found instance into a live record`
+  through
+  `Nucleoid picks properties in a class level rule and rolls back a failed statement`
+  specify the executable behavior. `tests/property_picks.rs` executes the
+  rest.
+
 ## While loops
 
 - [NUC 63](docs/nuc-0063.md) adds the condition-controlled loop
@@ -33127,6 +33253,37 @@ try: t.h = 7 catch: assert: [error, t.box], ["tall", [[3, 0], [0, 5]]]
 t.w = 4
 t.box
 # return: [[4,0],[0,5]]
+---
+# Nucleoid picks the properties of a found instance into a live record
+
+class Order
+due = Order.find(o -> o.urgent).{code, total}
+assert: due, {}
+Order(code=2, total=150, urgent=true)
+due
+# return: {"code":2,"total":150}
+---
+# Nucleoid picks properties in a lambda over a class and follows its instances
+
+class Book
+dune = Book(title="Dune", year=1965, pages=412)
+shelf = Book.map(b -> b.{title, year})
+assert: shelf, [{title: "Dune", year: 1965}]
+dune.year = 1966
+Book(title="Emma", year=1815, pages=474)
+shelf
+# return: [{"title":"Dune","year":1966},{"title":"Emma","year":1815}]
+---
+# Nucleoid picks properties in a class level rule and rolls back a failed statement
+
+class Panel
+$Panel.size = $Panel.{w, h}
+p = Panel(w=2, h=4, max=12)
+if p.w * p.h > p.max: throw "big"
+try: p.h = 7 catch: assert: [error, p.size], ["big", {w: 2, h: 4}]
+p.w = 3
+p.size
+# return: {"w":3,"h":4}
 ---
 # Nucleoid interpolates f-strings and keeps them live
 

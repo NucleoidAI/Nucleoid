@@ -50,6 +50,7 @@ impl Expr {
         match self {
             Expr::Identifier(_) | Expr::ClassRef(_) | Expr::ObjectRef(_) | Expr::This => Some(self),
             Expr::Member { object, .. }
+            | Expr::Pick { object, .. }
             | Expr::Index { object, .. }
             | Expr::Slice { object, .. }
             | Expr::SteppedSlice { object, .. }
@@ -66,6 +67,7 @@ impl Expr {
     pub fn object(&self) -> Option<&Expr> {
         match self {
             Expr::Member { object, .. }
+            | Expr::Pick { object, .. }
             | Expr::Index { object, .. }
             | Expr::Slice { object, .. }
             | Expr::SteppedSlice { object, .. }
@@ -85,13 +87,7 @@ impl Expr {
             | Expr::Union { .. }
             | Expr::Xor { .. }
             | Expr::Model => true,
-            Expr::Member { object, .. }
-            | Expr::Transitive { object, .. }
-            | Expr::Index { object, .. }
-            | Expr::Slice { object, .. }
-            | Expr::SteppedSlice { object, .. }
-            | Expr::Subscript { object, .. } => object.contains_reasoning(),
-            Expr::Version { reference, .. } => reference.contains_reasoning(),
+            Expr::Transitive { object, .. } => object.contains_reasoning(),
             Expr::Unary { operand, .. } | Expr::Delete(operand) | Expr::Of { operand, .. } => {
                 operand.contains_reasoning()
             }
@@ -135,7 +131,7 @@ impl Expr {
             Expr::SpreadObject(entries) => entries
                 .iter()
                 .any(|entry| entry.value().contains_reasoning()),
-            _ => false,
+            _ => self.object().is_some_and(Expr::contains_reasoning),
         }
     }
 

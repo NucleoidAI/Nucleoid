@@ -27,6 +27,7 @@ pub mod parameter;
 pub mod parser;
 pub mod quantified;
 pub mod reason;
+mod set_operation;
 mod subscript;
 pub mod template;
 mod transitive;
@@ -37,6 +38,7 @@ pub use counting::Counting;
 pub use destructured::ListPattern;
 pub use parameter::ParameterDefault;
 pub use parser::{Program, parse, parse_expression, parse_program};
+pub use set_operation::SetOperation;
 pub use subscript::Axis;
 pub use transitive::Repetition;
 
@@ -213,6 +215,10 @@ pub enum Expr {
         object: Box<Expr>,
         property: String,
         repetition: Repetition,
+    },
+    Pick {
+        object: Box<Expr>,
+        properties: Vec<String>,
     },
     Version {
         reference: Box<Expr>,
@@ -463,36 +469,4 @@ pub enum LogicalOp {
     And,
     Or,
     Coalesce,
-}
-
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum SetOperation {
-    Intersect,
-    Except,
-}
-
-impl SetOperation {
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            SetOperation::Intersect => "intersect",
-            SetOperation::Except => "except",
-        }
-    }
-
-    pub(crate) fn from_name(name: &str) -> Option<SetOperation> {
-        match name {
-            "intersect" => Some(SetOperation::Intersect),
-            "except" => Some(SetOperation::Except),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn keeps(self, member: bool) -> bool {
-        match self {
-            SetOperation::Intersect => member,
-            SetOperation::Except => !member,
-        }
-    }
 }

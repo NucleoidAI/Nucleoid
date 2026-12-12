@@ -20,6 +20,7 @@ mod list;
 mod nones;
 mod paths;
 mod patterns;
+mod picks;
 mod postfix;
 mod precedence;
 mod predicate;

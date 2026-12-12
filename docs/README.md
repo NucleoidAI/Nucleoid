@@ -1093,6 +1093,67 @@ settings.size
   [double-star spread entries](../nucleoid.spec.md#double-star-spread-entries)
   sections.
 
+### Property picks
+
+```
+class Person
+ann = Person(name="Ann", age=36, city="Oslo")
+card = ann.{name, age}
+assert: card, {name: "Ann", age: 36}
+ann.age = 37
+card
+```
+
+- This is the complete
+  `Nucleoid picks properties of an instance into a live record` program in
+  `tests/reference.md`, without its title and expected-return metadata; it
+  returns `{"name":"Ann","age":37}`.
+- [NUC 201](nuc-0201.md) adds property picks: `RECEIVER.{NAME, NAME, ...}`
+  builds a new object with one key per name, in the order written, each
+  holding what the member read `RECEIVER.NAME` reads. `ann.{name, age}` is
+  `{name: ann.name, age: ann.age}`, and it leaves `city` out. A name written
+  twice gives one key, in its first position.
+- The receiver is evaluated once, before any name is read, so
+  `Order.find(o -> o.urgent).{code, total}` searches the orders once. A pick
+  stands wherever a member read may follow its receiver and chains like one,
+  as in `ann.{name, age}.age`.
+- Each name is one identifier, words such as `is`, `type` and `length`
+  included, and commas separate the names. A comma may follow the last
+  name, and line breaks may stand where an object literal allows them, but
+  never in place of a comma. Every other `.{` keeps the accepted
+  `SyntaxError("Expected a property but found '{'")`: an empty pick,
+  keyword, quoted, number and computed names, renamed entries, values,
+  nested paths and braces, spreads, names without commas and, outside
+  parentheses and brackets, an indented line. `.{name}` without a receiver
+  and `o?.{name}` keep `SyntaxError("Unexpected '.'")`.
+- A declaration or class-level rule that holds a pick stays live exactly as
+  its spelled literal does: `card` follows `ann.name` and `ann.age`, and
+  `$Person.card = $Person.{name, age}` gives every person a record that
+  follows its own properties. A `null` receiver, a missing property, `why`,
+  `affects`, `--graph` and rollback behave as they do for the spelled
+  literal.
+- The name `value` reads what `RECEIVER.value` reads, the receiver's
+  current value without a dependency on it. A declaration or class-level
+  rule whose pick holds `value` is stored as its spelled literal with that
+  snapshot taken when it is stored, so `r = o.{a, value}` follows `o.a`,
+  keeps the object `o` held then, and explains as
+  `r = {"a":o.a,"value":obj:0}`.
+- A pick is a value, not a target, and each target form treats it as it
+  treats a call result: `o.{a} = 2` and `delete o.{a}` parse and raise
+  `SyntaxError("Cannot assign to o.{a}")` and
+  `SyntaxError("Cannot delete o.{a}")` when they run, compound assignments
+  and `:=` raise their accepted errors at the operator, and `r = o.{a}++`
+  raises `SyntaxError("Unexpected end of line")`, as `r = f()++` does.
+- Braces after a pick open a block, as after a member read:
+  `r = o.{a}{x = 2}` declares `r` and then runs the block.
+- Picks are read only after every accepted reading of an input has failed.
+  Template and f-string interpolations and the `${...}` interpolations of
+  string templates read them. A `$name` holds only its name, and a mustache
+  group never reads one, so a group that needs a pick writes the spelled
+  literal.
+- The authoritative contract is the
+  [property picks](../nucleoid.spec.md#property-picks) section.
+
 ### Operators
 
 - Arithmetic: `+`, `-`, `*`, `/`, `%`, and exponentiation `**`; see below.
@@ -7520,6 +7581,7 @@ record = { amount, label }             object shorthand (candidate NUC 17)
 record = {amount: amount unit: "C"}    optional explicit-property comma (NUC 44)
 record = {...base, qty: 1}             copy base's entries in order; later entries win (NUC 81)
 record = {**base, "qty": 1}            the same spread, as Python and Ruby write it (NUC 196)
+record = person.{name, age}            pick properties: {name: person.name, age: person.age} (NUC 201)
 
 throw value                            raise a value
 try:                                   run the body; a failure rolls it back

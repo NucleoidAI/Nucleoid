@@ -1,7 +1,8 @@
 use super::Parser;
+use super::picks::Picks;
 use crate::error::Result;
 use crate::lang::ast::Expr;
-use crate::lang::ast::counting::{self, Prefix};
+use crate::lang::ast::counting::{self, Prefix, Suffixes};
 use crate::lang::ast::lexer::{Keyword, Token};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,10 +26,15 @@ impl Parser {
         if self.run.counts == Counts::Accepted {
             return None;
         }
+        let suffixes = match self.run.picks {
+            Picks::Accepted => Suffixes::Accepted,
+            Picks::Read => Suffixes::WithPicks,
+        };
         counting::prefix(
             self.tokens
                 .get(self.position + offset..)
                 .unwrap_or_default(),
+            suffixes,
         )
     }
 

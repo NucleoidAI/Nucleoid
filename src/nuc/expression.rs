@@ -3,6 +3,7 @@
 //! to preserve snapshots.
 
 use crate::error::{Error, Result};
+use crate::lang::ast::identifier::SNAPSHOT;
 use crate::lang::ast::reason::{self, Link};
 use crate::lang::ast::{Axis, Expr, ObjectEntry, Stmt, TemplatePart, literal};
 use crate::nuc::Outcome;
@@ -67,6 +68,7 @@ impl Runtime {
             | Expr::SpreadObject(_)
             | Expr::Template(_)
             | Expr::Interpolated(_) => self.freeze_collection(expression, scope),
+            Expr::Pick { object, properties } => self.freeze_pick(object, properties, scope),
             Expr::Reason { .. }
             | Expr::Depth { .. }
             | Expr::Path { .. }
@@ -140,7 +142,7 @@ impl Runtime {
 
     fn freeze_access(&mut self, expression: &Expr, scope: &mut Scope) -> Result<Expr> {
         Ok(match expression {
-            Expr::Member { object, property } if property == "value" => {
+            Expr::Member { object, property } if property == SNAPSHOT => {
                 let value = self.evaluate(expression, scope)?;
                 literal::of(&value).unwrap_or_else(|| Expr::Member {
                     object: object.clone(),
@@ -348,6 +350,32 @@ impl Runtime {
             Expr::Template(parts) => Expr::Template(self.freeze_parts(parts, scope)?),
             Expr::Interpolated(parts) => Expr::Interpolated(self.freeze_parts(parts, scope)?),
             other => other.clone(),
+        })
+    }
+
+    fn freeze_pick(
+        &mut self,
+        object: &Expr,
+        properties: &[String],
+        scope: &mut Scope,
+    ) -> Result<Expr> {
+        if properties.iter().any(|property| property == SNAPSHOT) {
+            let mut spelled = Vec::with_capacity(properties.len());
+            for property in properties {
+                let member = Expr::Member {
+                    object: Box::new(object.clone()),
+                    property: property.clone(),
+                };
+                spelled.push((property.clone(), self.freeze(&member, scope)?));
+            }
+            return Ok(Expr::ObjectLiteral(spelled));
+        }
+        self.depth += 1;
+        let frozen = self.freeze(object, scope);
+        self.depth -= 1;
+        Ok(Expr::Pick {
+            object: Box::new(frozen?),
+            properties: properties.to_vec(),
         })
     }
 

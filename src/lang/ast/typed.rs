@@ -44,7 +44,7 @@ impl<'a> Ast<'a> {
             | Expr::Slice { .. }
             | Expr::SteppedSlice { .. }
             | Expr::Subscript { .. } => Ast::Array(array::Array::new(node)),
-            Expr::ObjectLiteral(_) | Expr::SpreadObject(_) | Expr::Enum(_) => {
+            Expr::ObjectLiteral(_) | Expr::SpreadObject(_) | Expr::Pick { .. } | Expr::Enum(_) => {
                 Ast::Object(object::Object::new(node))
             }
             Expr::Function(_) | Expr::Destructured { .. } => {

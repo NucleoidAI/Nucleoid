@@ -3,7 +3,7 @@ use std::fmt;
 use super::Shown;
 use crate::lang::ast::{Axis, Expr, VersionSelector};
 
-fn bare(object: &Expr) -> bool {
+pub(super) fn bare(object: &Expr) -> bool {
     match object {
         Expr::Identifier(_)
         | Expr::ClassRef(_)
@@ -14,6 +14,7 @@ fn bare(object: &Expr) -> bool {
         | Expr::SteppedSlice { .. }
         | Expr::Subscript { .. }
         | Expr::Call { .. }
+        | Expr::Pick { .. }
         | Expr::List(_) => true,
         Expr::Member { property, .. } => property != "null",
         Expr::Version { selector, .. } => !matches!(selector, VersionSelector::Index(_)),

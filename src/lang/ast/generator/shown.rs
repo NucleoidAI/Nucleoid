@@ -110,6 +110,19 @@ impl<'a> Shown<'a> {
         write!(f, "{}@{selector}", self.grouped(reference))
     }
 
+    fn member(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.expression {
+            Expr::Member { object, property } => write!(f, "{}.{property}", self.grouped(object)),
+            Expr::Pick { object, properties } if axes::bare(object) => {
+                write!(f, "{}.{{{}}}", self.grouped(object), join(properties))
+            }
+            Expr::Pick { object, properties } => {
+                write!(f, "({}).{{{}}}", self.inner(object), join(properties))
+            }
+            _ => Ok(()),
+        }
+    }
+
     fn transitive(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Expr::Transitive {
             object,
@@ -325,7 +338,7 @@ impl fmt::Display for Shown<'_> {
             Expr::ObjectRef(id) => f.write_str(id),
             Expr::This => f.write_str("this"),
             Expr::Super(arguments) => shown.super_call(f, arguments),
-            Expr::Member { object, property } => write!(f, "{}.{property}", shown.grouped(object)),
+            Expr::Member { .. } | Expr::Pick { .. } => shown.member(f),
             Expr::Transitive { .. } => shown.transitive(f),
             Expr::Version { .. } => shown.version(f),
             Expr::Index { object, index } => shown.index(f, object, index),
@@ -393,6 +406,7 @@ fn groups_count(count: &Expr, next: &str) -> bool {
         Expr::Unary { operand, .. } => groups_count(operand, next),
         Expr::Of { operand, .. } => !groups_power_exponent(operand) && groups_count(operand, next),
         Expr::Member { object, .. }
+        | Expr::Pick { object, .. }
         | Expr::Index { object, .. }
         | Expr::Slice { object, .. }
         | Expr::SteppedSlice { object, .. }

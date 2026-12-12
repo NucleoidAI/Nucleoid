@@ -5238,6 +5238,26 @@ images[1]
   `bar` redraws its image. See [NUC 199](nuc-0199.md) and the
   [root contract](../nucleoid.spec.md#semicolon-separated-list-rows).
 
+## Property picks
+
+**Property picks give every robot a live position**
+
+```nuc
+class Robot
+$Robot.pos = $Robot.{x, y}
+bot = Robot(x=1, y=2, power=80)
+assert: bot.pos, {x: 1, y: 2}
+bot.x = 4
+bot.pos
+# return: {"x":4,"y":2}
+```
+
+- The class-level rule `$Robot.pos = $Robot.{x, y}` gives every robot a
+  `pos` record that holds its `x` and `y` and leaves `power` out.
+- Each record follows its own robot: moving `bot` to `x = 4` updates
+  `bot.pos`. See [NUC 201](nuc-0201.md) and the
+  [root contract](../nucleoid.spec.md#property-picks).
+
 ## F-strings and string templates
 
 **F-strings and string templates keep a weather report live**

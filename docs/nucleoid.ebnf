@@ -900,7 +900,7 @@ power
     ::= postfix (POWER unary)?                              /* Expr::Binary, right */
 
 postfix
-    ::= primary (version | member | subscript | call)*
+    ::= primary (version | member | pick | subscript | call)*
 
 version
     ::= AT (VERSION_INDEX | FIRST | LAST | PREVIOUS)          /* Expr::Version */
@@ -947,6 +947,44 @@ pathRepetition
 property
     ::= name
       | keyword
+
+/*
+ * Property-pick contract (NUC 201):
+ * - It applies only in the picked run of the parse-pass contract.
+ * - A DOT directly followed by an LBRACE begins a pick only when the
+ *   tokens after the LBRACE form one, as the production below spells
+ *   it: a name, any further names each after a COMMA, an optional final
+ *   COMMA and the RBRACE, with NEWLINE allowed after the LBRACE, around
+ *   each COMMA and before the RBRACE. The test reads ahead from the
+ *   LBRACE without consuming a token and stops at the first token that
+ *   cannot continue a pick. Otherwise the DOT reads its property as a
+ *   member does, so a keyword, a quoted, numeric, class-reference or
+ *   computed name, a COLON, a nested brace, a spread, a missing, leading
+ *   or doubled COMMA, a SEMI, an unclosed brace and an INDENT inside the
+ *   braces keep "Expected a property but found '{'" at the accepted
+ *   position.
+ * - NEWLINE is no token inside parentheses and brackets, so there a pick
+ *   may spread over indented lines, as an objectLiteral may.
+ * - Each name is a name, the contextual spellings of the name production
+ *   included, so 'o.{is, the, value, length}' is a pick; a keyword is
+ *   not a name.
+ * - It builds Expr::Pick with the names in the order written, a repeated
+ *   name kept, and renders 'OBJECT.{NAME,NAME}', the names joined by
+ *   commas without spaces. The object takes parentheses unless it is a
+ *   name, CLASS_REF, THIS, a super call, a subscript, a slice, a call,
+ *   a listDisplay, a member other than '.null', a version whose
+ *   selector is no VERSION_INDEX, or another pick.
+ * - Braces after a pick open a block, as they do after a member, so
+ *   'r = o.{a}{b}' reads the pick and then a block.
+ * - A pick is no assignment, compound-assignment, VALUE_ASSIGN or DELETE
+ *   target: each of those forms treats it as it treats a call.
+ * - The lexical count of a countingQuantifier takes a pick under the same
+ *   test, as countSuffix records, so 'exactly o.{a}.a x in xs: x > 1'
+ *   counts with 'o.{a}.a'.
+ */
+pick
+    ::= DOT LBRACE NEWLINE* name (NEWLINE* COMMA NEWLINE* name)*
+        (NEWLINE* COMMA)? NEWLINE* RBRACE                  /* Expr::Pick */
 
 /*
  * Subscript contract (NUC 125):
@@ -1275,8 +1313,13 @@ countAtom
       | LPAREN expression RPAREN
       | listDisplay
 
+/* The lexical count takes a pick (NUC 201) only in the picked run and in
+   the REPL's scan of a colon-free header, and only when the tokens after
+   its LBRACE form the pick production. Every other run, and a malformed
+   pick in any scan, ends the count at the DOT, as the accepted scan does. */
 countSuffix
     ::= member
+      | pick
       | call
       | subscript
       | version
@@ -2079,6 +2122,23 @@ REGEX_ESCAPE
  * "Unexpected ';'" at the 2, which lies further than the accepted
  * "Expected ']' but found ';'". Every input that an earlier run parses
  * keeps its parse, and so does every expressionInput.
+ * Only when that entire sequence fails, the rowed run included, and the
+ * tokens hold DOT directly followed by LBRACE, or a template whose text
+ * holds '.' with a '{' anywhere after it, the whole sequence runs once
+ * more from a fresh parser, with the original tokens and physical-line
+ * metadata, reading countingQuantifier, pathRepetition, the further
+ * axes, the listPattern, the noneQuantifier, the repeatAsStmt, the
+ * doubleStarSpread, the definiteDescription, the listRow and the pick of
+ * NUC 201: the picked run. Every restart, rewind, probe, tentative
+ * statement, range run, ISOLATED run and interpolation of that run reads
+ * all ten. Its first success is the result. When it fails too, its error
+ * replaces the error above only when it lies further into the source, by
+ * line and column, so a tie keeps the earlier error: 'r = o.{}' keeps the
+ * accepted "Expected a property but found '{'", since the picked run
+ * reads the member's property there as well, while 'r = o.{a}}' reports
+ * the picked run's "Unexpected '}'", which lies further. Every input
+ * that an earlier run parses keeps its parse, and so does every
+ * expressionInput.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -2099,12 +2159,13 @@ REGEX_ESCAPE
  * in a group reads only when another statement asks for the receivers pass,
  * as an implicitTarget does. A group never reads an implicitTarget itself.
  * A group's own sequence ends with the pattern run and never takes the
- * none run, the indexed run, the starred run, the described run or the
- * rowed run, even in a program that those runs read, so a group such as
- * '{{(none x in xs: x)}}' is text (NUC 189), and so are
- * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
- * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198) and
- * '{{[1; 2]}}' (NUC 199), while '{{ {...o}.a }}' interpolates.
+ * none run, the indexed run, the starred run, the described run, the
+ * rowed run or the picked run, even in a program that those runs read,
+ * so a group such as '{{(none x in xs: x)}}' is text (NUC 189), and so
+ * are '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
+ * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
+ * '{{[1; 2]}}' (NUC 199) and '{{ o.{a} }}' (NUC 201), while
+ * '{{ {...o}.a }}' interpolates.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -2454,7 +2515,8 @@ REGEX_ESCAPE
  * parser\primary.rs consult before a key; Run in parser\run.rs, which
  * holds the readings of every run as one value, with the constants
  * ACCEPTED, COUNTED, PATHED, SUBSCRIPTED, DESTRUCTURED, NEGATED, INDEXED,
- * STARRED, DESCRIBED and ROWED, each the one before with one more reading;
+ * STARRED, DESCRIBED, ROWED and PICKED, each the one before with one more
+ * reading;
  * the starred run in parser\source.rs, with the run carried whole through
  * every restart there, the range run in parser\range.rs and
  * interpolations in parser\template.rs, and the accepted runs that
@@ -2485,4 +2547,21 @@ REGEX_ESCAPE
  * parser\template.rs, and the accepted runs that mustache groups keep in
  * parser\braces.rs; the unchanged Expr::List in src\lang\ast\mod.rs, its
  * evaluation and its rendering.
+ * Property picks: the Picks mode, the gate and the look-ahead in
+ * parser\picks.rs, which the member arm of parser\postfix.rs consults
+ * before the member's property; the picked run in parser\source.rs, with
+ * the run carried whole through every restart there, the range run in
+ * parser\range.rs and interpolations in parser\template.rs, and the
+ * accepted runs that mustache groups keep in parser\braces.rs; the
+ * Suffixes reading and the pick suffix of the lexical count in
+ * src\lang\ast\counting.rs, which parser\counted.rs passes in the picked
+ * run and Counting::starting passes for the REPL in src\continuation.rs,
+ * and its name-list scan names_end, through which the look-ahead reads a
+ * pick too;
+ * Expr::Pick in src\lang\ast\mod.rs; the evaluation in
+ * src\lang\ast\object.rs, with the member read and the snapshot of
+ * src\lang\ast\identifier.rs; the stored form in src\nuc\expression.rs;
+ * the reads and observations in src\expression.rs and
+ * src\expression\children.rs; the rendering in generator\shown.rs and
+ * generator\shown\axes.rs.
  */

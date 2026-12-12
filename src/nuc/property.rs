@@ -6,6 +6,7 @@ use indexmap::IndexSet;
 
 use crate::error::{Error, Result};
 use crate::graph::{NodeKey, NodeKind, ShapeKey};
+use crate::lang::ast::identifier::SNAPSHOT;
 use crate::lang::ast::{Expr, Stmt, literal};
 use crate::lang::evaluation::Flow;
 use crate::nuc::object::Object;
@@ -84,7 +85,7 @@ impl Property {
     }
 
     pub(crate) fn check_name(&self) -> Result<()> {
-        if self.name == "value" {
+        if self.name == SNAPSHOT {
             return Err(Error::type_error("Cannot use 'value' as a property"));
         }
         Ok(())

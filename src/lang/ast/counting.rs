@@ -21,7 +21,7 @@ impl Counting {
 
     #[must_use]
     pub fn starting(tokens: &[Spanned]) -> Option<Counting> {
-        prefix(tokens).map(|prefix| prefix.counting)
+        prefix(tokens, Suffixes::WithPicks).map(|prefix| prefix.counting)
     }
 
     pub(crate) fn comparison(self) -> BinaryOp {
@@ -38,6 +38,12 @@ pub(crate) struct Prefix {
     pub(crate) counting: Counting,
     pub(crate) words: usize,
     pub(crate) binder: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Suffixes {
+    Accepted,
+    WithPicks,
 }
 
 fn token(tokens: &[Spanned], index: usize) -> Option<&Token> {
@@ -60,9 +66,9 @@ pub(crate) fn words(tokens: &[Spanned], index: usize) -> Option<(Counting, usize
     }
 }
 
-pub(crate) fn prefix(tokens: &[Spanned]) -> Option<Prefix> {
+pub(crate) fn prefix(tokens: &[Spanned], suffixes: Suffixes) -> Option<Prefix> {
     let (counting, words) = words(tokens, 0)?;
-    let binder = count_end(tokens, words)?;
+    let binder = count_end(tokens, words, suffixes)?;
     match (token(tokens, binder), token(tokens, binder + 1)) {
         (Some(Token::Identifier(_)), Some(Token::Keyword(Keyword::In))) => Some(Prefix {
             counting,
@@ -73,13 +79,13 @@ pub(crate) fn prefix(tokens: &[Spanned]) -> Option<Prefix> {
     }
 }
 
-fn count_end(tokens: &[Spanned], start: usize) -> Option<usize> {
+fn count_end(tokens: &[Spanned], start: usize, suffixes: Suffixes) -> Option<usize> {
     let mut index = start;
     while let Some(width) = prefix_width(tokens, index) {
         index += width;
     }
     index = atom_end(tokens, index)?;
-    while let Some(end) = suffix_end(tokens, index) {
+    while let Some(end) = suffix_end(tokens, index, suffixes) {
         index = end;
     }
     Some(index)
@@ -137,13 +143,13 @@ fn names_count(tokens: &[Spanned], index: usize, name: &str) -> bool {
         && !next.is_some_and(Token::is_arrow)
 }
 
-fn suffix_end(tokens: &[Spanned], index: usize) -> Option<usize> {
+fn suffix_end(tokens: &[Spanned], index: usize, suffixes: Suffixes) -> Option<usize> {
     match token(tokens, index)? {
-        Token::Dot => matches!(
-            token(tokens, index + 1),
-            Some(Token::Identifier(_) | Token::Keyword(_))
-        )
-        .then_some(index + 2),
+        Token::Dot => match token(tokens, index + 1)? {
+            Token::Identifier(_) | Token::Keyword(_) => Some(index + 2),
+            Token::LeftBrace if suffixes == Suffixes::WithPicks => names_end(tokens, index + 2),
+            _ => None,
+        },
         Token::LeftParen | Token::LeftBracket => group_end(tokens, index),
         Token::At => match token(tokens, index + 1) {
             Some(Token::VersionIndex(_)) => Some(index + 2),
@@ -154,6 +160,35 @@ fn suffix_end(tokens: &[Spanned], index: usize) -> Option<usize> {
         },
         _ => None,
     }
+}
+
+pub(crate) fn names_end(tokens: &[Spanned], start: usize) -> Option<usize> {
+    let mut index = start;
+    loop {
+        index = past_line_breaks(tokens, index);
+        if !matches!(token(tokens, index)?, Token::Identifier(_)) {
+            return None;
+        }
+        index = past_line_breaks(tokens, index + 1);
+        match token(tokens, index)? {
+            Token::RightBrace => return Some(index + 1),
+            Token::Comma => {
+                index = past_line_breaks(tokens, index + 1);
+                if token(tokens, index)? == &Token::RightBrace {
+                    return Some(index + 1);
+                }
+            }
+            _ => return None,
+        }
+    }
+}
+
+fn past_line_breaks(tokens: &[Spanned], start: usize) -> usize {
+    let mut index = start;
+    while token(tokens, index) == Some(&Token::Newline) {
+        index += 1;
+    }
+    index
 }
 
 fn group_end(tokens: &[Spanned], start: usize) -> Option<usize> {
@@ -183,3 +218,6 @@ fn group_end(tokens: &[Spanned], start: usize) -> Option<usize> {
     }
     None
 }
+
+#[cfg(test)]
+mod tests;

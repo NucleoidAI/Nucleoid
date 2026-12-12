@@ -3396,6 +3396,16 @@ a = 5
 grid
 # return: [[5,0],[0,5]]
 ---
+# Nucleoid picks properties of an instance into a live record
+
+class Person
+ann = Person(name="Ann", age=36, city="Oslo")
+card = ann.{name, age}
+assert: card, {name: "Ann", age: 36}
+ann.age = 37
+card
+# return: {"name":"Ann","age":37}
+---
 # Nucleoid interpolates f-strings and string templates
 
 first = "Ada"

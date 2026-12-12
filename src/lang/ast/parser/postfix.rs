@@ -34,8 +34,7 @@ impl Parser {
                 Token::Dot if self.range_operator().is_some() => break,
                 Token::Dot => {
                     self.advance();
-                    let property = self.member_property()?;
-                    expression = self.member(expression, property);
+                    expression = self.member_or_pick(expression)?;
                 }
                 Token::LeftBracket => {
                     expression = self.subscript(expression, &mut chain)?;

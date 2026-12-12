@@ -11,6 +11,7 @@ use indexmap::IndexMap;
 
 use crate::error::{Error, Result};
 use crate::graph::{NodeKey, ShapeKey};
+use crate::lang::ast::identifier::{SNAPSHOT, snapshot};
 use crate::lang::ast::{EnumMember, Expr, ObjectEntry};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
@@ -31,6 +32,7 @@ impl<'a> Object<'a> {
         match self.node {
             Expr::ObjectLiteral(entries) => runtime.evaluate_object_literal(entries, scope),
             Expr::SpreadObject(entries) => runtime.evaluate_spread_object(entries, scope),
+            Expr::Pick { object, properties } => runtime.evaluate_pick(object, properties, scope),
             Expr::Enum(members) => Ok(runtime.create_enum(members)),
             other => Err(Error::type_error(format!("{other} is not an object"))),
         }
@@ -50,6 +52,35 @@ impl Runtime {
         }
 
         Ok(self.create_anonymous(properties))
+    }
+
+    fn evaluate_pick(
+        &mut self,
+        object: &Expr,
+        properties: &[String],
+        scope: &mut Scope,
+    ) -> Result<Value> {
+        let reads = properties.iter().any(|property| property != SNAPSHOT);
+        self.depth += 1;
+        let base = if reads {
+            self.evaluate(object, scope)
+        } else {
+            self.read_value(object, scope)
+        };
+        self.depth -= 1;
+        let base = base?;
+        let mut picked = IndexMap::new();
+
+        for property in properties {
+            let value = if property == SNAPSHOT {
+                snapshot(object, base.clone())?
+            } else {
+                self.read_property(&base, property)
+            };
+            picked.insert(property.clone(), value);
+        }
+
+        Ok(self.create_anonymous(picked))
     }
 
     fn evaluate_spread_object(

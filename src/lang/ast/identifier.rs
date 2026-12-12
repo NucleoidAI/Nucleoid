@@ -13,6 +13,8 @@ use crate::runtime::Runtime;
 use crate::scope::Scope;
 use crate::value::{ObjectId, Value};
 
+pub(crate) const SNAPSHOT: &str = "value";
+
 #[derive(Debug)]
 pub struct Identifier<'a> {
     pub node: &'a Expr,
@@ -122,7 +124,7 @@ impl Runtime {
         property: &str,
         scope: &mut Scope,
     ) -> Result<Value> {
-        if property == "value" {
+        if property == SNAPSHOT {
             return self.read_value(object, scope);
         }
 
@@ -198,7 +200,7 @@ impl Runtime {
 
     /// `x.value` reads the current value without recording a dependency. The
     /// path must already be defined.
-    fn read_value(&mut self, object: &Expr, scope: &mut Scope) -> Result<Value> {
+    pub(crate) fn read_value(&mut self, object: &Expr, scope: &mut Scope) -> Result<Value> {
         let saved = self.null_read;
         let value = self.with_tracking(TrackingMode::Isolated, |runtime| {
             runtime.evaluate(object, scope)
@@ -206,16 +208,7 @@ impl Runtime {
         self.null_read = saved;
 
         let (value, _) = value?;
-
-        if value.is_undefined() {
-            let name = match object {
-                Expr::Identifier(name) if name == SELECTOR_PARAMETER => ".value".to_string(),
-                _ => object.path().unwrap_or_else(|| object.to_string()),
-            };
-            return Err(Error::not_defined(name));
-        }
-
-        Ok(value)
+        snapshot(object, value)
     }
 
     /// An assignment used as an expression, which writes a local or a property
@@ -252,6 +245,18 @@ impl Runtime {
             other => Err(Error::syntax(format!("Cannot assign to {other}"))),
         }
     }
+}
+
+pub(crate) fn snapshot(object: &Expr, value: Value) -> Result<Value> {
+    if value.is_undefined() {
+        let name = match object {
+            Expr::Identifier(name) if name == SELECTOR_PARAMETER => ".value".to_string(),
+            _ => object.path().unwrap_or_else(|| object.to_string()),
+        };
+        return Err(Error::not_defined(name));
+    }
+
+    Ok(value)
 }
 
 fn read_this(scope: &Scope) -> Result<Value> {
