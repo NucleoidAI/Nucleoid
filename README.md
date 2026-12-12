@@ -3757,6 +3757,30 @@ fair
   rule again. See the
   [root contract](nucleoid.spec.md#counting-quantifiers).
 
+## Semicolon-separated list rows
+
+**Semicolon rows lay out a grid that follows its fill color**
+
+```nuc
+fill = 3
+grid = [
+    0, fill, 2;
+    fill, 1, 0
+]
+assert: grid[1], [3, 1, 0]
+fill = 7
+grid
+# return: [[0,7,2],[7,1,0]]
+```
+
+- [NUC 199](docs/nuc-0199.md) separates the rows of a list literal with
+  semicolons, as MATLAB, Octave and Julia write a matrix: `[a, b; c, d]` is
+  the list of rows `[[a, b], [c, d]]`, and each row is an ordinary list.
+- `grid` holds two rows of three cells, one row per line, so `grid[1]` is
+  its second row. The cells stay live: setting `fill` to `7` repaints both
+  cells that read it. See the
+  [root contract](nucleoid.spec.md#semicolon-separated-list-rows).
+
 ## F-strings and string templates
 
 **F-strings and string templates keep a shop's price tags live**

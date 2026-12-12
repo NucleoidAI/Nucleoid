@@ -5216,6 +5216,28 @@ fits
   it again. See [NUC 176](nuc-0176.md) and the
   [root contract](../nucleoid.spec.md#counting-quantifiers).
 
+## Semicolon-separated list rows
+
+**Semicolon rows draw a live image of every shape**
+
+```nuc
+class Shape
+Shape(c=4)
+bar = Shape(c=6)
+images = Shape.map(s -> [0, s.c; s.c, 0])
+assert: images[0], [[0, 4], [4, 0]]
+bar.c = 2
+images[1]
+# return: [[0,2],[2,0]]
+```
+
+- Each shape's image is a two-by-two grid written row by row: the callback
+  `s -> [0, s.c; s.c, 0]` builds the rows `[0, s.c]` and `[s.c, 0]`, which
+  put the shape's color on the anti-diagonal.
+- `images` maps over the population, so it follows every change: recoloring
+  `bar` redraws its image. See [NUC 199](nuc-0199.md) and the
+  [root contract](../nucleoid.spec.md#semicolon-separated-list-rows).
+
 ## F-strings and string templates
 
 **F-strings and string templates keep a weather report live**

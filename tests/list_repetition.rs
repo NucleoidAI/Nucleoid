@@ -386,7 +386,7 @@ fn only_the_new_cases_call_repeat_beside_the_string_cases_and_they_run_every_ass
     assert_eq!(calls, 7);
     assert_eq!(strings, 15);
     assert_eq!(assertions, 10);
-    assert_eq!(cases, 1527);
+    assert_eq!(cases, 1533);
 }
 
 #[test]

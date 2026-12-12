@@ -3387,6 +3387,15 @@ ana.shift = night
 covered
 # return: false
 ---
+# Nucleoid writes a grid row by row with semicolons and keeps it live
+
+a = 2
+grid = [a, 0; 0, a]
+assert: grid, [[2, 0], [0, 2]]
+a = 5
+grid
+# return: [[5,0],[0,5]]
+---
 # Nucleoid interpolates f-strings and string templates
 
 first = "Ada"

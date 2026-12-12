@@ -11,6 +11,9 @@ pub(super) enum ListSeparators {
 
 impl Parser {
     pub(super) fn list_literal(&mut self) -> Result<Expr> {
+        if self.list_holds_rows() {
+            return self.list_rows();
+        }
         let mut items = Vec::new();
 
         while !self.check(&Token::RightBracket) {
@@ -36,7 +39,7 @@ impl Parser {
         Ok(Expr::List(items))
     }
 
-    fn list_line_break(&self) -> bool {
+    pub(super) fn list_line_break(&self) -> bool {
         let position = self.here();
         self.list_separators == ListSeparators::PhysicalLines
             && !matches!(self.peek(), Token::Identifier(name) if name == "is")
@@ -46,5 +49,23 @@ impl Parser {
                     (boundary.line, boundary.column)
                 })
                 .is_ok()
+    }
+
+    pub(super) fn list_holds(&self, wanted: &Token) -> bool {
+        let mut depth = 0usize;
+        for spanned in self.tokens.iter().skip(self.position) {
+            match &spanned.token {
+                Token::LeftParen | Token::LeftBracket | Token::LeftBrace => depth += 1,
+                Token::RightParen | Token::RightBracket | Token::RightBrace => {
+                    let Some(outer) = depth.checked_sub(1) else {
+                        return false;
+                    };
+                    depth = outer;
+                }
+                token if depth == 0 && token == wanted => return true,
+                _ => {}
+            }
+        }
+        false
     }
 }

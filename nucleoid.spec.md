@@ -9897,6 +9897,65 @@ t.promote(bob)
   specify the executable behavior. `tests/multi_axis_subscripts.rs`
   executes the rest.
 
+## Semicolon-separated list rows
+
+- [NUC 199](docs/nuc-0199.md) separates the rows of a list literal with
+  semicolons, as MATLAB, Octave and Julia write a matrix: `[a, b; c, d]`
+  is the list of rows `[[a, b], [c, d]]`. A row is an ordinary list, and
+  no keyword, token kind, error type or message is added.
+- **Forms.** A list literal holds rows when a semicolon stands directly
+  inside its brackets, outside every nested parenthesis, bracket and brace.
+  Semicolons separate the rows, and commas separate the cells of a row:
+  `[4, 9; 2, 7]` is `[[4, 9], [2, 7]]`, `[5; 8]` is the column
+  `[[5], [8]]`, and rows may differ in length, as `[6; 2, 9]` is
+  `[[6], [2, 9]]`. A final semicolon closes the last row, so `[6, 1, 3;]`
+  is the one row `[[6, 1, 3]]`, and a row may end with a comma before its
+  semicolon or the closing `]`, as a list may: `[1, 2,; 3]` is
+  `[[1, 2], [3]]`. A row holds at least one cell, so `[;]`, `[1; ; 2]` and
+  `[1;;]` raise `SyntaxError("Unexpected ';'")`, positioned at the token
+  after the stray semicolon.
+- **Lines.** Each row may stand on a line of its own, ending with its
+  semicolon, and the cells of a row may be separated by line breaks as
+  [Newline-separated list elements](#newline-separated-list-elements)
+  separates list items. A line break never begins a row: only a semicolon
+  does.
+- **Cells.** A cell is any item that a list holds: an expression, a
+  conditional, a lambda or an arrow function, a list, or a list of rows, as
+  in `[[1; 2]; [3; 4]]`. In the value of an `is` assignment each cell is an
+  item position, so `xs is [red; blue]` holds `[["red"], ["blue"]]` while
+  neither name is defined. A list of rows is never a comprehension:
+  `[x for x in xs; 3]` keeps its accepted error.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before: the accepted passes and the
+  runs of [Definite descriptions](#definite-descriptions) and the runs
+  before them, with every retry pass, probe and tentative statement they
+  hold. Only when all of them fail, and the tokens hold a semicolon whose
+  innermost open bracket is a `[`, or a template, f-string or string
+  template whose text holds a semicolon, the sequence runs once more,
+  reading rows in every pass, probe, tentative statement and template
+  interpolation, with the readings of the definite-description run. Its
+  first success is the result. When it fails too, the input reports
+  whichever error lies furthest into the source, by line and column, the
+  earlier one on a tie. A mustache group never reads rows, so
+  `"{{[1; 2]}}"` stays text.
+- **Meaning.** A list of rows builds the syntax tree of the nested list
+  that it spells, so it evaluates, depends, renders and fails exactly as
+  that list does: `grid = [a, 0; 0, a]` re-derives when `a` changes,
+  `why grid` reports the rule `grid = [[a,0],[0,a]]`, and class-level
+  rules, `.value` snapshots, transactions and `suppose` treat it as the
+  nested list. `grid[1][0]` and `grid[1, 0]` read a cell. Each row counts
+  one nesting level against the expression limit, as the inner `[` of the
+  nested spelling does.
+- Only inputs that failed to parse at the accepted revision change: they
+  may now parse, or report another error, the one where the rows reading
+  stops further. So `[a; b] = [1, 2]` now parses, and running it raises
+  `SyntaxError("Cannot assign to [[a],[b]]")` at line 1, column 1, as
+  `[[a], [b]] = [1, 2]` does. The three entries beginning
+  `Nucleoid separates the rows of a list literal with semicolons` through
+  `Nucleoid applies semicolon rows in a class level rule and rolls back a failed statement`
+  specify the executable behavior. `tests/semicolon_list_rows.rs` executes
+  the rest.
+
 ## Integer range literals
 
 - [NUC 148](docs/nuc-0148.md) adds two range operators that build a list of
@@ -33036,6 +33095,38 @@ assert: allowed, true
 Loan(member=bo)
 allowed
 # return: false
+---
+# Nucleoid separates the rows of a list literal with semicolons
+
+grid = [4, 9; 2, 7]
+column = [5; 8]
+row = [6, 1, 3;]
+assert: [grid[1][0], column[1][0], row[0][2]], [2, 8, 3]
+[grid, column, row]
+# return: [[[4,9],[2,7]],[[5],[8]],[[6,1,3]]]
+---
+# Nucleoid reads rows of different lengths laid out one per line
+
+steps = [
+    6;
+    2, 9;
+    4, 1, 7
+]
+assert: steps, [[6], [2, 9], [4, 1, 7]]
+steps.map(s -> s.length)
+# return: [1,2,3]
+---
+# Nucleoid applies semicolon rows in a class level rule and rolls back a failed statement
+
+class Tile
+$Tile.box = [$Tile.w, 0; 0, $Tile.h]
+t = Tile(w=3, h=5)
+if t.box[1][1] > 6: throw "tall"
+assert: t.box, [[3, 0], [0, 5]]
+try: t.h = 7 catch: assert: [error, t.box], ["tall", [[3, 0], [0, 5]]]
+t.w = 4
+t.box
+# return: [[4,0],[0,5]]
 ---
 # Nucleoid interpolates f-strings and keeps them live
 

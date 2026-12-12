@@ -6,6 +6,7 @@ use super::indexed::Indexed;
 use super::nones::Nones;
 use super::paths::Paths;
 use super::patterns::Patterns;
+use super::rows::Rows;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Run {
@@ -17,6 +18,7 @@ pub(super) struct Run {
     pub(super) indexed: Indexed,
     pub(super) double_stars: DoubleStars,
     pub(super) descriptions: Descriptions,
+    pub(super) rows: Rows,
 }
 
 impl Run {
@@ -29,6 +31,7 @@ impl Run {
         indexed: Indexed::Accepted,
         double_stars: DoubleStars::Accepted,
         descriptions: Descriptions::Accepted,
+        rows: Rows::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -69,5 +72,10 @@ impl Run {
     pub(super) const DESCRIBED: Self = Self {
         descriptions: Descriptions::Read,
         ..Self::STARRED
+    };
+
+    pub(super) const ROWED: Self = Self {
+        rows: Rows::Read,
+        ..Self::DESCRIBED
     };
 }

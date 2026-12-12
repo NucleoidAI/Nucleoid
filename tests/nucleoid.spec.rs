@@ -24633,6 +24633,54 @@ allowed
 # return: false"#);
 }
 
+/// Nucleoid separates the rows of a list literal with semicolons
+#[rustfmt::skip]
+#[test]
+fn separates_the_rows_of_a_list_literal_with_semicolons() {
+    runner()("grid = [4, 9; 2, 7]\ncolumn = [5; 8]\nrow = [6, 1, 3;]\nassert: [grid[1][0], column[1][0], row[0][2]], [2, 8, 3]\n[grid, column, row]\n# return: [[[4,9],[2,7]],[[5],[8]],[[6,1,3]]]");
+    let mut run = runner();
+    run("grid = [4, 9; 2, 7]");
+    run("column = [5; 8]");
+    run("row = [6, 1, 3;]");
+    assert_eq!(run("[grid[1][0], column[1][0], row[0][2]]"), serde_json::json!([2, 8, 3]));
+    run(r#"[grid, column, row]
+
+# return: [[[4,9],[2,7]],[[5],[8]],[[6,1,3]]]"#);
+}
+
+/// Nucleoid reads rows of different lengths laid out one per line
+#[rustfmt::skip]
+#[test]
+fn reads_rows_of_different_lengths_laid_out_one_per_line() {
+    runner()("steps = [\n    6;\n    2, 9;\n    4, 1, 7\n]\nassert: steps, [[6], [2, 9], [4, 1, 7]]\nsteps.map(s -> s.length)\n# return: [1,2,3]");
+    let mut run = runner();
+    run(r#"steps = [
+    6;
+    2, 9;
+    4, 1, 7
+]"#);
+    assert_eq!(run("steps"), serde_json::json!([[6], [2, 9], [4, 1, 7]]));
+    run(r#"steps.map(s -> s.length)
+
+# return: [1,2,3]"#);
+}
+
+/// Nucleoid applies semicolon rows in a class level rule and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn applies_semicolon_rows_in_a_class_level_rule_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Tile
+$Tile.box = [$Tile.w, 0; 0, $Tile.h]
+t = Tile(w=3, h=5)
+if t.box[1][1] > 6: throw "tall"
+assert: t.box, [[3, 0], [0, 5]]
+try: t.h = 7 catch: assert: [error, t.box], ["tall", [[3, 0], [0, 5]]]
+t.w = 4
+t.box
+# return: [[4,0],[0,5]]"#);
+}
+
 /// Nucleoid interpolates f-strings and keeps them live
 #[rustfmt::skip]
 #[test]

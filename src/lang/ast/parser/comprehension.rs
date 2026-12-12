@@ -37,21 +37,7 @@ impl Parser {
     }
 
     fn list_holds_for(&self) -> bool {
-        let mut depth = 0usize;
-        for spanned in self.tokens.iter().skip(self.position) {
-            match spanned.token {
-                Token::LeftParen | Token::LeftBracket | Token::LeftBrace => depth += 1,
-                Token::RightParen | Token::RightBracket | Token::RightBrace => {
-                    let Some(outer) = depth.checked_sub(1) else {
-                        return false;
-                    };
-                    depth = outer;
-                }
-                Token::Keyword(Keyword::For) if depth == 0 => return true,
-                _ => {}
-            }
-        }
-        false
+        self.list_holds(&Token::Keyword(Keyword::For))
     }
 
     pub(super) fn comprehension(&mut self, start: usize, element: Expr) -> Result<Expr> {

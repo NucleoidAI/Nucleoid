@@ -764,7 +764,9 @@ Full detail: [NUC 2](nuc-0002.md).
   `{expression}`; see
   [Mustache string interpolation](#mustache-string-interpolation-nuc-187).
 - `true`, `false`, `null`.
-- Lists in brackets; objects in braces, with quoted or bare keys.
+- Lists in brackets, whose rows a semicolon may separate, as in `[a, b; c, d]`
+  ([Semicolon-separated list rows](#semicolon-separated-list-rows)); objects in
+  braces, with quoted or bare keys.
 - Regular expressions between slashes.
 
 ```
@@ -1507,6 +1509,23 @@ column(1)
 - Up to its first slice axis a multi-axis subscript is the chain of single subscripts, and it renders as that chain, as `grid[2][1]`, in `why`, in the standing conditions that `--graph` lists and in error messages; a slice that other axes follow renders as written without spaces, as `grid[:,3]`. Assigning to either raises `SyntaxError("Cannot assign to <target>")` with that rendering. See the authoritative [multi-axis subscripts](../nucleoid.spec.md#multi-axis-subscripts) section.
 
 Full detail: [NUC 180](nuc-0180.md).
+
+### Semicolon-separated list rows
+
+```
+a = 2
+grid = [a, 0; 0, a]
+assert: grid, [[2, 0], [0, 2]]
+a = 5
+grid
+```
+
+- This is the complete `Nucleoid writes a grid row by row with semicolons and keeps it live` program in `tests/reference.md`, without its title and expected-return metadata; it returns `[[5, 0], [0, 5]]`.
+- [NUC 199](nuc-0199.md) separates the rows of a list literal with semicolons, as MATLAB, Octave and Julia write a matrix: `[a, b; c, d]` is the list of rows `[[a, b], [c, d]]` and `[a; b]` is the column `[[a], [b]]`. A final semicolon closes the last row, so `[a, b;]` is the one row `[[a, b]]`, and a row may end with a comma, as a list may. Rows may differ in length, stand on lines of their own and hold any item that a list holds, lists of rows included.
+- A list of rows is the nested list that it spells, so `grid[1][0]` and `grid[1, 0]` read a cell, and its cells stay live: `grid` follows `a`. It renders as that nested list, as `[[a,0],[0,a]]`, in the rule that `why` reports, in the condition nodes that `--graph` lists and in error messages.
+- A list reads as rows only when a semicolon stands directly inside its brackets, and only inputs that the accepted parser rejects are read with rows, so every accepted program keeps its reading. A row holds at least one cell, so `[;]` and `[1; ; 2]` raise `SyntaxError("Unexpected ';'")`, and an input that the accepted parser rejected may now report another error, the one where the final reading stops further. A mustache group never reads rows. See the authoritative [semicolon-separated list rows](../nucleoid.spec.md#semicolon-separated-list-rows) section.
+
+Full detail: [NUC 199](nuc-0199.md).
 
 ---
 
@@ -7436,6 +7455,7 @@ item not in collection                 its negation; not item in xs is (not item
 item !in collection                    Kotlin spelling: exactly item not in collection, ! and in adjacent (NUC 135)
 start..<end                            the list of integers from start up to, not including, end (NUC 148)
 start..=end                            the list of integers from start through end; between comparisons and + (NUC 148)
+[a, b; c, d]                           the list of rows [[a, b], [c, d]]; a final ; closes the last row (NUC 199)
 f"text {expression}"                   f-string; {{ and }} are braces and $ is text (NUC 177)
 "text ${expression} $name"             quoted strings interpolate; \$ is a dollar sign (NUC 177)
 "text {{expression}}"                  mustache interpolation; other braces stay text (NUC 187)

@@ -1,0 +1,12 @@
+{"id":"synth-199-0001","description":"A semicolon separates the rows of a two by two grid","code":"grid = [1, 2; 3, 4]\nassert(grid, [[1, 2], [3, 4]])\ngrid[1][0]","return":"3"}
+{"id":"synth-199-0002","description":"Rows of different lengths make a ragged list of rows","code":"tri = [1; 2, 3; 4, 5, 6]\nassert(tri.map(r -> r.length), [1, 2, 3])\ntri[2]","return":"[4,5,6]"}
+{"id":"synth-199-0003","description":"A final semicolon closes a single row","code":"row = [7, 8, 9;]\nassert(row.length, 1)\nrow[0]","return":"[7,8,9]"}
+{"id":"synth-199-0004","description":"A column lists one cell per row","code":"col = [5; 6; 7]\nassert(col, [[5], [6], [7]])\ncol.map(r -> r[0])","return":"[5,6,7]"}
+{"id":"synth-199-0005","description":"Rows laid out on lines of their own form an identity matrix","code":"m = [\n    1, 0, 0;\n    0, 1, 0;\n    0, 0, 1\n]\nassert(m[1], [0, 1, 0])\nm.map(r -> r.indexOf(1))","return":"[0,1,2]"}
+{"id":"synth-199-0006","description":"The cells of a row literal stay live when a variable they read changes","code":"k = 2\nscale = [k, 0; 0, k]\nassert(scale, [[2, 0], [0, 2]])\nk = 3\nscale[1][1]","return":"3"}
+{"id":"synth-199-0007","description":"A class level rule writes each instance's corners as rows","code":"class Box\n$Box.corners = [$Box.x, $Box.y; $Box.x + $Box.w, $Box.y + $Box.h]\nb = Box(x=1, y=2, w=3, h=4)\nassert(b.corners, [[1, 2], [4, 6]])\nb.w = 5\nb.corners[1]","return":"[6,6]"}
+{"id":"synth-199-0008","description":"Lists of rows nest inside the rows of another list","code":"blocks = [[1; 2]; [3; 4]]\nassert(blocks[0], [[[1], [2]]])\nblocks[1][0][1]","return":"[4]"}
+{"id":"synth-199-0009","description":"A multi-axis subscript reads a cell and a column of a row literal","code":"g = [1, 2, 3; 4, 5, 6]\nassert(g[1, 2], 6)\ng[:, 0]","return":"[1,4]"}
+{"id":"synth-199-0010","description":"An is assignment reads each bare cell of a row as a word","code":"palette is [red, green; blue, black]\nassert(palette[1], [\"blue\", \"black\"])\npalette[0][1]","return":"\"green\""}
+{"id":"synth-199-0011","description":"A failed update rolls back and the rows keep their last value","code":"n = 1\npair = [n; n + 1]\nif pair[1][0] > 5: throw \"big\"\ntry: n = 9 catch: assert(error, \"big\")\nassert(pair, [[1], [2]])\nn = 2\npair","return":"[[2],[3]]"}
+{"id":"synth-199-0012","description":"An f-string interpolates a row literal as JSON and follows its cells","code":"side = 2\nlabel = f\"rows {[side, 0; 0, side]}\"\nassert(label, \"rows [[2,0],[0,2]]\")\nside = 4\nlabel","return":"\"rows [[4,0],[0,4]]\""}

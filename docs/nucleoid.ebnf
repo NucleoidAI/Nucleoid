@@ -251,16 +251,16 @@ truthyValueAssignment
  *   UnaryOp::Word, which reads that name when something defines it and
  *   otherwise its own text.
  * - Item positions: each expression of a listDisplay without a
- *   comprehension, the expression of each valuedObjectProperty
- *   entry, and the expression after ASSIGN of each 'name ASSIGN expression'
- *   argument of a label call, which primary defines. They lie anywhere in
- *   the value, through every construct, including conditions, branches,
- *   grouping parentheses, subscripts, slice bounds and steps, stage
- *   arguments, quantifiers, counting quantifiers, none quantifiers,
- *   definite descriptions and comprehension sources, except inside
- *   function, lambda and arrow bodies, comprehension elements and filters,
- *   template interpolations, the value of an inner assignment operator and
- *   the target of an assignment operator.
+ *   comprehension, every cell of its rows included, the expression of each
+ *   valuedObjectProperty entry, and the expression after ASSIGN of each
+ *   'name ASSIGN expression' argument of a label call, which primary
+ *   defines. They lie anywhere in the value, through every construct,
+ *   including conditions, branches, grouping parentheses, subscripts, slice
+ *   bounds and steps, stage arguments, quantifiers, counting quantifiers,
+ *   none quantifiers, definite descriptions and comprehension sources,
+ *   except inside function, lambda and arrow bodies, comprehension elements
+ *   and filters, template interpolations, the value of an inner assignment
+ *   operator and the target of an assignment operator.
  * - Conditions, grouping parentheses, operands of other operators,
  *   positional call arguments, the 'name ASSIGN expression' arguments of
  *   other calls, objectKey, shorthand 'name' entries, spread sources,
@@ -1395,6 +1395,23 @@ listDisplay
     ::= LBRACK
         (expression (comprehension | (listElementSeparator expression)* COMMA?))?
         RBRACK                                              /* Expr::List */
+      | LBRACK listRow (SEMI listRow)* SEMI? RBRACK         /* Expr::List of rows */
+
+/* Read only in the rowed run of the parse-pass contract (NUC 199), and only
+   when a bounded token scan from the LBRACK finds SEMI before the RBRACK
+   that closes it, outside every nested LPAREN, LBRACK and LBRACE. Such a
+   display reads only as rows, never as the first form or a comprehension.
+   Each listRow builds an Expr::List of its cells, so '[a, b; c, d]' builds
+   the tree of '[[a, b], [c, d]]', and each row counts one nesting level
+   against the expression limit, as the inner LBRACK of that spelling does.
+   A cell reads as an item of the first form: an item position, with the
+   same listLineBreak between cells in the physical-lines restart. A row
+   holds at least one cell, so SEMI where a cell begins raises that cell's
+   error: '[;]', '[1; ; 2]' and '[1;;]' fail with "Unexpected ';'". A COMMA
+   or listLineBreak may end a row before SEMI or RBRACK, a line break alone
+   never begins one, and a mustache group never reads one. */
+listRow
+    ::= expression (listElementSeparator expression)* COMMA?
 
 listElementSeparator
     ::= COMMA
@@ -2046,6 +2063,22 @@ REGEX_ESCAPE
  * "Unexpected keyword 'in'". Every input that an earlier run parses keeps
  * its parse, and so does every expressionInput: parse_expression returns
  * the name 'the' for 'the x in xs: x', its accepted reading.
+ * Only when that entire sequence fails, the described run included, and the
+ * tokens hold SEMI whose innermost open bracket is an LBRACK, or a template
+ * whose text holds ';', the whole sequence runs once more from a fresh
+ * parser, with the original tokens and physical-line metadata, reading
+ * countingQuantifier, pathRepetition, the further axes, the listPattern,
+ * the noneQuantifier, the repeatAsStmt, the doubleStarSpread, the
+ * definiteDescription and the listRow of NUC 199: the rowed run. Every
+ * restart, rewind, probe, tentative statement, range run, ISOLATED run and
+ * interpolation of that run reads all nine. Its first success is the
+ * result. When it fails too, its error replaces the error above only when
+ * it lies further into the source, by line and column, so a tie keeps the
+ * earlier error: 'xs = [;]' keeps the accepted "Unexpected ';'", since both
+ * errors lie at the RBRACK, while 'xs = [1; ; 2]' reports the rowed run's
+ * "Unexpected ';'" at the 2, which lies further than the accepted
+ * "Expected ']' but found ';'". Every input that an earlier run parses
+ * keeps its parse, and so does every expressionInput.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -2066,12 +2099,12 @@ REGEX_ESCAPE
  * in a group reads only when another statement asks for the receivers pass,
  * as an implicitTarget does. A group never reads an implicitTarget itself.
  * A group's own sequence ends with the pattern run and never takes the
- * none run, the indexed run, the starred run or the described run, even in
- * a program that those runs read, so a group such as
+ * none run, the indexed run, the starred run, the described run or the
+ * rowed run, even in a program that those runs read, so a group such as
  * '{{(none x in xs: x)}}' is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
- * '{{ {**o}.a }}' (NUC 196) and '{{(the x in xs: x)}}' (NUC 198), while
- * '{{ {...o}.a }}' interpolates.
+ * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198) and
+ * '{{[1; 2]}}' (NUC 199), while '{{ {...o}.a }}' interpolates.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -2151,6 +2184,9 @@ REGEX_ESCAPE
  *                             of the argument at position 0, in the pattern
  *                             run; also [a, b] => e, with one parameter
  *                             (NUC 182).
+ * [a, b; c, d]             -> [[a, b], [c, d]], in the rowed run; a final
+ *                             ';' closes the last row, so [a, b;] ->
+ *                             [[a, b]] (NUC 199).
  * every C, any C, all C    -> $C; every C inside an ifStmt is an error.
  * $C is w                  -> $C.w = true, also spelled every C is w,
  *                             any C is w and all C is w.
@@ -2418,8 +2454,8 @@ REGEX_ESCAPE
  * parser\primary.rs consult before a key; Run in parser\run.rs, which
  * holds the readings of every run as one value, with the constants
  * ACCEPTED, COUNTED, PATHED, SUBSCRIPTED, DESTRUCTURED, NEGATED, INDEXED,
- * STARRED and DESCRIBED, each the one before with one more reading; the
- * starred run in parser\source.rs, with the run carried whole through
+ * STARRED, DESCRIBED and ROWED, each the one before with one more reading;
+ * the starred run in parser\source.rs, with the run carried whole through
  * every restart there, the range run in parser\range.rs and
  * interpolations in parser\template.rs, and the accepted runs that
  * mustache groups keep in parser\braces.rs; the unchanged
@@ -2439,4 +2475,14 @@ REGEX_ESCAPE
  * parser\template.rs, and the accepted runs that mustache groups keep in
  * parser\braces.rs; Quantifier::The in src\lang\ast\mod.rs and the
  * evaluation in src\lang\ast\quantified.rs.
+ * Semicolon-separated list rows: the Rows mode, the gate and the row
+ * readings in parser\rows.rs, which listDisplay in parser\list.rs consults
+ * before its first item, with the listLineBreak it shares and the
+ * bracket-depth scan for a ';' at the list's own depth, the scan that
+ * parser\comprehension.rs also uses for a comprehension's 'for'; the
+ * rowed run in parser\source.rs, with the run carried whole through every
+ * restart there, the range run in parser\range.rs and interpolations in
+ * parser\template.rs, and the accepted runs that mustache groups keep in
+ * parser\braces.rs; the unchanged Expr::List in src\lang\ast\mod.rs, its
+ * evaluation and its rendering.
  */

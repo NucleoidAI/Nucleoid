@@ -26,6 +26,7 @@ mod predicate;
 mod primary;
 mod range;
 mod receiver;
+mod rows;
 mod run;
 mod section;
 mod self_parameter;

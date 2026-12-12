@@ -51,11 +51,19 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_descriptions() {
+        let failed = if self.mentions_descriptions() {
+            match self.attempt_run(parse, line_breaks, Run::DESCRIBED) {
+                Ok(parsed) => return Ok(parsed),
+                Err(described) => furthest(failed, described),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_rows() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::DESCRIBED)
-            .map_err(|described| furthest(failed, described))
+        self.attempt_run(parse, line_breaks, Run::ROWED)
+            .map_err(|rowed| furthest(failed, rowed))
     }
 
     pub(super) fn attempt_accepted_runs<T>(
