@@ -18,7 +18,7 @@ impl Parser {
                 return Err(self.error("Expression has too many operands"));
             }
 
-            let right = self.logical_and()?;
+            let right = self.thrown_or(self.context, Self::logical_and)?;
             left = Expr::Logical {
                 operator: LogicalOp::Or,
                 left: Box::new(left),

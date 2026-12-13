@@ -3420,6 +3420,12 @@ bo.wins = 6
 winning
 # return: true
 ---
+# Nucleoid throws from the else branch of an expression bodied function
+
+def inverse n => 1 / n if n else throw "no inverse of " + n
+try: inverse(0) catch: [error, inverse(4)]
+# return: ["no inverse of 0",0.25]
+---
 # Nucleoid interpolates f-strings and string templates
 
 first = "Ada"

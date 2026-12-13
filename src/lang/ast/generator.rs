@@ -96,6 +96,9 @@ fn write_logical(
 ) -> fmt::Result {
     match operator {
         LogicalOp::And => write!(f, "{left}&&{right}"),
+        LogicalOp::Or if matches!(right.expression, Expr::Throw(_)) => {
+            write!(f, "({left}||{right})")
+        }
         LogicalOp::Or => write!(f, "{left}||{right}"),
         LogicalOp::Coalesce => write!(f, "({left}??{right})"),
     }

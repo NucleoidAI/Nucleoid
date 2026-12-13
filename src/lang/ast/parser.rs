@@ -36,6 +36,7 @@ mod source;
 mod statement;
 mod template;
 mod tentative;
+mod throws;
 
 use std::collections::{BTreeMap, HashMap};
 

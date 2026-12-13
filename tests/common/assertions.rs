@@ -160,9 +160,10 @@ fn expression_assertions(expression: &Expr, assertions: &mut Vec<String>) {
                 expression_assertions(part, assertions);
             }
         }
-        Expr::Unary { operand, .. } | Expr::Delete(operand) | Expr::Of { operand, .. } => {
-            expression_assertions(operand, assertions)
-        }
+        Expr::Unary { operand, .. }
+        | Expr::Delete(operand)
+        | Expr::Throw(operand)
+        | Expr::Of { operand, .. } => expression_assertions(operand, assertions),
         Expr::Binary { left, right, .. }
         | Expr::Logical { left, right, .. }
         | Expr::Assign {

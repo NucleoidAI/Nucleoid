@@ -71,7 +71,8 @@ fn push_children<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) 
         Expr::Member { object, .. }
         | Expr::Transitive { object, .. }
         | Expr::Pick { object, .. }
-        | Expr::Delete(object) => {
+        | Expr::Delete(object)
+        | Expr::Throw(object) => {
             pending.push(object);
         }
         Expr::Version { reference, .. } => pending.push(reference),

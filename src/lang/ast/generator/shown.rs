@@ -324,7 +324,6 @@ impl<'a> Shown<'a> {
 
 impl fmt::Display for Shown<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let shown = *self;
         match self.expression {
             Expr::Null => f.write_str("null"),
             Expr::Bool(bool) => write!(f, "{bool}"),
@@ -333,29 +332,29 @@ impl fmt::Display for Shown<'_> {
             Expr::Template(parts) => write_template(f, parts),
             Expr::Interpolated(parts) => write_interpolated(f, parts),
             Expr::Regex(pattern) => write!(f, "/{pattern}/"),
-            Expr::Identifier(name) => shown.name(f, name),
+            Expr::Identifier(name) => self.name(f, name),
             Expr::ClassRef(name) => write!(f, "${name}"),
             Expr::ObjectRef(id) => f.write_str(id),
             Expr::This => f.write_str("this"),
-            Expr::Super(arguments) => shown.super_call(f, arguments),
-            Expr::Member { .. } | Expr::Pick { .. } => shown.member(f),
-            Expr::Transitive { .. } => shown.transitive(f),
-            Expr::Version { .. } => shown.version(f),
-            Expr::Index { object, index } => shown.index(f, object, index),
-            Expr::Slice { .. } | Expr::SteppedSlice { .. } => shown.slice(f),
-            Expr::Subscript { object, axes } => shown.subscript(f, object, axes),
-            Expr::Call { callee, arguments } => shown.call(f, callee, arguments),
-            Expr::Unary { operator, operand } => write_unary(f, *operator, shown.inner(operand)),
+            Expr::Super(arguments) => self.super_call(f, arguments),
+            Expr::Member { .. } | Expr::Pick { .. } => self.member(f),
+            Expr::Transitive { .. } => self.transitive(f),
+            Expr::Version { .. } => self.version(f),
+            Expr::Index { object, index } => self.index(f, object, index),
+            Expr::Slice { .. } | Expr::SteppedSlice { .. } => self.slice(f),
+            Expr::Subscript { object, axes } => self.subscript(f, object, axes),
+            Expr::Call { callee, arguments } => self.call(f, callee, arguments),
+            Expr::Unary { operator, operand } => write_unary(f, *operator, self.inner(operand)),
             Expr::Binary {
                 operator,
                 left,
                 right,
-            } => shown.binary(f, *operator, left, right),
+            } => self.binary(f, *operator, left, right),
             Expr::Logical {
                 operator,
                 left,
                 right,
-            } => shown.logical(f, *operator, left, right),
+            } => self.logical(f, *operator, left, right),
             // Both spellings render as one grouped symbol form. The grouping
             // keeps a conditional operand distinct from its enclosing operator
             // in graph keys, as `(c?a:b)+1` and `(c?a:b+1)` are different.
@@ -363,28 +362,29 @@ impl fmt::Display for Shown<'_> {
                 condition,
                 consequent,
                 alternate,
-            } => shown.conditional(f, condition, consequent, alternate),
-            Expr::List(items) => shown.list(f, items),
-            Expr::ObjectLiteral(entries) => write_object_literal(f, shown, entries),
-            Expr::SpreadObject(entries) => write_spread_object(f, shown, entries),
+            } => self.conditional(f, condition, consequent, alternate),
+            Expr::List(items) => self.list(f, items),
+            Expr::ObjectLiteral(entries) => write_object_literal(f, *self, entries),
+            Expr::SpreadObject(entries) => write_spread_object(f, *self, entries),
             Expr::Function(_) | Expr::Destructured { .. } => write_callable(f, self.expression),
             Expr::Assign { target, value } => write!(f, "{target}={value}"),
-            Expr::Delete(operand) => shown.delete(f, operand),
+            Expr::Delete(operand) => self.delete(f, operand),
+            Expr::Throw(exception) => write!(f, "throw {}", self.inner(exception)),
             Expr::Reason { .. }
             | Expr::Depth { .. }
             | Expr::Path { .. }
             | Expr::Combine { .. }
             | Expr::Union { .. }
-            | Expr::Xor { .. } => shown.link(f),
+            | Expr::Xor { .. } => self.link(f),
             Expr::Model => f.write_str("model"),
             Expr::Quantified {
                 quantifier,
                 binder,
                 collection,
                 condition,
-            } => shown.quantified(f, *quantifier, binder, collection, condition),
-            Expr::Counted { .. } => shown.counted(f),
-            Expr::Of { noun, operand } => write_of(f, noun.as_str(), shown.inner(operand)),
+            } => self.quantified(f, *quantifier, binder, collection, condition),
+            Expr::Counted { .. } => self.counted(f),
+            Expr::Of { noun, operand } => write_of(f, noun.as_str(), self.inner(operand)),
             Expr::Enum(members) => write!(f, "enum{{{}}}", join(members)),
         }
     }

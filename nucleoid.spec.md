@@ -3420,6 +3420,113 @@ statement positions; caught values and transaction recovery are unchanged.
   specify the executable behavior. `tests/except_clauses.rs` executes the
   rest.
 
+## Throw expressions
+
+- [NUC 200](docs/nuc-0200.md) lets `throw EXPR` stand as an operand where a
+  value is chosen, as C# and Kotlin allow:
+  `stock = stocks[item] ?? throw "no " + item` stores the lookup when it
+  is not null and otherwise raises `"no " + item`. No token, keyword, error
+  type or message is added.
+- **Positions.** A throw expression is an operand in exactly these
+  positions:
+  - the right operand of `??`, `||` and `or`, in chains too, as in
+    `a ?? b ?? throw "none"`;
+  - the consequent and the alternate of `condition ? consequent : alternate`,
+    and the alternate of `consequent if condition else alternate`;
+  - the expression body of every lambda and expression-bodied function:
+    `->` and `=>` lambdas in every accepted parameter spelling, Python's
+    `lambda NAMES:`, and the `def` definitions whose `=>` or `->` is
+    followed by an expression, as in `def double(n) => n * 2`, in every
+    parameter spelling, the bare ones of
+    [Bare single-parameter named arrows](#bare-single-parameter-named-arrows)
+    and the sections after it included, with the indented body of
+    [Indented named arrow expressions](#indented-named-arrow-expressions),
+    as functions, methods and `init`. A `def` whose arrow body is a whole
+    throw expression has the throw statement as its body:
+    `def fail(m) => throw m` is `def fail(m):` with the indented `throw m`.
+
+  These positions hold wherever the enclosing construct stands:
+  declarations, class-level rules, statements, function, method and lambda
+  bodies, `return` values, call arguments, list items, object values, `if`
+  and `while` headers, quantifier conditions, `assert:` statements, `is`
+  values, a comprehension's element, guard and source, and template,
+  f-string and string-template interpolations. The operator sections `?? REST` and
+  `|| REST` are the lambdas `v -> v ?? REST` and `v -> v || REST`, so
+  `names.map(?? throw "unnamed")` throws for the first null name.
+- **The operand** is read as the throw statement reads its own: the whole
+  expression that follows `throw`, which ends where the enclosing context
+  ends an expression, at a comma, at the `:` that ends a `?` consequent, at
+  a closing bracket or at the end of the statement. So
+  `a ?? throw "x" ?? b` throws the value of `"x" ?? b`, and
+  `n -> throw "x" if n <= 0 else n` always throws: it throws the value of
+  the conditional `"x" if n <= 0 else n`, as the statement
+  `throw "x" if n <= 0 else n` does. A throw expression is therefore never
+  the consequent of a Python conditional, and
+  `size = throw "x" if n <= 0 else n` keeps its accepted error, since a
+  whole assignment value is not a position. To end a throw expression
+  earlier, parenthesize what encloses it, as in `(a ?? throw "x") ?? b`.
+- **Meaning.** A throw expression evaluates its operand and then fails
+  exactly as the throw statement does for that value: the same error and
+  message, the position of the statement that is running, the same value
+  bound by `catch NAME` and by the `error` of `catch:`, and the same
+  rollback. It is evaluated only on the branch that selects it: the right
+  operand of `??` when the left is null or undefined, of `||` and `or` when
+  the left is falsy, the selected branch of a conditional, and a lambda's
+  or function's body when it is called. An operand that is not evaluated
+  has no effects, raises nothing and adds no dependency.
+- Declarations and class-level rules that hold a throw expression stay
+  live and follow every name and property that their evaluation reads, as
+  for any other operand. A change whose new value reaches the throw fails, and the
+  transaction rolls it back, so the source keeps its value and every
+  derived value its own; a construction that reaches one leaves the
+  population unchanged, and a declaration that throws when it is first run
+  is not recorded. A lambda's or function's throw expression reads the
+  parameters of its own body, which a standing `if` cannot reach. A program
+  gives exactly what its helper twin gives, the program in which every
+  `throw EXPR` that stands as an operand is written `oops(EXPR)` after a
+  definition `def oops(m): throw m`, apart from that definition and its
+  graph node, the rendered rule text and the steps that the calls spend.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before, with the runs of
+  [Most quantifiers](#most-quantifiers) and the runs before it. Only when
+  all of them fail, and the tokens hold the keyword `throw` right after
+  `??`, `||`, `or`, `?`, `:`, `else`, `->` or `=>`, or after `->` or `=>`
+  and any line breaks, semicolons and indentation, as an indented named
+  arrow body begins, or a template, f-string or string template whose text
+  holds `throw`, the sequence
+  runs once more, reading throw expressions in every pass with the
+  readings of the most run. Its first success is the result. When it fails
+  too, the input reports whichever error lies further into the source, by
+  line and column, the earlier one on a tie. So every input that the
+  accepted parser parses keeps its parse and behavior: the juxtapositions
+  `r = a ?? b throw "c"` and `f = m -> m throw "x"` still end in a throw
+  statement, and mustache groups never read throw expressions, in any pass,
+  so `"{{x ?? throw 'a'}}"` keeps its text.
+- **Kept readings.** Everywhere else `throw` keeps its accepted reading: the
+  throw statement where a statement starts, and otherwise its accepted
+  error, as a rule `SyntaxError("Unexpected keyword 'throw'")`, for a whole
+  assignment value of any kind, a `return` value, a call argument, a list
+  item, an object value, a whole comprehension element, `(throw x)`, the
+  operand of `-`, `!`, `not` or `typeof`, the right operand of `&&`, `and`
+  and every other binary operator, a whole `if` or `while` condition and a
+  whole template or f-string interpolation. `x is throw 1` keeps its
+  reading as the statements `x`, `is` and `throw 1`.
+- **Rendering.** A throw expression renders as `throw EXPR` inside the
+  canonical rendering of what holds it, never in parentheses of its own, so
+  `y = x ?? throw "none"` is reported as the rule `y = (x??throw "none")` in
+  `why` and `affects`. `||` and `or` whose right operand is a throw
+  expression render in parentheses, as `??` and conditionals always do, so
+  `y = x or throw "none"` renders `y = (x||throw "none")`.
+- **REPL.** The native REPL buffers a line or header that holds throw
+  expressions exactly as it buffers the same line with a call in their
+  place, colon-free `if`, `else if`, `elif` and `while` headers included.
+- The three entries beginning
+  `Nucleoid throws from the right of a nullish coalescing and keeps a lookup live`
+  through
+  `Nucleoid throws from a conditional in a lambda body that reads its parameter`
+  specify the executable behavior. `tests/throw_expressions.rs` executes
+  the rest, the native REPL's buffering included.
+
 ## Default named constructors
 
 - An ordinary `class Student(name, age):` accepts `Student("Can", 20)`,
@@ -33464,6 +33571,31 @@ try: art.students.push({score: 20}); assert: art.passing, false; throw 1 catch: 
 math.mark = 55
 [math.passing, art.passing]
 # return: [true,true]
+---
+# Nucleoid throws from the right of a nullish coalescing and keeps a lookup live
+
+item = "apple"
+stock = {apple: 3, pear: 0}[item] ?? throw "no " + item
+try: item = "kiwi" catch: assert: [error, item, stock], ["no kiwi", "apple", 3]
+item = "pear"
+stock
+# return: 0
+---
+# Nucleoid throws for a falsy value in a class level rule and rolls back a failed statement
+
+class Room
+$Room.area = $Room.width * $Room.depth || throw "no area for " + $Room.name
+hall = Room(name="hall", width=4, depth=3)
+try: Room(name="attic", width=5, depth=0) catch: assert: [error, Room.length], ["no area for attic", 1]
+try: hall.depth = 0 catch: [error, hall.depth, hall.area]
+# return: ["no area for hall",3,12]
+---
+# Nucleoid throws from a conditional in a lambda body that reads its parameter
+
+xs = [3, 1]
+doubled = xs.map(x -> x > 0 ? x * 2 : throw "bad " + x)
+try: xs.push(-1) catch: [error, xs, doubled]
+# return: ["bad -1",[3,1],[6,2]]
 ---
 # Nucleoid interpolates f-strings and keeps them live
 

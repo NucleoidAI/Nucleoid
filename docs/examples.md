@@ -5287,6 +5287,29 @@ winners
   wins. See [NUC 202](nuc-0202.md) and the
   [root contract](../nucleoid.spec.md#most-quantifiers).
 
+## Throw expressions
+
+**Throw expressions keep empty shifts out of the hours total**
+
+```nuc
+class Shift
+day = Shift(hours=8)
+total = Shift.sum(s -> s.hours or throw "empty shift")
+try: day.hours = 0 catch: assert: [error, total], ["empty shift", 8]
+Shift(hours=4)
+total
+# return: 12
+```
+
+- `Shift.sum` adds up the hours of every shift through its callback, and
+  `or throw` rejects a shift without any. Emptying `day` throws inside the
+  callback, so the change rolls back and `total` keeps `8`, while a new
+  four-hour shift joins the total.
+- A class-level `if !$Shift.hours: throw "empty shift"` beside
+  `total = Shift.sum(.hours)` would say the same in a statement of its own.
+  See [NUC 200](nuc-0200.md) and the
+  [root contract](../nucleoid.spec.md#throw-expressions).
+
 ## F-strings and string templates
 
 **F-strings and string templates keep a weather report live**

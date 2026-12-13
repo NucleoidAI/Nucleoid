@@ -3829,6 +3829,30 @@ dial.reading = 9
   joins, two of four is not more than half, so the same change stands. See
   the [root contract](nucleoid.spec.md#most-quantifiers).
 
+## Throw expressions
+
+**Throw expressions reject a parcel packing that has no fee**
+
+```nuc
+class Parcel
+$Parcel.fee = {box: 2, bag: 0}[$Parcel.pack] ?? throw "no fee for " + $Parcel.pack
+gift = Parcel(pack="bag")
+try: gift.pack = "crate" catch: assert: [error, gift.fee], ["no fee for crate", 0]
+gift.pack = "box"
+gift.fee
+# return: 2
+```
+
+- [NUC 200](docs/nuc-0200.md) lets `throw` stand inside an expression:
+  after `??`, `||` and `or`, in the branches of a conditional and as the
+  body of a lambda or an expression-bodied function. It raises exactly what
+  the `throw` statement raises, and only when its branch is taken.
+- The class-level rule looks up every parcel's fee. A bag's fee of `0`
+  stands, since `??` replaces only null, while repacking the gift in a
+  crate, which has no fee, throws, so the change rolls back and the gift
+  keeps its bag and its fee. See the
+  [root contract](nucleoid.spec.md#throw-expressions).
+
 ## F-strings and string templates
 
 **F-strings and string templates keep a shop's price tags live**

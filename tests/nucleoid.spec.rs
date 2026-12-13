@@ -24773,6 +24773,43 @@ math.mark = 55
 # return: [true,true]"#);
 }
 
+/// Nucleoid throws from the right of a nullish coalescing and keeps a lookup live
+#[rustfmt::skip]
+#[test]
+fn throws_from_the_right_of_a_nullish_coalescing_and_keeps_a_lookup_live() {
+    let mut run = runner();
+    run(r#"item = "apple"
+stock = {apple: 3, pear: 0}[item] ?? throw "no " + item
+try: item = "kiwi" catch: assert: [error, item, stock], ["no kiwi", "apple", 3]
+item = "pear"
+stock
+# return: 0"#);
+}
+
+/// Nucleoid throws for a falsy value in a class level rule and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn throws_for_a_falsy_value_in_a_class_level_rule_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Room
+$Room.area = $Room.width * $Room.depth || throw "no area for " + $Room.name
+hall = Room(name="hall", width=4, depth=3)
+try: Room(name="attic", width=5, depth=0) catch: assert: [error, Room.length], ["no area for attic", 1]
+try: hall.depth = 0 catch: [error, hall.depth, hall.area]
+# return: ["no area for hall",3,12]"#);
+}
+
+/// Nucleoid throws from a conditional in a lambda body that reads its parameter
+#[rustfmt::skip]
+#[test]
+fn throws_from_a_conditional_in_a_lambda_body_that_reads_its_parameter() {
+    let mut run = runner();
+    run(r#"xs = [3, 1]
+doubled = xs.map(x -> x > 0 ? x * 2 : throw "bad " + x)
+try: xs.push(-1) catch: [error, xs, doubled]
+# return: ["bad -1",[3,1],[6,2]]"#);
+}
+
 /// Nucleoid interpolates f-strings and keeps them live
 #[rustfmt::skip]
 #[test]

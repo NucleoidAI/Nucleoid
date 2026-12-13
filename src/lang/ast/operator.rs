@@ -42,6 +42,7 @@ impl<'a> Operator<'a> {
             } => runtime.evaluate_binary(*operator, left, right, scope),
             Expr::Assign { target, value } => runtime.assign_expression(target, value, scope),
             Expr::Delete(operand) => runtime.delete(operand, scope),
+            Expr::Throw(exception) => Err(runtime.thrown(exception, scope)),
             other => Err(Error::type_error(format!("{other} is not an operator"))),
         }
     }
@@ -61,7 +62,9 @@ fn walk_operands<'a>(node: &'a Expr, accumulator: &mut Vec<&'a Expr>) {
             walk_operands(left, accumulator);
             walk_operands(right, accumulator);
         }
-        Expr::Unary { operand, .. } | Expr::Delete(operand) => walk_operands(operand, accumulator),
+        Expr::Unary { operand, .. } | Expr::Delete(operand) | Expr::Throw(operand) => {
+            walk_operands(operand, accumulator);
+        }
         Expr::Conditional {
             condition,
             consequent,

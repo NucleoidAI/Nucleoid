@@ -546,11 +546,11 @@ bareParameter
 
 defBody
     ::= arrow indentedExpression
-      | arrow expression
+      | arrow (throwExpression | expression)
       | suite
 
 indentedExpression
-    ::= indentedStart lineSeparator* expression lineSeparator* DEDENT
+    ::= indentedStart lineSeparator* (throwExpression | expression) lineSeparator* DEDENT
 
 parameters
     ::= LPAREN (parameter (COMMA parameter)* COMMA?)? RPAREN
@@ -754,11 +754,49 @@ classRoot
 
 conditional
     ::= coalesce
-        (QUESTION clauseExpression COLON conditional
-        | IF coalesce ELSE conditional)?                     /* Expr::Conditional, right */
+        (QUESTION (throwExpression | clauseExpression)
+         COLON (throwExpression | conditional)
+        | IF coalesce ELSE (throwExpression | conditional))? /* Expr::Conditional, right */
 
 coalesce
-    ::= pipeline (COALESCE coalesce)?                        /* Expr::Logical, right */
+    ::= pipeline (COALESCE (throwExpression | coalesce))?    /* Expr::Logical, right */
+
+/*
+ * Throw-expression contract (NUC 200):
+ * - It is read only in the throw run of the parse-pass contract, and only
+ *   as the right operand of COALESCE, OR_OR or OR, as the consequent or
+ *   the alternate of a conditional, the alternate after ELSE of its Python
+ *   form included, and as an arrowBody, the body of a lambdaExpression or
+ *   an arrow defBody, indented or not, wherever those stand. A section
+ *   continues an expression, so one that begins with COALESCE or OR_OR
+ *   reads it too. Every other position keeps its accepted error: an
+ *   assignment value, a RETURN value, an argument, an item, an object
+ *   value, a grouping, a comprehension element, an operand of AND_AND,
+ *   AND or any other operator, the left operand of COALESCE, the Python
+ *   form's consequent, a header condition and the top level of an
+ *   interpolation.
+ * - Its operand is an expression, read as the THROW statement reads its
+ *   own: it takes every operator after it, a conditional and an assignment
+ *   included, so 'x ?? throw "a" ? 1 : 2' is 'x ?? throw ("a" ? 1 : 2)'
+ *   and 'y ?? throw x = 5' throws the assignment's value. It keeps the
+ *   context of its position, so in a consequent it is a clauseExpression,
+ *   which the conditional's COLON ends; elsewhere it ends where that
+ *   expression ends, at a COMMA, a closing bracket, a comprehension's FOR
+ *   or the end of the statement.
+ * - A def whose arrow body is a whole throwExpression has the body of the
+ *   THROW statement, so 'def f(m) => throw m' is 'def f(m):' with the
+ *   indented 'throw m'.
+ * - It builds Expr::Throw and renders as 'throw ' and its operand. OR_OR
+ *   and OR with a throwExpression on the right render in parentheses, as
+ *   COALESCE and the conditional always do.
+ * - It raises as the THROW statement raises: it evaluates its operand and
+ *   throws that value, with the same error kind, at the position of the
+ *   statement that runs it. COALESCE evaluates it only for a null left
+ *   value, OR_OR and OR only for a falsy one, and a conditional only on the
+ *   branch its condition selects.
+ */
+throwExpression
+    ::= THROW expression                  /* Expr::Throw */
 
 pipeline
     ::= logicalOr (PIPE stage)*
@@ -785,7 +823,7 @@ stage
       | XOR LPAREN expression RPAREN                         /* Expr::Xor */
 
 logicalOr
-    ::= logicalAnd ((OR_OR | OR) logicalAnd)*                 /* Expr::Logical, left */
+    ::= logicalAnd ((OR_OR | OR) (throwExpression | logicalAnd))* /* Expr::Logical, left */
 
 logicalAnd
     ::= equality ((AND_AND | AND) equality)*                 /* Expr::Logical, left */
@@ -1233,6 +1271,7 @@ arrow
 /* Braces directly after an arrow are always a block, not an object literal. */
 arrowBody
     ::= block
+      | throwExpression
       | expression
 
 /* EVERY builds the ALL node and renders as 'all' (NUC 98). */
@@ -1472,7 +1511,7 @@ spelledClass
    lambdas, since ')' follows 'int', but a single 'assert' parameter never
    forms one. */
 lambdaExpression
-    ::= LAMBDA (name (COMMA name)*)? COLON expression
+    ::= LAMBDA (name (COMMA name)*)? COLON (throwExpression | expression)
 
 listDisplay
     ::= LBRACK
@@ -2198,6 +2237,28 @@ REGEX_ESCAPE
  * parses keeps its parse, and so does every expressionInput:
  * parse_expression returns the name 'most' for 'most x in xs: x', its
  * accepted reading.
+ * Only when that entire sequence fails, the most run included, and the
+ * tokens hold THROW directly after COALESCE, OR_OR, OR, QUESTION, COLON,
+ * ELSE or an arrow, or after an arrow and any NEWLINE, SEMI and INDENT
+ * tokens, as an indentedExpression begins, or a template whose text holds
+ * 'throw', the whole sequence runs once more from
+ * a fresh parser, with the original tokens and physical-line metadata,
+ * reading countingQuantifier, pathRepetition, the further axes, the
+ * listPattern, the noneQuantifier, the repeatAsStmt, the doubleStarSpread,
+ * the definiteDescription, the listRow, the pick, the mostQuantifier and
+ * the throwExpression of NUC 200: the throw run. Every restart, rewind,
+ * probe, tentative statement, range run, ISOLATED run and interpolation of
+ * that run reads all twelve. Its first success is the result. When it
+ * fails too, its error replaces the error above only when it lies further
+ * into the source, by line and column, so a tie keeps the earlier error:
+ * 'r = c ? throw "a"' before a line break keeps the accepted "Unexpected
+ * keyword 'throw'" at the "a", while at the end of the input it reports
+ * the throw run's "Expected ':' but found end of input", which lies
+ * further, and 'r = x ?? throw' before a line break reports the throw
+ * run's "Unexpected end of line" at the start of the next line. Every
+ * input that an earlier run parses keeps its parse, and so does every
+ * expressionInput: 'r = a ?? b throw "c"' keeps the assignment
+ * 'r = a ?? b' and the THROW statement after it.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -2219,21 +2280,23 @@ REGEX_ESCAPE
  * as an implicitTarget does. A group never reads an implicitTarget itself.
  * A group's own sequence ends with the pattern run and never takes the
  * none run, the indexed run, the starred run, the described run, the
- * rowed run, the picked run or the most run, even in a program that those
- * runs read, so a group such as '{{(none x in xs: x)}}' is text (NUC 189),
- * and so are '{{ ((n) -> { repeat n as k: pass; return k })(3) }}'
- * (NUC 195), '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
- * '{{[1; 2]}}' (NUC 199), '{{ o.{a} }}' (NUC 201) and
- * '{{(most x in xs: x)}}' (NUC 202), while '{{ {...o}.a }}' interpolates.
+ * rowed run, the picked run, the most run or the throw run, even in a
+ * program that those runs read, so a group such as '{{(none x in xs: x)}}'
+ * is text (NUC 189), and so are
+ * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
+ * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
+ * '{{[1; 2]}}' (NUC 199), '{{ o.{a} }}' (NUC 201),
+ * '{{(most x in xs: x)}}' (NUC 202) and '{{x ?? throw "a"}}' (NUC 200),
+ * while '{{ {...o}.a }}' interpolates.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
  *   Statements are nested too deeply / Expressions are nested too deeply.
  *   Each statement takes a level, and so does each nested expression:
  *   every grouping, item, argument, body, clause and value, and every
- *   operand of a prefix operator, reasoning prefix, noun query, NEW or
- *   DELETE, every '**' exponent and every conditional alternate. Operator
- *   chains do not; MAX_CHAIN bounds them.
+ *   operand of a prefix operator, reasoning prefix, noun query, NEW,
+ *   DELETE or throwExpression, every '**' exponent and every conditional
+ *   alternate. Operator chains do not; MAX_CHAIN bounds them.
  * MAX_CHAIN = 128, operator chains:
  *   Expression has too many operands.
  * MAX_CHAIN = 128, postfix/selector/assignment paths:
@@ -2576,8 +2639,8 @@ REGEX_ESCAPE
  * parser\primary.rs consult before a key; Run in parser\run.rs, which
  * holds the readings of every run as one value, with the constants
  * ACCEPTED, COUNTED, PATHED, SUBSCRIPTED, DESTRUCTURED, NEGATED, INDEXED,
- * STARRED, DESCRIBED, ROWED, PICKED and MAJORITY, each the one before with
- * one more reading;
+ * STARRED, DESCRIBED, ROWED, PICKED, MAJORITY and THROWN, each the one
+ * before with one more reading;
  * the starred run in parser\source.rs, with the run carried whole through
  * every restart there, the range run in parser\range.rs and
  * interpolations in parser\template.rs, and the accepted runs that
@@ -2641,4 +2704,21 @@ REGEX_ESCAPE
  * Quantifier::Most in src\lang\ast\mod.rs and the evaluation in
  * src\lang\ast\quantified.rs, with the counting loop it shares with
  * Expr::Counted.
+ * Throw expressions: the Throws mode, the gate and thrown_or, which reads
+ * a THROW where its position allows one, in parser\throws.rs; the
+ * positions in parser\expression.rs, the consequent and the alternate of
+ * the conditional and the coalescing chain, the logical_or chain of
+ * parser\precedence.rs, the arrow and lambda bodies of parser\primary.rs
+ * through expression_body, and the arrow body of a def in
+ * parser\function.rs, which turns a whole throw into Stmt::Throw; the
+ * throw run in parser\source.rs, with the run carried whole through every
+ * restart there, the range run in parser\range.rs and interpolations in
+ * parser\template.rs, and the accepted runs that mustache groups keep in
+ * parser\braces.rs; Expr::Throw in src\lang\ast\mod.rs; its evaluation
+ * in Runtime::thrown, which the THROW statement shares, in
+ * src\nuc\throw.rs, reached through src\lang\ast\typed.rs and
+ * src\lang\ast\operator.rs; the stored form in src\nuc\expression.rs; the
+ * reads in src\expression\children.rs, src\lang\ast\analysis.rs and
+ * parser\is_assignment.rs; the rendering in generator\shown.rs and
+ * generator.rs.
  */

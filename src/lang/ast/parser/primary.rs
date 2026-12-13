@@ -211,7 +211,7 @@ impl Parser {
                 parser.braced().map(FunctionBody::Block)
             } else {
                 parser
-                    .expression_in(parser.context)
+                    .expression_body()
                     .map(|body| FunctionBody::Expression(Box::new(body)))
             }
         });
@@ -286,7 +286,7 @@ impl Parser {
         }
         self.expect(&Token::Colon)?;
         let items = self.leave_items();
-        let body = self.function_body(|parser| parser.expression_in(parser.context));
+        let body = self.function_body(Self::expression_body);
         self.items = items;
         let body = body?;
 

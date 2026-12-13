@@ -371,7 +371,7 @@ fn only_the_new_cases_write_definite_descriptions_and_they_run_every_assertion()
     assert_eq!(written, 6);
     assert_eq!(assertions, 16);
     assert_eq!(returns, 5);
-    assert_eq!(cases, 1545);
+    assert_eq!(cases, 1551);
 }
 
 #[test]

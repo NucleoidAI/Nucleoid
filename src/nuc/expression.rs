@@ -59,7 +59,8 @@ impl Runtime {
             | Expr::Conditional { .. }
             | Expr::Quantified { .. }
             | Expr::Counted { .. }
-            | Expr::Unary { .. } => self.freeze_operator(expression, scope),
+            | Expr::Unary { .. }
+            | Expr::Throw(_) => self.freeze_operator(expression, scope),
             Expr::Call { .. } | Expr::Super(_) | Expr::Of { .. } => {
                 self.freeze_call(expression, scope)
             }
@@ -255,6 +256,7 @@ impl Runtime {
                 operator: *operator,
                 operand: Box::new(self.freeze(operand, scope)?),
             },
+            Expr::Throw(exception) => Expr::Throw(Box::new(self.freeze(exception, scope)?)),
             Expr::Quantified {
                 quantifier,
                 binder,

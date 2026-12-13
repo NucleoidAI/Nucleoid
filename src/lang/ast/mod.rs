@@ -282,6 +282,7 @@ pub enum Expr {
         value: Box<Expr>,
     },
     Delete(Box<Expr>),
+    Throw(Box<Expr>),
     Reason {
         stage: Stage,
         source: Box<Expr>,

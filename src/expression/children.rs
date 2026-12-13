@@ -37,6 +37,7 @@ pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'
         Expr::Template(parts) | Expr::Interpolated(parts) => visit_template(parts, visit),
         Expr::Unary { .. }
         | Expr::Delete(_)
+        | Expr::Throw(_)
         | Expr::Of { .. }
         | Expr::Binary { .. }
         | Expr::Logical { .. }
@@ -141,9 +142,10 @@ fn visit_quantified<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) 
 
 fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
     match expression {
-        Expr::Unary { operand, .. } | Expr::Delete(operand) | Expr::Of { operand, .. } => {
-            visit(operand);
-        }
+        Expr::Unary { operand, .. }
+        | Expr::Delete(operand)
+        | Expr::Throw(operand)
+        | Expr::Of { operand, .. } => visit(operand),
         Expr::Binary { left, right, .. }
         | Expr::Logical { left, right, .. }
         | Expr::Assign {

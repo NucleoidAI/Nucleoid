@@ -9,6 +9,7 @@ use super::paths::Paths;
 use super::patterns::Patterns;
 use super::picks::Picks;
 use super::rows::Rows;
+use super::throws::Throws;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Run {
@@ -23,6 +24,7 @@ pub(super) struct Run {
     pub(super) rows: Rows,
     pub(super) picks: Picks,
     pub(super) majorities: Majorities,
+    pub(super) throws: Throws,
 }
 
 impl Run {
@@ -38,6 +40,7 @@ impl Run {
         rows: Rows::Accepted,
         picks: Picks::Accepted,
         majorities: Majorities::Accepted,
+        throws: Throws::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -93,5 +96,10 @@ impl Run {
     pub(super) const MAJORITY: Self = Self {
         majorities: Majorities::Read,
         ..Self::PICKED
+    };
+
+    pub(super) const THROWN: Self = Self {
+        throws: Throws::Read,
+        ..Self::MAJORITY
     };
 }

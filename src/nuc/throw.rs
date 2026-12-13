@@ -19,8 +19,17 @@ impl Throw {
     }
 
     pub fn run(&mut self, runtime: &mut Runtime, scope: &mut Scope) -> Result<Outcome> {
-        let value = runtime.evaluate(&self.exception, scope)?;
-        Err(Error::thrown(value))
+        Err(runtime.thrown(&self.exception, scope))
+    }
+}
+
+impl Runtime {
+    #[must_use]
+    pub(crate) fn thrown(&mut self, exception: &Expr, scope: &mut Scope) -> Error {
+        match self.evaluate(exception, scope) {
+            Ok(value) => Error::thrown(value),
+            Err(error) => error,
+        }
     }
 }
 

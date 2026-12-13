@@ -3273,7 +3273,9 @@ Full detail: [NUC 8](nuc-0008.md), [NUC 12](nuc-0012.md), [NUC 18](nuc-0018.md),
 
 - A statement and every rule it triggers form one transaction.
 - If anything throws, the whole transaction is rolled back and the state is exactly as before.
-- `throw` raises a value: a string, a number, or a resolved reference.
+- `throw` raises a value: a string, a number, or a resolved reference. It
+  is a statement, and under [NUC 200](nuc-0200.md) also an operand in the
+  positions of [Throw expressions](#throw-expressions).
 - Blocks, including nested blocks, are single transactions.
 - An instance rejected at creation is not registered and its name is not bound.
 - Instances created earlier in a failing loop are rolled back too.
@@ -3476,7 +3478,38 @@ share
   unbinds it. See the
   [root contract](../nucleoid.spec.md#python-style-except-clauses).
 
-Full detail: [NUC 9](nuc-0009.md), [NUC 46](nuc-0046.md), [NUC 119](nuc-0119.md), [NUC 122](nuc-0122.md), [NUC 147](nuc-0147.md).
+### Throw expressions
+
+```
+def inverse n => 1 / n if n else throw "no inverse of " + n
+try: inverse(0) catch: [error, inverse(4)]
+```
+
+- This is the complete
+  `Nucleoid throws from the else branch of an expression bodied function`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `["no inverse of 0", 0.25]`.
+- [NUC 200](nuc-0200.md) lets `throw EXPR` stand as an operand: the right
+  operand of `??`, `||` and `or`, either branch of `c ? a : b`, the
+  alternate of `a if c else b`, and the body of a lambda or an
+  expression-bodied function, wherever these stand. It raises exactly what
+  the statement `throw EXPR` raises, with the same position, caught value
+  and rollback, and only when its branch is taken, so `inverse(4)` returns
+  `0.25`.
+- The operand is the whole expression that follows, as for the statement:
+  `n -> throw "x" if n <= 0 else n` always throws the value of the
+  conditional, and `size = throw "x" if n <= 0 else n` keeps
+  `SyntaxError("Unexpected keyword 'throw'")`, as every other position does,
+  among them assignment values, `return` values, call arguments, list
+  items, object values and `(throw x)`.
+- Declarations and class-level rules that hold a throw expression stay live
+  and roll back the changes and constructions that reach it. Only an input
+  that the accepted parser and its later runs reject is read with throw
+  expressions, so a juxtaposed `r = a ?? b throw "c"` still ends in a throw
+  statement, and mustache groups keep their text. See the
+  [root contract](../nucleoid.spec.md#throw-expressions).
+
+Full detail: [NUC 9](nuc-0009.md), [NUC 46](nuc-0046.md), [NUC 119](nuc-0119.md), [NUC 122](nuc-0122.md), [NUC 147](nuc-0147.md), [NUC 200](nuc-0200.md).
 
 ---
 
@@ -7631,6 +7664,7 @@ record = {**base, "qty": 1}            the same spread, as Python and Ruby write
 record = person.{name, age}            pick properties: {name: person.name, age: person.age} (NUC 201)
 
 throw value                            raise a value
+a ?? throw value                       raise as an operand after ??, || and or, in conditional branches and expression bodies (NUC 200)
 try:                                   run the body; a failure rolls it back
     statement
 catch name:                            then runs this suite with the error bound

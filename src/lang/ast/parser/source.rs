@@ -75,11 +75,19 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_majorities() {
+        let failed = if self.mentions_majorities() {
+            match self.attempt_run(parse, line_breaks, Run::MAJORITY) {
+                Ok(parsed) => return Ok(parsed),
+                Err(majority) => furthest(failed, majority),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_throws() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::MAJORITY)
-            .map_err(|majority| furthest(failed, majority))
+        self.attempt_run(parse, line_breaks, Run::THROWN)
+            .map_err(|thrown| furthest(failed, thrown))
     }
 
     pub(super) fn attempt_accepted_runs<T>(

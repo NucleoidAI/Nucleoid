@@ -1,10 +1,12 @@
 use std::sync::Arc;
 
 use super::class::initializer;
-use super::{FunctionSpelling, ParameterList, Parser, ScalarLiteral};
+use super::{ExpressionContext, FunctionSpelling, ParameterList, Parser, ScalarLiteral};
 use crate::error::{Position, Result};
 use crate::lang::ast::lexer::{Keyword, Token, unescape};
-use crate::lang::ast::{Function, FunctionBody, ListPattern, Parameter, ParameterDefault, Stmt};
+use crate::lang::ast::{
+    Expr, Function, FunctionBody, ListPattern, Parameter, ParameterDefault, Stmt,
+};
 
 impl ParameterList {
     pub(super) fn plain(parameters: Vec<Parameter>) -> Self {
@@ -225,12 +227,15 @@ impl Parser {
             self.expect(&Token::Indent)?;
             self.skip_newlines();
         }
-        let expression = self.expression()?;
+        let body = match self.thrown_or(ExpressionContext::Ordinary, Self::expression)? {
+            Expr::Throw(exception) => Stmt::Throw(*exception),
+            expression => Stmt::Return(Some(expression)),
+        };
         if indented {
             self.skip_newlines();
             self.expect(&Token::Dedent)?;
         }
-        Ok(vec![Stmt::Return(Some(expression))])
+        Ok(vec![body])
     }
 
     fn parameter(&mut self) -> Result<Parameter> {

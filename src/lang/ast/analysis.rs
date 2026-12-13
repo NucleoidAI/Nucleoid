@@ -88,9 +88,10 @@ impl Expr {
             | Expr::Xor { .. }
             | Expr::Model => true,
             Expr::Transitive { object, .. } => object.contains_reasoning(),
-            Expr::Unary { operand, .. } | Expr::Delete(operand) | Expr::Of { operand, .. } => {
-                operand.contains_reasoning()
-            }
+            Expr::Unary { operand, .. }
+            | Expr::Delete(operand)
+            | Expr::Throw(operand)
+            | Expr::Of { operand, .. } => operand.contains_reasoning(),
             Expr::Binary { left, right, .. }
             | Expr::Logical { left, right, .. }
             | Expr::Assign {

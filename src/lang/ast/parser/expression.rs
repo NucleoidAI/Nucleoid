@@ -47,14 +47,20 @@ impl Parser {
     /// its top-level `:` belongs to the enclosing construct, never to a
     /// contextual `lambda`.
     pub(super) fn clause_expression(&mut self) -> Result<Expr> {
-        self.clause_expression_with(Branches::Plain)
+        self.clause(|clause| clause.assignment_expression(Branches::Plain))
     }
 
-    fn clause_expression_with(&mut self, branches: Branches) -> Result<Expr> {
-        self.within(true, |parser| {
-            parser.nested_expression_in(ExpressionContext::Clause, |clause| {
-                clause.assignment_expression(branches)
+    fn consequent(&mut self, branches: Branches) -> Result<Expr> {
+        self.clause(|clause| {
+            clause.thrown_or(ExpressionContext::Clause, |branch| {
+                branch.assignment_expression(branches)
             })
+        })
+    }
+
+    fn clause(&mut self, parse: impl FnOnce(&mut Self) -> Result<Expr>) -> Result<Expr> {
+        self.within(true, |parser| {
+            parser.nested_expression_in(ExpressionContext::Clause, parse)
         })
     }
 
@@ -187,8 +193,7 @@ impl Parser {
         let end = self.position;
 
         let (condition, consequent) = if self.eat(&Token::Question) {
-            let consequent =
-                self.branch(branches, |parser| parser.clause_expression_with(branches))?;
+            let consequent = self.branch(branches, |parser| parser.consequent(branches))?;
             self.expect(&Token::Colon)?;
             (operand, consequent)
         } else if let Some(condition) = self.python_condition() {
@@ -198,7 +203,9 @@ impl Parser {
         };
 
         let alternate = self.branch(branches, |parser| {
-            parser.nested_expression(|alternate| alternate.conditional_with(branches))
+            parser.thrown_or(parser.context, |plain| {
+                plain.nested_expression(|alternate| alternate.conditional_with(branches))
+            })
         })?;
         Ok(Expr::Conditional {
             condition: Box::new(condition),
@@ -291,7 +298,7 @@ impl Parser {
                 return Err(self.error("Expression has too many operands"));
             }
 
-            let next = self.pipeline()?;
+            let next = self.thrown_or(self.context, Self::pipeline)?;
             lefts.push(std::mem::replace(&mut last, next));
         }
 

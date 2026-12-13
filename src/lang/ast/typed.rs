@@ -61,7 +61,8 @@ impl<'a> Ast<'a> {
             | Expr::Logical { .. }
             | Expr::Conditional { .. }
             | Expr::Assign { .. }
-            | Expr::Delete(_) => Ast::Operator(operator::Operator::new(node)),
+            | Expr::Delete(_)
+            | Expr::Throw(_) => Ast::Operator(operator::Operator::new(node)),
             Expr::Reason { .. }
             | Expr::Depth { .. }
             | Expr::Path { .. }
