@@ -7062,7 +7062,9 @@ covered
   A null collection stores `null`, and a collection that is neither null
   nor a list or instance list raises
   `TypeError("<collection> is not a collection")`.
-- `exactly`, `at`, `least` and `most` stay ordinary names. Only an input
+- `exactly`, `at`, `least` and `most` stay ordinary names, and a `most`
+  right after `at` is always a counting word, never the start of a
+  [most quantifier](#most-quantifiers). Only an input
   that the accepted parser rejects is read with counting quantifiers, so
   without the quantifier's colon `exactly 1 o in Order` stays three
   juxtaposed statements, and the top level of a template interpolation
@@ -7162,6 +7164,50 @@ owner
 - The authoritative contract is the
   [definite descriptions](../nucleoid.spec.md#definite-descriptions)
   section.
+
+### Most quantifiers
+
+```
+class Player
+Player(wins=3, losses=1)
+bo = Player(wins=2, losses=5)
+Player(wins=4, losses=0)
+winning = most p in Player: p.wins > p.losses
+assert: winning, true
+Player(wins=1, losses=1)
+assert: winning, false
+bo.wins = 6
+winning
+```
+
+- This is the complete
+  `Nucleoid states that most instances meet a condition with most`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `true`.
+- [NUC 202](nuc-0202.md) adds `most NAME in COLLECTION: CONDITION`. It is
+  `true` when the condition is truthy for more than half of the members and
+  `false` otherwise, so an empty collection is `false`, and so is exactly
+  half: `winning` above holds with two of three players ahead, turns
+  `false` when a fourth, level player leaves two of four ahead, and holds
+  again when `bo` pulls ahead.
+- Every member is tested, as in the counting quantifiers, and a most
+  quantifier gives what
+  `at least (COLLECTION.length / 2 + 0.5) NAME in COLLECTION: CONDITION`
+  gives, with the collection evaluated once. The collection and the
+  condition read as in `all` and `any`: the condition reads enclosing
+  binders, parameters, `this` and the instance of a class-level rule, a
+  null collection stores `null`, and any other value that is not a list or
+  a class's instances raises `TypeError("<collection> is not a collection")`.
+  A declaration that holds one is live, and `if`, `else if` and
+  direct-alternative headers take one.
+- `most` stays an ordinary name. Only an input that the accepted parser and
+  its later runs reject is read with most quantifiers, so without the
+  quantifier's colon `most x in xs` stays two juxtaposed statements, a
+  `most` right after `at` stays a counting word, and the top level of a
+  template interpolation needs parentheses: `` `${(most x in xs: x)}` ``.
+  Mustache groups never read them, so `"{{most x in xs: x}}"` stays text.
+- The authoritative contract is the
+  [most quantifiers](../nucleoid.spec.md#most-quantifiers) section.
 
 ### Hypotheticals
 
@@ -7319,6 +7365,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | An `all` or `any` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `exactly`, `at least` or `at most` counting quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | A `the` definite description over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
+| A `most` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `in`, `not in` or `!in` membership test over a value that is neither null nor a list, a string or a declared class's instances | `<collection> is not a collection` |
 | A `depth` stage limit that is neither `null`, undefined nor a non-negative integer number | `<limit> is not a non-negative integer` |
 | A two-name `for key, value of source` loop over a value that is not an object | `<source> is not an object` |
@@ -7738,6 +7785,7 @@ at least n name in collection: cond   true when cond holds for n or more members
 at most n name in collection: cond    true when cond holds for n or fewer members (NUC 176)
 none name in collection: condition    true when the condition holds for no member (NUC 189)
 the name in collection: condition     the one member that meets the condition, else null (NUC 198)
+most name in collection: condition    true when the condition holds for more than half of the members (NUC 202)
 (all name in collection: condition)   parenthesize to combine with what follows (NUC 62)
 suppose premise: suite                run premise and suite, then roll both back (NUC 65)
 suppose: suite                        a hypothetical without a premise (NUC 65)

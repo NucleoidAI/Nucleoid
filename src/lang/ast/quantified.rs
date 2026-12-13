@@ -73,6 +73,7 @@ impl Runtime {
             Quantifier::Any => (true, true),
             Quantifier::None => (true, false),
             Quantifier::The => return self.described_member(binder, members, condition, scope),
+            Quantifier::Most => return self.majority(binder, members, condition, scope),
         };
 
         for member in members {
@@ -107,6 +108,34 @@ impl Runtime {
         Ok(described)
     }
 
+    fn majority(
+        &mut self,
+        binder: &str,
+        members: Vec<Value>,
+        condition: &Expr,
+        scope: &mut Scope,
+    ) -> Result<Value> {
+        let total = members.len();
+        let holding = self.holding(binder, members, condition, scope)?;
+        Ok(Value::Bool(holding > total - holding))
+    }
+
+    fn holding(
+        &mut self,
+        binder: &str,
+        members: Vec<Value>,
+        condition: &Expr,
+        scope: &mut Scope,
+    ) -> Result<usize> {
+        let mut holding = 0_usize;
+        for member in members {
+            if self.member_holds(binder, member, condition, scope)? {
+                holding += 1;
+            }
+        }
+        Ok(holding)
+    }
+
     fn member_holds(
         &mut self,
         binder: &str,
@@ -135,13 +164,7 @@ impl Runtime {
             return Ok(Value::Undefined);
         };
 
-        let mut holding = 0_usize;
-        for member in members {
-            if self.member_holds(binder, member, condition, scope)? {
-                holding += 1;
-            }
-        }
-
+        let holding = self.holding(binder, members, condition, scope)?;
         binary(
             counting.comparison(),
             &Value::Number(number::from_usize(holding)),

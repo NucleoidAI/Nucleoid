@@ -24724,6 +24724,55 @@ p.size
 # return: {"w":3,"h":4}"#);
 }
 
+/// Nucleoid reads a lambda parameter in place in a most quantifier
+#[rustfmt::skip]
+#[test]
+fn reads_a_lambda_parameter_in_place_in_a_most_quantifier() {
+    let mut run = runner();
+    run(r#"class Worker
+busy = limit -> most w in Worker: w.hours > limit
+Worker(hours=50)
+Worker(hours=39)
+Worker(hours=45)
+assert: busy(44), true
+Worker(hours=30)
+busy(40)
+# return: false"#);
+}
+
+/// Nucleoid nests most under all and finds no majority in an empty list
+#[rustfmt::skip]
+#[test]
+fn nests_most_under_all_and_finds_no_majority_in_an_empty_list() {
+    let mut run = runner();
+    run(r#"class Team
+red = Team(limit=40, members=[{hours: 41}, {hours: 20}, {hours: 50}])
+blue = Team(limit=30, members=[])
+ok = all t in Team: most w in t.members: w.hours > t.limit
+assert: ok, false
+blue.members.push({hours: 35})
+assert: ok, true
+red.members.push({hours: 40})
+ok
+# return: false"#);
+}
+
+/// Nucleoid applies most quantifiers in class level rules and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn applies_most_quantifiers_in_class_level_rules_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Course
+$Course.passing = most s in $Course.students: s.score >= $Course.mark
+math = Course(mark=60, students=[{score: 70}, {score: 59}])
+art = Course(mark=60, students=[{score: 40}, {score: 65}, {score: 80}])
+assert: [math.passing, art.passing], [false, true]
+try: art.students.push({score: 20}); assert: art.passing, false; throw 1 catch: assert: error, 1
+math.mark = 55
+[math.passing, art.passing]
+# return: [true,true]"#);
+}
+
 /// Nucleoid interpolates f-strings and keeps them live
 #[rustfmt::skip]
 #[test]

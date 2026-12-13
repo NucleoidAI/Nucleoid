@@ -17,6 +17,7 @@ mod indexed;
 mod interpolated;
 mod is_assignment;
 mod list;
+mod majorities;
 mod nones;
 mod paths;
 mod patterns;

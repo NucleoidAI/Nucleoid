@@ -5258,6 +5258,35 @@ bot.pos
   `bot.pos`. See [NUC 201](nuc-0201.md) and the
   [root contract](../nucleoid.spec.md#property-picks).
 
+## Most quantifiers
+
+**Most quantifiers find the party that holds most seats**
+
+```nuc
+class Party
+class Seat
+red = Party()
+blue = Party()
+Seat(party=red)
+Seat(party=blue)
+Seat(party=red)
+winners = Party.filter(p -> most s in Seat: s.party == p)
+assert: winners, [red]
+Seat(party=blue)
+winners
+# return: []
+```
+
+- `winners` keeps every party that holds more than half of the seats. The
+  most quantifier reads the callback's parameter `p` in place, which a
+  callback nested inside the callback cannot:
+  `Seat.average(s -> s.party == p)` there raises
+  `ReferenceError("p is not defined")`.
+- Red holds two of the three seats, so it wins. A fourth seat for blue ties
+  the parties at two seats each, and half is not a majority, so no party
+  wins. See [NUC 202](nuc-0202.md) and the
+  [root contract](../nucleoid.spec.md#most-quantifiers).
+
 ## F-strings and string templates
 
 **F-strings and string templates keep a weather report live**

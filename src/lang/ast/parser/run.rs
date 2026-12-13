@@ -3,6 +3,7 @@ use super::counted::Counts;
 use super::descriptions::Descriptions;
 use super::double_stars::DoubleStars;
 use super::indexed::Indexed;
+use super::majorities::Majorities;
 use super::nones::Nones;
 use super::paths::Paths;
 use super::patterns::Patterns;
@@ -21,6 +22,7 @@ pub(super) struct Run {
     pub(super) descriptions: Descriptions,
     pub(super) rows: Rows,
     pub(super) picks: Picks,
+    pub(super) majorities: Majorities,
 }
 
 impl Run {
@@ -35,6 +37,7 @@ impl Run {
         descriptions: Descriptions::Accepted,
         rows: Rows::Accepted,
         picks: Picks::Accepted,
+        majorities: Majorities::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -85,5 +88,10 @@ impl Run {
     pub(super) const PICKED: Self = Self {
         picks: Picks::Read,
         ..Self::ROWED
+    };
+
+    pub(super) const MAJORITY: Self = Self {
+        majorities: Majorities::Read,
+        ..Self::PICKED
     };
 }

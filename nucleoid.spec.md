@@ -7190,6 +7190,8 @@ t.promote(bob)
   `at most COUNT NAME in COLLECTION: CONDITION` beside the quantifiers of
   [Quantifiers](#quantifiers). No token, keyword, error type or message is
   added, and `exactly`, `at`, `least` and `most` stay ordinary identifiers.
+  A `most` directly after the name `at` is always the second counting word,
+  never the start of a [most quantifier](#most-quantifiers).
 - **The accepted reading first.** Every input first runs the parse sequence
   of the accepted revision exactly as before, with every retry pass, probe
   and tentative statement it holds. Only when that whole sequence fails,
@@ -7585,6 +7587,147 @@ t.promote(bob)
   `Nucleoid applies definite descriptions in class level rules and rolls back a failed statement`
   specify the executable behavior. `tests/definite_descriptions.rs` executes
   the rest, the native REPL's buffering included.
+
+## Most quantifiers
+
+- [NUC 202](docs/nuc-0202.md) adds the proportional quantifier
+  `most NAME in COLLECTION: CONDITION` beside the quantifiers of
+  [Quantifiers](#quantifiers), [Counting quantifiers](#counting-quantifiers)
+  and [None quantifiers](#none-quantifiers). It is `true` when the condition
+  holds for more than half of the collection's members and `false`
+  otherwise: with `xs = [1, 5, 7]`, `most v in xs: v > 4` is `true`, while
+  `most v in xs: v > 5` and `most v in [1, 5]: v > 4` are `false`. No token,
+  keyword, error type or message is added, and `most` stays an ordinary
+  identifier.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before: the accepted passes and the
+  runs of [Property picks](#property-picks) and the runs before them, with
+  every retry pass, probe and tentative statement they hold. Only when all
+  of them fail, and the tokens hold the name `most` directly followed by a
+  name and the keyword `in`, or a template, f-string or string template
+  whose text holds `most`, the sequence runs once more, reading most
+  quantifiers in every pass, probe, tentative statement and template
+  interpolation, with the readings of the pick run. Its first success is the
+  result. When it fails too, the input reports whichever error lies further
+  into the source, by line and column, the earlier one on a tie. So every
+  input that the accepted parser parses keeps its parse and behavior: the
+  juxtaposed statements `most x in xs`, which read `most` and the membership
+  test `x in xs`, `r = most x: x`, `r = most x in xs if x > 1: x`,
+  `r = most x in xs x > 1` and `r = most Order.late`, which read the
+  variable `most`, `most = 2`, `most * 3`, `most(xs)`, `{most: 3}`,
+  `o.most`, `all most in xs: most > 0`, `most x in lambda: x`, and
+  `exactly most x in xs: x > 1`, `at least most x in xs: x > 1` and
+  `at most most x in xs: x > 1`, counting quantifiers whose count is the
+  variable `most`. `parse_expression` keeps returning the name `most` for
+  `most x in xs: x`, its accepted result.
+- **Recognition.** In that final run a most quantifier starts where an
+  operand begins, outside the top level of a template interpolation, when
+  these follow each other: the name `most`, a binder name, the keyword `in`,
+  a complete collection and the `:` that ends it. The parser reads them
+  tentatively, and when any part is missing or does not parse it consumes
+  nothing and reads the tokens as the accepted parser does, so a
+  juxtaposition without the colon keeps its reading there too. After the
+  colon the condition is required. A `most` directly after the name `at`
+  never starts one, since `at most` are the counting words of
+  [Counting quantifiers](#counting-quantifiers): `at most x in [1]: x` keeps
+  `SyntaxError("Unexpected keyword 'in'")` at line 1, column 14, and
+  `r = at most x in xs: x` keeps its accepted error. A counting quantifier's
+  count that ends with the name `most`, such as `most` itself or a member
+  `a.most`, is read as the accepted parser reads it, without most
+  quantifiers. At the top level of a template interpolation, whose trailing
+  tokens are ignored, `` `${most x in xs: x > 5}` `` still renders the
+  variable `most`; parenthesize the quantifier there, as in
+  `` `${(most x in xs: x > 5)}` ``.
+- **Mustache groups never read most quantifiers,** in any pass or run of
+  their own parse sequence, so a group whose text holds one keeps its text,
+  as a group that none of its passes reads does under
+  [Mustache string interpolation](#mustache-string-interpolation):
+  `"{{most x in xs: x}}"` and `"{{(most x in xs: x)}}"` are those strings.
+- **The collection and the condition** read as in the quantifiers. The
+  collection is a complete expression that ends at the quantifier's own
+  `:`, parsed like the source of a `for` header, and a collection that ends
+  with the name `lambda`, whose colon an accepted lambda owns, does not
+  start a most quantifier. The condition is a complete expression that
+  extends as far right as possible, so `x and most v in xs: v > 0 and y`
+  tests `v > 0 and y` for each member; in a statement header or another
+  clause, the clause's own `:` ends it. Parenthesize a most quantifier to
+  combine it with what follows. A most quantifier is one logical line;
+  parentheses and brackets continue it across lines.
+- **Meaning.** The collection is evaluated once. A declared class yields its
+  instances in population order and depends on the population. A list,
+  including a reasoning selection such as `why c`, yields its items. A null
+  or undefined collection tests no member and yields undefined, which a
+  declaration stores as `null`. Any other value, a string included, raises
+  `TypeError("<collection> is not a collection")`, naming the collection's
+  path or canonical source.
+- Every member is then tested, in order and without stopping early: the
+  binder is bound to it in a new innermost frame and the condition is tested
+  with the truthiness of `if`, spending one step as a quantifier's test
+  does. The result is `true` when the members whose condition is truthy
+  outnumber the members whose condition is not, and `false` otherwise, so an
+  empty collection gives `false`, and so does exactly half:
+  `most v in [1, 5]: v > 4` is `false`. Members are counted, not distinct
+  values, so `most v in [1, 1, 2]: v == 1` is `true`.
+- So a most quantifier gives exactly what the counting quantifier
+  `at least (COLLECTION.length / 2 + 0.5) NAME in COLLECTION: CONDITION`
+  gives with the same binder, collection and condition: the same result,
+  reads, dependencies, null settling and errors, except that it evaluates
+  the collection once where that spelling evaluates it twice. A stored
+  declaration whose evaluation read a null binding or property, the binder
+  bound to a null member included, settles to `null`, as with `any`.
+- The condition is evaluated in place, not as a function call: it reads
+  enclosing binders, so most quantifiers nest in either part of another
+  quantifier, function, lambda and callback parameters and locals, `this` or
+  `self`, and the instance of a class-level rule. So
+  `all t in Team: most w in t.members: w.hours > t.limit` holds when more
+  than half of each team's members work over its limit, where
+  `all t in Team: t.members.count(w -> w.hours > t.limit) * 2 > t.members.length`
+  raises `ReferenceError("t is not defined")`. The binder shadows an outer
+  name only inside the condition and is not defined after the quantifier,
+  and functions called from the condition still do not see it. `.value`
+  adds no dependency: in the collection it is frozen when a declaration is
+  stored, and in the condition it is read at each test.
+- Class-level rule validation treats the binder as bound inside the
+  condition and checks every other name of the collection and the condition
+  when the rule is declared, and a `$Class` property that they read takes
+  part in `TypeError("Circular Dependency")` checks. Each instance evaluates
+  its own most quantifier. A most quantifier whose collection or condition
+  contains a reasoning operation is a reasoning observer. An error raised by
+  either part propagates through the existing transaction, so a failed
+  standing re-evaluation rolls back the change that triggered it.
+- **Where it stands.** A most quantifier is an operand wherever `all`,
+  `any` and `none` are: assignments, returns, colon-led `assert:`
+  statements, call arguments, list items, object values, subscripts,
+  conditional expressions, arrow, lambda and named-function bodies,
+  class-level rules, and statement headers with or without their own
+  colon, such as `if most v in xs: v > 0:`, the colon-free `if` of
+  [NUC 49](docs/nuc-0049.md), `else if` and the direct alternatives of
+  [NUC 43](docs/nuc-0043.md). The direct-alternative and native REPL header
+  scans count a top-level `most`, binder name and `in` as an opener whose
+  colon is not the suite colon, as they count a top-level `none`, except
+  where the `most` directly follows the name `at` or stands in the count of
+  a counting prefix, which only its binder and the `in` after it end.
+- A most quantifier renders canonically and grouped as
+  `(most NAME in COLLECTION:CONDITION)` in graph keys, the `rule` that `why`
+  and `affects` report and error messages, so used as an assignment target
+  it raises `SyntaxError("Cannot assign to (most NAME in COLLECTION:CONDITION)")`
+  when the statement runs, and `delete most x in xs: x` raises
+  `SyntaxError("Cannot delete (most x in xs:x)")` when it runs.
+- Only inputs that failed to parse at the accepted revision change: there
+  `most v in xs: v > 4` raised `SyntaxError("Unexpected keyword 'in'")`. A
+  malformed most quantifier with its colon reports where the final run
+  stops, such as `SyntaxError("Unexpected end of input")` for
+  `ok = most v in xs:`, when that lies further than the accepted error. A
+  line keeps the reading of the run that parses its program, so in a
+  program that only the final run parses, `most x in all Foo: c` is a most
+  quantifier over `$Foo`, while alone it is the accepted juxtaposition that
+  ends in the typed declaration `Foo: c`.
+- The three entries beginning
+  `Nucleoid reads a lambda parameter in place in a most quantifier`
+  through
+  `Nucleoid applies most quantifiers in class level rules and rolls back a failed statement`
+  specify the executable behavior. `tests/most_quantifiers.rs` executes the
+  rest, the native REPL's buffering included.
 
 ## Transitive property paths
 
@@ -33284,6 +33427,43 @@ try: p.h = 7 catch: assert: [error, p.size], ["big", {w: 2, h: 4}]
 p.w = 3
 p.size
 # return: {"w":3,"h":4}
+---
+# Nucleoid reads a lambda parameter in place in a most quantifier
+
+class Worker
+busy = limit -> most w in Worker: w.hours > limit
+Worker(hours=50)
+Worker(hours=39)
+Worker(hours=45)
+assert: busy(44), true
+Worker(hours=30)
+busy(40)
+# return: false
+---
+# Nucleoid nests most under all and finds no majority in an empty list
+
+class Team
+red = Team(limit=40, members=[{hours: 41}, {hours: 20}, {hours: 50}])
+blue = Team(limit=30, members=[])
+ok = all t in Team: most w in t.members: w.hours > t.limit
+assert: ok, false
+blue.members.push({hours: 35})
+assert: ok, true
+red.members.push({hours: 40})
+ok
+# return: false
+---
+# Nucleoid applies most quantifiers in class level rules and rolls back a failed statement
+
+class Course
+$Course.passing = most s in $Course.students: s.score >= $Course.mark
+math = Course(mark=60, students=[{score: 70}, {score: 59}])
+art = Course(mark=60, students=[{score: 40}, {score: 65}, {score: 80}])
+assert: [math.passing, art.passing], [false, true]
+try: art.students.push({score: 20}); assert: art.passing, false; throw 1 catch: assert: error, 1
+math.mark = 55
+[math.passing, art.passing]
+# return: [true,true]
 ---
 # Nucleoid interpolates f-strings and keeps them live
 

@@ -398,8 +398,8 @@ elseClause
 /* A direct else/elif condition needs a real indented body. Its balanced
    header rejects top-level ';', ':=', DEDENT and EOF; ':' belonging to a
    conditional, a quantifier or, in the runs that read them, a
-   countingQuantifier, a noneQuantifier or a definiteDescription stays in
-   the header. */
+   countingQuantifier, a noneQuantifier, a definiteDescription or a
+   mostQuantifier stays in the header. */
 directCondition
     ::= clauseExpression COLON? indentedBlock elseClause?
 
@@ -950,7 +950,8 @@ property
 
 /*
  * Property-pick contract (NUC 201):
- * - It applies only in the picked run of the parse-pass contract.
+ * - It applies only in the picked run of the parse-pass contract and in
+ *   the most run, which carries it.
  * - A DOT directly followed by an LBRACE begins a pick only when the
  *   tokens after the LBRACE form one, as the production below spells
  *   it: a name, any further names each after a COMMA, an optional final
@@ -1121,6 +1122,7 @@ primary
       | countingQuantifier
       | noneQuantifier
       | definiteDescription
+      | mostQuantifier
       | spelledClass
       | name arrow arrowBody
       | patternArrow
@@ -1313,8 +1315,8 @@ countAtom
       | LPAREN expression RPAREN
       | listDisplay
 
-/* The lexical count takes a pick (NUC 201) only in the picked run and in
-   the REPL's scan of a colon-free header, and only when the tokens after
+/* The lexical count takes a pick (NUC 201) only in the picked run, the most
+   run and the REPL's scan of a colon-free header, and only when the tokens after
    its LBRACE form the pick production. Every other run, and a malformed
    pick in any scan, ends the count at the DOT, as the accepted scan does. */
 countSuffix
@@ -1394,6 +1396,44 @@ noneQuantifier
  */
 definiteDescription
     ::= 'the' name IN clauseExpression COLON expression   /* Expr::Quantified with Quantifier::The */
+
+/*
+ * Most-quantifier contract (NUC 202):
+ * - It is read only in the most run of the parse-pass contract, where an
+ *   operand begins outside the top level of an interpolation, after
+ *   definiteDescription. A mustache group never reads it.
+ * - 'most' is a NAME token, not a word token. Lexical prefix: the NAME
+ *   'most', a name and IN, as in noneQuantifier, where the NAME 'most' does
+ *   not directly follow the NAME 'at': there 'at most' are the
+ *   countingWords, so 'at most x in [1]: x' keeps its accepted error and
+ *   'a.at most y in xs: y' keeps its own. The parser's recognition and the
+ *   directCondition lookahead use that prefix, and the native REPL's
+ *   colon-free header scan checks the same prefix with the same exclusion.
+ *   Those two scans count it as an opener whose COLON is not the suite
+ *   colon, exactly as they count the prefix of noneQuantifier, so 'most' in
+ *   the count of a countingQuantifier is not an opener either.
+ * - Tentative reading: as in noneQuantifier, the collection is a
+ *   clauseExpression that ends at COLON and does not end with LAMBDA. When
+ *   it is missing or does not parse, the reading consumes nothing and the
+ *   tokens keep the accepted reading, so 'most v in xs' without COLON stays
+ *   the two statements 'most' and 'v in xs'. Each tentative reading runs
+ *   once per token position, nesting depth and item mode, and shares its
+ *   memo with noneQuantifier and definiteDescription, whose entries record
+ *   the quantifier their opening name opens.
+ * - A count of a countingQuantifier that ends with 'most' is read without
+ *   mostQuantifier, so 'exactly most x in xs: c' and 'at most most x in xs:
+ *   c' count with the value of the name 'most'.
+ * - After COLON the condition is required and the reading is kept; the
+ *   condition is an expression in the enclosing context, as in quantified.
+ * - It builds Expr::Quantified with Quantifier::Most and renders
+ *   '(most NAME in COLLECTION:CONDITION)'. It tests every member in order,
+ *   as a countingQuantifier tests them, and is true when the members whose
+ *   condition is truthy outnumber those whose condition is not: it reads,
+ *   depends and fails as 'at least (COLLECTION.length / 2 + 0.5) NAME in
+ *   COLLECTION: CONDITION', evaluating the collection once.
+ */
+mostQuantifier
+    ::= 'most' name IN clauseExpression COLON expression   /* Expr::Quantified with Quantifier::Most */
 
 /*
  * Spelled-class contract (NUC 98, NUC 104):
@@ -2139,6 +2179,25 @@ REGEX_ESCAPE
  * the picked run's "Unexpected '}'", which lies further. Every input
  * that an earlier run parses keeps its parse, and so does every
  * expressionInput.
+ * Only when that entire sequence fails, the picked run included, and the
+ * tokens hold the NAME 'most' followed by a name and IN, or a template
+ * whose text holds 'most', the whole sequence runs once more from a fresh
+ * parser, with the original tokens and physical-line metadata, reading
+ * countingQuantifier, pathRepetition, the further axes, the listPattern,
+ * the noneQuantifier, the repeatAsStmt, the doubleStarSpread, the
+ * definiteDescription, the listRow, the pick and the mostQuantifier of
+ * NUC 202: the most run. Every restart, rewind, probe, tentative
+ * statement, range run, ISOLATED run and interpolation of that run reads
+ * all eleven. Its first success is the result. When it fails too, its
+ * error replaces the error above only when it lies further into the
+ * source, by line and column, so a tie keeps the earlier error: 'at most x
+ * in [1]: x' keeps the accepted "Unexpected keyword 'in'", since the most
+ * run does not read a 'most' after 'at', while 'ok = most v in xs:' reports
+ * the most run's "Unexpected end of input", which lies further than the
+ * accepted "Unexpected keyword 'in'". Every input that an earlier run
+ * parses keeps its parse, and so does every expressionInput:
+ * parse_expression returns the name 'most' for 'most x in xs: x', its
+ * accepted reading.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -2160,12 +2219,12 @@ REGEX_ESCAPE
  * as an implicitTarget does. A group never reads an implicitTarget itself.
  * A group's own sequence ends with the pattern run and never takes the
  * none run, the indexed run, the starred run, the described run, the
- * rowed run or the picked run, even in a program that those runs read,
- * so a group such as '{{(none x in xs: x)}}' is text (NUC 189), and so
- * are '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
- * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
- * '{{[1; 2]}}' (NUC 199) and '{{ o.{a} }}' (NUC 201), while
- * '{{ {...o}.a }}' interpolates.
+ * rowed run, the picked run or the most run, even in a program that those
+ * runs read, so a group such as '{{(none x in xs: x)}}' is text (NUC 189),
+ * and so are '{{ ((n) -> { repeat n as k: pass; return k })(3) }}'
+ * (NUC 195), '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
+ * '{{[1; 2]}}' (NUC 199), '{{ o.{a} }}' (NUC 201) and
+ * '{{(most x in xs: x)}}' (NUC 202), while '{{ {...o}.a }}' interpolates.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -2230,6 +2289,8 @@ REGEX_ESCAPE
  *                             none run (NUC 189).
  * the n in s: c            -> Expr::Quantified with Quantifier::The, in the
  *                             described run (NUC 198).
+ * most n in s: c           -> Expr::Quantified with Quantifier::Most, in the
+ *                             most run (NUC 202).
  * o.p+ and o.p*            -> Expr::Transitive over o with the property p and
  *                             Repetition::OneOrMore or ZeroOrMore, in the
  *                             path run; '.p+' in an assignment value with a
@@ -2515,8 +2576,8 @@ REGEX_ESCAPE
  * parser\primary.rs consult before a key; Run in parser\run.rs, which
  * holds the readings of every run as one value, with the constants
  * ACCEPTED, COUNTED, PATHED, SUBSCRIPTED, DESTRUCTURED, NEGATED, INDEXED,
- * STARRED, DESCRIBED, ROWED and PICKED, each the one before with one more
- * reading;
+ * STARRED, DESCRIBED, ROWED, PICKED and MAJORITY, each the one before with
+ * one more reading;
  * the starred run in parser\source.rs, with the run carried whole through
  * every restart there, the range run in parser\range.rs and
  * interpolations in parser\template.rs, and the accepted runs that
@@ -2564,4 +2625,20 @@ REGEX_ESCAPE
  * the reads and observations in src\expression.rs and
  * src\expression\children.rs; the rendering in generator\shown.rs and
  * generator\shown\axes.rs.
+ * Most quantifiers: the Majorities mode, the gate, the opener test and the
+ * 'at most' exclusion in parser\majorities.rs; the lexical prefix, the
+ * tentative reading with its memo and the count reading that they share
+ * with none quantifiers and definite descriptions in parser\nones.rs,
+ * which parser\primary.rs consults after the counting quantifier for every
+ * opening word, parser\counted.rs consults for a count that ends with
+ * 'most' and the directCondition lookahead in parser\control.rs consults
+ * for its openers, with the same prefix, the same exclusion and the
+ * count's end checked by the native REPL's header scan in
+ * src\continuation.rs; the most run in parser\source.rs, with the run
+ * carried whole through every restart there, the range run in
+ * parser\range.rs and interpolations in parser\template.rs, and the
+ * accepted runs that mustache groups keep in parser\braces.rs;
+ * Quantifier::Most in src\lang\ast\mod.rs and the evaluation in
+ * src\lang\ast\quantified.rs, with the counting loop it shares with
+ * Expr::Counted.
  */

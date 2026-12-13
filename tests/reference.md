@@ -3406,6 +3406,20 @@ ann.age = 37
 card
 # return: {"name":"Ann","age":37}
 ---
+# Nucleoid states that most instances meet a condition with most
+
+class Player
+Player(wins=3, losses=1)
+bo = Player(wins=2, losses=5)
+Player(wins=4, losses=0)
+winning = most p in Player: p.wins > p.losses
+assert: winning, true
+Player(wins=1, losses=1)
+assert: winning, false
+bo.wins = 6
+winning
+# return: true
+---
 # Nucleoid interpolates f-strings and string templates
 
 first = "Ada"

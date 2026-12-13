@@ -1,5 +1,6 @@
 use super::Parser;
 use super::descriptions::Descriptions;
+use super::majorities::Majorities;
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Spanned, Token};
 use crate::lang::ast::{Expr, Quantifier};
@@ -46,6 +47,18 @@ impl Parser {
         self.run.nones == Nones::Read && self.opener_at(offset, Quantifier::None)
     }
 
+    pub(super) fn binder_word_at(&self, offset: usize) -> Option<Quantifier> {
+        if self.none_at(offset) {
+            Some(Quantifier::None)
+        } else if self.description_at(offset) {
+            Some(Quantifier::The)
+        } else if self.majority_at(offset) {
+            Some(Quantifier::Most)
+        } else {
+            None
+        }
+    }
+
     pub(super) fn opener_at(&self, offset: usize, quantifier: Quantifier) -> bool {
         opens(
             self.tokens
@@ -70,6 +83,9 @@ impl Parser {
             Some(token) if names(token, Quantifier::The) => {
                 self.run.descriptions = Descriptions::Accepted;
             }
+            Some(token) if names(token, Quantifier::Most) => {
+                self.run.majorities = Majorities::Accepted;
+            }
             _ => return parse(self),
         }
         let parsed = parse(self);
@@ -78,7 +94,7 @@ impl Parser {
     }
 
     pub(super) fn binder_quantified(&mut self) -> Result<Option<Expr>> {
-        if !self.none_at(0) && !self.description_at(0) {
+        if self.binder_word_at(0).is_none() {
             return Ok(None);
         }
         let Some((quantifier, binder, collection)) =
@@ -96,11 +112,7 @@ impl Parser {
     }
 
     fn binder_prefix(&mut self, start: usize) -> Option<(Quantifier, String, Expr)> {
-        let quantifier = if self.none_at(0) {
-            Quantifier::None
-        } else {
-            Quantifier::The
-        };
+        let quantifier = self.binder_word_at(0)?;
         self.position = start + 1;
         let Token::Identifier(binder) = self.advance() else {
             return None;

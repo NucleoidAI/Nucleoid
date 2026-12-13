@@ -3803,6 +3803,32 @@ team
   over the population, so the user created after it joins the list. See the
   [root contract](nucleoid.spec.md#property-picks).
 
+## Most quantifiers
+
+**Most quantifiers stop most sensors from running over their limits**
+
+```nuc
+class Sensor
+Sensor(reading=7, limit=5)
+Sensor(reading=3, limit=5)
+dial = Sensor(reading=4, limit=6)
+if most s in Sensor: s.reading > s.limit: throw "alarm"
+try: dial.reading = 9 catch: assert: [error, dial.reading], ["alarm", 4]
+Sensor(reading=5, limit=5)
+dial.reading = 9
+# return: 9
+```
+
+- [NUC 202](docs/nuc-0202.md) adds the quantifier
+  `most NAME in COLLECTION: CONDITION` beside `all`, `any` and the counting
+  quantifiers. It holds when the condition holds for more than half of the
+  collection's members.
+- The standing `if` raises the alarm whenever most sensors read above their
+  own limits. Raising `dial` to `9` would put two of three sensors over, so
+  the alarm rolls the change back and `dial` keeps `4`. Once a fourth sensor
+  joins, two of four is not more than half, so the same change stands. See
+  the [root contract](nucleoid.spec.md#most-quantifiers).
+
 ## F-strings and string templates
 
 **F-strings and string templates keep a shop's price tags live**

@@ -445,6 +445,37 @@ fn quantifier_colons_pair_with_their_prefix_in_headers() {
 }
 
 #[test]
+fn most_quantifier_colons_pair_with_their_prefix_unless_most_follows_at() {
+    for (line, keyword) in [
+        ("if most x in xs: x > 1", Keyword::If),
+        ("else if most x in xs: x > 1", Keyword::Else),
+        ("else most x in xs: x < 3", Keyword::Else),
+        ("if at none x in xs: x > 5", Keyword::If),
+        ("if at the x in xs: x > 5", Keyword::If),
+        ("if a.least most x in xs: x > 1", Keyword::If),
+        ("if exactly most x in xs: x > 0", Keyword::If),
+        ("if at most 1 x in xs: x > 0", Keyword::If),
+        ("if at most most x in xs: x > 1", Keyword::If),
+        ("else at most n x in xs: x > 2", Keyword::Else),
+    ] {
+        assert!(indented_condition_header(line, keyword), "{line:?}");
+        assert_eq!(
+            indented_body_header(line),
+            keyword == Keyword::If,
+            "{line:?}"
+        );
+    }
+    for line in [
+        "if at most x in xs: x > 0",
+        "if a.at most x in xs: x > 0",
+        "if most x in xs",
+    ] {
+        assert!(!indented_condition_header(line, Keyword::If), "{line:?}");
+        assert!(!indented_body_header(line), "{line:?}");
+    }
+}
+
+#[test]
 fn while_headers_buffer_through_their_suite_colon() {
     for line in [
         "while count < 3:",

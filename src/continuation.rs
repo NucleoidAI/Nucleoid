@@ -4,7 +4,9 @@ use nucleoid::{ErrorKind, Position};
 
 use super::INDENT;
 
-const BINDER_WORDS: [Quantifier; 2] = [Quantifier::None, Quantifier::The];
+const BINDER_WORDS: [Quantifier; 3] = [Quantifier::None, Quantifier::The, Quantifier::Most];
+
+const AT: &str = "at";
 
 #[derive(Default)]
 pub(super) struct Pending {
@@ -269,8 +271,7 @@ fn indented_condition_header(line: &str, keyword: Keyword) -> bool {
             }
             Token::Question if delimiters.is_empty() => conditionals += 1,
             Token::Identifier(_)
-                if delimiters.is_empty()
-                    && opens_condition(header.get(index..).unwrap_or_default(), &mut counting) =>
+                if delimiters.is_empty() && opens_condition(&header, index, &mut counting) =>
             {
                 conditionals += 1;
             }
@@ -367,7 +368,8 @@ fn closes(open: Option<&Token>, close: &Token) -> bool {
     )
 }
 
-fn opens_condition(window: &[Spanned], counting: &mut bool) -> bool {
+fn opens_condition(header: &[Spanned], index: usize, counting: &mut bool) -> bool {
+    let window = header.get(index..).unwrap_or_default();
     if Counting::starting(window).is_some() {
         *counting = true;
         return true;
@@ -375,10 +377,27 @@ fn opens_condition(window: &[Spanned], counting: &mut bool) -> bool {
     match window {
         [word, binder, keyword, ..] => {
             Quantifier::starting(&word.token, &binder.token, &keyword.token).is_some()
-                || (!*counting && opens_binder_word(&word.token, &binder.token, &keyword.token))
+                || (!*counting
+                    && opens_binder_word(&word.token, &binder.token, &keyword.token)
+                    && !completes_at_most(header, index))
         }
         _ => false,
     }
+}
+
+fn completes_at_most(header: &[Spanned], index: usize) -> bool {
+    let words = index
+        .checked_sub(1)
+        .and_then(|before| header.get(before..=index));
+    matches!(
+        words,
+        Some([at, most])
+            if is_identifier(&at.token, AT) && is_identifier(&most.token, Quantifier::Most.as_str())
+    )
+}
+
+fn is_identifier(token: &Token, name: &str) -> bool {
+    matches!(token, Token::Identifier(identifier) if identifier == name)
 }
 
 fn opens_binder_word(word: &Token, binder: &Token, keyword: &Token) -> bool {

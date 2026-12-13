@@ -67,11 +67,19 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_picks() {
+        let failed = if self.mentions_picks() {
+            match self.attempt_run(parse, line_breaks, Run::PICKED) {
+                Ok(parsed) => return Ok(parsed),
+                Err(picked) => furthest(failed, picked),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_majorities() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::PICKED)
-            .map_err(|picked| furthest(failed, picked))
+        self.attempt_run(parse, line_breaks, Run::MAJORITY)
+            .map_err(|majority| furthest(failed, majority))
     }
 
     pub(super) fn attempt_accepted_runs<T>(
