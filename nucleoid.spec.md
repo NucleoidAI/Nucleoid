@@ -35885,9 +35885,9 @@ assert(solo.map(s -> s.node), ["alone"])
 
 - [NUC 194](docs/nuc-0194.md) gives the command line a syntax check.
   `nucleoid --check FILE`, or `nucleoid FILE --check`, reads `FILE` exactly
-  as a file run reads it and calls `Runtime::check` on its text, which
-  compiles it with `statement::compile`, the step `run` takes before it
-  executes anything.
+  as a file run reads it and compiles its text as `Runtime::check` does,
+  with `statement::compile`, the step `run` takes before it executes
+  anything.
 - Nothing runs: no statement executes, no declaration is filed, no
   assertion is evaluated, the clock is not read and no step is spent, so no
   result, graph or value is printed.
@@ -35927,3 +35927,49 @@ assert(solo.map(s -> s.node), ["alone"])
 - `--help` lists `--check` with `Check the file's syntax without running it`.
 - Without `--check`, every invocation behaves as before. No syntax, keyword,
   lexer token, built-in, library API or dependency is added.
+
+## Multi-file runs
+
+- [NUC 203](docs/nuc-0203.md) runs several source files in one invocation.
+  `nucleoid FILE FILES...`, such as
+  `nucleoid model.nuc scenario.nuc query.nuc`, runs the files one after
+  another, in command-line order, in one runtime, so each file sees the
+  classes, instances, declarations and rules that the files before it
+  filed. Options may stand before, between or after the files.
+- Every file is read and compiled, in order, before any file runs. The
+  first file that cannot be read, or does not compile, fails the
+  invocation with exit status 1, and no file runs.
+- Each file then runs as its own run, as `Runtime::run_compiled` runs a
+  compiled program: with its own transaction, its own step count under
+  `--max-steps`, its own deferred suites and positions counted from its own
+  first line. A top-level `return` ends only its own file, and the next
+  file runs.
+- The first run that fails ends the invocation with exit status 1: its
+  transaction rolls back, the files after it do not run, and nothing is
+  printed on standard output. Failed assertions of the earlier files are
+  not printed, as a failing run of one file prints none.
+- When every file has run, the invocation prints the last file's result,
+  as a run of one file prints its own, with `--json` as JSON, then the
+  graph with `--graph`, then the failed assertions of every file, in file
+  order and, within a file, in the order they failed. It exits with status
+  1 when any assertion failed, and 0 otherwise.
+- With several files, each error and failed assertion is printed on
+  standard error after the path of the file it comes from, as given on
+  the command line, and `: `, as in
+  `query.nuc: ReferenceError: missing is not defined (line 2, column 1)`
+  and `first.nuc: assertion failed: expected 2, got 1`. An error that
+  serializing the last result raises names the last file. A file that
+  cannot be read already names its path:
+  `nucleoid: cannot read <path>: <reason>`.
+- A file may be given more than once, and runs each time it is given.
+- `nucleoid --check FILE FILES...` reads and compiles each file in order,
+  runs nothing, and reports the first file that fails, after its path, as
+  in `comma.nuc: SyntaxError: Unexpected ',' (line 1, column 10)`. It
+  prints nothing and exits with status 0 when every file compiles.
+- With no file or one file, every invocation behaves exactly as before:
+  a single file's errors and assertions carry no path, `--help` and the
+  usage line still show only `[FILE]`, and `--check` without a file still
+  names `<FILE>` in its usage error. Only an invocation with a second file,
+  which was the usage error `error: unexpected argument '<path>' found`
+  with exit status 2, changes meaning. No syntax, keyword, lexer token,
+  built-in, library API or dependency is added.

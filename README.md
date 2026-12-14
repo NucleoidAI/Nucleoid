@@ -126,6 +126,14 @@ Errors that only running finds, such as an undefined name, are not reported.
 The Rust library's `Runtime::check` does the same; see
 [NUC 194](docs/nuc-0194.md).
 
+`nucleoid model.nuc scenario.nuc query.nuc` runs several files, in order, in
+one runtime, so a world model can stay in its own file while scenarios and
+questions come in theirs. Every file compiles before any runs; each then runs
+as its own run, with its own line numbers, and the last file's result is
+printed. With several files, errors and failed assertions name their file, as
+in `query.nuc: ReferenceError: missing is not defined (line 2, column 1)`, and
+`--check` takes several files too; see [NUC 203](docs/nuc-0203.md).
+
 ### C-style comments
 
 Hash (`#`) line comments, `//` line comments and non-nesting `/* ... */`

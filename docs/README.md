@@ -8142,3 +8142,24 @@ This document is licensed under the Apache License, Version 2.0. See
   runs without `--check` are unchanged. The
   [normative contract](../nucleoid.spec.md#command-line-syntax-check)
   describes the errors it reports.
+
+## Multi-file runs
+
+- [NUC 203](nuc-0203.md) runs several files in one invocation, so a world
+  model can stay in one file while the scenarios and questions that use it
+  come in files of their own: `nucleoid model.nuc scenario.nuc query.nuc`
+  runs the files in command-line order in one runtime, and each file sees
+  what the files before it declared.
+- Every file is read and compiled before any runs, so a syntax error in any
+  file means nothing runs. Each file then runs as its own run, with its own
+  transaction, step count and line numbers, and a top-level `return` ends
+  only its own file. The first failing run ends the invocation.
+- When every file has run, the last file's result is printed, then the
+  graph with `--graph`, then every file's failed assertions in file order.
+  With several files, each error and failed assertion is printed after its
+  file's path, as in
+  `query.nuc: ReferenceError: missing is not defined (line 2, column 1)`.
+- `nucleoid --check` takes several files the same way and reports the first
+  that fails, after its path. With no file or one file nothing changes. The
+  [normative contract](../nucleoid.spec.md#multi-file-runs) gives the
+  output order and exit statuses.

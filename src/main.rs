@@ -46,16 +46,18 @@ mod continuation;
 mod interactive;
 mod terminal;
 
+use std::fmt::Display;
 use std::io::{self, IsTerminal};
+use std::iter;
 use std::num::NonZeroU64;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use clap::Parser;
 use nucleoid::builtins::date;
 use nucleoid::graph::NodeKey;
-use nucleoid::{Runtime, Value};
+use nucleoid::{AssertionFailure, CompiledProgram, Runtime, Value};
 
 const REPL_TITLE: &str = "🌿 Nucleoid - Logic Language for World Models";
 const REPL_TAGLINE: &str = "🌎 Inspired by Nature";
@@ -71,6 +73,9 @@ const INDENT: &str = "    ";
 struct Cli {
     /// A source file to run. Without one, statements are read from the terminal.
     file: Option<PathBuf>,
+
+    #[arg(hide = true)]
+    files: Vec<PathBuf>,
 
     /// Print the logic graph after running.
     #[arg(long)]
@@ -111,65 +116,136 @@ fn main() -> ExitCode {
     runtime.set_step_limit(cli.max_steps);
     runtime.set_fixed_time(cli.now);
 
-    match cli.file {
-        Some(path) => {
-            let source = match std::fs::read_to_string(&path) {
-                Ok(source) => source,
-                Err(error) => {
-                    eprintln!("nucleoid: cannot read {}: {error}", path.display());
-                    return ExitCode::FAILURE;
-                }
-            };
+    let Some(first) = &cli.file else {
+        return session(&mut runtime, &cli);
+    };
 
-            if cli.check {
-                return check_syntax(&source);
-            }
+    let paths = iter::once(first.as_path()).chain(cli.files.iter().map(PathBuf::as_path));
+    let naming = Naming::of(&cli.files);
+    let sources = match compile_all(paths, naming) {
+        Ok(sources) => sources,
+        Err(code) => return code,
+    };
 
-            match runtime.run(&source) {
-                Ok(value) => {
-                    let rendered = match render(&runtime, &value, cli.json) {
-                        Ok(rendered) => rendered,
-                        Err(error) => {
-                            eprintln!("{error}");
-                            return ExitCode::FAILURE;
-                        }
-                    };
+    if cli.check {
+        return ExitCode::SUCCESS;
+    }
 
-                    println!("{rendered}");
+    run_all(&mut runtime, &sources, naming, &cli)
+}
 
-                    if cli.graph {
-                        print_graph(&runtime);
-                    }
-
-                    report(&mut runtime)
-                }
-                Err(error) => {
-                    eprintln!("{error}");
-                    ExitCode::FAILURE
-                }
+fn session(runtime: &mut Runtime, cli: &Cli) -> ExitCode {
+    if !cli.plain && io::stdin().is_terminal() && io::stdout().is_terminal() {
+        match terminal::run(runtime, cli.json, cli.graph) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("nucleoid: terminal editor failed: {error}");
+                ExitCode::FAILURE
             }
         }
-        None if !cli.plain && io::stdin().is_terminal() && io::stdout().is_terminal() => {
-            match terminal::run(&mut runtime, cli.json, cli.graph) {
-                Ok(()) => ExitCode::SUCCESS,
-                Err(error) => {
-                    eprintln!("nucleoid: terminal editor failed: {error}");
-                    ExitCode::FAILURE
-                }
-            }
-        }
-        None => interactive::repl(&mut runtime, cli.json, cli.graph),
+    } else {
+        interactive::repl(runtime, cli.json, cli.graph)
     }
 }
 
-fn check_syntax(source: &str) -> ExitCode {
-    match Runtime::check(source) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("{error}");
-            ExitCode::FAILURE
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Naming {
+    Unnamed,
+    Named,
+}
+
+impl Naming {
+    fn of(further: &[PathBuf]) -> Self {
+        if further.is_empty() {
+            Self::Unnamed
+        } else {
+            Self::Named
         }
     }
+
+    fn report(self, path: &Path, message: impl Display) {
+        match self {
+            Self::Unnamed => eprintln!("{message}"),
+            Self::Named => eprintln!("{}: {message}", path.display()),
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Source<'path> {
+    path: &'path Path,
+    program: CompiledProgram,
+}
+
+fn compile_all<'path>(
+    paths: impl IntoIterator<Item = &'path Path>,
+    naming: Naming,
+) -> Result<Vec<Source<'path>>, ExitCode> {
+    let paths = paths.into_iter();
+    let mut sources = Vec::with_capacity(paths.size_hint().0);
+
+    for path in paths {
+        let text = match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(error) => {
+                eprintln!("nucleoid: cannot read {}: {error}", path.display());
+                return Err(ExitCode::FAILURE);
+            }
+        };
+
+        match CompiledProgram::new(&text) {
+            Ok(program) => sources.push(Source { path, program }),
+            Err(error) => {
+                naming.report(path, error);
+                return Err(ExitCode::FAILURE);
+            }
+        }
+    }
+
+    Ok(sources)
+}
+
+fn run_all(runtime: &mut Runtime, sources: &[Source<'_>], naming: Naming, cli: &Cli) -> ExitCode {
+    debug_assert!(!sources.is_empty());
+    let mut failures: Vec<(&Path, AssertionFailure)> = Vec::new();
+    let mut last: Option<(&Path, Value)> = None;
+
+    for source in sources {
+        let path = source.path;
+        match runtime.run_compiled(&source.program) {
+            Ok(value) => {
+                failures.extend(
+                    runtime
+                        .take_assertions()
+                        .into_iter()
+                        .map(|failure| (path, failure)),
+                );
+                last = Some((path, value));
+            }
+            Err(error) => {
+                naming.report(path, error);
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
+    let Some((path, value)) = last else {
+        return ExitCode::SUCCESS;
+    };
+
+    match render(runtime, &value, cli.json) {
+        Ok(rendered) => println!("{rendered}"),
+        Err(error) => {
+            naming.report(path, error);
+            return ExitCode::FAILURE;
+        }
+    }
+
+    if cli.graph {
+        print_graph(runtime);
+    }
+
+    report(&failures, naming)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -233,17 +309,18 @@ fn print_graph(runtime: &Runtime) {
     }
 }
 
-fn report(runtime: &mut Runtime) -> ExitCode {
-    let failures = runtime.take_assertions();
-
+fn report(failures: &[(&Path, AssertionFailure)], naming: Naming) -> ExitCode {
     if failures.is_empty() {
         return ExitCode::SUCCESS;
     }
 
-    for failure in &failures {
-        eprintln!(
-            "assertion failed: expected {}, got {}",
-            failure.expected, failure.actual
+    for (path, failure) in failures {
+        naming.report(
+            path,
+            format_args!(
+                "assertion failed: expected {}, got {}",
+                failure.expected, failure.actual
+            ),
         );
     }
 
