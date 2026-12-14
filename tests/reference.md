@@ -3433,6 +3433,16 @@ late.shipped = true
 done
 # return: true
 ---
+# Nucleoid quantifies over several binder groups at once
+
+slots = [{start: 9, end: 11}, {start: 13, end: 15}]
+breaks = [{start: 11, end: 12}]
+open = every s in slots, b in breaks: s.end <= b.start or b.end <= s.start
+assert: open, true
+breaks.push({start: 14, end: 16})
+open
+# return: false
+---
 # Nucleoid throws from the else branch of an expression bodied function
 
 def inverse n => 1 / n if n else throw "no inverse of " + n

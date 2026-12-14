@@ -460,7 +460,7 @@ fn only_the_appended_cases_call_the_aliases_and_they_run_every_assertion() {
         );
     }
     assert_eq!(assertions, 27);
-    assert_eq!(cases, 1557);
+    assert_eq!(cases, 1563);
 }
 
 #[test]

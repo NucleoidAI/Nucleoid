@@ -3872,6 +3872,38 @@ back.locked = true
   the change back and `back` stays unlocked. Once it is closed, locking it
   stands. See the [root contract](nucleoid.spec.md#guarded-quantifiers).
 
+## Quantifier binder groups
+
+**Binder groups stop a moving sensor in an armed zone**
+
+```nuc
+class Sensor
+class Zone
+Zone(low=0, high=10, armed=true)
+Zone(low=20, high=30, armed=false)
+gate = Sensor(at=12, moving=false)
+Sensor(at=25, moving=true)
+if any s in Sensor, z in Zone: s.moving and z.armed and z.low <= s.at and s.at <= z.high: throw "intruder"
+gate.moving = true
+try: gate.at = 5 catch: assert: [error, gate.at], ["intruder", 12]
+gate.moving = false
+gate.at = 5
+gate.at
+# return: 5
+```
+
+- [NUC 207](docs/nuc-0207.md) lets one `all`, `every` or `any` bind several
+  names, each over its own collection:
+  `any NAME in COLLECTION, NAME in COLLECTION: CONDITION` holds when some
+  pair of members meets the condition, exactly as the nested
+  `any NAME in COLLECTION: any NAME in COLLECTION: CONDITION` does.
+- The standing `if` raises the alarm whenever a moving sensor stands inside
+  an armed zone. The second sensor moves inside a zone that is not armed,
+  and the gate stands still outside both, so nothing fires. Once the gate
+  moves, placing it at `5`, inside the armed zone, rolls the change back and
+  the gate stays at `12`. Standing still, it may stand there. See the
+  [root contract](nucleoid.spec.md#quantifier-binder-groups).
+
 ## Throw expressions
 
 **Throw expressions reject a parcel packing that has no fee**

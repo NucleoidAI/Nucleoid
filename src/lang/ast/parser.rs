@@ -1,5 +1,6 @@
 mod at_variable;
 mod axes;
+mod binder_groups;
 mod braces;
 mod class;
 mod comprehension;
@@ -92,6 +93,7 @@ fn furthest(accepted: Error, retried: Error) -> Error {
 }
 
 const EVERY_INSIDE_IF: &str = "Use all instead of every inside if";
+const QUANTIFIER_WORDS: [&str; 3] = ["all", "every", "any"];
 
 /// How deeply expressions and blocks may nest. Recursive descent uses the
 /// stack, so the limit is what keeps a pathological source from overflowing it.
@@ -396,6 +398,17 @@ impl Parser {
         self.tokens.iter().any(|spanned| {
             spanned.token == Token::Keyword(Keyword::For) || spanned.token.template_text().is_some()
         })
+    }
+
+    pub(super) fn mentions_quantifiers(&self) -> bool {
+        let opens = self.tokens.windows(3).any(|tokens| {
+            matches!(tokens, [word, binder, keyword]
+                if Quantifier::starting(&word.token, &binder.token, &keyword.token).is_some())
+        });
+        opens
+            || QUANTIFIER_WORDS
+                .into_iter()
+                .any(|word| self.templates_mention(word))
     }
 
     pub(super) fn templates_mention(&self, text: &str) -> bool {

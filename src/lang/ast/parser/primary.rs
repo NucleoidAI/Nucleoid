@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use super::guards::guarded;
 use super::{ArgumentContext, ExpressionContext, ParameterList, Parser};
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Token, unescape};
@@ -318,24 +317,7 @@ impl Parser {
 
     fn quantified(&mut self, quantifier: Quantifier) -> Result<Expr> {
         self.advance();
-        let binder = match self.advance() {
-            Token::Identifier(binder) => binder,
-            other => {
-                return Err(self.error(format!("Expected a name but found {}", other.describe())));
-            }
-        };
-        self.advance();
-        let collection = self.clause_expression()?;
-        let guard = self.quantifier_guard()?;
-        self.expect(&Token::Colon)?;
-        let condition = self.expression_in(self.context)?;
-
-        Ok(Expr::Quantified {
-            quantifier,
-            binder,
-            collection: Box::new(collection),
-            condition: Box::new(guarded(quantifier, guard, condition)),
-        })
+        self.quantified_group(quantifier)
     }
 
     fn starts_spelled_class(&self) -> bool {

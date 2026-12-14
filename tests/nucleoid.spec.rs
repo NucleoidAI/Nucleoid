@@ -24827,6 +24827,71 @@ blue.members.push({lead: true, hours: 13, rest: 9})
 # return: [false,true]"#);
 }
 
+/// Nucleoid quantifies all and any over pairs of members with binder groups
+#[rustfmt::skip]
+#[test]
+fn quantifies_all_and_any_over_pairs_of_members_with_binder_groups() {
+    let mut run = runner();
+    run(r#"class Meeting
+class Outage
+Meeting(start=9, end=10)
+review = Meeting(start=13, end=15)
+cut = Outage(start=11, end=12)
+clear = all m in Meeting, o in Outage: m.end <= o.start or o.end <= m.start
+inside = any m in Meeting, o in Outage: o.start <= m.start and m.end <= o.end
+assert: [clear, inside], [true, false]
+review.start = 11
+assert: [clear, inside], [false, false]
+review.end = 12
+assert: [clear, inside], [false, true]
+cut.start = 8
+cut.end = 9
+assert: [clear, inside], [true, false]
+Outage(start=9, end=12)
+[clear, inside]
+# return: [false,true]"#);
+}
+
+/// Nucleoid ranges a later binder group over a collection that reads an earlier binder
+#[rustfmt::skip]
+#[test]
+fn ranges_a_later_binder_group_over_a_collection_that_reads_an_earlier_binder() {
+    let mut run = runner();
+    run(r#"class Team
+red = Team(limit=40, members=[{hours: 38, lead: false}, {hours: 45, lead: true}])
+blue = Team(limit=30, members=[])
+ok = all t in Team, w in t.members: w.hours <= t.limit or w.lead
+assert: ok, true
+blue.members.push({hours: 35, lead: false})
+assert: ok, false
+blue.limit = 36
+assert: ok, true
+red.limit = 37
+ok
+# return: false"#);
+}
+
+/// Nucleoid applies binder groups in class level rules and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn applies_binder_groups_in_class_level_rules_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Room
+class Meeting
+class Outage
+a = Room()
+b = Room()
+Meeting(room=a, start=9, end=11)
+Outage(start=12, end=13)
+Outage(start=15, end=16)
+$Room.clear = all m in Meeting, o in Outage: m.room != $Room or m.end <= o.start or o.end <= m.start
+assert: [a.clear, b.clear], [true, true]
+try: Meeting(room=b, start=12, end=14); assert: b.clear, false; throw 1 catch: assert: error, 1
+Meeting(room=b, start=10, end=12)
+[a.clear, b.clear, Meeting.length]
+# return: [true,true,2]"#);
+}
+
 /// Nucleoid throws from the right of a nullish coalescing and keeps a lookup live
 #[rustfmt::skip]
 #[test]

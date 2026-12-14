@@ -4,7 +4,6 @@ use crate::lang::ast::lexer::{Keyword, Token};
 use crate::lang::ast::{Expr, LogicalOp, Quantifier, UnaryOp};
 
 const GUARD: Token = Token::Keyword(Keyword::If);
-const GUARDED_WORDS: [&str; 3] = ["all", "every", "any"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Guards {
@@ -14,17 +13,9 @@ pub(super) enum Guards {
 
 impl Parser {
     pub(super) fn mentions_guards(&self) -> bool {
-        let opens = self.tokens.windows(3).any(|tokens| {
-            matches!(tokens, [word, binder, keyword]
-                if Quantifier::starting(&word.token, &binder.token, &keyword.token).is_some())
-        });
-        let quantifies = opens
-            || GUARDED_WORDS
-                .into_iter()
-                .any(|word| self.templates_mention(word));
         let guards = self.tokens.iter().any(|spanned| spanned.token == GUARD)
             || self.templates_mention(Keyword::If.as_str());
-        quantifies && guards
+        self.mentions_quantifiers() && guards
     }
 
     pub(super) fn quantifier_guard(&mut self) -> Result<Option<Expr>> {

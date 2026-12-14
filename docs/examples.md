@@ -5318,6 +5318,36 @@ ready
   until an unfit starter joins it. See [NUC 206](nuc-0206.md) and the
   [root contract](../nucleoid.spec.md#guarded-quantifiers).
 
+## Quantifier binder groups
+
+**Binder groups find the teams whose members can work every shift**
+
+```nuc
+class Shift
+class Team
+Shift(start=8, end=12)
+late = Shift(start=14, end=18)
+red = Team(members=[{start: 8, end: 18}, {start: 6, end: 20}])
+blue = Team(members=[{start: 8, end: 16}])
+ready = Team.filter(t -> all m in t.members, s in Shift: m.start <= s.start and s.end <= m.end)
+assert: ready, [red]
+late.end = 16
+assert: ready, [red, blue]
+blue.members.push({start: 9, end: 20})
+ready.length
+# return: 1
+```
+
+- `ready` keeps every team each of whose members can work every shift: one
+  `all` binds a member of the team and a shift, and the member's hours
+  must cover the shift's. The first group's collection reads the
+  callback's parameter `t` in place.
+- Red's members both cover both shifts; blue's only member leaves at `16`,
+  before the late shift ends at `18`. Ending the late shift at `16` makes
+  blue ready too, until a member who starts at `9`, after the early shift
+  starts, joins it. See [NUC 207](nuc-0207.md) and the
+  [root contract](../nucleoid.spec.md#quantifier-binder-groups).
+
 ## Throw expressions
 
 **Throw expressions keep empty shifts out of the hours total**

@@ -1,4 +1,5 @@
 use super::axes::Axes;
+use super::binder_groups::BinderGroups;
 use super::counted::Counts;
 use super::descriptions::Descriptions;
 use super::double_stars::DoubleStars;
@@ -27,6 +28,7 @@ pub(super) struct Run {
     pub(super) majorities: Majorities,
     pub(super) throws: Throws,
     pub(super) guards: Guards,
+    pub(super) binder_groups: BinderGroups,
 }
 
 impl Run {
@@ -44,6 +46,7 @@ impl Run {
         majorities: Majorities::Accepted,
         throws: Throws::Accepted,
         guards: Guards::Accepted,
+        binder_groups: BinderGroups::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -109,5 +112,10 @@ impl Run {
     pub(super) const GUARDED: Self = Self {
         guards: Guards::Read,
         ..Self::THROWN
+    };
+
+    pub(super) const GROUPED: Self = Self {
+        binder_groups: BinderGroups::Read,
+        ..Self::GUARDED
     };
 }

@@ -7924,6 +7924,91 @@ t.promote(bob)
   specify the executable behavior. `tests/guarded_quantifiers.rs` executes
   the rest, the native REPL's buffering included.
 
+## Quantifier binder groups
+
+- [NUC 207](docs/nuc-0207.md) lets one quantifier of
+  [Quantifiers](#quantifiers) bind several names, each over its own
+  collection: `all NAME in COLLECTION, NAME in COLLECTION: CONDITION`, its
+  `every` spelling and `any NAME in COLLECTION, NAME in COLLECTION: CONDITION`,
+  with any number of groups. With `xs = [1, 5]` and `ys = [7, 3]`,
+  `all x in xs, y in ys: x < y + 3` and `any x in xs, y in ys: x + y == 8`
+  are `true`, while `all x in xs, y in ys: x < y` is `false`. No token,
+  keyword, syntax tree node, error type or message is added.
+- **Meaning.** A quantifier with groups is the same quantifier nested once
+  per group, left to right: the parser builds the tree that
+  `all x in xs: all y in ys: CONDITION` builds for
+  `all x in xs, y in ys: CONDITION`, and `every` builds `all`'s tree, as it
+  does without groups. So `all` holds when the condition holds for every
+  tuple of members and `any` when it holds for some tuple; members are
+  visited in the nested order, the first group outermost, and
+  short-circuiting, reads, dependencies, null settling, errors, steps,
+  liveness, class-level rules, reasoning observers, transactions and
+  rollback are those of the nested spelling. Graph keys and the `rule`
+  text of `why` and `affects` show the nested tree:
+  `ok = all x in xs, y in ys: x < y` renders as
+  `ok = (all x in xs:(all y in ys:x<y))`.
+- **Later groups read earlier binders.** A group's collection is evaluated
+  where the nested spelling evaluates it, once for each tuple of the
+  earlier groups' members, with their binders bound, so
+  `all t in Team, w in t.members: w.hours <= t.limit` reads each team's own
+  members, as `all t in Team: all w in t.members: w.hours <= t.limit` does.
+  A group may rebind an earlier name, which it shadows inside the later
+  groups and the condition, as a nested quantifier's binder does.
+- **Guards.** A guard of [Guarded quantifiers](#guarded-quantifiers) may
+  follow the last group and restricts the whole tuple: it lowers on the
+  innermost quantifier, so `all x in xs, y in ys if G: P` is
+  `all x in xs: all y in ys if G: P` and
+  `any x in xs, y in ys if G: P` is `any x in xs: any y in ys if G: P`. An
+  `if` after an earlier group keeps the accepted error at the comma that
+  follows its guard.
+- **Reading.** Each collection is read exactly as the accepted parser reads
+  a quantifier's collection, a complete expression that ends at its
+  quantifier's own `:`. A group is read only where that collection is
+  followed by a `,`, a name and the keyword `in`, the position where the
+  accepted parser raised `SyntaxError("Expected ':' but found ','")`. Any
+  other comma there keeps that error: `all x in xs, y: x` and the trailing
+  `all x in xs, y in ys,: x` raise it at the comma, and the two-name binder
+  `all a, b in xs: a < b` keeps `SyntaxError("Unexpected ','")`. A comma
+  inside a collection's own brackets or call belongs to it, as in
+  `all x in f(a, b), y in ys: x < y`.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before, with the runs of
+  [Guarded quantifiers](#guarded-quantifiers) and the runs before it. Only
+  when all of them fail, and the tokens hold the name `all`, `every` or
+  `any` directly followed by a name and the keyword `in`, or a template,
+  f-string or string template whose text holds one of those words, and
+  they hold a `,`, or such a text holds `,`, the sequence runs once more,
+  reading guards and groups in every pass, probe, tentative statement and
+  template interpolation. Its first success is the result. When it fails
+  too, the input reports whichever error lies further into the source, by
+  line and column, the earlier one on a tie.
+- **Mustache groups never read binder groups,** as they read no guard, so
+  `"{{(all x in xs, y in ys: x < y)}}"` stays that text. At the top level
+  of a template interpolation a quantifier is not recognized, so a
+  quantifier with groups needs the parentheses that every quantifier needs
+  there, as in `` `${(all x in xs, y in ys: x < y)}` ``.
+- **Where it stands.** A quantifier with groups stands wherever `all`,
+  `every` and `any` stand: assignments, returns, `assert:` statements, call
+  arguments, list items, object values, arrow, lambda and named-function
+  bodies, class-level rules, other quantifiers' collections, guards and
+  conditions, comprehension and `for` guards, and statement headers with or
+  without their own colon. Its one colon pairs with its prefix in the
+  direct-alternative and native REPL header scans, as for any quantifier.
+- **Limitations.** Only `all`, `every` and `any` take groups. After the
+  collections of `none`, `the`, `most` and the counting quantifiers a
+  comma keeps its accepted reading and error: nesting the same quantifier
+  once per group would not state the claim about tuples that a group
+  reads, as `none x in xs: none y in ys: P` differs from no pair meeting
+  `P`. Each group is one level of the parser's nesting limit, so a
+  quantifier with too many groups raises
+  `SyntaxError("Expressions are nested too deeply")`.
+- The three entries beginning
+  `Nucleoid quantifies all and any over pairs of members with binder groups`
+  through
+  `Nucleoid applies binder groups in class level rules and rolls back a failed statement`
+  specify the executable behavior. `tests/quantifier_binder_groups.rs`
+  executes the rest, guards after groups and three groups included.
+
 ## Transitive property paths
 
 - [NUC 179](docs/nuc-0179.md) adds the transitive property paths
@@ -33701,6 +33786,59 @@ try: red.members.push({lead: true, hours: 8, rest: 7}); assert: red.tired, true;
 blue.members.push({lead: true, hours: 13, rest: 9})
 [red.tired, blue.tired]
 # return: [false,true]
+---
+# Nucleoid quantifies all and any over pairs of members with binder groups
+
+class Meeting
+class Outage
+Meeting(start=9, end=10)
+review = Meeting(start=13, end=15)
+cut = Outage(start=11, end=12)
+clear = all m in Meeting, o in Outage: m.end <= o.start or o.end <= m.start
+inside = any m in Meeting, o in Outage: o.start <= m.start and m.end <= o.end
+assert: [clear, inside], [true, false]
+review.start = 11
+assert: [clear, inside], [false, false]
+review.end = 12
+assert: [clear, inside], [false, true]
+cut.start = 8
+cut.end = 9
+assert: [clear, inside], [true, false]
+Outage(start=9, end=12)
+[clear, inside]
+# return: [false,true]
+---
+# Nucleoid ranges a later binder group over a collection that reads an earlier binder
+
+class Team
+red = Team(limit=40, members=[{hours: 38, lead: false}, {hours: 45, lead: true}])
+blue = Team(limit=30, members=[])
+ok = all t in Team, w in t.members: w.hours <= t.limit or w.lead
+assert: ok, true
+blue.members.push({hours: 35, lead: false})
+assert: ok, false
+blue.limit = 36
+assert: ok, true
+red.limit = 37
+ok
+# return: false
+---
+# Nucleoid applies binder groups in class level rules and rolls back a failed statement
+
+class Room
+class Meeting
+class Outage
+a = Room()
+b = Room()
+Meeting(room=a, start=9, end=11)
+Outage(start=12, end=13)
+Outage(start=15, end=16)
+$Room.clear = all m in Meeting, o in Outage: m.room != $Room or m.end <= o.start or o.end <= m.start
+assert: [a.clear, b.clear], [true, true]
+try: Meeting(room=b, start=12, end=14); assert: b.clear, false; throw 1 catch: assert: error, 1
+Meeting(room=b, start=10, end=12)
+[a.clear, b.clear, Meeting.length]
+# return: [true,true,2]
 ---
 # Nucleoid throws from the right of a nullish coalescing and keeps a lookup live
 

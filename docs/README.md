@@ -7280,6 +7280,41 @@ done
 - The authoritative contract is the
   [guarded quantifiers](../nucleoid.spec.md#guarded-quantifiers) section.
 
+### Quantifier binder groups
+
+```
+slots = [{start: 9, end: 11}, {start: 13, end: 15}]
+breaks = [{start: 11, end: 12}]
+open = every s in slots, b in breaks: s.end <= b.start or b.end <= s.start
+assert: open, true
+breaks.push({start: 14, end: 16})
+open
+```
+
+- This is the complete
+  `Nucleoid quantifies over several binder groups at once`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `false`.
+- [NUC 207](nuc-0207.md) lets one `all`, `every` or `any` bind several
+  names, each over its own collection, separated by commas. `open` above
+  states that no slot overlaps a break: every pair of a slot and a break
+  keeps them apart, until a break from `14` to `16` overlaps the second
+  slot.
+- A quantifier with groups is exactly the same quantifier nested once per
+  group, left to right: `all x in xs, y in ys: P` is
+  `all x in xs: all y in ys: P`, whose rendering graph keys and `why` show,
+  with its evaluation order, short-circuiting and dependencies. A later
+  group's collection may read an earlier binder, as in
+  `all t in Team, w in t.members: w.hours <= t.limit`, and a guard after
+  the last group restricts the whole tuple.
+- Only `all`, `every` and `any` take groups; the two-name binder
+  `all a, b in xs` is not added, `none`, `the`, `most` and the counting
+  quantifiers keep their accepted errors after a comma, and mustache
+  groups never read binder groups.
+- The authoritative contract is the
+  [quantifier binder groups](../nucleoid.spec.md#quantifier-binder-groups)
+  section.
+
 ### Hypotheticals
 
 - `suppose PREMISE:` followed by a suite runs the premise statement and the
@@ -7860,6 +7895,8 @@ the name in collection: condition     the one member that meets the condition, e
 most name in collection: condition    true when the condition holds for more than half of the members (NUC 202)
 all name in coll if guard: condition  the condition holds for every member that passes the guard (NUC 206)
 any name in coll if guard: condition  some member passes the guard and meets the condition (NUC 206)
+all x in xs, y in ys: condition       the condition holds for every pair of members (NUC 207)
+any x in xs, y in ys: condition       some pair of members meets the condition (NUC 207)
 (all name in collection: condition)   parenthesize to combine with what follows (NUC 62)
 suppose premise: suite                run premise and suite, then roll both back (NUC 65)
 suppose: suite                        a hypothetical without a premise (NUC 65)

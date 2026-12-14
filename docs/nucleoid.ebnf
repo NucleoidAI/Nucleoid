@@ -1276,7 +1276,7 @@ arrowBody
 
 /* EVERY builds the ALL node and renders as 'all' (NUC 98). */
 quantified
-    ::= (ALL | EVERY | ANY) name IN clauseExpression quantifierGuard? COLON expression
+    ::= (ALL | EVERY | ANY) name IN clauseExpression binderGroup* quantifierGuard? COLON expression
 
 /*
  * Guarded-quantifier contract (NUC 206):
@@ -1301,6 +1301,35 @@ quantified
  */
 quantifierGuard
     ::= IF clauseExpression                    /* lowered into the condition */
+
+/*
+ * Quantifier-binder-group contract (NUC 207):
+ * - It is read only in the group run of the parse-pass contract. A mustache
+ *   group never reads it, and the top level of an interpolation recognizes
+ *   no quantified at all.
+ * - A binderGroup is read only when the token after a collection is COMMA
+ *   and the two after it are a name and IN, where the accepted parser
+ *   raised "Expected ':' but found ','". Any other COMMA there keeps that
+ *   error, so 'all x in xs, y: x' and 'all x in xs, y in ys,: x' report it
+ *   at that COMMA, and the two-name binder 'all a, b in xs: e' keeps
+ *   "Unexpected ','". Each group's collection is the accepted
+ *   clauseExpression, so a COMMA inside its own brackets or call is its own.
+ * - A quantifierGuard follows only the last group; an IF after an earlier
+ *   group is read as that group's guard, and the COMMA after it keeps
+ *   "Expected ':' but found ','".
+ * - It adds no token, keyword or node. 'Q a IN s, b IN t: c' builds the tree
+ *   of 'Q a IN s COLON Q b IN t COLON c', one Expr::Quantified per group
+ *   with the same Quantifier, EVERY building ALL, the first group
+ *   outermost; a quantifierGuard lowers on the innermost one, as in NUC 206.
+ *   Rendering, graph keys and the 'rule' text are that nested tree's.
+ * - Each group after the first is read inside one level of the nesting
+ *   guard, so too many groups raise "Expressions are nested too deeply".
+ * - noneQuantifier, definiteDescription, mostQuantifier and
+ *   countingQuantifier take no binderGroup; a COMMA after their collection
+ *   keeps its accepted reading and error.
+ */
+binderGroup
+    ::= COMMA name IN clauseExpression          /* nests the same quantifier */
 
 /*
  * Counting-quantifier contract (NUC 176):
@@ -2296,6 +2325,18 @@ REGEX_ESCAPE
  * 'ok = all x in xs if: x' reports the guard run's "Unexpected ':'", which
  * lies further than the accepted error at the IF. Every input that an earlier run parses keeps its parse,
  * and so does every expressionInput.
+ * Only when that entire sequence fails, the guard run included, and the
+ * tokens hold ALL, EVERY or ANY followed by a name and IN, or a template
+ * whose text holds 'all', 'every' or 'any', and they hold COMMA, or a
+ * template whose text holds ',', the whole sequence runs once more from a
+ * fresh parser, with the original tokens and physical-line metadata,
+ * reading everything the guard run reads and the binderGroup of NUC 207:
+ * the group run. Every restart, rewind, probe, tentative statement, range
+ * run, ISOLATED run and interpolation of that run reads all fourteen. Its
+ * first success is the result. When it fails too, its error replaces the
+ * error above only when it lies further into the source, by line and
+ * column. Every input that an earlier run parses keeps its parse, and so
+ * does every expressionInput.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -2317,15 +2358,16 @@ REGEX_ESCAPE
  * as an implicitTarget does. A group never reads an implicitTarget itself.
  * A group's own sequence ends with the pattern run and never takes the
  * none run, the indexed run, the starred run, the described run, the
- * rowed run, the picked run, the most run, the throw run or the guard
- * run, even in a
+ * rowed run, the picked run, the most run, the throw run, the guard run
+ * or the group run, even in a
  * program that those runs read, so a group such as '{{(none x in xs: x)}}'
  * is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
  * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
  * '{{[1; 2]}}' (NUC 199), '{{ o.{a} }}' (NUC 201),
- * '{{(most x in xs: x)}}' (NUC 202), '{{x ?? throw "a"}}' (NUC 200) and
- * '{{(all x in xs if x > 1: x)}}' (NUC 206),
+ * '{{(most x in xs: x)}}' (NUC 202), '{{x ?? throw "a"}}' (NUC 200),
+ * '{{(all x in xs if x > 1: x)}}' (NUC 206) and
+ * '{{(all x in xs, y in ys: x < y)}}' (NUC 207),
  * while '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -2388,6 +2430,9 @@ REGEX_ESCAPE
  * all n in s if g: c       -> all n in s: not (g) or (c), in the guard run
  *                             (NUC 206); also every n in s if g: c.
  * any n in s if g: c       -> any n in s: (g) and (c), in the guard run.
+ * all a in s, b in t: c    -> all a in s: all b in t: c, in the group run
+ *                             (NUC 207); also every and any, any number of
+ *                             groups, and a guard on the innermost one.
  * exactly k n in s: c      -> Expr::Counted, in the counting run; also
  *                             at least k n in s: c and at most k n in s: c.
  * none n in s: c           -> Expr::Quantified with Quantifier::None, in the
@@ -2771,4 +2816,12 @@ REGEX_ESCAPE
  * accepted runs that mustache groups keep in parser\braces.rs; the
  * unchanged Expr::Quantified, Expr::Logical and Expr::Unary in
  * src\lang\ast\mod.rs, their evaluation and their rendering.
+ * Quantifier binder groups: the BinderGroups mode, the gate and
+ * quantified_group in parser\binder_groups.rs, the gate sharing with the
+ * guard gate the quantifier scan mentions_quantifiers and QUANTIFIER_WORDS
+ * in parser.rs; quantified_group reads each group and
+ * nests the next one inside the nesting guard, and which quantified in
+ * parser\primary.rs calls after the quantifier word; the group run in
+ * parser\source.rs, after the guard run, carried whole like it; the
+ * unchanged Expr::Quantified in src\lang\ast\mod.rs.
  */

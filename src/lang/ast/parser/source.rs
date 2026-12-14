@@ -91,11 +91,28 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_guards() {
+        self.attempt_quantifier_runs(parse, line_breaks, failed)
+    }
+
+    fn attempt_quantifier_runs<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+        failed: Error,
+    ) -> Result<T> {
+        let failed = if self.mentions_guards() {
+            match self.attempt_run(parse, line_breaks, Run::GUARDED) {
+                Ok(parsed) => return Ok(parsed),
+                Err(guarded) => furthest(failed, guarded),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_binder_groups() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::GUARDED)
-            .map_err(|guarded| furthest(failed, guarded))
+        self.attempt_run(parse, line_breaks, Run::GROUPED)
+            .map_err(|grouped| furthest(failed, grouped))
     }
 
     pub(super) fn attempt_accepted_runs<T>(
