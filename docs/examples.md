@@ -5287,6 +5287,37 @@ winners
   wins. See [NUC 202](nuc-0202.md) and the
   [root contract](../nucleoid.spec.md#most-quantifiers).
 
+## Guarded quantifiers
+
+**Guarded quantifiers find the teams whose every starter is fit**
+
+```nuc
+class Team
+class Player
+red = Team()
+blue = Team()
+Player(team=red, starter=true, fit=true)
+Player(team=red, starter=false, fit=false)
+Player(team=blue, starter=true, fit=false)
+ready = Team.filter(t -> all p in Player if p.team == t and p.starter: p.fit)
+assert: ready, [red]
+gray = Team()
+assert: ready, [red, gray]
+Player(team=gray, starter=true, fit=false)
+ready
+# return: [{"id":"red"}]
+```
+
+- `ready` keeps every team whose starters are all fit. The guard
+  `p.team == t and p.starter` restricts the quantifier to the team's
+  starters, and it reads the callback's parameter `t` in place, as a
+  quantifier's condition does.
+- Red's only starter is fit, and its unfit bench player fails the guard, so
+  red is ready; blue's starter is not fit. A new team, `gray`, has no
+  starters, so no member passes the guard and `all` holds: gray is ready
+  until an unfit starter joins it. See [NUC 206](nuc-0206.md) and the
+  [root contract](../nucleoid.spec.md#guarded-quantifiers).
+
 ## Throw expressions
 
 **Throw expressions keep empty shifts out of the hours total**

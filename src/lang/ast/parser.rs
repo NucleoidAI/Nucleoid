@@ -12,6 +12,7 @@ mod double_stars;
 mod enumeration;
 mod expression;
 mod function;
+mod guards;
 mod implicit;
 mod indexed;
 mod interpolated;
@@ -394,6 +395,15 @@ impl Parser {
     fn mentions_comprehensions(&self) -> bool {
         self.tokens.iter().any(|spanned| {
             spanned.token == Token::Keyword(Keyword::For) || spanned.token.template_text().is_some()
+        })
+    }
+
+    pub(super) fn templates_mention(&self, text: &str) -> bool {
+        self.tokens.iter().any(|spanned| {
+            spanned
+                .token
+                .template_text()
+                .is_some_and(|raw| raw.contains(text))
         })
     }
 

@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use super::guards::guarded;
 use super::{ArgumentContext, ExpressionContext, ParameterList, Parser};
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Token, unescape};
@@ -325,6 +326,7 @@ impl Parser {
         };
         self.advance();
         let collection = self.clause_expression()?;
+        let guard = self.quantifier_guard()?;
         self.expect(&Token::Colon)?;
         let condition = self.expression_in(self.context)?;
 
@@ -332,7 +334,7 @@ impl Parser {
             quantifier,
             binder,
             collection: Box::new(collection),
-            condition: Box::new(condition),
+            condition: Box::new(guarded(quantifier, guard, condition)),
         })
     }
 

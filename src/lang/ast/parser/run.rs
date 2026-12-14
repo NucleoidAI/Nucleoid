@@ -2,6 +2,7 @@ use super::axes::Axes;
 use super::counted::Counts;
 use super::descriptions::Descriptions;
 use super::double_stars::DoubleStars;
+use super::guards::Guards;
 use super::indexed::Indexed;
 use super::majorities::Majorities;
 use super::nones::Nones;
@@ -25,6 +26,7 @@ pub(super) struct Run {
     pub(super) picks: Picks,
     pub(super) majorities: Majorities,
     pub(super) throws: Throws,
+    pub(super) guards: Guards,
 }
 
 impl Run {
@@ -41,6 +43,7 @@ impl Run {
         picks: Picks::Accepted,
         majorities: Majorities::Accepted,
         throws: Throws::Accepted,
+        guards: Guards::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -101,5 +104,10 @@ impl Run {
     pub(super) const THROWN: Self = Self {
         throws: Throws::Read,
         ..Self::MAJORITY
+    };
+
+    pub(super) const GUARDED: Self = Self {
+        guards: Guards::Read,
+        ..Self::THROWN
     };
 }

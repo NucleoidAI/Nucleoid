@@ -7242,6 +7242,44 @@ winning
 - The authoritative contract is the
   [most quantifiers](../nucleoid.spec.md#most-quantifiers) section.
 
+### Guarded quantifiers
+
+```
+class Order
+Order(paid=true, shipped=true)
+late = Order(paid=false, shipped=false)
+done = every o in Order if o.paid: o.shipped
+assert: done, true
+late.paid = true
+assert: done, false
+late.shipped = true
+done
+```
+
+- This is the complete
+  `Nucleoid restricts a quantifier to the members that pass its guard`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `true`.
+- [NUC 206](nuc-0206.md) lets `all`, `every` and `any` take a guard,
+  `if GUARD`, between the collection and the colon. `done` above states
+  that every paid order has shipped: the unpaid `late` order is skipped, so
+  `done` holds, turns `false` once `late` is paid, and holds again once it
+  ships.
+- `all NAME in COLLECTION if GUARD: CONDITION` is exactly
+  `all NAME in COLLECTION: not (GUARD) or (CONDITION)`, and
+  `any NAME in COLLECTION if GUARD: CONDITION` is exactly
+  `any NAME in COLLECTION: (GUARD) and (CONDITION)`, whose rendering graph
+  keys and `why` show. The guard is tested first for each member, so a skipped member's
+  condition never runs, and a guard that admits no member makes `all`
+  `true` and `any` `false`.
+- A conditional collection keeps its reading:
+  `all x in xs if c else ys: x > 2` ranges over `xs if c else ys`. Only
+  `all`, `every` and `any` take a guard; `none`, `the`, `most` and the
+  counting quantifiers keep their accepted errors after an `if`, and
+  mustache groups never read guards.
+- The authoritative contract is the
+  [guarded quantifiers](../nucleoid.spec.md#guarded-quantifiers) section.
+
 ### Hypotheticals
 
 - `suppose PREMISE:` followed by a suite runs the premise statement and the
@@ -7820,6 +7858,8 @@ at most n name in collection: cond    true when cond holds for n or fewer member
 none name in collection: condition    true when the condition holds for no member (NUC 189)
 the name in collection: condition     the one member that meets the condition, else null (NUC 198)
 most name in collection: condition    true when the condition holds for more than half of the members (NUC 202)
+all name in coll if guard: condition  the condition holds for every member that passes the guard (NUC 206)
+any name in coll if guard: condition  some member passes the guard and meets the condition (NUC 206)
 (all name in collection: condition)   parenthesize to combine with what follows (NUC 62)
 suppose premise: suite                run premise and suite, then roll both back (NUC 65)
 suppose: suite                        a hypothetical without a premise (NUC 65)

@@ -42,12 +42,7 @@ impl Parser {
             .split(|spanned| spanned.token.is_arrow())
             .skip(1)
             .any(opens_body_throw)
-            || self.tokens.iter().any(|spanned| {
-                spanned
-                    .token
-                    .template_text()
-                    .is_some_and(|raw| raw.contains(Keyword::Throw.as_str()))
-            })
+            || self.templates_mention(Keyword::Throw.as_str())
     }
 
     pub(super) fn thrown_or(

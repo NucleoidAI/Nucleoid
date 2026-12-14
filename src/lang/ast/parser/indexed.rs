@@ -31,13 +31,7 @@ impl Parser {
             .iter()
             .any(|spanned| is_identifier(&spanned.token, REPEAT))
             && self.tokens.windows(3).any(binds);
-        written
-            || self.tokens.iter().any(|spanned| {
-                spanned
-                    .token
-                    .template_text()
-                    .is_some_and(|raw| raw.contains(REPEAT))
-            })
+        written || self.templates_mention(REPEAT)
     }
 
     pub(super) fn indexed_statement(&mut self) -> Result<Option<Stmt>> {

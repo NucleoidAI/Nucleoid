@@ -3420,6 +3420,19 @@ bo.wins = 6
 winning
 # return: true
 ---
+# Nucleoid restricts a quantifier to the members that pass its guard
+
+class Order
+Order(paid=true, shipped=true)
+late = Order(paid=false, shipped=false)
+done = every o in Order if o.paid: o.shipped
+assert: done, true
+late.paid = true
+assert: done, false
+late.shipped = true
+done
+# return: true
+---
 # Nucleoid throws from the else branch of an expression bodied function
 
 def inverse n => 1 / n if n else throw "no inverse of " + n

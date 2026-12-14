@@ -24773,6 +24773,60 @@ math.mark = 55
 # return: [true,true]"#);
 }
 
+/// Nucleoid restricts all and any quantifiers to the members a guard admits
+#[rustfmt::skip]
+#[test]
+fn restricts_all_and_any_quantifiers_to_the_members_a_guard_admits() {
+    let mut run = runner();
+    run(r#"class Worker
+ann = Worker(active=true, hours=38, sick=false)
+bo = Worker(active=false, hours=52, sick=true)
+capped = all w in Worker if w.active: w.hours <= 40
+alert = any w in Worker if w.active: w.sick or w.hours > 50
+assert: [capped, alert], [true, false]
+ann.hours = 45
+assert: [capped, alert], [false, false]
+bo.active = true
+assert: [capped, alert], [false, true]
+ann.active = false
+bo.active = false
+[capped, alert]
+# return: [true,false]"#);
+}
+
+/// Nucleoid skips the condition of a member that a quantifier guard rejects
+#[rustfmt::skip]
+#[test]
+fn skips_the_condition_of_a_member_that_a_quantifier_guard_rejects() {
+    let mut run = runner();
+    run(r#"class Task
+Task(done=true, review={ok: true})
+draft = Task(done=false, review=null)
+approved = all t in Task if t.done: t.review.ok
+assert: approved, true
+draft.review = {ok: false}
+assert: approved, true
+draft.done = true
+approved
+# return: false"#);
+}
+
+/// Nucleoid applies guarded quantifiers in class level rules and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn applies_guarded_quantifiers_in_class_level_rules_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Crew
+$Crew.tired = any m in $Crew.members if m.lead: m.hours > 12 or m.rest < 8
+red = Crew(members=[{lead: true, hours: 10, rest: 9}, {lead: false, hours: 14, rest: 6}])
+blue = Crew(members=[{lead: false, hours: 13, rest: 5}])
+assert: [red.tired, blue.tired], [false, false]
+try: red.members.push({lead: true, hours: 8, rest: 7}); assert: red.tired, true; throw 1 catch: assert: error, 1
+blue.members.push({lead: true, hours: 13, rest: 9})
+[red.tired, blue.tired]
+# return: [false,true]"#);
+}
+
 /// Nucleoid throws from the right of a nullish coalescing and keeps a lookup live
 #[rustfmt::skip]
 #[test]

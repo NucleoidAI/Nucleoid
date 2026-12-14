@@ -3846,6 +3846,32 @@ dial.reading = 9
   joins, two of four is not more than half, so the same change stands. See
   the [root contract](nucleoid.spec.md#most-quantifiers).
 
+## Guarded quantifiers
+
+**Guarded quantifiers stop a locked door from standing open**
+
+```nuc
+class Door
+Door(locked=true, open=false)
+back = Door(locked=false, open=true)
+if any d in Door if d.locked: d.open: throw "breach"
+try: back.locked = true catch: assert: [error, back.locked], ["breach", false]
+back.open = false
+back.locked = true
+# return: true
+```
+
+- [NUC 206](docs/nuc-0206.md) lets `all`, `every` and `any` restrict their
+  binder with a guard: `any NAME in COLLECTION if GUARD: CONDITION` holds
+  when some member that passes the guard meets the condition, and
+  `all NAME in COLLECTION if GUARD: CONDITION` when every member that
+  passes it does.
+- The standing `if` raises the alarm whenever a locked door stands open.
+  The back door is open but unlocked, so the guard skips it. Locking it
+  while it is open would let a locked door stand open, so the alarm rolls
+  the change back and `back` stays unlocked. Once it is closed, locking it
+  stands. See the [root contract](nucleoid.spec.md#guarded-quantifiers).
+
 ## Throw expressions
 
 **Throw expressions reject a parcel packing that has no fee**

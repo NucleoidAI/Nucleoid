@@ -1276,7 +1276,31 @@ arrowBody
 
 /* EVERY builds the ALL node and renders as 'all' (NUC 98). */
 quantified
-    ::= (ALL | EVERY | ANY) name IN clauseExpression COLON expression
+    ::= (ALL | EVERY | ANY) name IN clauseExpression quantifierGuard? COLON expression
+
+/*
+ * Guarded-quantifier contract (NUC 206):
+ * - It is read only in the guard run of the parse-pass contract. A mustache
+ *   group never reads it.
+ * - The collection is the accepted clauseExpression, which ends before an
+ *   IF without ELSE at its top level, so 'all x in xs if c else ys: e'
+ *   keeps its conditional collection and 'all x in xs if c else ys if g: e'
+ *   guards it with g. The guard is read only when the token after the
+ *   collection is IF, where the accepted parser raised "Expected ':' but
+ *   found keyword 'if'"; it is a clauseExpression that ends at the
+ *   quantifier's own COLON, and a second IF after it keeps that error.
+ * - It adds no token, keyword or node. With ALL or EVERY it builds the tree
+ *   of 'ALL name IN collection COLON NOT (guard) OR (condition)', and with
+ *   ANY the tree of 'ANY name IN collection COLON (guard) AND (condition)': an
+ *   Expr::Quantified whose condition is Expr::Logical with LogicalOp::Or
+ *   over Expr::Unary with UnaryOp::Not, or with LogicalOp::And. Rendering,
+ *   graph keys and the 'rule' text are that tree's.
+ * - noneQuantifier, definiteDescription, mostQuantifier and
+ *   countingQuantifier take no guard; an IF after their collection keeps
+ *   its accepted reading and error.
+ */
+quantifierGuard
+    ::= IF clauseExpression                    /* lowered into the condition */
 
 /*
  * Counting-quantifier contract (NUC 176):
@@ -2259,6 +2283,19 @@ REGEX_ESCAPE
  * input that an earlier run parses keeps its parse, and so does every
  * expressionInput: 'r = a ?? b throw "c"' keeps the assignment
  * 'r = a ?? b' and the THROW statement after it.
+ * Only when that entire sequence fails, the throw run included, and the
+ * tokens hold ALL, EVERY or ANY followed by a name and IN, or a template
+ * whose text holds 'all', 'every' or 'any', and they hold IF, or a template
+ * whose text holds 'if', the whole sequence runs once more from a fresh
+ * parser, with the original tokens and physical-line metadata, reading
+ * everything the throw run reads and the quantifierGuard of NUC 206: the
+ * guard run. Every restart, rewind, probe, tentative statement, range run,
+ * ISOLATED run and interpolation of that run reads all thirteen. Its first
+ * success is the result. When it fails too, its error replaces the error
+ * above only when it lies further into the source, by line and column, so
+ * 'ok = all x in xs if: x' reports the guard run's "Unexpected ':'", which
+ * lies further than the accepted error at the IF. Every input that an earlier run parses keeps its parse,
+ * and so does every expressionInput.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -2280,13 +2317,15 @@ REGEX_ESCAPE
  * as an implicitTarget does. A group never reads an implicitTarget itself.
  * A group's own sequence ends with the pattern run and never takes the
  * none run, the indexed run, the starred run, the described run, the
- * rowed run, the picked run, the most run or the throw run, even in a
+ * rowed run, the picked run, the most run, the throw run or the guard
+ * run, even in a
  * program that those runs read, so a group such as '{{(none x in xs: x)}}'
  * is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
  * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
  * '{{[1; 2]}}' (NUC 199), '{{ o.{a} }}' (NUC 201),
- * '{{(most x in xs: x)}}' (NUC 202) and '{{x ?? throw "a"}}' (NUC 200),
+ * '{{(most x in xs: x)}}' (NUC 202), '{{x ?? throw "a"}}' (NUC 200) and
+ * '{{(all x in xs if x > 1: x)}}' (NUC 206),
  * while '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -2346,6 +2385,9 @@ REGEX_ESCAPE
  * p is @a + 2              -> p = a + 2, the tree of p is (a) + 2.
  * p is [@A, B]             -> p = [A, Word(B)].
  * every n in s: c          -> all n in s: c.
+ * all n in s if g: c       -> all n in s: not (g) or (c), in the guard run
+ *                             (NUC 206); also every n in s if g: c.
+ * any n in s if g: c       -> any n in s: (g) and (c), in the guard run.
  * exactly k n in s: c      -> Expr::Counted, in the counting run; also
  *                             at least k n in s: c and at most k n in s: c.
  * none n in s: c           -> Expr::Quantified with Quantifier::None, in the
@@ -2721,4 +2763,12 @@ REGEX_ESCAPE
  * reads in src\expression\children.rs, src\lang\ast\analysis.rs and
  * parser\is_assignment.rs; the rendering in generator\shown.rs and
  * generator.rs.
+ * Guarded quantifiers: the Guards mode, the gate, quantifier_guard and the
+ * lowering in parser\guards.rs, which quantified in parser\primary.rs
+ * consults after the collection; the guard run in parser\source.rs, with
+ * the run carried whole through every restart there, the range run in
+ * parser\range.rs and interpolations in parser\template.rs, and the
+ * accepted runs that mustache groups keep in parser\braces.rs; the
+ * unchanged Expr::Quantified, Expr::Logical and Expr::Unary in
+ * src\lang\ast\mod.rs, their evaluation and their rendering.
  */

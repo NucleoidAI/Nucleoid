@@ -83,11 +83,19 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_throws() {
+        let failed = if self.mentions_throws() {
+            match self.attempt_run(parse, line_breaks, Run::THROWN) {
+                Ok(parsed) => return Ok(parsed),
+                Err(thrown) => furthest(failed, thrown),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_guards() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::THROWN)
-            .map_err(|thrown| furthest(failed, thrown))
+        self.attempt_run(parse, line_breaks, Run::GUARDED)
+            .map_err(|guarded| furthest(failed, guarded))
     }
 
     pub(super) fn attempt_accepted_runs<T>(

@@ -7836,6 +7836,94 @@ t.promote(bob)
   specify the executable behavior. `tests/most_quantifiers.rs` executes the
   rest, the native REPL's buffering included.
 
+## Guarded quantifiers
+
+- [NUC 206](docs/nuc-0206.md) lets the quantifiers of
+  [Quantifiers](#quantifiers) restrict their binder with a guard:
+  `all NAME in COLLECTION if GUARD: CONDITION`, its `every` spelling and
+  `any NAME in COLLECTION if GUARD: CONDITION`. With `xs = [1, 5, 7]`,
+  `all v in xs if v > 2: v > 4` and `any v in xs if v < 6: v > 4` are
+  `true`, while `all v in xs if v > 2: v > 5` and
+  `any v in xs if v < 5: v > 4` are `false`. No token, keyword, syntax tree
+  node, error type or message is added.
+- **Meaning.** A guarded quantifier is its accepted spelling. The parser
+  builds the tree that `all NAME in COLLECTION: not (GUARD) or (CONDITION)`
+  builds for `all` and `every`, and the tree that
+  `any NAME in COLLECTION: (GUARD) and (CONDITION)` builds for `any`, with
+  the guard and the condition each kept whole, as their parentheses keep
+  them: `not` binds to its operand, so the unparenthesized
+  `not x > 1 or x < 3` reads `(not x) > 1`, a different tree. So for
+  each member the guard is tested first, with the binder bound, and a
+  member whose guard is falsy is skipped: `all` and `every` hold when every
+  member whose guard is truthy meets the condition, `any` holds when some
+  member meets both, and the condition of a skipped member is never
+  evaluated, so it reads nothing, adds no dependency and cannot settle a
+  declaration to `null`. A guard that admits no member makes `all` `true`
+  and `any` `false`, as an empty collection does.
+- Results, reads, dependencies, short-circuiting, null settling, errors,
+  steps, liveness, class-level rules, transactions and rollback are those
+  of the accepted spelling. Graph keys and the `rule` text of `why` and
+  `affects` show it too, so `ok = all v in W if v.a: v.h < 5` renders as
+  `ok = (all v in W:!v.a||v.h<5)`. That rendering is the generator's, which
+  writes a negated comparison or conjunction without grouping, as it does
+  for the accepted spelling: `all x in xs if x > 1: x < 3` and
+  `all x in xs: not (x > 1) or x < 3` both render `(all x in xs:!x>1||x<3)`. The guard reads what the condition
+  reads: enclosing binders, function, lambda and callback parameters,
+  `this` or `self` and the instance of a class-level rule, so guarded
+  quantifiers nest in either part of another quantifier.
+- **Reading.** The collection is read exactly as the accepted parser reads
+  it, a complete expression that ends before an `if` with no `else` at its
+  top level. A guard is read only when the token after that collection is
+  the keyword `if`, where the accepted parser raised
+  `SyntaxError("Expected ':' but found keyword 'if'")`. So a conditional
+  collection keeps its reading: `all x in xs if c else ys: x > 2` ranges
+  over `xs if c else ys`, and `all x in xs if c else ys if x > 2: x > 8`
+  ranges over it with the guard `x > 2`. The guard is a complete expression
+  that ends at the quantifier's own `:`, read like the collection, so a
+  guard that is a conditional expression, as in
+  `all x in xs if a if b else c: x`, is one guard. A second `if` after the
+  guard keeps `SyntaxError("Expected ':' but found keyword 'if'")` there.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before, with the runs of
+  [Throw expressions](#throw-expressions) and the runs before it. Only when
+  all of them fail, and the tokens hold the name `all`, `every` or `any`
+  directly followed by a name and the keyword `in`, or a template,
+  f-string or string template whose text holds one of those words, and
+  they hold the keyword `if`, or such a text holds `if`, the sequence runs
+  once more, reading guards in every pass, probe, tentative statement and
+  template interpolation. Its first success is the result. When it fails
+  too, the input reports whichever error lies further into the source, by
+  line and column, the earlier one on a tie. So `ok = all x in xs if: x`
+  raises `SyntaxError("Unexpected ':'")` for its missing guard and
+  `ok = all x in xs if x > 0` raises
+  `SyntaxError("Expected ':' but found end of input")`.
+- **Mustache groups never read guards,** as they read no most quantifier,
+  so `"{{(all x in xs if x > 1: x)}}"` stays that text. At the top level of
+  a template interpolation a quantifier is not recognized, so the guarded
+  one needs the parentheses that every quantifier needs there, as in
+  `` `${(all x in xs if x > 2: x > 4)}` ``.
+- **Where it stands.** A guarded quantifier stands wherever `all`, `every`
+  and `any` stand: assignments, returns, `assert:` statements, call
+  arguments, list items, object values, arrow, lambda and named-function
+  bodies, class-level rules, comprehension and `for` guards, and statement
+  headers with or without their own colon, such as
+  `if any x in xs if x > 2: x < 9:`, the colon-free `if` of
+  [NUC 49](docs/nuc-0049.md) and the direct alternatives of
+  [NUC 43](docs/nuc-0043.md). The direct-alternative and native REPL header
+  scans pair the quantifier's colon with its prefix, as for an unguarded
+  quantifier.
+- **Limitations.** Only `all`, `every` and `any` take a guard. After the
+  collections of `none`, `the`, `most` and the counting quantifiers an `if`
+  keeps its accepted reading and error; their condition already states
+  `GUARD and CONDITION`, except that a guarded `most` would change which
+  members count towards the majority, which needs a meaning of its own.
+- The three entries beginning
+  `Nucleoid restricts all and any quantifiers to the members a guard admits`
+  through
+  `Nucleoid applies guarded quantifiers in class level rules and rolls back a failed statement`
+  specify the executable behavior. `tests/guarded_quantifiers.rs` executes
+  the rest, the native REPL's buffering included.
+
 ## Transitive property paths
 
 - [NUC 179](docs/nuc-0179.md) adds the transitive property paths
@@ -33571,6 +33659,48 @@ try: art.students.push({score: 20}); assert: art.passing, false; throw 1 catch: 
 math.mark = 55
 [math.passing, art.passing]
 # return: [true,true]
+---
+# Nucleoid restricts all and any quantifiers to the members a guard admits
+
+class Worker
+ann = Worker(active=true, hours=38, sick=false)
+bo = Worker(active=false, hours=52, sick=true)
+capped = all w in Worker if w.active: w.hours <= 40
+alert = any w in Worker if w.active: w.sick or w.hours > 50
+assert: [capped, alert], [true, false]
+ann.hours = 45
+assert: [capped, alert], [false, false]
+bo.active = true
+assert: [capped, alert], [false, true]
+ann.active = false
+bo.active = false
+[capped, alert]
+# return: [true,false]
+---
+# Nucleoid skips the condition of a member that a quantifier guard rejects
+
+class Task
+Task(done=true, review={ok: true})
+draft = Task(done=false, review=null)
+approved = all t in Task if t.done: t.review.ok
+assert: approved, true
+draft.review = {ok: false}
+assert: approved, true
+draft.done = true
+approved
+# return: false
+---
+# Nucleoid applies guarded quantifiers in class level rules and rolls back a failed statement
+
+class Crew
+$Crew.tired = any m in $Crew.members if m.lead: m.hours > 12 or m.rest < 8
+red = Crew(members=[{lead: true, hours: 10, rest: 9}, {lead: false, hours: 14, rest: 6}])
+blue = Crew(members=[{lead: false, hours: 13, rest: 5}])
+assert: [red.tired, blue.tired], [false, false]
+try: red.members.push({lead: true, hours: 8, rest: 7}); assert: red.tired, true; throw 1 catch: assert: error, 1
+blue.members.push({lead: true, hours: 13, rest: 9})
+[red.tired, blue.tired]
+# return: [false,true]
 ---
 # Nucleoid throws from the right of a nullish coalescing and keeps a lookup live
 

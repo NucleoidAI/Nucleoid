@@ -31,16 +31,10 @@ impl Parser {
     }
 
     pub(super) fn mentions_opener(&self, quantifier: Quantifier) -> bool {
-        let word = quantifier.as_str();
         self.tokens
             .windows(3)
             .any(|tokens| opens(tokens, quantifier))
-            || self.tokens.iter().any(|spanned| {
-                spanned
-                    .token
-                    .template_text()
-                    .is_some_and(|raw| raw.contains(word))
-            })
+            || self.templates_mention(quantifier.as_str())
     }
 
     pub(super) fn none_at(&self, offset: usize) -> bool {
