@@ -8163,3 +8163,25 @@ This document is licensed under the Apache License, Version 2.0. See
   that fails, after its path. With no file or one file nothing changes. The
   [normative contract](../nucleoid.spec.md#multi-file-runs) gives the
   output order and exit statuses.
+
+## Inline program arguments
+
+- [NUC 205](nuc-0205.md) lets a script or an agent pass program text on the
+  command line, as `python -c` and `node -e` take it:
+  `nucleoid -e 'x = 2' -e 'x * 21'` prints `42`, and
+  `nucleoid model.nuc -e 'Room(width=2, depth=3).area'` loads a model from
+  its file and asks its question inline, without a temporary file.
+- `-e CODE`, or `--eval CODE`, may repeat. Inline texts run after every
+  file, in command-line order, in the same runtime, as more sources of a
+  [multi-file run](#multi-file-runs): every source compiles before any
+  runs, each runs as its own run, and the first failure ends the
+  invocation. The last source's result is printed, then the graph with
+  `--graph`, then every source's failed assertions.
+- With several sources, each inline text is named `-e 1`, `-e 2` and so
+  on in errors and failed assertions, as files are named by their paths; a
+  lone inline text is unprefixed. An inline text with no file opens no REPL
+  or workspace, and `nucleoid --check -e CODE` checks inline texts too.
+  Command lines without `-e` are unchanged, and `--help` does not list the
+  option. The
+  [normative contract](../nucleoid.spec.md#inline-program-arguments) gives
+  the order, names and exit statuses.

@@ -46,15 +46,15 @@ mod continuation;
 mod interactive;
 mod terminal;
 
-use std::fmt::Display;
+use std::borrow::Cow;
+use std::fmt::{self, Display};
 use std::io::{self, IsTerminal};
-use std::iter;
 use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 use nucleoid::builtins::date;
 use nucleoid::graph::NodeKey;
 use nucleoid::{AssertionFailure, CompiledProgram, Runtime, Value};
@@ -102,27 +102,60 @@ struct Cli {
     )]
     now: Option<SystemTime>,
 
-    #[arg(
-        long,
-        requires = "file",
-        help = "Check the file's syntax without running it"
-    )]
+    #[arg(long, help = "Check the file's syntax without running it")]
     check: bool,
+
+    #[arg(
+        short = 'e',
+        long = "eval",
+        value_name = "CODE",
+        allow_hyphen_values = true,
+        hide = true
+    )]
+    eval: Vec<String>,
+}
+
+impl Cli {
+    fn parse_checked() -> Self {
+        let cli = Self::parse();
+        if cli.check && cli.file.is_none() && cli.eval.is_empty() {
+            let command = Self::command().mut_arg("check", |arg| arg.requires("file"));
+            if let Err(error) = command.try_get_matches() {
+                error.exit();
+            }
+        }
+        cli
+    }
+
+    fn origins(&self) -> impl Iterator<Item = Origin<'_>> {
+        let files = self
+            .file
+            .iter()
+            .chain(&self.files)
+            .map(|path| Origin::File(path));
+        let inline = self
+            .eval
+            .iter()
+            .zip(1..)
+            .map(|(text, position)| Origin::Inline { position, text });
+        files.chain(inline)
+    }
 }
 
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    let cli = Cli::parse_checked();
     let mut runtime = Runtime::new();
     runtime.set_step_limit(cli.max_steps);
     runtime.set_fixed_time(cli.now);
 
-    let Some(first) = &cli.file else {
+    let origins: Vec<Origin<'_>> = cli.origins().collect();
+    if origins.is_empty() {
+        debug_assert!(!cli.check);
         return session(&mut runtime, &cli);
-    };
+    }
 
-    let paths = iter::once(first.as_path()).chain(cli.files.iter().map(PathBuf::as_path));
-    let naming = Naming::of(&cli.files);
-    let sources = match compile_all(paths, naming) {
+    let naming = Naming::of(&origins);
+    let sources = match compile_all(origins, naming) {
         Ok(sources) => sources,
         Err(code) => return code,
     };
@@ -155,48 +188,68 @@ enum Naming {
 }
 
 impl Naming {
-    fn of(further: &[PathBuf]) -> Self {
-        if further.is_empty() {
-            Self::Unnamed
-        } else {
+    fn of(origins: &[Origin<'_>]) -> Self {
+        if origins.len() > 1 {
             Self::Named
+        } else {
+            Self::Unnamed
         }
     }
 
-    fn report(self, path: &Path, message: impl Display) {
+    fn report(self, origin: Origin<'_>, message: impl Display) {
         match self {
             Self::Unnamed => eprintln!("{message}"),
-            Self::Named => eprintln!("{}: {message}", path.display()),
+            Self::Named => eprintln!("{origin}: {message}"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Origin<'input> {
+    File(&'input Path),
+    Inline { position: usize, text: &'input str },
+}
+
+impl<'input> Origin<'input> {
+    fn read(self) -> io::Result<Cow<'input, str>> {
+        match self {
+            Self::File(path) => std::fs::read_to_string(path).map(Cow::Owned),
+            Self::Inline { text, .. } => Ok(Cow::Borrowed(text)),
+        }
+    }
+}
+
+impl Display for Origin<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::File(path) => path.display().fmt(formatter),
+            Self::Inline { position, .. } => write!(formatter, "-e {position}"),
         }
     }
 }
 
 #[derive(Debug)]
-struct Source<'path> {
-    path: &'path Path,
+struct Source<'input> {
+    origin: Origin<'input>,
     program: CompiledProgram,
 }
 
-fn compile_all<'path>(
-    paths: impl IntoIterator<Item = &'path Path>,
-    naming: Naming,
-) -> Result<Vec<Source<'path>>, ExitCode> {
-    let paths = paths.into_iter();
-    let mut sources = Vec::with_capacity(paths.size_hint().0);
+fn compile_all(origins: Vec<Origin<'_>>, naming: Naming) -> Result<Vec<Source<'_>>, ExitCode> {
+    let mut sources = Vec::with_capacity(origins.len());
 
-    for path in paths {
-        let text = match std::fs::read_to_string(path) {
+    for origin in origins {
+        let text = match origin.read() {
             Ok(text) => text,
             Err(error) => {
-                eprintln!("nucleoid: cannot read {}: {error}", path.display());
+                eprintln!("nucleoid: cannot read {origin}: {error}");
                 return Err(ExitCode::FAILURE);
             }
         };
 
         match CompiledProgram::new(&text) {
-            Ok(program) => sources.push(Source { path, program }),
+            Ok(program) => sources.push(Source { origin, program }),
             Err(error) => {
-                naming.report(path, error);
+                naming.report(origin, error);
                 return Err(ExitCode::FAILURE);
             }
         }
@@ -207,36 +260,36 @@ fn compile_all<'path>(
 
 fn run_all(runtime: &mut Runtime, sources: &[Source<'_>], naming: Naming, cli: &Cli) -> ExitCode {
     debug_assert!(!sources.is_empty());
-    let mut failures: Vec<(&Path, AssertionFailure)> = Vec::new();
-    let mut last: Option<(&Path, Value)> = None;
+    let mut failures: Vec<(Origin<'_>, AssertionFailure)> = Vec::new();
+    let mut last: Option<(Origin<'_>, Value)> = None;
 
     for source in sources {
-        let path = source.path;
+        let origin = source.origin;
         match runtime.run_compiled(&source.program) {
             Ok(value) => {
                 failures.extend(
                     runtime
                         .take_assertions()
                         .into_iter()
-                        .map(|failure| (path, failure)),
+                        .map(|failure| (origin, failure)),
                 );
-                last = Some((path, value));
+                last = Some((origin, value));
             }
             Err(error) => {
-                naming.report(path, error);
+                naming.report(origin, error);
                 return ExitCode::FAILURE;
             }
         }
     }
 
-    let Some((path, value)) = last else {
+    let Some((origin, value)) = last else {
         return ExitCode::SUCCESS;
     };
 
     match render(runtime, &value, cli.json) {
         Ok(rendered) => println!("{rendered}"),
         Err(error) => {
-            naming.report(path, error);
+            naming.report(origin, error);
             return ExitCode::FAILURE;
         }
     }
@@ -309,14 +362,14 @@ fn print_graph(runtime: &Runtime) {
     }
 }
 
-fn report(failures: &[(&Path, AssertionFailure)], naming: Naming) -> ExitCode {
+fn report(failures: &[(Origin<'_>, AssertionFailure)], naming: Naming) -> ExitCode {
     if failures.is_empty() {
         return ExitCode::SUCCESS;
     }
 
-    for (path, failure) in failures {
+    for (origin, failure) in failures {
         naming.report(
-            path,
+            *origin,
             format_args!(
                 "assertion failed: expected {}, got {}",
                 failure.expected, failure.actual

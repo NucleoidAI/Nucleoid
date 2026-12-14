@@ -134,6 +134,15 @@ printed. With several files, errors and failed assertions name their file, as
 in `query.nuc: ReferenceError: missing is not defined (line 2, column 1)`, and
 `--check` takes several files too; see [NUC 203](docs/nuc-0203.md).
 
+`nucleoid -e 'x = 2' -e 'x * 21'` runs program text given on the command
+line, as `python -c` and `node -e` do, and prints `42`. `-e CODE`, or
+`--eval CODE`, may repeat and combines with files: the inline texts run
+after the files, in order, in the same runtime, so
+`nucleoid model.nuc -e 'Room(width=2, depth=3).area'` asks a question of a
+model kept in a file. With several sources, inline texts are named `-e 1`,
+`-e 2` and so on in errors, an inline text alone opens no REPL, and
+`--check -e CODE` checks it without running; see [NUC 205](docs/nuc-0205.md).
+
 ### C-style comments
 
 Hash (`#`) line comments, `//` line comments and non-nesting `/* ... */`

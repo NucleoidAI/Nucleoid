@@ -35921,7 +35921,8 @@ assert(solo.map(s -> s.node), ["alone"])
   accepted and have no effect. Clap still validates their values and its
   other usage rules, and fails with its usage error and exit status 2
   before the file is read.
-- `--check` needs a file. Without one, clap fails with
+- `--check` needs a file or, under [NUC 205](docs/nuc-0205.md), an inline
+  text given with `-e`. Without either, clap fails with
   `error: the following required arguments were not provided:`, naming
   `<FILE>`, and exit status 2, so no REPL or workspace opens.
 - `--help` lists `--check` with `Check the file's syntax without running it`.
@@ -35973,3 +35974,54 @@ assert(solo.map(s -> s.node), ["alone"])
   which was the usage error `error: unexpected argument '<path>' found`
   with exit status 2, changes meaning. No syntax, keyword, lexer token,
   built-in, library API or dependency is added.
+
+## Inline program arguments
+
+- [NUC 205](docs/nuc-0205.md) lets the command line take program text
+  directly. `nucleoid -e CODE`, or `--eval CODE` and `--eval=CODE`, runs
+  `CODE` as a source of its own, as `python -c` and `node -e` do. The
+  value after `-e` is always program text, even when it begins with `-`,
+  so `nucleoid -e '-5 + 2'` prints `-3`.
+- The option may repeat, and combines with files. The sources of an
+  invocation are its files, in command-line order, followed by its inline
+  texts, in command-line order, wherever the options stand: so
+  `nucleoid -e 'r.area' model.nuc scenario.nuc` runs `model.nuc`, then
+  `scenario.nuc`, then `r.area`. A file named `-e` still runs after `--`.
+- Every source then follows the rules of a
+  [multi-file run](#multi-file-runs): every file is read and every source
+  compiled, in order, before any runs, and the first that cannot be read
+  or does not compile fails the invocation with exit status 1 and runs
+  nothing. Each source then runs in one runtime as its own run, with
+  `Runtime::run_compiled`: its own transaction, step count under
+  `--max-steps`, deferred suites, and positions counted from the first
+  line of its own text, so a top-level `return` ends only its own text.
+  The first run that fails ends the invocation with exit status 1.
+- On success the invocation prints the last source's result, with
+  `--json` as JSON, then the graph with `--graph`, then the failed
+  assertions of every source in source order, and exits with status 1 when
+  any assertion failed, 0 otherwise. `--now` fixes the clock for every
+  source.
+- With one source in all, a lone inline text, its errors and failed
+  assertions are printed unprefixed, as a single file's are. With several
+  sources, each inline text is named `-e N`, where `N` counts the inline
+  texts from 1 in command-line order, as each file is named by its path:
+  `-e 2: ReferenceError: total is not defined (line 1, column 1)`,
+  `-e 1: assertion failed: expected 5, got 2`. The name is the same for
+  `--eval`.
+- An invocation with an inline text and no file runs its texts and exits;
+  it opens neither the line REPL nor the full-screen workspace, and
+  `--plain` has no effect.
+- `nucleoid --check -e CODE`, alone or with files, compiles every source
+  as a run does and runs nothing. It prints nothing and exits with status
+  0 when every source compiles, and otherwise prints the first failure, as
+  loading does, with its name when there are several sources, and exits
+  with status 1. `--check` without a file or an inline text keeps its
+  usage error naming `<FILE>`.
+- `-e` without a value is clap's usage error
+  `error: a value is required for '--eval <CODE>' but none was supplied`,
+  exit status 2. The option is hidden from `--help`, so `--help` and the
+  usage line keep their text.
+- Every command line without `-e` or `--eval` behaves exactly as before;
+  at the accepted revision, both were the usage error
+  `error: unexpected argument '-e' found` with exit status 2. No syntax,
+  keyword, lexer token, built-in, library API or dependency is added.
