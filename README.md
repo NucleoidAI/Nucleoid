@@ -3872,6 +3872,28 @@ back.locked = true
   the change back and `back` stays unlocked. Once it is closed, locking it
   stands. See the [root contract](nucleoid.spec.md#guarded-quantifiers).
 
+## List and population leading runs
+
+**TakeWhile keeps the readings before the first fault live**
+
+```nuc
+readings = [12, 14, 99, 13]
+good = readings.takeWhile(r -> r < 50)
+assert: good, [12, 14]
+readings.shift()
+good
+# return: [14]
+```
+
+- [NUC 209](docs/nuc-0209.md) adds `takeWhile(predicate)` and
+  `dropWhile(predicate)` to lists and class instance lists.
+  `readings.takeWhile(r -> r < 50)` lists the readings before the first one
+  the predicate rejects, and `dropWhile` the rest, from that reading on.
+- `good` is live: once the first reading is shifted out, the leading run is
+  the one reading before the fault. Together the two queries give back the
+  whole list, in order. See the
+  [root contract](nucleoid.spec.md#list-and-population-leading-runs).
+
 ## Quantifier binder groups
 
 **Binder groups stop a moving sensor in an armed zone**

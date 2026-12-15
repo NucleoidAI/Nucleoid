@@ -10100,6 +10100,80 @@ t.promote(bob)
   specify the executable behavior. `tests/list_repetition.rs` executes the
   rest.
 
+## List and population leading runs
+
+- [NUC 209](docs/nuc-0209.md) adds the read-only list queries `takeWhile` and
+  `dropWhile` to lists and class instance lists. No syntax, keyword, token or
+  error type is added.
+- `RECEIVER.takeWhile(predicate)` returns a new list of the receiver's leading
+  run: the items before the first one for which `predicate(item)` is falsy.
+  `RECEIVER.dropWhile(predicate)` returns a new list of the items from that
+  first rejected item to the end, as Kotlin's, Scala's, Haskell's, Ruby's and
+  lodash's `takeWhile` and `dropWhile`, Rust's `take_while` and `skip_while`
+  and Swift's `prefix(while:)` and `drop(while:)` compute them:
+  `[2, 4, 5, 6].takeWhile(x -> x % 2 == 0)` is `[2, 4]` and
+  `[2, 4, 5, 6].dropWhile(x -> x % 2 == 0)` is `[5, 6]`.
+- **Partition.** For the same receiver and predicate, the items of
+  `takeWhile` followed by those of `dropWhile` are the receiver's items, in
+  order. When every item passes, `takeWhile` gives every item and `dropWhile`
+  gives `[]`; when the first item fails, `takeWhile` gives `[]`. An empty
+  receiver gives `[]`.
+- **Predicate.** The predicate is required. It is called with only the item,
+  in receiver order, and the calls stop at the first item it rejects, as
+  `find` stops at the first item it accepts, so no later item is read. Its
+  result is read with the truthiness of `filter`: `false`, `null`, `0`, NaN,
+  `""` and undefined reject an item, and every other value, `[]` and `{}`
+  included, accepts it. A missing first argument, or one that is not a
+  function, `null` included, raises `TypeError("takeWhile expects a function")`
+  or `TypeError("dropWhile expects a function")`, even on an empty receiver.
+- **Receivers.** The receiver is a list, however it is reached, or a class's
+  instance list in population order, named by the class, by a variable that
+  holds the class or by `$Name`. On a class name, `takeWhile` and `dropWhile`
+  are population queries even when the class declares instance methods with
+  those names; its instances keep calling those methods. Other receivers keep
+  raising `TypeError("<receiver>.takeWhile is not a function")`.
+- **Accepted spelling.** For a predicate without side effects,
+  `xs.takeWhile(p)` evaluates to what
+  `xs[:xs.map(x -> !p(x)).concat(true).indexOf(true)]` evaluates to, and
+  `xs.dropWhile(p)` to what `xs[xs.map(x -> !p(x)).concat(true).indexOf(true):]`
+  evaluates to. That spelling calls the predicate for every item, so it
+  differs for a predicate with effects or one that raises on an item after
+  the first rejected one.
+- **Live.** `takeWhile` and `dropWhile` follow the shared rules of the list
+  queries: they read the receiver before the arguments, evaluate every
+  supplied argument once, left to right, including unused extras, and never
+  write the receiver. A declaration that uses them depends on the list or
+  population, on their argument expressions and on whatever the predicate
+  reads, so list mutations, new and deleted instances and property changes
+  re-evaluate it, in class-level rules too. Predicate errors, and a receiver
+  that a change makes something other than a list, raise through the
+  existing transaction, so the change rolls back. A null or undefined
+  receiver yields undefined without evaluating the arguments.
+- **Cost.** A call reads its receiver once and calls the predicate at most
+  once per item, without recursion, so its cost grows with the length of the
+  leading run and the receiver.
+- **Rendering.** The calls keep their ordinary rendering, so
+  `cool = temps.takeWhile(t -> t < limit)` explains as
+  `cool = temps.takeWhile(function())`, and `why` lists the receiver among
+  the declaration's dependencies.
+- **Unchanged.** Only calls of `takeWhile` and `dropWhile` on lists and class
+  populations change; they raised
+  `TypeError("<receiver>.takeWhile is not a function")` or its `dropWhile`
+  form, and a `try` that caught that error now receives the run. Property
+  reads such as `xs.takeWhile`, bindings, functions and object properties with
+  these names, `takeWhile(...)` without a definition, `Math.takeWhile`,
+  strings, numbers and booleans, subscripted calls such as
+  `xs["takeWhile"](...)`, the other languages' names `xs.take_while(...)`,
+  `xs.skipWhile(...)`, `xs.skip_while(...)`, `xs.prefix(...)` and
+  `xs.drop_while(...)`, and instance methods and properties with these names
+  read on an instance keep their accepted results. The three entries
+  beginning
+  `Nucleoid splits a list at the first item a predicate rejects with takeWhile and dropWhile`
+  through
+  `Nucleoid applies dropWhile in a class level rule and rolls back a receiver that is not a list`
+  specify the executable behavior. `tests/list_leading_runs.rs` executes the
+  rest.
+
 ## List and population running sums
 
 - [NUC 208](docs/nuc-0208.md) adds the read-only list query `cumsum` to lists
@@ -33863,6 +33937,42 @@ try: red.members.push({lead: true, hours: 8, rest: 7}); assert: red.tired, true;
 blue.members.push({lead: true, hours: 13, rest: 9})
 [red.tired, blue.tired]
 # return: [false,true]
+---
+# Nucleoid splits a list at the first item a predicate rejects with takeWhile and dropWhile
+
+temps = [18, 21, 25, 19]
+limit = 24
+cool = temps.takeWhile(t -> t < limit)
+rest = temps.dropWhile(t -> t < limit)
+assert: [cool, rest], [[18, 21], [25, 19]]
+limit = 30
+assert: [cool, rest], [[18, 21, 25, 19], []]
+temps = [31, 18]
+[cool, rest]
+# return: [[],[31,18]]
+---
+# Nucleoid takes the leading run of a class population in population order with takeWhile
+
+class Step
+Step(done=true)
+b = Step(done=true)
+streak = Step.takeWhile(s -> s.done)
+assert: streak.length, 2
+Step(done=true)
+assert: streak.length, 3
+b.done = false
+streak.length
+# return: 1
+---
+# Nucleoid applies dropWhile in a class level rule and rolls back a receiver that is not a list
+
+class Log
+Log(lines=[0, 0, 3, 0])
+$Log.body = $Log.lines.dropWhile(n -> n == 0)
+b = Log(lines=[0])
+try: b.lines = 4 catch: assert: Log.map(g -> g.body), [[3, 0], []]
+b.lines.push(5)
+assert: Log.map(g -> g.body), [[3, 0], [5]]
 ---
 # Nucleoid quantifies all and any over pairs of members with binder groups
 

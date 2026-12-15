@@ -6,6 +6,7 @@ mod chunk;
 mod cumsum;
 mod flat;
 mod index;
+mod leading_runs;
 mod query;
 mod repeat;
 mod sort_by_key;

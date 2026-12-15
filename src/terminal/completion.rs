@@ -71,6 +71,8 @@ const LIST_MEMBERS: &[&str] = &[
     "sum",
     "product",
     "cumsum",
+    "takeWhile",
+    "dropWhile",
     "average",
     "median",
     "variance",

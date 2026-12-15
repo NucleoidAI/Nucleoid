@@ -3433,6 +3433,15 @@ late.shipped = true
 done
 # return: true
 ---
+# Nucleoid strips the leading zeros of every row of a grid with dropWhile
+
+grid = [[0, 0, 3, 0], [5], [0, 0]]
+trimmed = grid.map(row -> row.dropWhile(c -> c == 0))
+assert: trimmed, [[3, 0], [5], []]
+grid.push([0, 7])
+trimmed
+# return: [[3,0],[5],[],[7]]
+---
 # Nucleoid quantifies over several binder groups at once
 
 slots = [{start: 9, end: 11}, {start: 13, end: 15}]

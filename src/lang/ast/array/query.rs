@@ -128,6 +128,8 @@ impl Runtime {
             "windows" => window_items(&items, arguments),
             "repeat" => repeat_items(items, arguments),
             "cumsum" => self.running_totals(items, predicate),
+            "takeWhile" => self.take_while(items, predicate),
+            "dropWhile" => self.drop_while(items, predicate),
             "maxBy" | "minBy" => self.extreme_item(items, property, predicate),
             "sortBy" => self.sort_by_key(items, predicate),
             // Lists sort in place through `call_list_method`; a class population

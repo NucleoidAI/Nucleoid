@@ -1,0 +1,12 @@
+{"id":"synth-209-0001","description":"takeWhile lists the leading run of items a predicate accepts","code":"[2, 4, 5, 6].takeWhile(x -> x % 2 == 0)","return":"[2,4]"}
+{"id":"synth-209-0002","description":"dropWhile lists the items from the first one a predicate rejects","code":"[2, 4, 5, 6].dropWhile(x -> x % 2 == 0)","return":"[5,6]"}
+{"id":"synth-209-0003","description":"takeWhile and dropWhile together give back the list in order","code":"xs = [1, 3, 8, 2]\nxs.takeWhile(x -> x < 5).concat(xs.dropWhile(x -> x < 5))","return":"[1,3,8,2]"}
+{"id":"synth-209-0004","description":"takeWhile keeps every item when every item passes","code":"[1, 2, 3].takeWhile(x -> x > 0)","return":"[1,2,3]"}
+{"id":"synth-209-0005","description":"dropWhile keeps every item when the first item fails","code":"[0, 1, 2].dropWhile(x -> x > 0)","return":"[0,1,2]"}
+{"id":"synth-209-0006","description":"An empty list has an empty leading run","code":"[[].takeWhile(x -> true), [].dropWhile(x -> true)]","return":"[[],[]]"}
+{"id":"synth-209-0007","description":"takeWhile reads its predicate's result with filter's truthiness","code":"[\"a\", [], 1, 0, 2].takeWhile(x -> x)","return":"[\"a\",[],1]"}
+{"id":"synth-209-0008","description":"The predicate stops at the first rejected item","code":"seen = []\n[1, 5, 2, 7].takeWhile(x -> seen.push(x) and x < 3)\nseen","return":"[1,5]"}
+{"id":"synth-209-0009","description":"A declaration with takeWhile follows the variable its predicate reads","code":"xs = [3, 6, 9]\nlimit = 5\nlow = xs.takeWhile(x -> x < limit)\nlimit = 10\nlow","return":"[3,6,9]"}
+{"id":"synth-209-0010","description":"dropWhile reads a class population in population order","code":"class Job\nJob(done=true)\nJob(done=false)\nJob(done=true)\nJob.dropWhile(j -> j.done).length","return":"2"}
+{"id":"synth-209-0011","description":"A class level rule strips leading blanks with dropWhile","code":"class Line\n$Line.text = $Line.chars.dropWhile(c -> c == \" \").join(\"\")\nl = Line(chars=[\" \", \" \", \"h\", \"i\"])\nl.chars.push(\"!\")\nl.text","return":"\"hi!\""}
+{"id":"synth-209-0012","description":"A first argument that is not a function raises a TypeError","code":"try: [].takeWhile(3) catch: error","return":"\"TypeError: takeWhile expects a function\""}

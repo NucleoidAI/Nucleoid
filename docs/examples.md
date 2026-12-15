@@ -5318,6 +5318,29 @@ ready
   until an unfit starter joins it. See [NUC 206](nuc-0206.md) and the
   [root contract](../nucleoid.spec.md#guarded-quantifiers).
 
+## List and population leading runs
+
+**DropWhile keeps the tasks waiting behind a blocked task live**
+
+```nuc
+class Task
+Task(ready=true, hours=2)
+stuck = Task(ready=false, hours=3)
+Task(ready=true, hours=1)
+waiting = Task.dropWhile(t -> t.ready).map(t -> t.hours)
+assert: waiting, [3, 1]
+stuck.ready = true
+waiting
+# return: []
+```
+
+- `Task.dropWhile(t -> t.ready)` reads the tasks of the class in population
+  order and skips the leading ready ones; every task from the first blocked
+  one on still waits, ready or not, and `map` lists their hours.
+- `waiting` follows the tasks: once the blocked task is ready, every task is
+  ready and nothing waits. See [NUC 209](nuc-0209.md) and the
+  [root contract](../nucleoid.spec.md#list-and-population-leading-runs).
+
 ## Quantifier binder groups
 
 **Binder groups find the teams whose members can work every shift**

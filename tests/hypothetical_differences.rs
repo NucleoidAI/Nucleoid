@@ -230,7 +230,7 @@ fn no_earlier_document_case_writes_a_diff_stage() {
         with_diff += usize::from(uses);
     }
     assert_eq!(with_diff, 11);
-    assert_eq!(cases, 1569);
+    assert_eq!(cases, 1575);
 }
 
 #[test]

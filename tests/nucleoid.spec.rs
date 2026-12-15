@@ -24827,6 +24827,56 @@ blue.members.push({lead: true, hours: 13, rest: 9})
 # return: [false,true]"#);
 }
 
+/// Nucleoid splits a list at the first item a predicate rejects with takeWhile and dropWhile
+#[rustfmt::skip]
+#[test]
+fn splits_a_list_at_the_first_item_a_predicate_rejects_with_takewhile_and_dropwhile() {
+    runner()("temps = [18, 21, 25, 19]\nlimit = 24\ncool = temps.takeWhile(t -> t < limit)\nrest = temps.dropWhile(t -> t < limit)\nassert: [cool, rest], [[18, 21], [25, 19]]\nlimit = 30\nassert: [cool, rest], [[18, 21, 25, 19], []]\ntemps = [31, 18]\n[cool, rest]\n# return: [[],[31,18]]");
+    let mut run = runner();
+    run("temps = [18, 21, 25, 19]");
+    run("limit = 24");
+    run("cool = temps.takeWhile(t -> t < limit)");
+    run("rest = temps.dropWhile(t -> t < limit)");
+    assert_eq!(run("[cool, rest]"), serde_json::json!([[18, 21], [25, 19]]));
+    run("limit = 30");
+    assert_eq!(run("[cool, rest]"), serde_json::json!([[18, 21, 25, 19], []]));
+    run("temps = [31, 18]");
+    run(r#"[cool, rest]
+
+# return: [[],[31,18]]"#);
+}
+
+/// Nucleoid takes the leading run of a class population in population order with takeWhile
+#[rustfmt::skip]
+#[test]
+fn takes_the_leading_run_of_a_class_population_in_population_order_with_takewhile() {
+    let mut run = runner();
+    run(r#"class Step
+Step(done=true)
+b = Step(done=true)
+streak = Step.takeWhile(s -> s.done)
+assert: streak.length, 2
+Step(done=true)
+assert: streak.length, 3
+b.done = false
+streak.length
+# return: 1"#);
+}
+
+/// Nucleoid applies dropWhile in a class level rule and rolls back a receiver that is not a list
+#[rustfmt::skip]
+#[test]
+fn applies_dropwhile_in_a_class_level_rule_and_rolls_back_a_receiver_that_is_not_a_list() {
+    let mut run = runner();
+    run(r#"class Log
+Log(lines=[0, 0, 3, 0])
+$Log.body = $Log.lines.dropWhile(n -> n == 0)
+b = Log(lines=[0])
+try: b.lines = 4 catch: assert: Log.map(g -> g.body), [[3, 0], []]
+b.lines.push(5)
+assert: Log.map(g -> g.body), [[3, 0], [5]]"#);
+}
+
 /// Nucleoid quantifies all and any over pairs of members with binder groups
 #[rustfmt::skip]
 #[test]

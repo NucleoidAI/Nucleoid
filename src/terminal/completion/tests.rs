@@ -355,6 +355,25 @@ fn completion_offers_cumsum_on_lists_and_instance_lists() {
 }
 
 #[test]
+fn completion_offers_leading_runs_on_lists_and_instance_lists() {
+    let mut runtime = Runtime::new();
+    runtime
+        .run("temps = [18, 25]\nclass Step\nStep()\ntakeaway = 1")
+        .unwrap();
+    for (prefix, expected) in [
+        ("temps.take", ["temps.takeWhile"]),
+        ("temps.drop", ["temps.dropWhile"]),
+        ("Step.take", ["Step.takeWhile"]),
+        ("Step.drop", ["Step.dropWhile"]),
+    ] {
+        let completion = Completion::find(&runtime, &editor::new(prefix), false).unwrap();
+        assert_eq!(completion.candidates, expected, "{prefix}");
+    }
+    let completion = Completion::find(&runtime, &editor::new("take"), false).unwrap();
+    assert_eq!(completion.candidates, ["takeaway"]);
+}
+
+#[test]
 fn completion_offers_suppose_beside_a_variable_of_the_same_prefix() {
     let mut runtime = Runtime::new();
     runtime.run("supply = 3").unwrap();
