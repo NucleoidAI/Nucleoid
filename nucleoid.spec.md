@@ -10100,6 +10100,83 @@ t.promote(bob)
   specify the executable behavior. `tests/list_repetition.rs` executes the
   rest.
 
+## List and population running sums
+
+- [NUC 208](docs/nuc-0208.md) adds the read-only list query `cumsum` to lists
+  and class instance lists. No syntax, keyword, token or error type is added.
+- `RECEIVER.cumsum()` returns a new list of the running totals of the
+  receiver's items, and `RECEIVER.cumsum(selector)` the running totals of
+  `selector(item)` for every item, as NumPy's and pandas' `cumsum`, R's
+  `cumsum`, Kotlin's `runningReduce` and Python's `itertools.accumulate`
+  compute them: `[3, 1, 4].cumsum()` is `[3, 4, 8]`, and an empty receiver
+  gives `[]`. The result has one total for every item, in receiver order.
+- **Totals.** The total at each position is what `sum` returns for the items
+  up to and including that position: the values are converted with `sum`'s
+  numeric conversion and added left to right, starting from `0`, in 64-bit
+  floating point, so `[0.1, 0.2, 0.3].cumsum()` is
+  `[0.1, 0.30000000000000004, 0.6000000000000001]` and the last total of a
+  nonempty receiver equals the receiver's `sum`. `null`, `false`, an empty or
+  whitespace-only string and an empty list add `0`, `true` adds `1`, a numeric
+  string adds its number, a one-item list its item's number, and other
+  values NaN, which makes every later total NaN.
+- **Undefined.** An undefined item or selector result makes its own total and
+  every later total undefined, as it makes `sum` of every longer prefix
+  undefined; the totals before it stay numbers, and every item is still
+  visited. Undefined totals read as `null` in the list, so
+  `[1, o.missing, 2].cumsum()` is `[1, null, null]`, while a `null` item adds
+  `0`, so `[1, null, 2].cumsum()` is `[1, 1, 3]`.
+- **Receivers.** The receiver is a list, however it is reached, or a class's
+  instance list in population order, named by the class, by a variable that
+  holds the class or by `$Name`. On a class name, `cumsum` is the population
+  query even when the class declares an instance method `cumsum`; its
+  instances keep calling that method. Other receivers keep raising
+  `TypeError("<receiver>.cumsum is not a function")`.
+- **Selector.** A selector is called once for every item, in order, with only
+  the item; further parameters are `null`. A supplied first argument that is
+  not a function, including `null`, raises
+  `TypeError("cumsum expects a function")`, even on an empty receiver.
+- **Accepted spelling.** For a list `xs` of up to 100,000 items,
+  `xs.cumsum()` evaluates to what
+  `[xs[:n].sum() for n in 1..=xs.length]` evaluates to, and
+  `xs.cumsum(f)` to what `[xs[:n].sum(f) for n in 1..=xs.length]` evaluates
+  to for a selector without side effects, which that spelling calls once
+  for every item of every prefix. Inside a callback or a function the
+  comprehension cannot read their parameters, and on a receiver that is not
+  a list it gives `null` rather than raising;
+  `xs.reduce((a, x) -> a.concat(a.slice(-1).concat([x]).sum()), [])` gives
+  the same totals there.
+- **Live.** `cumsum` follows the shared rules of the list queries: it reads
+  its receiver before its arguments, evaluates every supplied argument once,
+  left to right, including unused extras, and never writes the receiver. A
+  declaration that uses it depends on the list or population, on its
+  argument expressions and on whatever the selector reads, so list
+  mutations, new and deleted instances and property changes re-evaluate it,
+  in class-level rules too. Selector errors, and a receiver that a change
+  makes something other than a list, raise through the existing transaction,
+  so the change rolls back. A null or undefined receiver yields undefined
+  without evaluating the arguments.
+- **Cost.** A call reads its receiver once, reserves its result once and
+  adds each value once, without recursion, so its cost grows with the
+  length of the receiver.
+- **Rendering.** The call keeps its ordinary rendering, so
+  `balance = moves.cumsum()` explains as `balance = moves.cumsum()`, and
+  `why` lists the receiver among the declaration's dependencies.
+- **Unchanged.** Only calls of `cumsum` on lists and class populations
+  change; they raised `TypeError("<receiver>.cumsum is not a function")`,
+  and a `try` that caught that error now receives the totals.
+  `cumsum of xs` stays a `SyntaxError`: `cumsum` is not one of the noun
+  queries. Property reads such as `xs.cumsum`, bindings, functions and
+  object properties named `cumsum`, `cumsum(...)` without a definition,
+  `Math.cumsum`, strings, numbers and booleans, the other languages' names
+  `xs.cumSum(...)`, `xs.cumulativeSum(...)`, `xs.runningSum(...)`,
+  `xs.runningReduce(...)`, `xs.scan(...)` and `xs.accumulate(...)`, and
+  instance methods and properties named `cumsum` read on an instance keep
+  their accepted results. The three entries beginning
+  `Nucleoid lists the running totals of a list with cumsum` through
+  `Nucleoid applies cumsum in a class level rule and rolls back a receiver that is not a list`
+  specify the executable behavior. `tests/list_running_sums.rs` executes the
+  rest.
+
 ## Stepped slices
 
 - [NUC 125](docs/nuc-0125.md) adds an optional step to slices:
@@ -33839,6 +33916,39 @@ try: Meeting(room=b, start=12, end=14); assert: b.clear, false; throw 1 catch: a
 Meeting(room=b, start=10, end=12)
 [a.clear, b.clear, Meeting.length]
 # return: [true,true,2]
+---
+# Nucleoid lists the running totals of a list with cumsum
+
+moves = [5, -2, 4]
+balance = moves.cumsum()
+assert: balance, [5, 3, 7]
+moves.push(-9)
+assert: balance, [5, 3, 7, -2]
+moves = [2, 2]
+balance
+# return: [2,4]
+---
+# Nucleoid lists the running totals of a class population in population order with cumsum
+
+class Leg
+Leg(km=12)
+b = Leg(km=8)
+covered = Leg.cumsum(leg -> leg.km)
+assert: covered, [12, 20]
+Leg(km=5)
+b.km = 3
+covered
+# return: [12,15,20]
+---
+# Nucleoid applies cumsum in a class level rule and rolls back a receiver that is not a list
+
+class Account
+Account(moves=[5, -2])
+$Account.balances = $Account.moves.cumsum()
+b = Account(moves=[3])
+try: b.moves = 4 catch: assert: Account.map(a -> a.balances), [[5, 3], [3]]
+b.moves.push(-6)
+assert: Account.map(a -> a.balances), [[5, 3], [3, -3]]
 ---
 # Nucleoid throws from the right of a nullish coalescing and keeps a lookup live
 

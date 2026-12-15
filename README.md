@@ -3904,6 +3904,26 @@ gate.at
   the gate stays at `12`. Standing still, it may stand there. See the
   [root contract](nucleoid.spec.md#quantifier-binder-groups).
 
+## List and population running sums
+
+**Cumsum keeps the balance after every payment live**
+
+```nuc
+moves = [50, -20]
+balance = moves.cumsum()
+assert: balance, [50, 30]
+moves.push(-40)
+balance.min() < 0
+# return: true
+```
+
+- [NUC 208](docs/nuc-0208.md) adds `cumsum()` and `cumsum(selector)` to
+  lists and class instance lists. `moves.cumsum()` lists the running totals
+  of the moves: the balance after each one.
+- `balance` is live: the new payment adds the balance `-10`, so the lowest
+  balance drops below zero. The last total is always `moves.sum()`. See the
+  [root contract](nucleoid.spec.md#list-and-population-running-sums).
+
 ## Throw expressions
 
 **Throw expressions reject a parcel packing that has no fee**

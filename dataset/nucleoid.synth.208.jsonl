@@ -1,0 +1,12 @@
+{"id":"synth-208-0001","description":"cumsum lists the running totals of a list","code":"[3, 1, 4].cumsum()","return":"[3,4,8]"}
+{"id":"synth-208-0002","description":"An empty list has no running totals","code":"[].cumsum()","return":"[]"}
+{"id":"synth-208-0003","description":"The last running total equals the sum","code":"xs = [2, 5, 1]\n[xs.cumsum().at(-1), xs.sum()]","return":"[8,8]"}
+{"id":"synth-208-0004","description":"A declaration holding running totals follows a pushed item","code":"moves = [10, -4]\nbalance = moves.cumsum()\nmoves.push(-7)\nbalance","return":"[10,6,-1]"}
+{"id":"synth-208-0005","description":"A selector gives the running totals of what it returns","code":"[\"ab\", \"c\", \"def\"].cumsum(w -> w.length)","return":"[2,3,6]"}
+{"id":"synth-208-0006","description":"cumsum reads the instances of a class in population order","code":"class Leg\nLeg(km=3)\nLeg(km=4)\nLeg.cumsum(leg -> leg.km)","return":"[3,7]"}
+{"id":"synth-208-0007","description":"A class-level rule keeps each instance's running totals live","code":"class Account\n$Account.balances = $Account.moves.cumsum()\na = Account(moves=[5, -2])\na.moves.push(4)\na.balances","return":"[5,3,7]"}
+{"id":"synth-208-0008","description":"Values convert with the numeric conversion of sum","code":"[1, \"2\", true, null, [3]].cumsum()","return":"[1,3,4,4,7]"}
+{"id":"synth-208-0009","description":"An undefined item makes its own and every later total undefined","code":"o = {}\n[1, o.missing, 2].cumsum()","return":"[1,null,null]"}
+{"id":"synth-208-0010","description":"map lists the running totals of every row of a grid","code":"[[1, 2], [3, 4]].map(row -> row.cumsum())","return":"[[1,3],[3,7]]"}
+{"id":"synth-208-0011","description":"A first argument that is not a function raises a TypeError","code":"try: [].cumsum(5) catch: error","return":"\"TypeError: cumsum expects a function\""}
+{"id":"synth-208-0012","description":"Running totals find the first position where a threshold is reached","code":"[4, 6, 5].cumsum().findIndex(t -> t >= 12)","return":"2"}

@@ -127,6 +127,7 @@ impl Runtime {
             "transpose" => transpose_items(items, receiver),
             "windows" => window_items(&items, arguments),
             "repeat" => repeat_items(items, arguments),
+            "cumsum" => self.running_totals(items, predicate),
             "maxBy" | "minBy" => self.extreme_item(items, property, predicate),
             "sortBy" => self.sort_by_key(items, predicate),
             // Lists sort in place through `call_list_method`; a class population

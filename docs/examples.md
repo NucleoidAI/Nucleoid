@@ -5348,6 +5348,29 @@ ready.length
   starts, joins it. See [NUC 207](nuc-0207.md) and the
   [root contract](../nucleoid.spec.md#quantifier-binder-groups).
 
+## List and population running sums
+
+**Cumsum keeps the crates loaded after every delivery live**
+
+```nuc
+class Delivery
+Delivery(crates=4)
+Delivery(crates=6)
+loaded = Delivery.cumsum(d -> d.crates)
+assert: loaded, [4, 10]
+Delivery(crates=5)
+loaded.findIndex(t -> t >= 12)
+# return: 2
+```
+
+- `Delivery.cumsum(d -> d.crates)` reads the deliveries of the class in
+  population order and lists the crates loaded after each one, the running
+  totals of their crates.
+- `loaded` follows the population: the third delivery adds the total `15`,
+  and `findIndex` finds the first delivery after which twelve crates are
+  aboard. See [NUC 208](nuc-0208.md) and the
+  [root contract](../nucleoid.spec.md#list-and-population-running-sums).
+
 ## Throw expressions
 
 **Throw expressions keep empty shifts out of the hours total**

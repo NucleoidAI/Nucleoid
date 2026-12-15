@@ -3443,6 +3443,15 @@ breaks.push({start: 14, end: 16})
 open
 # return: false
 ---
+# Nucleoid lists the running totals of every row of a grid with cumsum
+
+grid = [[1, 2, 3], [4, 5, 6]]
+rows = grid.map(row -> row.cumsum())
+assert: rows, [[1, 3, 6], [4, 9, 15]]
+grid.push([0, 1, 0])
+rows
+# return: [[1,3,6],[4,9,15],[0,1,1]]
+---
 # Nucleoid throws from the else branch of an expression bodied function
 
 def inverse n => 1 / n if n else throw "no inverse of " + n

@@ -24892,6 +24892,53 @@ Meeting(room=b, start=10, end=12)
 # return: [true,true,2]"#);
 }
 
+/// Nucleoid lists the running totals of a list with cumsum
+#[rustfmt::skip]
+#[test]
+fn lists_the_running_totals_of_a_list_with_cumsum() {
+    runner()("moves = [5, -2, 4]\nbalance = moves.cumsum()\nassert: balance, [5, 3, 7]\nmoves.push(-9)\nassert: balance, [5, 3, 7, -2]\nmoves = [2, 2]\nbalance\n# return: [2,4]");
+    let mut run = runner();
+    run("moves = [5, -2, 4]");
+    run("balance = moves.cumsum()");
+    assert_eq!(run("balance"), serde_json::json!([5, 3, 7]));
+    run("moves.push(-9)");
+    assert_eq!(run("balance"), serde_json::json!([5, 3, 7, -2]));
+    run("moves = [2, 2]");
+    run(r#"balance
+
+# return: [2,4]"#);
+}
+
+/// Nucleoid lists the running totals of a class population in population order with cumsum
+#[rustfmt::skip]
+#[test]
+fn lists_the_running_totals_of_a_class_population_in_population_order_with_cumsum() {
+    let mut run = runner();
+    run(r#"class Leg
+Leg(km=12)
+b = Leg(km=8)
+covered = Leg.cumsum(leg -> leg.km)
+assert: covered, [12, 20]
+Leg(km=5)
+b.km = 3
+covered
+# return: [12,15,20]"#);
+}
+
+/// Nucleoid applies cumsum in a class level rule and rolls back a receiver that is not a list
+#[rustfmt::skip]
+#[test]
+fn applies_cumsum_in_a_class_level_rule_and_rolls_back_a_receiver_that_is_not_a_list() {
+    let mut run = runner();
+    run(r#"class Account
+Account(moves=[5, -2])
+$Account.balances = $Account.moves.cumsum()
+b = Account(moves=[3])
+try: b.moves = 4 catch: assert: Account.map(a -> a.balances), [[5, 3], [3]]
+b.moves.push(-6)
+assert: Account.map(a -> a.balances), [[5, 3], [3, -3]]"#);
+}
+
 /// Nucleoid throws from the right of a nullish coalescing and keeps a lookup live
 #[rustfmt::skip]
 #[test]

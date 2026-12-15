@@ -341,6 +341,20 @@ fn completion_offers_repeat_on_lists_and_instance_lists() {
 }
 
 #[test]
+fn completion_offers_cumsum_on_lists_and_instance_lists() {
+    let mut runtime = Runtime::new();
+    runtime
+        .run("moves = [5, -2]\nclass Leg\nLeg()\ncumulus = 1")
+        .unwrap();
+    for (prefix, expected) in [("moves.cum", ["moves.cumsum"]), ("Leg.cum", ["Leg.cumsum"])] {
+        let completion = Completion::find(&runtime, &editor::new(prefix), false).unwrap();
+        assert_eq!(completion.candidates, expected, "{prefix}");
+    }
+    let completion = Completion::find(&runtime, &editor::new("cum"), false).unwrap();
+    assert_eq!(completion.candidates, ["cumulus"]);
+}
+
+#[test]
 fn completion_offers_suppose_beside_a_variable_of_the_same_prefix() {
     let mut runtime = Runtime::new();
     runtime.run("supply = 3").unwrap();

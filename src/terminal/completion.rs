@@ -70,6 +70,7 @@ const LIST_MEMBERS: &[&str] = &[
     "reduce",
     "sum",
     "product",
+    "cumsum",
     "average",
     "median",
     "variance",
