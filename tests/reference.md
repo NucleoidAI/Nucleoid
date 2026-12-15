@@ -3467,6 +3467,17 @@ def inverse n => 1 / n if n else throw "no inverse of " + n
 try: inverse(0) catch: [error, inverse(4)]
 # return: ["no inverse of 0",0.25]
 ---
+# Nucleoid returns comma separated values as one list
+
+stock = {pens: 5}
+if stock.pens < 0: throw "out of pens"
+def attempt(change): try: return change(), null catch: return null, error
+sell = lambda: stock.pens -= 3
+assert: attempt(sell), [2, null]
+assert: attempt(sell), [null, "out of pens"]
+stock.pens
+# return: 2
+---
 # Nucleoid interpolates f-strings and string templates
 
 first = "Ada"

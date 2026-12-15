@@ -30,6 +30,7 @@ mod predicate;
 mod primary;
 mod range;
 mod receiver;
+mod return_values;
 mod rows;
 mod run;
 mod section;
@@ -153,6 +154,7 @@ enum Lists {
 
 struct Parser {
     tokens: Vec<Spanned>,
+    line_starts: Vec<Position>,
     line_breaks: Vec<Position>,
     list_separators: ListSeparators,
     object_values: ObjectValues,
@@ -258,6 +260,7 @@ impl Parser {
     fn new(tokens: Vec<Spanned>) -> Self {
         Parser {
             tokens,
+            line_starts: Vec::new(),
             line_breaks: Vec::new(),
             list_separators: ListSeparators::Commas,
             object_values: ObjectValues::Colons,

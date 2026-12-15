@@ -25026,6 +25026,56 @@ try: xs.push(-1) catch: [error, xs, doubled]
 # return: ["bad -1",[3,1],[6,2]]"#);
 }
 
+/// Nucleoid returns comma separated values from try and catch and keeps declarations live through them
+#[rustfmt::skip]
+#[test]
+fn returns_comma_separated_values_from_try_and_catch_and_keeps_declarations_live_through_them() {
+    runner()("tank = {level: 5}\nif tank.level < 0: throw \"empty tank\"\ndef attempt(change): try: return true, change() catch: return false, error\ndraw = lambda: tank.level -= 3\nhalf = attempt(lambda: tank.level / 2)\nassert: half, [true, 2.5]\nassert: attempt(draw), [true, 2]\nassert: attempt(draw), [false, \"empty tank\"]\nhalf\n# return: [true,1]");
+    let mut run = runner();
+    run("tank = {level: 5}");
+    run(r#"if tank.level < 0: throw "empty tank""#);
+    run("def attempt(change): try: return true, change() catch: return false, error");
+    run("draw = lambda: tank.level -= 3");
+    run("half = attempt(lambda: tank.level / 2)");
+    assert_eq!(run("half"), serde_json::json!([true, 2.5]));
+    assert_eq!(run("attempt(draw)"), serde_json::json!([true, 2]));
+    assert_eq!(run("attempt(draw)"), serde_json::json!([false, "empty tank"]));
+    run(r#"half
+
+# return: [true,1]"#);
+}
+
+/// Nucleoid returns comma separated values from a method and rolls back the failed change
+#[rustfmt::skip]
+#[test]
+fn returns_comma_separated_values_from_a_method_and_rolls_back_the_failed_change() {
+    let mut run = runner();
+    run(r#"class Account:
+    def attempt(change): try: return true, change(this) catch: return false, error
+if $Account.balance < 0: throw "overdrawn"
+pay = a -> a.balance -= 6
+assert: Account(balance=8).attempt(pay), [true, 2]
+card = Account(balance=3)
+assert: card.attempt(pay), [false, "overdrawn"]
+card.balance
+# return: 3"#);
+}
+
+/// Nucleoid returns comma separated values from a hypothetical in a braced lambda and at the top level
+#[rustfmt::skip]
+#[test]
+fn returns_comma_separated_values_from_a_hypothetical_in_a_braced_lambda_and_at_the_top_level() {
+    runner()("guests = 1\nif guests > 4: throw \"no seats\"\ncrowded = guests > 2\ncheck = n -> { try: suppose guests += n: return true, crowded catch: return false, error }\nassert: check(2), [true, true]\nreturn check(4), crowded\n# return: [[false,\"no seats\"],false]");
+    let mut run = runner();
+    run(r#"guests = 1
+if guests > 4: throw "no seats"
+crowded = guests > 2
+check = n -> { try: suppose guests += n: return true, crowded catch: return false, error }
+assert: check(2), [true, true]
+return check(4), crowded
+# return: [[false,"no seats"],false]"#);
+}
+
 /// Nucleoid interpolates f-strings and keeps them live
 #[rustfmt::skip]
 #[test]

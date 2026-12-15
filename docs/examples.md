@@ -5417,6 +5417,32 @@ total
   See [NUC 200](nuc-0200.md) and the
   [root contract](../nucleoid.spec.md#throw-expressions).
 
+## Comma-separated return values
+
+**Comma-separated return values report a transfer that would empty a bin**
+
+```nuc
+class Bin
+if $Bin.stock < 0: throw "empty bin"
+a = Bin(stock=5)
+b = Bin(stock=0)
+def move(): try: return true, [a.stock -= 3, b.stock += 3] catch: return false, error
+assert: move(), [true, [2, 3]]
+assert: move(), [false, "empty bin"]
+return a.stock, b.stock
+# return: [2,3]
+```
+
+- `move` transfers three crates from `a` to `b` and returns two values:
+  `true` and the new stocks, or `false` and the error the transfer raised.
+  Each `return` lists them after the keyword, and the caller receives one
+  list.
+- The first transfer leaves `[2, 3]`. The second would leave `a` at `-1`,
+  so the class-level rule throws, the whole transfer rolls back, `b` keeps
+  its three crates and `move` reports the error. The program ends with a
+  top-level `return` of both stocks. See [NUC 210](nuc-0210.md) and the
+  [root contract](../nucleoid.spec.md#comma-separated-return-values).
+
 ## F-strings and string templates
 
 **F-strings and string templates keep a weather report live**

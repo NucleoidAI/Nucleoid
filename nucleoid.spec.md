@@ -3527,6 +3527,121 @@ statement positions; caught values and transaction recovery are unchanged.
   specify the executable behavior. `tests/throw_expressions.rs` executes
   the rest, the native REPL's buffering included.
 
+## Comma-separated return values
+
+- [NUC 210](docs/nuc-0210.md) lets a return statement give back several
+  values separated by commas, as Python, Ruby, Go and Lua write it:
+  `return low, high` returns the list `[low, high]`, exactly as
+  `return [low, high]` does, and
+  [Destructuring declarations](#destructuring-declarations) receive it as
+  `low, high = bounds(readings)`. No token, keyword, syntax tree node,
+  error type or message is added.
+- **Meaning.** `return V1, V2, ...` is `return [V1, V2, ...]`: the parser
+  builds the tree of that return statement, so the values are evaluated
+  once, from left to right, as the items of a list literal are, every
+  execution returns a new list, and results, reads, dependencies,
+  liveness, errors, steps, reasoning observers, transactions and rollback
+  are those of the bracketed spelling. A declaration whose value calls a
+  function that returns several values stays live on everything the call
+  reads, as for any call.
+- **Where it stands.** It stands wherever a return statement stands, with
+  that statement's meaning there: in the block and one-line bodies of
+  named functions and methods, `function` literals and braced `->` and
+  `=>` lambdas, in the suites and one-line suites of conditionals, loops,
+  `try`, `catch`, `finally` and `suppose`, in nested functions and braced
+  blocks, and at the top level of a program, which it ends with the list.
+  Template, f-string and string-template interpolations read it too.
+- **The values.** Two or more values follow `return`, separated by commas
+  at the top level of the statement. Each value is read exactly as
+  `return` reads its single value, so a comma inside a value's own
+  brackets, parentheses or braces, between the parameters of a Python
+  lambda, between call arguments, in a property pick or between
+  quantifier binder groups belongs to that value:
+  `return lambda a, b: a + b` and `return all x in xs, y in ys: x < y`
+  still return one value. A lambda's expression body ends at the comma
+  after it, as a list item's does, so `return lambda: a, b` returns a
+  lambda and `b`. Each value counts toward the expression nesting limit as
+  the single value of `return` does, one level less than an item of the
+  bracketed spelling.
+- **No assignment values.** A value is never an assignment of any kind,
+  parenthesized or not. The comma next to an assignment raises the
+  accepted `SyntaxError("Unexpected ','")`, reported at the token after
+  that comma: the comma after the assignment in
+  `return x = 1, 2`, and the comma before it in `return a, b = pair`,
+  `return n, total += n` and `return 1, (x = 2)`. `:=` and the nullish
+  and truthy assignments `??:=` and `&&:=` are statements, never values:
+  `return 1, y := 2` and `return 1, y ??:= 2` raise
+  `SyntaxError("Unexpected ':='")`, as `return [1, y] := 2` and
+  `return [1, y] ??:= 2` do.
+- **Layout.** No line break stands directly before or after a comma
+  between values, wherever the return statement stands. A line break
+  inside a value's own brackets, parentheses or braces belongs to the
+  value, as in any list literal, so `return [1,` followed by the line
+  `2], 3` returns `[[1, 2], 3]`. A comma followed by a line break, `;`,
+  `}` or the end of the input is a trailing comma, and a comma that begins
+  a line follows a finished return statement: both keep the message of
+  their accepted error, such as `SyntaxError("Unexpected ','")`, which
+  after the values of `return 1, 2,` concerns its last comma.
+- **What follows the last value** follows the bracketed spelling: the
+  values end at the first value that no comma follows, and the return
+  statement ends with it. So `return 1, 2 3` reads as `return [1, 2] 3`, a
+  return followed by the statement `3`, and in `return 1 2, 3` the return
+  holds only `1`, so its comma keeps the accepted error. A bare `is` never
+  compares inside a value, as it never does in the single value of
+  `return`: `return ok, item is target` reads as
+  `return [ok, item] is target`, so the words from `is` on stand as
+  statements of their own, exactly as after `return item is target`. Here
+  the comma spelling differs from the bracketed one, whose item
+  `[ok, item is target]` compares; a comparison with `is` is parenthesized
+  as a value, `return ok, (item is target)`.
+- **Malformed values** report what `return` reports for the same tokens as
+  its single value: `return 1, *xs` raises `SyntaxError("Unexpected '*'")`
+  as `return *xs` does, `return 1, (2, 3)` raises
+  `SyntaxError("Expected ')' but found ','")` as `return (2, 3)` does,
+  `return 1, x ??= 2` raises `SyntaxError("Unexpected '='")` as
+  `return x ??= 2` does, the one-line suite `if c: return 1, else: return 2`
+  raises `SyntaxError("Unexpected keyword 'else'")`, and in `return 1,, 2`
+  the second comma is the unexpected one. Such an error replaces the
+  accepted `SyntaxError("Unexpected ','")`, reported at the token after the
+  comma, only when it lies further into the source, so `return 1, else`
+  keeps the accepted error.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before, with the runs of
+  [Quantifier binder groups](#quantifier-binder-groups) and the runs before
+  it. Only when all of them fail, and the tokens hold the keyword `return`
+  and a `,`, or the texts of templates, f-strings and string templates
+  hold `return` and `,`, the sequence runs once more, reading
+  comma-separated return values in every pass, probe, tentative statement
+  and template interpolation, with the readings of the binder group run.
+  Its first success is the result. When it fails too, the input reports
+  whichever error lies further into the source, by line and column, the
+  earlier one on a tie. So every input that the accepted parser parses
+  keeps its parse and behavior: after `lambda = 7`,
+  `return lambda assert: 1, 1` still returns `7`, its comma belonging to
+  the juxtaposed assertion, and `return 1 2` still returns `1`.
+- **Mustache groups never read comma-separated return values,** in any
+  pass, so `"{{(function() { return 1, 2 })()}}"` keeps its text; a group
+  that returns several values writes the bracketed spelling.
+- **Kept readings.** The expression bodies of `=>`, `->` and Python lambdas
+  are not return statements, so `def f(x) => x, 1`, `f = x => x, 1` and
+  `f = lambda x: x, 1` keep `SyntaxError("Unexpected ','")`, as the tuple
+  values of `a, b = 1, 2` do. The parenthesized group `return (a, b)` keeps
+  `SyntaxError("Expected ')' but found ','")`, and `return *xs, 1` and
+  `return ...xs, 1` keep their errors.
+- **Rendering.** The statement renders as its bracketed spelling wherever a
+  return statement renders, `return low, high` as `return [low,high]`.
+- **REPL.** The native REPL buffers a line that holds comma-separated
+  return values exactly as it buffers the same line with the bracketed
+  spelling: an indented definition body until its blank line, and no line
+  merely because it ends with a comma, so `return a,` is a trailing comma
+  there too.
+- The three entries beginning
+  `Nucleoid returns comma separated values from try and catch and keeps declarations live through them`
+  through
+  `Nucleoid returns comma separated values from a hypothetical in a braced lambda and at the top level`
+  specify the executable behavior. `tests/comma_return_values.rs` executes
+  the rest, the native REPL's buffering included.
+
 ## Default named constructors
 
 - An ordinary `class Student(name, age):` accepts `Student("Can", 20)`,
@@ -34084,6 +34199,41 @@ xs = [3, 1]
 doubled = xs.map(x -> x > 0 ? x * 2 : throw "bad " + x)
 try: xs.push(-1) catch: [error, xs, doubled]
 # return: ["bad -1",[3,1],[6,2]]
+---
+# Nucleoid returns comma separated values from try and catch and keeps declarations live through them
+
+tank = {level: 5}
+if tank.level < 0: throw "empty tank"
+def attempt(change): try: return true, change() catch: return false, error
+draw = lambda: tank.level -= 3
+half = attempt(lambda: tank.level / 2)
+assert: half, [true, 2.5]
+assert: attempt(draw), [true, 2]
+assert: attempt(draw), [false, "empty tank"]
+half
+# return: [true,1]
+---
+# Nucleoid returns comma separated values from a method and rolls back the failed change
+
+class Account:
+    def attempt(change): try: return true, change(this) catch: return false, error
+if $Account.balance < 0: throw "overdrawn"
+pay = a -> a.balance -= 6
+assert: Account(balance=8).attempt(pay), [true, 2]
+card = Account(balance=3)
+assert: card.attempt(pay), [false, "overdrawn"]
+card.balance
+# return: 3
+---
+# Nucleoid returns comma separated values from a hypothetical in a braced lambda and at the top level
+
+guests = 1
+if guests > 4: throw "no seats"
+crowded = guests > 2
+check = n -> { try: suppose guests += n: return true, crowded catch: return false, error }
+assert: check(2), [true, true]
+return check(4), crowded
+# return: [[false,"no seats"],false]
 ---
 # Nucleoid interpolates f-strings and keeps them live
 

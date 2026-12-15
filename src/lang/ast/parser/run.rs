@@ -10,6 +10,7 @@ use super::nones::Nones;
 use super::paths::Paths;
 use super::patterns::Patterns;
 use super::picks::Picks;
+use super::return_values::ReturnValues;
 use super::rows::Rows;
 use super::throws::Throws;
 
@@ -29,6 +30,7 @@ pub(super) struct Run {
     pub(super) throws: Throws,
     pub(super) guards: Guards,
     pub(super) binder_groups: BinderGroups,
+    pub(super) return_values: ReturnValues,
 }
 
 impl Run {
@@ -47,6 +49,7 @@ impl Run {
         throws: Throws::Accepted,
         guards: Guards::Accepted,
         binder_groups: BinderGroups::Accepted,
+        return_values: ReturnValues::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -117,5 +120,10 @@ impl Run {
     pub(super) const GROUPED: Self = Self {
         binder_groups: BinderGroups::Read,
         ..Self::GUARDED
+    };
+
+    pub(super) const RETURNED: Self = Self {
+        return_values: ReturnValues::Read,
+        ..Self::GROUPED
     };
 }

@@ -108,11 +108,19 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_binder_groups() {
+        let failed = if self.mentions_binder_groups() {
+            match self.attempt_run(parse, line_breaks, Run::GROUPED) {
+                Ok(parsed) => return Ok(parsed),
+                Err(grouped) => furthest(failed, grouped),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_return_values() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::GROUPED)
-            .map_err(|grouped| furthest(failed, grouped))
+        self.attempt_run(parse, line_breaks, Run::RETURNED)
+            .map_err(|returned| furthest(failed, returned))
     }
 
     pub(super) fn attempt_accepted_runs<T>(

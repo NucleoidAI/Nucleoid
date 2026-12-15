@@ -3970,6 +3970,29 @@ gift.fee
   keeps its bag and its fee. See the
   [root contract](nucleoid.spec.md#throw-expressions).
 
+## Comma-separated return values
+
+**Comma-separated return values report whether a payment went through**
+
+```nuc
+wallet = {cash: 5}
+if wallet.cash < 0: throw "not enough cash"
+def attempt(change): try: return true, change() catch: return false, error
+pay = lambda: wallet.cash -= 3
+assert: attempt(pay), [true, 2]
+attempt(pay)
+# return: [false,"not enough cash"]
+```
+
+- [NUC 210](docs/nuc-0210.md) lets a return statement give back several
+  values separated by commas: `return true, change()` returns the list
+  `[true, change()]`, exactly as the bracketed spelling does.
+- `attempt` runs a change and reports how it went, as Lua's `pcall` does:
+  `true` and the change's result, or `false` and the error. The first payment
+  leaves `2`; the second would leave `-1`, so the standing `if` throws, the
+  payment rolls back and `attempt` returns the error instead. See the
+  [root contract](nucleoid.spec.md#comma-separated-return-values).
+
 ## F-strings and string templates
 
 **F-strings and string templates keep a shop's price tags live**

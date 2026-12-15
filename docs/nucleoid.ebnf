@@ -177,9 +177,50 @@ statement
 
 /* Without a value only before NEWLINE, ';', DEDENT, '}' or EOF; any other
    token begins the value, so 'return pass' and 'if c: return else: d' are
-   errors. */
+   errors. returnValues follow the value only in the return run, under the
+   return-values contract (NUC 210). */
 returnStmt
-    ::= RETURN expression?                /* Stmt::Return */
+    ::= RETURN ( expression returnValues? )?   /* Stmt::Return */
+
+/*
+ * Return-values contract (NUC 210):
+ * - It is read only in the return run of the parse-pass contract. A mustache
+ *   group never reads it; the interpolations of templates, f-strings and
+ *   string templates read it within that run.
+ * - Every value is an expression as RETURN reads its single value, so a
+ *   value's own commas stay its own: a Python lambda's parameters, call and
+ *   named arguments, items, object entries, picks, rows, subscript axes and
+ *   binder groups. A lambda or arrow value ends at the COMMA after its body,
+ *   as a list item's does. A value ends before a bare IS, as RETURN's single
+ *   value does, so 'return a, x is y' returns [a, x] before the juxtaposed
+ *   statement 'is y', while the bracketed '[a, x is y]' compares x and y;
+ *   'return a, (x is y)' compares them.
+ * - After the first value, a COMMA continues the values only when it does not
+ *   begin a physical line, and the token after it is neither NEWLINE, ';',
+ *   DEDENT, '}' nor EOF and does not begin a physical line. The physical lines
+ *   are the source's line starts, which hold inside parentheses and brackets
+ *   too, where the lexer emits no layout tokens, and through every probe. Any
+ *   other COMMA keeps the message of its accepted error: a trailing COMMA, a
+ *   COMMA at the start or the end of a line, and a doubled COMMA. A line
+ *   break inside a value's own parentheses, brackets or braces belongs to the
+ *   value.
+ * - A first value that is an assignment, of any assignment operator and
+ *   grouped or not, ends the reading, so its COMMA keeps the accepted error.
+ *   A later value that is one raises "Unexpected ','" at its own first token,
+ *   where the accepted parser raised it too. An assignment inside a value's
+ *   own brackets or body belongs to the value, as in 'return a, [x = 2]' and
+ *   'return a, () -> x = 2'. A valueAssignment, nullishValueAssignment or
+ *   truthyValueAssignment is a statement, never a value: its VALUE_ASSIGN
+ *   raises "Unexpected ':='" within the value, as wherever an expression is
+ *   read, and '??=' stays COALESCE then ASSIGN with its "Unexpected '='".
+ * - It adds no token, keyword or node: 'RETURN a COMMA b' builds the tree of
+ *   'RETURN LBRACK a COMMA b RBRACK', Stmt::Return(Some(Expr::List)), whose
+ *   rendering, evaluation, reads and errors are the bracketed spelling's.
+ * - Each value is read at the nesting level of RETURN's single value, one
+ *   level less than an item of the bracketed spelling.
+ */
+returnValues
+    ::= ( COMMA expression )+                  /* the items of an Expr::List */
 
 /* The following token must be NEWLINE, ';', DEDENT or EOF. At the start of
    a statement, a name, COLON and a name before such a token always form a
@@ -2337,6 +2378,24 @@ REGEX_ESCAPE
  * error above only when it lies further into the source, by line and
  * column. Every input that an earlier run parses keeps its parse, and so
  * does every expressionInput.
+ * Only when that entire sequence fails, the group run included, and the
+ * tokens hold RETURN and COMMA, or the texts of their templates hold
+ * 'return' and ',', the whole sequence runs once more from a fresh parser, with the
+ * original tokens and physical-line metadata, reading everything the group
+ * run reads and the returnValues of NUC 210: the return run. Every restart,
+ * rewind, probe, tentative statement, range run, ISOLATED run and
+ * interpolation of that run reads all fifteen. Its first success is the
+ * result. When it fails too, its error replaces the error above only when it
+ * lies further into the source, by line and column, so 'return 1, 2,'
+ * before a line break reports the return run's "Unexpected ','" at its last
+ * COMMA, which lies further than the accepted error at the 2, while
+ * 'return 1,' and 'return 1, x = 2' keep the accepted error, which they
+ * tie. Every input
+ * that an earlier run parses keeps its parse, and so does every
+ * expressionInput: 'return lambda assert: 1, 1' after 'lambda = 7' keeps
+ * the name and the juxtaposed assertStmt. An expressionInput reads
+ * returnValues only in a RETURN of a function or arrow body that it holds,
+ * as in 'function() { return 1, 2 }'.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -2358,16 +2417,17 @@ REGEX_ESCAPE
  * as an implicitTarget does. A group never reads an implicitTarget itself.
  * A group's own sequence ends with the pattern run and never takes the
  * none run, the indexed run, the starred run, the described run, the
- * rowed run, the picked run, the most run, the throw run, the guard run
- * or the group run, even in a
+ * rowed run, the picked run, the most run, the throw run, the guard run,
+ * the group run or the return run, even in a
  * program that those runs read, so a group such as '{{(none x in xs: x)}}'
  * is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
  * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
  * '{{[1; 2]}}' (NUC 199), '{{ o.{a} }}' (NUC 201),
  * '{{(most x in xs: x)}}' (NUC 202), '{{x ?? throw "a"}}' (NUC 200),
- * '{{(all x in xs if x > 1: x)}}' (NUC 206) and
- * '{{(all x in xs, y in ys: x < y)}}' (NUC 207),
+ * '{{(all x in xs if x > 1: x)}}' (NUC 206),
+ * '{{(all x in xs, y in ys: x < y)}}' (NUC 207) and
+ * '{{(function() { return 1, 2 })()}}' (NUC 210),
  * while '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -2433,6 +2493,8 @@ REGEX_ESCAPE
  * all a in s, b in t: c    -> all a in s: all b in t: c, in the group run
  *                             (NUC 207); also every and any, any number of
  *                             groups, and a guard on the innermost one.
+ * return a, b              -> return [a, b], in the return run (NUC 210);
+ *                             also any number of values after the first.
  * exactly k n in s: c      -> Expr::Counted, in the counting run; also
  *                             at least k n in s: c and at most k n in s: c.
  * none n in s: c           -> Expr::Quantified with Quantifier::None, in the
@@ -2824,4 +2886,14 @@ REGEX_ESCAPE
  * parser\primary.rs calls after the quantifier word; the group run in
  * parser\source.rs, after the guard run, carried whole like it; the
  * unchanged Expr::Quantified in src\lang\ast\mod.rs.
+ * Comma-separated return values: the ReturnValues mode, the gate,
+ * return_value with its layout checks and ends_return in
+ * parser\return_values.rs, which return_statement in parser\statement.rs
+ * calls for its value and for a bare RETURN; the line
+ * starts that from_source_within in parser\braces.rs copies from the lexer's
+ * line breaks, that renewed there carries into every restart and that
+ * accepted in parser\statement.rs takes back from its probe; the return run
+ * in parser\source.rs, after the group run, carried whole like it; the
+ * unchanged Stmt::Return and Expr::List in src\lang\ast\mod.rs, their
+ * evaluation and their rendering.
  */

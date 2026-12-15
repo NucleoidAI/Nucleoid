@@ -144,6 +144,7 @@ impl Parser {
             origin.tokens -= used;
         }
         Ok(Parser {
+            line_starts: source.line_breaks.clone(),
             line_breaks: source.line_breaks,
             mustaches: source.mustaches,
             if_statements: origin.if_statements,
@@ -158,6 +159,7 @@ impl Parser {
 
     pub(super) fn renewed(&mut self) -> Self {
         Parser {
+            line_starts: std::mem::take(&mut self.line_starts),
             mustaches: std::mem::take(&mut self.mustaches),
             memos: std::mem::take(&mut self.memos),
             if_statements: self.origin.if_statements,

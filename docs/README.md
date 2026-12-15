@@ -3246,6 +3246,25 @@ box.grown()
 - Declarations are not hoisted: a call before the declaration runs raises `ReferenceError("<name> is not defined")`, as for `def`. Redefinition, `.value`, scopes, `why`, `affects`, graph keys and transactions are also those of `def`.
 - In an expression, `function` must still be followed by `(`: `g = function f(a) { return a }` raises `SyntaxError("Expected '(' but found identifier 'f'")`. After the parameters, any token other than `{` raises `SyntaxError("Expected '{' but found <token>")`, so arrows, colon suites and return annotations are not added. The line-oriented REPL buffers a declaration until its braces close. See the authoritative [named function declarations](../nucleoid.spec.md#named-function-declarations) section.
 
+### Comma-separated return values
+
+```
+stock = {pens: 5}
+if stock.pens < 0: throw "out of pens"
+def attempt(change): try: return change(), null catch: return null, error
+sell = lambda: stock.pens -= 3
+assert: attempt(sell), [2, null]
+assert: attempt(sell), [null, "out of pens"]
+stock.pens
+```
+
+- This is the complete `Nucleoid returns comma separated values as one list` program in `tests/reference.md`, without its title and expected-return metadata; it returns `2`.
+- [NUC 210](nuc-0210.md) lets a return statement give back several values separated by commas, as Python, Ruby, Go and Lua write it: `return change(), null` returns the list `[change(), null]`, exactly as the bracketed spelling does, so `attempt` reports a value and an error the way Go's result pairs do. [NUC 67](nuc-0067.md)'s destructuring declarations receive such a list, as in `low, high = bounds(readings)`.
+- The first sale leaves 2 pens. The second would leave -1, so the standing `if` throws, the change rolls back and the `catch` returns `null` and the error.
+- It stands wherever a return statement stands: in function, method, `function` and braced lambda bodies, in every suite, one-line suites included, and at the top level. Each value is read as the single value of `return` is, so the commas inside a value's brackets, call arguments, Python lambda parameters, property picks and binder groups belong to it, and a bare `is` never compares inside a value.
+- The values are evaluated once, left to right, and the statement stays live, explains, renders and rolls back as the bracketed spelling does. A value is never an assignment, no line break stands directly before or after a comma between values, trailing commas, `(a, b)` and star and spread values stay syntax errors, and the expression bodies of `=>`, `->` and Python lambdas take one value.
+- Comma-separated values are read only in a run of the parse passes that starts after every accepted pass has failed, so every input the accepted grammar reads keeps its reading; mustache groups never read them. See the authoritative [comma-separated return values](../nucleoid.spec.md#comma-separated-return-values) section.
+
 ### List comprehensions
 
 ```
@@ -3265,7 +3284,7 @@ picked
 - The lambda limits are inherited: the lambdas read variables and their own name but not an enclosing function's or lambda's parameters, so a nested comprehension reads only its own names, `this` inside a method's comprehension raises `ReferenceError("this is not defined")`, and `[c for c in "abc"]` raises `TypeError("abc.map is not a function")`.
 - Every input the accepted parser accepts keeps its parse: a source is parsed with comprehensions only after the accepted parse fails. See the authoritative [list comprehensions](../nucleoid.spec.md#list-comprehensions) section.
 
-Full detail: [NUC 8](nuc-0008.md), [NUC 12](nuc-0012.md), [NUC 18](nuc-0018.md), [NUC 19](nuc-0019.md), [NUC 20](nuc-0020.md), [NUC 24](nuc-0024.md), [NUC 27](nuc-0027.md), [NUC 28](nuc-0028.md), [NUC 29](nuc-0029.md), [NUC 30](nuc-0030.md), [NUC 32](nuc-0032.md), [NUC 57](nuc-0057.md), [NUC 79](nuc-0079.md), [NUC 89](nuc-0089.md), [NUC 92](nuc-0092.md), and [NUC 109](nuc-0109.md).
+Full detail: [NUC 8](nuc-0008.md), [NUC 12](nuc-0012.md), [NUC 18](nuc-0018.md), [NUC 19](nuc-0019.md), [NUC 20](nuc-0020.md), [NUC 24](nuc-0024.md), [NUC 27](nuc-0027.md), [NUC 28](nuc-0028.md), [NUC 29](nuc-0029.md), [NUC 30](nuc-0030.md), [NUC 32](nuc-0032.md), [NUC 57](nuc-0057.md), [NUC 79](nuc-0079.md), [NUC 89](nuc-0089.md), [NUC 92](nuc-0092.md), [NUC 109](nuc-0109.md), and [NUC 210](nuc-0210.md).
 
 ---
 
@@ -7836,6 +7855,7 @@ finally:                               runs however the statement ends (NUC 119)
 defer:                                 registers an indented suite for this block's exit (NUC 147)
     statement
 return expression                      yield from a block or function
+return expression, expression, ...     yield one new list of the values (NUC 210)
 assert(actual, expected)                existing equality-check helper
 assert: actual, expected                optional statement spelling (Accepted NUC 45)
 

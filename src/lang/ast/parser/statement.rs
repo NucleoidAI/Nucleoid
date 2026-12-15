@@ -1,4 +1,5 @@
 use super::is_assignment::Items;
+use super::return_values::ends_return;
 use super::{ArgumentContext, MAX_NESTING, Parser, Program, STATEMENTS_TOO_DEEP, SupposePremise};
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Token};
@@ -289,13 +290,10 @@ impl Parser {
     fn return_statement(&mut self) -> Result<Stmt> {
         self.advance();
 
-        if matches!(
-            self.peek(),
-            Token::Newline | Token::Semicolon | Token::Dedent | Token::RightBrace | Token::Eof
-        ) {
+        if ends_return(self.peek()) {
             Ok(Stmt::Return(None))
         } else {
-            Ok(Stmt::Return(Some(self.expression()?)))
+            Ok(Stmt::Return(Some(self.return_value()?)))
         }
     }
 
@@ -391,6 +389,7 @@ impl Parser {
         };
         let parsed = parse(&mut probe);
         self.tokens = probe.tokens;
+        self.line_starts = probe.line_starts;
         self.mustaches = probe.mustaches;
         self.memos = probe.memos;
         parsed
