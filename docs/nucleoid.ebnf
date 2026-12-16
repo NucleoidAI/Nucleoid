@@ -439,8 +439,8 @@ elseClause
 /* A direct else/elif condition needs a real indented body. Its balanced
    header rejects top-level ';', ':=', DEDENT and EOF; ':' belonging to a
    conditional, a quantifier or, in the runs that read them, a
-   countingQuantifier, a noneQuantifier, a definiteDescription or a
-   mostQuantifier stays in the header. */
+   countingQuantifier, a noneQuantifier, a definiteDescription, a
+   mostQuantifier or an allDistinctQuantifier stays in the header. */
 directCondition
     ::= clauseExpression COLON? indentedBlock elseClause?
 
@@ -1198,6 +1198,7 @@ primary
     ::= receiverRead
       | atVariable
       | quantified
+      | allDistinctQuantifier
       | countingQuantifier
       | noneQuantifier
       | definiteDescription
@@ -1336,9 +1337,9 @@ quantified
  *   Expr::Quantified whose condition is Expr::Logical with LogicalOp::Or
  *   over Expr::Unary with UnaryOp::Not, or with LogicalOp::And. Rendering,
  *   graph keys and the 'rule' text are that tree's.
- * - noneQuantifier, definiteDescription, mostQuantifier and
- *   countingQuantifier take no guard; an IF after their collection keeps
- *   its accepted reading and error.
+ * - noneQuantifier, definiteDescription, mostQuantifier,
+ *   allDistinctQuantifier and countingQuantifier take no guard; an IF after
+ *   their collection keeps its accepted reading and error.
  */
 quantifierGuard
     ::= IF clauseExpression                    /* lowered into the condition */
@@ -1365,9 +1366,9 @@ quantifierGuard
  *   Rendering, graph keys and the 'rule' text are that nested tree's.
  * - Each group after the first is read inside one level of the nesting
  *   guard, so too many groups raise "Expressions are nested too deeply".
- * - noneQuantifier, definiteDescription, mostQuantifier and
- *   countingQuantifier take no binderGroup; a COMMA after their collection
- *   keeps its accepted reading and error.
+ * - noneQuantifier, definiteDescription, mostQuantifier,
+ *   allDistinctQuantifier and countingQuantifier take no binderGroup; a
+ *   COMMA after their collection keeps its accepted reading and error.
  */
 binderGroup
     ::= COMMA name IN clauseExpression          /* nests the same quantifier */
@@ -1569,13 +1570,64 @@ mostQuantifier
     ::= 'most' name IN clauseExpression COLON expression   /* Expr::Quantified with Quantifier::Most */
 
 /*
+ * All-distinct-quantifier contract (NUC 204):
+ * - It is read only in the distinct run of the parse-pass contract, where an
+ *   operand begins outside the top level of an interpolation, after
+ *   quantified and before countingQuantifier. A mustache group never reads
+ *   it.
+ * - 'distinct' is a NAME token, not a word token, and stays an ordinary
+ *   name everywhere else. Lexical prefix: ALL or EVERY, the NAME
+ *   'distinct', a name and IN, one after another. A name, not IN, follows
+ *   the ALL or EVERY, so the prefix of quantified never matches it, while a
+ *   binder named 'distinct', as in 'all distinct in xs: distinct', is
+ *   quantified as before. The parser's recognition and the directCondition
+ *   lookahead use that prefix, and the native REPL's colon-free header scan
+ *   checks the same prefix. Those two scans count it as an opener whose
+ *   COLON is not the suite colon, as they count the prefix of quantified.
+ * - Tentative reading: after the lexical prefix, the collection is a
+ *   clauseExpression that ends at COLON and does not end with LAMBDA, as in
+ *   noneQuantifier. When it is missing or does not parse, the reading
+ *   consumes nothing and the tokens keep the accepted reading, the
+ *   spelledClass 'all distinct' or 'every distinct' with the rest
+ *   juxtaposed, so 'all distinct v in xs' without COLON stays the two
+ *   statements 'all distinct' and 'v in xs'. An IF or a COMMA after the
+ *   collection ends it before COLON, so a guard or a binderGroup keeps its
+ *   accepted reading and error. A collection nested beyond MAX_NESTING does
+ *   not parse either, so it falls back in the same way. Each tentative
+ *   reading runs once per token position, nesting depth and item mode, and
+ *   shares its memo with noneQuantifier, definiteDescription and
+ *   mostQuantifier, whose prefixes start at other names.
+ * - Inside an ifStmt, an EVERY that starts the lexical prefix and whose
+ *   tentative reading succeeds builds the quantifier, not the misplaced
+ *   EVERY spelledClass; when the reading falls back, the spelledClass and
+ *   its "Use all instead of every inside if" are as before.
+ * - After COLON the key is required and the reading is kept; the key is an
+ *   expression in the enclosing context, as the condition of quantified is.
+ * - It builds Expr::Quantified with Quantifier::Distinct and the key as its
+ *   condition, EVERY building the same node, and renders
+ *   '(all distinct NAME in COLLECTION:KEY)'. It evaluates the collection
+ *   once, as quantified does; with fewer than two members it is true
+ *   without evaluating a key, and otherwise it evaluates the keys in member
+ *   order and is false at the first key that it finds matching an earlier
+ *   one under the deep equality of distinct, and never evaluates the keys
+ *   after it. When it has evaluated every key, it compares the keys that
+ *   are objects or hold one again as they stand, so it is then false
+ *   exactly when two keys match after the last evaluation, as the distinct
+ *   count finds them, and true otherwise.
+ */
+allDistinctQuantifier
+    ::= (ALL | EVERY) 'distinct' name IN clauseExpression COLON expression   /* Expr::Quantified with Quantifier::Distinct */
+
+/*
  * Spelled-class contract (NUC 98, NUC 104):
  * - EVERY, ANY or ALL and the name token after it, where an operand begins
  *   outside the top level of an interpolation, build Expr::ClassRef(name),
  *   the tree of the CLASS_REF '$name'. A block comment may stand between
  *   them; NEWLINE outside parentheses and brackets separates them.
  * - Not when IN follows the name, which is quantified and keeps its
- *   priority; not when the name is IS, so 'every is v', 'any is v' and
+ *   priority; not, in the distinct run, where the tentative reading of an
+ *   allDistinctQuantifier succeeds, which keeps its priority there too;
+ *   not when the name is IS, so 'every is v', 'any is v' and
  *   'all is v' stay an isAssignment or comparison of the first name; and
  *   not when COLON follows the name outside a clause, so the name keeps
  *   starting the next comma-free property or colon statement.
@@ -2396,6 +2448,24 @@ REGEX_ESCAPE
  * the name and the juxtaposed assertStmt. An expressionInput reads
  * returnValues only in a RETURN of a function or arrow body that it holds,
  * as in 'function() { return 1, 2 }'.
+ * Only when that entire sequence fails, the return run included, and the
+ * tokens hold ALL or EVERY directly followed by the NAME 'distinct', a name
+ * and IN, or a template whose text holds 'distinct', the whole sequence
+ * runs once more from a fresh parser, with the original tokens and
+ * physical-line metadata, reading everything the return run reads and the
+ * allDistinctQuantifier of NUC 204: the distinct run. Every restart,
+ * rewind, probe, tentative statement, range run, ISOLATED run and
+ * interpolation of that run reads all sixteen. Its first success is the
+ * result. When it fails too, its error replaces the error above only when
+ * it lies further into the source, by line and column, so
+ * 'ok = all distinct v in xs:' reports the distinct run's "Unexpected end
+ * of input", which lies further than the accepted "Unexpected keyword
+ * 'in'", while 'ok = all distinct a in xs, b in xs: a' keeps the accepted
+ * "Unexpected ','", which it ties. Every input that an earlier run parses
+ * keeps its parse, and so does every expressionInput: parse_expression
+ * returns the spelledClass 'all distinct' for 'all distinct v in xs: v',
+ * its accepted reading, and the top level of an interpolation keeps its
+ * accepted reading, so '${all distinct v in xs: v}' reads the name 'all'.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -2418,7 +2488,7 @@ REGEX_ESCAPE
  * A group's own sequence ends with the pattern run and never takes the
  * none run, the indexed run, the starred run, the described run, the
  * rowed run, the picked run, the most run, the throw run, the guard run,
- * the group run or the return run, even in a
+ * the group run, the return run or the distinct run, even in a
  * program that those runs read, so a group such as '{{(none x in xs: x)}}'
  * is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
@@ -2426,8 +2496,9 @@ REGEX_ESCAPE
  * '{{[1; 2]}}' (NUC 199), '{{ o.{a} }}' (NUC 201),
  * '{{(most x in xs: x)}}' (NUC 202), '{{x ?? throw "a"}}' (NUC 200),
  * '{{(all x in xs if x > 1: x)}}' (NUC 206),
- * '{{(all x in xs, y in ys: x < y)}}' (NUC 207) and
- * '{{(function() { return 1, 2 })()}}' (NUC 210),
+ * '{{(all x in xs, y in ys: x < y)}}' (NUC 207),
+ * '{{(function() { return 1, 2 })()}}' (NUC 210) and
+ * '{{(all distinct x in xs: x)}}' (NUC 204),
  * while '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -2503,6 +2574,9 @@ REGEX_ESCAPE
  *                             described run (NUC 198).
  * most n in s: c           -> Expr::Quantified with Quantifier::Most, in the
  *                             most run (NUC 202).
+ * all distinct n in s: k   -> Expr::Quantified with Quantifier::Distinct and
+ *                             the condition k, in the distinct run
+ *                             (NUC 204); also every distinct n in s: k.
  * o.p+ and o.p*            -> Expr::Transitive over o with the property p and
  *                             Repetition::OneOrMore or ZeroOrMore, in the
  *                             path run; '.p+' in an assignment value with a
@@ -2788,8 +2862,8 @@ REGEX_ESCAPE
  * parser\primary.rs consult before a key; Run in parser\run.rs, which
  * holds the readings of every run as one value, with the constants
  * ACCEPTED, COUNTED, PATHED, SUBSCRIPTED, DESTRUCTURED, NEGATED, INDEXED,
- * STARRED, DESCRIBED, ROWED, PICKED, MAJORITY and THROWN, each the one
- * before with one more reading;
+ * STARRED, DESCRIBED, ROWED, PICKED, MAJORITY, THROWN, GUARDED, GROUPED,
+ * RETURNED and DISTINCT, each the one before with one more reading;
  * the starred run in parser\source.rs, with the run carried whole through
  * every restart there, the range run in parser\range.rs and
  * interpolations in parser\template.rs, and the accepted runs that
@@ -2896,4 +2970,21 @@ REGEX_ESCAPE
  * in parser\source.rs, after the group run, carried whole like it; the
  * unchanged Stmt::Return and Expr::List in src\lang\ast\mod.rs, their
  * evaluation and their rendering.
+ * All-distinct quantifiers: the Distincts mode, the gate, the opener test
+ * and the tentative reading in parser\distincts.rs, which parser\primary.rs
+ * consults after quantified and before the counting quantifier and the
+ * directCondition lookahead in parser\control.rs consults for its openers,
+ * with tentative_quantified and the memo of parser\nones.rs, which the
+ * binder quantifiers share, parser\tentative.rs and the collection of
+ * clause_before_colon in parser\statement.rs, and with the
+ * same prefix checked by the native REPL's header scan in
+ * src\continuation.rs; the distinct run in parser\source.rs, after the
+ * return run, carried whole like it, with Run::DISTINCT in parser\run.rs;
+ * Quantifier::Distinct in src\lang\ast\mod.rs, its word in Quantifier's
+ * as_str and so its rendering in generator\shown.rs, and the evaluation in
+ * src\lang\ast\quantified.rs, which compares the keys with keep_distinct
+ * in src\lang\ast\object\equality.rs, the comparison that distinct uses,
+ * and, once every key is evaluated, compares again in
+ * distinct_as_they_stand the keys in which holds_object there finds an
+ * object.
  */

@@ -33,9 +33,11 @@ pub(super) fn guarded(quantifier: Quantifier, guard: Option<Expr>, condition: Ex
     };
     debug_assert!(matches!(quantifier, Quantifier::All | Quantifier::Any));
     let (operator, left) = match quantifier {
-        Quantifier::Any | Quantifier::None | Quantifier::The | Quantifier::Most => {
-            (LogicalOp::And, guard)
-        }
+        Quantifier::Any
+        | Quantifier::None
+        | Quantifier::The
+        | Quantifier::Most
+        | Quantifier::Distinct => (LogicalOp::And, guard),
         Quantifier::All => (
             LogicalOp::Or,
             Expr::Unary {

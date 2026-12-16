@@ -6,6 +6,7 @@ use crate::runtime::Runtime;
 use crate::value::{ObjectData, Value};
 
 const HASHED_DEPTH: usize = 8;
+const COMPARED_DEPTH: usize = 64;
 
 /// The positions of kept values, filed under the keys of the values that can
 /// match them.
@@ -154,6 +155,30 @@ fn defined_keys(object: &ObjectData) -> Vec<&String> {
         .collect()
 }
 
+pub(crate) fn holds_object(value: &Value) -> bool {
+    let (mut items, mut depth) = match value {
+        Value::List(items) => (items.as_slice(), 1),
+        other => return matches!(other, Value::Object(_)),
+    };
+    let mut nested = Vec::new();
+    loop {
+        for item in items {
+            match item {
+                Value::Object(_) => return true,
+                Value::List(inner) if depth < COMPARED_DEPTH => {
+                    nested.push((inner.as_slice(), depth + 1));
+                }
+                _ => {}
+            }
+        }
+        let Some((next, next_depth)) = nested.pop() else {
+            return false;
+        };
+        items = next;
+        depth = next_depth;
+    }
+}
+
 impl Runtime {
     /// Deep equality, which is what `assert` compares with. Objects match on
     /// their contents, and `null` matches a property that was never set.
@@ -162,7 +187,7 @@ impl Runtime {
     }
 
     fn equal_within(&self, left: &Value, right: &Value, depth: usize) -> bool {
-        if depth > 64 {
+        if depth > COMPARED_DEPTH {
             return false;
         }
 
@@ -221,10 +246,8 @@ impl Runtime {
         self.distinct_by(values, |kept, value| self.deep_equal(kept, value))
     }
 
-    pub(crate) fn keep_distinct(&self, kept: &mut Kept, value: &Value) -> bool {
-        self.keep_by(kept, value.clone(), |kept, value| {
-            self.deep_equal(kept, value)
-        })
+    pub(crate) fn keep_distinct(&self, kept: &mut Kept, value: Value) -> bool {
+        self.keep_by(kept, value, |kept, value| self.deep_equal(kept, value))
     }
 
     /// The most frequent of `values`, counted against the values `distinct`

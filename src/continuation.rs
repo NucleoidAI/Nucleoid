@@ -8,6 +8,8 @@ const BINDER_WORDS: [Quantifier; 3] = [Quantifier::None, Quantifier::The, Quanti
 
 const AT: &str = "at";
 
+const DISTINCT: &str = "distinct";
+
 #[derive(Default)]
 pub(super) struct Pending {
     pub(super) source: String,
@@ -377,6 +379,7 @@ fn opens_condition(header: &[Spanned], index: usize, counting: &mut bool) -> boo
     match window {
         [word, binder, keyword, ..] => {
             Quantifier::starting(&word.token, &binder.token, &keyword.token).is_some()
+                || opens_distinct(window)
                 || (!*counting
                     && opens_binder_word(&word.token, &binder.token, &keyword.token)
                     && !completes_at_most(header, index))
@@ -398,6 +401,14 @@ fn completes_at_most(header: &[Spanned], index: usize) -> bool {
 
 fn is_identifier(token: &Token, name: &str) -> bool {
     matches!(token, Token::Identifier(identifier) if identifier == name)
+}
+
+fn opens_distinct(window: &[Spanned]) -> bool {
+    matches!(window, [word, distinct, binder, keyword, ..]
+        if matches!(&word.token, Token::Identifier(name) if name == "all" || name == "every")
+            && is_identifier(&distinct.token, DISTINCT)
+            && matches!(binder.token, Token::Identifier(_))
+            && keyword.token == Token::Keyword(Keyword::In))
 }
 
 fn opens_binder_word(word: &Token, binder: &Token, keyword: &Token) -> bool {

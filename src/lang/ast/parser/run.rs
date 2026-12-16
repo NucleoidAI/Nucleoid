@@ -2,6 +2,7 @@ use super::axes::Axes;
 use super::binder_groups::BinderGroups;
 use super::counted::Counts;
 use super::descriptions::Descriptions;
+use super::distincts::Distincts;
 use super::double_stars::DoubleStars;
 use super::guards::Guards;
 use super::indexed::Indexed;
@@ -31,6 +32,7 @@ pub(super) struct Run {
     pub(super) guards: Guards,
     pub(super) binder_groups: BinderGroups,
     pub(super) return_values: ReturnValues,
+    pub(super) distincts: Distincts,
 }
 
 impl Run {
@@ -50,6 +52,7 @@ impl Run {
         guards: Guards::Accepted,
         binder_groups: BinderGroups::Accepted,
         return_values: ReturnValues::Accepted,
+        distincts: Distincts::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -125,5 +128,10 @@ impl Run {
     pub(super) const RETURNED: Self = Self {
         return_values: ReturnValues::Read,
         ..Self::GROUPED
+    };
+
+    pub(super) const DISTINCT: Self = Self {
+        distincts: Distincts::Read,
+        ..Self::RETURNED
     };
 }

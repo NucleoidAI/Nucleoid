@@ -3993,6 +3993,34 @@ attempt(pay)
   payment rolls back and `attempt` returns the error instead. See the
   [root contract](nucleoid.spec.md#comma-separated-return-values).
 
+## All-distinct quantifiers
+
+**All-distinct quantifiers give every passenger a seat of their own**
+
+```nuc
+class Passenger
+Passenger(row=12, seat="A")
+bo = Passenger(row=12, seat="A")
+Passenger(row=14, seat="C")
+seated = all distinct p in Passenger: `${p.row}${p.seat}`
+assert: seated, false
+bo.seat = "C"
+assert: seated, true
+Passenger(row=14, seat="C")
+seated
+# return: false
+```
+
+- [NUC 204](docs/nuc-0204.md) adds `all distinct NAME in COLLECTION: KEY`,
+  which holds when no two members of the collection give equal keys. Each
+  passenger's key here is the seat label built from the row and the
+  letter, so two passengers in `12A` break it.
+- `seated` is live: moving `bo` to `12C` leaves every label unique, and a
+  fourth passenger in `14C` breaks it again. The key is stated once, where
+  the accepted spelling compares `Passenger.distinct(...).length` with
+  `Passenger.length`. See the
+  [root contract](nucleoid.spec.md#all-distinct-quantifiers).
+
 ## F-strings and string templates
 
 **F-strings and string templates keep a shop's price tags live**

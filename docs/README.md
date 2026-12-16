@@ -7419,6 +7419,55 @@ open
   [quantifier binder groups](../nucleoid.spec.md#quantifier-binder-groups)
   section.
 
+### All-distinct quantifiers
+
+```
+class Commit
+Commit(id="4f2a")
+Commit(id="4f9c")
+Commit(id="7b1d")
+unique = k -> all distinct c in Commit: c.id[:k]
+assert: unique(2), false
+assert: unique(3), true
+Commit(id="7b14")
+unique(3)
+```
+
+- This is the complete
+  `Nucleoid states that no two members share a key with all distinct`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `false`.
+- [NUC 204](nuc-0204.md) adds `all distinct NAME in COLLECTION: KEY` and
+  its `every distinct` spelling. It is `true` when no two members give
+  equal keys and `false` otherwise: `unique(2)` finds two commits whose ids
+  begin with `4f`, `unique(3)` tells the three apart, and the fourth
+  commit, `7b14`, shares `7b1` with `7b1d`.
+- The key is evaluated in place, so it reads the lambda's parameter `k`,
+  which a `distinct` callback cannot; it reads enclosing binders, `this`
+  and the instance of a class-level rule too. Keys are evaluated in member
+  order and compared with the deep equality of `distinct`: the quantifier
+  is `false` at the first key that it finds equal to an earlier one, and
+  once it has evaluated every key, it compares the keys that hold objects
+  again as they stand, so it then gives what the `distinct` count of the
+  same keys gives. A collection with fewer than two members is `true`
+  without evaluating a key. A null collection stores `null`, and a value
+  that is not a list or a class's instances raises
+  `TypeError("<collection> is not a collection")`.
+- `distinct` stays an ordinary name. Only an input that the accepted parser
+  and its later runs reject is read with all-distinct quantifiers, so
+  without its colon `all distinct v in xs` keeps its accepted reading,
+  `all distinct in xs: distinct > 0` still quantifies with a binder named
+  `distinct`, and the top level of a template interpolation needs
+  parentheses: `` `${(all distinct x in xs: x)}` ``. Mustache groups never
+  read them, so `"{{all distinct v in xs: v}}"` stays text.
+- Only `all` and `every` take `distinct`, with neither a guard nor binder
+  groups: `any`, `none`, `the`, `most` and the counting quantifiers keep
+  their accepted errors before it, and a filtered collection states a
+  guard, as in `all distinct a in Account.filter(.open): a.number`.
+- The authoritative contract is the
+  [all-distinct quantifiers](../nucleoid.spec.md#all-distinct-quantifiers)
+  section.
+
 ### Hypotheticals
 
 - `suppose PREMISE:` followed by a suite runs the premise statement and the
@@ -7576,6 +7625,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | An `exactly`, `at least` or `at most` counting quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | A `the` definite description over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | A `most` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
+| An `all distinct` or `every distinct` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `in`, `not in` or `!in` membership test over a value that is neither null nor a list, a string or a declared class's instances | `<collection> is not a collection` |
 | A `depth` stage limit that is neither `null`, undefined nor a non-negative integer number | `<limit> is not a non-negative integer` |
 | A two-name `for key, value of source` loop over a value that is not an object | `<source> is not an object` |
@@ -8004,6 +8054,8 @@ all name in coll if guard: condition  the condition holds for every member that 
 any name in coll if guard: condition  some member passes the guard and meets the condition (NUC 206)
 all x in xs, y in ys: condition       the condition holds for every pair of members (NUC 207)
 any x in xs, y in ys: condition       some pair of members meets the condition (NUC 207)
+all distinct name in coll: key        true when no two members give equal keys (NUC 204)
+every distinct name in coll: key      the same quantifier as all distinct (NUC 204)
 (all name in collection: condition)   parenthesize to combine with what follows (NUC 62)
 suppose premise: suite                run premise and suite, then roll both back (NUC 65)
 suppose: suite                        a hypothetical without a premise (NUC 65)

@@ -91,8 +91,15 @@ impl Parser {
         if self.binder_word_at(0).is_none() {
             return Ok(None);
         }
+        self.tentative_quantified(Self::binder_prefix)
+    }
+
+    pub(super) fn tentative_quantified(
+        &mut self,
+        prefix: impl FnOnce(&mut Self, usize) -> Option<(Quantifier, String, Expr)>,
+    ) -> Result<Option<Expr>> {
         let Some((quantifier, binder, collection)) =
-            self.tentative_prefix(|parser| &mut parser.binder_prefixes, Self::binder_prefix)
+            self.tentative_prefix(|parser| &mut parser.binder_prefixes, prefix)
         else {
             return Ok(None);
         };

@@ -25076,6 +25076,59 @@ return check(4), crowded
 # return: [[false,"no seats"],false]"#);
 }
 
+/// Nucleoid keeps an all distinct quantifier live as instances join and change
+#[rustfmt::skip]
+#[test]
+fn keeps_an_all_distinct_quantifier_live_as_instances_join_and_change() {
+    let mut run = runner();
+    run(r#"class Account
+Account(number=7)
+b = Account(number=7)
+Account(number=9)
+numbered = all distinct a in Account: a.number
+assert: numbered, false
+b.number = 8
+assert: numbered, true
+Account(number=9)
+numbered
+# return: false"#);
+}
+
+/// Nucleoid reads an enclosing binder in the key of an all distinct quantifier
+#[rustfmt::skip]
+#[test]
+fn reads_an_enclosing_binder_in_the_key_of_an_all_distinct_quantifier() {
+    let mut run = runner();
+    run(r#"class Bidder
+ann = Bidder(bids=[3, 5])
+Bidder(bids=[4, 5])
+played = [0]
+untied = all r in played: all distinct b in Bidder: b.bids[r]
+assert: untied, true
+played.push(1)
+assert: untied, false
+ann.bids = [3, 6]
+assert: untied, true
+Bidder(bids=[3, 7])
+untied
+# return: false"#);
+}
+
+/// Nucleoid applies all distinct quantifiers in class level rules and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn applies_all_distinct_quantifiers_in_class_level_rules_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Repo
+$Repo.short = all distinct c in $Repo.commits: c[:$Repo.width]
+app = Repo(width=3, commits=["4f2a", "4f9c", "7b1d"])
+assert: app.short, true
+try: app.width = 2; assert: app.short, false; throw 1 catch: assert: error, 1
+app.commits.push("7b1f")
+[app.short, app.width]
+# return: [false,3]"#);
+}
+
 /// Nucleoid interpolates f-strings and keeps them live
 #[rustfmt::skip]
 #[test]

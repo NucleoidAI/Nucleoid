@@ -116,11 +116,19 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_return_values() {
+        let failed = if self.mentions_return_values() {
+            match self.attempt_run(parse, line_breaks, Run::RETURNED) {
+                Ok(parsed) => return Ok(parsed),
+                Err(returned) => furthest(failed, returned),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_distincts() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::RETURNED)
-            .map_err(|returned| furthest(failed, returned))
+        self.attempt_run(parse, line_breaks, Run::DISTINCT)
+            .map_err(|distinct| furthest(failed, distinct))
     }
 
     pub(super) fn attempt_accepted_runs<T>(

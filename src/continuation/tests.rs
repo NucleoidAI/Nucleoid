@@ -476,6 +476,55 @@ fn most_quantifier_colons_pair_with_their_prefix_unless_most_follows_at() {
 }
 
 #[test]
+fn all_distinct_quantifier_colons_pair_with_their_prefix_in_headers() {
+    for condition in [
+        "all distinct x in xs: x % 2",
+        "every distinct x in xs: x",
+        "all distinct distinct in xs: distinct",
+        "all distinct x in xs if x > 0: x",
+        "all distinct x in xs, y in ys: x",
+        "all r in rs: all distinct x in xs: x[r]",
+        "(all distinct x in xs: x) and ready",
+        "ready ? all distinct x in xs: x : false",
+    ] {
+        for prefix in ["if", "else if", "elif if", "else", "elif"] {
+            let line = format!("{prefix} {condition}");
+            let keyword = if prefix == "if" {
+                Keyword::If
+            } else {
+                Keyword::Else
+            };
+            assert!(indented_condition_header(&line, keyword), "{line:?}");
+            assert_eq!(indented_body_header(&line), prefix == "if", "{line:?}");
+        }
+    }
+    for line in [
+        "if all distinct x in xs",
+        "if every distinct x in xs",
+        "if all distinct x in xs: x:",
+        "if all distinct x in xs: x: pass",
+        "if all distinct in xs",
+        "if all distinct x xs: x",
+        "if any distinct x in xs: x",
+        "if all distinct: x",
+        "if all unique x in xs: x",
+        "if every distinctly x in xs: x",
+        "if all distinct 1 in xs: x",
+    ] {
+        assert!(!indented_condition_header(line, Keyword::If), "{line:?}");
+    }
+    assert!(indented_body_header("if all distinct x in xs: x:"));
+    assert!(!indented_body_header("ok = all distinct x in xs: x"));
+    assert!(indented_alternative_header(
+        "else all distinct x in xs: x % 5"
+    ));
+    assert_eq!(
+        next_indentation("elif every distinct x in xs: x", false),
+        INDENT
+    );
+}
+
+#[test]
 fn while_headers_buffer_through_their_suite_colon() {
     for line in [
         "while count < 3:",

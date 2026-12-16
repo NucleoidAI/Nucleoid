@@ -236,7 +236,7 @@ fn only_the_new_cases_write_guarded_quantifiers_and_they_run_every_assertion() {
     assert_eq!(written, 7);
     assert_eq!(assertions, NEW_ASSERTIONS);
     assert_eq!(returns, NEW_CASES);
-    assert_eq!(cases, 1581);
+    assert_eq!(cases, 1587);
 }
 
 #[test]

@@ -5443,6 +5443,28 @@ return a.stock, b.stock
   top-level `return` of both stocks. See [NUC 210](nuc-0210.md) and the
   [root contract](../nucleoid.spec.md#comma-separated-return-values).
 
+## All-distinct quantifiers
+
+**All-distinct quantifiers keep tags unique whatever their case**
+
+```nuc
+tags = ["Rust", "go", "GO"]
+clean = every distinct t in tags: t.toLowerCase()
+assert: clean, false
+tags.pop()
+assert: clean, true
+tags.push("rust")
+clean
+# return: false
+```
+
+- `every distinct t in tags: t.toLowerCase()` keys every tag by its
+  lower-case spelling, so `go` and `GO` count as the same tag. `every`
+  spells `all` here, as it does in every quantifier.
+- `clean` follows the list: popping `GO` leaves every tag unique, and
+  pushing `rust` repeats `Rust`. See [NUC 204](nuc-0204.md) and the
+  [root contract](../nucleoid.spec.md#all-distinct-quantifiers).
+
 ## F-strings and string templates
 
 **F-strings and string templates keep a weather report live**

@@ -396,6 +396,7 @@ pub enum Quantifier {
     None,
     The,
     Most,
+    Distinct,
 }
 
 impl Quantifier {
@@ -407,6 +408,7 @@ impl Quantifier {
             Quantifier::None => "none",
             Quantifier::The => "the",
             Quantifier::Most => "most",
+            Quantifier::Distinct => "all distinct",
         }
     }
 

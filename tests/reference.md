@@ -3478,6 +3478,19 @@ assert: attempt(sell), [null, "out of pens"]
 stock.pens
 # return: 2
 ---
+# Nucleoid states that no two members share a key with all distinct
+
+class Commit
+Commit(id="4f2a")
+Commit(id="4f9c")
+Commit(id="7b1d")
+unique = k -> all distinct c in Commit: c.id[:k]
+assert: unique(2), false
+assert: unique(3), true
+Commit(id="7b14")
+unique(3)
+# return: false
+---
 # Nucleoid interpolates f-strings and string templates
 
 first = "Ada"

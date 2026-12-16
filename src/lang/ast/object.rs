@@ -3,7 +3,7 @@
 
 mod equality;
 
-pub(crate) use equality::Kept;
+pub(crate) use equality::{Kept, holds_object};
 
 use std::collections::HashMap;
 

@@ -8124,6 +8124,222 @@ t.promote(bob)
   specify the executable behavior. `tests/quantifier_binder_groups.rs`
   executes the rest, guards after groups and three groups included.
 
+## All-distinct quantifiers
+
+- [NUC 204](docs/nuc-0204.md) adds the all-distinct quantifier
+  `all distinct NAME in COLLECTION: KEY` and its `every distinct` spelling
+  beside the quantifiers of [Quantifiers](#quantifiers),
+  [None quantifiers](#none-quantifiers) and
+  [Most quantifiers](#most-quantifiers). It is `true` when no two members of
+  the collection give equal keys and `false` otherwise: with
+  `xs = [1, 5, 7]`, `all distinct v in xs: v % 5` is `true`, while
+  `all distinct v in xs: v % 3` is `false`, as `1` and `7` both leave `1`.
+  No token, keyword, error type or message is added, and `distinct` stays
+  an ordinary identifier.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before: the accepted passes and the
+  runs of [Comma-separated return values](#comma-separated-return-values)
+  and the runs before them, with every retry pass, probe and tentative
+  statement they hold. Only when all of them fail, and the tokens hold the
+  name `all` or `every` directly followed by the name `distinct`, a name and
+  the keyword `in`, or a template, f-string or string template whose text
+  holds `distinct`, the sequence runs once more, reading all-distinct
+  quantifiers in every pass, probe, tentative statement and template
+  interpolation, with the readings of the return run. Its first success is
+  the result. When it fails too, the input reports whichever error lies
+  further into the source, by line and column, the earlier one on a tie.
+  So every input that the accepted parser parses keeps its parse and
+  behavior: the keyless `r = all distinct v in xs` and
+  `r = every distinct v in xs`, which read the class reference
+  `all distinct` of [Any and all class references](#any-and-all-class-references)
+  with the membership test `v in xs` juxtaposed and raise
+  `ReferenceError("distinct is not defined")` unless a class or variable
+  `distinct` exists; `r = all distinct v xs: v`, the guarded
+  `r = all distinct v in xs if v > 0: v` and `r = all distinct v in lambda: v`,
+  which read the same class reference; `all distinct in xs: distinct > 0`,
+  a quantifier whose binder is named `distinct`; `xs.distinct(...)`; and
+  `` `${all distinct v in xs: v}` ``, whose interpolation reads the
+  variable `all`. `parse_expression` keeps returning the class reference
+  `$distinct` for `all distinct v in xs: v`, its accepted result.
+- **Recognition.** In that final run an all-distinct quantifier starts where
+  an operand begins, outside the top level of an interpolation, when these
+  follow each other: the name `all` or `every`, the name `distinct`, a
+  binder name, the keyword `in`, a complete collection and the `:` that ends
+  it. The parser reads them tentatively, and when any part is missing or
+  does not parse it consumes nothing and reads the tokens as the accepted
+  parser does, so a keyless `all distinct v in xs` keeps its reading there
+  too. After the colon the key is required. So a guard or a second binder
+  group after the collection keeps its accepted reading and error:
+  `all distinct v in xs if v > 0: v` reads the class reference with the
+  rest juxtaposed, and `ok = all distinct a in xs, b in xs: a` keeps
+  `SyntaxError("Unexpected ','")`. The binder may itself be named
+  `distinct`, as in `all distinct distinct in xs: distinct`, which keys each
+  member by itself. At the top level of an interpolation of a template,
+  f-string or string template no quantifier is recognized, so
+  `` `${all distinct v in xs: v}` `` keeps reading the variable `all` and
+  `f"{all distinct v in xs: v}"` keeps
+  `SyntaxError("Unexpected identifier 'distinct' in f-string expression")`;
+  parenthesize the quantifier there, as in
+  `` `${(all distinct v in xs: v)}` `` and `f"{(all distinct v in xs: v)}"`.
+- **Mustache groups never read all-distinct quantifiers,** in any pass or
+  run of their own parse sequence, so a group whose text holds one keeps its
+  text, as a group that none of its passes reads does under
+  [Mustache string interpolation](#mustache-string-interpolation):
+  `"{{all distinct v in xs: v}}"` and `"{{(all distinct v in xs: v)}}"` are
+  those strings.
+- **The collection and the key** read as a quantifier's collection and
+  condition. The collection is a complete expression that ends at the
+  quantifier's own `:`, parsed like the source of a `for` header, and a
+  collection that ends with the name `lambda`, whose colon an accepted
+  lambda owns, does not start an all-distinct quantifier. The key is a
+  complete expression that extends as far right as possible, so
+  `x and all distinct v in xs: v.a or v.b` keys each member by
+  `v.a or v.b`; in a statement header or another clause, the clause's own
+  `:` ends it. Parenthesize an all-distinct quantifier to combine it with
+  what follows. It is one logical line; parentheses and brackets continue it
+  across lines.
+- **Meaning.** The collection is evaluated once and yields the members that
+  `all` ranges over: a declared class yields its instances in population
+  order and depends on the population, and a list, including a reasoning
+  selection such as `why c`, yields its items. A null or undefined
+  collection evaluates no key and yields undefined, which a declaration
+  stores as `null`. Any other value, a string included, raises
+  `TypeError("<collection> is not a collection")`, naming the collection's
+  path or canonical source.
+- A collection with fewer than two members gives `true` without evaluating a
+  key. Otherwise the keys are evaluated once each, in member order, with the
+  binder bound to the member in a new innermost frame, each spending one
+  step as a quantifier's test does. As each key is evaluated, the quantifier
+  looks for a key before it that matches it, and is `false` at the first key
+  for which it finds one; the members after that key are not visited, so
+  their keys are never evaluated, make no change, add no dependency and
+  cannot raise.
+- The search judges a match as both keys stand when it compares them, but
+  looks each earlier key up under the contents that key had when it was
+  evaluated. A key's evaluation can change an object that an earlier key
+  holds, as the key itself or inside a list, so that two earlier keys come
+  to match, or so that an earlier key matches a later key that the lookup
+  under its old contents misses. So when the quantifier has evaluated every
+  key without finding a match, it compares again, as they stand after the
+  last evaluation, the keys that are objects or hold one inside at most 64
+  nested lists, and is `false` when one of them matches a key before it and
+  `true` otherwise. Any other key compares the same way whatever later keys
+  change and never matches a key that holds an object. A match at which the
+  quantifier stops therefore holds when it is found, and whenever every key
+  is evaluated, the quantifier is `false` exactly when some key matches a
+  key before it as they stand after the last evaluation: with `o = {k: 1}`
+  and `p = {k: 2}`, a first key that returns `o` and a second that sets
+  `o.k = 2` and returns `p` give `false`.
+- Keys match as the values of
+  [List and population distinct values](#list-and-population-distinct-values)
+  match: a key matches an earlier one when the list of the earlier keys
+  `includes` it, under the deep equality of `assert`, `includes` and
+  `indexOf`. So `1`, `"1"` and `true` are three keys and `"go"` and `"GO"`
+  two; `null` and undefined are one key, and so are `0` and `-0`; NaN
+  matches nothing, not even another NaN; lists match when their items match
+  in order, and objects when they hold matching values for the same defined
+  properties, in any order; an instance matches only itself; functions and
+  regular expressions match nothing. Comparing keys reads them without
+  subscribing to their properties, as `distinct` does.
+- So over a list or an instance list, with a key that reads only the binder
+  and state names, an all-distinct quantifier gives what
+  `COLLECTION.distinct(NAME -> KEY).length == COLLECTION.length` gives,
+  except that it evaluates the collection once where that spelling
+  evaluates it twice, evaluates no key after the first repeat it finds
+  where that spelling evaluates every key, and evaluates no key of a
+  collection with one member, whose key that spelling evaluates. A key that
+  the quantifier does not evaluate makes no change, so where such a key
+  would change an object that two repeated keys hold and set them apart,
+  the quantifier is `false` and that spelling `true`. A stored declaration
+  whose evaluation read a null binding or property, the binder bound to a
+  null member included, settles to `null`, as with `all`, so with
+  `xs = [null]` the quantifier stores `true` where that spelling, whose
+  callback reads the null member, stores `null`.
+- The key is evaluated in place, not as a function call: it reads enclosing
+  binders, so all-distinct quantifiers nest in either part of another
+  quantifier, function, lambda and callback parameters and locals, `this` or
+  `self`, and the instance of a class-level rule. So
+  `all r in played: all distinct b in Bidder: b.bids[r]` holds when no two
+  bidders bid the same in any played round, where
+  `all r in played: Bidder.distinct(b -> b.bids[r]).length == Bidder.length`
+  raises `ReferenceError("r is not defined")`. The binder shadows an outer
+  name only inside the key and is not defined after the quantifier, and
+  functions called from the key still do not see it. `.value` adds no
+  dependency: in the collection it is frozen when a declaration is stored,
+  and in the key it is read at each evaluation.
+- A declaration that holds an all-distinct quantifier stays live: it follows
+  the collection, the population and every name and property that the
+  evaluated keys read, so a new or deleted instance, a list mutation or a
+  change to a property that a key reads re-evaluates it. Class-level rule
+  validation treats the binder as bound inside the key and checks every
+  other name of the collection and the key when the rule is declared, and a
+  `$Class` property that they read takes part in
+  `TypeError("Circular Dependency")` checks. Each instance evaluates its own
+  all-distinct quantifier. One whose collection or key contains a reasoning
+  operation is a reasoning observer. An error raised by either part
+  propagates through the existing transaction, so a failed standing
+  re-evaluation rolls back the change that triggered it.
+- **Where it stands.** An all-distinct quantifier is an operand wherever an
+  `all` quantifier is: assignments, returns, colon-led `assert:` statements,
+  call arguments, list items, object values, subscripts, conditional
+  expressions, arrow, lambda and named-function bodies, class-level rules,
+  other quantifiers' collections, guards and conditions, comprehension and
+  `for` guards, `while` conditions, and statement headers with or without
+  their own colon, such as `if all distinct v in xs: v.id:`, the colon-free
+  `if` of [NUC 49](docs/nuc-0049.md), `else if` and the direct alternatives
+  of [NUC 43](docs/nuc-0043.md). Inside an if statement `every distinct`
+  reads the quantifier, as `every v in xs: v > 0` does there, never the
+  `every NAME` class reference that raises
+  `SyntaxError("Use all instead of every inside if")`. The
+  direct-alternative and native REPL header scans count a top-level `all` or
+  `every`, the name `distinct`, a binder name and `in` as an opener whose
+  colon is not the suite colon, as they count a top-level `all`.
+- An all-distinct quantifier renders canonically and grouped as
+  `(all distinct NAME in COLLECTION:KEY)`, its `every distinct` spelling
+  included, in graph keys, the `rule` that `why` and `affects` report and
+  error messages, so `numbered = all distinct a in Account: a.number`
+  renders as `numbered = (all distinct a in Account:a.number)`. Used as an
+  assignment target, as in `(all distinct x in xs: x) = 3`, it raises
+  `SyntaxError("Cannot assign to (all distinct x in xs:x)")` when the
+  statement runs, and `delete all distinct x in xs: x` raises
+  `SyntaxError("Cannot delete (all distinct x in xs:x)")` when it runs.
+  Unparenthesized, `all distinct x in xs: x = 3` keys each member by the
+  assignment `x = 3`, as the key extends as far right as possible.
+- Only inputs that failed to parse at the accepted revision change: there
+  `ok = all distinct v in xs: v` and `ok = every distinct v in xs: v`
+  raised `SyntaxError("Unexpected keyword 'in'")`. A malformed all-distinct
+  quantifier with its colon reports where the final run stops when that lies
+  further than the accepted error, such as
+  `SyntaxError("Unexpected end of input")` for `ok = all distinct v in xs:`
+  and `SyntaxError("Unexpected end of line")` for the header
+  `if all distinct v in xs:` followed by an indented suite, which reported
+  `Unexpected keyword 'in'` and `Expected ':' but found identifier 'v'`. A
+  line keeps the reading of the run that parses its program, so in a program
+  that only the final run parses, the keyless `r = all distinct v in xs` is
+  the accepted juxtaposition and raises
+  `ReferenceError("distinct is not defined")` when it runs, where the whole
+  program raised the `SyntaxError` of its all-distinct quantifier. In such a
+  program `r = all distinct x in all Foo: c` is an all-distinct quantifier
+  over `$Foo` with the key `c`, while alone it keeps its accepted reading
+  and raises `ReferenceError("distinct is not defined")`. An all-distinct
+  quantifier nested more deeply than the expression nesting limit allows
+  falls back as a prefix that does not parse, so the input reports the
+  accepted reading's error at the first one that does not fit, such as
+  `Unexpected keyword 'in'`.
+- **Limitations.** Only `all` and `every` take `distinct`. After `any`,
+  `none`, `the`, `most` and the counting quantifiers' words the name
+  `distinct` keeps its accepted reading and error: `any distinct v in xs: v`
+  keeps `SyntaxError("Unexpected keyword 'in'")`, and some two members
+  sharing a key is `not all distinct v in xs: v`. A guard or binder groups
+  after the collection are not read; state a guard with a filtered
+  collection, as in `all distinct a in Account.filter(.open): a.number`.
+- The three entries beginning
+  `Nucleoid keeps an all distinct quantifier live as instances join and change`
+  through
+  `Nucleoid applies all distinct quantifiers in class level rules and rolls back a failed statement`
+  specify the executable behavior. `tests/all_distinct_quantifiers.rs`
+  executes the rest, the native REPL's buffering included.
+
 ## Transitive property paths
 
 - [NUC 179](docs/nuc-0179.md) adds the transitive property paths
@@ -34234,6 +34450,47 @@ check = n -> { try: suppose guests += n: return true, crowded catch: return fals
 assert: check(2), [true, true]
 return check(4), crowded
 # return: [[false,"no seats"],false]
+---
+# Nucleoid keeps an all distinct quantifier live as instances join and change
+
+class Account
+Account(number=7)
+b = Account(number=7)
+Account(number=9)
+numbered = all distinct a in Account: a.number
+assert: numbered, false
+b.number = 8
+assert: numbered, true
+Account(number=9)
+numbered
+# return: false
+---
+# Nucleoid reads an enclosing binder in the key of an all distinct quantifier
+
+class Bidder
+ann = Bidder(bids=[3, 5])
+Bidder(bids=[4, 5])
+played = [0]
+untied = all r in played: all distinct b in Bidder: b.bids[r]
+assert: untied, true
+played.push(1)
+assert: untied, false
+ann.bids = [3, 6]
+assert: untied, true
+Bidder(bids=[3, 7])
+untied
+# return: false
+---
+# Nucleoid applies all distinct quantifiers in class level rules and rolls back a failed statement
+
+class Repo
+$Repo.short = all distinct c in $Repo.commits: c[:$Repo.width]
+app = Repo(width=3, commits=["4f2a", "4f9c", "7b1d"])
+assert: app.short, true
+try: app.width = 2; assert: app.short, false; throw 1 catch: assert: error, 1
+app.commits.push("7b1f")
+[app.short, app.width]
+# return: [false,3]
 ---
 # Nucleoid interpolates f-strings and keeps them live
 

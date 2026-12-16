@@ -1,4 +1,5 @@
 use crate::error::{Error, Result};
+use crate::lang::ast::object::{Kept, holds_object};
 use crate::lang::ast::operator::binary;
 use crate::lang::ast::{Counting, Expr, Quantifier};
 use crate::number;
@@ -74,6 +75,7 @@ impl Runtime {
             Quantifier::None => (true, false),
             Quantifier::The => return self.described_member(binder, members, condition, scope),
             Quantifier::Most => return self.majority(binder, members, condition, scope),
+            Quantifier::Distinct => return self.all_distinct(binder, members, condition, scope),
         };
 
         for member in members {
@@ -120,6 +122,40 @@ impl Runtime {
         Ok(Value::Bool(holding > total - holding))
     }
 
+    fn all_distinct(
+        &mut self,
+        binder: &str,
+        members: Vec<Value>,
+        key: &Expr,
+        scope: &mut Scope,
+    ) -> Result<Value> {
+        if members.len() < 2 {
+            return Ok(Value::Bool(true));
+        }
+        let mut kept = Kept::default();
+        let mut holders = Vec::new();
+        for member in members {
+            let value = self.member_key(binder, member, key, scope)?;
+            if holds_object(&value) {
+                holders.push(value.clone());
+            }
+            if !self.keep_distinct(&mut kept, value) {
+                return Ok(Value::Bool(false));
+            }
+        }
+        Ok(Value::Bool(self.distinct_as_they_stand(holders)))
+    }
+
+    fn distinct_as_they_stand(&self, keys: Vec<Value>) -> bool {
+        let mut kept = Kept::default();
+        for key in keys {
+            if !self.keep_distinct(&mut kept, key) {
+                return false;
+            }
+        }
+        true
+    }
+
     fn holding(
         &mut self,
         binder: &str,
@@ -143,12 +179,22 @@ impl Runtime {
         condition: &Expr,
         scope: &mut Scope,
     ) -> Result<bool> {
+        Ok(self.member_key(binder, member, condition, scope)?.truthy())
+    }
+
+    fn member_key(
+        &mut self,
+        binder: &str,
+        member: Value,
+        expression: &Expr,
+        scope: &mut Scope,
+    ) -> Result<Value> {
         self.spend_step()?;
         scope.push();
         scope.declare(binder, member);
-        let holds = self.evaluate(condition, scope);
+        let value = self.evaluate(expression, scope);
         scope.pop();
-        Ok(holds?.truthy())
+        value
     }
 
     fn evaluate_counted(

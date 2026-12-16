@@ -309,6 +309,9 @@ impl Parser {
         if let Some(quantifier) = self.quantifier_at(0) {
             return self.quantified(quantifier).map(Some);
         }
+        if let Some(distinct) = self.distinct_quantified()? {
+            return Ok(Some(distinct));
+        }
         match self.counted()? {
             Some(counted) => Ok(Some(counted)),
             None => self.binder_quantified(),

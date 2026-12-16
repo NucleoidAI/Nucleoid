@@ -120,7 +120,7 @@ impl Parser {
     }
 
     fn opens_condition(&self, offset: usize, count_end: &mut usize) -> bool {
-        if self.quantifier_at(offset).is_some() {
+        if self.quantifier_at(offset).is_some() || self.distinct_at(offset) {
             return true;
         }
         if let Some(prefix) = self.counting_at(offset) {

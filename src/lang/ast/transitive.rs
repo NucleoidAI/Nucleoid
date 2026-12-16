@@ -88,7 +88,7 @@ impl Runtime {
     fn reach_value(&self, reached: &mut Reached, value: &Value) -> bool {
         match value {
             Value::Object(id) => reached.objects.insert(id.clone()),
-            other => self.keep_distinct(&mut reached.others, other),
+            other => self.keep_distinct(&mut reached.others, other.clone()),
         }
     }
 
