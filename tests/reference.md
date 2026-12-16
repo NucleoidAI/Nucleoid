@@ -3339,6 +3339,16 @@ live.sort((a, b) -> a - b)
 [readings, live]
 # return: [[21,19,24,18],[18,19,21,24]]
 ---
+# Nucleoid keeps readings live with the LINQ names Where Any Count and Average
+
+readings = [21, 19, 24, 18]
+warm = readings.Where(r => r > 20)
+hot = readings.Any(r => r > 25)
+assert: [warm, hot, readings.Count(), readings.Count(r => r > 20)], [[21, 24], false, 4, 2]
+readings.push(26)
+[warm, hot, readings.Average()]
+# return: [[21,24,26],true,21.6]
+---
 # Nucleoid builds linked steps with an indexed repeat loop and keeps the last index
 
 class Step

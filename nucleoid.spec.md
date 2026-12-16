@@ -1188,6 +1188,124 @@ operator-chain diagnostics and source positions are preserved.
   specify the executable behavior. `tests/list_copy_aliases.rs` executes the
   rest.
 
+## C# LINQ query method aliases
+
+- [NUC 212](docs/nuc-0212.md) adds the names of C#'s LINQ standard query
+  operators to lists and class populations, each a name of the accepted
+  query that does the same work. No token, keyword, global name, error type
+  or message is added.
+- The fourteen names and their accepted spellings:
+  - `Where(f)` is `filter(f)`, `Select(f)` is `map(f)` and `SelectMany(f)`
+    is `flatMap(f)`;
+  - `All(f)` is `every(f)`;
+  - `Any()` without arguments is `isNotEmpty()`, and `Any(f, ...)` is
+    `some(f, ...)`;
+  - `Count()` without arguments is `size()`, and `Count(f, ...)` is
+    `count(f, ...)`;
+  - `Sum`, `Min`, `Max` and `Average` are `sum`, `min`, `max` and
+    `average`, with or without a selector;
+  - `First` and `Last` are `first` and `last`, with or without a predicate;
+  - `Distinct` is `distinct` and `Contains` is `contains`.
+- **Arguments.** Each alias passes its arguments to its accepted spelling
+  unchanged. `Any` and `Count` choose by the number of arguments written:
+  none gives the spelling without arguments, and one or more give the
+  predicate spelling with the same arguments, so `xs.Any(undefined)` raises
+  `TypeError("some expects a function")`. The receiver is read first, then
+  every argument once, left to right, and an argument's error, such as
+  `ReferenceError("missing is not defined")`, propagates before the query
+  runs.
+- **Meaning.** A call of an alias is its accepted spelling's call: the same
+  result, reads, dependencies, liveness and rollback, and the same reading
+  under `.value`, `:=`, `suppose`, `why` and `affects`. Errors name the
+  accepted spelling: `xs.Where(5)` raises
+  `TypeError("filter expects a function")` and `Item.Sum(5)` raises
+  `TypeError("sum expects a function")`.
+- **Receivers.** A list however it is reached, including a literal, a name,
+  a property, an index or a slice, a call or query result, a range, a
+  `.value` snapshot and a list read from a state version; and a declared
+  class's instances, named by the class, by a variable or parameter that
+  holds it, or by `$Name` outside a class-level rule or conditional. On a
+  class name the population query wins over an instance method of the same
+  name, as `Name.filter(f)` does, and the instances keep calling the method:
+  `T.Count()` counts the instances of `T` even when `T` declares
+  `def Count()`.
+- **Live.** A declaration or class-level rule that holds an alias call
+  depends on what its receiver and its arguments read, as one holding the
+  accepted spelling does: `cheap = prices.Where(p => p < 10)` follows
+  pushes and replacements of `prices`,
+  `openTotals = Order.Where(o => o.open).Select(o => o.total)` follows new
+  and changed orders, and
+  `$Team.skills = $Team.members.SelectMany(pick).Distinct()` follows each
+  team's members and the selector `pick`. Errors roll back through the
+  existing transaction.
+- **Per evaluation.** The receiver decides the reading each time a call is
+  evaluated. When a later write replaces a held receiver with another kind
+  of value, the re-evaluated call reads its name on that value, as it reads
+  any other method name. After `n = xs.Count()` over a list, writing
+  `xs = "abc"` raises `TypeError("abc.Count is not a function")` and rolls
+  back, where `xs.size()` counts the string's characters; writing `xs = 5`
+  raises `TypeError("number.Count is not a function")` and rolls back; and
+  an object whose `Count` is a function runs it.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys show
+  the call as written, its lambdas as `function()` as for every call, so
+  `why big` after `big = xs.Where(x => x > 1)` shows the rule
+  `big = xs.Where(function())` and `big` read from `xs`.
+- **Unchanged.** Only calls of the fourteen names on a list or class
+  population receiver change; each raised
+  `TypeError("<receiver>.<Name> is not a function")`, or an argument's error
+  first, which stays.
+  - Objects and instances keep their routing: instance methods and callable
+    properties with these names keep running, a property of such a name
+    that is not a function keeps its `TypeError`, and a missing member stays
+    undefined, so after `o = {a: 1}`, `o.Where(x => x)` reads `null`.
+    Inside a class-level rule or conditional `$Name` is the instance, so
+    `$Name.Count()` there keeps calling the instance's method or giving
+    undefined.
+  - Strings, numbers, booleans, functions, dates and regular expressions
+    keep their `TypeError`: `"abc".Contains("b")` raises
+    `TypeError("abc.Contains is not a function")` and `(5).Sum()` raises
+    `TypeError("number.Sum is not a function")`.
+  - A class declared as `Math`, `Number`, `String` or `Date` reaches that
+    namespace's static methods, so `Math.Max(1, 2)` keeps raising
+    `TypeError("Math.Max is not a function")`. `Boolean`, `Class`,
+    `Object`, `List`, `Function`, `JSON` and `RegExp`, without a declared
+    class of that name, keep `ReferenceError("<name> is not defined")`.
+  - A `null` or undefined receiver stays undefined without evaluating the
+    arguments. Reads without a call stay undefined, among them `xs.Count`,
+    the spelling of C#'s `List<T>.Count` property, and `xs.Where = 1` keeps
+    raising `TypeError("Cannot assign 'Where' on list")`. Functions and
+    variables named like the aliases keep their readings,
+    `Where([1, 2])` keeps raising `ReferenceError("Where is not defined")`,
+    `x is Where` still reads the text `"Where"`, `xs |> Where` keeps
+    raising `TypeError("Where is not an operation")`, and `Sum of xs` keeps
+    raising `SyntaxError("Unexpected keyword 'of'")`.
+  - Other names keep the error of an unknown method, among them LINQ's
+    `ToList`, `ToArray`, `OrderBy`, `OrderByDescending`, `ThenBy`,
+    `Reverse`, `Take`, `Skip`, `TakeWhile`, `SkipWhile`, `Aggregate`,
+    `Concat`, `GroupBy`, `Join`, `Zip`, `Union`, `Intersect`, `Except`,
+    `FirstOrDefault`, `LastOrDefault`, `Single`, `SingleOrDefault`,
+    `ElementAt`, `MinBy`, `MaxBy` and `DistinctBy`, and the aliases spelled
+    in another case, such as `where`, `WHERE` and `selectMany`.
+- **Source-language differences.**
+  - An empty receiver gives what the accepted query gives, where LINQ
+    throws `InvalidOperationException`: `[].Min()` is `Infinity`,
+    `[].Max()` is `-Infinity`, `[].Average()` is `NaN` and `[].First()` is
+    undefined. `Min` and `Max` compare numbers, as `min` and `max` do, so
+    strings give `NaN`.
+  - A callback receives the item alone, as `filter` and `map` pass it, so
+    LINQ's overloads that also pass the index are not honoured: a second
+    parameter reads `null`.
+  - LINQ defers a query until it is enumerated. Here a call runs when it is
+    evaluated, and a declaration that holds it stays live.
+  - `Distinct(f)` is `distinct(f)`, the distinct values that `f` gives,
+    where C#'s `Distinct` takes an equality comparer.
+- The three entries beginning
+  `Nucleoid filters projects and totals a list with the LINQ names Where Select Sum and Count`
+  through
+  `Nucleoid uses the LINQ names in a class level rule and a function and rolls back a selector that is not a function`
+  specify the executable behavior. `tests/linq_query_aliases.rs` executes
+  the rest.
+
 ## Reactive string padding
 
 - [NUC 111](docs/nuc-0111.md) adds JavaScript's standard padding methods to
@@ -33954,6 +34072,46 @@ assert: [t.saved, summary], [[2, 9, 4, 7], [2, 9, 4, 7, 22]]
 try: t.points = 5 catch: assert: t.points, [2, 9, 4, 7]
 summary
 # return: [2,9,4,7,22]
+---
+# Nucleoid filters projects and totals a list with the LINQ names Where Select Sum and Count
+
+prices = [12, 5, 30, 8]
+cheap = prices.Where(p => p < 10)
+total = prices.Where(p => p > 6).Select(p => p + 1).Sum()
+assert: [cheap, total, prices.Select(p => p * 2)], [[5, 8], 53, [24, 10, 60, 16]]
+prices.push(7)
+[cheap, total, prices.Count(), prices.Count(p => p > 6)]
+# return: [[5,8,7],61,5,4]
+---
+# Nucleoid queries the orders of a class with the LINQ names and follows new and changed orders
+
+class Order
+Order(total=40, open=true)
+Order(total=10, open=false)
+Order(total=25, open=true)
+openTotals = Order.Where(o => o.open).Select(o => o.total)
+large = Order.Any(o => o.total > 50)
+assert: [openTotals, large, Order.Min(o => o.total), Order.Max(o => o.total), Order.Average(o => o.total)], [[40, 25], false, 10, 40, 25]
+Order(total=55, open=true)
+Order.First().open = false
+[openTotals, large, Order.Last().total, Order.First(o => o.open).total]
+# return: [[25,55],true,55,25]
+---
+# Nucleoid uses the LINQ names in a class level rule and a function and rolls back a selector that is not a function
+
+class Team
+pick = m => m.skills
+$Team.skills = $Team.members.SelectMany(pick).Distinct()
+$Team.staffed = $Team.members.Any()
+def paired(team): return team.members.All(m => m.skills.length > 1)
+t = Team(members=[{skills: ["go", "sql"]}, {skills: ["sql", "ops"]}])
+assert: [t.skills, t.staffed, paired(t), t.skills.Contains("ui")], [["go", "sql", "ops"], true, true, false]
+t.members.push({skills: ["ui"]})
+assert: [t.skills, paired(t), t.skills.Contains("ui")], [["go", "sql", "ops", "ui"], false, true]
+try: pick = "skills" catch: assert: [error, t.skills.length], ["TypeError: flatMap expects a function", 4]
+t.members = []
+[t.skills, t.staffed]
+# return: [[],false]
 ---
 # Nucleoid numbers instances with the index of a repeat loop and links each to the one before
 

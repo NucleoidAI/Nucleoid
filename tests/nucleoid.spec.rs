@@ -24394,6 +24394,60 @@ summary
 # return: [2,9,4,7,22]"#);
 }
 
+/// Nucleoid filters projects and totals a list with the LINQ names Where Select Sum and Count
+#[rustfmt::skip]
+#[test]
+fn filters_projects_and_totals_a_list_with_the_linq_names_where_select_sum_and_count() {
+    runner()("prices = [12, 5, 30, 8]\ncheap = prices.Where(p => p < 10)\ntotal = prices.Where(p => p > 6).Select(p => p + 1).Sum()\nassert: [cheap, total, prices.Select(p => p * 2)], [[5, 8], 53, [24, 10, 60, 16]]\nprices.push(7)\n[cheap, total, prices.Count(), prices.Count(p => p > 6)]\n# return: [[5,8,7],61,5,4]");
+    let mut run = runner();
+    run("prices = [12, 5, 30, 8]");
+    run("cheap = prices.Where(p => p < 10)");
+    run("total = prices.Where(p => p > 6).Select(p => p + 1).Sum()");
+    assert_eq!(run("[cheap, total, prices.Select(p => p * 2)]"), serde_json::json!([[5, 8], 53, [24, 10, 60, 16]]));
+    run("prices.push(7)");
+    run(r#"[cheap, total, prices.Count(), prices.Count(p => p > 6)]
+
+# return: [[5,8,7],61,5,4]"#);
+}
+
+/// Nucleoid queries the orders of a class with the LINQ names and follows new and changed orders
+#[rustfmt::skip]
+#[test]
+fn queries_the_orders_of_a_class_with_the_linq_names_and_follows_new_and_changed_orders() {
+    let mut run = runner();
+    run(r#"class Order
+Order(total=40, open=true)
+Order(total=10, open=false)
+Order(total=25, open=true)
+openTotals = Order.Where(o => o.open).Select(o => o.total)
+large = Order.Any(o => o.total > 50)
+assert: [openTotals, large, Order.Min(o => o.total), Order.Max(o => o.total), Order.Average(o => o.total)], [[40, 25], false, 10, 40, 25]
+Order(total=55, open=true)
+Order.First().open = false
+[openTotals, large, Order.Last().total, Order.First(o => o.open).total]
+# return: [[25,55],true,55,25]"#);
+}
+
+/// Nucleoid uses the LINQ names in a class level rule and a function and rolls back a selector that is not a function
+#[rustfmt::skip]
+#[test]
+fn uses_the_linq_names_in_a_class_level_rule_and_a_function_and_rolls_back_a_selector_that_is_not_a_function() {
+    let mut run = runner();
+    run(r#"class Team
+pick = m => m.skills
+$Team.skills = $Team.members.SelectMany(pick).Distinct()
+$Team.staffed = $Team.members.Any()
+def paired(team): return team.members.All(m => m.skills.length > 1)
+t = Team(members=[{skills: ["go", "sql"]}, {skills: ["sql", "ops"]}])
+assert: [t.skills, t.staffed, paired(t), t.skills.Contains("ui")], [["go", "sql", "ops"], true, true, false]
+t.members.push({skills: ["ui"]})
+assert: [t.skills, paired(t), t.skills.Contains("ui")], [["go", "sql", "ops", "ui"], false, true]
+try: pick = "skills" catch: assert: [error, t.skills.length], ["TypeError: flatMap expects a function", 4]
+t.members = []
+[t.skills, t.staffed]
+# return: [[],false]"#);
+}
+
 /// Nucleoid numbers instances with the index of a repeat loop and links each to the one before
 #[rustfmt::skip]
 #[test]

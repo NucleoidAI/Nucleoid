@@ -5111,6 +5111,29 @@ board.map(t -> t.title)
   joins it. See [NUC 193](nuc-0193.md) and the
   [root contract](../nucleoid.spec.md#list-copy-method-aliases).
 
+## C# LINQ query method aliases
+
+**LINQ names keep a fleet's free trucks and its lightest load live**
+
+```nuc
+class Truck
+Truck(load=8, free=false)
+Truck(load=3, free=true)
+Truck(load=5, free=true)
+spare = Truck.Where(t => t.free).Count()
+assert: [spare, Truck.Min(t => t.load), Truck.First(t => t.free).load], [2, 3, 3]
+Truck(load=1, free=true)
+[spare, Truck.Min(t => t.load), Truck.All(t => t.load < 8)]
+# return: [3,1,false]
+```
+
+- `Truck.Where(t => t.free)` lists the free trucks in population order, and
+  `Count()` without arguments counts them, as `size()` does; with a
+  predicate, `Count(f)` is `count(f)`.
+- `spare` is a declaration, so the new free truck joins it, and the lightest
+  load drops to 1. See [NUC 212](nuc-0212.md) and the
+  [root contract](../nucleoid.spec.md#c-linq-query-method-aliases).
+
 ## Indexed repeat loops
 
 **An indexed repeat loop pairs each closing bracket with its opening one**

@@ -3672,6 +3672,29 @@ log.length
   moves. See the
   [root contract](nucleoid.spec.md#list-copy-method-aliases).
 
+## C# LINQ query method aliases
+
+**LINQ names keep a shopping cart's total and its big items live**
+
+```nuc
+cart = [{name: "pen", price: 3}, {name: "lamp", price: 40}, {name: "mug", price: 12}]
+total = cart.Sum(i => i.price)
+big = cart.Where(i => i.price > 10).Select(i => i.name)
+assert: [total, big], [55, ["lamp", "mug"]]
+cart.push({name: "desk", price: 90})
+[total, big, cart.Last(i => i.price < 20).name]
+# return: [145,["lamp","mug","desk"],"mug"]
+```
+
+- [NUC 212](docs/nuc-0212.md) adds the names of C#'s LINQ query operators to
+  lists and class instance lists, as names of the accepted queries:
+  `Where` is `filter`, `Select` is `map`, `Sum` is `sum` and `Last` is
+  `last`, among fourteen.
+- `total` and `big` are declarations, so the new desk joins both: `Sum`
+  totals the prices through its selector, and `Where` keeps the items over
+  10 before `Select` takes their names. See the
+  [root contract](nucleoid.spec.md#c-linq-query-method-aliases).
+
 ## Indexed repeat loops
 
 **An indexed repeat loop pairs every player with each one listed before**

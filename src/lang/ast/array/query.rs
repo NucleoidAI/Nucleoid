@@ -49,12 +49,24 @@ pub(super) fn positive_whole_number(
 }
 
 #[must_use]
-fn original_query(property: &str) -> &str {
+fn original_query<'name>(property: &'name str, arguments: &[Value]) -> &'name str {
     match property {
-        "sumOf" => "sum",
-        "maxOf" => "max",
-        "minOf" => "min",
-        "allSatisfy" => "every",
+        "sumOf" | "Sum" => "sum",
+        "maxOf" | "Max" => "max",
+        "minOf" | "Min" => "min",
+        "allSatisfy" | "All" => "every",
+        "Where" => "filter",
+        "Select" => "map",
+        "SelectMany" => "flatMap",
+        "Any" if arguments.is_empty() => "isNotEmpty",
+        "Any" => "some",
+        "Count" if arguments.is_empty() => "size",
+        "Count" => "count",
+        "Average" => "average",
+        "First" => "first",
+        "Last" => "last",
+        "Distinct" => "distinct",
+        "Contains" => "contains",
         other => other,
     }
 }
@@ -70,7 +82,7 @@ impl Runtime {
         source: ListSource,
     ) -> Result<Value> {
         let predicate = arguments.first().cloned();
-        let property = original_query(property);
+        let property = original_query(property, arguments);
 
         match property {
             "find" | "findLast" => self.find_item(items, property, predicate),
