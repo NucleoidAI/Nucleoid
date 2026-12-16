@@ -5335,6 +5335,30 @@ winners
   wins. See [NUC 202](nuc-0202.md) and the
   [root contract](../nucleoid.spec.md#most-quantifiers).
 
+## List and population rotation
+
+**RotateRight reads a ring of sensors from a chosen start**
+
+```nuc
+class Sensor
+Sensor(level=3)
+Sensor(level=5)
+Sensor(level=8)
+start = 1
+readings = Sensor.rotateRight(start).map(s -> s.level)
+assert: readings, [8, 3, 5]
+Sensor(level=1)
+readings
+# return: [1,3,5,8]
+```
+
+- `Sensor.rotateRight(start)` reads the sensors of the class in population
+  order and turns them towards the back: a start of `1` moves the last
+  sensor to the front, and `map` lists their levels.
+- `readings` follows the population: once a fourth sensor joins, it is the
+  last one and leads the ring. See [NUC 211](nuc-0211.md) and the
+  [root contract](../nucleoid.spec.md#list-and-population-rotation).
+
 ## Guarded quantifiers
 
 **Guarded quantifiers find the teams whose every starter is fit**

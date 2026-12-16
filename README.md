@@ -3891,6 +3891,31 @@ dial.reading = 9
   joins, two of four is not more than half, so the same change stands. See
   the [root contract](nucleoid.spec.md#most-quantifiers).
 
+## List and population rotation
+
+**RotateLeft keeps the order of play from the current player live**
+
+```nuc
+players = ["Ann", "Bo", "Cy"]
+turn = 1
+order = players.rotateLeft(turn)
+assert: order, ["Bo", "Cy", "Ann"]
+turn = 5
+players.push("Di")
+order
+# return: ["Bo","Cy","Di","Ann"]
+```
+
+- [NUC 211](docs/nuc-0211.md) adds `rotateLeft(count)` and
+  `rotateRight(count)` to lists and class instance lists.
+  `players.rotateLeft(turn)` lists the players from the one `turn` places
+  along, the ones before appended at the back; `rotateRight` turns the other
+  way.
+- `order` is live: the count is taken modulo the number of players, so after
+  the fourth player joins, a turn of `5` starts one place along again. A
+  negative count turns the other way, and an omitted count is `1`. See the
+  [root contract](nucleoid.spec.md#list-and-population-rotation).
+
 ## Guarded quantifiers
 
 **Guarded quantifiers stop a locked door from standing open**

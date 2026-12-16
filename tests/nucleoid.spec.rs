@@ -24882,6 +24882,65 @@ math.mark = 55
 # return: [true,true]"#);
 }
 
+/// Nucleoid rotates a list a live number of places with rotateLeft
+#[rustfmt::skip]
+#[test]
+fn rotates_a_list_a_live_number_of_places_with_rotateleft() {
+    runner()("ring = [1, 2, 3, 4]\nturn = 1\norder = ring.rotateLeft(turn)\nassert: order, [2, 3, 4, 1]\nturn = -1\nassert: order, [4, 1, 2, 3]\nturn = 6\nassert: order, [3, 4, 1, 2]\nring.push(5)\norder\n# return: [2,3,4,5,1]");
+    let mut run = runner();
+    run("ring = [1, 2, 3, 4]");
+    run("turn = 1");
+    run("order = ring.rotateLeft(turn)");
+    assert_eq!(run("order"), serde_json::json!([2, 3, 4, 1]));
+    run("turn = -1");
+    assert_eq!(run("order"), serde_json::json!([4, 1, 2, 3]));
+    run("turn = 6");
+    assert_eq!(run("order"), serde_json::json!([3, 4, 1, 2]));
+    run("ring.push(5)");
+    run(r#"order
+
+# return: [2,3,4,5,1]"#);
+}
+
+/// Nucleoid rotates the instances of a class in population order with rotateLeft
+#[rustfmt::skip]
+#[test]
+fn rotates_the_instances_of_a_class_in_population_order_with_rotateleft() {
+    runner()("class Player\noffset = 2\nseats = Player.rotateLeft(offset)\nassert: seats, []\na = Player()\nb = Player()\nc = Player()\nassert: seats, [c, a, b]\noffset = -2\nPlayer()\nseats.indexOf(a)\n# return: 2");
+    let mut run = runner();
+    run("class Player");
+    run("offset = 2");
+    run("seats = Player.rotateLeft(offset)");
+    assert_eq!(run("seats"), serde_json::json!([]));
+    run("a = Player()");
+    run("b = Player()");
+    run("c = Player()");
+    {
+        let actual = run("seats");
+        let expected = run("([c, a, b])");
+        assert_eq!(actual, expected);
+    }
+    run("offset = -2");
+    run("Player()");
+    run(r#"seats.indexOf(a)
+
+# return: 2"#);
+}
+
+/// Nucleoid applies rotateLeft in a class level rule and rolls back a receiver that is not a list
+#[rustfmt::skip]
+#[test]
+fn applies_rotateleft_in_a_class_level_rule_and_rolls_back_a_receiver_that_is_not_a_list() {
+    let mut run = runner();
+    run(r#"class Shift
+Shift(days=[1, 2, 3], offset=1)
+$Shift.week = $Shift.days.rotateLeft($Shift.offset)
+s = Shift(days=[], offset=3)
+try: s.days = "mon" catch: assert: Shift.map(h -> h.week), [[2, 3, 1], []]
+s.days.push(5, 6)
+assert: Shift.map(h -> h.week), [[2, 3, 1], [6, 5]]"#);
+}
+
 /// Nucleoid restricts all and any quantifiers to the members a guard admits
 #[rustfmt::skip]
 #[test]

@@ -1,0 +1,12 @@
+{"id":"synth-211-0001","description":"rotateLeft moves a list's items one place towards the front","code":"[1, 2, 3, 4].rotateLeft(1)","return":"[2,3,4,1]"}
+{"id":"synth-211-0002","description":"rotateRight moves a list's items one place towards the back","code":"[1, 2, 3, 4].rotateRight(1)","return":"[4,1,2,3]"}
+{"id":"synth-211-0003","description":"rotateLeft without a count rotates by one place","code":"[\"a\", \"b\", \"c\"].rotateLeft()","return":"[\"b\",\"c\",\"a\"]"}
+{"id":"synth-211-0004","description":"rotateRight takes the count modulo the length","code":"[1, 2, 3].rotateRight(7)","return":"[3,1,2]"}
+{"id":"synth-211-0005","description":"Rotating by the length gives the items in their original order","code":"xs = [5, 6, 7]\nxs.rotateLeft(xs.length)","return":"[5,6,7]"}
+{"id":"synth-211-0006","description":"An empty list rotates to an empty list","code":"[[].rotateLeft(3), [].rotateRight(-2)]","return":"[[],[]]"}
+{"id":"synth-211-0007","description":"rotateLeft leaves the receiver unchanged","code":"xs = [1, 2, 3]\nys = xs.rotateLeft(2)\n[xs, ys]","return":"[[1,2,3],[3,1,2]]"}
+{"id":"synth-211-0008","description":"A declaration with rotateLeft follows its count","code":"xs = [1, 2, 3, 4]\nk = 1\nys = xs.rotateLeft(k)\nk = 3\nys","return":"[4,1,2,3]"}
+{"id":"synth-211-0009","description":"rotateRight reads a class population in population order","code":"class Seat\nSeat(n=1)\nSeat(n=2)\nSeat(n=3)\nSeat.rotateRight(1).map(s -> s.n)","return":"[3,1,2]"}
+{"id":"synth-211-0010","description":"A class level rule rotates every instance's list by its own offset","code":"class Wheel\n$Wheel.view = $Wheel.slots.rotateLeft($Wheel.at)\nw = Wheel(slots=[1, 2, 3], at=1)\nw.at = -1\nw.view","return":"[3,1,2]"}
+{"id":"synth-211-0011","description":"rotateRight undoes rotateLeft by the same count","code":"[1, 2, 3, 4, 5].rotateLeft(2).rotateRight(2)","return":"[1,2,3,4,5]"}
+{"id":"synth-211-0012","description":"A count that is not a whole number raises a TypeError","code":"try: [1, 2].rotateLeft(1.5) catch: error","return":"\"TypeError: rotateLeft expects a whole number\""}

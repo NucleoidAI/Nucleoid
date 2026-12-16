@@ -102,6 +102,8 @@ const LIST_MEMBERS: &[&str] = &[
     "transpose",
     "windows",
     "repeat",
+    "rotateLeft",
+    "rotateRight",
     "join",
     "flatMap",
     "flat",

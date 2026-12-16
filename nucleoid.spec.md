@@ -10667,6 +10667,95 @@ t.promote(bob)
   specify the executable behavior. `tests/list_repetition.rs` executes the
   rest.
 
+## List and population rotation
+
+- [NUC 211](docs/nuc-0211.md) adds the read-only list queries `rotateLeft`
+  and `rotateRight` to lists and class instance lists. No syntax, keyword,
+  token or error type is added.
+- `RECEIVER.rotateLeft(count)` returns a new list of the receiver's items
+  moved `count` places towards the front, the items that leave the front
+  appended at the back in order, and `RECEIVER.rotateRight(count)` moves
+  them `count` places towards the back, as Rust's `rotate_left` and
+  `rotate_right` rotate a slice: `[1, 2, 3, 4].rotateLeft(1)` is
+  `[2, 3, 4, 1]` and `[1, 2, 3, 4].rotateRight(1)` is `[4, 1, 2, 3]`.
+  `xs.rotateRight(k)` is `xs.rotateLeft(-k)` for every count, and a negative
+  count turns either query the other way.
+- **Count.** The count is taken modulo the receiver's length, with the sign
+  of the length, so a count larger than the length turns past the end,
+  turning by the length or any multiple of it gives the items in their
+  original order, and an empty receiver gives `[]`. The result always has
+  the receiver's length and holds the items themselves: an instance stays
+  the same instance, a nested list stays a list, and `null` and undefined
+  items stay in place.
+  - An omitted count is `1`: `[1, 2, 3].rotateLeft()` is `[2, 3, 1]` and
+    `[1, 2, 3].rotateRight()` is `[3, 1, 2]`.
+  - A supplied count must be a number that is a whole number, of either
+    sign: `0` and `-0` give the items in order, and a count beyond
+    `Number.MAX_SAFE_INTEGER`, such as `1e20`, is reduced exactly modulo the
+    length. Anything else raises
+    `TypeError("rotateLeft expects a whole number")` or
+    `TypeError("rotateRight expects a whole number")`, even on an empty
+    receiver: a fraction such as `1.5`, NaN, `Infinity`, `-Infinity`, a
+    numeric string such as `"1"`, a boolean, `null`, an undefined value, a
+    list such as `[1]`, an object, an instance, a class, a date or a
+    function. An argument that reads an undefined name raises
+    `ReferenceError("<name> is not defined")` first.
+- **Receivers.** The receiver is a list, however it is reached: a variable, a
+  property, an index, a slice, a call result, a literal, a `.value` snapshot
+  or a selected version. It may also be a class's instance list in
+  population order, named by the class, by a variable that holds the class
+  or by `$Name`. On a class name, the queries are population queries even
+  when the class declares instance methods with these names; its instances
+  keep calling those methods. Strings and other receivers keep raising
+  `TypeError("<receiver>.rotateLeft is not a function")` or its
+  `rotateRight` form.
+- **Accepted spelling.** For a whole-number count `k`, `xs.rotateLeft(k)`
+  evaluates to what `xs[k % xs.length:].concat(xs[:k % xs.length])`
+  evaluates to, empty lists, negative counts and counts beyond the length
+  included, `xs.rotateRight(k)` to what
+  `xs[-k % xs.length:].concat(xs[:-k % xs.length])` evaluates to, and
+  `Name.rotateLeft(k)` to what
+  `Name[k % Name.length:].concat(Name[:k % Name.length])` evaluates to. The
+  spelling differs for other counts and receivers: it truncates a fraction,
+  reads NaN, `Infinity`, `null` and non-numbers as slice bounds instead of
+  raising, and gives `null` for a number, object, instance or `null`
+  receiver where the queries raise or keep their accepted route.
+- **Live.** The queries follow the shared rules of the list queries: they
+  read the receiver before the arguments, evaluate every supplied argument
+  once, left to right, including unused extras, and never write the
+  receiver. A declaration that uses them depends on the list or population
+  and on their argument expressions, so list mutations, new and deleted
+  instances, and changes of the count re-evaluate it, in class-level rules
+  too, where each instance evaluates its own query. A count error, and a
+  receiver that a change makes something other than a list, raise through
+  the existing transaction, so the change rolls back. A null or undefined
+  receiver yields undefined without evaluating the arguments.
+- **Cost.** A call copies its receiver once and moves the items in place,
+  without recursion or a callback, so its cost grows with the length of the
+  receiver.
+- **Rendering.** The calls keep their ordinary rendering, so
+  `order = ring.rotateLeft(turn)` explains as written, and `why` lists the
+  receiver and the count among the declaration's dependencies.
+- **Unchanged.** Only calls of `rotateLeft` and `rotateRight` on lists and
+  class populations change; they raised
+  `TypeError("<receiver>.rotateLeft is not a function")` or its
+  `rotateRight` form, and a `try` that caught that error now receives the
+  rotation. `rotate` itself stays an unknown method, as
+  [NUC 190](docs/nuc-0190.md) leaves it, so `xs.rotate(1)` still raises
+  `TypeError("xs.rotate is not a function")`. Property reads such as
+  `xs.rotateLeft`, bindings, functions and object properties with these
+  names, `rotateLeft(...)` without a definition, `Math.rotateLeft`, strings,
+  numbers and booleans, subscripted calls such as `xs["rotateLeft"](...)`,
+  the near names `xs.rotate_left(...)`, `xs.rotate_right(...)`,
+  `xs.rotateleft(...)`, `xs.RotateLeft(...)` and `xs.roll(...)`, and
+  instance methods and properties with these names read on an instance keep
+  their accepted results. The three entries beginning
+  `Nucleoid rotates a list a live number of places with rotateLeft`
+  through
+  `Nucleoid applies rotateLeft in a class level rule and rolls back a receiver that is not a list`
+  specify the executable behavior. `tests/list_rotation.rs` executes the
+  rest.
+
 ## List and population leading runs
 
 - [NUC 209](docs/nuc-0209.md) adds the read-only list queries `takeWhile` and
@@ -34543,6 +34632,45 @@ try: art.students.push({score: 20}); assert: art.passing, false; throw 1 catch: 
 math.mark = 55
 [math.passing, art.passing]
 # return: [true,true]
+---
+# Nucleoid rotates a list a live number of places with rotateLeft
+
+ring = [1, 2, 3, 4]
+turn = 1
+order = ring.rotateLeft(turn)
+assert: order, [2, 3, 4, 1]
+turn = -1
+assert: order, [4, 1, 2, 3]
+turn = 6
+assert: order, [3, 4, 1, 2]
+ring.push(5)
+order
+# return: [2,3,4,5,1]
+---
+# Nucleoid rotates the instances of a class in population order with rotateLeft
+
+class Player
+offset = 2
+seats = Player.rotateLeft(offset)
+assert: seats, []
+a = Player()
+b = Player()
+c = Player()
+assert: seats, [c, a, b]
+offset = -2
+Player()
+seats.indexOf(a)
+# return: 2
+---
+# Nucleoid applies rotateLeft in a class level rule and rolls back a receiver that is not a list
+
+class Shift
+Shift(days=[1, 2, 3], offset=1)
+$Shift.week = $Shift.days.rotateLeft($Shift.offset)
+s = Shift(days=[], offset=3)
+try: s.days = "mon" catch: assert: Shift.map(h -> h.week), [[2, 3, 1], []]
+s.days.push(5, 6)
+assert: Shift.map(h -> h.week), [[2, 3, 1], [6, 5]]
 ---
 # Nucleoid restricts all and any quantifiers to the members a guard admits
 

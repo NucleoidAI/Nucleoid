@@ -355,6 +355,25 @@ fn completion_offers_cumsum_on_lists_and_instance_lists() {
 }
 
 #[test]
+fn completion_offers_rotations_on_lists_and_instance_lists() {
+    let mut runtime = Runtime::new();
+    runtime
+        .run("ring = [1, 2]\nclass Seat\nSeat()\nrotor = 1")
+        .unwrap();
+    for (prefix, expected) in [
+        ("ring.rotate", vec!["ring.rotateLeft", "ring.rotateRight"]),
+        ("ring.rotateR", vec!["ring.rotateRight"]),
+        ("Seat.rotateL", vec!["Seat.rotateLeft"]),
+        ("Seat.rotateR", vec!["Seat.rotateRight"]),
+    ] {
+        let completion = Completion::find(&runtime, &editor::new(prefix), false).unwrap();
+        assert_eq!(completion.candidates, expected, "{prefix}");
+    }
+    let completion = Completion::find(&runtime, &editor::new("rot"), false).unwrap();
+    assert_eq!(completion.candidates, ["rotor"]);
+}
+
+#[test]
 fn completion_offers_leading_runs_on_lists_and_instance_lists() {
     let mut runtime = Runtime::new();
     runtime

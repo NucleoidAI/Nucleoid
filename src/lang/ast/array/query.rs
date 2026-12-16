@@ -6,6 +6,7 @@ use super::aggregate::{concat_items, join_items};
 use super::chunk::chunk_items;
 use super::index::{list_at, position_number, slice_items};
 use super::repeat::repeat_items;
+use super::rotation::{Rotation, rotate_items};
 use super::transpose::transpose_items;
 use super::windows::window_items;
 use crate::builtins;
@@ -145,6 +146,8 @@ impl Runtime {
             "transpose" => transpose_items(items, receiver),
             "windows" => window_items(&items, arguments),
             "repeat" => repeat_items(items, arguments),
+            "rotateLeft" => rotate_items(items, arguments, Rotation::Left),
+            "rotateRight" => rotate_items(items, arguments, Rotation::Right),
             "cumsum" => self.running_totals(items, predicate),
             "takeWhile" => self.take_while(items, predicate),
             "dropWhile" => self.drop_while(items, predicate),

@@ -9,6 +9,7 @@ mod index;
 mod leading_runs;
 mod query;
 mod repeat;
+mod rotation;
 mod sort_by_key;
 mod stepped;
 mod transpose;

@@ -28,6 +28,16 @@ pub(crate) fn safe_integer(number: f64) -> Option<i64> {
     (number.abs() <= MAX_SAFE_INTEGER && equal(number.fract(), 0.0)).then(|| to_i64(number))
 }
 
+pub(crate) fn rotation_offset(count: f64, length: usize) -> Option<usize> {
+    if !count.is_finite() || !equal(count.fract(), 0.0) {
+        return None;
+    }
+    if length == 0 {
+        return Some(0);
+    }
+    Some(to_usize(count.rem_euclid(from_usize(length))))
+}
+
 pub(crate) fn repetitions(number: f64) -> usize {
     to_usize(number.max(0.0))
 }
@@ -105,6 +115,23 @@ mod tests {
         assert_eq!(repetitions(f64::NAN), 0);
         assert_eq!(repetitions(f64::NEG_INFINITY), 0);
         assert_eq!(repetitions(f64::INFINITY), usize::MAX);
+    }
+
+    #[test]
+    fn rotation_offsets_reduce_whole_counts_of_either_sign_modulo_the_length() {
+        assert_eq!(rotation_offset(1.0, 4), Some(1));
+        assert_eq!(rotation_offset(-1.0, 4), Some(3));
+        assert_eq!(rotation_offset(6.0, 4), Some(2));
+        assert_eq!(rotation_offset(-4.0, 4), Some(0));
+        assert_eq!(rotation_offset(-0.0, 4), Some(0));
+        assert_eq!(rotation_offset(1e20, 3), Some(1));
+        assert_eq!(rotation_offset(-1e20, 3), Some(2));
+        assert_eq!(rotation_offset(5.0, 0), Some(0));
+        assert_eq!(rotation_offset(1.5, 4), None);
+        assert_eq!(rotation_offset(1.5, 0), None);
+        assert_eq!(rotation_offset(f64::NAN, 4), None);
+        assert_eq!(rotation_offset(f64::INFINITY, 4), None);
+        assert_eq!(rotation_offset(f64::NEG_INFINITY, 0), None);
     }
 
     #[test]

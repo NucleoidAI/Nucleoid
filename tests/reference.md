@@ -3440,6 +3440,16 @@ bo.wins = 6
 winning
 # return: true
 ---
+# Nucleoid shifts every row of a grid a live number of places with rotateLeft
+
+grid = [[1, 2, 3], [4, 5], []]
+shift = 1
+shifted = grid.map(row -> row.rotateLeft(shift))
+assert: shifted, [[2, 3, 1], [5, 4], []]
+shift = -4
+shifted
+# return: [[3,1,2],[4,5],[]]
+---
 # Nucleoid restricts a quantifier to the members that pass its guard
 
 class Order
