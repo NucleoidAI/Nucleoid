@@ -64,11 +64,11 @@ impl Parser {
 
     pub(super) fn reading_count<T>(
         &mut self,
-        binder_at: usize,
+        count_end: usize,
         parse: impl FnOnce(&mut Self) -> T,
     ) -> T {
         let run = self.run;
-        match binder_at
+        match count_end
             .checked_sub(1)
             .and_then(|index| self.tokens.get(index))
             .map(|spanned| &spanned.token)

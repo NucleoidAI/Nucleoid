@@ -7916,6 +7916,197 @@ t.promote(bob)
   specify the executable behavior. `tests/counting_quantifiers.rs` executes
   the rest, the native REPL's buffering included.
 
+## Percentage quantifiers
+
+- [NUC 217](docs/nuc-0217.md) adds the percentage quantifiers
+  `exactly PERCENT% NAME in COLLECTION: CONDITION`,
+  `at least PERCENT% NAME in COLLECTION: CONDITION` and
+  `at most PERCENT% NAME in COLLECTION: CONDITION` beside the
+  [counting quantifiers](#counting-quantifiers), whose words they share.
+  They state what share of the collection's members meets the condition,
+  as a percentage from `0` to `100`: with `xs = [1, 2, 3, 4]`,
+  `at least 50% x in xs: x > 2` and `exactly 25% x in xs: x > 3` are
+  `true`, while `at least 51% x in xs: x > 2` and
+  `at most 49% x in xs: x > 2` are `false`. No token, keyword or error type
+  is added: the `%` is the remainder operator's token, which keeps its
+  meaning everywhere else, and `exactly`, `at`, `least` and `most` stay
+  ordinary identifiers. One `TypeError` message is added, under the meaning
+  below.
+- **The accepted reading first.** Every input first runs the parse
+  sequence of the accepted revision exactly as before: the accepted passes
+  and the runs of [All-distinct quantifiers](#all-distinct-quantifiers) and
+  the runs before them, with every retry pass, probe and tentative
+  statement they hold. Only when all of them fail, and the tokens hold the
+  counting words, a percentage of the shape below, `%`, a binder name and
+  the keyword `in`, or a template, f-string or string template whose text
+  holds `%` and `exactly`, `least` or `most`, the sequence runs once more,
+  reading percentage quantifiers in every pass, probe, tentative statement
+  and template interpolation, with every reading of the distinct run. Its
+  first success is the result. When it fails too, the input reports
+  whichever error lies further into the source, by line and column, the
+  earlier one on a tie. So every input that the accepted parser parses
+  keeps its parse and behavior: the juxtaposed statements
+  `at least 50% x in xs`, which read `at`, `least` and the membership test
+  `(50 % x) in xs`, `at least 50% x in lambda: x`, which tests membership
+  in a lambda, the counting quantifier `exactly (n % 2) x in xs: x > 1`,
+  whose count is a remainder, `exactly 2 x in xs: x % 2 == 0`, whose
+  condition holds one, `x %= 4`, `at % least`, and the one-line
+  `if exactly (5)% x in xs: r = 7` and the colon-free header
+  `if exactly -5% x in xs`, whose conditions call `exactly` and subtract
+  from it, with the native REPL's buffering of those lines.
+  `parse_expression` keeps returning the name `at` for
+  `at least 50% x in xs: x`, its accepted result.
+- **Recognition.** In that final run a percentage quantifier starts where
+  an operand begins, outside the top level of a template interpolation,
+  when these follow each other: the name `exactly`, or the names `at` and
+  `least` or `at` and `most`; a percentage; `%`; a binder name; the keyword
+  `in`; a complete collection; and the `:` that ends it. The parser reads
+  them tentatively, and when any part is missing or does not parse it
+  consumes nothing and reads the tokens as the accepted parser does, so a
+  juxtaposition without the colon keeps its reading there too. After the
+  colon the condition is required. Spaces around the `%` do not matter, so
+  `exactly n % m in xs: m` is the percentage quantifier
+  `exactly n% m in xs: m`, whose binder is `m`. At the top level of a
+  template interpolation, whose trailing tokens are ignored,
+  `` `${at least 50% x in xs: x}` `` still renders the variable `at`;
+  parenthesize the quantifier there, as in
+  `` `${(at least 50% x in xs: x)}` ``.
+- **Mustache groups never read percentage quantifiers,** in any pass or run
+  of their own parse sequence, so a group whose text holds one keeps its
+  text, as a group that none of its passes reads does under
+  [Mustache string interpolation](#mustache-string-interpolation):
+  `"{{at least 50% x in xs: x}}"` and `"{{(at least 50% x in xs: x)}}"`
+  are those strings.
+- **The percentage** is one operand of the shape of a counting quantifier's
+  count: a number, a string, a template, `true`, `false`, `null`, `this`,
+  a name or a class reference, or an expression in parentheses or a list
+  in brackets, followed by any member names, property picks, call
+  arguments, subscripts and state versions, and preceded by any of the
+  prefix operators, prefix reasoning stages and noun queries that a count
+  takes, with the same excluded names. Any other percentage, such as one
+  computed with a binary operator, is written in parentheses, as in
+  `at least (100 - slack)% x in xs: x`. An implicit receiver property is
+  parenthesized too, since a `.` right after `least` reads a member of
+  `least`: `at least (.share)% w in .crew: w.ready`. After `exactly`, a
+  percentage does not begin with `(`, `[`, `-` or `+`: there `exactly` is
+  called, subscripted or added to at the accepted revision, as in the
+  one-line `if exactly (5)% x in xs: r = 7`, which keeps that reading. Such
+  a percentage is named first, as in `share = n + 1` and
+  `exactly share% x in xs: x`.
+- **The collection and the condition** read as in the counting quantifiers.
+  The collection is a complete expression that ends at the quantifier's own
+  `:`, parsed like the source of a `for` header, and a collection that ends
+  with the name `lambda`, whose colon an accepted lambda owns, does not
+  start a percentage quantifier. The condition is a complete expression
+  that extends as far right as possible; in a statement header or another
+  clause, the clause's own `:` ends it. A percentage quantifier is one
+  logical line; parentheses and brackets continue it across lines.
+- **Meaning.** The percentage is evaluated once, first. When it is not a
+  number from `0` to `100`, both included, the quantifier raises
+  `TypeError("percentage expects a number from 0 to 100")` before the
+  collection is read, even when the collection is empty, null or not a
+  collection: NaN, an infinity, `null`, undefined, such as a missing
+  property, a numeric string, a boolean, a list, an object and a function
+  all raise it, as `quantile` rejects such a rank. A null or undefined
+  percentage raises it in a stored declaration too, also when the
+  declaration reads it through a null binding or a missing property, where
+  a counting quantifier's declaration settles to `null` or, for a missing
+  count, gives `false`.
+- The collection is then evaluated once, as for the counting quantifiers.
+  A declared class yields its instances in population order and depends on
+  the population. A list, including a reasoning selection, yields its
+  items. A null or undefined collection tests no member and yields
+  undefined, which a declaration stores as `null`. Any other value raises
+  `TypeError("<collection> is not a collection")`, naming the collection's
+  path or canonical source.
+- Every member is then tested, in order and without stopping early: the
+  binder is bound to it in a new innermost frame and the condition is
+  tested with the truthiness of `if`, spending one step as a counting
+  quantifier's test does. The result compares `100` times the number of
+  members whose condition holds with the percentage times the number of
+  members, with `==` for `exactly`, `>=` for `at least` and `<=` for
+  `at most`. It multiplies rather than divides, so
+  `exactly 12.5% x in xs: x` holds for one truthy item of eight, and
+  `exactly 33.3% x in [1, 2, 3]: x > 2` is `false`, since one of three is
+  not 33.3 percent of three.
+- So all three forms are `true` on an empty collection, whose every share
+  is zero percent of zero members, and `at least 50%` holds at exactly
+  half, while a [most quantifier](#most-quantifiers) is `false` in both:
+  `at least 50% v in [1, 5]: v > 4` is `true` where
+  `most v in [1, 5]: v > 4` is `false`, and `at least 100% v in []: v` is
+  `true` where `most v in []: v` is `false`. Over a list or a population,
+  `at least 100%` gives `true` exactly when every member's condition holds,
+  and `at most 0%` exactly when none does.
+- The percentage, the collection and the condition read, depend and fail
+  as the count, the collection and the condition of a counting quantifier
+  do: the percentage's reads come first among a declaration's
+  dependencies, and a stored declaration whose collection or condition
+  read a null binding or property, the binder bound to a null member
+  included, settles to `null`. The condition is evaluated in place, not as
+  a function call: it reads enclosing binders, so percentage quantifiers
+  nest in either part of another quantifier, function, lambda and callback
+  parameters and locals, `this` or `self`, and the instance of a
+  class-level rule. So `all d in Depot: at most 70% c in Crate: c.depot == d`
+  holds when no depot holds more than 70 percent of the crates, where a
+  callback that reads `d` raises `ReferenceError("d is not defined")`. The
+  binder shadows an outer name only inside the condition and is not
+  defined after the quantifier, and functions called from the condition
+  still do not see it.
+- `.value` adds no dependency: in the percentage and the collection it is
+  frozen when a declaration is stored, and in the condition it is read at
+  each test. Class-level rule validation treats the binder as bound inside
+  the condition and checks every other name of the percentage, the
+  collection and the condition when the rule is declared, and a `$Class`
+  property that they read takes part in `TypeError("Circular Dependency")`
+  checks. A percentage quantifier whose percentage, collection or
+  condition contains a reasoning operation is a reasoning observer. An
+  error raised by any part, the percentage check included, propagates
+  through the existing transaction, so a failed standing re-evaluation
+  rolls back the change that triggered it: after
+  `ok = at least p% x in xs: x > 2`, the assignment `p = 150` raises the
+  percentage `TypeError` and leaves `p` and `ok` as they were.
+- **Where it stands.** A percentage quantifier is an operand wherever a
+  counting quantifier is: assignments, returns, colon-led `assert:`
+  statements, call arguments, list items, object values, subscripts,
+  conditional expressions, arrow, lambda and named-function bodies,
+  class-level rules, quantifier conditions, and statement headers with or
+  without their own colon, such as `if at least 50% v in xs: v > 0:`, the
+  colon-free `if` of [NUC 49](docs/nuc-0049.md), `else if`, `elif` and the
+  direct alternatives of [NUC 43](docs/nuc-0043.md). The direct-alternative
+  and native REPL header scans count a top-level percentage prefix, the
+  counting words, a percentage of the shape above, `%`, a binder name and
+  `in`, as an opener whose colon is not the suite colon, as they count a
+  counting prefix.
+- The three forms render canonically and grouped as
+  `(exactly PERCENT% NAME in COLLECTION:CONDITION)`,
+  `(at least PERCENT% NAME in COLLECTION:CONDITION)` and
+  `(at most PERCENT% NAME in COLLECTION:CONDITION)` in graph keys, the
+  `rule` that `why` and `affects` report and error messages. The
+  percentage is grouped as a counting quantifier's count is, except that
+  the names `at`, `all`, `any` and `every` and the reasoning stages stay
+  bare before the `%`, so `at least (n + 1)% x in xs: x` renders as
+  `(at least (n+1)% x in xs:x)` and `at least all% x in xs: x` as
+  `(at least all% x in xs:x)`. Used as an assignment target it raises
+  `SyntaxError("Cannot assign to (at least 50% x in xs:x>1)")` when the
+  statement runs, and `delete at least 50% x in xs: x` raises
+  `SyntaxError("Cannot delete (at least 50% x in xs:x)")` when it runs.
+- Only inputs that failed to parse at the accepted revision change: there
+  `at least 50% x in xs: x > 1` raised
+  `SyntaxError("Unexpected keyword 'in'")`. A malformed percentage
+  quantifier with its colon reports where the final run stops, such as
+  `SyntaxError("Unexpected end of input")` for `r = at least 50% x in [1]:`,
+  when that lies further than the accepted error. A line keeps the reading
+  of the run that parses its program, so in a program that only the final
+  run parses, `at least 50% x in all Foo: c` is a percentage quantifier
+  over `$Foo`, while alone it is the accepted juxtaposition that ends in
+  the typed declaration `Foo: c`.
+- The three entries beginning
+  `Nucleoid nests a percentage quantifier under all and follows a changed percentage`
+  through
+  `Nucleoid applies percentage quantifiers in class level rules and rolls back a failed statement`
+  specify the executable behavior. `tests/percentage_quantifiers.rs`
+  executes the rest, the native REPL's buffering included.
+
 ## None quantifiers
 
 - [NUC 189](docs/nuc-0189.md) adds the quantifier
@@ -34710,6 +34901,52 @@ assert: allowed, true
 Loan(member=bo)
 allowed
 # return: false
+---
+# Nucleoid nests a percentage quantifier under all and follows a changed percentage
+
+class Depot
+class Crate
+east = Depot()
+west = Depot()
+Crate(depot=east)
+Crate(depot=east)
+Crate(depot=west)
+cap = 70
+balanced = all d in Depot: at most cap% c in Crate: c.depot == d
+assert: balanced, true
+cap = 60
+assert: balanced, false
+Crate(depot=west)
+balanced
+# return: true
+---
+# Nucleoid reads a lambda parameter in place in a percentage quantifier
+
+class Ballot
+tied = option -> exactly 50% b in Ballot: b.choice == option
+Ballot(choice="yes")
+Ballot(choice="no")
+assert: [tied("yes"), tied("no")], [true, true]
+Ballot(choice="yes")
+assert: [tied("yes"), tied("no")], [false, false]
+Ballot(choice="no")
+tied("yes")
+# return: true
+---
+# Nucleoid applies percentage quantifiers in class level rules and rolls back a failed statement
+
+class Shift
+class Team
+day = Shift()
+night = Shift()
+$Team.covered = all s in Shift: at least 25% w in $Team.crew: w.shift == s
+red = Team(crew=[{shift: day}, {shift: night}, {shift: day}])
+blue = Team(crew=[])
+assert: [red.covered, blue.covered], [true, true]
+try: red.crew.push({shift: day}, {shift: day}); assert: red.covered, false; throw 1 catch: assert: error, 1
+blue.crew.push({shift: day})
+[red.covered, blue.covered]
+# return: [true,false]
 ---
 # Nucleoid separates the rows of a list literal with semicolons
 

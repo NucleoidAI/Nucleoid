@@ -206,15 +206,34 @@ impl Runtime {
         condition: &Expr,
         scope: &mut Scope,
     ) -> Result<Value> {
+        let share = percentage(counting, count)?;
         let Some(members) = self.members(collection, scope)? else {
             return Ok(Value::Undefined);
         };
 
-        let holding = self.holding(binder, members, condition, scope)?;
-        binary(
-            counting.comparison(),
-            &Value::Number(number::from_usize(holding)),
-            count,
-        )
+        let total = number::from_usize(members.len());
+        let holding = number::from_usize(self.holding(binder, members, condition, scope)?);
+        match share {
+            Some(share) => binary(
+                counting.comparison(),
+                &Value::Number(holding * HUNDRED),
+                &Value::Number(share * total),
+            ),
+            None => binary(counting.comparison(), &Value::Number(holding), count),
+        }
+    }
+}
+
+const HUNDRED: f64 = 100.0;
+
+const PERCENTAGE: &str = "percentage expects a number from 0 to 100";
+
+fn percentage(counting: Counting, count: &Value) -> Result<Option<f64>> {
+    if !counting.is_percentage() {
+        return Ok(None);
+    }
+    match count {
+        Value::Number(share) if (0.0..=HUNDRED).contains(share) => Ok(Some(*share)),
+        _ => Err(Error::type_error(PERCENTAGE)),
     }
 }

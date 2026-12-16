@@ -7383,6 +7383,62 @@ covered
 - The authoritative contract is the
   [counting quantifiers](../nucleoid.spec.md#counting-quantifiers) section.
 
+### Percentage quantifiers
+
+```
+class Delivery
+Delivery(days=2, promised=3)
+Delivery(days=1, promised=2)
+Delivery(days=4, promised=4)
+van = Delivery(days=5, promised=3)
+reliable = at least 75% d in Delivery: d.days <= d.promised
+assert: reliable, true
+Delivery(days=6, promised=4)
+assert: reliable, false
+van.days = 3
+reliable
+```
+
+- This is the complete
+  `Nucleoid states what share of instances meet a condition with a percentage`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `true`.
+- [NUC 217](nuc-0217.md) adds `exactly PERCENT% NAME in COLLECTION: CONDITION`,
+  `at least PERCENT% NAME in COLLECTION: CONDITION` and
+  `at most PERCENT% NAME in COLLECTION: CONDITION`. The collection and the
+  condition read as in the counting quantifiers. Every member is tested,
+  and `100` times the number of members whose condition holds is compared
+  with the percentage times the number of members, as `==`, `>=` and `<=`
+  compare, so `reliable` above holds at three of four deliveries on time,
+  fails at three of five and holds again at four of five.
+- The percentage is one operand, as a count is, evaluated once, before the
+  collection, and must be a number from `0` to `100`; anything else,
+  `null`, a missing property and a numeric string included, raises
+  `TypeError("percentage expects a number from 0 to 100")` before the
+  collection is read. A percentage computed with a binary operator is
+  parenthesized, as in `at least (100 - slack)% x in xs: x`. After
+  `exactly`, a percentage that begins with `(`, `[`, `-` or `+` keeps its
+  accepted reading as a call, a subscript or arithmetic on `exactly`, so
+  `if exactly (5)% x in xs: r = 7` calls `exactly`; name such a
+  percentage first.
+- All three forms are `true` on an empty collection, and `at least 50%`
+  holds at exactly half, where a [most quantifier](#most-quantifiers) is
+  `false`. The condition is evaluated in place, so percentage quantifiers
+  nest and read enclosing binders, parameters, `this` and the instance of a
+  class-level rule, and a declaration that uses one is live, with the reads
+  and dependencies of a counting quantifier, the percentage's first.
+- The `%` stays the remainder operator everywhere else, and only an input
+  that the accepted parser rejects is read with percentage quantifiers, so
+  without the quantifier's colon `at least 50% x in xs` stays three
+  juxtaposed statements, and the top level of a template interpolation
+  needs parentheses: `` `${(at least 50% x in xs: x)}` ``. `if`, `else if`
+  and direct-alternative headers take percentage quantifiers, and their
+  header scans, including the native REPL's, pair the colon with its
+  prefix.
+- The authoritative contract is the
+  [percentage quantifiers](../nucleoid.spec.md#percentage-quantifiers)
+  section.
+
 ### None quantifiers
 
 ```
@@ -7795,6 +7851,8 @@ Messages are exact and are part of the observable behaviour of the language.
 | Missing or non-function `partition` predicate, including `null`, even on an empty receiver | `partition expects a function` |
 | An `all` or `any` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `exactly`, `at least` or `at most` counting quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
+| A percentage quantifier's percentage that is not a number from `0` to `100`, including a missing percentage, NaN, `null`, a numeric string or a boolean, even over an empty, null or invalid collection | `percentage expects a number from 0 to 100` |
+| An `exactly`, `at least` or `at most` percentage quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | A `the` definite description over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | A `most` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `all distinct` or `every distinct` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
@@ -8230,6 +8288,9 @@ any name in collection: condition     true when the condition holds for some mem
 exactly n name in collection: cond    true when cond holds for exactly n members (NUC 176)
 at least n name in collection: cond   true when cond holds for n or more members (NUC 176)
 at most n name in collection: cond    true when cond holds for n or fewer members (NUC 176)
+exactly p% name in coll: cond         true when cond holds for exactly p percent of the members (NUC 217)
+at least p% name in coll: cond        true when cond holds for p percent of the members or more (NUC 217)
+at most p% name in coll: cond         true when cond holds for p percent of the members or fewer (NUC 217)
 none name in collection: condition    true when the condition holds for no member (NUC 189)
 the name in collection: condition     the one member that meets the condition, else null (NUC 198)
 most name in collection: condition    true when the condition holds for more than half of the members (NUC 202)

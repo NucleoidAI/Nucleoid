@@ -440,7 +440,8 @@ elseClause
    header rejects top-level ';', ':=', DEDENT and EOF; ':' belonging to a
    conditional, a quantifier or, in the runs that read them, a
    countingQuantifier, a noneQuantifier, a definiteDescription, a
-   mostQuantifier or an allDistinctQuantifier stays in the header. */
+   mostQuantifier, an allDistinctQuantifier or a percentageQuantifier
+   stays in the header. */
 directCondition
     ::= clauseExpression COLON? indentedBlock elseClause?
 
@@ -750,7 +751,8 @@ receiver
  *   condition. It is disabled at the top level of an interpolation or a
  *   comprehension source.
  * - The top level of an interpolation also disables quantifiers, counting
- *   quantifiers, none quantifiers, definite descriptions, spelled class
+ *   quantifiers, percentage quantifiers, none quantifiers, definite
+ *   descriptions, spelled class
  *   references, noun queries, lambdas and membership tests. The top
  *   level of an expressionInput disables membership tests only.
  *   Object values retain 'lambda name:' as a property/declaration boundary
@@ -1060,7 +1062,9 @@ property
  *   target: each of those forms treats it as it treats a call.
  * - The lexical count of a countingQuantifier takes a pick under the same
  *   test, as countSuffix records, so 'exactly o.{a}.a x in xs: x > 1'
- *   counts with 'o.{a}.a'.
+ *   counts with 'o.{a}.a'. So does the lexical count of a
+ *   percentageQuantifier, whose run reads picks: 'at least o.{a}.a% x in
+ *   xs: x > 1' takes 'o.{a}.a' as its percentage.
  */
 pick
     ::= DOT LBRACE NEWLINE* name (NEWLINE* COMMA NEWLINE* name)*
@@ -1200,6 +1204,7 @@ primary
       | quantified
       | allDistinctQuantifier
       | countingQuantifier
+      | percentageQuantifier
       | noneQuantifier
       | definiteDescription
       | mostQuantifier
@@ -1297,7 +1302,8 @@ atVariable
  *   sections, nested function declarations and the element and condition
  *   of a comprehension have no THIS receiver, so their reads keep the
  *   accepted error; a comprehension's source, a quantified condition and
- *   the count, collection and condition of a countingQuantifier keep THIS.
+ *   the count, collection and condition of a countingQuantifier and of a
+ *   percentageQuantifier keep THIS.
  *   A classBody inside such a body has THIS again.
  * - The header probes of the parse-pass contract read THIS receivers but no
  *   assignment receivers, as the accepted probes read the written-out
@@ -1338,8 +1344,9 @@ quantified
  *   over Expr::Unary with UnaryOp::Not, or with LogicalOp::And. Rendering,
  *   graph keys and the 'rule' text are that tree's.
  * - noneQuantifier, definiteDescription, mostQuantifier,
- *   allDistinctQuantifier and countingQuantifier take no guard; an IF after
- *   their collection keeps its accepted reading and error.
+ *   allDistinctQuantifier, countingQuantifier and percentageQuantifier take
+ *   no guard; an IF after their collection keeps its accepted reading and
+ *   error.
  */
 quantifierGuard
     ::= IF clauseExpression                    /* lowered into the condition */
@@ -1367,8 +1374,9 @@ quantifierGuard
  * - Each group after the first is read inside one level of the nesting
  *   guard, so too many groups raise "Expressions are nested too deeply".
  * - noneQuantifier, definiteDescription, mostQuantifier,
- *   allDistinctQuantifier and countingQuantifier take no binderGroup; a
- *   COMMA after their collection keeps its accepted reading and error.
+ *   allDistinctQuantifier, countingQuantifier and percentageQuantifier take
+ *   no binderGroup; a COMMA after their collection keeps its accepted
+ *   reading and error.
  */
 binderGroup
     ::= COMMA name IN clauseExpression          /* nests the same quantifier */
@@ -1459,6 +1467,61 @@ countSuffix
       | call
       | subscript
       | version
+
+/*
+ * Percentage-quantifier contract (NUC 217):
+ * - It is read only in the percentage run of the parse-pass contract, where
+ *   an operand begins outside the top level of an interpolation, at the
+ *   place of countingQuantifier. A mustache group never reads it.
+ * - Lexical prefix: countingWords, a count of the shape of a
+ *   countingQuantifier's count, PERCENT, a name and IN, one after another,
+ *   where a count after 'exactly' does not begin with LPAREN, LBRACK, MINUS
+ *   or PLUS: 'exactly' followed by one of them reads as a call, a subscript
+ *   or arithmetic at the accepted revision, so the one-line ifStmt
+ *   'if exactly (5)% x in xs: r = 7' and the colon-free header
+ *   'if exactly -5% x in xs' keep their readings and their buffering.
+ *   One function decides it, percentage_prefix, which the public
+ *   Counting::percentage_starting wraps, and the parser's recognition, the
+ *   directCondition lookahead, the percentage run's gate and the native
+ *   REPL's colon-free header scan all use it. Those two scans count it as
+ *   an opener whose COLON is not the suite colon, as they count the prefix
+ *   of countingQuantifier. That prefix never matches the same tokens, since
+ *   its count ends at a name, not at PERCENT.
+ * - Tentative reading: as in countingQuantifier, the parser reads the count
+ *   as the operand of a prefix operator, through unary, and requires it to
+ *   end at the PERCENT; then the name and IN; then the collection as a
+ *   clauseExpression that ends at COLON and does not end with LAMBDA. When
+ *   any part is missing or does not parse, it consumes nothing and the
+ *   tokens keep the accepted reading, so 'at least 50% x in xs' without
+ *   COLON stays the three statements 'at', 'least' and '50 % x in xs'. A
+ *   count or collection nested beyond MAX_NESTING does not parse either, so
+ *   it falls back in the same way. Each tentative reading runs once per
+ *   token position, nesting depth and item mode, sharing the memo of
+ *   countingQuantifier.
+ * - After COLON the condition is required and the reading is kept; the
+ *   condition is an expression in the enclosing context, as in quantified.
+ * - It builds Expr::Counted with Counting::ExactlyPercent,
+ *   Counting::AtLeastPercent or Counting::AtMostPercent and renders
+ *   '(exactly COUNT% NAME in COLLECTION:CONDITION)', '(at least ...)' or
+ *   '(at most ...)', grouping the count as a countingQuantifier groups
+ *   it, except that the names 'at', 'all', 'any' and 'every' and the
+ *   reasoning stages stay bare before the PERCENT, as in
+ *   '(at least (n+1)% x in xs:x)' and '(at least all% x in xs:x)'.
+ * - It evaluates the count once, before the collection, as the percentage.
+ *   A percentage that is not a number from 0 to 100, NaN, null, undefined,
+ *   strings, booleans, lists, objects and functions included, raises
+ *   TypeError "percentage expects a number from 0 to 100" before the
+ *   collection is read, even when the collection is empty or null. It then
+ *   evaluates the collection once, as countingQuantifier does, and is
+ *   undefined when that is null or undefined; it tests every member in
+ *   order and compares 100 times the number of members whose condition is
+ *   truthy with the percentage times the number of members: equal for
+ *   'exactly', at least for 'at least' and at most for 'at most'. All
+ *   three are true on an empty collection, and 'at least 50%' holds at
+ *   exactly half, where mostQuantifier does not.
+ */
+percentageQuantifier
+    ::= countingWords count PERCENT name IN clauseExpression COLON expression   /* Expr::Counted */
 
 /*
  * None-quantifier contract (NUC 189):
@@ -2466,6 +2529,25 @@ REGEX_ESCAPE
  * returns the spelledClass 'all distinct' for 'all distinct v in xs: v',
  * its accepted reading, and the top level of an interpolation keeps its
  * accepted reading, so '${all distinct v in xs: v}' reads the name 'all'.
+ * Only when that entire sequence fails, the distinct run included, and the
+ * tokens hold the lexical prefix of a percentageQuantifier, or a template
+ * whose text holds '%' and 'exactly', 'least' or 'most', the whole sequence
+ * runs once more from a fresh parser, with the original tokens and
+ * physical-line metadata, reading everything the distinct run reads and the
+ * percentageQuantifier of NUC 217: the percentage run. Every restart,
+ * rewind, probe, tentative statement, range run, ISOLATED run and
+ * interpolation of that run reads all seventeen. Its first success is the
+ * result. When it fails too, its error replaces the error above only when
+ * it lies further into the source, by line and column, so
+ * 'r = at least 50% x in [1]:' reports the percentage run's "Unexpected
+ * end of input", which lies further than the accepted "Unexpected keyword
+ * 'in'", while 'r = at least 50% in [1]: 1' keeps the accepted
+ * "Unexpected keyword 'in'", which the percentage run, finding no name
+ * before IN, reports as well. Every input that an earlier run parses keeps
+ * its parse, and so does every expressionInput: parse_expression returns
+ * the name 'at' for 'at least 50% x in xs: x', its accepted reading, and
+ * the top level of an interpolation keeps its accepted reading, so
+ * '${at least 50% x in xs: x}' reads the name 'at'.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -2488,7 +2570,8 @@ REGEX_ESCAPE
  * A group's own sequence ends with the pattern run and never takes the
  * none run, the indexed run, the starred run, the described run, the
  * rowed run, the picked run, the most run, the throw run, the guard run,
- * the group run, the return run or the distinct run, even in a
+ * the group run, the return run, the distinct run or the percentage run,
+ * even in a
  * program that those runs read, so a group such as '{{(none x in xs: x)}}'
  * is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
@@ -2497,8 +2580,9 @@ REGEX_ESCAPE
  * '{{(most x in xs: x)}}' (NUC 202), '{{x ?? throw "a"}}' (NUC 200),
  * '{{(all x in xs if x > 1: x)}}' (NUC 206),
  * '{{(all x in xs, y in ys: x < y)}}' (NUC 207),
- * '{{(function() { return 1, 2 })()}}' (NUC 210) and
- * '{{(all distinct x in xs: x)}}' (NUC 204),
+ * '{{(function() { return 1, 2 })()}}' (NUC 210),
+ * '{{(all distinct x in xs: x)}}' (NUC 204) and
+ * '{{(at least 50% x in xs: x)}}' (NUC 217),
  * while '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -2577,6 +2661,10 @@ REGEX_ESCAPE
  * all distinct n in s: k   -> Expr::Quantified with Quantifier::Distinct and
  *                             the condition k, in the distinct run
  *                             (NUC 204); also every distinct n in s: k.
+ * exactly p% n in s: c     -> Expr::Counted with Counting::ExactlyPercent,
+ *                             in the percentage run (NUC 217); also
+ *                             at least p% n in s: c and at most p% n in s: c
+ *                             with AtLeastPercent and AtMostPercent.
  * o.p+ and o.p*            -> Expr::Transitive over o with the property p and
  *                             Repetition::OneOrMore or ZeroOrMore, in the
  *                             path run; '.p+' in an assignment value with a
@@ -2987,4 +3075,18 @@ REGEX_ESCAPE
  * and, once every key is evaluated, compares again in
  * distinct_as_they_stand the keys in which holds_object there finds an
  * object.
+ * Percentage quantifiers: the Percentages mode, the gate and percentage_in
+ * in parser\percentages.rs, which counting_at in parser\counted.rs
+ * consults after the counting prefix, so the parser's recognition, the
+ * tentative reading of counting_prefix there and the directCondition
+ * lookahead in parser\control.rs read both forms; the lexical prefix
+ * percentage_prefix and Counting::percentage_starting in
+ * src\lang\ast\counting.rs, the latter checked by the run's gate,
+ * mentions_percentages, and by the native REPL's header scan in
+ * src\continuation.rs; the percentage run in
+ * parser\source.rs, after the distinct run, carried whole like it, with
+ * Run::PERCENTAGE in parser\run.rs; Counting::ExactlyPercent,
+ * Counting::AtLeastPercent and Counting::AtMostPercent in
+ * src\lang\ast\counting.rs, their rendering in generator\shown.rs, and the
+ * percentage check and comparison in src\lang\ast\quantified.rs.
  */

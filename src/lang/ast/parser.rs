@@ -24,6 +24,7 @@ mod majorities;
 mod nones;
 mod paths;
 mod patterns;
+mod percentages;
 mod picks;
 mod postfix;
 mod precedence;

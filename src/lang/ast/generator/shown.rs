@@ -12,6 +12,8 @@ use crate::lang::ast::reason::{self, Link};
 use crate::lang::ast::{BinaryOp, Expr, LogicalOp, Quantifier, UnaryOp};
 use crate::reasoning::Stage;
 
+const PERCENT: &str = "%";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Items {
     Words,
@@ -278,7 +280,12 @@ impl<'a> Shown<'a> {
             return Ok(());
         };
         write!(f, "({} ", counting.as_str())?;
-        power_operand(f, self.inner(count), groups_count(count, binder))?;
+        if counting.is_percentage() {
+            power_operand(f, self.inner(count), groups_count(count, ""))?;
+            f.write_str(PERCENT)?;
+        } else {
+            power_operand(f, self.inner(count), groups_count(count, binder))?;
+        }
         write!(
             f,
             " {binder} in {}:{})",

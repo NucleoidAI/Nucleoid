@@ -372,7 +372,10 @@ fn closes(open: Option<&Token>, close: &Token) -> bool {
 
 fn opens_condition(header: &[Spanned], index: usize, counting: &mut bool) -> bool {
     let window = header.get(index..).unwrap_or_default();
-    if Counting::starting(window).is_some() {
+    if Counting::starting(window)
+        .or_else(|| Counting::percentage_starting(window))
+        .is_some()
+    {
         *counting = true;
         return true;
     }

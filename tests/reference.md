@@ -3417,6 +3417,21 @@ ana.shift = night
 covered
 # return: false
 ---
+# Nucleoid states what share of instances meet a condition with a percentage
+
+class Delivery
+Delivery(days=2, promised=3)
+Delivery(days=1, promised=2)
+Delivery(days=4, promised=4)
+van = Delivery(days=5, promised=3)
+reliable = at least 75% d in Delivery: d.days <= d.promised
+assert: reliable, true
+Delivery(days=6, promised=4)
+assert: reliable, false
+van.days = 3
+reliable
+# return: true
+---
 # Nucleoid writes a grid row by row with semicolons and keeps it live
 
 a = 2

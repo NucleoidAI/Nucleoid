@@ -10,6 +10,7 @@ use super::majorities::Majorities;
 use super::nones::Nones;
 use super::paths::Paths;
 use super::patterns::Patterns;
+use super::percentages::Percentages;
 use super::picks::Picks;
 use super::return_values::ReturnValues;
 use super::rows::Rows;
@@ -33,6 +34,7 @@ pub(super) struct Run {
     pub(super) binder_groups: BinderGroups,
     pub(super) return_values: ReturnValues,
     pub(super) distincts: Distincts,
+    pub(super) percentages: Percentages,
 }
 
 impl Run {
@@ -53,6 +55,7 @@ impl Run {
         binder_groups: BinderGroups::Accepted,
         return_values: ReturnValues::Accepted,
         distincts: Distincts::Accepted,
+        percentages: Percentages::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -133,5 +136,10 @@ impl Run {
     pub(super) const DISTINCT: Self = Self {
         distincts: Distincts::Read,
         ..Self::RETURNED
+    };
+
+    pub(super) const PERCENTAGE: Self = Self {
+        percentages: Percentages::Read,
+        ..Self::DISTINCT
     };
 }

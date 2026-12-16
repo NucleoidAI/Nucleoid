@@ -24796,6 +24796,64 @@ allowed
 # return: false"#);
 }
 
+/// Nucleoid nests a percentage quantifier under all and follows a changed percentage
+#[rustfmt::skip]
+#[test]
+fn nests_a_percentage_quantifier_under_all_and_follows_a_changed_percentage() {
+    let mut run = runner();
+    run(r#"class Depot
+class Crate
+east = Depot()
+west = Depot()
+Crate(depot=east)
+Crate(depot=east)
+Crate(depot=west)
+cap = 70
+balanced = all d in Depot: at most cap% c in Crate: c.depot == d
+assert: balanced, true
+cap = 60
+assert: balanced, false
+Crate(depot=west)
+balanced
+# return: true"#);
+}
+
+/// Nucleoid reads a lambda parameter in place in a percentage quantifier
+#[rustfmt::skip]
+#[test]
+fn reads_a_lambda_parameter_in_place_in_a_percentage_quantifier() {
+    let mut run = runner();
+    run(r#"class Ballot
+tied = option -> exactly 50% b in Ballot: b.choice == option
+Ballot(choice="yes")
+Ballot(choice="no")
+assert: [tied("yes"), tied("no")], [true, true]
+Ballot(choice="yes")
+assert: [tied("yes"), tied("no")], [false, false]
+Ballot(choice="no")
+tied("yes")
+# return: true"#);
+}
+
+/// Nucleoid applies percentage quantifiers in class level rules and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn applies_percentage_quantifiers_in_class_level_rules_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Shift
+class Team
+day = Shift()
+night = Shift()
+$Team.covered = all s in Shift: at least 25% w in $Team.crew: w.shift == s
+red = Team(crew=[{shift: day}, {shift: night}, {shift: day}])
+blue = Team(crew=[])
+assert: [red.covered, blue.covered], [true, true]
+try: red.crew.push({shift: day}, {shift: day}); assert: red.covered, false; throw 1 catch: assert: error, 1
+blue.crew.push({shift: day})
+[red.covered, blue.covered]
+# return: [true,false]"#);
+}
+
 /// Nucleoid separates the rows of a list literal with semicolons
 #[rustfmt::skip]
 #[test]

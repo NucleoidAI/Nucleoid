@@ -5292,6 +5292,37 @@ fits
   it again. See [NUC 176](nuc-0176.md) and the
   [root contract](../nucleoid.spec.md#counting-quantifiers).
 
+## Percentage quantifiers
+
+**Percentage quantifiers find the regions with a small share of the sales**
+
+```nuc
+class Region
+class Sale
+north = Region()
+south = Region()
+west = Region()
+Sale(region=north)
+Sale(region=north)
+Sale(region=south)
+minor = Region.filter(r -> at most 40% s in Sale: s.region == r)
+assert: minor, [south, west]
+Sale(region=south)
+assert: minor, [west]
+Sale(region=west)
+minor.length
+# return: 3
+```
+
+- `minor` lists the regions that make at most 40% of the sales. The
+  quantifier reads the callback's parameter `r` in place, and a region
+  without sales has none of them, 0%.
+- The list follows every sale: a second sale in the south gives it half of
+  the four sales and drops it, and a sale in the west lowers the north and
+  the south to two of five, exactly 40%, so every region is listed. See
+  [NUC 217](nuc-0217.md) and the
+  [root contract](../nucleoid.spec.md#percentage-quantifiers).
+
 ## Semicolon-separated list rows
 
 **Semicolon rows draw a live image of every shape**

@@ -3591,6 +3591,41 @@ fair
   rule again. See the
   [root contract](nucleoid.spec.md#counting-quantifiers).
 
+## Percentage quantifiers
+
+**Percentage quantifiers stop one supplier from providing three quarters of the parts**
+
+```nuc
+class Supplier
+class Part
+acme = Supplier()
+bolt = Supplier()
+Part(supplier=acme)
+Part(supplier=acme)
+spare = Part(supplier=bolt)
+if any s in Supplier: at least 75% p in Part: p.supplier == s: throw "concentrated"
+try: spare.supplier = acme catch: assert: [error, spare.supplier], ["concentrated", bolt]
+try: Part(supplier=acme) catch: assert: [error, Part.length], ["concentrated", 3]
+Part(supplier=bolt)
+Part(supplier=acme)
+Part.length
+# return: 5
+```
+
+- [NUC 217](docs/nuc-0217.md) adds the percentage quantifiers
+  `exactly PERCENT% NAME in COLLECTION: CONDITION`,
+  `at least PERCENT% NAME in COLLECTION: CONDITION` and
+  `at most PERCENT% NAME in COLLECTION: CONDITION` beside the counting
+  quantifiers. Each compares the share of the members for which its
+  condition holds with a percentage from 0 to 100.
+- The rule turns away every change that leaves one supplier with three
+  quarters of the parts or more: moving the spare part to Acme would give
+  it all three, and a third Acme part three of four, so both roll back.
+  Once Bolt supplies a second part, a third Acme part makes three of five,
+  60%, and stands. The condition reads the binder `s` of the enclosing
+  `any`, which a callback cannot read. See the
+  [root contract](nucleoid.spec.md#percentage-quantifiers).
+
 ## Semicolon-separated list rows
 
 **Semicolon rows lay out a grid that follows its fill color**

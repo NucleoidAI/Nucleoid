@@ -124,11 +124,19 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_distincts() {
+        let failed = if self.mentions_distincts() {
+            match self.attempt_run(parse, line_breaks, Run::DISTINCT) {
+                Ok(parsed) => return Ok(parsed),
+                Err(distinct) => furthest(failed, distinct),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_percentages() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::DISTINCT)
-            .map_err(|distinct| furthest(failed, distinct))
+        self.attempt_run(parse, line_breaks, Run::PERCENTAGE)
+            .map_err(|percentage| furthest(failed, percentage))
     }
 
     pub(super) fn attempt_accepted_runs<T>(

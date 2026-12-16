@@ -30,12 +30,11 @@ impl Parser {
             Picks::Accepted => Suffixes::Accepted,
             Picks::Read => Suffixes::WithPicks,
         };
-        counting::prefix(
-            self.tokens
-                .get(self.position + offset..)
-                .unwrap_or_default(),
-            suffixes,
-        )
+        let tokens = self
+            .tokens
+            .get(self.position + offset..)
+            .unwrap_or_default();
+        counting::prefix(tokens, suffixes).or_else(|| self.percentage_in(tokens, suffixes))
     }
 
     pub(super) fn counted(&mut self) -> Result<Option<Expr>> {
@@ -60,13 +59,14 @@ impl Parser {
 
     fn counting_prefix(&mut self, start: usize, prefix: Prefix) -> Option<(Expr, String, Expr)> {
         self.position = start + prefix.words;
-        let binder_at = start + prefix.binder;
+        let count_end = start + prefix.count_end;
         let count = self
-            .reading_count(binder_at, |parser| parser.nested_expression(Self::unary))
+            .reading_count(count_end, |parser| parser.nested_expression(Self::unary))
             .ok()?;
-        if self.position != binder_at {
+        if self.position != count_end {
             return None;
         }
+        self.position = start + prefix.binder;
         let Token::Identifier(binder) = self.advance() else {
             return None;
         };

@@ -525,6 +525,85 @@ fn all_distinct_quantifier_colons_pair_with_their_prefix_in_headers() {
 }
 
 #[test]
+fn percentage_quantifier_colons_pair_with_their_prefix_in_headers() {
+    for condition in [
+        "at least 50% x in xs: x > 1",
+        "at most (n + 1)% x in xs: x",
+        "exactly t.share% x in xs: x > 0",
+        "at least 50 % x in xs: x",
+        "exactly 50% x in xs: at least 50% y in x: y",
+        "all r in rs: at most 25% x in xs: x[r]",
+        "(at least 50% x in xs: x) and ready",
+        "ready ? at most 25% x in xs: x : false",
+    ] {
+        for prefix in ["if", "else if", "elif if", "else", "elif"] {
+            let line = format!("{prefix} {condition}");
+            let keyword = if prefix == "if" {
+                Keyword::If
+            } else {
+                Keyword::Else
+            };
+            assert!(indented_condition_header(&line, keyword), "{line:?}");
+            assert_eq!(indented_body_header(&line), prefix == "if", "{line:?}");
+        }
+    }
+    for line in [
+        "if at least 50% x in xs",
+        "if exactly 50% x in xs",
+        "if at most 50% x in xs: x:",
+        "if at least 50% x in xs: x: pass",
+        "if at least 50% in xs: x",
+        "if exactly (5)% x in xs: r = 7",
+        "if exactly [5]% x in xs: r = 7",
+        "if exactly -5% x in xs: r = 7",
+        "if exactly +5% x in xs: r = 7",
+    ] {
+        assert!(!indented_condition_header(line, Keyword::If), "{line:?}");
+    }
+    for line in [
+        "if exactly (5)% x in xs",
+        "if exactly [5]% x in xs",
+        "if exactly -5% x in xs",
+        "if exactly +5% x in xs",
+    ] {
+        assert!(indented_condition_header(line, Keyword::If), "{line:?}");
+    }
+    assert!(indented_body_header("if at most 50% x in xs: x:"));
+    assert!(!indented_body_header("ok = at least 50% x in xs: x > 1"));
+    assert!(!indented_body_header("if at least 50% x in xs"));
+    assert!(!indented_body_header("if exactly -5% x in xs: r = 7"));
+    assert!(indented_alternative_header(
+        "else at most 50% x in xs: x > 1"
+    ));
+    assert_eq!(
+        next_indentation("elif exactly 50% x in xs: x", false),
+        INDENT
+    );
+    assert_eq!(
+        submitted(&["if at least 50% x in xs: x > 1", "    r = 1", ""]),
+        [
+            None,
+            None,
+            Some("if at least 50% x in xs: x > 1\n    r = 1\n".to_string())
+        ]
+    );
+    assert_eq!(
+        submitted(&["if at least 50% x in xs", "    r = 1"]),
+        [
+            Some("if at least 50% x in xs\n".to_string()),
+            Some("    r = 1\n".to_string())
+        ]
+    );
+    assert_eq!(
+        submitted(&["if exactly (5)% x in xs: r = 7", "r"]),
+        [
+            Some("if exactly (5)% x in xs: r = 7\n".to_string()),
+            Some("r\n".to_string())
+        ]
+    );
+}
+
+#[test]
 fn while_headers_buffer_through_their_suite_colon() {
     for line in [
         "while count < 3:",

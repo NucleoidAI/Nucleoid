@@ -7,15 +7,18 @@ pub enum Counting {
     Exactly,
     AtLeast,
     AtMost,
+    ExactlyPercent,
+    AtLeastPercent,
+    AtMostPercent,
 }
 
 impl Counting {
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
-            Counting::Exactly => "exactly",
-            Counting::AtLeast => "at least",
-            Counting::AtMost => "at most",
+            Counting::Exactly | Counting::ExactlyPercent => "exactly",
+            Counting::AtLeast | Counting::AtLeastPercent => "at least",
+            Counting::AtMost | Counting::AtMostPercent => "at most",
         }
     }
 
@@ -24,11 +27,32 @@ impl Counting {
         prefix(tokens, Suffixes::WithPicks).map(|prefix| prefix.counting)
     }
 
+    #[must_use]
+    pub fn percentage_starting(tokens: &[Spanned]) -> Option<Counting> {
+        percentage_prefix(tokens, Suffixes::WithPicks).map(|prefix| prefix.counting)
+    }
+
+    #[must_use]
+    pub fn is_percentage(self) -> bool {
+        matches!(
+            self,
+            Counting::ExactlyPercent | Counting::AtLeastPercent | Counting::AtMostPercent
+        )
+    }
+
+    fn to_percentage(self) -> Counting {
+        match self {
+            Counting::Exactly | Counting::ExactlyPercent => Counting::ExactlyPercent,
+            Counting::AtLeast | Counting::AtLeastPercent => Counting::AtLeastPercent,
+            Counting::AtMost | Counting::AtMostPercent => Counting::AtMostPercent,
+        }
+    }
+
     pub(crate) fn comparison(self) -> BinaryOp {
         match self {
-            Counting::Exactly => BinaryOp::Equal,
-            Counting::AtLeast => BinaryOp::GreaterEqual,
-            Counting::AtMost => BinaryOp::LessEqual,
+            Counting::Exactly | Counting::ExactlyPercent => BinaryOp::Equal,
+            Counting::AtLeast | Counting::AtLeastPercent => BinaryOp::GreaterEqual,
+            Counting::AtMost | Counting::AtMostPercent => BinaryOp::LessEqual,
         }
     }
 }
@@ -37,6 +61,7 @@ impl Counting {
 pub(crate) struct Prefix {
     pub(crate) counting: Counting,
     pub(crate) words: usize,
+    pub(crate) count_end: usize,
     pub(crate) binder: usize,
 }
 
@@ -69,14 +94,39 @@ pub(crate) fn words(tokens: &[Spanned], index: usize) -> Option<(Counting, usize
 pub(crate) fn prefix(tokens: &[Spanned], suffixes: Suffixes) -> Option<Prefix> {
     let (counting, words) = words(tokens, 0)?;
     let binder = count_end(tokens, words, suffixes)?;
-    match (token(tokens, binder), token(tokens, binder + 1)) {
-        (Some(Token::Identifier(_)), Some(Token::Keyword(Keyword::In))) => Some(Prefix {
-            counting,
-            words,
-            binder,
-        }),
-        _ => None,
+    binds_at(tokens, binder).then_some(Prefix {
+        counting,
+        words,
+        count_end: binder,
+        binder,
+    })
+}
+
+pub(crate) fn percentage_prefix(tokens: &[Spanned], suffixes: Suffixes) -> Option<Prefix> {
+    let (counting, words) = words(tokens, 0)?;
+    if counting == Counting::Exactly && extends_name(token(tokens, words)) {
+        return None;
     }
+    let sign = count_end(tokens, words, suffixes)?;
+    let binder = sign + 1;
+    (token(tokens, sign) == Some(&Token::Percent) && binds_at(tokens, binder)).then_some(Prefix {
+        counting: counting.to_percentage(),
+        words,
+        count_end: sign,
+        binder,
+    })
+}
+
+fn binds_at(tokens: &[Spanned], binder: usize) -> bool {
+    matches!(token(tokens, binder), Some(Token::Identifier(_)))
+        && token(tokens, binder + 1) == Some(&Token::Keyword(Keyword::In))
+}
+
+fn extends_name(token: Option<&Token>) -> bool {
+    matches!(
+        token,
+        Some(Token::LeftParen | Token::LeftBracket | Token::Minus | Token::Plus)
+    )
 }
 
 fn count_end(tokens: &[Spanned], start: usize, suffixes: Suffixes) -> Option<usize> {
