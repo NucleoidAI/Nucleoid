@@ -3359,6 +3359,16 @@ readings.push(26)
 [warm, hot, readings.LastIndexOf(19)]
 # return: [[21,24,26],true,3]
 ---
+# Nucleoid keeps scores live with the Kotlin names subList joinToString indexOfFirst and indexOfLast
+
+scores = [7, 12, 9, 15, 12]
+middle = scores.subList(1, 4).joinToString(" ")
+firstHigh = scores.indexOfFirst(s -> s > 10)
+assert: [middle, firstHigh, scores.indexOfLast(s -> s > 10)], ["12 9 15", 1, 4]
+scores = [11, 4, 8, 30]
+[middle, firstHigh]
+# return: ["4 8 30",0]
+---
 # Nucleoid builds linked steps with an indexed repeat loop and keeps the last index
 
 class Step

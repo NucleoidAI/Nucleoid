@@ -3865,7 +3865,7 @@ assert(copied, -3)
 | `Math` | `pow`, `sqrt`, `floor`, `round`, `max`, `min`, `clamp` ([NUC 21](nuc-0021.md)), `lerp` ([NUC 22](nuc-0022.md)), `saturate` ([NUC 23](nuc-0023.md)), `smoothstep(lower, upper, value)` (accepted [NUC 33](nuc-0033.md)), `smootherstep(lower, upper, value)` (accepted [NUC 35](nuc-0035.md)), `remap(start, end, targetStart, targetEnd, value)` (accepted [NUC 39](nuc-0039.md)), `copySign(value, sign)` ([NUC 142](nuc-0142.md)), `hypot(value, ...)` ([NUC 159](nuc-0159.md)) |
 | `String` | `String.fromCharCode`; instance `charAt`, `length`, `lower`, `trim` and `strip`, their C# alias `Trim()` ([NUC 160](nuc-0160.md)), `replace`, `replaceAll` (accepted [NUC 42](nuc-0042.md)), `repeat`, `split`, `padStart` and `padEnd` ([NUC 111](nuc-0111.md)), their padding aliases `rjust` and `PadLeft` of `padStart` and `ljust` and `PadRight` of `padEnd` ([NUC 157](nuc-0157.md)), Python's `startswith`, `endswith` and `join(items)`, with the separator as the receiver ([NUC 110](nuc-0110.md)), Rust's `starts_with(prefix)` and `ends_with(suffix)` ([NUC 132](nuc-0132.md)), Swift's `hasPrefix(prefix)` and `hasSuffix(suffix)` ([NUC 186](nuc-0186.md)), the size and emptiness methods `length()`, `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the case conversion aliases `uppercase()`, `to_uppercase()` and `uppercased()` of `toUpperCase()`, and `lowercase()`, `to_lowercase()` and `lowercased()` of `toLowerCase()` ([NUC 118](nuc-0118.md)), and the reversals `reverse()` and `reversed()`, exactly `text[::-1]` ([NUC 131](nuc-0131.md)) |
 | `Date` | `Date()`, `Date(string)`, `Date(number)`, `Date.now()`, `Date.parse()`; instance `getTime`, `getYear`, `toDateString` |
-| `List` | `push`, `pop`, `filter`, `map`, their Ruby aliases `select` and `collect` ([NUC 134](nuc-0134.md)), `flatMap` (accepted [NUC 41](nuc-0041.md)), `flat` ([NUC 103](nuc-0103.md)), `reduce`, `find`, `some`, `every`, `slice`, `reverse` (a new list in reverse order), `sort` (in place, [NUC 58](nuc-0058.md)), `join`, `length`, and the queries `at`, `includes`, `indexOf`, `lastIndexOf`, `findIndex`, `findLast`, `findLastIndex` and `concat` ([NUC 61](nuc-0061.md)), `sum` ([NUC 68](nuc-0068.md)), `max` and `min` ([NUC 69](nuc-0069.md)), `distinct` ([NUC 71](nuc-0071.md)), `count(predicate)` ([NUC 73](nuc-0073.md)), `mode` ([NUC 75](nuc-0075.md)), `maxBy` and `minBy` ([NUC 77](nuc-0077.md)), `average` ([NUC 80](nuc-0080.md)), `median` ([NUC 84](nuc-0084.md)), `sortBy` ([NUC 105](nuc-0105.md)), `partition` ([NUC 108](nuc-0108.md)), `product` ([NUC 114](nuc-0114.md)), `variance` and `stdev` ([NUC 123](nuc-0123.md)), `quantile` ([NUC 124](nuc-0124.md)), `zip(other)` and `zip(other, combine)` ([NUC 129](nuc-0129.md)), `chunk(size)` ([NUC 184](nuc-0184.md)), `transpose()` ([NUC 190](nuc-0190.md)), `windows(size)` ([NUC 192](nuc-0192.md)), `repeat(count)` ([NUC 197](nuc-0197.md)), `cumsum()` and `cumsum(selector)` ([NUC 208](nuc-0208.md)), `takeWhile(predicate)` and `dropWhile(predicate)` ([NUC 209](nuc-0209.md)), `rotateLeft(count)` and `rotateRight(count)` ([NUC 211](nuc-0211.md)), the size and emptiness aliases `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the first and last element aliases `first()`, `last()`, `first(predicate)` and `last(predicate)` ([NUC 117](nuc-0117.md)), the reversal aliases `reversed()` and `toReversed()` of `reverse()` ([NUC 131](nuc-0131.md)), the Swift alias `allSatisfy(predicate)` of `every(predicate)` ([NUC 186](nuc-0186.md)), the copy aliases `copy()`, `toList()`, `to_vec()` and `clone()` of `slice()` ([NUC 193](nuc-0193.md)), the C# LINQ aliases `Where`, `Select`, `SelectMany`, `All`, `Any`, `Count`, `Sum`, `Min`, `Max`, `Average`, `First`, `Last`, `Distinct` and `Contains` of `filter`, `map`, `flatMap`, `every`, `isNotEmpty()` or `some`, `size()` or `count`, and the queries of the same lowercase names ([NUC 212](nuc-0212.md)), the C# List aliases `Find`, `FindLast`, `FindIndex` and `FindLastIndex` of the queries of the same lowercase names, `FindAll` of `filter`, `ConvertAll` of `map`, `Exists` of `some`, `TrueForAll` of `every`, and `IndexOf` and `LastIndexOf` of `indexOf` and `lastIndexOf` with one argument ([NUC 213](nuc-0213.md)), and the Kotlin aggregate aliases `sumOf`, `maxOf` and `minOf` of `sum`, `max` and `min` ([NUC 183](nuc-0183.md)); `sum`, `max`, `min` and `mode` also read as `sum of list` ([NUC 75](nuc-0075.md) revision 2) |
+| `List` | `push`, `pop`, `filter`, `map`, their Ruby aliases `select` and `collect` ([NUC 134](nuc-0134.md)), `flatMap` (accepted [NUC 41](nuc-0041.md)), `flat` ([NUC 103](nuc-0103.md)), `reduce`, `find`, `some`, `every`, `slice`, `reverse` (a new list in reverse order), `sort` (in place, [NUC 58](nuc-0058.md)), `join`, `length`, and the queries `at`, `includes`, `indexOf`, `lastIndexOf`, `findIndex`, `findLast`, `findLastIndex` and `concat` ([NUC 61](nuc-0061.md)), `sum` ([NUC 68](nuc-0068.md)), `max` and `min` ([NUC 69](nuc-0069.md)), `distinct` ([NUC 71](nuc-0071.md)), `count(predicate)` ([NUC 73](nuc-0073.md)), `mode` ([NUC 75](nuc-0075.md)), `maxBy` and `minBy` ([NUC 77](nuc-0077.md)), `average` ([NUC 80](nuc-0080.md)), `median` ([NUC 84](nuc-0084.md)), `sortBy` ([NUC 105](nuc-0105.md)), `partition` ([NUC 108](nuc-0108.md)), `product` ([NUC 114](nuc-0114.md)), `variance` and `stdev` ([NUC 123](nuc-0123.md)), `quantile` ([NUC 124](nuc-0124.md)), `zip(other)` and `zip(other, combine)` ([NUC 129](nuc-0129.md)), `chunk(size)` ([NUC 184](nuc-0184.md)), `transpose()` ([NUC 190](nuc-0190.md)), `windows(size)` ([NUC 192](nuc-0192.md)), `repeat(count)` ([NUC 197](nuc-0197.md)), `cumsum()` and `cumsum(selector)` ([NUC 208](nuc-0208.md)), `takeWhile(predicate)` and `dropWhile(predicate)` ([NUC 209](nuc-0209.md)), `rotateLeft(count)` and `rotateRight(count)` ([NUC 211](nuc-0211.md)), the size and emptiness aliases `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the first and last element aliases `first()`, `last()`, `first(predicate)` and `last(predicate)` ([NUC 117](nuc-0117.md)), the reversal aliases `reversed()` and `toReversed()` of `reverse()` ([NUC 131](nuc-0131.md)), the Swift alias `allSatisfy(predicate)` of `every(predicate)` ([NUC 186](nuc-0186.md)), the copy aliases `copy()`, `toList()`, `to_vec()` and `clone()` of `slice()` ([NUC 193](nuc-0193.md)), the C# LINQ aliases `Where`, `Select`, `SelectMany`, `All`, `Any`, `Count`, `Sum`, `Min`, `Max`, `Average`, `First`, `Last`, `Distinct` and `Contains` of `filter`, `map`, `flatMap`, `every`, `isNotEmpty()` or `some`, `size()` or `count`, and the queries of the same lowercase names ([NUC 212](nuc-0212.md)), the C# List aliases `Find`, `FindLast`, `FindIndex` and `FindLastIndex` of the queries of the same lowercase names, `FindAll` of `filter`, `ConvertAll` of `map`, `Exists` of `some`, `TrueForAll` of `every`, and `IndexOf` and `LastIndexOf` of `indexOf` and `lastIndexOf` with one argument ([NUC 213](nuc-0213.md)), the Kotlin list aliases `indexOfFirst` and `indexOfLast` of `findIndex` and `findLastIndex`, `joinToString` of `join` with one argument and `subList` of `slice` with two arguments ([NUC 214](nuc-0214.md)), and the Kotlin aggregate aliases `sumOf`, `maxOf` and `minOf` of `sum`, `max` and `min` ([NUC 183](nuc-0183.md)); `sum`, `max`, `min` and `mode` also read as `sum of list` ([NUC 75](nuc-0075.md) revision 2) |
 | `Class` | the global list of declared types; `Class.length` |
 
 ```
@@ -4371,6 +4371,49 @@ readings.push(26)
   `Nucleoid keeps readings live with the C# List names FindAll Exists FindIndex IndexOf and LastIndexOf`
   in `tests/reference.md`. The
   [root contract](../nucleoid.spec.md#c-list-method-aliases) and its
+  three entries define the results, liveness and rollback.
+
+### Kotlin list method aliases
+
+```
+scores = [7, 12, 9, 15, 12]
+middle = scores.subList(1, 4).joinToString(" ")
+firstHigh = scores.indexOfFirst(s -> s > 10)
+assert: [middle, firstHigh, scores.indexOfLast(s -> s > 10)], ["12 9 15", 1, 4]
+scores = [11, 4, 8, 30]
+[middle, firstHigh]
+```
+
+- [NUC 214](nuc-0214.md) adds four methods of Kotlin's `List` to lists and
+  class populations, as names of the accepted queries: `indexOfFirst` is
+  `findIndex`, `indexOfLast` is `findLastIndex`, `joinToString(separator)`
+  is `join(separator)` and `subList(from, to)` is `slice(from, to)`.
+- `joinToString` maps with exactly one argument and `subList` with exactly
+  two. With other counts they keep the error of an unknown method, since
+  `join()` uses no separator where Kotlin's `joinToString()` uses `", "`,
+  and `join` ignores Kotlin's prefix, postfix, limit, truncation marker and
+  transform. `middle` and `firstHigh` are declarations, so replacing
+  `scores` derives them again, and the last line holds `"4 8 30"` and `0`.
+- A call of an alias is its accepted spelling's call: the same arguments,
+  result, liveness and errors, which name the accepted spelling, so
+  `scores.indexOfFirst(5)` raises `TypeError("findIndex expects a function")`.
+- Calls render as written: after
+  `firstHigh = scores.indexOfFirst(s -> s > 10)`, the rule that `why` shows
+  is `firstHigh = scores.indexOfFirst(function())`. Only calls on lists and
+  class populations change: objects and instances keep their own members,
+  strings and numbers keep their errors, and reads such as
+  `scores.subList` without a call stay undefined.
+- These are Kotlin's names, not Kotlin's semantics: `subList` gives a new
+  list rather than a view of the receiver and reads its positions as
+  `slice` does, counting a negative one from the end, where Kotlin throws;
+  `joinToString` renders the items as `join` does; a named argument such as
+  `separator = "-"` is an assignment; a trailing lambda such as
+  `{ it > 10 }` is a separate block, not an argument; and a query runs when
+  it is evaluated and stays live.
+- This is the executable entry
+  `Nucleoid keeps scores live with the Kotlin names subList joinToString indexOfFirst and indexOfLast`
+  in `tests/reference.md`. The
+  [root contract](../nucleoid.spec.md#kotlin-list-method-aliases) and its
   three entries define the results, liveness and rollback.
 
 ### Reactive string padding
@@ -8113,6 +8156,9 @@ items.Find(f)  items.FindLast(f)       C# List spellings: exactly items.find(f),
 items.FindAll(f)  Name.ConvertAll(f)   C# List spellings: exactly items.filter(f), Name.map(f) (NUC 213)
 items.Exists(f)  Name.TrueForAll(f)    C# List spellings: exactly items.some(f), Name.every(f); TrueForAll is true when empty (NUC 213)
 items.IndexOf(v)  items.LastIndexOf(v) C# List spellings: exactly items.indexOf(v), items.lastIndexOf(v), with one argument only (NUC 213)
+items.indexOfFirst(f)  indexOfLast(f)  Kotlin spellings: exactly items.findIndex(f), items.findLastIndex(f) (NUC 214)
+items.joinToString(sep)                Kotlin spelling: exactly items.join(sep), with one argument only (NUC 214)
+items.subList(from, to)                Kotlin and Java spelling: exactly items.slice(from, to), with two arguments only (NUC 214)
 mode of items  sum of Name.map(f)      noun query: exactly items.mode(), Name.map(f).sum() (NUC 75)
 sum of items ** 2                      a noun query applies to the whole power: sum of (items ** 2) (NUC 75)
 

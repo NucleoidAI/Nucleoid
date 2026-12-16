@@ -1424,6 +1424,144 @@ operator-chain diagnostics and source positions are preserved.
   specify the executable behavior. `tests/csharp_list_aliases.rs` executes
   the rest.
 
+## Kotlin list method aliases
+
+- [NUC 214](docs/nuc-0214.md) adds four method names of Kotlin's `List` to
+  lists and class populations, each a name of the accepted query that does
+  the same work. No token, keyword, global name, error type or message is
+  added.
+- The four names and their accepted spellings:
+  - `indexOfFirst(f)` is `findIndex(f)` and `indexOfLast(f)` is
+    `findLastIndex(f)`;
+  - `joinToString(separator)` is `join(separator)`, with exactly one
+    argument;
+  - `subList(from, to)` is `slice(from, to)`, with exactly two arguments.
+- **Arguments.** `joinToString` maps only when exactly one argument is
+  written, and `subList` only when exactly two are. With other counts they
+  keep the error of an unknown method, such as
+  `TypeError("xs.joinToString is not a function")` for `xs.joinToString()`
+  and `TypeError("xs.subList is not a function")` for `xs.subList(1)`:
+  Kotlin's `joinToString()` separates the items with `", "`, where `join()`
+  uses no separator, its further parameters, a prefix, a postfix, a limit, a
+  truncation marker and a transform, have no counterpart in `join`, which
+  ignores further arguments, and Kotlin's and Java's `subList` take exactly
+  two positions. A trailing comma adds no argument, so
+  `xs.joinToString("-",)` maps. `indexOfFirst` and `indexOfLast` pass their
+  arguments to their accepted spellings unchanged, so `xs.indexOfFirst(5)`
+  raises `TypeError("findIndex expects a function")` and arguments after the
+  predicate are ignored. A callback receives the item alone. The receiver is
+  read first, then every argument once, left to right, and an argument's
+  error, such as `ReferenceError("missing is not defined")`, propagates
+  before the query runs.
+- **Meaning.** A call of an alias is its accepted spelling's call: the same
+  result, reads, dependencies, liveness and rollback, and the same reading
+  under `.value`, `:=`, `suppose`, `why` and `affects`. Errors name the
+  accepted spelling: `xs.indexOfLast(5)` raises
+  `TypeError("findLastIndex expects a function")` and `Item.indexOfFirst()`
+  raises `TypeError("findIndex expects a function")`. When nothing matches,
+  `indexOfFirst` and `indexOfLast` give `-1`; on an empty receiver
+  `joinToString` gives `""` and `subList` gives `[]`.
+- **Receivers.** A list however it is reached, including a literal, a name,
+  a property, an index or a slice, a call or query result such as
+  `split(...)` or `subList(...)`, a range, a `.value` snapshot and a list
+  read from a state version; and a declared class's instances, named by the
+  class, by a variable or parameter that holds it, or by `$Name` outside a
+  class-level rule or conditional. On a class name the population query wins
+  over an instance method of the same name, as `Name.slice(from, to)` does,
+  and the instances keep calling the method: `T.subList(0, 1)` lists the
+  first instance of `T` even when `T` declares `def subList(a, b)`.
+- **Live.** A declaration or class-level rule that holds an alias call
+  depends on what its receiver and its arguments read, as one holding the
+  accepted spelling does: `firstWarm = readings.indexOfFirst(r -> r > 20)`
+  follows pushes and replacements of `readings`,
+  `board = Job.map(j -> j.name).joinToString(", ")` follows new and changed
+  jobs, and `$Train.late = $Train.stops.indexOfFirst(slow)` follows each
+  train's stops and the predicate `slow`. Errors roll back through the
+  existing transaction.
+- **Per evaluation.** The receiver decides the reading each time a call is
+  evaluated. When a later write replaces a held receiver with another kind
+  of value, the re-evaluated call reads its name on that value, as it reads
+  any other method name. After `n = xs.subList(0, 2)` over a list, writing
+  `xs = "abc"` raises `TypeError("abc.subList is not a function")` and
+  rolls back, where `xs.slice(0, 2)` slices the string; writing `xs = 5`
+  raises `TypeError("number.subList is not a function")` and rolls back;
+  and an object whose `subList` is a function runs it.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys show
+  the call as written, its lambdas as `function()` as for every call, so
+  `why next` after `next = xs.indexOfFirst(x -> x > 1)` shows the rule
+  `next = xs.indexOfFirst(function())` and `next` read from `xs`.
+- **Unchanged.** Only calls of the four names on a list or class population
+  receiver change, those of `joinToString` only with one argument and those
+  of `subList` only with two; each raised
+  `TypeError("<receiver>.<Name> is not a function")`, or an argument's error
+  first, which stays.
+  - Objects and instances keep their routing: instance methods and callable
+    properties with these names keep running, a property of such a name
+    that is not a function keeps its `TypeError`, and a missing member stays
+    undefined: after `o = {a: 1}`, `typeof o.subList(0, 1)` is
+    `"undefined"`. Inside a class-level rule or conditional `$Name` is the
+    instance, so `$Name.subList(0, 1)` there keeps calling the instance's
+    method or giving undefined.
+  - Strings, numbers, booleans, functions, dates and regular expressions
+    keep their `TypeError`: `"abc".indexOfFirst(f)` raises
+    `TypeError("abc.indexOfFirst is not a function")` and
+    `"abcdef".subList(0, 2)` raises
+    `TypeError("abcdef.subList is not a function")`, where
+    `"abcdef".slice(0, 2)` and `"abcdef".substring(0, 2)` are `"ab"`, and
+    `(5).subList(0, 1)` raises `TypeError("number.subList is not a function")`.
+  - A class declared as `Math`, `Number`, `String` or `Date` reaches that
+    namespace's static methods, so `Math.subList(1, 2)` keeps raising
+    `TypeError("Math.subList is not a function")`. `Boolean`, `Class`,
+    `Object`, `List`, `Function`, `JSON` and `RegExp`, without a declared
+    class of that name, keep `ReferenceError("<name> is not defined")`.
+  - A `null` or undefined receiver stays undefined without evaluating the
+    arguments. Reads without a call stay undefined, among them
+    `xs.subList` and Kotlin's properties `xs.size`, `xs.lastIndex` and
+    `xs.indices`, and `xs.subList = 7` keeps raising
+    `TypeError("Cannot assign 'subList' on list")`. Functions and variables
+    named like the aliases keep their readings, `subList(xs)` keeps raising
+    `ReferenceError("subList is not defined")`, `x is subList` still reads
+    the text `"subList"`, and `xs |> subList` keeps raising
+    `TypeError("subList is not an operation")`.
+  - A block written after a call or a property read is a separate
+    statement, not an argument, so Kotlin's trailing lambdas keep their
+    readings: with `it = 5`, `xs.indexOfFirst { it > 1 }` reads the
+    undefined `xs.indexOfFirst` and then gives the block's value, `true`, as
+    `xs.findIndex { it > 1 }` does, and `xs.joinToString { x -> x * 2 }`
+    gives the block's function. After a call, the call runs first:
+    `xs.joinToString("-") { x -> x * 2 }` joins and then gives the block's
+    function, as `xs.join("-") { x -> x * 2 }` does.
+  - Other names keep the error of an unknown method, among them Kotlin's
+    `take`, `drop`, `takeLast`, `dropLast`, `elementAt`, `getOrNull`,
+    `firstOrNull`, `lastOrNull`, `none`, `filterNot`, `fold`, `forEach`,
+    `joinTo`, `toMutableList`, `sortedBy`, `flatten`, `chunked` and
+    `windowed`, and the aliases spelled in another way, such as
+    `IndexOfFirst`, `sublist`, `SubList` and `index_of_first`.
+- **Source-language differences.**
+  - `joinToString` renders each item as `join` does, so a nested list reads
+    as its items separated by commas, where Kotlin writes `[2, 3]`, and a
+    separator that is not a string converts as it does for `join`:
+    `[3, 1].joinToString(5)` is `"351"`.
+  - `subList` gives a new list, where Kotlin's and Java's `subList` give a
+    view that writes through to the receiver, so pushing to the result
+    leaves the receiver as it is. It reads its positions as `slice` does,
+    where Kotlin and Java throw when `from` is negative, `to` is past the
+    end or `from` is past `to`: on `[3, 1, 4, 1, 5]`, `subList(-2, 5)` is
+    `[1, 5]`, counting from the end, `subList(3, 9)` is `[1, 5]` and
+    `subList(3, 1)` is `[]`.
+  - Kotlin's named arguments are assignments here:
+    `xs.joinToString(separator = "-")` joins with `"-"` and assigns `"-"` to
+    `separator`, and `xs.joinToString(prefix = "[")` joins with `"["`, as
+    `join` does with those arguments.
+  - Kotlin runs these methods once, when they are called. Here a call runs
+    each time it is evaluated, and a declaration that holds it stays live.
+- The three entries beginning
+  `Nucleoid finds the warm span of readings with the Kotlin names indexOfFirst indexOfLast subList and joinToString`
+  through
+  `Nucleoid uses the Kotlin list names in a class level rule and a function and rolls back a predicate that is not a function`
+  specify the executable behavior. `tests/kotlin_list_aliases.rs` executes
+  the rest.
+
 ## Reactive string padding
 
 - [NUC 111](docs/nuc-0111.md) adds JavaScript's standard padding methods to
@@ -34360,6 +34498,46 @@ try: low = 4 catch: assert: [error, s.reorder.length], ["TypeError: filter expec
 s.bins = [{name: "rod", qty: 6}]
 [s.reorder, stocked(s)]
 # return: [[],true]
+---
+# Nucleoid finds the warm span of readings with the Kotlin names indexOfFirst indexOfLast subList and joinToString
+
+readings = [18, 23, 17, 25, 23, 16]
+firstWarm = readings.indexOfFirst(r -> r > 20)
+lastWarm = readings.indexOfLast(r -> r > 20)
+warmSpan = readings.subList(firstWarm, lastWarm + 1)
+assert: [firstWarm, lastWarm, warmSpan.joinToString("/")], [1, 4, "23/17/25/23"]
+readings = [21, 19, 14, 22, 30, 12]
+[firstWarm, lastWarm, warmSpan]
+# return: [0,4,[21,19,14,22,30]]
+---
+# Nucleoid finds the waiting jobs of a class with the Kotlin list names and follows new and changed jobs
+
+class Job
+Job(name="build", ready=true)
+Job(name="test", ready=false)
+Job(name="lint", ready=false)
+waiting = Job.indexOfFirst(j -> !j.ready)
+board = Job.map(j -> j.name).joinToString(", ")
+assert: [waiting, Job.indexOfLast(j -> !j.ready), board], [1, 2, "build, test, lint"]
+Job.find(j -> !j.ready).ready = true
+Job(name="ship", ready=false)
+[waiting, board, Job.subList(1, 3).map(j -> j.name)]
+# return: [2,"build, test, lint, ship",["test","lint"]]
+---
+# Nucleoid uses the Kotlin list names in a class level rule and a function and rolls back a predicate that is not a function
+
+class Train
+slow = s -> s.delay > 5
+$Train.late = $Train.stops.indexOfFirst(slow)
+def route(train): return train.stops.map(s -> s.name).joinToString(" > ")
+t = Train(stops=[{name: "A", delay: 0}, {name: "B", delay: 7}, {name: "C", delay: 9}])
+assert: [t.late, t.stops.indexOfLast(slow), route(t)], [1, 2, "A > B > C"]
+t.stops.push({name: "D", delay: 8})
+assert: [t.stops.indexOfLast(slow), route(t)], [3, "A > B > C > D"]
+try: slow = 4 catch: assert: [error, t.late], ["TypeError: findIndex expects a function", 1]
+t.stops = [{name: "E", delay: 1}]
+[t.late, route(t)]
+# return: [-1,"E"]
 ---
 # Nucleoid numbers instances with the index of a repeat loop and links each to the one before
 

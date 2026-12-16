@@ -5159,6 +5159,34 @@ Room(number=104, free=true)
   104 joins it. See [NUC 213](nuc-0213.md) and the
   [root contract](../nucleoid.spec.md#c-list-method-aliases).
 
+## Kotlin list method aliases
+
+**Kotlin list names keep a print queue's first big job and the documents before it live**
+
+```nuc
+class Print
+Print(doc="cv", pages=2)
+Print(doc="memo", pages=1)
+Print(doc="atlas", pages=40)
+Print(doc="map", pages=12)
+big = Print.indexOfFirst(p -> p.pages > 10)
+before = Print.map(p -> p.doc).subList(0, big).joinToString(", ")
+assert: [big, before, Print.indexOfLast(p -> p.pages > 10)], [2, "cv, memo", 3]
+Print.find(p -> p.doc == "memo").pages = 30
+[big, before]
+# return: [1,"cv"]
+```
+
+- `Print.indexOfFirst(p -> p.pages > 10)` finds the position of the first
+  big print job in population order, as `findIndex` does, and
+  `indexOfLast` the position of the last one. `subList(0, big)` takes the
+  documents queued before it, as `slice` does, and `joinToString(", ")`
+  joins their names, as `join` does.
+- `big` and `before` are declarations, so the memo, grown to 30 pages,
+  becomes the first big job and leaves only the CV before it. See
+  [NUC 214](nuc-0214.md) and the
+  [root contract](../nucleoid.spec.md#kotlin-list-method-aliases).
+
 ## Indexed repeat loops
 
 **An indexed repeat loop pairs each closing bracket with its opening one**

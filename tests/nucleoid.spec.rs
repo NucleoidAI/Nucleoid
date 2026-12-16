@@ -24503,6 +24503,60 @@ s.bins = [{name: "rod", qty: 6}]
 # return: [[],true]"#);
 }
 
+/// Nucleoid finds the warm span of readings with the Kotlin names indexOfFirst indexOfLast subList and joinToString
+#[rustfmt::skip]
+#[test]
+fn finds_the_warm_span_of_readings_with_the_kotlin_names_indexoffirst_indexoflast_sublist_and_jointostring() {
+    runner()("readings = [18, 23, 17, 25, 23, 16]\nfirstWarm = readings.indexOfFirst(r -> r > 20)\nlastWarm = readings.indexOfLast(r -> r > 20)\nwarmSpan = readings.subList(firstWarm, lastWarm + 1)\nassert: [firstWarm, lastWarm, warmSpan.joinToString(\"/\")], [1, 4, \"23/17/25/23\"]\nreadings = [21, 19, 14, 22, 30, 12]\n[firstWarm, lastWarm, warmSpan]\n# return: [0,4,[21,19,14,22,30]]");
+    let mut run = runner();
+    run("readings = [18, 23, 17, 25, 23, 16]");
+    run("firstWarm = readings.indexOfFirst(r -> r > 20)");
+    run("lastWarm = readings.indexOfLast(r -> r > 20)");
+    run("warmSpan = readings.subList(firstWarm, lastWarm + 1)");
+    assert_eq!(run(r#"[firstWarm, lastWarm, warmSpan.joinToString("/")]"#), serde_json::json!([1, 4, "23/17/25/23"]));
+    run("readings = [21, 19, 14, 22, 30, 12]");
+    run(r#"[firstWarm, lastWarm, warmSpan]
+
+# return: [0,4,[21,19,14,22,30]]"#);
+}
+
+/// Nucleoid finds the waiting jobs of a class with the Kotlin list names and follows new and changed jobs
+#[rustfmt::skip]
+#[test]
+fn finds_the_waiting_jobs_of_a_class_with_the_kotlin_list_names_and_follows_new_and_changed_jobs() {
+    let mut run = runner();
+    run(r#"class Job
+Job(name="build", ready=true)
+Job(name="test", ready=false)
+Job(name="lint", ready=false)
+waiting = Job.indexOfFirst(j -> !j.ready)
+board = Job.map(j -> j.name).joinToString(", ")
+assert: [waiting, Job.indexOfLast(j -> !j.ready), board], [1, 2, "build, test, lint"]
+Job.find(j -> !j.ready).ready = true
+Job(name="ship", ready=false)
+[waiting, board, Job.subList(1, 3).map(j -> j.name)]
+# return: [2,"build, test, lint, ship",["test","lint"]]"#);
+}
+
+/// Nucleoid uses the Kotlin list names in a class level rule and a function and rolls back a predicate that is not a function
+#[rustfmt::skip]
+#[test]
+fn uses_the_kotlin_list_names_in_a_class_level_rule_and_a_function_and_rolls_back_a_predicate_that_is_not_a_function() {
+    let mut run = runner();
+    run(r#"class Train
+slow = s -> s.delay > 5
+$Train.late = $Train.stops.indexOfFirst(slow)
+def route(train): return train.stops.map(s -> s.name).joinToString(" > ")
+t = Train(stops=[{name: "A", delay: 0}, {name: "B", delay: 7}, {name: "C", delay: 9}])
+assert: [t.late, t.stops.indexOfLast(slow), route(t)], [1, 2, "A > B > C"]
+t.stops.push({name: "D", delay: 8})
+assert: [t.stops.indexOfLast(slow), route(t)], [3, "A > B > C > D"]
+try: slow = 4 catch: assert: [error, t.late], ["TypeError: findIndex expects a function", 1]
+t.stops = [{name: "E", delay: 1}]
+[t.late, route(t)]
+# return: [-1,"E"]"#);
+}
+
 /// Nucleoid numbers instances with the index of a repeat loop and links each to the one before
 #[rustfmt::skip]
 #[test]

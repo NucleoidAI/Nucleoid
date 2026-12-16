@@ -70,10 +70,12 @@ fn original_query<'name>(property: &'name str, arguments: &[Value]) -> &'name st
         "Contains" => "contains",
         "Find" => "find",
         "FindLast" => "findLast",
-        "FindIndex" => "findIndex",
-        "FindLastIndex" => "findLastIndex",
+        "FindIndex" | "indexOfFirst" => "findIndex",
+        "FindLastIndex" | "indexOfLast" => "findLastIndex",
         "IndexOf" if arguments.len() == 1 => "indexOf",
         "LastIndexOf" if arguments.len() == 1 => "lastIndexOf",
+        "joinToString" if arguments.len() == 1 => "join",
+        "subList" if arguments.len() == 2 => "slice",
         other => other,
     }
 }

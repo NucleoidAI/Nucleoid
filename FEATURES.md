@@ -3465,6 +3465,30 @@ tracks.push({title: "Coda", secs: 120})
   `FindLast` finds the last of them. See the
   [root contract](nucleoid.spec.md#c-list-method-aliases).
 
+## Kotlin list method aliases
+
+**Kotlin list names keep a delivery route's next stop and its next legs live**
+
+```nuc
+route = [{stop: "depot", done: true}, {stop: "mill", done: false}, {stop: "farm", done: false}, {stop: "port", done: false}]
+next = route.indexOfFirst(r -> !r.done)
+legs = route.map(r -> r.stop).subList(next, next + 2).joinToString(" > ")
+assert: [next, legs], [1, "mill > farm"]
+route[1].done = true
+[next, legs, route.indexOfLast(r -> r.done)]
+# return: [2,"farm > port",1]
+```
+
+- [NUC 214](docs/nuc-0214.md) adds four methods of Kotlin's `List` to lists
+  and class instance lists, as names of the accepted queries:
+  `indexOfFirst` is `findIndex`, `indexOfLast` is `findLastIndex`,
+  `joinToString` with one argument is `join` and `subList` with two is
+  `slice`.
+- `next` and `legs` are declarations, so finishing the mill moves both on:
+  `indexOfFirst` finds the first stop not done, `subList` takes the two
+  stops from there, and `joinToString` puts `" > "` between them. See the
+  [root contract](nucleoid.spec.md#kotlin-list-method-aliases).
+
 ## Indexed repeat loops
 
 **An indexed repeat loop pairs every player with each one listed before**
