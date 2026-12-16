@@ -8553,7 +8553,8 @@ This document is licensed under the Apache License, Version 2.0. See
 - With several sources, each inline text is named `-e 1`, `-e 2` and so
   on in errors and failed assertions, as files are named by their paths; a
   lone inline text is unprefixed. An inline text with no file opens no REPL
-  or workspace, and `nucleoid --check -e CODE` checks inline texts too.
+  or workspace unless [`-i`](#interactive-sessions-after-runs) is given,
+  and `nucleoid --check -e CODE` checks inline texts too.
   Command lines without `-e` are unchanged, and `--help` does not list the
   option. The
   [normative contract](../nucleoid.spec.md#inline-program-arguments) gives
@@ -8582,3 +8583,33 @@ This document is licensed under the Apache License, Version 2.0. See
   feeds the line REPL, and `-` still names a file. The
   [normative contract](../nucleoid.spec.md#standard-input-programs) gives
   the order, names and exit statuses.
+
+## Interactive sessions after runs
+
+- [NUC 216](nuc-0216.md) opens the interactive session after a run, as
+  `python -i` does: `nucleoid -i model.nuc` runs the model exactly as
+  `nucleoid model.nuc` runs it, printing the same output, and then opens
+  the session on the same runtime, so the model's classes, instances,
+  declarations and rules are there to query and extend. The session is the
+  one the bare command opens: the full-screen workspace on a terminal, or
+  the line REPL with `--plain` or when standard input or output is not a
+  terminal.
+- `-i`, or `--interactive`, takes no value and combines with files and `-e`
+  texts. The session opens whatever the run's outcome: after failed
+  assertions the run's state stays; after a run error, the sources before
+  the failing one keep their state and the failing one rolls back, its
+  failed assertions discarded unprinted; after a source that cannot be
+  read or does not compile, nothing has run and the session starts empty.
+- The run's output comes first, then the session's, starting with the line
+  REPL's banner; the workspace opens on the alternate screen, so the run's
+  output is in view again when it closes. The session's `.json` and
+  `.graph` settings start from `--json` and `--graph`, and `--max-steps`
+  and `--now` apply to the run and to every submission.
+- The exit status is 1 when the run fails, whatever the session does, and
+  otherwise the session's, 0 when it ends normally. `-i` without a source
+  opens the session exactly as `nucleoid` does, and with `--check` or
+  `--stdin` it is a usage error with exit status 2: a check runs nothing,
+  and a program read from standard input leaves nothing for the session to
+  read. `--help` lists the option after `--stdin`. The
+  [normative contract](../nucleoid.spec.md#interactive-sessions-after-runs)
+  gives the output order and exit statuses.

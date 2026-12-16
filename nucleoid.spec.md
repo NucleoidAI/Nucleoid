@@ -37351,9 +37351,12 @@ assert(solo.map(s -> s.node), ["alone"])
   `-e 2: ReferenceError: total is not defined (line 1, column 1)`,
   `-e 1: assertion failed: expected 5, got 2`. The name is the same for
   `--eval`.
-- An invocation with an inline text and no file runs its texts and exits;
-  it opens neither the line REPL nor the full-screen workspace, and
-  `--plain` has no effect.
+- Without `-i`, an invocation with an inline text and no file runs its
+  texts and exits; it opens neither the line REPL nor the full-screen
+  workspace, and `--plain` has no effect. With `-i` it opens the session
+  after the texts run, as
+  [interactive sessions after runs](#interactive-sessions-after-runs)
+  specifies.
 - `nucleoid --check -e CODE`, alone or with files, compiles every source
   as a run does and runs nothing. It prints nothing and exits with status
   0 when every source compiles, and otherwise prints the first failure, as
@@ -37438,3 +37441,93 @@ assert(solo.map(s -> s.node), ["alone"])
   and `--check` without a source keeps its usage error naming `<FILE>`. No
   syntax, keyword, lexer token, built-in, library API or dependency is
   added.
+
+## Interactive sessions after runs
+
+- [NUC 216](docs/nuc-0216.md) lets the command line open the interactive
+  session after a run, as `python -i` does. `nucleoid -i FILE`, or
+  `nucleoid --interactive FILE`, runs its sources exactly as
+  `nucleoid FILE` runs them, printing the same output, and then, instead of
+  exiting, opens the interactive session on the same runtime. The session
+  therefore holds every class, instance, declaration and rule that the
+  sources filed, to query and extend.
+- The session is the one the bare command opens: the full-screen
+  workspace when standard input and standard output are both terminals and
+  `--plain` is not given, and the line REPL otherwise.
+- `-i` is a flag and takes no value. It may stand anywhere among the
+  options, before, between or after the files and the inline texts given
+  with `-e`, which are the sources of a [multi-file run](#multi-file-runs)
+  and of [inline program arguments](#inline-program-arguments), in their
+  order.
+- **The run.** Every source is read, compiled and run exactly as without
+  `-i`, and the run prints exactly what it prints without `-i`: on success
+  the last source's result, with `--json` as JSON, then the graph with
+  `--graph`, then the failed assertions of every source; on failure, the
+  error that ends it, named after its source when there are several.
+- **The session.** The session then opens and prints exactly what the bare
+  command's session prints, starting with the line REPL's banner, on the
+  runtime that the run left. The invocation's standard output is therefore
+  the run's standard output followed by the session's, and its standard
+  error the run's standard error followed by the session's. The session's
+  errors and failed assertions carry no source name, as in the bare
+  session.
+- **After a failure.** The session opens whatever the run's outcome:
+  - after failed assertions, and after an error that serializing the last
+    result raises, every source has run, and its state stays;
+  - after a run error, the sources before the failing one keep what they
+    filed, the failing source's run rolls back, as every failed run does,
+    and the sources after it do not run. The failing source's failed
+    assertions, which the run does not print, are discarded with it, so
+    the session reports none of them;
+  - after a source that cannot be read or does not compile, nothing has
+    run, so the session starts on an empty runtime.
+- **Settings.** `--max-steps N` and `--now TIME` configure the runtime, so
+  they apply to every source's run and to every submission of the session;
+  `.clear` clears the run's state and keeps them. The session's `.json` and
+  `.graph` settings start from `--json` and `--graph`, as they do without a
+  source.
+- **Exit status.** The invocation exits with status 1 when the run fails, as
+  `nucleoid FILE` would exit with status 1, whatever the session does.
+  Otherwise it exits with the session's status: 0 when the session ends at
+  the end of its input, with `.exit` or `.quit`, or when the workspace
+  quits, and 1 when the session itself fails, as when its input is not
+  UTF-8:
+  `nucleoid: interactive input failed: stream did not contain valid UTF-8`.
+  As in the bare session, the errors and failed assertions of the
+  session's submissions do not change it.
+- **No source.** `nucleoid -i`, with neither a file nor an inline text, opens
+  the session exactly as `nucleoid` does, with the same options and the
+  same output, so `nucleoid -i --plain` is `nucleoid --plain`.
+- **The workspace.** The workspace takes over the terminal's alternate
+  screen, so the run's output stays on the main screen: it is printed
+  before the workspace opens and is in view again when the workspace
+  closes.
+- **`--check` and `--stdin`.** `-i` cannot be combined with either. Clap
+  rejects the combination with its usage error, naming both options in
+  command-line order, as
+  `error: the argument '--interactive' cannot be used with '--check'` or
+  `error: the argument '--stdin' cannot be used with '--interactive'`, and
+  exit status 2, before any source is read. `--check` runs nothing, so
+  there is no state for a session to hold, and `--stdin` reads standard
+  input to its end, so a session reading the same pipe would find nothing
+  left to read. `--check` without `-i` and without a source keeps its usage
+  error naming `<FILE>`.
+- **Short flags.** As clap bundles short flags, `-ie CODE` is `-i -e CODE`,
+  and `-ih` and `-iV` print the help and the version. `-ei` stays the
+  inline text `i`, since `-e` takes the rest of its argument as its value.
+  `-i` given twice is clap's usage error
+  `error: the argument '--interactive' cannot be used multiple times`, and
+  `--interactive=VALUE` is
+  `error: unexpected value 'VALUE' for '--interactive' found; no more were expected`,
+  both with exit status 2.
+- **Help.** `--help` and `-h` list `-i, --interactive` with
+  `Open the interactive session after running the program`, after
+  `--stdin`; every other line, the usage line
+  `Usage: nucleoid [OPTIONS] [FILE]` among them, keeps its text and place.
+- Every command line without `-i` or `--interactive` as an option behaves
+  exactly as before, apart from the one line that `--help` and `-h` gain;
+  at the accepted revision both options were the usage error
+  `error: unexpected argument '-i' found`, or `'--interactive'`, with exit
+  status 2. A file named `-i` still runs after `--`, and `-e -i` still runs
+  the inline text `-i`. No syntax, keyword, lexer token, built-in, library
+  API or dependency is added.

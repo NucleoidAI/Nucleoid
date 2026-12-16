@@ -109,6 +109,14 @@ struct Cli {
     stdin: bool,
 
     #[arg(
+        short = 'i',
+        long,
+        conflicts_with_all = ["check", "stdin"],
+        help = "Open the interactive session after running the program"
+    )]
+    interactive: bool,
+
+    #[arg(
         short = 'e',
         long = "eval",
         value_name = "CODE",
@@ -158,6 +166,21 @@ fn main() -> ExitCode {
         return session(&mut runtime, &cli);
     }
 
+    let run = execute(&mut runtime, origins, &cli);
+    if !cli.interactive {
+        return run;
+    }
+
+    debug_assert!(!cli.check && !cli.stdin);
+    let interaction = session(&mut runtime, &cli);
+    if run == ExitCode::SUCCESS {
+        interaction
+    } else {
+        run
+    }
+}
+
+fn execute(runtime: &mut Runtime, origins: Vec<Origin<'_>>, cli: &Cli) -> ExitCode {
     let naming = Naming::of(&origins);
     let sources = match compile_all(origins, naming) {
         Ok(sources) => sources,
@@ -168,7 +191,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    run_all(&mut runtime, &sources, naming, &cli)
+    run_all(runtime, &sources, naming, cli)
 }
 
 fn session(runtime: &mut Runtime, cli: &Cli) -> ExitCode {
@@ -283,6 +306,7 @@ fn run_all(runtime: &mut Runtime, sources: &[Source<'_>], naming: Naming, cli: &
                 last = Some((origin, value));
             }
             Err(error) => {
+                let _: Vec<AssertionFailure> = runtime.take_assertions();
                 naming.report(origin, error);
                 return ExitCode::FAILURE;
             }
