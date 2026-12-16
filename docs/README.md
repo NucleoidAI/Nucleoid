@@ -3865,7 +3865,7 @@ assert(copied, -3)
 | `Math` | `pow`, `sqrt`, `floor`, `round`, `max`, `min`, `clamp` ([NUC 21](nuc-0021.md)), `lerp` ([NUC 22](nuc-0022.md)), `saturate` ([NUC 23](nuc-0023.md)), `smoothstep(lower, upper, value)` (accepted [NUC 33](nuc-0033.md)), `smootherstep(lower, upper, value)` (accepted [NUC 35](nuc-0035.md)), `remap(start, end, targetStart, targetEnd, value)` (accepted [NUC 39](nuc-0039.md)), `copySign(value, sign)` ([NUC 142](nuc-0142.md)), `hypot(value, ...)` ([NUC 159](nuc-0159.md)) |
 | `String` | `String.fromCharCode`; instance `charAt`, `length`, `lower`, `trim` and `strip`, their C# alias `Trim()` ([NUC 160](nuc-0160.md)), `replace`, `replaceAll` (accepted [NUC 42](nuc-0042.md)), `repeat`, `split`, `padStart` and `padEnd` ([NUC 111](nuc-0111.md)), their padding aliases `rjust` and `PadLeft` of `padStart` and `ljust` and `PadRight` of `padEnd` ([NUC 157](nuc-0157.md)), Python's `startswith`, `endswith` and `join(items)`, with the separator as the receiver ([NUC 110](nuc-0110.md)), Rust's `starts_with(prefix)` and `ends_with(suffix)` ([NUC 132](nuc-0132.md)), Swift's `hasPrefix(prefix)` and `hasSuffix(suffix)` ([NUC 186](nuc-0186.md)), the size and emptiness methods `length()`, `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the case conversion aliases `uppercase()`, `to_uppercase()` and `uppercased()` of `toUpperCase()`, and `lowercase()`, `to_lowercase()` and `lowercased()` of `toLowerCase()` ([NUC 118](nuc-0118.md)), and the reversals `reverse()` and `reversed()`, exactly `text[::-1]` ([NUC 131](nuc-0131.md)) |
 | `Date` | `Date()`, `Date(string)`, `Date(number)`, `Date.now()`, `Date.parse()`; instance `getTime`, `getYear`, `toDateString` |
-| `List` | `push`, `pop`, `filter`, `map`, their Ruby aliases `select` and `collect` ([NUC 134](nuc-0134.md)), `flatMap` (accepted [NUC 41](nuc-0041.md)), `flat` ([NUC 103](nuc-0103.md)), `reduce`, `find`, `some`, `every`, `slice`, `reverse` (a new list in reverse order), `sort` (in place, [NUC 58](nuc-0058.md)), `join`, `length`, and the queries `at`, `includes`, `indexOf`, `lastIndexOf`, `findIndex`, `findLast`, `findLastIndex` and `concat` ([NUC 61](nuc-0061.md)), `sum` ([NUC 68](nuc-0068.md)), `max` and `min` ([NUC 69](nuc-0069.md)), `distinct` ([NUC 71](nuc-0071.md)), `count(predicate)` ([NUC 73](nuc-0073.md)), `mode` ([NUC 75](nuc-0075.md)), `maxBy` and `minBy` ([NUC 77](nuc-0077.md)), `average` ([NUC 80](nuc-0080.md)), `median` ([NUC 84](nuc-0084.md)), `sortBy` ([NUC 105](nuc-0105.md)), `partition` ([NUC 108](nuc-0108.md)), `product` ([NUC 114](nuc-0114.md)), `variance` and `stdev` ([NUC 123](nuc-0123.md)), `quantile` ([NUC 124](nuc-0124.md)), `zip(other)` and `zip(other, combine)` ([NUC 129](nuc-0129.md)), `chunk(size)` ([NUC 184](nuc-0184.md)), `transpose()` ([NUC 190](nuc-0190.md)), `windows(size)` ([NUC 192](nuc-0192.md)), `repeat(count)` ([NUC 197](nuc-0197.md)), `cumsum()` and `cumsum(selector)` ([NUC 208](nuc-0208.md)), `takeWhile(predicate)` and `dropWhile(predicate)` ([NUC 209](nuc-0209.md)), the size and emptiness aliases `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the first and last element aliases `first()`, `last()`, `first(predicate)` and `last(predicate)` ([NUC 117](nuc-0117.md)), the reversal aliases `reversed()` and `toReversed()` of `reverse()` ([NUC 131](nuc-0131.md)), the Swift alias `allSatisfy(predicate)` of `every(predicate)` ([NUC 186](nuc-0186.md)), the copy aliases `copy()`, `toList()`, `to_vec()` and `clone()` of `slice()` ([NUC 193](nuc-0193.md)), the C# LINQ aliases `Where`, `Select`, `SelectMany`, `All`, `Any`, `Count`, `Sum`, `Min`, `Max`, `Average`, `First`, `Last`, `Distinct` and `Contains` of `filter`, `map`, `flatMap`, `every`, `isNotEmpty()` or `some`, `size()` or `count`, and the queries of the same lowercase names ([NUC 212](nuc-0212.md)), and the Kotlin aggregate aliases `sumOf`, `maxOf` and `minOf` of `sum`, `max` and `min` ([NUC 183](nuc-0183.md)); `sum`, `max`, `min` and `mode` also read as `sum of list` ([NUC 75](nuc-0075.md) revision 2) |
+| `List` | `push`, `pop`, `filter`, `map`, their Ruby aliases `select` and `collect` ([NUC 134](nuc-0134.md)), `flatMap` (accepted [NUC 41](nuc-0041.md)), `flat` ([NUC 103](nuc-0103.md)), `reduce`, `find`, `some`, `every`, `slice`, `reverse` (a new list in reverse order), `sort` (in place, [NUC 58](nuc-0058.md)), `join`, `length`, and the queries `at`, `includes`, `indexOf`, `lastIndexOf`, `findIndex`, `findLast`, `findLastIndex` and `concat` ([NUC 61](nuc-0061.md)), `sum` ([NUC 68](nuc-0068.md)), `max` and `min` ([NUC 69](nuc-0069.md)), `distinct` ([NUC 71](nuc-0071.md)), `count(predicate)` ([NUC 73](nuc-0073.md)), `mode` ([NUC 75](nuc-0075.md)), `maxBy` and `minBy` ([NUC 77](nuc-0077.md)), `average` ([NUC 80](nuc-0080.md)), `median` ([NUC 84](nuc-0084.md)), `sortBy` ([NUC 105](nuc-0105.md)), `partition` ([NUC 108](nuc-0108.md)), `product` ([NUC 114](nuc-0114.md)), `variance` and `stdev` ([NUC 123](nuc-0123.md)), `quantile` ([NUC 124](nuc-0124.md)), `zip(other)` and `zip(other, combine)` ([NUC 129](nuc-0129.md)), `chunk(size)` ([NUC 184](nuc-0184.md)), `transpose()` ([NUC 190](nuc-0190.md)), `windows(size)` ([NUC 192](nuc-0192.md)), `repeat(count)` ([NUC 197](nuc-0197.md)), `cumsum()` and `cumsum(selector)` ([NUC 208](nuc-0208.md)), `takeWhile(predicate)` and `dropWhile(predicate)` ([NUC 209](nuc-0209.md)), the size and emptiness aliases `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the first and last element aliases `first()`, `last()`, `first(predicate)` and `last(predicate)` ([NUC 117](nuc-0117.md)), the reversal aliases `reversed()` and `toReversed()` of `reverse()` ([NUC 131](nuc-0131.md)), the Swift alias `allSatisfy(predicate)` of `every(predicate)` ([NUC 186](nuc-0186.md)), the copy aliases `copy()`, `toList()`, `to_vec()` and `clone()` of `slice()` ([NUC 193](nuc-0193.md)), the C# LINQ aliases `Where`, `Select`, `SelectMany`, `All`, `Any`, `Count`, `Sum`, `Min`, `Max`, `Average`, `First`, `Last`, `Distinct` and `Contains` of `filter`, `map`, `flatMap`, `every`, `isNotEmpty()` or `some`, `size()` or `count`, and the queries of the same lowercase names ([NUC 212](nuc-0212.md)), the C# List aliases `Find`, `FindLast`, `FindIndex` and `FindLastIndex` of the queries of the same lowercase names, `FindAll` of `filter`, `ConvertAll` of `map`, `Exists` of `some`, `TrueForAll` of `every`, and `IndexOf` and `LastIndexOf` of `indexOf` and `lastIndexOf` with one argument ([NUC 213](nuc-0213.md)), and the Kotlin aggregate aliases `sumOf`, `maxOf` and `minOf` of `sum`, `max` and `min` ([NUC 183](nuc-0183.md)); `sum`, `max`, `min` and `mode` also read as `sum of list` ([NUC 75](nuc-0075.md) revision 2) |
 | `Class` | the global list of declared types; `Class.length` |
 
 ```
@@ -4329,6 +4329,48 @@ readings.push(26)
   `Nucleoid keeps readings live with the LINQ names Where Any Count and Average`
   in `tests/reference.md`. The
   [root contract](../nucleoid.spec.md#c-linq-query-method-aliases) and its
+  three entries define the results, liveness and rollback.
+
+### C# List method aliases
+
+```
+readings = [21, 19, 24, 19]
+warm = readings.FindAll(r => r > 20)
+hot = readings.Exists(r => r > 25)
+assert: [warm, hot, readings.FindIndex(r => r < 20), readings.IndexOf(19)], [[21, 24], false, 1, 1]
+readings.push(26)
+[warm, hot, readings.LastIndexOf(19)]
+```
+
+- [NUC 213](nuc-0213.md) adds the query methods of C#'s `List<T>` to lists
+  and class populations, as names of the accepted queries: `Find`,
+  `FindLast`, `FindIndex` and `FindLastIndex` are the queries of the same
+  lowercase names, `FindAll` is `filter`, `ConvertAll` is `map`, `Exists`
+  is `some` and `TrueForAll` is `every`.
+- `IndexOf(value)` and `LastIndexOf(value)` are `indexOf` and
+  `lastIndexOf` with exactly one argument. With none or with more they keep
+  the error of an unknown method, since the accepted spellings would ignore
+  C#'s start index and count. `warm` and `hot` are declarations, so the
+  pushed reading joins `warm` and turns `hot` true, and the last line holds
+  `[21, 24, 26]`, `true` and `3`, the last position of `19`.
+- A call of an alias is its accepted spelling's call: the same arguments,
+  result, liveness and errors, which name the accepted spelling, so
+  `readings.FindAll(5)` raises `TypeError("filter expects a function")`.
+- Calls render as written: after `warm = readings.FindAll(r => r > 20)`, the
+  rule that `why` shows is `warm = readings.FindAll(function())`. Only calls
+  on lists and class populations change: objects and instances keep their
+  own members, strings and numbers keep their errors, and reads such as
+  `readings.Find` without a call stay undefined.
+- These are C#'s names, not C#'s semantics: `Find` and `FindLast` give
+  `null` when nothing matches, where C# gives the element type's default
+  value, `0` for a list of numbers; `IndexOf` compares structurally, where
+  C#'s default equality compares instances of a class without its own
+  `Equals` by reference; and a query runs when it is evaluated and stays
+  live.
+- This is the executable entry
+  `Nucleoid keeps readings live with the C# List names FindAll Exists FindIndex IndexOf and LastIndexOf`
+  in `tests/reference.md`. The
+  [root contract](../nucleoid.spec.md#c-list-method-aliases) and its
   three entries define the results, liveness and rollback.
 
 ### Reactive string padding
@@ -8019,6 +8061,10 @@ items.to_vec()  Name.clone()           Rust spellings: exactly items.slice(), Na
 items.Where(f)  items.Select(f)        C# LINQ spellings: exactly items.filter(f), items.map(f); SelectMany is flatMap (NUC 212)
 items.Any()  items.Count(f)            C# LINQ spellings: Any() is isNotEmpty(), Any(f) is some(f); Count() is size(), Count(f) is count(f) (NUC 212)
 Name.All(f)  Name.Sum(f)  First        C# LINQ spellings: every, sum, first; also Min, Max, Average, Last, Distinct, Contains (NUC 212)
+items.Find(f)  items.FindLast(f)       C# List spellings: exactly items.find(f), items.findLast(f); also FindIndex, FindLastIndex (NUC 213)
+items.FindAll(f)  Name.ConvertAll(f)   C# List spellings: exactly items.filter(f), Name.map(f) (NUC 213)
+items.Exists(f)  Name.TrueForAll(f)    C# List spellings: exactly items.some(f), Name.every(f); TrueForAll is true when empty (NUC 213)
+items.IndexOf(v)  items.LastIndexOf(v) C# List spellings: exactly items.indexOf(v), items.lastIndexOf(v), with one argument only (NUC 213)
 mode of items  sum of Name.map(f)      noun query: exactly items.mode(), Name.map(f).sum() (NUC 75)
 sum of items ** 2                      a noun query applies to the whole power: sum of (items ** 2) (NUC 75)
 

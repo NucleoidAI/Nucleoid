@@ -5134,6 +5134,31 @@ Truck(load=1, free=true)
   load drops to 1. See [NUC 212](nuc-0212.md) and the
   [root contract](../nucleoid.spec.md#c-linq-query-method-aliases).
 
+## C# List method aliases
+
+**C# List names keep a hotel's free rooms live and book the last one**
+
+```nuc
+class Room
+Room(number=101, free=false)
+Room(number=102, free=true)
+Room(number=103, free=true)
+vacant = Room.FindAll(r => r.free).ConvertAll(r => r.number)
+assert: [vacant, Room.TrueForAll(r => r.free), Room.Find(r => r.free).number], [[102, 103], false, 102]
+Room.FindLast(r => r.free).free = false
+Room(number=104, free=true)
+[vacant, Room.FindLastIndex(r => !r.free)]
+# return: [[102,104],2]
+```
+
+- `Room.FindAll(r => r.free)` lists the free rooms in population order, and
+  `ConvertAll(r => r.number)` takes their numbers, as `filter` and `map` do.
+  `Find` and `FindLast` give the first and the last free room, and
+  `FindLastIndex` the position of the last room that is not free.
+- `vacant` is a declaration, so booking room 103 drops it and the new room
+  104 joins it. See [NUC 213](nuc-0213.md) and the
+  [root contract](../nucleoid.spec.md#c-list-method-aliases).
+
 ## Indexed repeat loops
 
 **An indexed repeat loop pairs each closing bracket with its opening one**

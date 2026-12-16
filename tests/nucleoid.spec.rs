@@ -24448,6 +24448,61 @@ t.members = []
 # return: [[],false]"#);
 }
 
+/// Nucleoid finds readings and their positions with the C# List names Find FindLast FindIndex FindLastIndex IndexOf and LastIndexOf
+#[rustfmt::skip]
+#[test]
+fn finds_readings_and_their_positions_with_the_c_list_names_find_findlast_findindex_findlastindex_indexof_and_lastindexof() {
+    runner()("readings = [23, 17, 25, 18, 23, 21]\nwarm = readings.Find(r => r > 20)\ncool = readings.FindLast(r => r < 20)\nspans = [readings.FindIndex(r => r < 20), readings.FindLastIndex(r => r > 20)]\nassert: [warm, cool, spans, readings.IndexOf(23), readings.LastIndexOf(23)], [23, 18, [1, 5], 0, 4]\nreadings = [26, 31]\n[warm, cool, spans]\n# return: [26,null,[-1,1]]");
+    let mut run = runner();
+    run("readings = [23, 17, 25, 18, 23, 21]");
+    run("warm = readings.Find(r => r > 20)");
+    run("cool = readings.FindLast(r => r < 20)");
+    run("spans = [readings.FindIndex(r => r < 20), readings.FindLastIndex(r => r > 20)]");
+    assert_eq!(run("[warm, cool, spans, readings.IndexOf(23), readings.LastIndexOf(23)]"), serde_json::json!([23, 18, [1, 5], 0, 4]));
+    run("readings = [26, 31]");
+    run(r#"[warm, cool, spans]
+
+# return: [26,null,[-1,1]]"#);
+}
+
+/// Nucleoid queries the tickets of a class with the C# List names and follows new and changed tickets
+#[rustfmt::skip]
+#[test]
+fn queries_the_tickets_of_a_class_with_the_c_list_names_and_follows_new_and_changed_tickets() {
+    let mut run = runner();
+    run(r#"class Ticket
+Ticket(level=1, open=true)
+Ticket(level=3, open=true)
+Ticket(level=2, open=false)
+openLevels = Ticket.FindAll(t => t.open).ConvertAll(t => t.level)
+urgent = Ticket.Exists(t => t.open && t.level > 2)
+routine = Ticket.TrueForAll(t => t.level < 4)
+assert: [openLevels, urgent, routine], [[1, 3], true, true]
+Ticket.Find(t => t.level > 1).open = false
+Ticket(level=5, open=true)
+[openLevels, urgent, routine]
+# return: [[1,5],true,false]"#);
+}
+
+/// Nucleoid uses the C# List names in a class level rule and a function and rolls back a predicate that is not a function
+#[rustfmt::skip]
+#[test]
+fn uses_the_c_list_names_in_a_class_level_rule_and_a_function_and_rolls_back_a_predicate_that_is_not_a_function() {
+    let mut run = runner();
+    run(r#"class Shelf
+low = b => b.qty < 3
+$Shelf.reorder = $Shelf.bins.FindAll(low).ConvertAll(b => b.name)
+def stocked(shelf): return shelf.bins.TrueForAll(b => b.qty > 0)
+s = Shelf(bins=[{name: "nut", qty: 5}, {name: "bolt", qty: 1}, {name: "pin", qty: 0}])
+assert: [s.reorder, stocked(s), s.bins.Exists(low)], [["bolt", "pin"], false, true]
+s.bins.push({name: "cap", qty: 2})
+assert: s.reorder, ["bolt", "pin", "cap"]
+try: low = 4 catch: assert: [error, s.reorder.length], ["TypeError: filter expects a function", 3]
+s.bins = [{name: "rod", qty: 6}]
+[s.reorder, stocked(s)]
+# return: [[],true]"#);
+}
+
 /// Nucleoid numbers instances with the index of a repeat loop and links each to the one before
 #[rustfmt::skip]
 #[test]

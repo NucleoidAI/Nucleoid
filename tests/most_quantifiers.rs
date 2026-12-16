@@ -443,7 +443,7 @@ fn only_the_new_cases_write_most_quantifiers_and_they_run_every_assertion() {
     assert_eq!(written, 6);
     assert_eq!(assertions, 10);
     assert_eq!(returns, 6);
-    assert_eq!(cases, 1593);
+    assert_eq!(cases, 1599);
 }
 
 #[test]

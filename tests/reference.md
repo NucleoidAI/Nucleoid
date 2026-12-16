@@ -3349,6 +3349,16 @@ readings.push(26)
 [warm, hot, readings.Average()]
 # return: [[21,24,26],true,21.6]
 ---
+# Nucleoid keeps readings live with the C# List names FindAll Exists FindIndex IndexOf and LastIndexOf
+
+readings = [21, 19, 24, 19]
+warm = readings.FindAll(r => r > 20)
+hot = readings.Exists(r => r > 25)
+assert: [warm, hot, readings.FindIndex(r => r < 20), readings.IndexOf(19)], [[21, 24], false, 1, 1]
+readings.push(26)
+[warm, hot, readings.LastIndexOf(19)]
+# return: [[21,24,26],true,3]
+---
 # Nucleoid builds linked steps with an indexed repeat loop and keeps the last index
 
 class Step

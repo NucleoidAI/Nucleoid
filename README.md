@@ -3695,6 +3695,28 @@ cart.push({name: "desk", price: 90})
   10 before `Select` takes their names. See the
   [root contract](nucleoid.spec.md#c-linq-query-method-aliases).
 
+## C# List method aliases
+
+**C# List names keep a playlist's short tracks live and find its last short one**
+
+```nuc
+tracks = [{title: "Intro", secs: 95}, {title: "Storm", secs: 310}, {title: "Calm", secs: 240}]
+short = tracks.FindAll(t => t.secs < 300).ConvertAll(t => t.title)
+assert: [short, tracks.Exists(t => t.secs > 300), tracks.FindIndex(t => t.secs > 200)], [["Intro", "Calm"], true, 1]
+tracks.push({title: "Coda", secs: 120})
+[short, tracks.FindLast(t => t.secs < 300).title]
+# return: [["Intro","Calm","Coda"],"Coda"]
+```
+
+- [NUC 213](docs/nuc-0213.md) adds the query methods of C#'s `List<T>` to
+  lists and class instance lists, as names of the accepted queries:
+  `FindAll` is `filter`, `ConvertAll` is `map`, `Exists` is `some`,
+  `FindIndex` is `findIndex` and `FindLast` is `findLast`, among ten.
+- `short` is a declaration, so the pushed track joins it: `FindAll` keeps
+  the tracks under five minutes before `ConvertAll` takes their titles, and
+  `FindLast` finds the last of them. See the
+  [root contract](nucleoid.spec.md#c-list-method-aliases).
+
 ## Indexed repeat loops
 
 **An indexed repeat loop pairs every player with each one listed before**

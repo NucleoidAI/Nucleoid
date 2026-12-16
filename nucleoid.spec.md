@@ -1306,6 +1306,124 @@ operator-chain diagnostics and source positions are preserved.
   specify the executable behavior. `tests/linq_query_aliases.rs` executes
   the rest.
 
+## C# List method aliases
+
+- [NUC 213](docs/nuc-0213.md) adds the query methods of C#'s `List<T>` to
+  lists and class populations, each a name of the accepted query that does
+  the same work. No token, keyword, global name, error type or message is
+  added.
+- The ten names and their accepted spellings:
+  - `Find(f)` is `find(f)`, `FindLast(f)` is `findLast(f)`, `FindIndex(f)`
+    is `findIndex(f)` and `FindLastIndex(f)` is `findLastIndex(f)`;
+  - `FindAll(f)` is `filter(f)` and `ConvertAll(f)` is `map(f)`;
+  - `Exists(f)` is `some(f)` and `TrueForAll(f)` is `every(f)`;
+  - `IndexOf(value)` is `indexOf(value)` and `LastIndexOf(value)` is
+    `lastIndexOf(value)`, with exactly one argument.
+- **Arguments.** `IndexOf` and `LastIndexOf` map only when exactly one
+  argument is written. With none, two or more they keep the error of an
+  unknown method, such as `TypeError("xs.IndexOf is not a function")`:
+  C#'s second argument is a start index and its third a count, which
+  `indexOf` and `lastIndexOf` ignore, so `[3, 1, 4, 1].IndexOf(1, 2)`
+  raises where C# gives `3`. Every other alias passes its arguments to its
+  accepted spelling unchanged, so C#'s overloads that take a start index
+  first raise the accepted spelling's error: `xs.FindIndex(2, f)` raises
+  `TypeError("findIndex expects a function")`, as `xs.findIndex(2, f)`
+  does. A callback receives the item alone, as C#'s `Predicate<T>` and
+  `Converter<TInput, TOutput>` do, so a second parameter reads `null`. The
+  receiver is read first, then every argument once, left to right, and an
+  argument's error, such as `ReferenceError("missing is not defined")`,
+  propagates before the query runs.
+- **Meaning.** A call of an alias is its accepted spelling's call: the same
+  result, reads, dependencies, liveness and rollback, and the same reading
+  under `.value`, `:=`, `suppose`, `why` and `affects`. Errors name the
+  accepted spelling: `xs.FindAll(5)` raises
+  `TypeError("filter expects a function")` and `Item.Find(5)` raises
+  `TypeError("find expects a function")`. On an empty receiver `Find` and
+  `FindLast` give `null`, `FindIndex`, `FindLastIndex`, `IndexOf` and
+  `LastIndexOf` give `-1`, `FindAll` and `ConvertAll` give `[]`, `Exists`
+  gives `false` and `TrueForAll` gives `true`.
+- **Receivers.** A list however it is reached, including a literal, a name,
+  a property, an index or a slice, a call or query result, a range, a
+  `.value` snapshot and a list read from a state version; and a declared
+  class's instances, named by the class, by a variable or parameter that
+  holds it, or by `$Name` outside a class-level rule or conditional. On a
+  class name the population query wins over an instance method of the same
+  name, as `Name.find(f)` does, and the instances keep calling the method:
+  `T.Exists(f)` tests the instances of `T` even when `T` declares
+  `def Exists()`.
+- **Live.** A declaration or class-level rule that holds an alias call
+  depends on what its receiver and its arguments read, as one holding the
+  accepted spelling does: `cool = readings.FindLast(r => r < 20)` follows
+  pushes and replacements of `readings`,
+  `openLevels = Ticket.FindAll(t => t.open).ConvertAll(t => t.level)`
+  follows new and changed tickets, and
+  `$Shelf.reorder = $Shelf.bins.FindAll(low).ConvertAll(b => b.name)`
+  follows each shelf's bins and the predicate `low`. Errors roll back
+  through the existing transaction.
+- **Per evaluation.** The receiver decides the reading each time a call is
+  evaluated. When a later write replaces a held receiver with another kind
+  of value, the re-evaluated call reads its name on that value, as it reads
+  any other method name. After `n = xs.IndexOf(1)` over a list, writing
+  `xs = "abc"` raises `TypeError("abc.IndexOf is not a function")` and
+  rolls back, where `xs.indexOf(1)` searches the string; writing `xs = 5`
+  raises `TypeError("number.IndexOf is not a function")` and rolls back;
+  and an object whose `IndexOf` is a function runs it.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys show
+  the call as written, its lambdas as `function()` as for every call, so
+  `why late` after `late = xs.FindAll(x => x > 1)` shows the rule
+  `late = xs.FindAll(function())` and `late` read from `xs`.
+- **Unchanged.** Only calls of the ten names on a list or class population
+  receiver change, those of `IndexOf` and `LastIndexOf` only with one
+  argument; each raised `TypeError("<receiver>.<Name> is not a function")`,
+  or an argument's error first, which stays.
+  - Objects and instances keep their routing: instance methods and callable
+    properties with these names keep running, a property of such a name
+    that is not a function keeps its `TypeError`, and a missing member stays
+    undefined: after `o = {a: 1}`, `typeof o.Find(x => x)` is
+    `"undefined"`. Inside a class-level rule or conditional `$Name` is the
+    instance, so `$Name.Find(f)` there keeps calling the instance's method
+    or giving undefined.
+  - Strings, numbers, booleans, functions, dates and regular expressions
+    keep their `TypeError`: `"abc".IndexOf("b")` raises
+    `TypeError("abc.IndexOf is not a function")`, where `"abc".indexOf("b")`
+    is `1`, and `(5).Exists(f)` raises
+    `TypeError("number.Exists is not a function")`.
+  - A class declared as `Math`, `Number`, `String` or `Date` reaches that
+    namespace's static methods, so `Math.Find(1)` keeps raising
+    `TypeError("Math.Find is not a function")`. `Boolean`, `Class`,
+    `Object`, `List`, `Function`, `JSON` and `RegExp`, without a declared
+    class of that name, keep `ReferenceError("<name> is not defined")`.
+  - A `null` or undefined receiver stays undefined without evaluating the
+    arguments. Reads without a call stay undefined, among them `xs.Find`
+    and C#'s properties `xs.Count` and `xs.Capacity`, and `xs.Find = 1`
+    keeps raising `TypeError("Cannot assign 'Find' on list")`. Functions
+    and variables named like the aliases keep their readings,
+    `Find([1, 2])` keeps raising `ReferenceError("Find is not defined")`,
+    `x is Exists` still reads the text `"Exists"`, and `xs |> FindAll`
+    keeps raising `TypeError("FindAll is not an operation")`.
+  - Other names keep the error of an unknown method, among them
+    `List<T>`'s `Add`, `AddRange`, `Insert`, `InsertRange`, `Remove`,
+    `RemoveAt`, `RemoveRange`, `RemoveAll`, `Clear`, `Sort`, `Reverse`,
+    `ForEach`, `GetRange`, `BinarySearch`, `CopyTo` and `ToArray`, and the
+    aliases spelled in another case, such as `findAll`, `exists`,
+    `trueForAll` and `FINDALL`.
+- **Source-language differences.**
+  - `Find` and `FindLast` give `null` when nothing matches, as C# does for
+    a reference type, where C# gives the element type's default value for a
+    value type, `0` for a list of numbers.
+  - `IndexOf` and `LastIndexOf` compare structurally, as `indexOf` and
+    `lastIndexOf` do, so `[{a: 1}].IndexOf({a: 1})` is `0`, where C#'s
+    default equality compares instances of a class without its own
+    `Equals` by reference.
+  - C# runs these methods once, when they are called. Here a call runs
+    each time it is evaluated, and a declaration that holds it stays live.
+- The three entries beginning
+  `Nucleoid finds readings and their positions with the C# List names Find FindLast FindIndex FindLastIndex IndexOf and LastIndexOf`
+  through
+  `Nucleoid uses the C# List names in a class level rule and a function and rolls back a predicate that is not a function`
+  specify the executable behavior. `tests/csharp_list_aliases.rs` executes
+  the rest.
+
 ## Reactive string padding
 
 - [NUC 111](docs/nuc-0111.md) adds JavaScript's standard padding methods to
@@ -34112,6 +34230,47 @@ try: pick = "skills" catch: assert: [error, t.skills.length], ["TypeError: flatM
 t.members = []
 [t.skills, t.staffed]
 # return: [[],false]
+---
+# Nucleoid finds readings and their positions with the C# List names Find FindLast FindIndex FindLastIndex IndexOf and LastIndexOf
+
+readings = [23, 17, 25, 18, 23, 21]
+warm = readings.Find(r => r > 20)
+cool = readings.FindLast(r => r < 20)
+spans = [readings.FindIndex(r => r < 20), readings.FindLastIndex(r => r > 20)]
+assert: [warm, cool, spans, readings.IndexOf(23), readings.LastIndexOf(23)], [23, 18, [1, 5], 0, 4]
+readings = [26, 31]
+[warm, cool, spans]
+# return: [26,null,[-1,1]]
+---
+# Nucleoid queries the tickets of a class with the C# List names and follows new and changed tickets
+
+class Ticket
+Ticket(level=1, open=true)
+Ticket(level=3, open=true)
+Ticket(level=2, open=false)
+openLevels = Ticket.FindAll(t => t.open).ConvertAll(t => t.level)
+urgent = Ticket.Exists(t => t.open && t.level > 2)
+routine = Ticket.TrueForAll(t => t.level < 4)
+assert: [openLevels, urgent, routine], [[1, 3], true, true]
+Ticket.Find(t => t.level > 1).open = false
+Ticket(level=5, open=true)
+[openLevels, urgent, routine]
+# return: [[1,5],true,false]
+---
+# Nucleoid uses the C# List names in a class level rule and a function and rolls back a predicate that is not a function
+
+class Shelf
+low = b => b.qty < 3
+$Shelf.reorder = $Shelf.bins.FindAll(low).ConvertAll(b => b.name)
+def stocked(shelf): return shelf.bins.TrueForAll(b => b.qty > 0)
+s = Shelf(bins=[{name: "nut", qty: 5}, {name: "bolt", qty: 1}, {name: "pin", qty: 0}])
+assert: [s.reorder, stocked(s), s.bins.Exists(low)], [["bolt", "pin"], false, true]
+s.bins.push({name: "cap", qty: 2})
+assert: s.reorder, ["bolt", "pin", "cap"]
+try: low = 4 catch: assert: [error, s.reorder.length], ["TypeError: filter expects a function", 3]
+s.bins = [{name: "rod", qty: 6}]
+[s.reorder, stocked(s)]
+# return: [[],true]
 ---
 # Nucleoid numbers instances with the index of a repeat loop and links each to the one before
 
