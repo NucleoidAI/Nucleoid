@@ -24557,6 +24557,63 @@ t.stops = [{name: "E", delay: 1}]
 # return: [-1,"E"]"#);
 }
 
+/// Nucleoid turns a number a boolean and a list into text with toString ToString and to_string and keeps the text live
+#[rustfmt::skip]
+#[test]
+fn turns_a_number_a_boolean_and_a_list_into_text_with_tostring_tostring_and_to_string_and_keeps_the_text_live() {
+    runner()("count = 7\nready = false\ntags = [\"red\", [2, 3]]\nlabel = count.toString()\nstatus = ready.ToString().toUpperCase()\nlisted = tags.to_string()\nassert: [label, status, listed], [\"7\", \"FALSE\", \"red,2,3\"]\ncount = 12\nready = true\ntags.push(4.5)\n[label, label.length, status, listed]\n# return: [\"12\",2,\"TRUE\",\"red,2,3,4.5\"]");
+    let mut run = runner();
+    run("count = 7");
+    run("ready = false");
+    run(r#"tags = ["red", [2, 3]]"#);
+    run("label = count.toString()");
+    run("status = ready.ToString().toUpperCase()");
+    run("listed = tags.to_string()");
+    assert_eq!(run("[label, status, listed]"), serde_json::json!(["7", "FALSE", "red,2,3"]));
+    run("count = 12");
+    run("ready = true");
+    run("tags.push(4.5)");
+    run(r#"[label, label.length, status, listed]
+
+# return: ["12",2,"TRUE","red,2,3,4.5"]"#);
+}
+
+/// Nucleoid labels the seats of a class with toString and ToString in class level rules and joins the labels with to_string
+#[rustfmt::skip]
+#[test]
+fn labels_the_seats_of_a_class_with_tostring_and_tostring_in_class_level_rules_and_joins_the_labels_with_to_string() {
+    let mut run = runner();
+    run(r#"class Seat
+$Seat.code = $Seat.row.toString()
+$Seat.front = ($Seat.row < 3).ToString()
+$Seat.label = $Seat.code + $Seat.letter
+Seat(row=1, letter="A")
+Seat(row=2, letter="C")
+chart = Seat.map(s -> s.label).to_string()
+assert: [chart, Seat.map(s -> [s.code, s.front])], ["1A,2C", [["1", "true"], ["2", "true"]]]
+Seat.find(s -> s.row == 2).row = 10
+Seat(row=4, letter="B")
+[chart, Seat.map(s -> [s.code, s.front])]
+# return: ["1A,10C,4B",[["1","true"],["10","false"],["4","false"]]]"#);
+}
+
+/// Nucleoid measures text with ToString in a function keeps the error of a radix argument and rolls back a write that turns a held number into a date
+#[rustfmt::skip]
+#[test]
+fn measures_text_with_tostring_in_a_function_keeps_the_error_of_a_radix_argument_and_rolls_back_a_write_that_turns_a_held_number_into_a_date() {
+    runner()("def width(value): return value.ToString().length\nn = 42\nshown = n.to_string()\nassert: [width(n), width([1, 2]), width(true), width(\"abc\"), shown], [2, 3, 4, 3, \"42\"]\ntry: n.toString(16) catch: assert: error, \"TypeError: number.toString is not a function\"\ntry: n = Date(0) catch: assert: [error, shown], [\"TypeError: Date.to_string is not a function\", \"42\"]\nn = 1234\n[shown, width(n)]\n# return: [\"1234\",4]");
+    let mut run = runner();
+    run(r#"def width(value): return value.ToString().length
+n = 42
+shown = n.to_string()
+assert: [width(n), width([1, 2]), width(true), width("abc"), shown], [2, 3, 4, 3, "42"]
+try: n.toString(16) catch: assert: error, "TypeError: number.toString is not a function"
+try: n = Date(0) catch: assert: [error, shown], ["TypeError: Date.to_string is not a function", "42"]
+n = 1234
+[shown, width(n)]
+# return: ["1234",4]"#);
+}
+
 /// Nucleoid numbers instances with the index of a repeat loop and links each to the one before
 #[rustfmt::skip]
 #[test]

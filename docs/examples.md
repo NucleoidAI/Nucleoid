@@ -5187,6 +5187,31 @@ Print.find(p -> p.doc == "memo").pages = 30
   [NUC 214](nuc-0214.md) and the
   [root contract](../nucleoid.spec.md#kotlin-list-method-aliases).
 
+## String conversion method aliases
+
+**Conversion names keep a board of meter readings and their digit counts live**
+
+```nuc
+class Meter
+$Meter.text = $Meter.reading.toString()
+$Meter.digits = $Meter.reading.to_string().length
+a = Meter(reading=4711)
+b = Meter(reading=93)
+board = Meter.map(m -> m.text).ToString()
+assert: [a.text, b.digits, board], ["4711", 2, "4711,93"]
+b.reading = 128934
+[board, b.digits]
+# return: ["4711,128934",6]
+```
+
+- `$Meter.reading.toString()` gives each reading's text, and
+  `to_string().length` counts its digits. `Meter.map(m -> m.text)` lists the
+  readings' texts, and `ToString()` writes them separated by commas, as
+  `String` does.
+- The class-level rules and `board` are declarations, so the new reading of
+  meter `b` converts, counts and joins again. See [NUC 219](nuc-0219.md) and
+  the [root contract](../nucleoid.spec.md#string-conversion-method-aliases).
+
 ## Indexed repeat loops
 
 **An indexed repeat loop pairs each closing bracket with its opening one**

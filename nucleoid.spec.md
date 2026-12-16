@@ -1562,6 +1562,118 @@ operator-chain diagnostics and source positions are preserved.
   specify the executable behavior. `tests/kotlin_list_aliases.rs` executes
   the rest.
 
+## String conversion method aliases
+
+- [NUC 219](docs/nuc-0219.md) adds the string conversion methods that
+  JavaScript, Java and Kotlin write as `toString()`, C# as `ToString()` and
+  Rust as `to_string()`, as aliases of the accepted `String(VALUE)` on
+  numbers, strings, booleans and lists. No token, keyword, global name,
+  error type or message is added.
+- **Meaning.** With no argument, `RECEIVER.toString()`,
+  `RECEIVER.ToString()` and `RECEIVER.to_string()` give the text that
+  `String(RECEIVER)`, a template literal and string concatenation give:
+  `n.toString()` is `"5"` when `n` is `5`, `true.ToString()` is `"true"`,
+  `"hi".to_string()` is `"hi"` and `[1, [2, 3]].toString()` is `"1,2,3"`.
+  A number reads as `String` writes it, `1.5`, `Infinity`, `NaN` and `0`
+  for `-0`, and a list as its items' texts separated by commas, nested
+  lists flattened. A call of an alias is the accepted conversion: the same
+  result, reads, dependencies, liveness and rollback, and the same reading
+  under `.value`, `:=`, `suppose`, `why` and `affects`.
+- **Receivers.** A number, a string, a boolean or a list, however it is
+  reached, including a literal, a name, a property, an index or a slice, a
+  call or query result such as `split(...)` or `map(...)`, a range, a
+  `.value` snapshot and a list read from a state version. A string's
+  `toString()` was accepted already and gives the same text.
+- **Arguments.** Only a call written without an argument converts. A call
+  with an argument, such as JavaScript's radix in `n.toString(16)` or C#'s
+  format in `n.ToString("F2")`, keeps its accepted reading: on a number, a
+  boolean or a list it raises the error of an unknown method,
+  `TypeError("number.toString is not a function")` for `n.toString(16)`,
+  and on a string `toString(...)` still gives the string while
+  `ToString(...)` and `to_string(...)` raise
+  `TypeError("<text>.ToString is not a function")` and
+  `TypeError("<text>.to_string is not a function")`.
+- **Live.** A declaration or class-level rule that holds a conversion
+  depends on what its receiver reads, as one holding `String(RECEIVER)`
+  does: `label = count.toString()` follows `count`,
+  `listed = tags.to_string()` follows pushes to `tags`, and
+  `$Seat.code = $Seat.row.toString()` follows each seat's row. Errors roll
+  back through the existing transaction.
+- **Per evaluation.** The receiver decides the reading each time a call is
+  evaluated. When a later write replaces a held receiver with another kind
+  of value, the re-evaluated call reads its name on that value, as it reads
+  any other method name: after `t = x.ToString()` over a number, writing
+  `x = Date(0)` raises `TypeError("Date.ToString is not a function")` and
+  rolls back, writing a function raises
+  `TypeError("function.ToString is not a function")` and rolls back,
+  writing an object makes `t` null, as the object has no such member, and
+  writing `null` makes `t` null.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys show
+  the call as written, so `why t` after `t = xs.toString()` shows the rule
+  `t = xs.toString()` and `t` read from `xs`.
+- **Unchanged.** Only calls of the three names without an argument on a
+  number, a string, a boolean or a list change, and each raised
+  `TypeError("<receiver>.<Name> is not a function")`, apart from a
+  string's `toString()`, which gives the same text as before.
+  - Objects and instances keep their routing: an instance's or plain
+    object's `toString()` gives its identifier, `"a"` for `a = A()` and
+    `"obj:0"` for the program's first object, where `String(a)` and
+    `"" + a` give `"[object a]"`; a class's own method named `toString`,
+    `ToString` or `to_string` keeps running, as does a callable property of
+    such a name, a property of such a name that is not a function keeps its
+    `TypeError`, and a missing `ToString` or `to_string` member stays
+    undefined: after `o = {a: 1}`, `typeof o.ToString()` is `"undefined"`.
+    Inside a class-level rule `$Name` is the instance, so
+    `$Name.toString()` there gives the instance's identifier.
+  - A class name keeps the error of an unknown method,
+    `TypeError("Item.toString is not a function")` for `Item.toString()`,
+    since a method call on a class reads its population while
+    `String(Item)` gives `"class Item"`; `Item.list().toString()` and
+    `String(Item)` are the accepted spellings of the two readings.
+  - A date keeps its own methods: `d.toString()` gives its accepted text,
+    the same as `String(d)`, while `d.ToString()` and `d.to_string()` keep
+    raising `TypeError("Date.ToString is not a function")` and
+    `TypeError("Date.to_string is not a function")`.
+  - Functions keep `TypeError("function.toString is not a function")`,
+    regular expressions keep `TypeError("toString is not a function")`,
+    and the namespaces `Math`, `Number`, `String` and `Date`, also when a
+    class of that name is declared, keep
+    `TypeError("Math.toString is not a function")` and its siblings.
+    `Boolean`, `Class`, `Object`, `List`, `Function`, `JSON` and `RegExp`,
+    without a declared class of that name, keep
+    `ReferenceError("<name> is not defined")`.
+  - A `null` or undefined receiver stays undefined without evaluating the
+    arguments. Reads without a call stay undefined, among them
+    `n.toString` and `xs.to_string`, and `n.toString = 7` keeps raising
+    `TypeError("Cannot assign 'toString' on number")`. Functions and
+    variables named like the aliases keep their readings, `toString(5)`
+    keeps raising `ReferenceError("toString is not defined")`, and
+    `xs |> toString` keeps raising `TypeError("toString is not an operation")`.
+  - Other names keep the error of an unknown method, among them Ruby's
+    `to_s()`, Go's `String()` and Python's `__str__()`, and the aliases
+    spelled in another way, such as `tostring`, `Tostring` and
+    `To_String`. Swift's `description` is a property, whose read stays
+    undefined, and Python's `str(n)` keeps raising
+    `ReferenceError("str is not defined")`.
+- **Source-language differences.**
+  - A list reads as `String` writes it, its items separated by commas
+    without spaces or brackets and nested lists flattened, as JavaScript
+    writes it, where Java and Kotlin write `[1, [2, 3]]`, C# writes the
+    list's type name and Rust's vectors have no `to_string()`. A `null`
+    item reads `null`, where JavaScript writes nothing, and an object item
+    reads `[object <identifier>]`.
+  - A number reads as `String` writes it: a whole number without a
+    fraction, `1` where Java writes `1.0`, and no exponent, so `1e21` reads
+    `1000000000000000000000` where JavaScript writes `1e+21`.
+  - Radix, format and culture arguments have no counterpart: a call with an
+    argument keeps its accepted reading, as **Arguments** states.
+- The three entries beginning
+  `Nucleoid turns a number a boolean and a list into text with toString ToString and to_string and keeps the text live`
+  through
+  `Nucleoid measures text with ToString in a function keeps the error of a radix argument and rolls back a write that turns a held number into a date`
+  specify the executable behavior. `tests/string_conversion_aliases.rs`
+  executes the rest.
+
 ## Reactive string padding
 
 - [NUC 111](docs/nuc-0111.md) adds JavaScript's standard padding methods to
@@ -34729,6 +34841,48 @@ try: slow = 4 catch: assert: [error, t.late], ["TypeError: findIndex expects a f
 t.stops = [{name: "E", delay: 1}]
 [t.late, route(t)]
 # return: [-1,"E"]
+---
+# Nucleoid turns a number a boolean and a list into text with toString ToString and to_string and keeps the text live
+
+count = 7
+ready = false
+tags = ["red", [2, 3]]
+label = count.toString()
+status = ready.ToString().toUpperCase()
+listed = tags.to_string()
+assert: [label, status, listed], ["7", "FALSE", "red,2,3"]
+count = 12
+ready = true
+tags.push(4.5)
+[label, label.length, status, listed]
+# return: ["12",2,"TRUE","red,2,3,4.5"]
+---
+# Nucleoid labels the seats of a class with toString and ToString in class level rules and joins the labels with to_string
+
+class Seat
+$Seat.code = $Seat.row.toString()
+$Seat.front = ($Seat.row < 3).ToString()
+$Seat.label = $Seat.code + $Seat.letter
+Seat(row=1, letter="A")
+Seat(row=2, letter="C")
+chart = Seat.map(s -> s.label).to_string()
+assert: [chart, Seat.map(s -> [s.code, s.front])], ["1A,2C", [["1", "true"], ["2", "true"]]]
+Seat.find(s -> s.row == 2).row = 10
+Seat(row=4, letter="B")
+[chart, Seat.map(s -> [s.code, s.front])]
+# return: ["1A,10C,4B",[["1","true"],["10","false"],["4","false"]]]
+---
+# Nucleoid measures text with ToString in a function keeps the error of a radix argument and rolls back a write that turns a held number into a date
+
+def width(value): return value.ToString().length
+n = 42
+shown = n.to_string()
+assert: [width(n), width([1, 2]), width(true), width("abc"), shown], [2, 3, 4, 3, "42"]
+try: n.toString(16) catch: assert: error, "TypeError: number.toString is not a function"
+try: n = Date(0) catch: assert: [error, shown], ["TypeError: Date.to_string is not a function", "42"]
+n = 1234
+[shown, width(n)]
+# return: ["1234",4]
 ---
 # Nucleoid numbers instances with the index of a repeat loop and links each to the one before
 

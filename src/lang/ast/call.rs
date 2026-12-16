@@ -205,6 +205,10 @@ impl Runtime {
         };
 
         match receiver {
+            value if arguments.is_empty() && converts_to_text(&value, property) => {
+                Ok(Value::String(value.to_string()))
+            }
+
             Value::Class(name) => self.call_class_method(&name, property, arguments, scope),
 
             Value::List(items) => {
@@ -351,6 +355,15 @@ impl Runtime {
             Statics::Date => builtins::date::statics_on(self.clock(), property, &values)?,
         }))
     }
+}
+
+#[must_use]
+fn converts_to_text(receiver: &Value, property: &str) -> bool {
+    matches!(property, "toString" | "ToString" | "to_string")
+        && matches!(
+            receiver,
+            Value::Number(_) | Value::String(_) | Value::Bool(_) | Value::List(_)
+        )
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -3369,6 +3369,17 @@ scores = [11, 4, 8, 30]
 [middle, firstHigh]
 # return: ["4 8 30",0]
 ---
+# Nucleoid keeps a scoreboard's text live with toString to_string and ToString
+
+score = 3
+lives = [1, 1, 0]
+line = [score.toString(), lives.to_string()]
+assert: line, ["3", "1,1,0"]
+score = 10
+lives.pop()
+[line, (score > 5).ToString()]
+# return: [["10","1,1"],"true"]
+---
 # Nucleoid builds linked steps with an indexed repeat loop and keeps the last index
 
 class Step

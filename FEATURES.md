@@ -3489,6 +3489,32 @@ route[1].done = true
   stops from there, and `joinToString` puts `" > "` between them. See the
   [root contract](nucleoid.spec.md#kotlin-list-method-aliases).
 
+## String conversion method aliases
+
+**Conversion names keep an order's quantity, total and basket text live**
+
+```nuc
+qty = 3
+price = 4.5
+shown = qty.toString()
+total = (qty * price).ToString()
+basket = [qty, price].to_string()
+assert: [shown, total, basket], ["3", "13.5", "3,4.5"]
+qty = 12
+[shown, total, basket]
+# return: ["12","54","12,4.5"]
+```
+
+- [NUC 219](docs/nuc-0219.md) adds `toString()`, as JavaScript, Java and
+  Kotlin write it, `ToString()`, as C# writes it, and `to_string()`, as
+  Rust writes it, to numbers, strings, booleans and lists, as names of the
+  accepted `String(value)`: each gives the text that `String` and string
+  concatenation give.
+- `shown`, `total` and `basket` are declarations, so the new quantity
+  converts again: a number reads `13.5` or `54`, without a fraction when it
+  is whole, and a list reads as its items separated by commas. See the
+  [root contract](nucleoid.spec.md#string-conversion-method-aliases).
+
 ## Indexed repeat loops
 
 **An indexed repeat loop pairs every player with each one listed before**
