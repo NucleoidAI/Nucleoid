@@ -356,7 +356,7 @@ fn graph_of(runtime: &Runtime) -> Vec<(String, String, Vec<String>)> {
 fn appended_document_cases_run_every_assertion() {
     let spec = common::cases(include_str!("../nucleoid.spec.md"));
     let reference = common::cases(include_str!("reference.md"));
-    let readme = common::snippets(include_str!("../README.md"), "README.md");
+    let readme = common::snippets(include_str!("../FEATURES.md"), "FEATURES.md");
     let examples = common::snippets(include_str!("../docs/examples.md"), "docs/examples.md");
     let appended = SPEC_TITLES.iter().map(|title| (&spec, *title)).chain([
         (&reference, REFERENCE_TITLE),

@@ -129,6 +129,13 @@ pub fn snippets(document: &str, name: &str) -> Vec<Case> {
     cases
 }
 
+pub fn current_path(historical: &str) -> &str {
+    match historical {
+        "README.md" => "FEATURES.md",
+        _ => historical,
+    }
+}
+
 /// Compares against the spec's expected value, treating `[UUID]` as a wildcard.
 fn matches(actual: &serde_json::Value, expected: &serde_json::Value) -> bool {
     match (actual, expected) {

@@ -98,7 +98,7 @@ fn documents() -> [(&'static str, Vec<common::Case>); 4] {
         ("reference", common::cases(include_str!("reference.md"))),
         (
             "readme",
-            common::snippets(include_str!("../README.md"), "README.md"),
+            common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         ),
         (
             "examples",
@@ -592,7 +592,7 @@ fn the_language_reference_shows_the_reference_case_verbatim() {
         .find("\n(all name in collection: condition) ")
         .unwrap();
     assert!(definite < summary && summary < grouped);
-    assert!(include_str!("../README.md").contains("[NUC 202](docs/nuc-0202.md)"));
+    assert!(include_str!("../FEATURES.md").contains("[NUC 202](docs/nuc-0202.md)"));
     assert!(include_str!("../docs/examples.md").contains("[NUC 202](nuc-0202.md)"));
     let specification = include_str!("../nucleoid.spec.md").replace("\r\n", "\n");
     let described = specification.find("\n## Definite descriptions\n").unwrap();

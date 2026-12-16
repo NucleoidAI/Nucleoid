@@ -974,7 +974,7 @@ fn historical_measured_asts_and_the_eight_appended_counterparts_remain_exact() {
             64,
             1,
         ),
-        ("README.md", include_str!("../README.md"), false, 15, 1),
+        ("README.md", include_str!("../FEATURES.md"), false, 15, 1),
         (
             "docs/examples.md",
             include_str!("../docs/examples.md"),

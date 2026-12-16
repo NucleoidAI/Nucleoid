@@ -39,6 +39,8 @@ which digests them for the crate and records its deliberate divergences.
 | `dataset/` | JSONL files only; no Markdown mirrors or local dataset card |
 | `docs/` | the language reference, as NUC documents in the style of a PEP |
 | `docs/README.md` | prose reference; `tests/reference.md` is its executable form |
+| `README.md` | short introduction to the language; its `nuc` blocks run as tests |
+| `FEATURES.md` | one section per language feature, with examples that run as tests; new features go here, not in `README.md` |
 | `src/` | the runtime |
 | `tests/` | executable specification, documentation, dataset, and runtime checks |
 | `.claude/` | agent instruction index (`CLAUDE.md`), instruction files (`rules/`), custom agents (`agents/`), and skills (`skills/`) shared by Claude Code and GitHub Copilot |
@@ -215,7 +217,7 @@ a successful skip. Missing comparisons still fail a required token gate;
 missing artifacts do not establish that a feature is uncomparable.
 
 When required, the gate measures each case from the specification and executable
-reference, README, and examples. It uses Nucleoid lexer tokens, including
+reference, README, features, and examples. It uses Nucleoid lexer tokens, including
 `Newline`, `Indent`, and `Dedent`, excluding `Eof`; it does not measure LLM
 tokens, generated Rust, or synthesized training records. Each paired case must
 use the same or fewer tokens for the gate to pass. Any increase fails it,

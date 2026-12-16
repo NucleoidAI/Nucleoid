@@ -411,7 +411,7 @@ fn eight_sealed_v2_cases_keep_non_rhs_bytes_assertions_returns_and_fifteen_subst
         ("reference", common::cases(include_str!("reference.md"))),
         (
             "readme",
-            common::snippets(include_str!("../README.md"), "README.md"),
+            common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         ),
         (
             "examples",

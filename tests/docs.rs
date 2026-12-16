@@ -1,4 +1,4 @@
-//! Executable behaviors from the language reference, README, and examples.
+//! Executable behaviors from the language reference, README, features, and examples.
 //!
 //! `build.rs` gives every documented behavior a named Rust test while this
 //! file keeps document loading, coverage checks, and cross-document checks in
@@ -18,6 +18,7 @@ static DOCUMENTS: LazyLock<Vec<Vec<common::Case>>> = LazyLock::new(|| {
     vec![
         common::cases(include_str!("reference.md")),
         common::snippets(include_str!("../README.md"), "README.md"),
+        common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         common::snippets(EXAMPLES, "docs/examples.md"),
     ]
 });

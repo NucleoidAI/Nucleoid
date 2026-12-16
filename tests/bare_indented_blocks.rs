@@ -914,7 +914,7 @@ fn pinned_corpus_preserves_ast_assertions_expected_returns_and_coverage() {
             ),
             (
                 &mut candidate,
-                fs::read_to_string(root.join(document.path())).unwrap(),
+                fs::read_to_string(root.join(common::current_path(document.path()))).unwrap(),
             ),
         ] {
             for case in document.cases(&source) {

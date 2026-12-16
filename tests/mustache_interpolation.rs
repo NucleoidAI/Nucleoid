@@ -35,7 +35,7 @@ fn documents() -> [(&'static str, Vec<common::Case>); 4] {
         ("reference", common::cases(include_str!("reference.md"))),
         (
             "readme",
-            common::snippets(include_str!("../README.md"), "README.md"),
+            common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         ),
         (
             "examples",
@@ -211,7 +211,7 @@ fn the_reference_documents_state_mustache_interpolation() {
     assert!(
         specification.contains("[Mustache string interpolation](#mustache-string-interpolation)")
     );
-    assert!(include_str!("../README.md").contains("[NUC 187](docs/nuc-0187.md)"));
+    assert!(include_str!("../FEATURES.md").contains("[NUC 187](docs/nuc-0187.md)"));
     assert!(include_str!("../docs/examples.md").contains("[NUC 187](nuc-0187.md)"));
 }
 

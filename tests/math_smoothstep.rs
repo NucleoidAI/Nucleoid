@@ -794,7 +794,7 @@ fn eight_normative_identities_keep_relative_order_controls_assertions_and_explic
         ("reference", common::cases(include_str!("reference.md"))),
         (
             "readme",
-            common::snippets(include_str!("../README.md"), "README.md"),
+            common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         ),
         (
             "examples",

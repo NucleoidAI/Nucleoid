@@ -416,8 +416,10 @@ combine pending proposals.
 
 Implement the candidate change where needed,
 then rewrite applicable cases in `nucleoid.spec.md`, `tests/reference.md`, and
-the `nuc` blocks in `README.md`
-and `docs/examples.md`. Preserve case identities, assertion order and canonical
+the `nuc` blocks in `README.md`, `FEATURES.md`
+and `docs/examples.md`. Add a new feature's section and example to
+`FEATURES.md`, not to `README.md`, which stays a short introduction to the
+language. Preserve case identities, assertion order and canonical
 assertions, expected returns, and executed assertion coverage. Do not remove
 cases, weaken assertions, replace them with tautologies, or bypass branches.
 A process-only proposal needs no artificial code or case rewrite.

@@ -91,7 +91,7 @@ fn documents() -> [(&'static str, Vec<common::Case>); 4] {
         ("reference", common::cases(include_str!("reference.md"))),
         (
             "readme",
-            common::snippets(include_str!("../README.md"), "README.md"),
+            common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         ),
         (
             "examples",
@@ -550,7 +550,7 @@ fn the_language_reference_shows_the_reference_case_verbatim() {
     let copies = reference.find("\n### List copy method aliases\n").unwrap();
     let padding = reference.find("\n### Reactive string padding\n").unwrap();
     assert!(swift < copies && copies < padding);
-    assert!(include_str!("../README.md").contains("[NUC 193](docs/nuc-0193.md)"));
+    assert!(include_str!("../FEATURES.md").contains("[NUC 193](docs/nuc-0193.md)"));
     assert!(include_str!("../docs/examples.md").contains("[NUC 193](nuc-0193.md)"));
     let specification = include_str!("../nucleoid.spec.md").replace("\r\n", "\n");
     let swift = specification

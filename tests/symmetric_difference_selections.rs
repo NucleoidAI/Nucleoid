@@ -321,7 +321,7 @@ fn documents() -> [Vec<common::Case>; 4] {
     [
         common::cases(include_str!("../nucleoid.spec.md")),
         common::cases(include_str!("reference.md")),
-        common::snippets(include_str!("../README.md"), "README.md"),
+        common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         common::snippets(include_str!("../docs/examples.md"), "docs/examples.md"),
     ]
 }
@@ -425,7 +425,7 @@ fn the_language_reference_shows_the_reference_case_verbatim() {
         .find("### Origins and outcomes of reasoning selections")
         .unwrap();
     assert!(union < apart && apart < ends);
-    assert!(include_str!("../README.md").contains("[NUC 139](docs/nuc-0139.md)"));
+    assert!(include_str!("../FEATURES.md").contains("[NUC 139](docs/nuc-0139.md)"));
     assert!(include_str!("../docs/examples.md").contains("[NUC 139](nuc-0139.md)"));
     let spec = include_str!("../nucleoid.spec.md").replace("\r\n", "\n");
     let contract = spec

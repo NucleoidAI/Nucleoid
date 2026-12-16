@@ -69,7 +69,7 @@ fn eight_sealed_identities_keep_controls_order_assertions_returns_and_thirteen_r
         ("reference", common::cases(include_str!("reference.md"))),
         (
             "readme",
-            common::snippets(include_str!("../README.md"), "README.md"),
+            common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         ),
         (
             "examples",

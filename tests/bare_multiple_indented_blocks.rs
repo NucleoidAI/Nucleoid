@@ -700,7 +700,7 @@ fn all_historical_measured_asts_and_the_eight_appended_counterparts_remain_exact
             5,
         ),
         ("tests/reference.md", include_str!("reference.md"), true, 1),
-        ("README.md", include_str!("../README.md"), false, 1),
+        ("README.md", include_str!("../FEATURES.md"), false, 1),
         (
             "docs/examples.md",
             include_str!("../docs/examples.md"),

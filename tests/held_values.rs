@@ -220,7 +220,7 @@ fn documents() -> [(&'static str, Vec<common::Case>); 4] {
         ("reference", common::cases(include_str!("reference.md"))),
         (
             "readme",
-            common::snippets(include_str!("../README.md"), "README.md"),
+            common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         ),
         (
             "examples",
@@ -524,7 +524,7 @@ fn the_language_reference_shows_the_reference_case_verbatim() {
     ] {
         assert!(reference.contains(line), "{line}");
     }
-    assert!(include_str!("../README.md").contains("[NUC 121](docs/nuc-0121.md)"));
+    assert!(include_str!("../FEATURES.md").contains("[NUC 121](docs/nuc-0121.md)"));
     assert!(include_str!("../docs/examples.md").contains("[NUC 121](nuc-0121.md)"));
     assert!(
         include_str!("../nucleoid.spec.md").contains("\n## Held values of reasoning selections\n")

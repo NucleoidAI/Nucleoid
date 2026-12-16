@@ -205,7 +205,7 @@ change by every agent: features, fixes, refactors, NUC candidates and the
 
 - Rust source gains no comments: no `//` narration and no new rustdoc. Names,
   types, named constants and tests carry the intent, and behavior is
-  documented in `nucleoid.spec.md`, `docs/`, `README.md` and
+  documented in `nucleoid.spec.md`, `docs/`, `FEATURES.md`, `README.md` and
   `CONTRIBUTING.md`. `Cargo.toml` keeps its note on why each dependency was
   chosen.
 - Existing comments and rustdoc stay, including the crate documentation in

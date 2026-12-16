@@ -73,7 +73,10 @@ fn sources(accepted: bool) -> Vec<(Identity, common::Case)> {
             assert!(output.status.success(), "{output:?}");
             String::from_utf8(output.stdout).unwrap()
         } else {
-            fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap()
+            fs::read_to_string(
+                Path::new(env!("CARGO_MANIFEST_DIR")).join(common::current_path(path)),
+            )
+            .unwrap()
         };
         let cases = if matches!(document, "spec" | "reference") {
             common::cases(&source)

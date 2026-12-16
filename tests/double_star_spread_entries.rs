@@ -265,7 +265,7 @@ fn documents() -> [Vec<common::Case>; 4] {
     [
         common::cases(include_str!("../nucleoid.spec.md")),
         common::cases(include_str!("reference.md")),
-        common::snippets(include_str!("../README.md"), "README.md"),
+        common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         common::snippets(include_str!("../docs/examples.md"), "docs/examples.md"),
     ]
 }
@@ -928,7 +928,7 @@ fn the_documents_describe_double_star_entries_without_a_case() {
     assert!(reference.contains(
         "\nrecord = {**base, \"qty\": 1}            the same spread, as Python and Ruby write it (NUC 196)\n"
     ));
-    let readme = include_str!("../README.md").replace("\r\n", "\n");
+    let readme = include_str!("../FEATURES.md").replace("\r\n", "\n");
     let (_, object_spreads) = readme.split_once("\n## Object spread entries\n").unwrap();
     let (object_spreads, _) = object_spreads.split_once("\n## ").unwrap();
     assert_eq!(object_spreads.matches("```nuc\n").count(), 1);

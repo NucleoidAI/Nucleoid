@@ -312,7 +312,7 @@ fn pinned_corpus_preserves_ast_assertions_expected_returns_and_coverage() {
         collect_cases(
             &mut candidate,
             document,
-            &fs::read_to_string(root.join(path)).unwrap(),
+            &fs::read_to_string(root.join(common::current_path(path))).unwrap(),
         );
     }
     assert_eq!(

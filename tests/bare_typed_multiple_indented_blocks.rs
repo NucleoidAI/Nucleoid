@@ -1200,7 +1200,7 @@ fn historical_corpus_and_eight_appended_counterparts_keep_complete_asts_and_prot
             65,
             1,
         ),
-        ("README.md", include_str!("../README.md"), false, 16, 1),
+        ("README.md", include_str!("../FEATURES.md"), false, 16, 1),
         (
             "docs/examples.md",
             include_str!("../docs/examples.md"),

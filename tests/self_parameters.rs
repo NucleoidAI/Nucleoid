@@ -958,7 +958,7 @@ fn only_the_appended_cases_use_self_parameters_and_they_run_every_assertion() {
     let documents = [
         common::cases(include_str!("../nucleoid.spec.md")),
         common::cases(include_str!("reference.md")),
-        common::snippets(include_str!("../README.md"), "README.md"),
+        common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         common::snippets(include_str!("../docs/examples.md"), "docs/examples.md"),
     ];
     let appended: Vec<&str> = SPEC_TITLES
@@ -1017,7 +1017,7 @@ fn the_appended_cases_stand_after_nuc_106_and_before_nuc_103() {
             "Nucleoid flattens nested lists with flat",
         ),
         (
-            common::snippets(include_str!("../README.md"), "README.md"),
+            common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
             README_TITLE,
             "Intersect and except tell apart what two symptoms rest on",
             "Flat turns nested lists into one live list",

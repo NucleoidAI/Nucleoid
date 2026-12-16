@@ -77,7 +77,7 @@ when optional shorter forms or runtime features are added. A compatibility
 failure rejects the proposal regardless of token savings or a passing gate.
 
 The checked corpus is `nucleoid.spec.md`, `tests/reference.md`, and the
-`nuc` blocks in `README.md` and `docs/examples.md`. Generated Rust and
+`nuc` blocks in `README.md`, `FEATURES.md` and `docs/examples.md`. Generated Rust and
 synthesized training records are not scored.
 
 ## Assess advisory usefulness (optional)

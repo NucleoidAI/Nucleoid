@@ -36,7 +36,7 @@ fn documents() -> [(&'static str, Vec<common::Case>); 4] {
         ("reference", common::cases(include_str!("reference.md"))),
         (
             "readme",
-            common::snippets(include_str!("../README.md"), "README.md"),
+            common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         ),
         (
             "examples",
@@ -207,7 +207,7 @@ fn the_reference_documents_state_the_json_reading() {
     assert!(contract.contains("`tests/interpolated_json.rs`"));
     assert!(contract.contains("[NUC 178](docs/nuc-0178.md)"));
     assert!(specification.contains("(#interpolated-lists-and-objects-as-json)"));
-    assert!(include_str!("../README.md").contains("[NUC 178](docs/nuc-0178.md)"));
+    assert!(include_str!("../FEATURES.md").contains("[NUC 178](docs/nuc-0178.md)"));
     assert!(include_str!("../docs/examples.md").contains("[NUC 178](nuc-0178.md)"));
 }
 

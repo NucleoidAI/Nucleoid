@@ -127,7 +127,7 @@ fn documents() -> [(&'static str, Vec<common::Case>); 4] {
         ("reference", common::cases(include_str!("reference.md"))),
         (
             "readme",
-            common::snippets(include_str!("../README.md"), "README.md"),
+            common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         ),
         (
             "examples",
@@ -573,7 +573,10 @@ fn the_language_reference_shows_the_reference_case_verbatim() {
     let padding = reference.find("\n### Reactive string padding\n").unwrap();
     assert!(copies < linq && linq < padding);
     for (document, link) in [
-        (include_str!("../README.md"), "[NUC 212](docs/nuc-0212.md)"),
+        (
+            include_str!("../FEATURES.md"),
+            "[NUC 212](docs/nuc-0212.md)",
+        ),
         (
             include_str!("../docs/examples.md"),
             "[NUC 212](nuc-0212.md)",

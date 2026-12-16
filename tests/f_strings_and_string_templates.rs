@@ -53,7 +53,7 @@ fn documents() -> [(&'static str, Vec<common::Case>); 4] {
         ("reference", common::cases(include_str!("reference.md"))),
         (
             "readme",
-            common::snippets(include_str!("../README.md"), "README.md"),
+            common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         ),
         (
             "examples",
@@ -204,7 +204,7 @@ fn the_reference_documents_show_the_new_forms() {
     }
     assert!(contract.contains("`tests/f_strings_and_string_templates.rs`"));
     assert!(contract.contains("[NUC 177](docs/nuc-0177.md)"));
-    assert!(include_str!("../README.md").contains("[NUC 177](docs/nuc-0177.md)"));
+    assert!(include_str!("../FEATURES.md").contains("[NUC 177](docs/nuc-0177.md)"));
     assert!(include_str!("../docs/examples.md").contains("[NUC 177](nuc-0177.md)"));
 }
 

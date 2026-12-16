@@ -185,7 +185,10 @@ fn sources(accepted: bool) -> BTreeMap<Identity, common::Case> {
             assert!(output.status.success(), "{output:?}");
             String::from_utf8(output.stdout).unwrap()
         } else {
-            fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap()
+            fs::read_to_string(
+                Path::new(env!("CARGO_MANIFEST_DIR")).join(common::current_path(path)),
+            )
+            .unwrap()
         };
         for case in document_cases(document, path, &source) {
             insert(&mut cases, document, case);

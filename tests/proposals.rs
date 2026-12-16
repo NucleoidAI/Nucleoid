@@ -187,17 +187,25 @@ enum Document {
     Spec,
     Reference,
     Readme,
+    Features,
     Examples,
 }
 
 impl Document {
-    const ALL: [Self; 4] = [Self::Spec, Self::Reference, Self::Readme, Self::Examples];
+    const ALL: [Self; 5] = [
+        Self::Spec,
+        Self::Reference,
+        Self::Readme,
+        Self::Features,
+        Self::Examples,
+    ];
 
     fn path(self) -> &'static str {
         match self {
             Self::Spec => "nucleoid.spec.md",
             Self::Reference => "tests/reference.md",
             Self::Readme => "README.md",
+            Self::Features => "FEATURES.md",
             Self::Examples => "docs/examples.md",
         }
     }
@@ -205,7 +213,7 @@ impl Document {
     fn cases(self, source: &str) -> Vec<SourceCase> {
         let cases = match self {
             Self::Spec | Self::Reference => common::cases(source),
-            Self::Readme | Self::Examples => common::snippets(source, self.path()),
+            Self::Readme | Self::Features | Self::Examples => common::snippets(source, self.path()),
         };
         cases
             .into_iter()

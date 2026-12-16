@@ -343,7 +343,7 @@ fn eight_sealed_cases_keep_exact_sources_assertions_returns_and_twelve_rewrites(
         ("reference", common::cases(include_str!("reference.md"))),
         (
             "readme",
-            common::snippets(include_str!("../README.md"), "README.md"),
+            common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         ),
         (
             "examples",

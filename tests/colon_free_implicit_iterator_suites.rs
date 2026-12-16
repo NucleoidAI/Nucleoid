@@ -153,7 +153,7 @@ fn all_six_paired_cases_execute_their_fourteen_assertions_and_expected_returns()
     let documents = [
         common::cases(include_str!("../nucleoid.spec.md")),
         common::cases(include_str!("reference.md")),
-        common::snippets(include_str!("../README.md"), "README.md"),
+        common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         common::snippets(include_str!("../docs/examples.md"), "docs/examples.md"),
     ];
     let paired = [

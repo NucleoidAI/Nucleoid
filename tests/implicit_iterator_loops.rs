@@ -1072,7 +1072,7 @@ fn all_eight_own_document_cases_execute_their_protected_assertions_and_returns_i
             )],
         ),
         (
-            common::snippets(include_str!("../README.md"), "README.md"),
+            common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
             vec![("Named source loops can bind it implicitly", 1, None)],
         ),
         (

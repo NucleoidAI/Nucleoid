@@ -49,6 +49,11 @@ const DOCUMENTS: &[Document] = &[
         format: Format::Snippets,
     },
     Document {
+        module: "features",
+        path: "FEATURES.md",
+        format: Format::Snippets,
+    },
+    Document {
         module: "examples",
         path: "docs/examples.md",
         format: Format::Snippets,

@@ -873,7 +873,7 @@ fn the_appended_cases_use_selectors_and_run_every_assertion() {
     let documents = [
         common::cases(include_str!("../nucleoid.spec.md")),
         common::cases(include_str!("reference.md")),
-        common::snippets(include_str!("../README.md"), "README.md"),
+        common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         common::snippets(include_str!("../docs/examples.md"), "docs/examples.md"),
     ];
     let appended: Vec<&str> = SPEC_TITLES

@@ -307,7 +307,7 @@ fn documents() -> [Vec<common::Case>; 4] {
     [
         common::cases(include_str!("../nucleoid.spec.md")),
         common::cases(include_str!("reference.md")),
-        common::snippets(include_str!("../README.md"), "README.md"),
+        common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         common::snippets(include_str!("../docs/examples.md"), "docs/examples.md"),
     ]
 }
@@ -371,7 +371,7 @@ fn the_language_reference_shows_the_reference_case_verbatim() {
     let ranges = reference.find("### Integer range literals").unwrap();
     let indexing = reference.find("### Indexing, slicing, and length").unwrap();
     assert!(negated < ranges && ranges < indexing);
-    assert!(include_str!("../README.md").contains("[NUC 148](docs/nuc-0148.md)"));
+    assert!(include_str!("../FEATURES.md").contains("[NUC 148](docs/nuc-0148.md)"));
     assert!(include_str!("../docs/examples.md").contains("[NUC 148](nuc-0148.md)"));
     let spec = include_str!("../nucleoid.spec.md").replace("\r\n", "\n");
     let contract = spec.find("\n## Integer range literals\n").unwrap();

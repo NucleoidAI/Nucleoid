@@ -56,7 +56,7 @@ impl Document {
         match self {
             Self::Spec => include_str!("../nucleoid.spec.md"),
             Self::Reference => include_str!("reference.md"),
-            Self::Readme => include_str!("../README.md"),
+            Self::Readme => include_str!("../FEATURES.md"),
             Self::Examples => include_str!("../docs/examples.md"),
         }
     }
@@ -1052,7 +1052,7 @@ fn pinned_corpus_preserves_legacy_syntax_and_registered_typed_block_headers() {
         collect_cases(
             &mut candidate,
             document,
-            &fs::read_to_string(root.join(document.path())).unwrap(),
+            &fs::read_to_string(root.join(common::current_path(document.path()))).unwrap(),
         );
     }
     assert_eq!(

@@ -88,7 +88,7 @@ fn documents() -> [(&'static str, Vec<common::Case>); 4] {
         ("reference", common::cases(include_str!("reference.md"))),
         (
             "readme",
-            common::snippets(include_str!("../README.md"), "README.md"),
+            common::snippets(include_str!("../FEATURES.md"), "FEATURES.md"),
         ),
         (
             "examples",
@@ -437,7 +437,7 @@ fn the_language_reference_shows_the_reference_case_verbatim() {
         .find("\n### List and population distinct values\n")
         .unwrap();
     assert!(extremes < aliases && aliases < distinct);
-    assert!(include_str!("../README.md").contains("[NUC 183](docs/nuc-0183.md)"));
+    assert!(include_str!("../FEATURES.md").contains("[NUC 183](docs/nuc-0183.md)"));
     assert!(include_str!("../docs/examples.md").contains("[NUC 183](nuc-0183.md)"));
     let specification = include_str!("../nucleoid.spec.md").replace("\r\n", "\n");
     let extremes = specification
