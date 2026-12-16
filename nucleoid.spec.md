@@ -37261,8 +37261,9 @@ assert(solo.map(s -> s.node), ["alone"])
   accepted and have no effect. Clap still validates their values and its
   other usage rules, and fails with its usage error and exit status 2
   before the file is read.
-- `--check` needs a file or, under [NUC 205](docs/nuc-0205.md), an inline
-  text given with `-e`. Without either, clap fails with
+- `--check` needs a source: a file, an inline text given with `-e` under
+  [NUC 205](docs/nuc-0205.md), or standard input given with `--stdin` under
+  [NUC 215](docs/nuc-0215.md). Without one, clap fails with
   `error: the following required arguments were not provided:`, naming
   `<FILE>`, and exit status 2, so no REPL or workspace opens.
 - `--help` lists `--check` with `Check the file's syntax without running it`.
@@ -37327,6 +37328,8 @@ assert(solo.map(s -> s.node), ["alone"])
   texts, in command-line order, wherever the options stand: so
   `nucleoid -e 'r.area' model.nuc scenario.nuc` runs `model.nuc`, then
   `scenario.nuc`, then `r.area`. A file named `-e` still runs after `--`.
+  [Standard input](#standard-input-programs), given with `--stdin`, runs
+  between the files and the inline texts.
 - Every source then follows the rules of a
   [multi-file run](#multi-file-runs): every file is read and every source
   compiled, in order, before any runs, and the first that cannot be read
@@ -37365,3 +37368,73 @@ assert(solo.map(s -> s.node), ["alone"])
   at the accepted revision, both were the usage error
   `error: unexpected argument '-e' found` with exit status 2. No syntax,
   keyword, lexer token, built-in, library API or dependency is added.
+
+## Standard input programs
+
+- [NUC 215](docs/nuc-0215.md) lets the command line read a program from
+  standard input. `nucleoid --stdin` reads standard input to its end as one
+  program text and runs it exactly as `nucleoid FILE` runs a file that holds
+  the same bytes, so `generate | nucleoid --stdin --json` prints the result
+  of the program that `generate` writes, as JSON.
+- `--stdin` is a flag and takes no value. Standard input is read as bytes
+  until its end and decoded as a file is: the bytes must be UTF-8 and
+  nothing else changes, so a byte order mark reaches the lexer, which
+  reports it as it reports one at the start of a file, and CRLF line breaks
+  read as in a file. Empty input is an empty program, which prints `null`,
+  as an empty file does.
+- With standard input as its only source, the invocation prints exactly
+  what a run of a file that holds the same bytes prints, on standard output
+  and standard error, with the same exit status: the result, with `--json`
+  as JSON, then the graph with `--graph`, then the failed assertions, or
+  the compile or run error that ends the run. `--max-steps N` bounds the
+  run and `--now TIME` fixes its clock. Its errors and failed assertions
+  carry no name.
+- Standard input that cannot be read, or whose bytes are not UTF-8, prints
+  `nucleoid: cannot read --stdin: <reason>`, as in
+  `nucleoid: cannot read --stdin: stream did not contain valid UTF-8`, and
+  exits with status 1, as a file that cannot be read does; nothing runs.
+- Standard input is one more source of a [multi-file run](#multi-file-runs).
+  The sources of an invocation are its files, in command-line order, then
+  standard input, then its [inline texts](#inline-program-arguments), in
+  command-line order, wherever `--stdin` stands. So
+  `generate | nucleoid model.nuc --stdin -e 'r.area'` runs `model.nuc`, then
+  the program that `generate` writes, then `r.area`.
+- Every source is read and compiled, in order, before any runs, standard
+  input when its turn comes: the first source that cannot be read or does
+  not compile ends the invocation with exit status 1, and standard input is
+  not read when a file before it fails. Each source then runs as its own
+  run with `Runtime::run_compiled`, with its own transaction, step count
+  under `--max-steps`, deferred suites and positions counted from its own
+  first line, so a top-level `return` ends only its own source. The first
+  run that fails ends the invocation with exit status 1; on success the
+  last source's result is printed, then the graph with `--graph`, then the
+  failed assertions of every source in source order.
+- With several sources, standard input is named `--stdin` in its errors and
+  failed assertions, as a file is named by its path and an inline text by
+  `-e N`: `--stdin: ReferenceError: total is not defined (line 1, column 1)`
+  and `--stdin: assertion failed: expected 5, got 2`.
+- An invocation with `--stdin` and no file runs its sources and exits. It
+  opens neither the line REPL nor the full-screen workspace, and `--plain`
+  has no effect. When standard input is a terminal, the program is the
+  text typed until the terminal signals the end of input.
+- `nucleoid --check --stdin`, alone or with files and inline texts, reads
+  and compiles every source as a run does and runs nothing. It prints
+  nothing and exits with status 0 when every source compiles, and
+  otherwise prints the first failure, named when there are several
+  sources, and exits with status 1.
+- `--stdin` given twice is clap's usage error
+  `error: the argument '--stdin' cannot be used multiple times`, and
+  `--stdin=VALUE` is
+  `error: unexpected value 'VALUE' for '--stdin' found; no more were expected`,
+  both with exit status 2, as for the other flags. `--help` lists `--stdin`
+  with `Read a program from standard input`, after `--check`; the usage
+  line keeps its text.
+- Every command line without `--stdin` behaves exactly as before, apart
+  from the one line that `--help` and `-h` gain; at the accepted revision
+  `--stdin` was the usage error `error: unexpected argument '--stdin' found`
+  with exit status 2. Without a file or an inline text the line REPL or the
+  workspace still opens, whatever standard input holds, so a pipe without
+  `--stdin` still feeds the line REPL; `-` still names a file called `-`;
+  and `--check` without a source keeps its usage error naming `<FILE>`. No
+  syntax, keyword, lexer token, built-in, library API or dependency is
+  added.

@@ -143,6 +143,17 @@ model kept in a file. With several sources, inline texts are named `-e 1`,
 `-e 2` and so on in errors, an inline text alone opens no REPL, and
 `--check -e CODE` checks it without running; see [NUC 205](docs/nuc-0205.md).
 
+`generate | nucleoid --stdin` runs the program piped to it, as `python -` and
+`node -` do: standard input is read to its end and run exactly as
+`nucleoid FILE` runs a file holding the same text, with one result and the
+same `--json` and `--graph` output, errors and exit status, and
+`--check --stdin` checks it without running it. Standard input runs after any
+files and before any `-e` texts, so
+`generate | nucleoid model.nuc --stdin -e 'r.area'` runs a generated program
+against a model kept in a file; with several sources its errors are named
+`--stdin`. Without the flag a pipe still feeds the line REPL and `-` is still
+a file name; see [NUC 215](docs/nuc-0215.md).
+
 ### C-style comments
 
 Hash (`#`) line comments, `//` line comments and non-nesting `/* ... */`

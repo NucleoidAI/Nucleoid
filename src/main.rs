@@ -105,6 +105,9 @@ struct Cli {
     #[arg(long, help = "Check the file's syntax without running it")]
     check: bool,
 
+    #[arg(long, help = "Read a program from standard input")]
+    stdin: bool,
+
     #[arg(
         short = 'e',
         long = "eval",
@@ -118,7 +121,7 @@ struct Cli {
 impl Cli {
     fn parse_checked() -> Self {
         let cli = Self::parse();
-        if cli.check && cli.file.is_none() && cli.eval.is_empty() {
+        if cli.check && cli.origins().next().is_none() {
             let command = Self::command().mut_arg("check", |arg| arg.requires("file"));
             if let Err(error) = command.try_get_matches() {
                 error.exit();
@@ -133,12 +136,13 @@ impl Cli {
             .iter()
             .chain(&self.files)
             .map(|path| Origin::File(path));
+        let stdin = self.stdin.then_some(Origin::Stdin);
         let inline = self
             .eval
             .iter()
             .zip(1..)
             .map(|(text, position)| Origin::Inline { position, text });
-        files.chain(inline)
+        files.chain(stdin).chain(inline)
     }
 }
 
@@ -207,6 +211,7 @@ impl Naming {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Origin<'input> {
     File(&'input Path),
+    Stdin,
     Inline { position: usize, text: &'input str },
 }
 
@@ -214,6 +219,7 @@ impl<'input> Origin<'input> {
     fn read(self) -> io::Result<Cow<'input, str>> {
         match self {
             Self::File(path) => std::fs::read_to_string(path).map(Cow::Owned),
+            Self::Stdin => io::read_to_string(io::stdin()).map(Cow::Owned),
             Self::Inline { text, .. } => Ok(Cow::Borrowed(text)),
         }
     }
@@ -223,6 +229,7 @@ impl Display for Origin<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::File(path) => path.display().fmt(formatter),
+            Self::Stdin => formatter.write_str("--stdin"),
             Self::Inline { position, .. } => write!(formatter, "-e {position}"),
         }
     }

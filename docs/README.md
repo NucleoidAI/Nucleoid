@@ -8511,8 +8511,8 @@ This document is licensed under the Apache License, Version 2.0. See
 - Errors raised while a program runs, run-time `SyntaxError`s such as
   `Cannot assign to [a,b]` included, are out of its reach. `--json`,
   `--graph`, `--plain`, `--max-steps` and `--now` are accepted and have no
-  effect, `--check` without a file is a usage error with exit status 2, and
-  runs without `--check` are unchanged. The
+  effect, `--check` without a file, `-e` or `--stdin` is a usage error with
+  exit status 2, and runs without `--check` are unchanged. The
   [normative contract](../nucleoid.spec.md#command-line-syntax-check)
   describes the errors it reports.
 
@@ -8557,4 +8557,28 @@ This document is licensed under the Apache License, Version 2.0. See
   Command lines without `-e` are unchanged, and `--help` does not list the
   option. The
   [normative contract](../nucleoid.spec.md#inline-program-arguments) gives
+  the order, names and exit statuses.
+
+## Standard input programs
+
+- [NUC 215](nuc-0215.md) lets a script or an agent pipe a program in, as
+  `python -` and `node -` read one: `generate | nucleoid --stdin` reads
+  standard input to its end and runs it exactly as `nucleoid FILE` runs a
+  file that holds the same text, with the same result, `--json` and
+  `--graph` output, errors and exit status, under `--max-steps` and `--now`.
+- Standard input is decoded as a file is, as UTF-8 and otherwise unchanged,
+  and empty input is an empty program. Input that cannot be read or is not
+  UTF-8 fails as an unreadable file does, with
+  `nucleoid: cannot read --stdin: <reason>` and exit status 1.
+- Standard input is one more source of a
+  [multi-file run](#multi-file-runs): it runs after every file and before
+  every [inline text](#inline-program-arguments), wherever `--stdin`
+  stands, so `generate | nucleoid model.nuc --stdin -e 'r.area'` loads a
+  model, runs the generated program and asks its question. With several
+  sources, its errors and failed assertions are named `--stdin`.
+- `nucleoid --check --stdin` checks the text without running it. With
+  `--stdin` no REPL or workspace opens; on a terminal, the program is what
+  is typed until the end of input. Without it nothing changes: a pipe still
+  feeds the line REPL, and `-` still names a file. The
+  [normative contract](../nucleoid.spec.md#standard-input-programs) gives
   the order, names and exit statuses.
