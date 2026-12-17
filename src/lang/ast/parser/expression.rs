@@ -58,7 +58,7 @@ impl Parser {
         })
     }
 
-    fn clause(&mut self, parse: impl FnOnce(&mut Self) -> Result<Expr>) -> Result<Expr> {
+    pub(super) fn clause(&mut self, parse: impl FnOnce(&mut Self) -> Result<Expr>) -> Result<Expr> {
         self.within(true, |parser| {
             parser.nested_expression_in(ExpressionContext::Clause, parse)
         })
@@ -123,6 +123,7 @@ impl Parser {
             _ => return Ok(left),
         };
         self.check_target_start(start)?;
+        self.check_member_target(start, &left)?;
         if let Some(variable) = self.at_variable_since(start) {
             return self.reject_at_variable(variable);
         }
@@ -279,7 +280,7 @@ impl Parser {
         outcome
     }
 
-    fn coalescing_expression(&mut self) -> Result<Expr> {
+    pub(super) fn coalescing_expression(&mut self) -> Result<Expr> {
         let operand = self.pipeline()?;
         self.coalescing(operand)
     }

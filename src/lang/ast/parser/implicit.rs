@@ -79,7 +79,7 @@ impl Parser {
             return self.implicit_is_assignment(expression);
         }
         if matches!(expression, Expr::Assign { .. }) || self.continues_value_assignment() {
-            return self.expression_tail(expression);
+            return self.expression_tail(head, expression);
         }
         let position = self
             .tokens
@@ -96,7 +96,7 @@ impl Parser {
         dotted || self.starts_is_assignment(target)
     }
 
-    fn continues_value_assignment(&self) -> bool {
+    pub(super) fn continues_value_assignment(&self) -> bool {
         self.check(&Token::ColonAssign)
             || self.starts_nullish_assignment()
             || self.starts_truthy_assignment()

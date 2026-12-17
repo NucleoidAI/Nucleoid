@@ -1,4 +1,5 @@
 use super::Parser;
+use super::members::{Literal, Written};
 use crate::error::Result;
 use crate::lang::ast::Expr;
 use crate::lang::ast::lexer::Token;
@@ -65,7 +66,8 @@ impl Parser {
             let mut cell = self.within(true, Self::item)?;
             debug_assert!(self.position > start);
             self.items.mark(start, self.position, &mut cell);
-            cells.push(cell);
+            let written = Written::after(&cells);
+            cells.push(self.conditional_member(start, cell, Literal::Row, written));
 
             let separated = self.eat(&Token::Comma) || self.list_line_break();
             if !separated || self.check(&Token::Semicolon) || self.check(&Token::RightBracket) {

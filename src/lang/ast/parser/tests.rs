@@ -595,6 +595,49 @@ fn python_conditions_consume_nothing_unless_else_follows_and_reuse_outcomes() {
 }
 
 #[test]
+fn member_conditions_reuse_an_outcome_only_at_its_depth_items_and_literal() {
+    use super::members::{Literal, Written};
+
+    let read = |parser: &mut Parser, literal: Literal| {
+        parser.position = 1;
+        let value = parser.conditional_member(
+            0,
+            Expr::Identifier("x".to_string()),
+            literal,
+            Written::Later,
+        );
+        (
+            matches!(value, Expr::ConditionalMember { .. }),
+            parser.position,
+        )
+    };
+    let mut parser = Parser::new(tokenize("x if @v]").unwrap());
+    parser.run = Run::CONDITIONED;
+    parser.items = Items::Variables;
+    let close = parser.tokens.len() - 2;
+    assert_eq!(parser.tokens[close].token, Token::RightBracket);
+
+    assert_eq!(read(&mut parser, Literal::List), (true, close));
+    assert_eq!(parser.member_conditions.len(), 1);
+
+    parser.items = Items::Plain;
+    assert_eq!(read(&mut parser, Literal::List), (false, 1));
+    parser.items = Items::Variables;
+    assert_eq!(read(&mut parser, Literal::Object), (false, 1));
+    parser.depth = MAX_NESTING;
+    assert_eq!(read(&mut parser, Literal::List), (false, 1));
+    parser.depth = 0;
+    assert_eq!(parser.member_conditions.len(), 4);
+
+    parser.tokens[close - 1].token = Token::RightParen;
+    assert_eq!(read(&mut parser, Literal::List), (true, close));
+    assert_eq!(parser.member_conditions.len(), 4);
+
+    parser.run = Run::ACCEPTED;
+    assert_eq!(read(&mut parser, Literal::List), (false, 1));
+}
+
+#[test]
 fn suppose_premises_consume_nothing_unless_a_colon_follows_and_reuse_outcomes() {
     for (source, premise) in [
         ("suppose reading = 95: alarm", Some("reading=95")),

@@ -2605,6 +2605,32 @@ honors
 - See [NUC 59](nuc-0059.md) and the
   [root contract](../nucleoid.spec.md#conditional-expressions).
 
+## Conditional list items and object entries
+
+**Conditional items keep a ticket's escalation steps live**
+
+```nuc
+class Ticket
+t = Ticket(priority=1)
+steps = [
+    "triage"
+    "page on-call" if t.priority == 1
+    "notify manager" if t.age > 5
+]
+assert: steps, ["triage", "page on-call"]
+t.priority = 3
+t.age = 7
+steps
+# return: ["triage","notify manager"]
+```
+
+- Every step after `triage` is a conditional item on a line of its own. A
+  ticket without an `age` makes `t.age > 5` false, so the manager step stays
+  out until the age is set; the paging step leaves when the priority drops,
+  and no hole is left behind.
+- See [NUC 222](nuc-0222.md) and the
+  [root contract](../nucleoid.spec.md#conditional-list-items-and-object-entries).
+
 ## Nullish coalescing
 
 **Nullish coalescing fills missing fields of live class records**

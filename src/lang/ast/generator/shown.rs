@@ -1,4 +1,5 @@
 mod axes;
+mod members;
 
 use std::fmt;
 
@@ -294,13 +295,15 @@ impl<'a> Shown<'a> {
         )
     }
 
-    fn conditional(
-        self,
-        f: &mut fmt::Formatter<'_>,
-        condition: &'a Expr,
-        consequent: &'a Expr,
-        alternate: &'a Expr,
-    ) -> fmt::Result {
+    fn conditional(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Expr::Conditional {
+            condition,
+            consequent,
+            alternate,
+        } = self.expression
+        else {
+            return Ok(());
+        };
         match self.mode {
             Mode::Position(items) if branch_words(self.expression) => write!(
                 f,
@@ -365,11 +368,8 @@ impl fmt::Display for Shown<'_> {
             // Both spellings render as one grouped symbol form. The grouping
             // keeps a conditional operand distinct from its enclosing operator
             // in graph keys, as `(c?a:b)+1` and `(c?a:b+1)` are different.
-            Expr::Conditional {
-                condition,
-                consequent,
-                alternate,
-            } => self.conditional(f, condition, consequent, alternate),
+            Expr::Conditional { .. } => self.conditional(f),
+            Expr::ConditionalMember { .. } => self.conditional_member(f),
             Expr::List(items) => self.list(f, items),
             Expr::ObjectLiteral(entries) => write_object_literal(f, *self, entries),
             Expr::SpreadObject(entries) => write_spread_object(f, *self, entries),

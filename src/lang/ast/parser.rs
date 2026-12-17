@@ -21,6 +21,7 @@ mod interpolated;
 mod is_assignment;
 mod list;
 mod majorities;
+mod members;
 mod nones;
 mod paths;
 mod patterns;
@@ -56,6 +57,7 @@ use braces::{Memos, Origin};
 use implicit::Targets;
 use is_assignment::Items;
 use list::ListSeparators;
+use members::MemberConditions;
 use primary::ObjectValues;
 use range::{Ranges, Reservation};
 use receiver::{Dots, Receiver};
@@ -187,6 +189,7 @@ struct Parser {
     python_conditions: HashMap<(usize, usize), Option<PythonCondition>>,
     variable_conditions: HashMap<(usize, usize), Option<PythonCondition>>,
     item_conditions: HashMap<(usize, usize), Option<PythonCondition>>,
+    member_conditions: MemberConditions,
     at_variables: BTreeMap<usize, Rejection>,
     suppose_premises: HashMap<(usize, usize), Option<SupposePremise>>,
     while_conditions: HashMap<(usize, usize), Option<LoopCondition>>,
@@ -289,6 +292,7 @@ impl Parser {
             python_conditions: HashMap::new(),
             variable_conditions: HashMap::new(),
             item_conditions: HashMap::new(),
+            member_conditions: HashMap::new(),
             at_variables: BTreeMap::new(),
             suppose_premises: HashMap::new(),
             while_conditions: HashMap::new(),

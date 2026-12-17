@@ -7,6 +7,7 @@ use super::double_stars::DoubleStars;
 use super::guards::Guards;
 use super::indexed::Indexed;
 use super::majorities::Majorities;
+use super::members::Members;
 use super::nones::Nones;
 use super::paths::Paths;
 use super::patterns::Patterns;
@@ -35,6 +36,7 @@ pub(super) struct Run {
     pub(super) return_values: ReturnValues,
     pub(super) distincts: Distincts,
     pub(super) percentages: Percentages,
+    pub(super) members: Members,
 }
 
 impl Run {
@@ -56,6 +58,7 @@ impl Run {
         return_values: ReturnValues::Accepted,
         distincts: Distincts::Accepted,
         percentages: Percentages::Accepted,
+        members: Members::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -142,4 +145,16 @@ impl Run {
         percentages: Percentages::Read,
         ..Self::DISTINCT
     };
+
+    pub(super) const CONDITIONED: Self = Self {
+        members: Members::Read,
+        ..Self::PERCENTAGE
+    };
+
+    pub(super) fn without_members(self) -> Self {
+        Self {
+            members: Members::Accepted,
+            ..self
+        }
+    }
 }

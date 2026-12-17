@@ -7213,6 +7213,124 @@ t.promote(bob)
   expressions` through `Nucleoid rolls back failed conditional expression
   updates` specify the executable behavior.
 
+## Conditional list items and object entries
+
+- [NUC 222](docs/nuc-0222.md) adds conditional members to list and object
+  literals. A list item `VALUE if CONDITION`, or a keyed object entry
+  `KEY: VALUE if CONDITION`, with no `else` after its condition, is a member
+  of its literal only while `CONDITION` holds: `[1, 2 if c, 3]` is
+  `[1, 2, 3]` while `c` is truthy and `[1, 3]` while it is not, and
+  `{a: 1, b: 2 if c}` is `{a: 1, b: 2}` or `{a: 1}`.
+- A conditional member stands beside another written member of its own
+  literal. A list literal, one row of a semicolon list, or an object literal
+  whose only written member is conditional is not read with it and keeps its
+  accepted error at the member's `if`: `[A if c]`, `a is [A if c]`,
+  `{a: 1 if c}`, `{a 1 if c}`, a newline-separated list whose only item is
+  conditional, the inner literal of `[[1 if c], 2]` and the one-cell row of
+  `[1, 2; 3 if c]` raise the errors they raised before. Every written member
+  counts, as written and not as evaluated: each item of a list, each cell of
+  a row, counted for that row alone, and each entry of an object, keyed,
+  shorthand, `...` and `**` spreads, comma-free and number-led. So
+  `[1 if a, 2 if b]`, `{...p, a: 1 if c}`, `{x, a: 1 if c}` and
+  `[1, 2 if c; 3, 4]` are read. A literal whose only member is conditional
+  keeps its accepted spelling, `c ? [A] : []` or `c ? {k: V} : {}`.
+- Beside another member, every item of a list literal may be conditional:
+  the first item and later ones, items separated by commas or by the line
+  breaks of [newline-separated list elements](#newline-separated-list-elements),
+  the cells of [semicolon-separated list rows](#semicolon-separated-list-rows)
+  and the items of nested literals. Every keyed object entry may be
+  conditional, whatever its key: a name, a string, a string template or a
+  number, also with a [colon-free number-led value](#colon-free-number-led-object-values)
+  such as `{w 3 if wide, h 2}`, and with
+  [comma-free explicit properties](#comma-free-explicit-object-properties)
+  before or after it, as in `{a: 1 if c b: 2}`. A literal holds any number of
+  conditional members beside plain ones.
+- `CONDITION` is read as the condition of a Python-style conditional
+  expression is, up to the coalescing level, and ends where its member ends:
+  at the `,`, `]` or `}` that follows it, at the `;` of a row, at the line
+  break that separates newline-separated items, or where the next comma-free
+  property's key begins. A line that continues an expression, after a
+  trailing `and` or before a leading one, continues the condition. A
+  condition followed by anything else makes no member, so
+  `[x if c for x in xs]` keeps its error. Its truthiness is that of `if` and
+  `?:`: null, an undefined property, `false`, `0`, NaN and the empty string
+  are false.
+- Members are evaluated left to right. A conditional member evaluates
+  `CONDITION` first and `VALUE` only when the condition holds. A left-out
+  member evaluates nothing more and leaves nothing: no item, no key and no
+  hole, and the other members keep their order. An included entry is stored
+  as a spread of `{KEY: VALUE}` would store it, so an undefined value leaves
+  no key. Duplicate keys resolve as in any object literal, among the entries
+  that are present: the first present one fixes the key's position and the
+  last present one its value.
+- `[A, B if C, D]` gives what `[A].concat(C ? [B] : [], [D])` gives, and
+  `{a: A, b: B if C, d: D}` what `{a: A, ...(C ? {b: B} : {}), d: D}` gives:
+  the values and key order, the reads (the condition always, the value only
+  while its member is included), the liveness of standing declarations and
+  class-level rules, rollback, and the `--json` and REPL output. A standing
+  declaration re-evaluates when a condition or an included value changes,
+  and a class-level rule gives each instance the members its own conditions
+  select. As for [conditional expressions](#conditional-expressions), a
+  missing property read by a condition is false and stays subscribed, a
+  stored declaration whose evaluation read a null binding or property
+  settles to `null`, and class-level rule validation inspects both the
+  condition and the value. An error raised by a condition or an included
+  value fails the running statement, which rolls back.
+- `VALUE if CONDITION else OTHER` keeps its reading as a conditional
+  expression, also across a line break. A member whose value holds an
+  `else` outside the brackets it opens, as an unparenthesized Python-style
+  conditional does in `[0, 1 if c else 2 if d]`, keeps its accepted error,
+  because that chain reads to the right; write `[0, (1 if c else 2) if d]`.
+  A `?:` value needs no parentheses: `[0, c ? 1 : 2 if d]` holds `c ? 1 : 2`
+  while `d` holds. A lambda body takes no member condition, since a
+  Python-style conditional there needs its `else`: `[x -> x if c, 2]` holds
+  the lambda `x -> x` while `c` holds. A member's `if` may begin the line
+  after its value where that conditional's `if` may: in a list literal,
+  `[1, 2` followed by a line `if c]` is `[1, 2 if c]`, while in an object
+  literal neither may, and `{a: 1, b: 2` followed by a line `if c}` keeps
+  its accepted error.
+- In the value of an `is` assignment, `VALUE` is an item position for
+  [item words](#item-words) and `CONDITION` is not, as for the branches and
+  the condition of a conditional expression. The
+  [implicit receiver properties](#implicit-receiver-properties) of
+  class-level rules and property-assignment values and the
+  [implicit receivers in method bodies](#implicit-receivers-in-method-bodies)
+  read in either. A condition may hold a quantifier, as in
+  `[1, 2 if every Order.ok]`; inside the body of an `if` statement, `every`
+  there raises `SyntaxError("Use all instead of every inside if")` as in a
+  Python-style condition.
+- A conditional member is no assignment target. When the target of `=`, a
+  compound assignment, `:=`, `??:=`, `&&:=` or `||=` holds one, the
+  statement keeps its accepted error at the target's first `if` whose
+  innermost open bracket is `[` or `{`: `[a, b if c] = [1, 2]` raises
+  `SyntaxError("Expected ']' but found keyword 'if'")` at its `if`. The
+  operand of `delete`, `++` or `--` and the left side of a contextual `is`
+  are values, which fail as the literal without its condition fails.
+- Not added: shorthand entries (`o = {x if c}` keeps
+  `SyntaxError("Expected ':' but found keyword 'if'")`), spread and `**`
+  entries, call and named arguments, parenthesized groups, subscripts,
+  parameters, patterns, destructuring targets, comprehension elements and
+  guards, and statements. Template interpolations keep their accepted text
+  and readings: `"{{[1, 2 if c]}}"` stays its own text, and a conditional
+  member inside `${...}`, an f-string's braces or a backtick template keeps
+  its accepted `SyntaxError`.
+- A conditional member renders as written, as `2 if c` in `[1,2 if c,3]`, in
+  canonical source, statements, `why`, `affects` and graph keys. A
+  conditional entry builds no temporary object, so where the spread spelling
+  shows a pending property of that object, the graph shows only the reads of
+  the condition and the included value.
+- No token, keyword or error message is added, and only inputs that failed
+  to parse change: an else-less conditional item raised
+  `SyntaxError("Expected ']' but found keyword 'if'")` and an else-less
+  conditional entry `SyntaxError("Expected '}' but found keyword 'if'")`.
+  Such an input that still fails now reports the error that lies furthest
+  into the source, such as a later syntax error after a conditional member.
+  The three entries beginning
+  `Nucleoid keeps list items only while their conditions hold` through
+  `Nucleoid builds conditional list items for each instance in a class level rule`
+  specify the executable behavior. `tests/conditional_members.rs` executes
+  the rest.
+
 ## Nullish coalescing
 
 - [NUC 60](docs/nuc-0060.md) adds the nullish coalescing operator
@@ -25100,6 +25218,48 @@ bonus = 9
 assert(reward, 9)
 amount = 25
 assert(reward, 0)
+---
+# Nucleoid keeps list items only while their conditions hold
+
+rain = true
+cold = false
+pack = [
+    "coat" if cold
+    "umbrella" if rain
+]
+assert: pack, ["umbrella"]
+cold = true
+assert: pack, ["coat", "umbrella"]
+rain = false
+pack
+# return: ["coat"]
+---
+# Nucleoid keeps object entries only while their conditions hold and rolls back a failed statement
+
+member = false
+total = 80
+order = {total, discount: rate if member, shipping: 5 if total < 100}
+assert: order, {total: 80, shipping: 5}
+try: member = true catch: assert: [error, member], [ReferenceError("rate is not defined"), false]
+rate = 10
+member = true
+total = 120
+order
+# return: {"discount":10,"total":120}
+---
+# Nucleoid builds conditional list items for each instance in a class level rule
+
+class Item
+$Item.tags = [
+    "sale" if $Item.price < 10
+    "low" if $Item.stock < 3
+]
+tea = Item(price=8)
+assert: tea.tags, ["sale"]
+tea.stock = 2
+tea.price = 12
+tea.tags
+# return: ["low"]
 ---
 # Nucleoid defaults unknown values with nullish coalescing
 

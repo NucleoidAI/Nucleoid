@@ -19,6 +19,7 @@ mod zip;
 use crate::error::{Error, Result};
 use crate::graph::NodeKey;
 use crate::lang::ast::Expr;
+use crate::lang::ast::operator::Membership;
 use crate::number;
 use crate::runtime::Runtime;
 use crate::scope::Scope;
@@ -104,7 +105,10 @@ impl Runtime {
         let mut values = Vec::with_capacity(items.len());
 
         for item in items {
-            values.push(self.evaluate(item, scope)?);
+            match self.evaluate_member(item, scope)? {
+                Membership::Plain(value) | Membership::Included(value) => values.push(value),
+                Membership::Left => {}
+            }
         }
 
         Ok(Value::List(values))

@@ -132,11 +132,19 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_percentages() {
+        let failed = if self.mentions_percentages() {
+            match self.attempt_run(parse, line_breaks, Run::PERCENTAGE) {
+                Ok(parsed) => return Ok(parsed),
+                Err(percentage) => furthest(failed, percentage),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_member_conditions() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::PERCENTAGE)
-            .map_err(|percentage| furthest(failed, percentage))
+        self.attempt_run(parse, line_breaks, Run::CONDITIONED)
+            .map_err(|conditioned| furthest(failed, conditioned))
     }
 
     pub(super) fn attempt_accepted_runs<T>(

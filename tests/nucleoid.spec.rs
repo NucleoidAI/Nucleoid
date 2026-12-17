@@ -11721,6 +11721,63 @@ amount = 25
 assert(reward, 0)"#);
 }
 
+/// Nucleoid keeps list items only while their conditions hold
+#[rustfmt::skip]
+#[test]
+fn keeps_list_items_only_while_their_conditions_hold() {
+    runner()("rain = true\ncold = false\npack = [\n    \"coat\" if cold\n    \"umbrella\" if rain\n]\nassert: pack, [\"umbrella\"]\ncold = true\nassert: pack, [\"coat\", \"umbrella\"]\nrain = false\npack\n# return: [\"coat\"]");
+    let mut run = runner();
+    run("rain = true");
+    run("cold = false");
+    run(r#"pack = [
+    "coat" if cold
+    "umbrella" if rain
+]"#);
+    assert_eq!(run("pack"), serde_json::json!(["umbrella"]));
+    run("cold = true");
+    assert_eq!(run("pack"), serde_json::json!(["coat", "umbrella"]));
+    run("rain = false");
+    run(r#"pack
+
+# return: ["coat"]"#);
+}
+
+/// Nucleoid keeps object entries only while their conditions hold and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn keeps_object_entries_only_while_their_conditions_hold_and_rolls_back_a_failed_statement() {
+    runner()("member = false\ntotal = 80\norder = {total, discount: rate if member, shipping: 5 if total < 100}\nassert: order, {total: 80, shipping: 5}\ntry: member = true catch: assert: [error, member], [ReferenceError(\"rate is not defined\"), false]\nrate = 10\nmember = true\ntotal = 120\norder\n# return: {\"discount\":10,\"total\":120}");
+    let mut run = runner();
+    run(r#"member = false
+total = 80
+order = {total, discount: rate if member, shipping: 5 if total < 100}
+assert: order, {total: 80, shipping: 5}
+try: member = true catch: assert: [error, member], [ReferenceError("rate is not defined"), false]
+rate = 10
+member = true
+total = 120
+order
+# return: {"discount":10,"total":120}"#);
+}
+
+/// Nucleoid builds conditional list items for each instance in a class level rule
+#[rustfmt::skip]
+#[test]
+fn builds_conditional_list_items_for_each_instance_in_a_class_level_rule() {
+    let mut run = runner();
+    run(r#"class Item
+$Item.tags = [
+    "sale" if $Item.price < 10
+    "low" if $Item.stock < 3
+]
+tea = Item(price=8)
+assert: tea.tags, ["sale"]
+tea.stock = 2
+tea.price = 12
+tea.tags
+# return: ["low"]"#);
+}
+
 /// Nucleoid defaults unknown values with nullish coalescing
 #[rustfmt::skip]
 #[test]

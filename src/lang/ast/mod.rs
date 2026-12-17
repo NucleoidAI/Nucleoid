@@ -269,6 +269,10 @@ pub enum Expr {
         consequent: Box<Expr>,
         alternate: Box<Expr>,
     },
+    ConditionalMember {
+        value: Box<Expr>,
+        condition: Box<Expr>,
+    },
     List(Vec<Expr>),
     ObjectLiteral(Vec<(String, Expr)>),
     SpreadObject(Vec<ObjectEntry>),

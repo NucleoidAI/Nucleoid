@@ -1241,6 +1241,53 @@ status
 
 Full detail: [NUC 59](nuc-0059.md).
 
+### Conditional list items and object entries
+
+- A list item `VALUE if CONDITION`, or a keyed object entry
+  `KEY: VALUE if CONDITION`, written without `else`, is a member of its
+  literal only while the condition holds. The condition is evaluated first,
+  with the truthiness of `if`, and the value only when it holds.
+- A left-out member leaves nothing: no item, no key and no hole. The other
+  members keep their written order, and a declaration that holds the literal
+  stays live as its conditions change.
+- Any list item may be conditional, also on a line of its own or in a
+  semicolon row, and any keyed entry, also beside comma-free entries, as
+  long as another member stands in the same literal or row. `[2 if c]` and
+  `{a: 1 if c}` keep their errors; write `c ? [2] : []` and
+  `c ? {a: 1} : {}`. Shorthand and spread entries, call arguments, groups,
+  subscripts, comprehensions, assignment targets and template
+  interpolations take no conditional members.
+
+```
+stock = 0
+labels = ["low" if stock < 5, "sold out" if stock == 0]
+item = {stock, sale: 20 if stock > 10}
+assert: labels, ["low", "sold out"]
+assert: item, {stock: 0}
+stock = 3
+assert: labels, ["low"]
+stock = 12
+[labels, item]
+```
+
+- This is the complete
+  `Nucleoid includes list items and object entries only while their conditions hold`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `[[],{"sale":20,"stock":12}]`.
+- `VALUE if CONDITION else OTHER` stays a conditional expression, also across
+  a line break, and `[0, 1 if c else 2 if d]` keeps its error; write
+  `[0, (1 if c else 2) if d]`. A `?:` value needs no parentheses. A
+  member's `if` may begin the next line of a list literal, as that
+  conditional's `if` may, but not of an object literal.
+- `[A, B if C, D]` behaves as `[A].concat(C ? [B] : [], [D])` and
+  `{a: A, b: B if C}` as `{a: A, ...(C ? {b: B} : {})}`, but a conditional
+  member renders as written, `2 if c`. Grammar, errors and edge cases are in
+  the authoritative
+  [conditional list items and object entries](../nucleoid.spec.md#conditional-list-items-and-object-entries)
+  section.
+
+Full detail: [NUC 222](nuc-0222.md).
+
 ### Nullish coalescing
 
 - `left ?? right` yields `left` unless it is null, and otherwise evaluates and
@@ -8182,6 +8229,8 @@ elif                                   same unconditional alias without a colon
 
 condition ? consequent : alternate     conditional expression (NUC 59)
 consequent if condition else alternate same expression, Python spelling
+[a, b if condition, c]                 b is an item only while condition holds (NUC 222)
+{a: x, b: y if condition}              b is an entry only while condition holds (NUC 222)
 left ?? right                          left unless it is null, else right (NUC 60)
 if value is "EXACT":                   value == "EXACT" in a condition or other enclosed position (NUC 86)
 if value is EXACT:                     a bare word reads its variable, else its own text "EXACT" (NUC 86)

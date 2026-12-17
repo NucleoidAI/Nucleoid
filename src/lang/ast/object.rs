@@ -12,6 +12,7 @@ use indexmap::IndexMap;
 use crate::error::{Error, Result};
 use crate::graph::{NodeKey, ShapeKey};
 use crate::lang::ast::identifier::{SNAPSHOT, snapshot};
+use crate::lang::ast::operator::Membership;
 use crate::lang::ast::{EnumMember, Expr, ObjectEntry};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
@@ -48,10 +49,29 @@ impl Runtime {
         let mut properties = IndexMap::new();
 
         for (key, value) in entries {
-            properties.insert(key.clone(), self.evaluate(value, scope)?);
+            self.store_entry(key, value, &mut properties, scope)?;
         }
 
         Ok(self.create_anonymous(properties))
+    }
+
+    fn store_entry(
+        &mut self,
+        key: &str,
+        member: &Expr,
+        properties: &mut IndexMap<String, Value>,
+        scope: &mut Scope,
+    ) -> Result<()> {
+        match self.evaluate_member(member, scope)? {
+            Membership::Plain(value) => {
+                properties.insert(key.to_owned(), value);
+            }
+            Membership::Included(value) if !value.is_undefined() => {
+                properties.insert(key.to_owned(), value);
+            }
+            Membership::Included(_) | Membership::Left => {}
+        }
+        Ok(())
     }
 
     fn evaluate_pick(
@@ -92,8 +112,9 @@ impl Runtime {
             .iter()
             .enumerate()
             .filter_map(|(index, entry)| match entry {
+                ObjectEntry::Property(_, Expr::ConditionalMember { .. })
+                | ObjectEntry::Spread(_) => None,
                 ObjectEntry::Property(key, _) => Some((key.as_str(), index)),
-                ObjectEntry::Spread(_) => None,
             })
             .collect();
         let mut properties = IndexMap::new();
@@ -101,7 +122,7 @@ impl Runtime {
         for (index, entry) in entries.iter().enumerate() {
             match entry {
                 ObjectEntry::Property(key, value) => {
-                    properties.insert(key.clone(), self.evaluate(value, scope)?);
+                    self.store_entry(key, value, &mut properties, scope)?;
                 }
                 ObjectEntry::Spread(source) => {
                     let value = self.evaluate(source, scope)?;

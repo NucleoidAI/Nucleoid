@@ -996,7 +996,7 @@ fn only_the_appended_cases_use_self_parameters_and_they_run_every_assertion() {
         assert_eq!(matching, 1, "{title}");
     }
     assert_eq!(assertions, 22);
-    assert_eq!(cases, 1635);
+    assert_eq!(cases, 1641);
 }
 
 #[test]
@@ -1004,11 +1004,11 @@ fn the_appended_cases_stand_after_nuc_106_and_before_nuc_103() {
     let spec = common::cases(include_str!("../nucleoid.spec.md"));
     let titles: Vec<&str> = spec.iter().map(|case| case.title.as_str()).collect();
     assert_eq!(
-        titles[744],
+        titles[747],
         "Nucleoid restores intersections after failed changes"
     );
-    assert_eq!(titles[745..750], SPEC_TITLES);
-    assert_eq!(titles[836], "Nucleoid flattens nested lists by one level");
+    assert_eq!(titles[748..753], SPEC_TITLES);
+    assert_eq!(titles[839], "Nucleoid flattens nested lists by one level");
     for (cases, title, previous, following) in [
         (
             common::cases(include_str!("reference.md")),

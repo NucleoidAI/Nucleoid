@@ -1143,6 +1143,35 @@ assert(label, "standard")
   line, keep their accepted readings. See the
   [root contract](nucleoid.spec.md#conditional-expressions).
 
+## Conditional list items and object entries
+
+**Conditional items and entries come and go with their conditions**
+
+```nuc
+door = "open"
+temp = 18
+alerts = ["door open" if door == "open", "cold" if temp < 15]
+heating = {target: 21, boost: 3 if temp < 15}
+assert: alerts, ["door open"]
+assert: heating, {target: 21}
+temp = 12
+door = "closed"
+[alerts, heating]
+# return: [["cold"],{"boost":3,"target":21}]
+```
+
+- [NUC 222](docs/nuc-0222.md) lets a list item `VALUE if CONDITION` and an
+  object entry `KEY: VALUE if CONDITION`, written without `else`, belong to
+  their literal only while the condition holds. A left-out member leaves no
+  item, no key and no hole, and its value is not evaluated. Another member
+  stands beside it in the same literal: a lone `[x if c]` keeps its error,
+  and `c ? [x] : []` spells it.
+- The declarations stay live: members come and go in their written order as
+  their conditions change, where `c ? [a, b] : [a]` would repeat the other
+  members for every combination of conditions. `VALUE if CONDITION else
+  OTHER` stays a conditional expression. See the
+  [root contract](nucleoid.spec.md#conditional-list-items-and-object-entries).
+
 ## Nullish coalescing
 
 **Nullish coalescing defaults unknown values and keeps zero**

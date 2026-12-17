@@ -212,7 +212,7 @@ fn only_the_appended_cases_hold_except_clauses_and_they_run_every_assertion() {
     }
     assert_eq!(clauses, 15);
     assert_eq!(assertions, 16);
-    assert_eq!(cases, 1635);
+    assert_eq!(cases, 1641);
 }
 
 #[test]
@@ -267,11 +267,11 @@ fn the_appended_cases_stand_after_nuc_121_and_before_nuc_103() {
     let [(_, spec), (_, reference), (_, readme), (_, examples)] = documents();
     let titles: Vec<&str> = spec.iter().map(|case| case.title.as_str()).collect();
     assert_eq!(
-        titles[800],
+        titles[803],
         "Nucleoid rolls back failed updates through held values"
     );
-    assert_eq!(titles[801..804], SPEC_TITLES);
-    assert_eq!(titles[836], "Nucleoid flattens nested lists by one level");
+    assert_eq!(titles[804..807], SPEC_TITLES);
+    assert_eq!(titles[839], "Nucleoid flattens nested lists by one level");
     for (cases, title, previous, following) in [
         (
             &reference,

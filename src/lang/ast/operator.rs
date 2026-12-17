@@ -12,6 +12,13 @@ use crate::scope::Scope;
 use crate::value::Value;
 
 #[derive(Debug)]
+pub(crate) enum Membership {
+    Plain(Value),
+    Included(Value),
+    Left,
+}
+
+#[derive(Debug)]
 pub struct Operator<'a> {
     pub node: &'a Expr,
 }
@@ -73,6 +80,10 @@ fn walk_operands<'a>(node: &'a Expr, accumulator: &mut Vec<&'a Expr>) {
             walk_operands(condition, accumulator);
             walk_operands(consequent, accumulator);
             walk_operands(alternate, accumulator);
+        }
+        Expr::ConditionalMember { value, condition } => {
+            walk_operands(condition, accumulator);
+            walk_operands(value, accumulator);
         }
         Expr::Assign { target, value } => {
             walk_operands(target, accumulator);
@@ -173,6 +184,21 @@ impl Runtime {
             alternate
         };
         self.evaluate(branch, scope)
+    }
+
+    pub(crate) fn evaluate_member(
+        &mut self,
+        member: &Expr,
+        scope: &mut Scope,
+    ) -> Result<Membership> {
+        let Expr::ConditionalMember { value, condition } = member else {
+            return self.evaluate(member, scope).map(Membership::Plain);
+        };
+        if self.evaluate(condition, scope)?.truthy() {
+            self.evaluate(value, scope).map(Membership::Included)
+        } else {
+            Ok(Membership::Left)
+        }
     }
 
     pub(crate) fn evaluate_binary(

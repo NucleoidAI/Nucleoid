@@ -107,6 +107,9 @@ impl Expr {
                     || consequent.contains_reasoning()
                     || alternate.contains_reasoning()
             }
+            Expr::ConditionalMember { value, condition } => {
+                condition.contains_reasoning() || value.contains_reasoning()
+            }
             Expr::Quantified {
                 collection,
                 condition,

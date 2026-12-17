@@ -1914,6 +1914,19 @@ assert(badge, "plenty")
 status
 # return: "available"
 ---
+# Nucleoid includes list items and object entries only while their conditions hold
+
+stock = 0
+labels = ["low" if stock < 5, "sold out" if stock == 0]
+item = {stock, sale: 20 if stock > 10}
+assert: labels, ["low", "sold out"]
+assert: item, {stock: 0}
+stock = 3
+assert: labels, ["low"]
+stock = 12
+[labels, item]
+# return: [[],{"sale":20,"stock":12}]
+---
 # Nucleoid supplies defaults with nullish coalescing
 
 stock = null

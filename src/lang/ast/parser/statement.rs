@@ -229,6 +229,7 @@ impl Parser {
         if let Some(class) = self.implicit_class() {
             return self.implicit_statement(class);
         }
+        let start = self.position;
         let outer = self.guarded_assignment_depth.replace(self.depth + 1);
         let expression = self.without_head_read(Self::expression);
         self.guarded_assignment_depth = outer;
@@ -242,10 +243,11 @@ impl Parser {
             return self.predicate(&expression);
         }
 
-        self.expression_tail(expression)
+        self.expression_tail(start, expression)
     }
 
-    pub(super) fn expression_tail(&mut self, expression: Expr) -> Result<Stmt> {
+    pub(super) fn expression_tail(&mut self, start: usize, expression: Expr) -> Result<Stmt> {
+        self.check_value_target(start, &expression)?;
         if self.starts_truthy_assignment() {
             self.check_path_target(&expression, "Invalid value assignment target")?;
             self.advance();

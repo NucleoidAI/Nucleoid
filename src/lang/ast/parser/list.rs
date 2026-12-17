@@ -1,4 +1,5 @@
 use super::Parser;
+use super::members::{Literal, Written};
 use crate::error::Result;
 use crate::lang::ast::Expr;
 use crate::lang::ast::lexer::Token;
@@ -28,7 +29,8 @@ impl Parser {
                 return self.comprehension(start, item);
             }
             self.items.mark(start, self.position, &mut item);
-            items.push(item);
+            let written = Written::after(&items);
+            items.push(self.conditional_member(start, item, Literal::List, written));
 
             if !self.eat(&Token::Comma) && !self.list_line_break() {
                 break;

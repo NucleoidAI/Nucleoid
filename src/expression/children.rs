@@ -42,7 +42,8 @@ pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'
         | Expr::Binary { .. }
         | Expr::Logical { .. }
         | Expr::Assign { .. }
-        | Expr::Conditional { .. } => visit_operands(expression, visit),
+        | Expr::Conditional { .. }
+        | Expr::ConditionalMember { .. } => visit_operands(expression, visit),
         Expr::Quantified { .. } | Expr::Counted { .. } => visit_quantified(expression, visit),
         Expr::Destructured { body, .. } => visit_body(body, visit),
         Expr::Null
@@ -157,14 +158,8 @@ fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
         }
         // Static queries see every branch, as with a skipped logical operand;
         // evaluation reads only the selected one.
-        Expr::Conditional {
-            condition,
-            consequent,
-            alternate,
-        } => {
-            visit(condition);
-            visit(consequent);
-            visit(alternate);
+        Expr::Conditional { .. } | Expr::ConditionalMember { .. } => {
+            visit_branches(expression, visit);
         }
         Expr::Quantified { .. }
         | Expr::Counted { .. }
@@ -202,6 +197,22 @@ fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
         | Expr::Destructured { .. }
         | Expr::Enum(_)
         | Expr::Model => {}
+    }
+}
+
+fn visit_branches<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
+    if let Expr::Conditional {
+        condition,
+        consequent,
+        alternate,
+    } = expression
+    {
+        visit(condition);
+        visit(consequent);
+        visit(alternate);
+    } else if let Expr::ConditionalMember { value, condition } = expression {
+        visit(condition);
+        visit(value);
     }
 }
 

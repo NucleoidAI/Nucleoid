@@ -67,6 +67,7 @@ impl Runtime {
             Expr::List(_)
             | Expr::ObjectLiteral(_)
             | Expr::SpreadObject(_)
+            | Expr::ConditionalMember { .. }
             | Expr::Template(_)
             | Expr::Interpolated(_) => self.freeze_collection(expression, scope),
             Expr::Pick { object, properties } => self.freeze_pick(object, properties, scope),
@@ -349,6 +350,13 @@ impl Runtime {
                     })
                     .collect::<Result<_>>()?,
             ),
+            Expr::ConditionalMember { value, condition } => {
+                let condition = Box::new(self.freeze(condition, scope)?);
+                Expr::ConditionalMember {
+                    value: Box::new(self.freeze(value, scope)?),
+                    condition,
+                }
+            }
             Expr::Template(parts) => Expr::Template(self.freeze_parts(parts, scope)?),
             Expr::Interpolated(parts) => Expr::Interpolated(self.freeze_parts(parts, scope)?),
             other => other.clone(),

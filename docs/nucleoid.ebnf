@@ -1724,9 +1724,15 @@ lambdaExpression
 
 listDisplay
     ::= LBRACK
-        (expression (comprehension | (listElementSeparator expression)* COMMA?))?
+        (expression comprehension
+        | listItem (listElementSeparator listItem)* COMMA?)?
         RBRACK                                              /* Expr::List */
       | LBRACK listRow (SEMI listRow)* SEMI? RBRACK         /* Expr::List of rows */
+
+/* A memberCondition is read only in the conditional-member run of the
+   parse-pass contract; see the conditional-member contract. */
+listItem
+    ::= expression memberCondition?
 
 /* Read only in the rowed run of the parse-pass contract (NUC 199), and only
    when a bounded token scan from the LBRACK finds SEMI before the RBRACK
@@ -1742,7 +1748,7 @@ listDisplay
    or listLineBreak may end a row before SEMI or RBRACK, a line break alone
    never begins one, and a mustache group never reads one. */
 listRow
-    ::= expression (listElementSeparator expression)* COMMA?
+    ::= listItem (listElementSeparator listItem)* COMMA?
 
 listElementSeparator
     ::= COMMA
@@ -1801,7 +1807,79 @@ adjacentObjectEntries
         (COMMA lineSeparator* objectEntries? | adjacentObjectEntries)?
 
 valuedObjectProperty
-    ::= objectKey (COLON expression | numberLedObjectValue)
+    ::= objectKey (COLON expression | numberLedObjectValue) memberCondition?
+
+/*
+ * Conditional-member contract (NUC 222):
+ * - A memberCondition is read only in the conditional-member run of the
+ *   parse-pass contract, after the complete value of a listItem, a cell of
+ *   a listRow or a valuedObjectProperty, the value of a number-led entry
+ *   included. A mustache group never reads one, and neither does the
+ *   interpolation of a quotedString, a stringTemplate, an FSTRING or a
+ *   TEMPLATE, so '"${[1, 2 if c]}"' keeps its accepted error and
+ *   '"{{[1, 2 if c]}}"' its own text. Shorthand, rest and doubleStarSpread
+ *   entries, arguments, groupings, subscripts, parameters, patterns,
+ *   comprehension elements and statements take none.
+ * - The value is what the item, cell or entry value would be without it,
+ *   except a value that holds an ELSE outside every bracket it opens, such
+ *   as the Python form of a conditional or a lambda whose body is one:
+ *   Python's chain reads to the right, so '[0, 1 if c else 2 if d]' keeps
+ *   its accepted error, and '[0, (1 if c else 2) if d]' writes the whole
+ *   value conditionally. A '?:' value ends before the IF:
+ *   '[0, c ? 1 : 2 if d]'. A lambda body takes no member condition, since
+ *   its Python conditional needs ELSE: '[x -> x if c, 2]' holds the lambda
+ *   'x -> x' while c holds.
+ * - The IF may begin the line after the value where the IF of the Python
+ *   form of conditional may: in a listDisplay and its listRows, so
+ *   '[1, 2' followed by the line 'if c]' reads as '[1, 2 if c]', and not
+ *   in an objectDisplay, where '{a: 1, b: 2' followed by the line 'if c}'
+ *   keeps its accepted error, as the ELSE form there does.
+ * - The condition is read as the condition of the Python form of
+ *   conditional is, IF coalesce, as one clause, which takes a nesting
+ *   level. It is a memberCondition only when the end of its member follows
+ *   it: a COMMA, the RBRACK or RBRACE of its display, the SEMI of a row, a
+ *   listLineBreak, or, in an object, a key that begins another entry as in
+ *   adjacentObjectEntries, also after a line break. A line that continues
+ *   an expression, as the physical-lines restart reads it, continues the
+ *   condition. Anything else, such as the FOR of a comprehension, makes no
+ *   memberCondition and consumes nothing, so the display raises its
+ *   accepted error at the IF. ELSE right after the condition belongs to
+ *   the Python form of conditional, which an accepted pass reads.
+ * - A display whose only written member would be conditional reads no
+ *   memberCondition: a list, each row of a list of rows on its own, and an
+ *   object. Every written member counts, as written: each item, each cell
+ *   of the row, and each entry of the object, keyed, shorthand, rest,
+ *   doubleStarSpread, comma-free and number-led. So '[A if c]',
+ *   '{a: 1 if c}', '{a 1 if c}', '[[1 if c], 2]', '[1, 2; 3 if c]' and
+ *   '[x -> x if c]' keep their accepted errors at the IF, while
+ *   '[1, 2 if c]', '[1 if a, 2 if b]', '{...p, a: 1 if c}',
+ *   '{x, a: 1 if c}', '{a: 1 if c b: 2}' and '[1, 2 if c; 3, 4]' read.
+ * - A conditional member is no target. When the target of '=', a
+ *   compound assignment, ':=', '??:=', '&&:=' or '||=' holds one anywhere,
+ *   the statement fails at the first IF of the target whose innermost open
+ *   bracket is LBRACK or LBRACE, with the accepted "Expected ']' but found
+ *   keyword 'if'" or "Expected '}' but found keyword 'if'". The operand of
+ *   DELETE or of an increment and the left side of a contextual 'is' are
+ *   values, which fail as the display without the condition fails.
+ * - In the value of an isAssignment the member's value is an item position
+ *   for item words and its condition is not, as for the branches and the
+ *   condition of the Python form of conditional. The receiver reads of
+ *   class-level rules, property-assignment values and the code of a class
+ *   read in both.
+ * - It builds Expr::ConditionalMember { value, condition } as the item, the
+ *   cell or the entry's value, and renders as the value, ' if ' and the
+ *   condition: '[1,2 if c,3]'.
+ * - Members are evaluated left to right. A conditional member evaluates
+ *   its condition first, with the truthiness of IF, and its value only when
+ *   the condition holds; a left-out member leaves no item, no key and no
+ *   hole. An included entry is stored as a spread of {key: value} stores
+ *   it, so an undefined value leaves no key and a later key repeats as for
+ *   a spread. '[A, B if C, D]' gives what '[A].concat(C ? [B] : [], [D])'
+ *   gives, and '{a: A, b: B if C}' what '{a: A, ...(C ? {b: B} : {})}'
+ *   gives.
+ */
+memberCondition
+    ::= IF coalesce                       /* Expr::ConditionalMember */
 
 /* Only after the entire original whole-input parse-pass sequence fails.
    Check the immediate NUMBER without consuming it separately, then parse
@@ -2548,6 +2626,24 @@ REGEX_ESCAPE
  * the name 'at' for 'at least 50% x in xs: x', its accepted reading, and
  * the top level of an interpolation keeps its accepted reading, so
  * '${at least 50% x in xs: x}' reads the name 'at'.
+ * Only when that entire sequence fails, the percentage run included, and the
+ * tokens hold an IF whose innermost open bracket is LBRACK or LBRACE, the
+ * whole sequence runs once more from a fresh parser, with the original
+ * tokens and physical-line metadata, reading everything the percentage run
+ * reads and the memberCondition of NUC 222: the conditional-member run.
+ * Every restart, rewind, probe, tentative statement, range run and ISOLATED
+ * run of that run reads all eighteen; the interpolations of templates read
+ * the seventeen of the percentage run. Its first success is the result.
+ * When it fails too, its error replaces the error above only when it lies
+ * further into the source, by line and column, so
+ * 'xs = [1, 2 if c]' followed by the line 'y = = 3' reports the
+ * conditional-member run's "Unexpected '='" on that line, which lies
+ * further than the accepted "Expected ']' but found keyword 'if'", while
+ * 'xs = [2 if c]' keeps the accepted error, which the one-member rule of
+ * the conditional-member contract makes that run report at the same IF.
+ * Every input that an earlier run parses keeps its parse, and so does
+ * every expressionInput; parse_expression reads '[1, 2 if c]' in this run
+ * as a whole input does.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -2570,8 +2666,8 @@ REGEX_ESCAPE
  * A group's own sequence ends with the pattern run and never takes the
  * none run, the indexed run, the starred run, the described run, the
  * rowed run, the picked run, the most run, the throw run, the guard run,
- * the group run, the return run, the distinct run or the percentage run,
- * even in a
+ * the group run, the return run, the distinct run, the percentage run or the
+ * conditional-member run, even in a
  * program that those runs read, so a group such as '{{(none x in xs: x)}}'
  * is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
@@ -2581,8 +2677,9 @@ REGEX_ESCAPE
  * '{{(all x in xs if x > 1: x)}}' (NUC 206),
  * '{{(all x in xs, y in ys: x < y)}}' (NUC 207),
  * '{{(function() { return 1, 2 })()}}' (NUC 210),
- * '{{(all distinct x in xs: x)}}' (NUC 204) and
- * '{{(at least 50% x in xs: x)}}' (NUC 217),
+ * '{{(all distinct x in xs: x)}}' (NUC 204),
+ * '{{(at least 50% x in xs: x)}}' (NUC 217) and
+ * '{{[1, 2 if c]}}' (NUC 222),
  * while '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -2683,6 +2780,12 @@ REGEX_ESCAPE
  * [a, b; c, d]             -> [[a, b], [c, d]], in the rowed run; a final
  *                             ';' closes the last row, so [a, b;] ->
  *                             [[a, b]] (NUC 199).
+ * [a, b if c], {k: v if c, j: w}
+ *                          -> Expr::ConditionalMember with the value b or
+ *                             v and the condition c as the item or the
+ *                             entry's value, in the conditional-member run
+ *                             (NUC 222); [b if c] and {k: v if c} keep
+ *                             their errors.
  * every C, any C, all C    -> $C; every C inside an ifStmt is an error.
  * $C is w                  -> $C.w = true, also spelled every C is w,
  *                             any C is w and all C is w.
@@ -3089,4 +3192,25 @@ REGEX_ESCAPE
  * Counting::AtLeastPercent and Counting::AtMostPercent in
  * src\lang\ast\counting.rs, their rendering in generator\shown.rs, and the
  * percentage check and comparison in src\lang\ast\quantified.rs.
+ * Conditional members: the Members mode, the gate mentions_member_conditions
+ * over first_bracketed_if, conditional_member with its memo, the condition's
+ * end in ends_member, the one-member rule in closes_alone, the ELSE rule in
+ * chains_else and the target rule in check_member_target and
+ * check_value_target, all in parser\members.rs, which the items of
+ * parser\list.rs, the cells of parser\rows.rs and object_entry in
+ * parser\primary.rs consult after each value, reading the condition with
+ * clause and coalescing_expression of parser\expression.rs, whose
+ * assignment checks the target, as expression_tail in parser\statement.rs
+ * does for the statement's own assignment operators; the
+ * conditional-member run in parser\source.rs, after the percentage run,
+ * carried whole like it, with Run::CONDITIONED in parser\run.rs, whose
+ * without_members the interpolations of parser\template.rs keep;
+ * Expr::ConditionalMember in src\lang\ast\mod.rs, its operands in
+ * src\expression\children.rs, src\lang\ast\operator.rs, src\lang\ast\typed.rs,
+ * src\lang\ast\analysis.rs and the item-word walk of
+ * parser\is_assignment.rs, its freezing in src\nuc\expression.rs and its
+ * rendering in generator\shown\members.rs; the evaluation in
+ * evaluate_member and Membership in src\lang\ast\operator.rs, which
+ * evaluate_list in src\lang\ast\array.rs and store_entry in
+ * src\lang\ast\object.rs consult for each member.
  */

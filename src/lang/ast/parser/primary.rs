@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use super::members::{Literal, Written};
 use super::{ArgumentContext, ExpressionContext, ParameterList, Parser};
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Token, unescape};
@@ -131,7 +132,8 @@ impl Parser {
                 break;
             }
 
-            entries.push(self.object_entry()?);
+            let written = Written::after(&entries);
+            entries.push(self.object_entry(written)?);
 
             self.skip_newlines();
 
@@ -150,7 +152,7 @@ impl Parser {
         Ok(object_expression(entries))
     }
 
-    fn object_entry(&mut self) -> Result<ObjectEntry> {
+    fn object_entry(&mut self, written: Written) -> Result<ObjectEntry> {
         if let Some(length) = self.spread_marker_length() {
             self.position += length;
             let source = self.object_value()?;
@@ -181,12 +183,12 @@ impl Parser {
                 let start = self.position;
                 let mut value = self.within(true, Self::object_item)?;
                 self.items.mark(start, self.position, &mut value);
-                value
+                self.conditional_member(start, value, Literal::Object, written)
             };
         Ok(ObjectEntry::Property(key, value))
     }
 
-    fn starts_object_property(&self) -> bool {
+    pub(super) fn starts_object_property(&self) -> bool {
         matches!(
             self.peek(),
             Token::Str(_) | Token::StringTemplate(_) | Token::Identifier(_) | Token::Number(_)

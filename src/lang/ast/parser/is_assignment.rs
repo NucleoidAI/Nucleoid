@@ -99,11 +99,9 @@ fn push_children<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) 
             step,
         } => push_parts(object, [start, end, step], pending),
         Expr::Subscript { object, axes } => push_axes(object, axes, pending),
-        Expr::Conditional {
-            condition,
-            consequent,
-            alternate,
-        } => pending.extend([condition, consequent, alternate].map(Box::as_mut)),
+        Expr::Conditional { .. } | Expr::ConditionalMember { .. } => {
+            push_branches(expression, pending);
+        }
         Expr::Call { callee, arguments } => {
             pending.push(callee);
             pending.extend(arguments);
@@ -154,6 +152,19 @@ fn push_quantified<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>
     } = expression
     {
         pending.extend([collection, condition].map(Box::as_mut));
+    }
+}
+
+fn push_branches<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) {
+    if let Expr::Conditional {
+        condition,
+        consequent,
+        alternate,
+    } = expression
+    {
+        pending.extend([condition, consequent, alternate].map(Box::as_mut));
+    } else if let Expr::ConditionalMember { value, condition } = expression {
+        pending.extend([condition, value].map(Box::as_mut));
     }
 }
 
@@ -235,10 +246,13 @@ impl Parser {
         self.items = items;
         let value = value?;
         let bare = is_word(start, self.position, &value);
-        let statement = self.expression_tail(Expr::Assign {
-            target: Box::new(target),
-            value: Box::new(value),
-        })?;
+        let statement = self.expression_tail(
+            start,
+            Expr::Assign {
+                target: Box::new(target),
+                value: Box::new(value),
+            },
+        )?;
         Ok(match statement {
             Stmt::Assign {
                 target: path,

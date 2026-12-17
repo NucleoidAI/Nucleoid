@@ -60,6 +60,7 @@ impl<'a> Ast<'a> {
             | Expr::Binary { .. }
             | Expr::Logical { .. }
             | Expr::Conditional { .. }
+            | Expr::ConditionalMember { .. }
             | Expr::Assign { .. }
             | Expr::Delete(_)
             | Expr::Throw(_) => Ast::Operator(operator::Operator::new(node)),

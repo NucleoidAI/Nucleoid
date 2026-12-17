@@ -427,7 +427,7 @@ fn only_the_appended_cases_write_holds_and_they_run_every_assertion() {
         assert_eq!(matching, 1, "{title}");
     }
     assert_eq!(assertions, 27);
-    assert_eq!(cases, 1635);
+    assert_eq!(cases, 1641);
 }
 
 #[test]
@@ -468,9 +468,9 @@ fn the_audit_finds_every_holds_stage_and_nothing_else() {
 fn the_appended_cases_stand_after_nuc_120_and_before_nuc_103() {
     let [(_, spec), (_, reference), (_, readme), (_, examples)] = documents();
     let titles: Vec<&str> = spec.iter().map(|case| case.title.as_str()).collect();
-    assert_eq!(titles[796], "Nucleoid restores unions after failed changes");
-    assert_eq!(titles[797..801], SPEC_TITLES);
-    assert_eq!(titles[836], "Nucleoid flattens nested lists by one level");
+    assert_eq!(titles[799], "Nucleoid restores unions after failed changes");
+    assert_eq!(titles[800..804], SPEC_TITLES);
+    assert_eq!(titles[839], "Nucleoid flattens nested lists by one level");
     for (cases, title, previous, following) in [
         (
             &reference,
