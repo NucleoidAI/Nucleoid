@@ -1715,6 +1715,51 @@ shape1.color
   [root section](../nucleoid.spec.md#unknown-constructor-arguments-as-properties)
   and its eight appended entries define the behavior.
 
+### Instances from object entries
+
+```
+class Order
+$Order.total = $Order.qty * $Order.price
+quotes = [{sku: "pen" qty: 3 price: 2}, {sku: "ink" qty: 1 price: 9}]
+order = Order.from(quotes.find(q -> q.price > 5))
+quotes[1].qty = 4
+[order, quotes[1]]
+```
+
+- This is the complete `Nucleoid creates an instance from the entries of the object a query finds`
+  program in `tests/reference.md`, without title or expected-return metadata;
+  its expected return is
+  `[{"id":"order","price":9,"qty":1,"sku":"ink","total":9},{"price":9,"qty":4,"sku":"ink"}]`.
+- `Name.from(source)` ([NUC 218](nuc-0218.md)) creates one new instance of
+  the declared class `Name` from the entries of the object `source` and
+  returns it, exactly as the constructor call with those entries as named
+  arguments, in entry order, creates it: `order` is the instance that
+  `order = Order(sku="ink", qty=1, price=9)` would build.
+- An entry whose key names a parameter of the effective constructor binds
+  it, and every other entry becomes a property, as an unknown label does.
+  The entries are those that `for key, value of source` visits, each value
+  as it stands, so the instance keeps its values when the source changes,
+  and an instance's `id` is never copied.
+- The call names the instance wherever the constructor call would, when its
+  receiver is the class's name or a variable that holds it: in an
+  assignment such as `order = ...`, in an `is` assignment and in a property
+  assignment, which makes it a nested instance. Anywhere else, and with a
+  receiver such as `$Order`, it is anonymous. Class-level rules apply, the
+  population grows, and a failure rolls the instance back.
+- In a class-level rule such as `$Order.item = Item.from(d)`, each order
+  gets its own nested instance, which a change of what the rule reads
+  replaces, while `$Order.item = Item(sku=d.sku)` creates one shared instance
+  when it is declared. An error that the call raises for an order is raised
+  by the statement that creates the order. A rule that copies the instance
+  itself, `$Order.copy = Item.from($Order)`, skips its own `copy` entry, as
+  `{...$Order}` does.
+- A source that is not an object raises
+  `TypeError("from expects an object")`, and a key that no named argument
+  can spell, such as `"first name"`, raises
+  `TypeError("Cannot use 'first name' as a property")`. Only calls of
+  `from` on a receiver that reads a declared class change. See the
+  [entries contract](../nucleoid.spec.md#instances-from-object-entries).
+
 ### Comma-free named arguments
 
 ```
@@ -1998,6 +2043,7 @@ assert(child.code, 7)
 - `Name.remove(instance)` deletes an instance's properties and then the instance in one statement; see [Population instance removal](#population-instance-removal) ([NUC 162](nuc-0162.md)).
 - `Name.clear()` removes every instance in a class's own population, each as `Name.remove(instance)` removes it; see [Population clearing](#population-clearing) ([NUC 167](nuc-0167.md)).
 - `Name.removeWhere(predicate)` removes every instance in a class's own population for which the predicate holds, each as `Name.remove(instance)` removes it; see [Predicate population removal](#predicate-population-removal) ([NUC 172](nuc-0172.md)).
+- `Name.from(source)` creates one new instance of a class from an object's entries, as the constructor call with those entries as named arguments does; see [Instances from object entries](#instances-from-object-entries) ([NUC 218](nuc-0218.md)).
 - A variable name is reusable after its instance is deleted.
 
 Full detail: [NUC 3](nuc-0003.md); accepted compact headers: [NUC 14](nuc-0014.md); candidate bare calls: [NUC 16](nuc-0016.md); extends clauses: [NUC 78](nuc-0078.md); initializing constructor parameters: [NUC 87](nuc-0087.md).
@@ -7948,6 +7994,8 @@ Messages are exact and are part of the observable behaviour of the language.
 | A `depth` stage limit that is neither `null`, undefined nor a non-negative integer number | `<limit> is not a non-negative integer` |
 | A two-name `for key, value of source` loop over a value that is not an object | `<source> is not an object` |
 | A spread entry `...source` or `**source` whose source is neither an object nor `null` or undefined | `<source> is not an object` |
+| A `Name.from(source)` call on a declared class whose first argument is not an object, including a missing argument, `null`, undefined, a list, a string or a class | `from expects an object` |
+| A `Name.from(source)` entry whose key no named argument can spell, such as `"first name"`, `"a.b"` or `"if"` | `Cannot use '<key>' as a property` |
 | Assigning, adding or deleting a property of an enum's object, through any name that holds it | `Enums are read-only` |
 | Assigning a `suppose` block whose last statement is not an expression | `suppose has no value` |
 | Evaluating a `diff` stage while no `suppose` block is running | `Cannot use 'diff' outside suppose` |
@@ -8252,6 +8300,7 @@ Name.list()  Name.all()                every instance, in population order (NUC 
 Name.remove(instance)                  delete every property of an instance, then the instance (NUC 162)
 Name.clear()                           remove every instance of the population, each as Name.remove does (NUC 167)
 Name.removeWhere(predicate)            remove every instance the predicate holds for, each as Name.remove does (NUC 172)
+Name.from(source)                      create an instance from an object's entries, as Name(key=value, ...) does (NUC 218)
 items.at(-1)  items.findLast(callback) read or search from the end (NUC 61)
 items.sum()  Name.sum(selector)        live numeric total (NUC 68)
 items.max()  Name.min(selector)        live numeric extreme (NUC 69)

@@ -3206,6 +3206,16 @@ collect()
 takings
 # return: 10
 ---
+# Nucleoid creates an instance from the entries of the object a query finds
+
+class Order
+$Order.total = $Order.qty * $Order.price
+quotes = [{sku: "pen" qty: 3 price: 2}, {sku: "ink" qty: 1 price: 9}]
+order = Order.from(quotes.find(q -> q.price > 5))
+quotes[1].qty = 4
+[order, quotes[1]]
+# return: [{"id":"order","price":9,"qty":1,"sku":"ink","total":9},{"price":9,"qty":4,"sku":"ink"}]
+---
 # Nucleoid separates named arguments by spaces or line breaks
 
 class Order

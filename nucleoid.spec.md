@@ -4456,6 +4456,161 @@ statement positions; caught values and transaction recovery are unchanged.
   specify the executable behavior. `tests/unknown_constructor_arguments.rs`
   executes the rest.
 
+## Instances from object entries
+
+- [NUC 218](docs/nuc-0218.md) adds `Name.from(source)` to declared classes.
+  It creates one new instance of `Name` from the entries of the object
+  `source` and returns it, exactly as its twin, the constructor call
+  `Name(K1=V1, ..., Kn=Vn)` with those entries as named arguments in entry
+  order, creates it. After `class Item(sku):` with the body
+  `this.sku = sku`, `Item.from({sku: "A", qty: 2})` builds what
+  `Item(sku="A", qty=2)` builds. No token, keyword, syntax or error type is
+  added.
+- **Receiver.** `Name` is any receiver that reads a declared class, as for
+  every population call: the class's name, unless a local, a parameter or a
+  variable of that name shadows it, a variable that holds the class, such as
+  `K` after `K = Item`, which creates an `Item`, a member that holds it, and
+  `$Item`. A subclass creates an instance of the subclass. The static calls
+  of `Math`, `Number`, `String` and `Date` come first, so a class declared
+  with one of those names keeps `TypeError("<Name>.from is not a function")`.
+  Every other receiver keeps its accepted reading.
+- **Evaluation.** The receiver comes first: an undeclared `Name` raises
+  `ReferenceError("<Name> is not defined")` before any argument is
+  evaluated, and a receiver such as `pick()` in `pick().from(d)` runs once
+  before them. Then every argument is evaluated once, left to right, in the
+  caller's scope, and an argument's error propagates before the source and
+  its keys are checked and before anything is created. So after
+  `class Item(...rest): pass`, `Item.from({rest: missing})` raises the
+  `ReferenceError` of `missing`, where the twin `Item(rest=missing)` raises
+  the rest parameter's `TypeError`, since the twin checks its labels before
+  any value runs. Arguments after the first are evaluated and ignored. The
+  call does not read the class's population.
+- **Source.** The first argument must be an object: an object literal, a
+  declared object or an instance. Anything else, a missing argument, `null`,
+  undefined, a number, a string, a boolean, a list, a function and a class
+  among them, raises `TypeError("from expects an object")` before anything
+  is created.
+- **Entries.** The entries are the keys and values that
+  `for key, value of source` would visit at that moment
+  ([Object entry loops with ordered rollback](#object-entry-loops-with-ordered-rollback)),
+  in that order, each value as it stands, without evaluating anything
+  again. An instance's `id` is skipped, so the new instance gets its own
+  identity; an object's `id` key is an entry like any other. In a property
+  assignment or a class-level rule, the entry of the slot being assigned is
+  skipped too, as the spread skips it: a second `o.copy = Item.from(o)`
+  copies `o` without its `copy`, as `o.copy = {...o}` does.
+- **Keys.** Every key must be one that a named argument can spell: exactly
+  one identifier as the lexer reads it, with nothing before or after it,
+  such as `qty`, `first_name` or `from`. Any other key, such as
+  `"first name"`, `"sku "`, `"a.b"`, `"7"`, `""` or `"if"`, raises
+  `TypeError("Cannot use '<key>' as a property")` before anything is
+  created. The keys are checked in entry order together with the rest
+  parameter check below, so the first failing entry decides which of the
+  two errors is raised.
+- **Construction.** The call creates what its twin creates, each value
+  already evaluated. An entry whose key names a parameter of the effective
+  constructor of [Default named constructors](#default-named-constructors)
+  binds it, and every other entry becomes a property after the
+  constructor's statements, in entry order, as an unknown label of
+  [Unknown constructor arguments as properties](#unknown-constructor-arguments-as-properties)
+  does. A key that names a rest parameter raises the twin's `TypeError`
+  after the arguments are evaluated and before anything is created; the
+  twin checks its labels before any value runs. An entry `value` raises
+  `TypeError("Cannot use 'value' as a property")` after the constructor's
+  statements and rolls the construction back, and an object's `id` entry
+  reassigns the new instance's `id` property while the instance keeps its
+  name, both as the twin's labels do. Class-level rules apply, the instance
+  joins the population, the graph files the twin's nodes, and `why`,
+  `affects`, `--max-steps`, the REPL and `--json` treat it as the twin's.
+- **Snapshot.** The instance holds the values, not the source, so a later
+  change of the source leaves it as it was, unless the call stands and
+  evaluates again.
+- **Identity.** Wherever the twin is an assignment instantiation, the call
+  is one too when its receiver is a plain name, the class's name or a
+  variable that holds the class, and names the instance as the twin names
+  it: `o = Name.from(d)`, also after `new`, and `o is Name.from(d)` name it
+  `o`, and `b.item = Name.from(d)` on an instance `b` makes it the nested
+  instance `b.item`. Such a named instance does not stand. In every other
+  position the instance is anonymous, as the twin's is, and so it is with
+  any other receiver, such as `$Item.from(d)`, `x.c.from(d)` or
+  `pick().from(d)`. The twin itself is written only with the class's name:
+  `K(sku=1)` and `$Item(sku=1)` raise `TypeError("<Name> is not a function")`.
+- **Class-level rules.** A class-level declaration such as
+  `$Order.item = Item.from(d)` is a rule of each instance: each order,
+  existing or created later, gets its own nested instance `item`, as
+  `order.item = Item.from(d)` gives it. While `Order` has no instance, the
+  declaration creates nothing and raises nothing; an error that the call
+  raises for an order, such as `TypeError("from expects an object")`, is
+  raised by the statement that creates the order, which rolls back. This
+  is the one position where the call and its twin differ:
+  `$Order.item = Item(sku=d.sku)` creates one shared instance, or raises
+  its error, when it is declared. Static class-level rule checks are
+  unchanged.
+  - When what the rule reads changes, the rule evaluates again for each
+    order and replaces its nested instance with a new one of the same name,
+    so the population keeps one instance per order. A failure while it
+    evaluates again, such as a source that is no longer an object, which
+    raises `TypeError("from expects an object")` at the statement that
+    changed it, rolls that statement back, the previous instances included.
+    A `null` entry of the source becomes a `null` property.
+  - A rule that copies the instance itself, `$Order.copy = Item.from($Order)`,
+    skips its own `copy` entry, as `$Order.copy = {...$Order}` skips its own
+    slot, so the copy never holds a copy of itself, and a change of the
+    order evaluates the rule again and terminates. Unlike the spread, which
+    copies the order's `id`, the copy gets its own.
+  - Rules apply in declaration order: after `$Order.total = $Order.qty * 2`,
+    `$Order.copy = Item.from($Order)` copies the order with its total, and
+    declared before it, the copy taken when an order is created has no
+    `total` until a later change of the order evaluates the rule again.
+  - Two such rules on one class, `$Order.a = Item.from($Order)` and
+    `$Order.b = Item.from($Order)`, read each other's entries: an order
+    created after them gets `a` and then `b`, which holds `a`, and a later
+    change of the order raises `TypeError("Circular Dependency")`, as two
+    spreads `{...$Order}` raise it already when the order is created.
+  - A receiver variable that holds the class is read too: after
+    `$Order.item = K.from(d)`, `K = Other` gives each order an `Other` of
+    the same name, which stays listed in `Item`'s population as well, as
+    `o = Item()` followed by `o = Other()` leaves `o` listed in both.
+- **Dependencies.** A standing statement that calls the method reads what
+  its twin reads, what evaluating the arguments reads, each entry it takes
+  and a receiver variable that holds the class, and nothing else: not the
+  population and not the set of keys. So `n = Item.from(d).qty` evaluates
+  again, building a new instance, when an entry's value or `d` changes, and
+  not when a key is added to `d`, as `n = Item(qty=d.qty).qty` does. A
+  deleted key evaluates it again too, as for the twin, and the new instance
+  then has no property of that key, where the twin's holds `null`. A source
+  written as an object literal records a read of each of its entries, as
+  the spread `{...{sku: "B"}}` and the read `{sku: "B"}.sku` record them,
+  where the twin with the values written out, `Item(sku="B")`, records
+  none.
+- **Transactions.** The call runs in the running statement's transaction:
+  a failure while the instance is built, while its changes propagate, later
+  in the statement or in an enclosing transaction removes the instance and
+  restores everything else, as for the twin.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys show
+  the call as written, as for every population call.
+- **Unchanged.** Only calls of `from` on a receiver that reads a declared
+  class, other than the four with statics, with arguments that evaluate
+  without error, change; each raised
+  `TypeError("<Name>.from is not a function")` at the running statement, and
+  a `try` that caught it now receives the instance or the errors above. A
+  program that fails before it reaches such a call keeps its outcome, and so
+  does a class-level declaration that calls it while its class has no
+  instance.
+  - `xs.from(...)` on a list, `"ab".from(...)`, `Math.from(...)` and the
+    other built-in namespaces keep their `TypeError`, an undeclared `Name`
+    keeps `ReferenceError("<Name> is not defined")`, and the bare read
+    `Name.from` stays undefined.
+  - An instance method named `from` runs, `i.from(...)` on an instance
+    without one is undefined, and object members, functions, parameters and
+    variables named `from` keep their values.
+- The three entries beginning
+  `Nucleoid creates instances from the entries of records and binds the constructor parameter an entry names`
+  through
+  `Nucleoid keeps an instance from the entries of a record and rolls back the instances whose entries a class level rule rejects`
+  specify the executable behavior. `tests/instances_from_object_entries.rs`
+  executes the rest.
+
 ## Comma-free named arguments
 
 - [NUC 175](docs/nuc-0175.md) lets a named argument follow another named
@@ -34432,6 +34587,39 @@ a.price = 80
 sale(20)
 [a.price, b.price]
 # return: [60,70]
+---
+# Nucleoid creates instances from the entries of records and binds the constructor parameter an entry names
+
+class Reading(f): this.c = (f - 32) * 5 / 9
+$Reading.hot = $Reading.c > 30
+log = [{sensor: "a" f: 95 at: 1}, {sensor: "b" f: 50 at: 2}]
+peak = Reading.from(log.find(r -> r.f > 90))
+low = Reading.from(log.find(r -> r.f < 60))
+[peak, low]
+# return: [{"at":1,"c":35,"hot":true,"id":"peak","sensor":"a"},{"at":2,"c":10,"hot":false,"id":"low","sensor":"b"}]
+---
+# Nucleoid creates an instance of another class from the entries of an instance without its id
+
+class Quote
+$Quote.total = $Quote.qty * $Quote.price
+class Order
+$Order.tax = $Order.total / 10
+Quote(sku="pen", qty=3, price=2)
+Quote(sku="ink", qty=1, price=9)
+order = Order.from(Quote.find(q -> q.total > 7))
+# return: {"id":"order","price":9,"qty":1,"sku":"ink","tax":0.9,"total":9}
+---
+# Nucleoid keeps an instance from the entries of a record and rolls back the instances whose entries a class level rule rejects
+
+class Line
+$Line.code = $Line.sku.toUpperCase()
+$Line.total = $Line.qty * $Line.price
+rows = [{sku: "pen" qty: 3 price: 2}, {sku: 7 qty: 5 price: 1}]
+top = Line.from(rows.find(r -> r.qty > 2))
+try: rows.map(r -> Line.from(r)) catch: assert: [error, Line.length], ["TypeError: number.toUpperCase is not a function", 1]
+rows[0].qty = 9
+[top, rows]
+# return: [{"code":"PEN","id":"top","price":2,"qty":3,"sku":"pen","total":6},[{"price":2,"qty":9,"sku":"pen"},{"price":1,"qty":5,"sku":7}]]
 ---
 # Nucleoid reads several named arguments without commas between them
 

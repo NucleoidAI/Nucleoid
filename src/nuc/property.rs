@@ -117,14 +117,14 @@ impl Property {
             }
 
             Owner::Object(object) => {
-                if let Some((class, arguments)) = runtime.instantiation(&self.value) {
-                    let id = ObjectId::nested(object, &self.name);
-                    let instance = Object::new(id, class, arguments);
-                    let created = instance.run(runtime, scope)?;
+                if let Some((created, dependencies)) = self.instantiate(runtime, scope, object)? {
                     runtime.assign_property(object, &self.name, created.clone());
                     self.kind = Some(NodeKind::Object);
                     self.changed = true;
-                    return Ok(Outcome::value(created));
+                    return Ok(Outcome {
+                        flow: Flow::Normal(created),
+                        dependencies,
+                    });
                 }
 
                 let imperative = runtime.is_imperative();
@@ -152,6 +152,24 @@ impl Property {
                 })
             }
         }
+    }
+
+    fn instantiate(
+        &self,
+        runtime: &mut Runtime,
+        scope: &mut Scope,
+        object: &ObjectId,
+    ) -> Result<Option<(Value, IndexSet<NodeKey>)>> {
+        if let Some((class, arguments)) = runtime.instantiation(&self.value) {
+            let id = ObjectId::nested(object, &self.name);
+            let created = Object::new(id, class, arguments).run(runtime, scope)?;
+            return Ok(Some((created, IndexSet::new())));
+        }
+        if self.receiver.is_some() {
+            return runtime.rule_from(&self.value, object, &self.name, scope);
+        }
+        let nested = runtime.nested_from(&self.value, object, &self.name, scope)?;
+        Ok(nested.map(|created| (created, IndexSet::new())))
     }
 
     pub fn graph(&self, runtime: &mut Runtime, dependencies: IndexSet<NodeKey>) -> Result<()> {

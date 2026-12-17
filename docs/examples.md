@@ -4826,6 +4826,34 @@ home.digits
   [NUC 174](nuc-0174.md) and the
   [root contract](../nucleoid.spec.md#guarded-for-loops).
 
+## Instances from object entries
+
+**An applicant's record becomes a candidate and then an employee**
+
+```nuc
+class Candidate
+$Candidate.score = $Candidate.test + $Candidate.talk
+class Employee
+$Employee.level = $Employee.score > 150 ? "senior" : "junior"
+apps = [{name: "Ann" test: 90 talk: 70}, {name: "Bob" test: 60 talk: 50}]
+ann = Candidate.from(apps.find(a -> a.test > 80))
+hire = Employee.from(ann)
+[ann, hire]
+# return: [{"id":"ann","name":"Ann","score":160,"talk":70,"test":90},{"id":"hire","level":"senior","name":"Ann","score":160,"talk":70,"test":90}]
+```
+
+- `Candidate.from(...)` creates a candidate from the entries of the
+  application that `find` picks, and the class-level rule adds its
+  `score`. `Employee.from(ann)` then creates an employee from the
+  candidate's entries, its `name`, `test`, `talk` and derived `score`, but
+  not its `id`, so the employee takes its own name, `hire`, and its class's
+  rule adds `level`.
+- Each call creates what the constructor call with those entries as named
+  arguments creates, such as
+  `Employee(name="Ann", test=90, talk=70, score=160)`. See
+  [NUC 218](nuc-0218.md) and the
+  [root contract](../nucleoid.spec.md#instances-from-object-entries).
+
 ## Comma-free named arguments
 
 **Named arguments keep a reading list without commas**

@@ -15,6 +15,8 @@ use crate::runtime::{AssertionFailure, Runtime};
 use crate::scope::Scope;
 use crate::value::{ObjectId, Value};
 
+pub(crate) const FROM: &str = "from";
+
 #[derive(Debug)]
 pub struct Call<'a> {
     pub node: &'a Expr,
@@ -268,7 +270,7 @@ impl Runtime {
     fn take_join_items(&mut self, values: &mut [Value]) -> Option<(Vec<Value>, ListSource)> {
         match values.first_mut()? {
             Value::List(items) => Some((mem::take(items), ListSource::List)),
-            Value::Class(name) if Global::from_name(name).and_then(Statics::of).is_none() => {
+            Value::Class(name) if !has_statics(name) => {
                 Some((self.population(name)?, ListSource::Population))
             }
             _ => None,
@@ -314,6 +316,10 @@ impl Runtime {
             if let Some(value) = self.call_global(global, property, arguments, scope)? {
                 return Ok(value);
             }
+        }
+
+        if property == FROM {
+            return self.create_from(name, arguments, scope);
         }
 
         let removal = matches!(property, "remove" | "clear" | "removeWhere");
@@ -364,6 +370,11 @@ fn converts_to_text(receiver: &Value, property: &str) -> bool {
             receiver,
             Value::Number(_) | Value::String(_) | Value::Bool(_) | Value::List(_)
         )
+}
+
+#[must_use]
+pub(crate) fn has_statics(name: &str) -> bool {
+    Global::from_name(name).and_then(Statics::of).is_some()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

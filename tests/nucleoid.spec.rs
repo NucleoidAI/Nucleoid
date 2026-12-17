@@ -23769,6 +23769,52 @@ sale(20)
 # return: [60,70]"#);
 }
 
+/// Nucleoid creates instances from the entries of records and binds the constructor parameter an entry names
+#[rustfmt::skip]
+#[test]
+fn creates_instances_from_the_entries_of_records_and_binds_the_constructor_parameter_an_entry_names() {
+    let mut run = runner();
+    run("class Reading(f): this.c = (f - 32) * 5 / 9");
+    run("$Reading.hot = $Reading.c > 30");
+    run(r#"log = [{sensor: "a" f: 95 at: 1}, {sensor: "b" f: 50 at: 2}]"#);
+    run("peak = Reading.from(log.find(r -> r.f > 90))");
+    run("low = Reading.from(log.find(r -> r.f < 60))");
+    run(r#"[peak, low]
+
+# return: [{"at":1,"c":35,"hot":true,"id":"peak","sensor":"a"},{"at":2,"c":10,"hot":false,"id":"low","sensor":"b"}]"#);
+}
+
+/// Nucleoid creates an instance of another class from the entries of an instance without its id
+#[rustfmt::skip]
+#[test]
+fn creates_an_instance_of_another_class_from_the_entries_of_an_instance_without_its_id() {
+    let mut run = runner();
+    run(r#"class Quote
+$Quote.total = $Quote.qty * $Quote.price
+class Order
+$Order.tax = $Order.total / 10
+Quote(sku="pen", qty=3, price=2)
+Quote(sku="ink", qty=1, price=9)
+order = Order.from(Quote.find(q -> q.total > 7))
+# return: {"id":"order","price":9,"qty":1,"sku":"ink","tax":0.9,"total":9}"#);
+}
+
+/// Nucleoid keeps an instance from the entries of a record and rolls back the instances whose entries a class level rule rejects
+#[rustfmt::skip]
+#[test]
+fn keeps_an_instance_from_the_entries_of_a_record_and_rolls_back_the_instances_whose_entries_a_class_level_rule_rejects() {
+    let mut run = runner();
+    run(r#"class Line
+$Line.code = $Line.sku.toUpperCase()
+$Line.total = $Line.qty * $Line.price
+rows = [{sku: "pen" qty: 3 price: 2}, {sku: 7 qty: 5 price: 1}]
+top = Line.from(rows.find(r -> r.qty > 2))
+try: rows.map(r -> Line.from(r)) catch: assert: [error, Line.length], ["TypeError: number.toUpperCase is not a function", 1]
+rows[0].qty = 9
+[top, rows]
+# return: [{"code":"PEN","id":"top","price":2,"qty":3,"sku":"pen","total":6},[{"price":2,"qty":9,"sku":"pen"},{"price":1,"qty":5,"sku":7}]]"#);
+}
+
 /// Nucleoid reads several named arguments without commas between them
 #[rustfmt::skip]
 #[test]

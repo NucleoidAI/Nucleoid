@@ -62,9 +62,7 @@ impl Variable {
         }
 
         // `a = Person(...)` names the new instance after what it is assigned to.
-        if let Some((class, arguments)) = runtime.instantiation(&self.value) {
-            let object = Object::new(ObjectId::named(self.name.clone()), class, arguments);
-            let created = object.run(runtime, scope)?;
+        if let Some(created) = self.instantiate(runtime, scope)? {
             runtime.assign(&self.name, created.clone());
             self.kind = Some(NodeKind::Object);
             self.changed = true;
@@ -79,6 +77,14 @@ impl Variable {
             flow: Flow::Normal(evaluated),
             dependencies,
         })
+    }
+
+    fn instantiate(&self, runtime: &mut Runtime, scope: &mut Scope) -> Result<Option<Value>> {
+        if let Some((class, arguments)) = runtime.instantiation(&self.value) {
+            let object = Object::new(ObjectId::named(self.name.clone()), class, arguments);
+            return object.run(runtime, scope).map(Some);
+        }
+        runtime.named_from(&self.value, &self.name, scope)
     }
 
     pub fn graph(&self, runtime: &mut Runtime, dependencies: IndexSet<NodeKey>) -> Result<()> {

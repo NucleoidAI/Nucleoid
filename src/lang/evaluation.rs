@@ -49,6 +49,16 @@ struct TrackingFrame {
     anchors: IndexSet<NodeKey>,
 }
 
+impl TrackingFrame {
+    fn take_dependencies(&mut self) -> IndexSet<NodeKey> {
+        let mut keys = std::mem::take(&mut self.keys);
+        if let Some(declared) = &self.target {
+            keys.shift_remove(declared);
+        }
+        keys
+    }
+}
+
 impl Tracking {
     fn reachable(&self) -> &[TrackingFrame] {
         self.frames.get(self.barrier()..).unwrap_or_default()
@@ -107,6 +117,21 @@ impl Runtime {
     ) -> Result<(T, IndexSet<NodeKey>)> {
         self.tracked(mode, operation)
             .map(|(value, frame)| (value, frame.keys))
+    }
+
+    pub(crate) fn with_assignment_tracking<T>(
+        &mut self,
+        target: NodeKey,
+        operation: impl FnOnce(&mut Self) -> Result<T>,
+    ) -> Result<(T, IndexSet<NodeKey>)> {
+        self.tracked_assignment(
+            TrackingMode::Inherited,
+            Some(target),
+            false,
+            IndexSet::new(),
+            operation,
+        )
+        .map(|(value, mut frame)| (value, frame.take_dependencies()))
     }
 
     pub(crate) fn with_shape_tracking<T>(
@@ -248,12 +273,8 @@ impl Runtime {
             },
         );
         self.null_read = saved;
-        let (value, frame) = result?;
-        let mut dependencies = frame.keys;
-
-        if let Some(declared) = &frame.target {
-            dependencies.shift_remove(declared);
-        }
+        let (value, mut frame) = result?;
+        let dependencies = frame.take_dependencies();
 
         // Reads made while evaluating still belong to any enclosing declaration.
         for dependency in &dependencies {

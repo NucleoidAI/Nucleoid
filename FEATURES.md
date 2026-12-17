@@ -3118,6 +3118,31 @@ cool(20)
   `hot` follows every change. See the
   [root contract](nucleoid.spec.md#guarded-for-loops).
 
+## Instances from object entries
+
+**A logged reading becomes an instance that converts its temperature**
+
+```nuc
+class Reading(f): this.c = (f - 32) * 5 / 9
+$Reading.hot = $Reading.c > 30
+log = [{room: "attic" f: 95 at: 9 by: "a1"}, {room: "cellar" f: 50 at: 9 by: "c1"}]
+peak = Reading.from(log.find(r -> r.f > 90))
+log[0].f = 104
+[peak, log[0]]
+# return: [{"at":9,"by":"a1","c":35,"hot":true,"id":"peak","room":"attic"},{"at":9,"by":"a1","f":104,"room":"attic"}]
+```
+
+- [NUC 218](docs/nuc-0218.md) adds `Name.from(source)` to declared classes:
+  it creates one new instance from the entries of the object `source`,
+  exactly as the constructor call with those entries as named arguments,
+  here `Reading(room="attic", f=95, at=9, by="a1")`, would.
+- The entry `f` names the constructor's parameter, so it binds it and the
+  constructor derives `c`; `room`, `at` and `by` become properties, and the
+  class-level rule adds `hot`. The assignment names the instance `peak`,
+  which holds the values it was given, so a later reading of 104 in the log
+  leaves it as it was. See the
+  [root contract](nucleoid.spec.md#instances-from-object-entries).
+
 ## Comma-free named arguments
 
 **Named arguments describe each room without commas**
