@@ -8983,3 +8983,31 @@ This document is licensed under the Apache License, Version 2.0. See
   the block. The
   [normative contract](../nucleoid.spec.md#interactive-file-loading) gives
   the reporting, the errors and the equivalences.
+
+## JSON diagnostics
+
+- [NUC 224](nuc-0224.md) lets a script, an editor or an agent read a run's
+  failures as data, as `rustc --error-format=json` and
+  `cargo build --message-format=json` report theirs.
+  `nucleoid --error-format json model.nuc query.nuc` prints each diagnostic
+  that the run prints on standard error as one JSON object on a line of
+  its own, such as
+  `{"column":1,"kind":"ReferenceError","line":2,"message":"missing is not defined","source":"query.nuc"}`.
+- Every object names its `source`, the path, `--stdin` or `-e N`, even in
+  a run of one source, its `kind` and its `message`, and gives `line` and
+  `column` when the position is known. The kinds are `ReadError`,
+  `SyntaxError`, `ReferenceError`, `TypeError`, `Thrown`, `RenderError` for
+  a result that `--json` cannot render, and `AssertionFailure`.
+- A thrown value carries `value`, and a failed assertion `expected` and
+  `actual`, as the JSON that `--json` prints for them, so
+  `assert("2", 2)` reports `"actual":"2","expected":2.0` where the text
+  reads `expected 2, got 2`. A value without a faithful JSON, such as a
+  circular structure or an object that the failed run rolled back, is left
+  out, and the message keeps its text.
+- The option applies to file, `--stdin` and `-e` runs, to `--check` and to
+  the run before an [`-i`](#interactive-sessions-after-runs) session; the
+  session itself reports as before. Standard output and exit statuses do
+  not change, and the default, `human`, prints exactly what the command
+  line printed. `--help` lists the option under `Diagnostics:`.
+  The [normative contract](../nucleoid.spec.md#json-diagnostics) gives the
+  members, the kinds and an example of each.

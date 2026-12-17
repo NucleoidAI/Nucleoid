@@ -43,6 +43,7 @@
 )]
 
 mod continuation;
+mod diagnostics;
 mod interactive;
 mod terminal;
 
@@ -58,6 +59,8 @@ use clap::{CommandFactory, Parser};
 use nucleoid::builtins::date;
 use nucleoid::graph::NodeKey;
 use nucleoid::{AssertionFailure, CompiledProgram, Runtime, Value};
+
+use diagnostics::{Diagnostics, ErrorFormat};
 
 const REPL_TITLE: &str = "🌿 Nucleoid - Logic Language for World Models";
 const REPL_TAGLINE: &str = "🌎 Inspired by Nature";
@@ -124,6 +127,16 @@ struct Cli {
         hide = true
     )]
     eval: Vec<String>,
+
+    #[arg(
+        long,
+        value_enum,
+        value_name = "FORMAT",
+        default_value_t,
+        help_heading = "Diagnostics",
+        help = "Print errors and failed assertions as text or as JSON lines"
+    )]
+    error_format: ErrorFormat,
 }
 
 impl Cli {
@@ -181,8 +194,8 @@ fn main() -> ExitCode {
 }
 
 fn execute(runtime: &mut Runtime, origins: Vec<Origin<'_>>, cli: &Cli) -> ExitCode {
-    let naming = Naming::of(&origins);
-    let sources = match compile_all(origins, naming) {
+    let diagnostics = Diagnostics::new(Naming::of(&origins), cli.error_format);
+    let sources = match compile_all(origins, diagnostics) {
         Ok(sources) => sources,
         Err(code) => return code,
     };
@@ -191,7 +204,7 @@ fn execute(runtime: &mut Runtime, origins: Vec<Origin<'_>>, cli: &Cli) -> ExitCo
         return ExitCode::SUCCESS;
     }
 
-    run_all(runtime, &sources, naming, cli)
+    run_all(runtime, &sources, diagnostics, cli)
 }
 
 fn session(runtime: &mut Runtime, cli: &Cli) -> ExitCode {
@@ -275,14 +288,17 @@ struct Source<'input> {
     program: CompiledProgram,
 }
 
-fn compile_all(origins: Vec<Origin<'_>>, naming: Naming) -> Result<Vec<Source<'_>>, ExitCode> {
+fn compile_all(
+    origins: Vec<Origin<'_>>,
+    diagnostics: Diagnostics,
+) -> Result<Vec<Source<'_>>, ExitCode> {
     let mut sources = Vec::with_capacity(origins.len());
 
     for origin in origins {
         let text = match origin.read() {
             Ok(text) => text,
             Err(error) => {
-                eprintln!("{error}");
+                diagnostics.read(&error);
                 return Err(ExitCode::FAILURE);
             }
         };
@@ -290,7 +306,7 @@ fn compile_all(origins: Vec<Origin<'_>>, naming: Naming) -> Result<Vec<Source<'_
         match CompiledProgram::new(&text) {
             Ok(program) => sources.push(Source { origin, program }),
             Err(error) => {
-                naming.report(origin, error);
+                diagnostics.compile(origin, &error);
                 return Err(ExitCode::FAILURE);
             }
         }
@@ -299,7 +315,12 @@ fn compile_all(origins: Vec<Origin<'_>>, naming: Naming) -> Result<Vec<Source<'_
     Ok(sources)
 }
 
-fn run_all(runtime: &mut Runtime, sources: &[Source<'_>], naming: Naming, cli: &Cli) -> ExitCode {
+fn run_all(
+    runtime: &mut Runtime,
+    sources: &[Source<'_>],
+    diagnostics: Diagnostics,
+    cli: &Cli,
+) -> ExitCode {
     debug_assert!(!sources.is_empty());
     let mut failures: Vec<(Origin<'_>, AssertionFailure)> = Vec::new();
     let mut last: Option<(Origin<'_>, Value)> = None;
@@ -318,7 +339,7 @@ fn run_all(runtime: &mut Runtime, sources: &[Source<'_>], naming: Naming, cli: &
             }
             Err(error) => {
                 let _: Vec<AssertionFailure> = runtime.take_assertions();
-                naming.report(origin, error);
+                diagnostics.run(runtime, origin, &error);
                 return ExitCode::FAILURE;
             }
         }
@@ -331,7 +352,7 @@ fn run_all(runtime: &mut Runtime, sources: &[Source<'_>], naming: Naming, cli: &
     match render(runtime, &value, cli.json) {
         Ok(rendered) => println!("{rendered}"),
         Err(error) => {
-            naming.report(origin, error);
+            diagnostics.render(origin, &error);
             return ExitCode::FAILURE;
         }
     }
@@ -340,7 +361,7 @@ fn run_all(runtime: &mut Runtime, sources: &[Source<'_>], naming: Naming, cli: &
         print_graph(runtime);
     }
 
-    report(&failures, naming)
+    report(runtime, &failures, diagnostics)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -404,19 +425,17 @@ fn print_graph(runtime: &Runtime) {
     }
 }
 
-fn report(failures: &[(Origin<'_>, AssertionFailure)], naming: Naming) -> ExitCode {
+fn report(
+    runtime: &Runtime,
+    failures: &[(Origin<'_>, AssertionFailure)],
+    diagnostics: Diagnostics,
+) -> ExitCode {
     if failures.is_empty() {
         return ExitCode::SUCCESS;
     }
 
     for (origin, failure) in failures {
-        naming.report(
-            *origin,
-            format_args!(
-                "assertion failed: expected {}, got {}",
-                failure.expected, failure.actual
-            ),
-        );
+        diagnostics.assertion(runtime, *origin, failure);
     }
 
     ExitCode::FAILURE

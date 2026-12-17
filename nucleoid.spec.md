@@ -38848,3 +38848,133 @@ assert(solo.map(s -> s.node), ["alone"])
   standard error by the line REPL and shown as an error by the workspace.
   No syntax, keyword, lexer token, built-in, command-line option, library
   API or dependency is added.
+
+## JSON diagnostics
+
+- [NUC 224](docs/nuc-0224.md) gives command-line runs a machine-readable
+  form of their diagnostics. `nucleoid --error-format json FILE` prints
+  each diagnostic that the run prints on standard error as one JSON object
+  on a line of its own, JSON Lines, so a tool or a language model reads
+  the kind, the message, the position, the source and the values of a
+  failure without parsing text.
+- **The option.** `--error-format FORMAT`, or `--error-format=FORMAT`, takes
+  `human`, the default, or `json`, and may stand anywhere among the
+  options, before, between or after the sources. No option and
+  `--error-format human` print exactly what the command line prints
+  without the option, except that the usage line of a clap usage error
+  names the options given, as clap's usage lines do.
+- **Scope.** The option governs the runs of the command line: of file
+  arguments, one or several, of `--stdin` and of `-e` texts, the syntax
+  check `--check`, and the run that `-i` performs before its session. The
+  interactive session, the line REPL and the workspace alike, the session
+  after `-i` included, reports exactly as before whatever the option says,
+  and `nucleoid --error-format json` without a source opens the session as
+  `nucleoid` does. Clap's usage errors stay clap's text, and `--version`
+  and, apart from the option's own lines, `--help` are unchanged.
+- **The diagnostics.** A run prints the same diagnostics in both formats,
+  in the same order, on standard error:
+  - a source that cannot be read, or a source that does not compile, which
+    ends the run before any source runs;
+  - the error that ends a source's run, a thrown value included;
+  - the error that rendering the last result raises, as `--json` does for
+    a circular structure;
+  - each failed assertion, after the result and the graph, in source order
+    and, within a source, in the order they failed.
+- **The lines.** With `json`, each diagnostic is printed as one line that
+  holds a single JSON object, written compactly, with no whitespace outside
+  its strings, its members in alphabetical order of their names, and ended
+  by `\n`. Strings escape quotes, backslashes and the control characters
+  U+0000 to U+001F, so a message or a value that spans lines stays on one,
+  and every other character, non-ASCII text included, is written as UTF-8.
+  No text diagnostic is printed beside the lines. Standard output, which
+  holds the result, the `--json` result and the `--graph` listing, and the
+  exit status are exactly those of `human`.
+- **Members.**
+  - `source`, a string, in every object, even when the run has one source:
+    the source's name as the human format prints it, the path as given on
+    the command line, displayed with any bytes that are not UTF-8 replaced
+    by U+FFFD, `--stdin` for standard input, or `-e N` for the `N`th inline
+    text.
+  - `kind`, a string: `ReadError`, `SyntaxError`, `ReferenceError`,
+    `TypeError`, `Thrown`, `RenderError` or `AssertionFailure`.
+  - `message`, a string: the diagnostic's text as the human format prints
+    it, without the source's name, the label that `kind` names and the
+    position.
+  - `line` and `column`, positive integers, 1-based, the column counting
+    characters: the position of an error that has one. Both are left out,
+    never `null`, when the position is unknown.
+  - `value`, in a `Thrown` object, and `expected` and `actual`, in an
+    `AssertionFailure` object: the values as JSON.
+- **The kinds.** Each kind, the diagnostic it reports and how `human` prints
+  it; with several sources, every human line but a `ReadError`'s starts
+  with the source's name and `: `, and ` (line L, column C)` follows a
+  human error that has a position.
+  - `ReadError`: a source that cannot be read, or whose bytes are not
+    UTF-8. `message` is the reason, the operating system's or
+    `stream did not contain valid UTF-8`, and there is no position. Human:
+    `nucleoid: cannot read <source>: <message>`. For example
+    `{"kind":"ReadError","message":"stream did not contain valid UTF-8","source":"data.nuc"}`.
+  - `SyntaxError`, `ReferenceError` and `TypeError`: an error that compiling
+    or running a source raises, with its message and, when it has one, its
+    position. Human: `<kind>: <message>`. For example
+    `{"column":10,"kind":"SyntaxError","line":2,"message":"Unexpected ','","source":"comma.nuc"}`,
+    `{"column":1,"kind":"ReferenceError","line":2,"message":"missing is not defined","source":"query.nuc"}`
+    and, without a position,
+    `{"kind":"TypeError","message":"foo is not an operation","source":"pipe.nuc"}`.
+  - `Thrown`: a value that `throw` raised and nothing caught. `message` is
+    the value's text, as in `[object obj:0]` or `1,two`, and `value` is the
+    value. Human: `<message>`. For example
+    `{"column":1,"kind":"Thrown","line":2,"message":"boom","source":"rules.nuc","value":"boom"}`.
+  - `RenderError`: an error that rendering the last result raises after
+    every source has run. Human: `TypeError: <message>`. For example
+    `{"kind":"RenderError","message":"Converting circular structure to JSON","source":"cycle.nuc"}`.
+  - `AssertionFailure`: a failed `assert`, which has no position. `message`
+    is `expected <expected>, got <actual>`, with the values' text, and
+    `expected` and `actual` are the values. Human:
+    `assertion failed: <message>`. For example, `assert("2", 2)` in
+    `check.nuc` prints
+    `{"actual":"2","expected":2.0,"kind":"AssertionFailure","message":"expected 2, got 2","source":"check.nuc"}`,
+    where the human format prints `assertion failed: expected 2, got 2`.
+- **Values.** `value`, `expected` and `actual` hold the JSON that `--json`
+  prints for the value, `Runtime::serialize_json`: a number as a JSON
+  number, `3` as `3.0`, and NaN and the infinities as `null`; a string and
+  a boolean as themselves, and `null` and `undefined` as `null`; a list as
+  an array; an object or an instance as an object of its defined
+  properties, an instance's `id` included; a class as its name, a date as
+  its milliseconds as a string, a regular expression as its pattern and a
+  function as `"[function]"`. Objects are read from the state as it stands
+  when the diagnostic is printed: at the end of the run for failed
+  assertions, and after the rollback for the error that ends a run, so an
+  object that the failed run changed shows the properties that the
+  rollback restored.
+- **Left out.** A value without a faithful JSON is left out, and `message`
+  still carries its text:
+  - a value that `--json` cannot serialize, such as a circular structure;
+  - a value that refers to an object the state no longer holds, such as an
+    object or an instance that the failed run created and rolled back, as
+    `throw {code: 1}` does;
+  - a value whose JSON nests more than 126 levels of arrays and objects,
+    so that no line nests more than 127.
+- **Errors.** `--error-format` with any other value, `xml` or `JSON`
+  among them, is clap's usage error
+  `error: invalid value 'xml' for '--error-format <FORMAT>'`, followed by
+  `  [possible values: human, json]`, and without a value it is
+  `error: a value is required for '--error-format <FORMAT>' but none was supplied`.
+  Given twice, it is
+  `error: the argument '--error-format <FORMAT>' cannot be used multiple times`.
+  Each exits with status 2 before any source is read. Clap's other usage
+  errors keep their text when the option is given, and their usage line
+  names the options given, as in
+  `Usage: nucleoid --error-format <FORMAT> --check <FILE>` for
+  `--error-format json --check` without a source.
+- **Help.** `--help` and `-h` list the option in a section of its own,
+  `Diagnostics:`, after the options:
+  `--error-format <FORMAT>  Print errors and failed assertions as text or as JSON lines [default: human] [possible values: human, json]`.
+  Every other line, the usage line `Usage: nucleoid [OPTIONS] [FILE]`
+  among them, keeps its text and place.
+- Every command line without the option behaves exactly as before, apart
+  from the lines that `--help` and `-h` gain; at the accepted revision
+  `--error-format` was the usage error
+  `error: unexpected argument '--error-format' found` with exit status 2.
+  No syntax, keyword, lexer token, built-in, library API or dependency is
+  added.
