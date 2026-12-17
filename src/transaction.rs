@@ -58,6 +58,26 @@ impl Transaction {
         self.active = false;
     }
 
+    #[must_use]
+    pub(crate) fn commit_and_take(&mut self) -> Self {
+        let entries = std::mem::take(&mut self.entries);
+        self.commit();
+        Transaction {
+            entries,
+            ..Transaction::default()
+        }
+    }
+
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
     /// Whether this slot still needs its before-image kept.
     fn first_write(&mut self, slot: Slot) -> bool {
         self.active && self.recorded.insert(slot)

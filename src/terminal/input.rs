@@ -200,7 +200,8 @@ impl App {
 
         let command = source.trim();
         if command.contains('\n') || !command.starts_with('.') {
-            let entry = Entry::execute(runtime, source, self.graph);
+            let result = self.undo.run(runtime, &source);
+            let entry = Entry::new(runtime, source, result, self.graph);
             self.push(entry);
             return false;
         }
@@ -229,8 +230,11 @@ impl App {
                 Output::Message(format!("{} mode.", name.trim_start_matches('.')))
             }
             ".clear" if words.next().is_none() => {
-                runtime.clear();
+                self.undo.clear(runtime);
                 Output::Message("State cleared.".into())
+            }
+            ".undo" if words.next().is_none() => {
+                Output::Message(output::visible(&self.undo.undo(runtime), false))
             }
             name @ (".json" | ".table" | ".graph") => self.setting(name, command),
             _ => Output::Error(format!(

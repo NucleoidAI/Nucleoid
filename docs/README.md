@@ -149,6 +149,9 @@ closed literals and comments completes normally. Incomplete text after the
 cursor does not affect suggestions before it.
 Click/drag positions/selects editor text. `.help` documents all controls;
 `.json`, `.table` and `.graph` accept optional `on` / `off` arguments.
+`.undo`, in either mode and in the plain REPL, takes back the last input that
+changed runtime state, while Ctrl-Z only undoes edits to the input; see
+[Interactive session undo](#interactive-session-undo).
 
 Use `--plain` for the previous line-oriented REPL. Non-terminal stdin or stdout
 automatically uses that interface, preserving piped input, blank-line/EOF
@@ -8862,3 +8865,36 @@ This document is licensed under the Apache License, Version 2.0. See
   read. `--help` lists the option after `--stdin`. The
   [normative contract](../nucleoid.spec.md#interactive-sessions-after-runs)
   gives the output order and exit statuses.
+
+## Interactive session undo
+
+- [NUC 221](nuc-0221.md) adds `.undo` to the line REPL and the full-screen
+  workspace. It restores the runtime's state and logic graph to what they
+  were before the last input that changed them, so a mistyped declaration,
+  an unwanted rule or an accidental `.clear` can be taken back without
+  restarting the session and entering its inputs again. Each further
+  `.undo` steps back one more input.
+- Every input that runs successfully and changes something is a step, a
+  multi-line block included, and so is every `.clear`. Inputs that change
+  nothing, such as expressions, queries and `assert` calls, failed inputs,
+  which already roll back, and the other commands are not steps. Undoing
+  an input also takes back what it triggered: the rules, derived values,
+  instances and dependencies it filed go, and what it overwrote or deleted
+  comes back with its version history.
+- `.undo` prints `Undid 'b = a + 1'.`, naming the first line of the input
+  it undid and adding ` ...` for a longer one, or `Nothing to undo.` when
+  no step is left. It takes no argument, so `.undo 2` is an unknown
+  command. The message is plain text whatever `.json` says, and no graph
+  follows it.
+- Only the state and the graph go back. The transcript, the input history,
+  the `.json`, `.table` and `.graph` settings, the editor and chat modes,
+  `--max-steps` and `--now` stay, and `.undo` runs nothing and reads no
+  clock. The workspace's editor and chat modes share one history, and with
+  [`-i`](#interactive-sessions-after-runs) `.undo` stops at the state the
+  run left.
+- The history keeps the last 50 steps and drops older ones while the steps
+  it keeps hold more than 20,000 changes, always keeping the last step. As
+  after a failed input, `.graph` can list a restored node's `updates` in
+  another order. The
+  [normative contract](../nucleoid.spec.md#interactive-session-undo) gives
+  the messages, the bound and the library's `Runtime::run_undoable`.

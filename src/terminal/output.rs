@@ -162,8 +162,19 @@ pub(super) struct Entry {
 }
 
 impl Entry {
-    pub(super) fn execute(runtime: &mut Runtime, source: String, graph: bool) -> Self {
-        let output = match runtime.run(&source) {
+    #[cfg(test)]
+    fn execute(runtime: &mut Runtime, source: String, graph: bool) -> Self {
+        let result = runtime.run(&source);
+        Self::new(runtime, source, result, graph)
+    }
+
+    pub(super) fn new(
+        runtime: &mut Runtime,
+        source: String,
+        result: nucleoid::Result<Value>,
+        graph: bool,
+    ) -> Self {
+        let output = match result {
             Ok(value) => Output::value(runtime, &value),
             Err(error) => Output::Error(visible(&error.to_string(), true)),
         };

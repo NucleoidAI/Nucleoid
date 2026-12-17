@@ -38489,3 +38489,88 @@ assert(solo.map(s -> s.node), ["alone"])
   status 2. A file named `-i` still runs after `--`, and `-e -i` still runs
   the inline text `-i`. No syntax, keyword, lexer token, built-in, library
   API or dependency is added.
+
+## Interactive session undo
+
+- [NUC 221](docs/nuc-0221.md) adds the `.undo` command to both interactive
+  front ends, the full-screen workspace and the line REPL. `.undo` restores
+  the runtime's state and logic graph to what they were before the most
+  recent input that changed them, and each further `.undo` steps back one
+  more input.
+- **Steps.** Every input that runs successfully and changes the state or
+  the graph is one step, a multi-line block or editor buffer as a whole,
+  and so is every `.clear`. An input that changes nothing, such as an
+  expression, a query or an `assert` call, is not a step, and neither is an
+  input that fails, which rolls back as every failed input does, nor any
+  other command. An input that writes a value equal to the one it replaces
+  still changed a slot and is a step.
+- **What it restores.** Undoing an input restores everything the input
+  changed, including what it triggered: the variables, objects,
+  properties, classes, functions, declarations and rules it filed or
+  overwrote, the values derived from them, the instances it created, the
+  dependency edges, the version histories that `@` reads, and what it
+  deleted. It applies the before-images that the runtime records during
+  every input, the same undo log that rolls back a failed input, so values,
+  rules, dependencies and propagation are those from before the input. As
+  after a failed input, the order in which `.graph` lists a node's
+  `updates` can differ from the order before the input. Undoing `.clear`
+  brings back the whole state and graph it cleared.
+- **What it keeps.** Nothing else goes back. The transcript and the output
+  already printed, the input history, the `.json`, `.table` and `.graph`
+  settings, the editor and chat modes, `--max-steps`, `--now` and the
+  executed-assertion count stay as they are. A failed assertion is
+  reported with the input that ran it; `.undo` neither reports it again
+  nor withdraws it. `.undo` runs no source and reads no clock: a value an
+  input read from the clock goes with the input, and entering the input
+  again reads the clock again, which `--now` keeps fixed. Instance names
+  generated for anonymous instances keep counting up, as after a failed
+  input.
+- **Messages.** `.undo` reports `Undid '<input>'.`, where `<input>` is the
+  first nonblank line of the undone input with its surrounding whitespace
+  removed, followed by ` ...` when the input has more nonblank lines, and
+  is `.clear` for a cleared state. With no step left it reports
+  `Nothing to undo.` and changes nothing. The line REPL prints the message
+  on standard output, in plain text whatever `.json` says, and prints no
+  graph after it with `.graph on`, as for `.clear`. The workspace adds it
+  to its transcript as a message without diagnostics, escaping control
+  characters as its other messages do.
+- **Spelling.** `.undo` takes no argument. Whitespace around it is ignored,
+  as around every command; anything after it, as in `.undo 2` or
+  `.undo now`, makes the line an unknown command, as `.exit now` is, which
+  changes nothing. While a multi-line block is pending in the line REPL, a
+  `.undo` line belongs to the block, as every command line does.
+- **One history.** The workspace's editor and chat modes share one history.
+  A session's history starts empty, so with `-i` the run's sources are no
+  step: `.undo` stops at the state the run left, and the session prints
+  what the bare session prints.
+- **Bound.** The history keeps at most 50 steps. It also drops its oldest
+  steps while the steps it keeps hold more than 20,000 changes in all,
+  but always keeps the most recent step. A change is one slot an input
+  overwrote, such as a variable, a property, an object, a class, a
+  function, a graph node or a dependency edge, and a `.clear` counts one
+  change for each graph node it cleared. Beyond the oldest step kept,
+  `.undo` reports `Nothing to undo.`. A step holds the before-images of
+  what its input overwrote, so its memory follows what the input changed:
+  adding an instance to a class keeps the class's previous list of
+  instances, and a `.clear` step keeps the state and graph it cleared.
+- **Help and completion.** `.help` lists
+  `.undo            Undo the last input that changed runtime state` after
+  the `.clear` line in both front ends, and the workspace completes `.undo`
+  from a prefix such as `.un`.
+- **Library.** The Rust library exposes
+  `Runtime::run_undoable(&mut self, source: &str) -> Result<(Value, Transaction)>`.
+  It compiles and runs the source exactly as `run` does, with the same
+  value, errors, rollback of a failed run, state, graph and diagnostics,
+  and returns with the value the committed run's undo log as a
+  `Transaction`. `Transaction::len` counts the changes that log recorded
+  and `Transaction::is_empty` says whether it recorded none; the existing
+  `Transaction::rollback` applies it to the runtime's `state` and `graph`.
+  Rolling a run back restores the runtime it started from only when every
+  later run has been rolled back first, the latest first.
+- Every input and every command other than `.undo` behaves exactly as
+  before, so a session that never types `.undo` prints what it printed,
+  apart from the line `.help` gains. At the accepted revision `.undo` was
+  an unknown command, `Unknown command '.undo'. Type .help for commands.`,
+  printed on standard error by the line REPL and shown as an error by the
+  workspace. No syntax, keyword, lexer token, built-in, command-line option
+  or dependency is added.

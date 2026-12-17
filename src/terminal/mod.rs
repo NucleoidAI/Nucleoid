@@ -20,6 +20,7 @@ use ratatui::Frame;
 use ratatui::widgets::ListState;
 use tui_textarea::TextArea;
 
+use crate::interactive::UndoHistory;
 use completion::Completion;
 use output::{Entry, View};
 use view::{Regions, Transcript};
@@ -35,6 +36,7 @@ const HELP: &str = "\
 .editor          Switch to editor mode
 .chat            Switch to chat mode
 .clear           Clear runtime state and graph
+.undo            Undo the last input that changed runtime state
 .exit, .quit     Exit
 
 F1 selects editor mode; F2 selects chat mode. Ctrl-Tab switches modes.
@@ -152,6 +154,7 @@ struct App {
     history: Vec<String>,
     history_index: Option<usize>,
     draft: String,
+    undo: UndoHistory,
     list_state: ListState,
     mode: Mode,
     transcript: Transcript,
@@ -177,6 +180,7 @@ impl App {
             history: Vec::new(),
             history_index: None,
             draft: String::new(),
+            undo: UndoHistory::default(),
             list_state: ListState::default(),
             mode: Mode::Editor,
             transcript: Transcript::default(),

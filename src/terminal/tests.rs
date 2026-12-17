@@ -1691,3 +1691,111 @@ fn editor_and_chat_show_frozen_object_contents_in_default_text_view() {
         assert!(!result.contains("[object"), "{result}");
     }
 }
+
+fn last_text(app: &App) -> &str {
+    app.entries.last().unwrap().output.text(View::Text)
+}
+
+#[test]
+fn undo_reverses_inputs_from_both_modes_through_one_history() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, "a = 1");
+    key(&mut app, &mut runtime, KeyCode::F(2), KeyModifiers::NONE);
+    run(&mut app, &mut runtime, "b = a + 1\nc = b * 2");
+    run(&mut app, &mut runtime, "c");
+    run(&mut app, &mut runtime, "missing");
+    run(&mut app, &mut runtime, "assert(c, 4)");
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Undid 'b = a + 1 ...'.");
+    assert!(!app.entries.last().unwrap().output.is_error(View::Text));
+    run(&mut app, &mut runtime, "c");
+    assert_eq!(
+        last_text(&app),
+        "ReferenceError: c is not defined (line 1, column 1)"
+    );
+    key(&mut app, &mut runtime, KeyCode::F(1), KeyModifiers::NONE);
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Undid 'a = 1'.");
+    assert!(!runtime.state.has_variable("a"));
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Nothing to undo.");
+    assert!(app.mode == Mode::Editor);
+    assert_eq!(runtime.assertions_run(), 1);
+}
+
+#[test]
+fn undo_reverses_clear_and_keeps_settings_history_and_transcript() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, "class Room");
+    run(
+        &mut app,
+        &mut runtime,
+        "$Room.area = $Room.width * $Room.depth",
+    );
+    run(&mut app, &mut runtime, "r = Room(width=2, depth=3)");
+    run(&mut app, &mut runtime, ".table on");
+    run(&mut app, &mut runtime, ".graph on");
+    run(&mut app, &mut runtime, ".clear");
+    assert!(!runtime.state.has_variable("r"));
+    let history = app.history.clone();
+    let entries = app.entries.len();
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Undid '.clear'.");
+    assert_eq!(app.entries.last().unwrap().diagnostics, "");
+    assert_eq!(app.history, [history, vec![".undo".to_owned()]].concat());
+    assert_eq!(app.entries.len(), entries + 1);
+    assert!(app.view == View::Table && app.graph);
+    run(&mut app, &mut runtime, "r.width = 5");
+    run(&mut app, &mut runtime, "r.area");
+    assert_eq!(last_text(&app), "15");
+    assert_ne!(app.entries.last().unwrap().diagnostics, "");
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Undid 'r.width = 5'.");
+    run(&mut app, &mut runtime, "r.area");
+    assert_eq!(last_text(&app), "6");
+    assert_eq!(runtime.assertions_run(), 0);
+}
+
+#[test]
+fn undo_takes_no_argument_and_completes_from_its_prefix() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, "a = 1");
+    for source in [".undo now", ".undo 1", ".undox"] {
+        run(&mut app, &mut runtime, source);
+        assert_eq!(
+            last_text(&app),
+            format!("Unknown command '{source}'. Type .help for commands.")
+        );
+        assert!(app.entries.last().unwrap().output.is_error(View::Text));
+    }
+    assert!(runtime.state.has_variable("a"));
+    app.editor = editor::new(".un");
+    key(&mut app, &mut runtime, KeyCode::Tab, KeyModifiers::NONE);
+    assert_eq!(app.editor.lines(), [".undo"]);
+    key(&mut app, &mut runtime, KeyCode::F(5), KeyModifiers::NONE);
+    assert_eq!(last_text(&app), "Undid 'a = 1'.");
+    run(&mut app, &mut runtime, "  .undo  ");
+    assert_eq!(last_text(&app), "Nothing to undo.");
+    run(&mut app, &mut runtime, ".help");
+    assert_eq!(
+        last_text(&app)
+            .lines()
+            .filter(|line| line.starts_with(".undo"))
+            .count(),
+        1
+    );
+    assert_eq!(runtime.assertions_run(), 0);
+}
+
+#[test]
+fn undo_messages_escape_control_characters_of_the_input() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, "label = \"a\tb\"");
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Undid 'label = \"a\\tb\"'.");
+    assert_eq!(runtime.assertions_run(), 0);
+}

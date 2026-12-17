@@ -101,6 +101,12 @@ impl Runtime {
         self.run_program(&program)
     }
 
+    pub fn run_undoable(&mut self, source: &str) -> Result<(Value, Transaction)> {
+        let program = statement::compile(source)?;
+        let value = self.execute_program(&program)?;
+        Ok((value, self.transaction.commit_and_take()))
+    }
+
     pub fn run_compiled(&mut self, program: &CompiledProgram) -> Result<Value> {
         self.run_program(program.program())
     }
@@ -138,6 +144,12 @@ impl Runtime {
     }
 
     fn run_program(&mut self, program: &Program) -> Result<Value> {
+        let value = self.execute_program(program)?;
+        self.transaction.commit();
+        Ok(value)
+    }
+
+    fn execute_program(&mut self, program: &Program) -> Result<Value> {
         let mut scope = Scope::new();
 
         self.steps = 0;
@@ -151,10 +163,7 @@ impl Runtime {
         debug_assert_eq!(self.transaction.hypotheses(), Vec::<usize>::new());
 
         match outcome {
-            Ok(Flow::Normal(value) | Flow::Return(value)) => {
-                self.transaction.commit();
-                Ok(value)
-            }
+            Ok(Flow::Normal(value) | Flow::Return(value)) => Ok(value),
             Err(error) => {
                 self.transaction.rollback(&mut self.state, &mut self.graph);
                 Err(error)
