@@ -96,10 +96,7 @@ fn string_transform(
         "split" => {
             let separator = first.to_string();
             let parts: Vec<Value> = if separator.is_empty() {
-                receiver
-                    .chars()
-                    .map(|character| Value::String(character.to_string()))
-                    .collect()
+                characters(receiver)
             } else {
                 receiver
                     .split(separator.as_str())
@@ -107,6 +104,9 @@ fn string_transform(
                     .collect()
             };
             Value::List(parts)
+        }
+        "chars" | "toCharArray" | "ToCharArray" if arguments.is_empty() => {
+            Value::List(characters(receiver))
         }
         "replace" => {
             let from = first.to_string();
@@ -138,6 +138,14 @@ fn string_transform(
         "toString" => Value::String(receiver.to_string()),
         _ => return Ok(None),
     }))
+}
+
+#[must_use]
+fn characters(receiver: &str) -> Vec<Value> {
+    receiver
+        .chars()
+        .map(|character| Value::String(character.to_string()))
+        .collect()
 }
 
 pub(super) fn string_replace_all(

@@ -3503,6 +3503,32 @@ Track(title="Epic", secs=420, tags=["slow", "epic"])
   `distinct(f)` does, and `find_index` gives `-1` when nothing matches. See
   the [root contract](nucleoid.spec.md#ruby-enumerable-method-aliases).
 
+## Character list method aliases
+
+**Character lists keep a password's digits and distinct symbols live**
+
+```nuc
+password = "sun42sun"
+symbols = password.chars()
+digits = symbols.filter(c -> "0123456789".includes(c))
+unique = password.ToCharArray().distinct().join("")
+assert: [digits, unique, symbols.length], [["4", "2"], "sun42", 8]
+password = "Moon2024!"
+[digits, unique, symbols.length, symbols[0]]
+# return: [["2","0","2","4"],"Mon204!",9,"M"]
+```
+
+- [NUC 225](docs/nuc-0225.md) adds Rust's and Ruby's `chars()`, Java's and
+  Kotlin's `toCharArray()` and C#'s `ToCharArray()` to strings, as names of
+  the accepted `split("")`: each gives a new list with one string for each
+  character of the text, in order.
+- `symbols`, `digits` and `unique` are declarations, so the new password
+  derives them again: `filter` keeps its digits, `distinct` drops the
+  repeated symbols, and `symbols.length` counts the characters as
+  `password.length` does. Only a call without an argument maps, and only
+  strings take the names. See the
+  [root contract](nucleoid.spec.md#character-list-method-aliases).
+
 ## C# LINQ query method aliases
 
 **LINQ names keep a shopping cart's total and its big items live**

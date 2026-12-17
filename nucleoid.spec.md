@@ -3297,6 +3297,123 @@ statement positions; caught values and transaction recovery are unchanged.
   specify the executable behavior. `tests/ruby_enumerable_aliases.rs`
   executes the rest.
 
+## Character list method aliases
+
+- [NUC 225](docs/nuc-0225.md) adds the method names that Rust and Ruby
+  write as `chars()`, Java and Kotlin as `toCharArray()` and C# as
+  `ToCharArray()` to strings, as aliases of the accepted `split("")`. No
+  token, keyword, global name, error type or message is added.
+- **Meaning.** With no argument, `TEXT.chars()`, `TEXT.toCharArray()` and
+  `TEXT.ToCharArray()` give exactly what `TEXT.split("")` gives: a new list
+  of one-character strings, one for each Unicode scalar value of the text,
+  in order, and `[]` for `""`, so `"rust".chars()` is
+  `["r", "u", "s", "t"]`. They count characters as `length`, indexing,
+  `split("")` and string iteration count them: a supplementary character
+  such as `"😀"` is one item, a combining mark is an item of its own, so
+  `String.fromCharCode(101, 769).chars()` is
+  `["e", String.fromCharCode(769)]`, and nothing is normalized, trimmed or
+  grouped into grapheme clusters. The list's `length` is the text's
+  `length`.
+- **New lists.** Each call builds a new list, as `split("")` does: pushing
+  to one result changes neither the text nor the list of another call.
+- **Receivers.** A string however it is reached, including a literal, a
+  name, a property, an index or a slice, a call or query result such as
+  `trim()`, `join(...)` or a function's return, a template literal, an
+  f-string, a `.value` snapshot and a string read from a state version,
+  such as `word@first`.
+- **Arguments.** Only a call written without an argument maps; the rule
+  counts the call's evaluated arguments, one for each argument written. A
+  call with an argument keeps its accepted reading: its arguments are
+  evaluated, left to right, and then it raises the error of an unknown
+  method, `TypeError("<text>.<name> is not a function")`, so
+  `"abc".chars(1)` raises `TypeError("abc.chars is not a function")` and
+  C#'s `"hello".ToCharArray(0, 2)` raises
+  `TypeError("hello.ToCharArray is not a function")`. An argument's own
+  error, such as `ReferenceError("missing is not defined")`, comes first.
+- **Live.** A declaration or class-level rule that holds an alias call
+  depends on what its receiver reads, as one holding `split("")` does:
+  `letters = word.chars()` follows `word`, a declaration that maps or
+  filters `letters` follows both, and
+  `$Tag.letters = $Tag.name.ToCharArray()` follows each tag's name, for
+  tags created before and after the rule. Errors roll back through the
+  existing transaction.
+- **Per evaluation.** The receiver decides the reading each time a call is
+  evaluated. When a later write replaces a held string with another kind of
+  value, the re-evaluated call reads its name on that value, as it reads any
+  other method name: after `letters = word.chars()`, writing `word = 5`
+  raises `TypeError("number.chars is not a function")` and rolls back,
+  writing a list raises the list's error,
+  `TypeError("word.chars is not a function")`, and rolls back, writing
+  `null` makes `letters` null, and writing an object whose `chars` is a
+  function runs that function.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys
+  show the call as written, so `why letters` after `letters = word.chars()`
+  shows the rule `letters = word.chars()` and `letters` read from `word`.
+- **Unchanged.** Only calls of the three names without an argument on a
+  string change; each raised `TypeError("<text>.<name> is not a function")`.
+  - Lists, numbers, booleans, functions, dates and regular expressions keep
+    their errors: `[1, 2].chars()` raises
+    `TypeError("[1,2].chars is not a function")`, a list held by `xs`
+    raises `TypeError("xs.chars is not a function")`, `(5).ToCharArray()`
+    raises `TypeError("number.ToCharArray is not a function")`,
+    `Date(0).toCharArray()` raises
+    `TypeError("Date.toCharArray is not a function")` and `/a/.chars()`
+    raises `TypeError("chars is not a function")`. A class name keeps the
+    error of an unknown method on its population,
+    `TypeError("Item.chars is not a function")` for `Item.chars()`.
+  - Objects and instances keep their routing: an instance method or a
+    callable property of such a name keeps running, a property of such a
+    name that is not a function keeps its `TypeError`, such as
+    `TypeError("obj:0.chars is not a function")`, and a missing member stays
+    undefined: after `o = {a: 1}`, `o.chars()` is undefined.
+  - The namespaces `Math`, `Number`, `String` and `Date` keep their static
+    errors, such as `TypeError("String.chars is not a function")`, also when
+    a class of that name is declared, while a variable of such a name that
+    holds a string is a string. `Boolean`, `Class`, `Object`, `List`,
+    `Function`, `JSON` and `RegExp`, without a declared class of that name,
+    keep `ReferenceError("<name> is not defined")`.
+  - A `null` or undefined receiver stays undefined without evaluating the
+    arguments.
+  - Reads without a call stay undefined: Ruby writes `text.chars` without
+    parentheses, while here it reads the undefined member, so
+    `typeof "ab".chars` is `"undefined"`, and `text.chars = 7` keeps raising
+    `TypeError("Cannot assign 'chars' on string")`. Functions and variables
+    named like the aliases keep their readings, `chars("ab")` keeps raising
+    `ReferenceError("chars is not defined")`, `x is chars` still reads the
+    text `"chars"`, `text |> chars` keeps raising
+    `TypeError("chars is not an operation")`, and `text["chars"]()` keeps
+    the accepted `TypeError` that names `text["chars"]`.
+  - Other names keep the error of an unknown method, among them the aliases
+    spelled in another way, `Chars`, `CHARS`, `tocharArray`, `tochararray`,
+    `ToChararray`, `toCharacterArray`, `to_char_array`, `charArray` and
+    `toCharList`, and other languages' names for nearby operations,
+    `toChars`, `characters`, `codePoints`, `codeUnits`, `runes`, `bytes`,
+    `each_char`, `char_indices`, `grapheme_clusters` and `toList`.
+- **Source-language differences.**
+  - Java's and C#'s `char[]` and Kotlin's `CharArray` hold UTF-16 code
+    units, so a supplementary character such as `"😀"` is two items there
+    and one item here, as `length` counts it. Rust's `chars()` gives an
+    iterator of `char` values, where the call here gives a list of
+    one-character strings, the strings that Ruby's `chars` gives.
+  - Java's `String.chars()` gives a stream of UTF-16 code units, which are
+    numbers; here `chars()` follows Rust and Ruby, and
+    `text.chars().map(c -> c.charCodeAt(0))` gives the codes.
+  - The items are strings, not a character type: `"a".charCodeAt(0)` gives
+    a character's code, and comparing an item with `"a"` compares strings.
+  - No range: Kotlin's `toCharArray(startIndex, endIndex)` and C#'s
+    `ToCharArray(startIndex, length)` keep the error of an unknown method,
+    as **Arguments** states, and `text.slice(start, end).chars()` lists the
+    characters of a range.
+  - Rust, Ruby, Java, Kotlin and C# build the sequence once, when the call
+    runs. Here a call runs each time it is evaluated, and a declaration that
+    holds it stays live.
+- The three entries beginning
+  `Nucleoid lists the characters of text with chars toCharArray and ToCharArray exactly as split with an empty separator does`
+  through
+  `Nucleoid uses the character list names in a class level rule and a function keeps the error of a call with arguments and rolls back a name that is not text`
+  specify the executable behavior. `tests/character_list_aliases.rs`
+  executes the rest.
+
 ## Reactive flat mapping
 
 - `list.flatMap(callback)` is a read-only ordered zero/one/many projection.
@@ -33953,6 +34070,54 @@ t.players.push({name: "di", score: 12})
 t.players.push({name: "ed", score: 11})
 [t.best, t.star, order(t)]
 # return: ["di",3,["cy","ann","bob","ed","di"]]
+
+---
+
+# Nucleoid lists the characters of text with chars toCharArray and ToCharArray exactly as split with an empty separator does
+
+mark = String.fromCharCode(101, 769)
+texts = ["rust", "héllo", "😀x", mark, ""]
+assert: texts.map(t -> t.chars()), [["r", "u", "s", "t"], ["h", "é", "l", "l", "o"], ["😀", "x"], ["e", String.fromCharCode(769)], []]
+assert: [texts.map(t -> t.toCharArray()), texts.map(t -> t.ToCharArray())], [texts.map(t -> t.split("")), texts.map(t -> t.split(""))]
+assert: [mark.toCharArray().map(c -> c.charCodeAt(0)), "".ToCharArray(), "a😀b".chars()], [[101, 769], [], ["a", "😀", "b"]]
+copy = texts[1].chars()
+copy.push("!")
+[copy, texts[1].ToCharArray(), texts[1]]
+# return: [["h","é","l","l","o","!"],["h","é","l","l","o"],"héllo"]
+
+---
+
+# Nucleoid keeps the letters of a guessed word live with chars toCharArray and ToCharArray through properties indexes and calls
+
+game = {words: ["planet", "orbit"], round: 0, guesses: ["a", "t", "z"]}
+def secret(): return game.words[game.round]
+letters = game.words[game.round].chars()
+shown = letters.map(c -> game.guesses.includes(c) ? c : "_").join("")
+misses = game.guesses.filter(g -> !letters.includes(g))
+found = secret().toCharArray().filter(c -> game.guesses.includes(c)).distinct()
+left = secret().ToCharArray().filter(c -> !game.guesses.includes(c)).join("")
+assert: [letters.length, letters[0], shown, misses, found, left], [6, "p", "__a__t", ["z"], ["a", "t"], "plne"]
+game.round = 1
+game.guesses.push("o")
+[letters, shown, misses, found, left]
+# return: [["o","r","b","i","t"],"o___t",["a","z"],["o","t"],"rbi"]
+
+---
+
+# Nucleoid uses the character list names in a class level rule and a function keeps the error of a call with arguments and rolls back a name that is not text
+
+class Tag
+$Tag.letters = $Tag.name.ToCharArray()
+$Tag.vowels = $Tag.letters.count(c -> "aeiou".includes(c))
+def spaced(word): return word.chars().join(" ")
+t = Tag(name="moon")
+assert: [t.letters, t.vowels, spaced("big")], [["m", "o", "o", "n"], 2, "b i g"]
+try: t.name = 5 catch: assert: [error, t.name, t.letters], ["TypeError: number.ToCharArray is not a function", "moon", ["m", "o", "o", "n"]]
+try: spaced("sun").toCharArray(0, 2) catch: assert: error, "TypeError: s u n.toCharArray is not a function"
+t.name = "sun"
+Tag(name="tree")
+[t.letters, t.vowels, Tag.map(x -> x.letters.distinct().join(""))]
+# return: [["s","u","n"],1,["sun","tre"]]
 
 ---
 

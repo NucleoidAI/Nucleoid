@@ -5189,6 +5189,27 @@ tickets.shift()
   ticket moves to position 0. See [NUC 220](nuc-0220.md) and the
   [root contract](../nucleoid.spec.md#ruby-enumerable-method-aliases).
 
+## Character list method aliases
+
+**Character lists keep a board's cells and wall counts live as rows arrive**
+
+```nuc
+rows = ["#..", ".#."]
+board = rows.map(r -> r.toCharArray())
+walls = board.map(cells -> cells.count(c -> c == "#"))
+assert: [board, walls], [[["#", ".", "."], [".", "#", "."]], [1, 1]]
+rows.push("##.")
+[board[2], walls]
+# return: [["#","#","."],[1,1,2]]
+```
+
+- `toCharArray()` turns each text row into a list of its cells, as
+  `r.split("")` does, so `count` can count the walls of each row.
+- `board` and `walls` are declarations, so the pushed row joins both: its
+  cells become `board[2]` and its two walls the last count. See
+  [NUC 225](nuc-0225.md) and the
+  [root contract](../nucleoid.spec.md#character-list-method-aliases).
+
 ## C# LINQ query method aliases
 
 **LINQ names keep a fleet's free trucks and its lightest load live**

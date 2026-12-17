@@ -3082,6 +3082,19 @@ scores.push({who: "di", pts: 12, teams: ["green"]})
 
 ---
 
+# Nucleoid keeps a word's letters live with chars toCharArray and ToCharArray
+
+word = "rust"
+letters = word.chars()
+spaced = word.toCharArray().join(" ")
+backwards = word.ToCharArray().reverse().join("")
+assert: [letters, spaced, backwards], [["r", "u", "s", "t"], "r u s t", "tsur"]
+word = "kotlin"
+[letters.length, spaced, backwards]
+# return: [6,"k o t l i n","niltok"]
+
+---
+
 # Nucleoid keeps fabs absolute values live
 
 reading = -3.5

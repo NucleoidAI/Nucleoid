@@ -22857,6 +22857,72 @@ t.players.push({name: "ed", score: 11})
 # return: ["di",3,["cy","ann","bob","ed","di"]]"#);
 }
 
+/// Nucleoid lists the characters of text with chars toCharArray and ToCharArray exactly as split with an empty separator does
+#[rustfmt::skip]
+#[test]
+fn lists_the_characters_of_text_with_chars_tochararray_and_tochararray_exactly_as_split_with_an_empty_separator_does() {
+    runner()("mark = String.fromCharCode(101, 769)\ntexts = [\"rust\", \"héllo\", \"😀x\", mark, \"\"]\nassert: texts.map(t -> t.chars()), [[\"r\", \"u\", \"s\", \"t\"], [\"h\", \"é\", \"l\", \"l\", \"o\"], [\"😀\", \"x\"], [\"e\", String.fromCharCode(769)], []]\nassert: [texts.map(t -> t.toCharArray()), texts.map(t -> t.ToCharArray())], [texts.map(t -> t.split(\"\")), texts.map(t -> t.split(\"\"))]\nassert: [mark.toCharArray().map(c -> c.charCodeAt(0)), \"\".ToCharArray(), \"a😀b\".chars()], [[101, 769], [], [\"a\", \"😀\", \"b\"]]\ncopy = texts[1].chars()\ncopy.push(\"!\")\n[copy, texts[1].ToCharArray(), texts[1]]\n# return: [[\"h\",\"é\",\"l\",\"l\",\"o\",\"!\"],[\"h\",\"é\",\"l\",\"l\",\"o\"],\"héllo\"]");
+    let mut run = runner();
+    run("mark = String.fromCharCode(101, 769)");
+    run(r#"texts = ["rust", "héllo", "😀x", mark, ""]"#);
+    {
+        let actual = run("texts.map(t -> t.chars())");
+        let expected = run(r#"([["r", "u", "s", "t"], ["h", "é", "l", "l", "o"], ["😀", "x"], ["e", String.fromCharCode(769)], []])"#);
+        assert_eq!(actual, expected);
+    }
+    {
+        let actual = run("[texts.map(t -> t.toCharArray()), texts.map(t -> t.ToCharArray())]");
+        let expected = run(r#"([texts.map(t -> t.split("")), texts.map(t -> t.split(""))])"#);
+        assert_eq!(actual, expected);
+    }
+    assert_eq!(run(r#"[mark.toCharArray().map(c -> c.charCodeAt(0)), "".ToCharArray(), "a😀b".chars()]"#), serde_json::json!([[101, 769], [], ["a", "😀", "b"]]));
+    run("copy = texts[1].chars()");
+    run(r#"copy.push("!")"#);
+    run(r#"[copy, texts[1].ToCharArray(), texts[1]]
+
+# return: [["h","é","l","l","o","!"],["h","é","l","l","o"],"héllo"]"#);
+}
+
+/// Nucleoid keeps the letters of a guessed word live with chars toCharArray and ToCharArray through properties indexes and calls
+#[rustfmt::skip]
+#[test]
+fn keeps_the_letters_of_a_guessed_word_live_with_chars_tochararray_and_tochararray_through_properties_indexes_and_calls() {
+    runner()("game = {words: [\"planet\", \"orbit\"], round: 0, guesses: [\"a\", \"t\", \"z\"]}\ndef secret(): return game.words[game.round]\nletters = game.words[game.round].chars()\nshown = letters.map(c -> game.guesses.includes(c) ? c : \"_\").join(\"\")\nmisses = game.guesses.filter(g -> !letters.includes(g))\nfound = secret().toCharArray().filter(c -> game.guesses.includes(c)).distinct()\nleft = secret().ToCharArray().filter(c -> !game.guesses.includes(c)).join(\"\")\nassert: [letters.length, letters[0], shown, misses, found, left], [6, \"p\", \"__a__t\", [\"z\"], [\"a\", \"t\"], \"plne\"]\ngame.round = 1\ngame.guesses.push(\"o\")\n[letters, shown, misses, found, left]\n# return: [[\"o\",\"r\",\"b\",\"i\",\"t\"],\"o___t\",[\"a\",\"z\"],[\"o\",\"t\"],\"rbi\"]");
+    let mut run = runner();
+    run(r#"game = {words: ["planet", "orbit"], round: 0, guesses: ["a", "t", "z"]}"#);
+    run("def secret(): return game.words[game.round]");
+    run("letters = game.words[game.round].chars()");
+    run(r#"shown = letters.map(c -> game.guesses.includes(c) ? c : "_").join("")"#);
+    run("misses = game.guesses.filter(g -> !letters.includes(g))");
+    run("found = secret().toCharArray().filter(c -> game.guesses.includes(c)).distinct()");
+    run(r#"left = secret().ToCharArray().filter(c -> !game.guesses.includes(c)).join("")"#);
+    assert_eq!(run("[letters.length, letters[0], shown, misses, found, left]"), serde_json::json!([6, "p", "__a__t", ["z"], ["a", "t"], "plne"]));
+    run("game.round = 1");
+    run(r#"game.guesses.push("o")"#);
+    run(r#"[letters, shown, misses, found, left]
+
+# return: [["o","r","b","i","t"],"o___t",["a","z"],["o","t"],"rbi"]"#);
+}
+
+/// Nucleoid uses the character list names in a class level rule and a function keeps the error of a call with arguments and rolls back a name that is not text
+#[rustfmt::skip]
+#[test]
+fn uses_the_character_list_names_in_a_class_level_rule_and_a_function_keeps_the_error_of_a_call_with_arguments_and_rolls_back_a_name_that_is_not_text() {
+    let mut run = runner();
+    run(r#"class Tag
+$Tag.letters = $Tag.name.ToCharArray()
+$Tag.vowels = $Tag.letters.count(c -> "aeiou".includes(c))
+def spaced(word): return word.chars().join(" ")
+t = Tag(name="moon")
+assert: [t.letters, t.vowels, spaced("big")], [["m", "o", "o", "n"], 2, "b i g"]
+try: t.name = 5 catch: assert: [error, t.name, t.letters], ["TypeError: number.ToCharArray is not a function", "moon", ["m", "o", "o", "n"]]
+try: spaced("sun").toCharArray(0, 2) catch: assert: error, "TypeError: s u n.toCharArray is not a function"
+t.name = "sun"
+Tag(name="tree")
+[t.letters, t.vowels, Tag.map(x -> x.letters.distinct().join(""))]
+# return: [["s","u","n"],1,["sun","tre"]]"#);
+}
+
 /// Nucleoid computes floating point absolute values with fabs
 #[rustfmt::skip]
 #[test]
