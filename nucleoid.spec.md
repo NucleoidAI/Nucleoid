@@ -3144,6 +3144,159 @@ statement positions; caught values and transaction recovery are unchanged.
 - The three appended executable entries cover live list equivalence, live
   populations/class rules, canonical callback errors and failed-update rollback.
 
+## Ruby enumerable method aliases
+
+- [NUC 220](docs/nuc-0220.md) adds seven method names of Ruby's `Enumerable`
+  to lists and class populations, each a name of the accepted query that
+  does the same work. No token, keyword, global name, error type or message
+  is added.
+- The seven names and their accepted spellings:
+  - `flat_map(f)` is `flatMap(f)`;
+  - `max_by(f)` is `maxBy(f)`, `min_by(f)` is `minBy(f)` and `sort_by(f)` is
+    `sortBy(f)`;
+  - `find_index(f)` is `findIndex(f)` and `detect(f)` is `find(f)`;
+  - `uniq()` is `distinct()` and `uniq(f)` is `distinct(f)`.
+- **Arguments.** Each name passes its arguments to its accepted spelling
+  unchanged, whatever their number. A callback receives the item alone, so
+  a second parameter reads `null`, and arguments after the callback are
+  evaluated and ignored: `xs.max_by(f, 2)` is `xs.maxBy(f)`. A missing
+  callback, or one that is not a function, raises the accepted spelling's
+  error, which names that spelling: `xs.find_index(3)` raises
+  `TypeError("findIndex expects a function")`, `xs.max_by(2)` raises
+  `TypeError("maxBy expects a function")`, `xs.detect()` raises
+  `TypeError("find expects a function")` and `xs.uniq(5)` raises
+  `TypeError("distinct expects a function")`, even on an empty receiver,
+  while `uniq()` without an argument compares the items themselves. The
+  receiver is read first, then every argument once, left to right, and an
+  argument's error, such as `ReferenceError("missing is not defined")`,
+  propagates before the query runs.
+- **Meaning.** A call of an alias is its accepted spelling's call: the same
+  result, reads, dependencies, liveness and rollback, and the same reading
+  under `.value`, `:=`, `suppose`, `why` and `affects`. Keys compare as
+  `maxBy`, `minBy` and `sortBy` compare them, ties keep the first item and
+  `sort_by` keeps items with equal keys in their order; `uniq` compares as
+  `distinct` does. When nothing matches, `find_index` gives `-1` and
+  `detect` gives `null`; on an empty receiver `max_by` and `min_by` give
+  undefined, which a declaration stores as `null`, and `flat_map`,
+  `sort_by` and `uniq` give `[]`.
+- **Receivers.** A list however it is reached, including a literal, a name,
+  a property, an index or a slice, a call or query result such as
+  `split(...)` or `sort_by(...)`, a range, a `.value` snapshot and a list
+  read from a state version; and a declared class's instances, named by the
+  class, by a variable or parameter that holds it, or by `$Name` outside a
+  class-level rule or conditional. On a class name the population query
+  wins over an instance method of the same name, as `Name.maxBy(f)` does,
+  and the instances keep calling the method: `T.uniq()` gives the distinct
+  instances of `T` even when `T` declares `def uniq()`.
+- **Live.** A declaration or class-level rule that holds an alias call
+  depends on what its receiver and its arguments read, as one holding the
+  accepted spelling does: `tags = orders.flat_map(o -> o.tags).uniq()`
+  follows pushes and replacements of `orders`,
+  `long = Book.detect(b -> b.pages > 300).title` follows new and changed
+  books, and `$Team.best = $Team.players.max_by(key).name` follows each
+  team's players and the key `key`. Errors roll back through the existing
+  transaction.
+- **Per evaluation.** The receiver decides the reading each time a call is
+  evaluated. When a later write replaces a held receiver with another kind
+  of value, the re-evaluated call reads its name on that value, as it reads
+  any other method name. After `n = xs.uniq()` over a list, writing
+  `xs = "abc"` raises `TypeError("abc.uniq is not a function")` and rolls
+  back, as `xs.distinct()` does; after `d = xs.detect(f)` the same write
+  raises `TypeError("abc.detect is not a function")` and rolls back, where
+  `xs.find(f)` searches the text; writing `xs = 5` raises
+  `TypeError("number.uniq is not a function")` and rolls back; and an
+  object whose `uniq` is a function runs it.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys show
+  the call as written, its lambdas as `function()` as for every call, so
+  `why top` after `top = xs.max_by(x -> x)` shows the rule
+  `top = xs.max_by(function())` and `top` read from `xs`.
+- **Unchanged.** Only calls of the seven names on a list or class
+  population receiver change; each raised
+  `TypeError("<receiver>.<name> is not a function")`, or an argument's
+  error first, which stays.
+  - Objects and instances keep their routing: instance methods and callable
+    properties with these names keep running, a property of such a name
+    that is not a function keeps its `TypeError`, and a missing member stays
+    undefined: after `o = {a: 1}`, `typeof o.detect(x -> x)` is
+    `"undefined"`. Inside a class-level rule or conditional `$Name` is the
+    instance, so `$Name.uniq()` there keeps calling the instance's method or
+    giving undefined.
+  - Strings, numbers, booleans, functions, dates and regular expressions
+    keep their `TypeError`: `"aba".uniq()` raises
+    `TypeError("aba.uniq is not a function")`, as `"aba".distinct()` raises
+    its own, `"abc".detect("b")` raises
+    `TypeError("abc.detect is not a function")`, where `"abc".find("b")` is
+    the text search that gives `1`, and `(5).max_by(f)` raises
+    `TypeError("number.max_by is not a function")`.
+  - A class declared as `Math`, `Number`, `String` or `Date` reaches that
+    namespace's static methods, so `Math.uniq()` keeps raising
+    `TypeError("Math.uniq is not a function")`. `Boolean`, `Class`,
+    `Object`, `List`, `Function`, `JSON` and `RegExp`, without a declared
+    class of that name, keep `ReferenceError("<name> is not defined")`.
+  - A `null` or undefined receiver stays undefined without evaluating the
+    arguments. Reads without a call stay undefined: Ruby calls `xs.uniq`
+    without parentheses, while here it reads the undefined member, and
+    `xs.uniq = 7` keeps raising `TypeError("Cannot assign 'uniq' on list")`.
+    Functions and variables named like the aliases keep their readings,
+    `uniq(xs)` keeps raising `ReferenceError("uniq is not defined")`,
+    `x is uniq` still reads the text `"uniq"`, and `xs |> uniq` keeps
+    raising `TypeError("uniq is not an operation")`.
+  - Ruby's blocks are not arguments. `xs.sort_by { |x| -x }` keeps raising
+    `SyntaxError("Unexpected character '|'")`, `xs.max_by(&:size)` keeps
+    raising `SyntaxError("Unexpected character '&'")` and `xs.uniq!` stays
+    a syntax error. A block without bars written after a call or a property
+    read is a separate statement: `xs.sort_by { x -> -x }` reads the
+    undefined `xs.sort_by` and gives the block's function, as
+    `xs.sortBy { x -> -x }` does, and after a call the call runs first, so
+    `xs.uniq() { x -> x }` gives the block's function and
+    `xs.max_by() { x -> x }` raises `TypeError("maxBy expects a function")`.
+  - Other names keep the error of an unknown method, among them Ruby's
+    `each_slice`, `each_cons`, `take_while`, `drop_while`, `find_all`,
+    `group_by`, `each_with_index`, `filter_map`, `minmax`, `inject` and
+    `tally`, Rust's `skip_while`, `max_by_key`, `min_by_key`,
+    `sort_by_key`, `sort_unstable_by` and `position`, Elixir's and lodash's
+    `uniq_by` and `uniqBy`, and the aliases spelled in another way, such as
+    `flatmap`, `Flat_map`, `maxby`, `max_By`, `Uniq`, `Detect` and
+    `findindex`.
+- **Source-language differences.**
+  - `uniq(f)` gives the distinct values of `f`, as `distinct(f)` does,
+    where Ruby's `uniq { |x| ... }` keeps the first item for each value:
+    `[3, 1, 2].uniq(x -> x % 2)` is `[1, 0]`, where Ruby gives `[3, 2]`.
+    Numbers are one kind, so `[1, 1.0].uniq()` is `[1]`, where Ruby keeps
+    both.
+  - `find_index` takes a function only, so `xs.find_index(3)` raises, where
+    Ruby's `find_index(3)` finds the value, which `xs.indexOf(3)` does here.
+    When nothing matches it gives `-1`, where Ruby gives `nil`.
+  - `detect` has no `ifnone` argument: a second argument is ignored.
+  - `max_by` and `min_by` give one item, so `xs.max_by(2)` raises, where
+    Ruby's `max_by(2)` gives the two items with the largest keys, and on an
+    empty receiver they give undefined, where Ruby gives `nil`.
+  - Ruby compares keys with `<=>` and raises `ArgumentError` for keys it
+    cannot compare, such as a string and a number or `nil`. Here a `null`
+    key compares as `0`, a string that is not numeric is neither smaller nor
+    greater than a number, and a key that cannot be compared with itself
+    makes the result undefined. Ruby's `sort_by` does not promise to keep
+    items with equal keys in their order, and its bang form `sort_by!` is
+    not added.
+  - Rust's `max_by`, `min_by` and `sort_by` take a comparator of two items,
+    where these take a key, as Rust's `max_by_key`, `min_by_key` and
+    `sort_by_key` do. A comparator receives the item alone, its second
+    parameter `null`, so it reads as a key: on numbers
+    `xs.sort_by((a, b) -> a - b)` sorts by `a - null`, which is `a`, and
+    `xs.sort_by((a, b) -> a.v - b.v)` gives undefined, `b.v` being
+    undefined. On a tie `max_by` keeps the first item, where Rust's
+    `max_by` gives the last, and `sort_by` gives a new list, where Rust's
+    sorts the receiver in place.
+  - Ruby and Rust run these methods once, when they are called. Here a call
+    runs each time it is evaluated, and a declaration that holds it stays
+    live.
+- The three entries beginning
+  `Nucleoid tags and ranks orders with the Ruby names flat_map uniq max_by min_by and sort_by and keeps them live`
+  through
+  `Nucleoid uses the Ruby names in a class level rule and a function and rolls back a key that is not a function`
+  specify the executable behavior. `tests/ruby_enumerable_aliases.rs`
+  executes the rest.
+
 ## Reactive flat mapping
 
 - `list.flatMap(callback)` is a read-only ordered zero/one/many projection.
@@ -33437,6 +33590,54 @@ names.push("c")
 assert([mapped, kept], [["A", "B", "C"], ["a", "b", "c"]])
 [mapped, kept]
 # return: [["A","B","C"],["a","b","c"]]
+
+---
+
+# Nucleoid tags and ranks orders with the Ruby names flat_map uniq max_by min_by and sort_by and keeps them live
+
+orders = [{id: 1, tags: ["red", "big"], total: 30}, {id: 2, tags: ["blue"], total: 12}, {id: 3, tags: ["red", "small"], total: 45}]
+tags = orders.flat_map(o -> o.tags).uniq()
+biggest = orders.max_by(o -> o.total).id
+smallest = orders.min_by(o -> o.total).id
+ranked = orders.sort_by(o -> -o.total).map(o -> o.id)
+assert: [tags, biggest, smallest, ranked], [["red", "big", "blue", "small"], 3, 2, [3, 1, 2]]
+orders.push({id: 4, tags: ["green", "big"], total: 8})
+[tags, biggest, smallest, ranked]
+# return: [["red","big","blue","small","green"],3,4,[3,1,2,4]]
+
+---
+
+# Nucleoid searches the books of a class with the Ruby names detect find_index uniq and max_by and follows new and changed books
+
+class Book
+Book(title="Dune", pages=412, genre="sf")
+Book(title="Emma", pages=320, genre="novel")
+Book(title="Ubik", pages=202, genre="sf")
+long = Book.detect(b -> b.pages > 300).title
+short = Book.find_index(b -> b.pages < 300)
+genres = Book.uniq(b -> b.genre)
+assert: [long, short, genres, Book.max_by(b -> b.pages).title], ["Dune", 2, ["sf", "novel"], "Dune"]
+Book.detect(b -> b.genre == "sf").pages = 280
+Book(title="Odes", pages=96, genre="poetry")
+[long, short, genres, Book.max_by(b -> b.pages).title]
+# return: ["Emma",0,["sf","novel","poetry"],"Emma"]
+
+---
+
+# Nucleoid uses the Ruby names in a class level rule and a function and rolls back a key that is not a function
+
+class Team
+key = p -> p.score
+$Team.best = $Team.players.max_by(key).name
+$Team.star = $Team.players.find_index(p -> p.score > 10)
+def order(team): return team.players.sort_by(key).map(p -> p.name)
+t = Team(players=[{name: "ann", score: 7}, {name: "bob", score: 9}, {name: "cy", score: 4}])
+assert: [t.best, t.star, order(t)], ["bob", -1, ["cy", "ann", "bob"]]
+try: key = 5 catch: assert: [error, t.best], ["TypeError: maxBy expects a function", "bob"]
+t.players.push({name: "di", score: 12})
+t.players.push({name: "ed", score: 11})
+[t.best, t.star, order(t)]
+# return: ["di",3,["cy","ann","bob","ed","di"]]
 
 ---
 

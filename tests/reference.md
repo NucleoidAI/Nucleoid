@@ -3055,6 +3055,20 @@ board
 
 ---
 
+# Nucleoid keeps a leaderboard live with the Ruby names sort_by max_by min_by flat_map uniq find_index and detect
+
+scores = [{who: "ana", pts: 7, teams: ["red"]}, {who: "bo", pts: 9, teams: ["blue", "red"]}, {who: "cy", pts: 7, teams: ["blue"]}]
+board = scores.sort_by(s -> -s.pts).map(s -> s.who)
+leader = scores.max_by(s -> s.pts).who
+trailer = scores.min_by(s -> s.pts).who
+teams = scores.flat_map(s -> s.teams).uniq()
+assert: [board, leader, trailer, teams], [["bo", "ana", "cy"], "bo", "ana", ["red", "blue"]]
+scores.push({who: "di", pts: 12, teams: ["green"]})
+[board, leader, trailer, teams, scores.find_index(s -> s.pts > 8), scores.detect(s -> s.pts == 7).who]
+# return: [["di","bo","ana","cy"],"di","ana",["red","blue","green"],1,"ana"]
+
+---
+
 # Nucleoid keeps fabs absolute values live
 
 reading = -3.5

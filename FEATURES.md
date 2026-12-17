@@ -3420,6 +3420,35 @@ log.length
   moves. See the
   [root contract](nucleoid.spec.md#list-copy-method-aliases).
 
+## Ruby enumerable method aliases
+
+**Ruby names keep a playlist's moods and its longest track live**
+
+```nuc
+class Track
+Track(title="Intro", secs=95, tags=["live"])
+Track(title="Ocean", secs=240, tags=["slow", "live"])
+Track(title="Run", secs=180, tags=["fast"])
+moods = Track.flat_map(t -> t.tags).uniq()
+longest = Track.max_by(t -> t.secs).title
+assert: [moods, longest], [["live", "slow", "fast"], "Ocean"]
+Track(title="Epic", secs=420, tags=["slow", "epic"])
+[moods, longest, Track.sort_by(t -> t.secs).map(t -> t.title)]
+# return: [["live","slow","fast","epic"],"Epic",["Intro","Run","Ocean","Epic"]]
+```
+
+- [NUC 220](docs/nuc-0220.md) adds seven names of Ruby's `Enumerable` to
+  lists and class instance lists, as names of the accepted queries:
+  `flat_map` is `flatMap`, `max_by` is `maxBy`, `min_by` is `minBy`,
+  `sort_by` is `sortBy`, `find_index` is `findIndex`, `uniq` is `distinct`
+  and `detect` is `find`.
+- `moods` and `longest` are declarations, so the new track joins both:
+  `flat_map` gathers every track's tags before `uniq` drops the repeats,
+  and `max_by` keeps the longest track. These are Ruby's names with the
+  accepted meanings: `uniq(f)` gives the distinct values of `f`, as
+  `distinct(f)` does, and `find_index` gives `-1` when nothing matches. See
+  the [root contract](nucleoid.spec.md#ruby-enumerable-method-aliases).
+
 ## C# LINQ query method aliases
 
 **LINQ names keep a shopping cart's total and its big items live**

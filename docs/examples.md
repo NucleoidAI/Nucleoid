@@ -5111,6 +5111,30 @@ board.map(t -> t.title)
   joins it. See [NUC 193](nuc-0193.md) and the
   [root contract](../nucleoid.spec.md#list-copy-method-aliases).
 
+## Ruby enumerable method aliases
+
+**Ruby names keep a support queue's oldest and newest tickets and its first urgent one live**
+
+```nuc
+tickets = [{id: 7, age: 3, urgent: false}, {id: 8, age: 9, urgent: true}, {id: 9, age: 5, urgent: true}]
+oldest = tickets.max_by(t -> t.age).id
+newest = tickets.min_by(t -> t.age).id
+urgent = tickets.detect(t -> t.urgent).id
+place = tickets.find_index(t -> t.urgent)
+assert: [oldest, newest, urgent, place], [8, 7, 8, 1]
+tickets.shift()
+[oldest, newest, urgent, place]
+# return: [8,9,8,0]
+```
+
+- `max_by` and `min_by` keep the tickets with the largest and the smallest
+  age, `detect` keeps the first urgent ticket and `find_index` gives its
+  position.
+- All four are declarations, so closing the first ticket with `shift()`
+  derives them again: ticket 9 becomes the newest, and the first urgent
+  ticket moves to position 0. See [NUC 220](nuc-0220.md) and the
+  [root contract](../nucleoid.spec.md#ruby-enumerable-method-aliases).
+
 ## C# LINQ query method aliases
 
 **LINQ names keep a fleet's free trucks and its lightest load live**

@@ -22744,6 +22744,62 @@ assert([mapped, kept], [["A", "B", "C"], ["a", "b", "c"]])
 # return: [["A","B","C"],["a","b","c"]]"#);
 }
 
+/// Nucleoid tags and ranks orders with the Ruby names flat_map uniq max_by min_by and sort_by and keeps them live
+#[rustfmt::skip]
+#[test]
+fn tags_and_ranks_orders_with_the_ruby_names_flat_map_uniq_max_by_min_by_and_sort_by_and_keeps_them_live() {
+    runner()("orders = [{id: 1, tags: [\"red\", \"big\"], total: 30}, {id: 2, tags: [\"blue\"], total: 12}, {id: 3, tags: [\"red\", \"small\"], total: 45}]\ntags = orders.flat_map(o -> o.tags).uniq()\nbiggest = orders.max_by(o -> o.total).id\nsmallest = orders.min_by(o -> o.total).id\nranked = orders.sort_by(o -> -o.total).map(o -> o.id)\nassert: [tags, biggest, smallest, ranked], [[\"red\", \"big\", \"blue\", \"small\"], 3, 2, [3, 1, 2]]\norders.push({id: 4, tags: [\"green\", \"big\"], total: 8})\n[tags, biggest, smallest, ranked]\n# return: [[\"red\",\"big\",\"blue\",\"small\",\"green\"],3,4,[3,1,2,4]]");
+    let mut run = runner();
+    run(r#"orders = [{id: 1, tags: ["red", "big"], total: 30}, {id: 2, tags: ["blue"], total: 12}, {id: 3, tags: ["red", "small"], total: 45}]"#);
+    run("tags = orders.flat_map(o -> o.tags).uniq()");
+    run("biggest = orders.max_by(o -> o.total).id");
+    run("smallest = orders.min_by(o -> o.total).id");
+    run("ranked = orders.sort_by(o -> -o.total).map(o -> o.id)");
+    assert_eq!(run("[tags, biggest, smallest, ranked]"), serde_json::json!([["red", "big", "blue", "small"], 3, 2, [3, 1, 2]]));
+    run(r#"orders.push({id: 4, tags: ["green", "big"], total: 8})"#);
+    run(r#"[tags, biggest, smallest, ranked]
+
+# return: [["red","big","blue","small","green"],3,4,[3,1,2,4]]"#);
+}
+
+/// Nucleoid searches the books of a class with the Ruby names detect find_index uniq and max_by and follows new and changed books
+#[rustfmt::skip]
+#[test]
+fn searches_the_books_of_a_class_with_the_ruby_names_detect_find_index_uniq_and_max_by_and_follows_new_and_changed_books() {
+    let mut run = runner();
+    run(r#"class Book
+Book(title="Dune", pages=412, genre="sf")
+Book(title="Emma", pages=320, genre="novel")
+Book(title="Ubik", pages=202, genre="sf")
+long = Book.detect(b -> b.pages > 300).title
+short = Book.find_index(b -> b.pages < 300)
+genres = Book.uniq(b -> b.genre)
+assert: [long, short, genres, Book.max_by(b -> b.pages).title], ["Dune", 2, ["sf", "novel"], "Dune"]
+Book.detect(b -> b.genre == "sf").pages = 280
+Book(title="Odes", pages=96, genre="poetry")
+[long, short, genres, Book.max_by(b -> b.pages).title]
+# return: ["Emma",0,["sf","novel","poetry"],"Emma"]"#);
+}
+
+/// Nucleoid uses the Ruby names in a class level rule and a function and rolls back a key that is not a function
+#[rustfmt::skip]
+#[test]
+fn uses_the_ruby_names_in_a_class_level_rule_and_a_function_and_rolls_back_a_key_that_is_not_a_function() {
+    let mut run = runner();
+    run(r#"class Team
+key = p -> p.score
+$Team.best = $Team.players.max_by(key).name
+$Team.star = $Team.players.find_index(p -> p.score > 10)
+def order(team): return team.players.sort_by(key).map(p -> p.name)
+t = Team(players=[{name: "ann", score: 7}, {name: "bob", score: 9}, {name: "cy", score: 4}])
+assert: [t.best, t.star, order(t)], ["bob", -1, ["cy", "ann", "bob"]]
+try: key = 5 catch: assert: [error, t.best], ["TypeError: maxBy expects a function", "bob"]
+t.players.push({name: "di", score: 12})
+t.players.push({name: "ed", score: 11})
+[t.best, t.star, order(t)]
+# return: ["di",3,["cy","ann","bob","ed","di"]]"#);
+}
+
 /// Nucleoid computes floating point absolute values with fabs
 #[rustfmt::skip]
 #[test]
