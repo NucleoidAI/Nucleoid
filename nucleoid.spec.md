@@ -9669,6 +9669,110 @@ t.promote(bob)
   specify the executable behavior. `tests/transitive_property_paths.rs`
   executes the rest, the native REPL's continuation scans included.
 
+## Multi-property transitive paths
+
+- [NUC 226](docs/nuc-0226.md) adds the transitive paths over several
+  properties `OBJECT.(NAME, NAME, ...)+` and `OBJECT.(NAME, NAME, ...)*`,
+  the alternative paths of SPARQL 1.1 under one-or-more and zero-or-more
+  repetition. No token, keyword, error type or message is added.
+- **Forms.** The `.` of a member access is followed directly by `(`, one or
+  more names separated by commas, an optional final comma and `)`, and the
+  existing `+` or `*` stands directly after the `)`: on its line, at the
+  column right after it. Each `NAME` is an identifier other than `value`.
+  A line break inside the parentheses is no token, so the names may spread
+  over lines. `OBJECT` is the operand that the member access applies to: a
+  name, `this`, `$Class`, a member, call or subscript chain, or a
+  parenthesized expression. A group of one name is the single-property path
+  of [Transitive property paths](#transitive-property-paths): `a.(parent)+`
+  is `a.parent+`, and `a.(parent,)*` is `a.parent*`.
+- Every other spelling keeps its accepted error,
+  `SyntaxError("Expected a property but found '('")` at the accepted
+  position: an empty group, names without commas, a keyword name, the null
+  keyword in any of its spellings, `value`, a quoted or computed name, a
+  nested group, a group without `+` or `*`, a `+` or `*` after a space or a
+  comment, and `?` after the group. `a.(mother|father)+` keeps the lexer's
+  `SyntaxError("Unexpected character '|'")`. The implicit receiver takes no
+  group: `.(mother, father)+` keeps its accepted error.
+- **The accepted reading first.** Every input first runs the whole parse
+  sequence of the accepted revision, its last run included, exactly as
+  before. Only when all of it fails, and the tokens hold a `.` directly
+  followed by `(`, or a template whose text holds a `.` with a `(` anywhere
+  after it, the whole input is read once more with everything that the
+  last run reads and these paths, in every pass, probe, tentative statement
+  and template interpolation. Its first success is the result. When that
+  run fails too, the input reports whichever error lies furthest into the
+  source, by line and column, the earlier one on a tie. A mustache
+  interpolation never takes that run, so `"{{ a.(mother, father)+ }}"`
+  stays text.
+- **Recognition.** In that final run the group is a path only where the
+  binary operator that its `+` or `*` would spell has no operand, as
+  [Transitive property paths](#transitive-property-paths) defines it. A
+  group has no reading as the left operand of that operator, so wherever an
+  operand begins after the suffix the `(` keeps its accepted error, as in
+  `a.(mother, father)+ 1`, `a.(mother, father)+[0]` and
+  `a.(mother, father)+(x)`.
+- **Meaning.** The walk is the walk of a single-property path, with each
+  step reading every name of the group, in the order written. Following the
+  names from a value reads each name as the accepted property read of that
+  value, and each value read is reached or not as it is there: the items of
+  a list are reached in its place, `null` and undefined end their branch,
+  and a value already reached is not reached or followed again. A repeated
+  name reads the same links again, so it reaches nothing new, apart from
+  the `NaN`, functions and regular expressions that a path lists once for
+  every read that reaches them.
+- `OBJECT.(NAME, ...)+` lists the reached values in the order first
+  reached: the values that the names reach from `OBJECT`'s value, the first
+  name's before the second's, then those that they reach from each listed
+  value in turn. Nearer values come first. `OBJECT`'s own value is listed
+  only when a read reaches it. `OBJECT.(NAME, ...)*` lists `OBJECT`'s value
+  first, unless it is `null` or undefined, and then the values that
+  `OBJECT.(NAME, ...)+` lists without repeating it. With
+  `a = Person(mother=b, father=c)` and `b.father = d`,
+  `a.(mother, father)+` is `[b, c, d]` and `a.(mother, father)*` is
+  `[a, b, c, d]`. Every evaluation builds a new list.
+- The walk is a worklist that each reached value enters once, so it ends
+  after one read of each name per value it follows, on cycles too. A path
+  needs no recursion, so no chain is too long for it.
+- **Liveness.** Every read of a name on an object or instance records the
+  dependency that `OBJECT.NAME` records for it, so a declaration or
+  class-level rule that holds a path re-derives when any link that it read
+  changes, including the links of values that it reached only on a later
+  evaluation, and `why` lists those links. A `null` or undefined link ends
+  its branch without settling the declaration to `null`. `OBJECT` reads as
+  any operand reads, so a declaration whose `OBJECT` reads a `null` binding
+  settles to `null`, as `x.NAME` does.
+- `$Person.ancestors = $Person.(mother, father)+` raises no
+  `TypeError("Circular Dependency")` on a cyclic relation, because each
+  instance's path reads `mother` and `father` links and no `ancestors`. An
+  error raised while `OBJECT` evaluates propagates through the existing
+  transaction, so a failed statement rolls back, and `suppose` sees and
+  discards changes as usual.
+- **Where it stands.** A path over several properties stands wherever a
+  single-property path stands, as an operand: statements, assignments,
+  returns, `assert:` statements, call arguments, list items, object values,
+  conditions, the collections of `for`, `all`, `any` and counting
+  quantifiers, f-string, string-template and backtick-template
+  interpolations, class-level rules, function, method, arrow and lambda
+  bodies and comprehension sources. A counting quantifier's count ends
+  before the `.` of a group, so a count that holds one is parenthesized.
+- A member access follows the suffix directly where a `.` cannot begin an
+  operand, as in `a.(mother, father)+.length`; in a class-level rule, a
+  method body and the value of a property assignment it needs parentheses:
+  `($Person.(mother, father)+).length`. An index or a call on a path needs
+  parentheses, as in `(a.(mother, father)+)[0]`.
+- A path renders as `OBJECT.(NAME,NAME)+` or `OBJECT.(NAME,NAME)*`, the
+  names as written joined by commas without spaces and without a final
+  comma, in parentheses wherever a single-property path takes them, so
+  graph keys and the `rule` that `why` and `affects` report read back as
+  the same path.
+- Only inputs that failed to parse at the accepted revision change. The
+  three entries beginning
+  `Nucleoid follows several properties to any depth with a multi-property path and keeps it live`
+  through
+  `Nucleoid derives ancestors over two properties in a class level rule and rolls back a cycle that a rule rejects`
+  specify the executable behavior. `tests/multi_property_paths.rs`
+  executes the rest.
+
 ## Membership tests
 
 - [NUC 97](docs/nuc-0097.md) adds the membership tests `ITEM in COLLECTION`
@@ -35023,6 +35127,51 @@ d = Person()
 c.parent = d
 b.ancestors
 # return: [{"ancestors":[{"ancestors":[],"id":"d"}],"id":"c","parent":{"ancestors":[],"id":"d"}},{"ancestors":[],"id":"d"}]
+---
+# Nucleoid follows several properties to any depth with a multi-property path and keeps it live
+
+class Person
+e = Person()
+d = Person(mother=e)
+c = Person()
+b = Person()
+a = Person(mother=b, father=c)
+family = a.(mother, father)*
+assert: family, [a, b, c]
+b.father = d
+assert: family, [a, b, c, d, e]
+d.mother = null
+family
+# return: [{"father":{"id":"c"},"id":"a","mother":{"father":{"id":"d","mother":null},"id":"b"}},{"father":{"id":"d","mother":null},"id":"b"},{"id":"c"},{"id":"d","mother":null}]
+---
+# Nucleoid follows a list property and a single property breadth first and lists each value once
+
+class Module
+core = Module()
+log = Module(base=core)
+http = Module(uses=[log])
+db = Module(base=log)
+app = Module(uses=[http, db])
+needs = app.(uses, base)+
+assert: needs, [http, db, log, core]
+app.base = core
+needs
+# return: [{"id":"http","uses":[{"base":{"id":"core"},"id":"log"}]},{"base":{"base":{"id":"core"},"id":"log"},"id":"db"},{"id":"core"},{"base":{"id":"core"},"id":"log"}]
+---
+# Nucleoid derives ancestors over two properties in a class level rule and rolls back a cycle that a rule rejects
+
+class Person
+$Person.ancestors = $Person.(mother, father)+
+c = Person()
+b = Person(father=c)
+a = Person(mother=b)
+if a in a.ancestors: throw "a is its own ancestor"
+assert: a.ancestors, [b, c]
+try: c.mother = a catch: assert: [error, c.ancestors], ["a is its own ancestor", []]
+d = Person()
+a.father = d
+a.ancestors
+# return: [{"ancestors":[{"ancestors":[],"id":"c"}],"father":{"ancestors":[],"id":"c"},"id":"b"},{"ancestors":[],"id":"d"},{"ancestors":[],"id":"c"}]
 ---
 # Nucleoid reads cells, columns, blocks and parts of rows with multi-axis subscripts
 

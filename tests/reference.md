@@ -3271,6 +3271,20 @@ cy.next = dee
 [turns.length, after.length]
 # return: [4,4]
 ---
+# Nucleoid follows doors and stairs around a ring of rooms back to its start with a multi-property path
+
+class Room
+attic = Room()
+den = Room()
+hall = Room(doors=[den], stairs=attic)
+den.doors = [hall]
+rooms = hall.(doors, stairs)+
+assert: rooms, [den, attic, hall]
+roof = Room()
+attic.stairs = roof
+rooms.length
+# return: 4
+---
 # Nucleoid reads a column that a function parameter chooses with a multi-axis subscript
 
 grid = [[1, 2, 3], [4, 5, 6]]

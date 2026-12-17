@@ -216,6 +216,11 @@ pub enum Expr {
         property: String,
         repetition: Repetition,
     },
+    TransitiveGroup {
+        object: Box<Expr>,
+        properties: Vec<String>,
+        repetition: Repetition,
+    },
     Pick {
         object: Box<Expr>,
         properties: Vec<String>,

@@ -4931,6 +4931,35 @@ trip.length
   out and the trip reaches three stations. See [NUC 179](nuc-0179.md) and
   the [root contract](../nucleoid.spec.md#transitive-property-paths).
 
+## Multi-property transitive paths
+
+**Multi-property paths list the stops a trip reaches by train, bus or ferry, nearest first**
+
+```nuc
+class Stop
+isle = Stop()
+pier = Stop(ferry=isle)
+zoo = Stop()
+mall = Stop(bus=pier)
+park = Stop(trains=[mall], bus=zoo)
+mall.trains = [park]
+trip = park.(trains, bus, ferry)+
+assert: trip, [mall, zoo, park, pier, isle]
+mall.bus = null
+trip.length
+# return: 3
+```
+
+- `park.(trains, bus, ferry)+` follows trains, buses and ferries from the
+  park one stop at a time, trying them in that order at every stop: the
+  mall and the zoo first, then the park, which the mall's train leads back
+  to, and the pier, which the mall's bus reaches, and last the isle, which
+  the pier's ferry reaches. Each stop is listed once, in the order it is
+  first reached, so the walk ends although the trains go back and forth.
+- `trip` is live: once the mall has no bus, the pier and the isle drop out,
+  and the trip reaches three stops. See [NUC 226](nuc-0226.md) and the
+  [root contract](../nucleoid.spec.md#multi-property-transitive-paths).
+
 ## Multi-axis subscripts
 
 **Multi-axis subscripts cut a picture into tiles**

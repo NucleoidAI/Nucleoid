@@ -3227,6 +3227,37 @@ ready
   reached as well, and the site waits until it goes live too. See the
   [root contract](nucleoid.spec.md#transitive-property-paths).
 
+## Multi-property transitive paths
+
+**Multi-property paths keep a release ready as its tasks and blockers change**
+
+```nuc
+class Task
+review = Task(done=true)
+code = Task()
+release = Task(tasks=[code], blockedBy=review)
+ready = all t in release.(tasks, blockedBy)+: t.done
+assert: ready, false
+code.done = true
+assert: ready, true
+spec = Task()
+review.blockedBy = spec
+ready
+# return: false
+```
+
+- [NUC 226](docs/nuc-0226.md) adds the transitive paths over several
+  properties `OBJECT.(NAME, NAME)+` and `OBJECT.(NAME, NAME)*`.
+  `release.(tasks, blockedBy)+` lists every task that following `tasks` or
+  `blockedBy`, one or more times, reaches from the release, nearest first
+  and each task once. A list of tasks fans out to its tasks, and a task
+  already reached is not followed again.
+- `ready` holds when every task that the release waits on is done, and it
+  follows every link it read. The code is not done yet, so the release
+  waits; once it is, the release is ready, until the review it is blocked
+  by gets blocked by a new spec that is not done. See the
+  [root contract](nucleoid.spec.md#multi-property-transitive-paths).
+
 ## Multi-axis subscripts
 
 **Multi-axis subscripts read the down words of a crossword**

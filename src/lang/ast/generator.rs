@@ -227,7 +227,10 @@ fn path_operand(f: &mut fmt::Formatter<'_>, operand: Shown<'_>) -> fmt::Result {
 }
 
 fn groups_path(operand: &Expr) -> bool {
-    matches!(operand, Expr::Transitive { .. })
+    matches!(
+        operand,
+        Expr::Transitive { .. } | Expr::TransitiveGroup { .. }
+    )
 }
 
 fn write_object_literal(
@@ -335,6 +338,7 @@ fn groups_power_exponent(operand: &Expr) -> bool {
         | Expr::Union { .. }
         | Expr::Xor { .. }
         | Expr::Transitive { .. }
+        | Expr::TransitiveGroup { .. }
         | Expr::Function(_) => true,
         _ => false,
     }

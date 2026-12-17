@@ -981,7 +981,7 @@ power
     ::= postfix (POWER unary)?                              /* Expr::Binary, right */
 
 postfix
-    ::= primary (version | member | pick | subscript | call)*
+    ::= primary (version | member | pick | pathGroup | subscript | call)*
 
 version
     ::= AT (VERSION_INDEX | FIRST | LAST | PREVIOUS)          /* Expr::Version */
@@ -1069,6 +1069,48 @@ property
 pick
     ::= DOT LBRACE NEWLINE* name (NEWLINE* COMMA NEWLINE* name)*
         (NEWLINE* COMMA)? NEWLINE* RBRACE                  /* Expr::Pick */
+
+/*
+ * Multi-property path contract (NUC 226):
+ * - It applies only in the path-group run of the parse-pass contract.
+ * - A DOT directly followed by an LPAREN begins a pathGroup only when the
+ *   tokens after the LPAREN form one, as the production below spells it:
+ *   a name other than 'value', any further such names each after a COMMA,
+ *   an optional final COMMA and the RPAREN, with a pathRepetition
+ *   directly after the RPAREN: on the RPAREN's line, starting at the
+ *   column right after it. The test reads ahead from the LPAREN without
+ *   consuming a token and stops at the first token that cannot continue a
+ *   pathGroup. Otherwise the DOT reads its property as a member does, so
+ *   an empty group, a keyword or 'value', a quoted, numeric,
+ *   class-reference or computed name, a nested group, a missing, leading
+ *   or doubled COMMA, a missing or detached pathRepetition and an unclosed
+ *   group keep "Expected a property but found '('" at the accepted
+ *   position.
+ * - NEWLINE is no token inside parentheses, so the names may spread over
+ *   lines.
+ * - As for a member's pathRepetition in the transitive-path contract, the
+ *   pathRepetition is read only where the next token cannot begin an
+ *   operand, the DOT of a receiverRead included. A group has no binary
+ *   reading, so where an operand begins, as in 'a.(p, q)+ 1',
+ *   'a.(p, q)+[0]' and, in a class-level rule, '$C.(p, q)+.length', the
+ *   LPAREN keeps its accepted error.
+ * - It builds Expr::Transitive, the single-property path, for one name,
+ *   so 'a.(p)+' and 'a.(p,)+' are 'a.p+', and Expr::TransitiveGroup with
+ *   the names in the order written, a repeated name kept, for more. It
+ *   renders 'OBJECT.(NAME,NAME)+' or 'OBJECT.(NAME,NAME)*', the names
+ *   joined by commas without spaces, in parentheses wherever the
+ *   transitive-path contract puts 'OBJECT.NAME+'.
+ * - A receiverRead takes no pathGroup: '.(p, q)+' keeps its accepted
+ *   error. A pathGroup is no assignment, compound-assignment,
+ *   VALUE_ASSIGN or DELETE target: each of those forms treats it as it
+ *   treats a call.
+ */
+pathGroup
+    ::= DOT LPAREN groupName (COMMA groupName)* COMMA? RPAREN
+        pathRepetition                     /* Expr::TransitiveGroup, or Expr::Transitive for one name */
+
+groupName
+    ::= name - 'value'
 
 /*
  * Subscript contract (NUC 125):
@@ -1460,7 +1502,9 @@ countAtom
 /* The lexical count takes a pick (NUC 201) only in the picked run, the most
    run and the REPL's scan of a colon-free header, and only when the tokens after
    its LBRACE form the pick production. Every other run, and a malformed
-   pick in any scan, ends the count at the DOT, as the accepted scan does. */
+   pick in any scan, ends the count at the DOT, as the accepted scan does.
+   It takes no pathGroup (NUC 226): the DOT before its LPAREN ends the count
+   in every run, so a count that holds one is parenthesized. */
 countSuffix
     ::= member
       | pick
@@ -2644,6 +2688,22 @@ REGEX_ESCAPE
  * Every input that an earlier run parses keeps its parse, and so does
  * every expressionInput; parse_expression reads '[1, 2 if c]' in this run
  * as a whole input does.
+ * Only when that entire sequence fails, the conditional-member run
+ * included, and the tokens hold DOT directly followed by LPAREN, or a
+ * template whose text holds '.' with a '(' anywhere after it, the whole
+ * sequence runs once more from a fresh parser, with the original tokens
+ * and physical-line metadata, reading everything the conditional-member
+ * run reads and the pathGroup of NUC 226: the path-group run. Every
+ * restart, rewind, probe, tentative statement, range run and ISOLATED run
+ * of that run reads all nineteen; the interpolations of templates read
+ * all but the memberCondition. Its first success is the result. When it
+ * fails too, its error replaces the error above only when it lies further
+ * into the source, by line and column, so a tie keeps the earlier error:
+ * 'r = a.(p, q)' keeps the accepted "Expected a property but found '('",
+ * since the path-group run reads the member's property there as well,
+ * while 'r = a.(p, q)+ )' reports the path-group run's "Unexpected ')'",
+ * which lies further. Every input that an earlier run parses keeps its
+ * parse, and so does every expressionInput.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -2666,8 +2726,8 @@ REGEX_ESCAPE
  * A group's own sequence ends with the pattern run and never takes the
  * none run, the indexed run, the starred run, the described run, the
  * rowed run, the picked run, the most run, the throw run, the guard run,
- * the group run, the return run, the distinct run, the percentage run or the
- * conditional-member run, even in a
+ * the group run, the return run, the distinct run, the percentage run, the
+ * conditional-member run or the path-group run, even in a
  * program that those runs read, so a group such as '{{(none x in xs: x)}}'
  * is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
@@ -2678,8 +2738,8 @@ REGEX_ESCAPE
  * '{{(all x in xs, y in ys: x < y)}}' (NUC 207),
  * '{{(function() { return 1, 2 })()}}' (NUC 210),
  * '{{(all distinct x in xs: x)}}' (NUC 204),
- * '{{(at least 50% x in xs: x)}}' (NUC 217) and
- * '{{[1, 2 if c]}}' (NUC 222),
+ * '{{(at least 50% x in xs: x)}}' (NUC 217),
+ * '{{[1, 2 if c]}}' (NUC 222) and '{{ a.(p, q)+ }}' (NUC 226),
  * while '{{ {...o}.a }}' interpolates.
  *
  * Limits:

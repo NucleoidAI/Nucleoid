@@ -23,6 +23,7 @@ mod list;
 mod majorities;
 mod members;
 mod nones;
+mod path_groups;
 mod paths;
 mod patterns;
 mod percentages;

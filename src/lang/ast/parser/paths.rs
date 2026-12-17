@@ -1,6 +1,7 @@
 use super::Parser;
 use super::is_assignment::{Items, begins_expression};
 use super::receiver::{Dots, receiver_dot};
+use crate::lang::ast::identifier::SNAPSHOT;
 use crate::lang::ast::lexer::{Keyword, Spanned, Token};
 use crate::lang::ast::{Expr, Repetition};
 
@@ -10,7 +11,7 @@ pub(super) enum Paths {
     Read,
 }
 
-fn repetition(token: &Token) -> Option<Repetition> {
+pub(super) fn repetition(token: &Token) -> Option<Repetition> {
     match token {
         Token::Plus => Some(Repetition::OneOrMore),
         Token::Star => Some(Repetition::ZeroOrMore),
@@ -65,7 +66,7 @@ impl Parser {
     }
 
     fn path_suffix(&self, property: &str) -> Option<Repetition> {
-        if self.run.paths == Paths::Accepted || property == "value" {
+        if self.run.paths == Paths::Accepted || property == SNAPSHOT {
             return None;
         }
         let name = self.tokens.get(self.position.checked_sub(1)?)?;

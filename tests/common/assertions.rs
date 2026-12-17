@@ -131,6 +131,7 @@ fn expression_assertions(expression: &Expr, assertions: &mut Vec<String>) {
         }
         Expr::Member { object, .. }
         | Expr::Transitive { object, .. }
+        | Expr::TransitiveGroup { object, .. }
         | Expr::Pick { object, .. } => expression_assertions(object, assertions),
         Expr::Version { reference, .. } => expression_assertions(reference, assertions),
         Expr::Index { object, index } => {

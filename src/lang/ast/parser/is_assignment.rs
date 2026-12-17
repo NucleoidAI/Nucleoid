@@ -70,6 +70,7 @@ fn push_children<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) 
     match expression {
         Expr::Member { object, .. }
         | Expr::Transitive { object, .. }
+        | Expr::TransitiveGroup { object, .. }
         | Expr::Pick { object, .. }
         | Expr::Delete(object)
         | Expr::Throw(object) => {

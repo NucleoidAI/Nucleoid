@@ -246,6 +246,13 @@ fn class_properties(expression: &Expr, class: &str, anchors: bool, reads: &mut C
                 member_properties(object, property, class, anchors, reads);
             }
         }
+        Expr::TransitiveGroup {
+            object, properties, ..
+        } => {
+            for property in properties {
+                member_properties(object, property, class, anchors, reads);
+            }
+        }
         // The method form `OPERAND.NOUN()` reads its callee `OPERAND.NOUN`, so
         // `NOUN of OPERAND` reads what that member read does: the class
         // property `NOUN` for `NOUN of $Class`, otherwise the operand's reads.

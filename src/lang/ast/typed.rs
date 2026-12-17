@@ -38,7 +38,8 @@ impl<'a> Ast<'a> {
             | Expr::ObjectRef(_)
             | Expr::This
             | Expr::Member { .. }
-            | Expr::Transitive { .. } => Ast::Identifier(identifier::Identifier::new(node)),
+            | Expr::Transitive { .. }
+            | Expr::TransitiveGroup { .. } => Ast::Identifier(identifier::Identifier::new(node)),
             Expr::List(_)
             | Expr::Index { .. }
             | Expr::Slice { .. }

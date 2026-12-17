@@ -42,20 +42,20 @@ impl Runtime {
     pub(crate) fn read_transitive(
         &mut self,
         object: &Expr,
-        property: &str,
+        properties: &[String],
         repetition: Repetition,
         scope: &mut Scope,
     ) -> Result<Value> {
         let start = self.evaluate(object, scope)?;
         Ok(Value::List(
-            self.transitive_values(start, property, repetition),
+            self.transitive_values(start, properties, repetition),
         ))
     }
 
     fn transitive_values(
         &mut self,
         start: Value,
-        property: &str,
+        properties: &[String],
         repetition: Repetition,
     ) -> Vec<Value> {
         let mut reached = Reached::default();
@@ -65,16 +65,29 @@ impl Runtime {
             debug_assert!(first);
             listed.push(start);
         } else {
-            let link = self.follow_link(&start, property);
-            self.reach_link(&mut reached, &mut listed, link);
+            self.follow_value(&mut reached, &mut listed, &start, properties);
         }
+        let mut found = Vec::new();
         let mut followed = 0;
         while let Some(value) = listed.get(followed) {
             followed += 1;
-            let link = self.follow_link(value, property);
-            self.reach_link(&mut reached, &mut listed, link);
+            self.follow_value(&mut reached, &mut found, value, properties);
+            listed.append(&mut found);
         }
         listed
+    }
+
+    fn follow_value(
+        &mut self,
+        reached: &mut Reached,
+        found: &mut Vec<Value>,
+        value: &Value,
+        properties: &[String],
+    ) {
+        for property in properties {
+            let link = self.follow_link(value, property);
+            self.reach_link(reached, found, link);
+        }
     }
 
     fn reach_link(&self, reached: &mut Reached, listed: &mut Vec<Value>, link: Value) {

@@ -24040,6 +24040,63 @@ b.ancestors
 # return: [{"ancestors":[{"ancestors":[],"id":"d"}],"id":"c","parent":{"ancestors":[],"id":"d"}},{"ancestors":[],"id":"d"}]"#);
 }
 
+/// Nucleoid follows several properties to any depth with a multi-property path and keeps it live
+#[rustfmt::skip]
+#[test]
+fn follows_several_properties_to_any_depth_with_a_multi_property_path_and_keeps_it_live() {
+    let mut run = runner();
+    run(r#"class Person
+e = Person()
+d = Person(mother=e)
+c = Person()
+b = Person()
+a = Person(mother=b, father=c)
+family = a.(mother, father)*
+assert: family, [a, b, c]
+b.father = d
+assert: family, [a, b, c, d, e]
+d.mother = null
+family
+# return: [{"father":{"id":"c"},"id":"a","mother":{"father":{"id":"d","mother":null},"id":"b"}},{"father":{"id":"d","mother":null},"id":"b"},{"id":"c"},{"id":"d","mother":null}]"#);
+}
+
+/// Nucleoid follows a list property and a single property breadth first and lists each value once
+#[rustfmt::skip]
+#[test]
+fn follows_a_list_property_and_a_single_property_breadth_first_and_lists_each_value_once() {
+    let mut run = runner();
+    run(r#"class Module
+core = Module()
+log = Module(base=core)
+http = Module(uses=[log])
+db = Module(base=log)
+app = Module(uses=[http, db])
+needs = app.(uses, base)+
+assert: needs, [http, db, log, core]
+app.base = core
+needs
+# return: [{"id":"http","uses":[{"base":{"id":"core"},"id":"log"}]},{"base":{"base":{"id":"core"},"id":"log"},"id":"db"},{"id":"core"},{"base":{"id":"core"},"id":"log"}]"#);
+}
+
+/// Nucleoid derives ancestors over two properties in a class level rule and rolls back a cycle that a rule rejects
+#[rustfmt::skip]
+#[test]
+fn derives_ancestors_over_two_properties_in_a_class_level_rule_and_rolls_back_a_cycle_that_a_rule_rejects() {
+    let mut run = runner();
+    run(r#"class Person
+$Person.ancestors = $Person.(mother, father)+
+c = Person()
+b = Person(father=c)
+a = Person(mother=b)
+if a in a.ancestors: throw "a is its own ancestor"
+assert: a.ancestors, [b, c]
+try: c.mother = a catch: assert: [error, c.ancestors], ["a is its own ancestor", []]
+d = Person()
+a.father = d
+a.ancestors
+# return: [{"ancestors":[{"ancestors":[],"id":"c"}],"father":{"ancestors":[],"id":"c"},"id":"b"},{"ancestors":[],"id":"d"},{"ancestors":[],"id":"c"}]"#);
+}
+
 /// Nucleoid reads cells, columns, blocks and parts of rows with multi-axis subscripts
 #[rustfmt::skip]
 #[test]

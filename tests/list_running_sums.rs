@@ -270,7 +270,7 @@ fn only_the_new_cases_call_cumsum_and_they_run_every_assertion() {
     assert_eq!(written, 6);
     assert_eq!(calls, 6);
     assert_eq!(assertions, 8);
-    assert_eq!(cases, 1647);
+    assert_eq!(cases, 1653);
 }
 
 #[test]

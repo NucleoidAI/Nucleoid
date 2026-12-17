@@ -87,7 +87,9 @@ impl Expr {
             | Expr::Union { .. }
             | Expr::Xor { .. }
             | Expr::Model => true,
-            Expr::Transitive { object, .. } => object.contains_reasoning(),
+            Expr::Transitive { object, .. } | Expr::TransitiveGroup { object, .. } => {
+                object.contains_reasoning()
+            }
             Expr::Unary { operand, .. }
             | Expr::Delete(operand)
             | Expr::Throw(operand)

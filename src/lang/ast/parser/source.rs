@@ -140,11 +140,28 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_member_conditions() {
+        self.attempt_member_runs(parse, line_breaks, failed)
+    }
+
+    fn attempt_member_runs<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+        failed: Error,
+    ) -> Result<T> {
+        let failed = if self.mentions_member_conditions() {
+            match self.attempt_run(parse, line_breaks, Run::CONDITIONED) {
+                Ok(parsed) => return Ok(parsed),
+                Err(conditioned) => furthest(failed, conditioned),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_path_groups() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::CONDITIONED)
-            .map_err(|conditioned| furthest(failed, conditioned))
+        self.attempt_run(parse, line_breaks, Run::PATH_GROUPED)
+            .map_err(|grouped| furthest(failed, grouped))
     }
 
     pub(super) fn attempt_accepted_runs<T>(

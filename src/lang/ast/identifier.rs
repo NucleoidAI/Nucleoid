@@ -12,6 +12,7 @@ use crate::number;
 use crate::runtime::Runtime;
 use crate::scope::Scope;
 use crate::value::{ObjectId, Value};
+use std::slice;
 
 pub(crate) const SNAPSHOT: &str = "value";
 
@@ -37,7 +38,12 @@ impl<'a> Identifier<'a> {
                 object,
                 property,
                 repetition,
-            } => runtime.read_transitive(object, property, *repetition, scope),
+            } => runtime.read_transitive(object, slice::from_ref(property), *repetition, scope),
+            Expr::TransitiveGroup {
+                object,
+                properties,
+                repetition,
+            } => runtime.read_transitive(object, properties, *repetition, scope),
             other => Err(Error::type_error(format!("{other} is not an identifier"))),
         }
     }

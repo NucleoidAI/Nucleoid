@@ -790,7 +790,7 @@ fn only_the_new_cases_return_comma_separated_values_and_they_run_every_assertion
     assert_eq!(written, WRITTEN_RETURNS);
     assert_eq!(assertions, NEW_ASSERTIONS);
     assert_eq!(returns, NEW_CASES);
-    assert_eq!(cases, 1647);
+    assert_eq!(cases, 1653);
 }
 
 #[test]

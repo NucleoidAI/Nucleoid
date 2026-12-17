@@ -127,20 +127,30 @@ impl<'a> Shown<'a> {
     }
 
     fn transitive(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Expr::Transitive {
-            object,
-            property,
-            repetition,
-        } = self.expression
-        else {
-            return Ok(());
-        };
-        write!(
-            f,
-            "{}.{property}{}",
-            self.grouped(object),
-            repetition.as_str()
-        )
+        match self.expression {
+            Expr::Transitive {
+                object,
+                property,
+                repetition,
+            } => write!(
+                f,
+                "{}.{property}{}",
+                self.grouped(object),
+                repetition.as_str()
+            ),
+            Expr::TransitiveGroup {
+                object,
+                properties,
+                repetition,
+            } => write!(
+                f,
+                "{}.({}){}",
+                self.grouped(object),
+                join(properties),
+                repetition.as_str()
+            ),
+            _ => Ok(()),
+        }
     }
 
     fn delete(self, f: &mut fmt::Formatter<'_>, operand: &'a Expr) -> fmt::Result {
@@ -348,7 +358,7 @@ impl fmt::Display for Shown<'_> {
             Expr::This => f.write_str("this"),
             Expr::Super(arguments) => self.super_call(f, arguments),
             Expr::Member { .. } | Expr::Pick { .. } => self.member(f),
-            Expr::Transitive { .. } => self.transitive(f),
+            Expr::Transitive { .. } | Expr::TransitiveGroup { .. } => self.transitive(f),
             Expr::Version { .. } => self.version(f),
             Expr::Index { object, index } => self.index(f, object, index),
             Expr::Slice { .. } | Expr::SteppedSlice { .. } => self.slice(f),
@@ -462,7 +472,8 @@ impl fmt::Display for Base<'_> {
                 operator: BinaryOp::Range | BinaryOp::RangeInclusive,
                 ..
             }
-            | Expr::Transitive { .. } => write!(f, "({})", self.0),
+            | Expr::Transitive { .. }
+            | Expr::TransitiveGroup { .. } => write!(f, "({})", self.0),
             _ => write!(f, "{}", Grouped(self.0)),
         }
     }

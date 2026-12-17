@@ -2157,6 +2157,27 @@ cy.next = dee
 - A path is live: it records every link it reads, so `turns` and `after` follow the new player into the ring, and `$Person.ancestors = $Person.parent+` keeps every person's ancestors. A `null` link ends its branch without settling the declaration to `null`.
 - The suffix stands directly after the property name. Only inputs that the accepted parser rejects are read with paths, and only where no operand follows, so `a.parent+ 1` still adds. A member access follows a path directly, as in `a.parent+.length`, except where `.length` reads an implicit receiver; an index or a call needs parentheses, as in `(a.parent+)[0]`. See the authoritative [transitive property paths](../nucleoid.spec.md#transitive-property-paths) section.
 
+### Multi-property transitive paths
+
+```
+class Room
+attic = Room()
+den = Room()
+hall = Room(doors=[den], stairs=attic)
+den.doors = [hall]
+rooms = hall.(doors, stairs)+
+assert: rooms, [den, attic, hall]
+roof = Room()
+attic.stairs = roof
+rooms.length
+```
+
+- This is the complete `Nucleoid follows doors and stairs around a ring of rooms back to its start with a multi-property path` program in `tests/reference.md`, without its title and expected-return metadata; it returns `4`.
+- [NUC 226](nuc-0226.md) adds the transitive paths over several properties `OBJECT.(NAME, NAME, ...)+` and `OBJECT.(NAME, NAME, ...)*`, SPARQL's alternative paths `(:doors|:stairs)+` and `(:doors|:stairs)*`. `hall.(doors, stairs)+` lists every value that following `doors` or `stairs` one or more times from `hall` reaches, nearest first and each value once, and `hall.(doors, stairs)*` lists `hall` first and then the same values without repeating it.
+- The walk is [NUC 179](nuc-0179.md)'s, with each step reading every named property of each value in the order written: from `hall`, its `doors` lead to `den` and its `stairs` to `attic`, and `den`'s doors lead back to `hall`, which is listed last. A list-valued property fans out to its items, `null` and undefined end their branch, and a value already reached is not followed again, so the walk ends on cycles.
+- A path over several properties is live: it records every link it reads, so `rooms` reaches `roof` once the attic's stairs lead there, although the attic has no doors.
+- The names are identifiers separated by commas, with an optional final comma, and `+` or `*` stands directly after the closing parenthesis. A single name in parentheses is the single-property path: `a.(next)+` is `a.next+`. Only inputs that the accepted parser rejects are read with these paths, and a group without `+` or `*`, such as `a.(doors, stairs)`, keeps its error. A member access follows the suffix as it follows a single-property path. See the authoritative [multi-property transitive paths](../nucleoid.spec.md#multi-property-transitive-paths) section.
+
 ### Implicit receiver properties
 
 ```
@@ -8372,6 +8393,8 @@ assert: actual, expected                optional statement spelling (Accepted NU
 name.value                             read without depending
 name.prop+                             every value prop reaches, nearest first, each once (NUC 179)
 name.prop*                             name's value first, then every value prop reaches (NUC 179)
+name.(p, q)+                           every value p or q reaches, nearest first, each once (NUC 226)
+name.(p, q)*                           name's value first, then every value p or q reaches (NUC 226)
 items.flatMap(callback)                 ordered one-level projection (Accepted NUC 41)
 items.flat()  items.flat(depth)        exactly items.flatMap(v => v), depth times; flat(0) copies (NUC 103)
 Math.remap(start, end, targetStart, targetEnd, value) unclamped static remapping (Accepted NUC 39)

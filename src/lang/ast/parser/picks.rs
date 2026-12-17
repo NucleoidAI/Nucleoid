@@ -1,4 +1,5 @@
 use super::Parser;
+use super::path_groups;
 use crate::error::Result;
 use crate::lang::ast::lexer::Token;
 use crate::lang::ast::{Expr, counting};
@@ -36,6 +37,9 @@ impl Parser {
                 object: Box::new(object),
                 properties,
             });
+        }
+        if let Some((properties, repetition)) = self.path_group() {
+            return Ok(path_groups::path(object, properties, repetition));
         }
         let property = self.member_property()?;
         Ok(self.member(object, property))

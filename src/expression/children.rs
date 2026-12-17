@@ -6,6 +6,7 @@ pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'
     match expression {
         Expr::Member { object, .. }
         | Expr::Transitive { object, .. }
+        | Expr::TransitiveGroup { object, .. }
         | Expr::Pick { object, .. } => visit(object),
         Expr::Version { reference, .. } => visit(reference),
         Expr::Reason { .. }
@@ -165,6 +166,7 @@ fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
         | Expr::Counted { .. }
         | Expr::Member { .. }
         | Expr::Transitive { .. }
+        | Expr::TransitiveGroup { .. }
         | Expr::Pick { .. }
         | Expr::Version { .. }
         | Expr::Reason { .. }

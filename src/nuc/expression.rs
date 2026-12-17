@@ -49,6 +49,7 @@ impl Runtime {
         match expression {
             Expr::Member { .. }
             | Expr::Transitive { .. }
+            | Expr::TransitiveGroup { .. }
             | Expr::Version { .. }
             | Expr::Index { .. }
             | Expr::Slice { .. }
@@ -162,6 +163,15 @@ impl Runtime {
             } => Expr::Transitive {
                 object: Box::new(self.freeze(object, scope)?),
                 property: property.clone(),
+                repetition: *repetition,
+            },
+            Expr::TransitiveGroup {
+                object,
+                properties,
+                repetition,
+            } => Expr::TransitiveGroup {
+                object: Box::new(self.freeze(object, scope)?),
+                properties: properties.clone(),
                 repetition: *repetition,
             },
             Expr::Version {
