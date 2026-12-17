@@ -1799,3 +1799,241 @@ fn undo_messages_escape_control_characters_of_the_input() {
     assert_eq!(last_text(&app), "Undid 'label = \"a\\tb\"'.");
     assert_eq!(runtime.assertions_run(), 0);
 }
+
+struct LoadFiles {
+    root: std::path::PathBuf,
+}
+
+impl LoadFiles {
+    fn new(label: &str) -> Self {
+        let root = std::env::temp_dir().join(format!(
+            "nucleoid-workspace-load-{label}-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        Self { root }
+    }
+
+    fn file(&self, name: &str, contents: &[u8]) -> String {
+        let path = self.root.join(name);
+        std::fs::write(&path, contents).unwrap();
+        path.display().to_string()
+    }
+}
+
+impl Drop for LoadFiles {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.root).unwrap();
+    }
+}
+
+fn world(runtime: &Runtime) -> String {
+    format!(
+        "{:?}\n{:?}",
+        runtime.state,
+        runtime.graph.nodes().collect::<Vec<_>>()
+    )
+}
+
+#[test]
+fn load_runs_a_file_in_either_mode_as_one_undoable_input() {
+    let files = LoadFiles::new("modes");
+    let model = files.file(
+        "model.nuc",
+        b"class Room\n$Room.area = $Room.width * $Room.depth\nr = Room(width=2, depth=3)\nr.area\n",
+    );
+    let scenario = files.file("scenario.nuc", b"r.width = 5\nr.area\n");
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, &format!(".load {model}"));
+    assert_eq!(last_text(&app), "6");
+    assert_eq!(app.entries.last().unwrap().source, format!(".load {model}"));
+    key(&mut app, &mut runtime, KeyCode::F(2), KeyModifiers::NONE);
+    app.editor = editor::new(&format!("  .load {scenario}  "));
+    assert!(!key(
+        &mut app,
+        &mut runtime,
+        KeyCode::Enter,
+        KeyModifiers::NONE
+    ));
+    assert_eq!(last_text(&app), "15");
+    assert_eq!(
+        app.history,
+        [format!(".load {model}"), format!("  .load {scenario}")]
+    );
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), format!("Undid '.load {scenario}'."));
+    run(&mut app, &mut runtime, "r.area");
+    assert_eq!(last_text(&app), "6");
+    key(&mut app, &mut runtime, KeyCode::F(1), KeyModifiers::NONE);
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), format!("Undid '.load {model}'."));
+    assert_eq!(runtime.graph.len(), 0);
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Nothing to undo.");
+    assert!(app.mode == Mode::Editor);
+}
+
+#[test]
+fn a_load_entry_matches_the_entry_of_its_text_submitted_as_one_input() {
+    let texts = [
+        "class Item\n$Item.total = $Item.price * $Item.count\nitem = Item(price=2, count=3)\n[item]",
+        "a = 1\nassert(a, 2)\na",
+        "b = (",
+        "c = 1\nassert(c, 3)\nmissing",
+        "item.count = 4\n\n[item.total, a]",
+        "[1, 2, 3]",
+        "x = 1\ndefer:\n    y = x + 1\nreturn x\nz = 3",
+    ];
+    for graph in [false, true] {
+        let files = LoadFiles::new(&format!("entries-{graph}"));
+        let mut typed = App::new(false, graph);
+        let mut typed_runtime = Runtime::new();
+        let mut loaded = App::new(false, graph);
+        let mut loaded_runtime = Runtime::new();
+        for (index, source) in texts.iter().enumerate() {
+            let path = files.file(&format!("input-{index}.nuc"), source.as_bytes());
+            run(&mut typed, &mut typed_runtime, source);
+            run(&mut loaded, &mut loaded_runtime, &format!(".load {path}"));
+            let typed_entry = typed.entries.last().unwrap();
+            let loaded_entry = loaded.entries.last().unwrap();
+            for view in View::ALL {
+                assert_eq!(
+                    loaded_entry.output.text(view),
+                    typed_entry.output.text(view),
+                    "{source}"
+                );
+                assert_eq!(
+                    loaded_entry.output.is_error(view),
+                    typed_entry.output.is_error(view),
+                    "{source}"
+                );
+            }
+            assert_eq!(
+                loaded_entry
+                    .output
+                    .table()
+                    .map(|table| (&table.headers, &table.rows)),
+                typed_entry
+                    .output
+                    .table()
+                    .map(|table| (&table.headers, &table.rows)),
+                "{source}"
+            );
+            assert_eq!(
+                loaded_entry.diagnostics, typed_entry.diagnostics,
+                "{source}"
+            );
+            assert_eq!(world(&loaded_runtime), world(&typed_runtime), "{source}");
+        }
+        for _ in 0..5 {
+            run(&mut typed, &mut typed_runtime, ".undo");
+            run(&mut loaded, &mut loaded_runtime, ".undo");
+            assert_eq!(world(&loaded_runtime), world(&typed_runtime));
+        }
+        assert_eq!(typed_runtime.graph.len(), 0);
+        assert_eq!(last_text(&typed), "Nothing to undo.");
+        assert_eq!(last_text(&loaded), "Nothing to undo.");
+        assert_eq!(typed_runtime.assertions_run(), 2);
+        assert_eq!(loaded_runtime.assertions_run(), 2);
+    }
+}
+
+#[test]
+fn load_errors_change_nothing_and_escape_control_characters() {
+    let files = LoadFiles::new("errors");
+    let invalid = files.file("invalid.nuc", b"x = \xff\n");
+    let control = files.root.join("a\tb\u{1b}.nuc").display().to_string();
+    let mut app = App::new(false, true);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, ".load");
+    assert_eq!(last_text(&app), "Usage: .load FILE");
+    run(&mut app, &mut runtime, "  .load   ");
+    assert_eq!(last_text(&app), "Usage: .load FILE");
+    run(&mut app, &mut runtime, &format!(".load {invalid}"));
+    assert_eq!(
+        last_text(&app),
+        format!("nucleoid: cannot read {invalid}: stream did not contain valid UTF-8")
+    );
+    run(&mut app, &mut runtime, &format!(".load {control}"));
+    let escaped = format!(
+        "nucleoid: cannot read {}: ",
+        output::visible(&control, false)
+    );
+    assert!(last_text(&app).starts_with(&escaped), "{}", last_text(&app));
+    assert!(last_text(&app).contains("a\\tb\\u{1b}.nuc"));
+    for source in [".loadx", ".Load x.nuc", ".load:x.nuc"] {
+        run(&mut app, &mut runtime, source);
+        assert_eq!(
+            last_text(&app),
+            format!("Unknown command '{source}'. Type .help for commands.")
+        );
+    }
+    assert_eq!(app.entries.len(), 7);
+    for entry in &app.entries {
+        assert!(entry.output.is_error(View::Text), "{}", entry.source);
+        assert_eq!(entry.diagnostics, "", "{}", entry.source);
+    }
+    assert_eq!(runtime.graph.len(), 0);
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Nothing to undo.");
+}
+
+#[test]
+fn a_load_line_in_an_input_of_several_lines_is_source() {
+    let files = LoadFiles::new("several-lines");
+    let model = files.file("model.nuc", b"m = 1\n");
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    for source in [format!(".load {model}\nm"), format!("m\n.load {model}")] {
+        run(&mut app, &mut runtime, &source);
+        let entry = app.entries.last().unwrap();
+        assert_eq!(entry.source, source);
+        assert!(entry.output.is_error(View::Text), "{source}");
+        assert!(
+            last_text(&app).starts_with("SyntaxError: Unexpected '.'"),
+            "{}",
+            last_text(&app)
+        );
+    }
+    assert_eq!(runtime.graph.len(), 0);
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Nothing to undo.");
+}
+
+#[test]
+fn load_completes_from_its_prefix_reads_the_file_anew_and_is_in_the_help() {
+    let files = LoadFiles::new("completion");
+    let live = files.file("live.nuc", b"v = 1\n");
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    for prefix in [".l", ".lo", ".loa"] {
+        app.editor = editor::new(prefix);
+        key(&mut app, &mut runtime, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(app.editor.lines(), [".load"], "{prefix}");
+    }
+    app.editor.insert_str(format!(" {live}"));
+    key(&mut app, &mut runtime, KeyCode::F(5), KeyModifiers::NONE);
+    assert_eq!(last_text(&app), "1");
+    std::fs::write(&live, "v = 2\n").unwrap();
+    key(
+        &mut app,
+        &mut runtime,
+        KeyCode::Char('p'),
+        KeyModifiers::CONTROL,
+    );
+    assert_eq!(app.editor.lines(), [format!(".load {live}")]);
+    key(&mut app, &mut runtime, KeyCode::F(5), KeyModifiers::NONE);
+    assert_eq!(last_text(&app), "2");
+    run(&mut app, &mut runtime, ".help");
+    let help: Vec<&str> = last_text(&app).lines().collect();
+    let position = help
+        .iter()
+        .position(|line| *line == ".load FILE       Run a file in the session as one input")
+        .unwrap();
+    assert!(help[position + 1].starts_with(".clear "));
+    assert_eq!(
+        help.iter().filter(|line| line.starts_with(".load")).count(),
+        1
+    );
+}

@@ -58,7 +58,8 @@ const WORDS: &[&str] = &[
     "String",
 ];
 const COMMANDS: &[&str] = &[
-    ".chat", ".clear", ".editor", ".exit", ".graph", ".help", ".json", ".quit", ".table", ".undo",
+    ".chat", ".clear", ".editor", ".exit", ".graph", ".help", ".json", ".load", ".quit", ".table",
+    ".undo",
 ];
 /// Read-only queries that lists and class instance lists share.
 const LIST_MEMBERS: &[&str] = &[

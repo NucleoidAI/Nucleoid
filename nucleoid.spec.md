@@ -38499,7 +38499,10 @@ assert(solo.map(s -> s.node), ["alone"])
   more input.
 - **Steps.** Every input that runs successfully and changes the state or
   the graph is one step, a multi-line block or editor buffer as a whole,
-  and so is every `.clear`. An input that changes nothing, such as an
+  and so is every `.clear`, and every `.load` whose file runs successfully
+  and changes them, as
+  [interactive file loading](#interactive-file-loading) specifies. An input
+  that changes nothing, such as an
   expression, a query or an `assert` call, is not a step, and neither is an
   input that fails, which rolls back as every failed input does, nor any
   other command. An input that writes a value equal to the one it replaces
@@ -38527,8 +38530,9 @@ assert(solo.map(s -> s.node), ["alone"])
   input.
 - **Messages.** `.undo` reports `Undid '<input>'.`, where `<input>` is the
   first nonblank line of the undone input with its surrounding whitespace
-  removed, followed by ` ...` when the input has more nonblank lines, and
-  is `.clear` for a cleared state. With no step left it reports
+  removed, followed by ` ...` when the input has more nonblank lines, is
+  `.clear` for a cleared state, and is the `.load` command line, without
+  its surrounding whitespace, for a loaded file. With no step left it reports
   `Nothing to undo.` and changes nothing. The line REPL prints the message
   on standard output, in plain text whatever `.json` says, and prints no
   graph after it with `.graph on`, as for `.clear`. The workspace adds it
@@ -38574,3 +38578,113 @@ assert(solo.map(s -> s.node), ["alone"])
   printed on standard error by the line REPL and shown as an error by the
   workspace. No syntax, keyword, lexer token, built-in, command-line option
   or dependency is added.
+
+## Interactive file loading
+
+- [NUC 223](docs/nuc-0223.md) adds the `.load FILE` command to both
+  interactive front ends, the full-screen workspace and the line REPL.
+  `.load` reads `FILE` and runs its text in the current session exactly as
+  an input holding that text runs: as one transaction on the session's
+  runtime, which keeps every class, instance, declaration and rule the
+  session holds. The file's declarations therefore react to the session's
+  instances, and the session's declarations to the file's.
+- **The path.** The path is the rest of the line after `.load` and the
+  whitespace that follows it, with its surrounding whitespace removed.
+  Whitespace inside the path belongs to it, so
+  `.load dir with space/my model.nuc` reads `dir with space/my model.nuc`.
+  Quotes are not recognized: they are part of the path, so
+  `.load "model.nuc"` reads a file whose name begins and ends with a quote.
+  The path is used as written, without `~` or variable expansion, and a
+  relative path is resolved against the current working directory, as the
+  command line resolves its file arguments.
+- **Reading.** The file is read whole, exactly as `nucleoid FILE` reads a
+  file argument, and anew at every `.load`. Its bytes must be UTF-8 and
+  are taken as they are: a byte order mark reaches the lexer, which
+  reports it as it does at the start of a file argument, and CRLF line
+  breaks read as they do in a file argument. The read reserves its buffer
+  fallibly, as a file argument's read does, so when memory for it cannot
+  be reserved the read fails with the reason `out of memory` and nothing
+  runs. Whatever the path names is read to its end, as a file argument is,
+  so a FIFO is read until its writer closes it.
+- **Running.** The text runs as one input of the session: with its own
+  transaction, its own step count under `--max-steps`, the clock fixed by
+  `--now`, its own deferred suites and positions counted from the file's
+  first line, so a top-level `return` ends the file. A file whose run fails
+  rolls back whole, as a failed input does, and changes nothing. An empty
+  or comment-only file is an empty program, whose result is `null`.
+  Loading a file again runs it again.
+- **Reporting.** The result, the error and the failed assertions of a
+  `.load` are reported exactly as an input's:
+  - the line REPL prints the result on standard output, rendered as an
+    input's result is under the current `.json` setting, or the error on
+    standard error; then the logic graph with `.graph on`, after an error
+    too; then, on standard error, the failed assertions that ran, those of
+    a run that failed included;
+  - the workspace adds one transcript entry, in either mode, whose source
+    is the `.load` line as entered and whose result, error and diagnostics
+    are those that an input holding the file's text gets, in every result
+    view.
+
+  Errors carry no file name: their positions count the file's lines, as a
+  run of the single file reports them, as in
+  `ReferenceError: missing is not defined (line 3, column 1)`. They do not
+  end the session or change its exit status, as an input's errors do not.
+- **Unreadable files.** A file that cannot be read, or whose bytes are not
+  UTF-8, runs nothing and changes nothing. The command reports
+  `nucleoid: cannot read <path>: <reason>`, the message the command line
+  prints for a file argument it cannot read, as in
+  `nucleoid: cannot read model.nuc: No such file or directory (os error 2)`
+  or `nucleoid: cannot read data.nuc: stream did not contain valid UTF-8`.
+  The line REPL prints it on standard error, with no result and no graph,
+  and the workspace adds it as an error entry without diagnostics, escaping
+  control characters as its other messages do.
+- **Usage.** `.load` without a path reports `Usage: .load FILE`, on
+  standard error in the line REPL and as an error entry in the workspace,
+  as `.json x` reports `Usage: .json [on|off]`, and changes nothing.
+- **Spelling.** A line is a `.load` command when, without its surrounding
+  whitespace, it is `.load` or begins with `.load` followed by whitespace.
+  Any other line that begins with `.load`, such as `.loadx`, `.load:x` or
+  `.loading x`, and any other capitalization, such as `.Load x`, stays an
+  unknown command, which changes nothing. While a multi-line block is
+  pending in the line REPL, a `.load` line belongs to the block, as every
+  command line does, and a workspace input of several lines is always
+  source. `load` stays an ordinary name in programs.
+- **Undo.** A `.load` whose file runs successfully and changes the state or
+  the graph is one step of [interactive session undo](#interactive-session-undo),
+  named by its command line without its surrounding whitespace: `.undo`
+  reports `Undid '.load model.nuc'.` and restores the state and graph from
+  before the load. A `.load` that changes nothing, whose run fails, or
+  whose file cannot be read is not a step.
+- **History.** The `.load` line joins the input history as every command
+  line does, so recalling and entering it again reads the file again.
+- **Equivalences.**
+  - For the same session, `.load FILE` leaves the state and graph, and
+    reports the result, error, graph and failed assertions, that entering
+    the file's text as one input does, as a workspace editor buffer holding
+    it does. Only the workspace entry's source and the undo step's name
+    show the `.load` line instead of the text.
+  - At the start of a session, `.load FILE` leaves the state and graph that
+    `nucleoid -i FILE` leaves when the session opens, as
+    [interactive sessions after runs](#interactive-sessions-after-runs)
+    specifies: `Runtime::run_compiled`, which runs a file argument, and
+    `Runtime::run_undoable`, which runs an input, compile and execute the
+    same text alike. Their output differs where a run's output differs from
+    an input's: without `--json` a run prints a result that contains an
+    object as text, such as `[object box]`, where an input prints it as
+    JSON; a failed run prints neither the graph nor the failed assertions,
+    and the invocation exits with status 1; and the run is not an undo
+    step.
+- **Help and completion.** `.help` lists
+  `.load FILE       Run a file in the session as one input` before the
+  `.clear` line in both front ends. The workspace completes `.load` from
+  `.l`, `.lo` and `.loa`, and offers it after `.json` among the commands
+  it completes from `.`. The path is not completed.
+- Every input and every command other than `.load` behaves exactly as
+  before, so a session that never types `.load` prints what it printed,
+  apart from the line `.help` gains and the workspace's completion of
+  `.load`. At the accepted revision every `.load`
+  line was an unknown command, such as
+  `Unknown command '.load model.nuc'. Type .help for commands.`, printed on
+  standard error by the line REPL and shown as an error by the workspace.
+  No syntax, keyword, lexer token, built-in, command-line option, library
+  API or dependency is added.

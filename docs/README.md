@@ -151,7 +151,9 @@ Click/drag positions/selects editor text. `.help` documents all controls;
 `.json`, `.table` and `.graph` accept optional `on` / `off` arguments.
 `.undo`, in either mode and in the plain REPL, takes back the last input that
 changed runtime state, while Ctrl-Z only undoes edits to the input; see
-[Interactive session undo](#interactive-session-undo).
+[Interactive session undo](#interactive-session-undo). `.load FILE` runs a
+file in the session as one input; see
+[Interactive file loading](#interactive-file-loading).
 
 Use `--plain` for the previous line-oriented REPL. Non-terminal stdin or stdout
 automatically uses that interface, preserving piped input, blank-line/EOF
@@ -8875,14 +8877,17 @@ This document is licensed under the Apache License, Version 2.0. See
   restarting the session and entering its inputs again. Each further
   `.undo` steps back one more input.
 - Every input that runs successfully and changes something is a step, a
-  multi-line block included, and so is every `.clear`. Inputs that change
-  nothing, such as expressions, queries and `assert` calls, failed inputs,
-  which already roll back, and the other commands are not steps. Undoing
+  multi-line block included, and so is every `.clear` and every
+  [`.load`](#interactive-file-loading) that changes something. Inputs
+  that change nothing, such as expressions, queries and `assert` calls,
+  failed inputs, which already roll back, and the other commands are not
+  steps. Undoing
   an input also takes back what it triggered: the rules, derived values,
   instances and dependencies it filed go, and what it overwrote or deleted
   comes back with its version history.
 - `.undo` prints `Undid 'b = a + 1'.`, naming the first line of the input
-  it undid and adding ` ...` for a longer one, or `Nothing to undo.` when
+  it undid and adding ` ...` for a longer one, or the `.load` line of a
+  loaded file, as in `Undid '.load model.nuc'.`, or `Nothing to undo.` when
   no step is left. It takes no argument, so `.undo 2` is an unknown
   command. The message is plain text whatever `.json` says, and no graph
   follows it.
@@ -8898,3 +8903,34 @@ This document is licensed under the Apache License, Version 2.0. See
   another order. The
   [normative contract](../nucleoid.spec.md#interactive-session-undo) gives
   the messages, the bound and the library's `Runtime::run_undoable`.
+
+## Interactive file loading
+
+- [NUC 223](nuc-0223.md) adds `.load FILE` to the line REPL and the
+  full-screen workspace, much as Node's `.load` and Ruby's `load` run a
+  file in a running session. `.load model.nuc` reads the file and runs its
+  text in the current session exactly as an input holding that text runs,
+  so a model, a scenario or a generated program can join a session without
+  pasting its text or restarting and losing the session's state.
+- The file runs as one input, in one transaction on the session's runtime:
+  its declarations react to the session's instances, and the session's
+  rules to its instances. Its result, errors, failed assertions and, with
+  `.graph on`, the logic graph are reported as an input's are, and a file
+  whose run fails rolls back whole. Errors carry no file name and count the
+  file's lines, as `nucleoid FILE` reports them.
+- The path is the rest of the line, without surrounding whitespace, so
+  spaces need no quotes and quotes are part of the name; a relative path is
+  resolved against the current working directory. The file is read as a
+  file argument is, anew at every `.load`. A file that cannot be read, or
+  is not UTF-8, runs nothing and reports
+  `nucleoid: cannot read <path>: <reason>`, as the command line does, and
+  `.load` without a path reports `Usage: .load FILE`.
+- A `.load` that changes something is one step of
+  [`.undo`](#interactive-session-undo), named by its line:
+  `Undid '.load model.nuc'.`. At the start of a session it leaves the state
+  that [`-i`](#interactive-sessions-after-runs) leaves, though a run prints
+  an object result as text and an input as JSON. `.loadx` and `.Load` stay
+  unknown commands, and a `.load` line inside a pending block belongs to
+  the block. The
+  [normative contract](../nucleoid.spec.md#interactive-file-loading) gives
+  the reporting, the errors and the equivalences.

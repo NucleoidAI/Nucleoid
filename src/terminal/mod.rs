@@ -35,6 +35,7 @@ const HELP: &str = "\
 .graph [on|off]  Include the logic graph with subsequent results
 .editor          Switch to editor mode
 .chat            Switch to chat mode
+.load FILE       Run a file in the session as one input
 .clear           Clear runtime state and graph
 .undo            Undo the last input that changed runtime state
 .exit, .quit     Exit

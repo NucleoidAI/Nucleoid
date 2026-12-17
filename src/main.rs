@@ -239,12 +239,16 @@ enum Origin<'input> {
 }
 
 impl<'input> Origin<'input> {
-    fn read(self) -> io::Result<Cow<'input, str>> {
+    fn read(self) -> Result<Cow<'input, str>, ReadError<'input>> {
         match self {
             Self::File(path) => std::fs::read_to_string(path).map(Cow::Owned),
             Self::Stdin => io::read_to_string(io::stdin()).map(Cow::Owned),
             Self::Inline { text, .. } => Ok(Cow::Borrowed(text)),
         }
+        .map_err(|error| ReadError {
+            origin: self,
+            error,
+        })
     }
 }
 
@@ -256,6 +260,13 @@ impl Display for Origin<'_> {
             Self::Inline { position, .. } => write!(formatter, "-e {position}"),
         }
     }
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("nucleoid: cannot read {origin}: {error}")]
+struct ReadError<'input> {
+    origin: Origin<'input>,
+    error: io::Error,
 }
 
 #[derive(Debug)]
@@ -271,7 +282,7 @@ fn compile_all(origins: Vec<Origin<'_>>, naming: Naming) -> Result<Vec<Source<'_
         let text = match origin.read() {
             Ok(text) => text,
             Err(error) => {
-                eprintln!("nucleoid: cannot read {origin}: {error}");
+                eprintln!("{error}");
                 return Err(ExitCode::FAILURE);
             }
         };

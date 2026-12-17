@@ -1,6 +1,8 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use nucleoid::Runtime;
 
+use crate::interactive::Load;
+
 use super::completion::Completion;
 use super::output::{Entry, Output, View};
 use super::{App, Focus, HELP, HISTORY_LIMIT, Mode, editor, indentation, output};
@@ -205,6 +207,11 @@ impl App {
             self.push(entry);
             return false;
         }
+        if let Some(load) = Load::parse(command) {
+            let entry = self.load(runtime, source, &load);
+            self.push(entry);
+            return false;
+        }
         let Some(output) = self.command(command, runtime) else {
             return true;
         };
@@ -214,6 +221,20 @@ impl App {
             diagnostics: String::new(),
         });
         false
+    }
+
+    fn load(&mut self, runtime: &mut Runtime, source: String, load: &Load) -> Entry {
+        match load.read() {
+            Ok(text) => {
+                let result = self.undo.load(runtime, source.trim(), &text);
+                Entry::new(runtime, source, result, self.graph)
+            }
+            Err(error) => Entry {
+                source,
+                output: Output::Error(output::visible(&error.to_string(), false)),
+                diagnostics: String::new(),
+            },
+        }
     }
 
     fn command(&mut self, command: &str, runtime: &mut Runtime) -> Option<Output> {

@@ -205,3 +205,74 @@ fn clear_is_undone_whole_and_weighs_what_it_cleared() {
     );
     assert!(!runtime.state.has_class("Item"));
 }
+
+#[test]
+fn a_load_command_takes_the_rest_of_its_line_as_the_path() {
+    for (command, path) in [
+        (".load model.nuc", "model.nuc"),
+        (".load    model.nuc   ", "model.nuc"),
+        (".load\tsub/model.nuc", "sub/model.nuc"),
+        (
+            ".load dir with space/my  model.nuc",
+            "dir with space/my  model.nuc",
+        ),
+        (".load \"model.nuc\"", "\"model.nuc\""),
+        (".load ~/model.nuc", "~/model.nuc"),
+        (".load .load", ".load"),
+    ] {
+        assert_eq!(
+            Load::parse(command),
+            Some(Load::File(PathBuf::from(path))),
+            "{command}"
+        );
+    }
+    for command in [".load", ".load ", ".load\t \t"] {
+        assert_eq!(Load::parse(command), Some(Load::Usage), "{command:?}");
+    }
+    assert_eq!(
+        Load::Usage.read().map_err(|error| error.to_string()),
+        Err("Usage: .load FILE".to_owned())
+    );
+    for command in [
+        ".loadx",
+        ".load:x",
+        ".load.nuc",
+        ".loading x",
+        ".Load x",
+        ".LOAD x",
+        "load x",
+        " .load x",
+        ".lo",
+        "",
+    ] {
+        assert_eq!(Load::parse(command), None, "{command:?}");
+    }
+}
+
+#[test]
+fn a_loaded_file_is_one_step_named_by_its_command() {
+    let mut runtime = Runtime::new();
+    let mut history = UndoHistory::default();
+    let before = world(&runtime);
+    let value = history
+        .load(&mut runtime, ".load model.nuc", "a = 1\nb = a + 1\nb")
+        .unwrap();
+    assert_eq!(value, Value::number(2));
+    let loaded = world(&runtime);
+    history
+        .load(&mut runtime, ".load query.nuc", "a + b")
+        .unwrap();
+    let error = history
+        .load(&mut runtime, ".load failing.nuc", "c = 1\nmissing")
+        .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "ReferenceError: missing is not defined (line 2, column 1)"
+    );
+    assert_eq!(world(&runtime), loaded);
+    assert_eq!(
+        undo_all(&mut history, &mut runtime),
+        ["Undid '.load model.nuc'."]
+    );
+    assert_eq!(world(&runtime), before);
+}

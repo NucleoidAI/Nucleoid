@@ -1,5 +1,7 @@
+use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::mem;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use nucleoid::graph::Graph;
@@ -10,7 +12,7 @@ use rustyline::error::ReadlineError;
 use rustyline::{Cmd, DefaultEditor, EventHandler, KeyCode, KeyEvent, Modifiers};
 
 use super::continuation::Pending;
-use super::{INDENT, REPL_TAGLINE, REPL_TITLE, print_graph, render};
+use super::{INDENT, Origin, REPL_TAGLINE, REPL_TITLE, ReadError, print_graph, render};
 
 pub(super) const CONTINUATION_PROMPT: &str = "..";
 
@@ -21,6 +23,48 @@ const MAX_UNDO_CHANGES: usize = 20_000;
 const CLEAR: &str = ".clear";
 
 const NOTHING_TO_UNDO: &str = "Nothing to undo.";
+
+const LOAD: &str = ".load";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Load {
+    Usage,
+    File(PathBuf),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub(super) enum LoadError<'input> {
+    #[error("Usage: .load FILE")]
+    Usage,
+    #[error(transparent)]
+    Read(ReadError<'input>),
+}
+
+impl Load {
+    #[must_use]
+    pub(super) fn parse(command: &str) -> Option<Self> {
+        let argument = command.strip_prefix(LOAD)?;
+        if argument.starts_with(|character: char| !character.is_whitespace()) {
+            return None;
+        }
+        let path = argument.trim();
+        Some(if path.is_empty() {
+            Self::Usage
+        } else {
+            Self::File(PathBuf::from(path))
+        })
+    }
+
+    pub(super) fn read(&self) -> Result<String, LoadError<'_>> {
+        match self {
+            Self::Usage => Err(LoadError::Usage),
+            Self::File(path) => Origin::File(path)
+                .read()
+                .map(Cow::into_owned)
+                .map_err(LoadError::Read),
+        }
+    }
+}
 
 #[derive(Debug, Default)]
 pub(super) struct UndoHistory {
@@ -49,10 +93,28 @@ struct World {
 
 impl UndoHistory {
     pub(super) fn run(&mut self, runtime: &mut Runtime, source: &str) -> nucleoid::Result<Value> {
+        self.run_step(runtime, source, || summary(source))
+    }
+
+    pub(super) fn load(
+        &mut self,
+        runtime: &mut Runtime,
+        command: &str,
+        source: &str,
+    ) -> nucleoid::Result<Value> {
+        self.run_step(runtime, source, || command.to_owned())
+    }
+
+    fn run_step(
+        &mut self,
+        runtime: &mut Runtime,
+        source: &str,
+        input: impl FnOnce() -> String,
+    ) -> nucleoid::Result<Value> {
         let (value, transaction) = runtime.run_undoable(source)?;
         if !transaction.is_empty() {
             self.record(UndoStep {
-                input: summary(source),
+                input: input(),
                 changes: transaction.len(),
                 restore: Restore::Rollback(transaction),
             });
@@ -206,9 +268,29 @@ fn repl_command(
         ".undo" => println!("{}", undo.undo(runtime)),
         _ if command.starts_with(".json") => update_repl_setting(command, ".json", json),
         _ if command.starts_with(".graph") => update_repl_setting(command, ".graph", graph),
-        _ => eprintln!("Unknown command '{command}'. Type .help for commands."),
+        _ => match Load::parse(command) {
+            Some(load) => load_file(runtime, undo, command, &load, *json, *graph),
+            None => eprintln!("Unknown command '{command}'. Type .help for commands."),
+        },
     }
     false
+}
+
+fn load_file(
+    runtime: &mut Runtime,
+    undo: &mut UndoHistory,
+    command: &str,
+    load: &Load,
+    json: bool,
+    graph: bool,
+) {
+    match load.read() {
+        Ok(source) => {
+            let result = undo.load(runtime, command, &source);
+            print_outcome(runtime, result, json, graph);
+        }
+        Err(error) => eprintln!("{error}"),
+    }
 }
 
 fn run_interactive(
@@ -218,7 +300,12 @@ fn run_interactive(
     json: bool,
     graph: bool,
 ) {
-    match undo.run(runtime, source) {
+    let result = undo.run(runtime, source);
+    print_outcome(runtime, result, json, graph);
+}
+
+fn print_outcome(runtime: &mut Runtime, result: nucleoid::Result<Value>, json: bool, graph: bool) {
+    match result {
         Ok(value) => match render(runtime, &value, json || contains_object(&value)) {
             Ok(rendered) => println!("{rendered}"),
             Err(error) => eprintln!("{error}"),
@@ -290,6 +377,7 @@ fn print_repl_help() {
 .help            Show this help
 .json [on|off]   Toggle JSON result output
 .graph [on|off]  Toggle logic graph output
+.load FILE       Run a file in the session as one input
 .clear           Clear runtime state and graph
 .undo            Undo the last input that changed runtime state
 .exit, .quit     Exit the interactive CLI
