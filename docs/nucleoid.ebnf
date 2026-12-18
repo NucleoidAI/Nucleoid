@@ -1177,9 +1177,53 @@ sliceTail
  *   EQUAL, a compound assignment or DOT, and in the arguments of every call
  *   that is not a label call, such as a member call or a call of a call's
  *   result. Line breaks inside the parentheses carry no layout.
+ *
+ * Argument-row contract (NUC 229):
+ * - argumentRows is read only in the argument-row run of the parse-pass
+ *   contract, and only in the call of a name-chain callee whose
+ *   parentheses hold SEMI at their own depth, outside every nested LPAREN,
+ *   LBRACK and LBRACE. A name-chain callee is one whose tree, as postfix
+ *   builds it, is a name, THIS or a CLASS_REF, alone or followed by member
+ *   steps: 'f', 'Edge', 'Math.max', 'this.add' (also spelled 'self.add'),
+ *   '$Order.items.push' and an atVariable, after NEW or inside grouping
+ *   parentheses, which primary erases, so '(f)(1; 2)' and 'new (P)(1; 2)'
+ *   read rows. A receiverRead takes rows where the tree it builds is such a
+ *   chain, as '.add(1; 2)' in a classBody does.
+ * - Every other call keeps its accepted error at its SEMI: the call of a
+ *   call's result, of a subscript, a slice, a version, a pathGroup, a
+ *   literal, a list, a template, a lambda or any other value, so
+ *   'make().add(1; 2)', 'xs[0].m(1; 2)' and the second parentheses of
+ *   'f(1; 2)(3; 4)' fail there. So do the parentheses of SUPER, of a
+ *   grouping, of parameters, of a parenthesized IF condition and of
+ *   classParameters.
+ *   A WHILE or REPEAT header that does not parse reads as a call of that
+ *   name, as 'while(a, a)' does, so 'while (a; a): a = 0' reports the
+ *   "Unexpected ':'" of 'while (a, a): a = 0' at the same position.
+ * - Each argumentRow is an argument list of the call, read with the call's
+ *   own context: positional, named, item-label, selector and section
+ *   arguments, with the adjacentNamedArguments of a label call. SEMI ends
+ *   an argument there wherever COMMA or RPAREN would, so a selector and a
+ *   section end before it. A COMMA may end a row, and a SEMI before RPAREN
+ *   closes the last row: 'f(1, 2;)' is '[f(1, 2)]'. A row holds at least
+ *   one argument, so SEMI where an argument begins raises that argument's
+ *   error: 'f(1; ; 2)' and 'f(1;;)' fail with "Unexpected ';'", and 'f(;)'
+ *   and 'f(; 1)' keep their accepted "Unexpected ';'". Rows may differ in
+ *   length, and a line break never separates them.
+ * - It builds Expr::List with one Expr::Call per row, each over its own
+ *   copy of the callee and over the row's arguments, which are never
+ *   copied: the tree of the list spelling '[C(r1), C(r2), ...]', rendered
+ *   as that spelling. Each row counts one nesting level against the
+ *   expression limit, as an item of that spelling does, and the call
+ *   counts as one part of its postfix chain, so a callee of 126 members
+ *   takes rows, while '.length' after them reports "Expression has too
+ *   many parts", as it does after one of the calls.
  */
 call
     ::= LPAREN arguments? RPAREN                            /* Expr::Call */
+      | LPAREN argumentRows RPAREN                          /* Expr::List of Expr::Call, one per row (NUC 229) */
+
+argumentRows
+    ::= arguments SEMI (arguments SEMI)* arguments?
 
 arguments
     ::= argument (COMMA arguments?)?
@@ -1211,7 +1255,8 @@ selector
  *   continue an expression whose first operand is NUC 79's unnamed
  *   parameter, with the usual precedence, so '* 2 + 1' is '(v * 2) + 1' and
  *   '> 4 ? 1 : 0' is '(v > 4) ? 1 : 0'. The section ends at the COMMA or
- *   RPAREN that ends the argument.
+ *   RPAREN that ends the argument, or at the SEMI that ends it in an
+ *   argumentRow (NUC 229), where a section may also begin a row.
  * - It builds the Expr::Function of 'v ARROW v sectionOperator ...' over
  *   that parameter, inside the nesting guards of an argument and of an
  *   arrowBody, and renders as 'function()'.
@@ -2395,7 +2440,8 @@ REGEX_ESCAPE
  * tentative statement and interpolation of that run reads them. When it
  * fails too, the error of the first sequence is reported unchanged.
  * Only when all of that fails, and the tokens hold LPAREN or COMMA directly
- * followed by a sectionOperator, or a template, the whole sequence above,
+ * followed by a sectionOperator (in the argument-row run, SEMI too), or a
+ * template, the whole sequence above,
  * the receiver-parameter run included, runs once more from a fresh parser
  * reading section arguments of the section contract. Every pass, probe,
  * tentative statement and interpolation of that run reads them. When it
@@ -2766,6 +2812,24 @@ REGEX_ESCAPE
  * COMMA. Every input that an earlier run parses keeps its parse, and so
  * does every expressionInput: parse_expression returns the name 'those'
  * for 'those x in xs: x', its accepted reading.
+ * Only when that entire sequence fails, the plural run included, and the
+ * tokens hold SEMI whose innermost open bracket is an LPAREN, or a
+ * template whose text holds ';', the whole sequence runs once more from a
+ * fresh parser, with the original tokens and physical-line metadata,
+ * reading everything the path-group run reads and the argumentRows of
+ * NUC 229: the argument-row run. Every restart, rewind, probe, tentative
+ * statement, range run and ISOLATED run of that run reads those twenty,
+ * the nineteen of the path-group run and the argumentRows; the
+ * interpolations of templates read them all but the memberCondition. Its
+ * first success is the result. When it fails too, its error replaces the
+ * error above only when it lies further into the source, by line and
+ * column, so a tie keeps the earlier error: 'f(;)' keeps the accepted
+ * "Unexpected ';'", and 'super(1; 2)' and 'xs = [(1; 2)]' keep the
+ * accepted "Expected ')' but found ';'", since the argument-row run reports
+ * each at the same token, while 'f(1; ; 2)' reports the argument-row run's
+ * "Unexpected ';'" at the 2, which lies further than the accepted
+ * "Expected ')' but found ';'" at its first SEMI. Every input that an
+ * earlier run parses keeps its parse, and so does every expressionInput.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -2789,9 +2853,9 @@ REGEX_ESCAPE
  * none run, the indexed run, the starred run, the described run, the
  * rowed run, the picked run, the most run, the throw run, the guard run,
  * the group run, the return run, the distinct run, the percentage run, the
- * conditional-member run, the path-group run or the plural run, even in a
- * program that those runs read, so a group such as '{{(none x in xs: x)}}'
- * is text (NUC 189), and so are
+ * conditional-member run, the path-group run, the plural run or the
+ * argument-row run, even in a program that those runs read, so a group
+ * such as '{{(none x in xs: x)}}' is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
  * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
  * '{{[1; 2]}}' (NUC 199), '{{ o.{a} }}' (NUC 201),
@@ -2801,14 +2865,16 @@ REGEX_ESCAPE
  * '{{(function() { return 1, 2 })()}}' (NUC 210),
  * '{{(all distinct x in xs: x)}}' (NUC 204),
  * '{{(at least 50% x in xs: x)}}' (NUC 217),
- * '{{[1, 2 if c]}}' (NUC 222), '{{ a.(p, q)+ }}' (NUC 226) and
- * '{{(those x in xs: x)}}' (NUC 228), while '{{ {...o}.a }}' interpolates.
+ * '{{[1, 2 if c]}}' (NUC 222), '{{ a.(p, q)+ }}' (NUC 226),
+ * '{{(those x in xs: x)}}' (NUC 228) and '{{g(1; 2)}}' (NUC 229), while
+ * '{{ {...o}.a }}' interpolates.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
  *   Statements are nested too deeply / Expressions are nested too deeply.
  *   Each statement takes a level, and so does each nested expression:
- *   every grouping, item, argument, body, clause and value, and every
+ *   every grouping, item, listRow, argumentRow, argument, body, clause and
+ *   value, and every
  *   operand of a prefix operator, reasoning prefix, noun query, NEW,
  *   DELETE or throwExpression, every '**' exponent and every conditional
  *   alternate. Operator chains do not; MAX_CHAIN bounds them.
@@ -2905,6 +2971,10 @@ REGEX_ESCAPE
  * [a, b; c, d]             -> [[a, b], [c, d]], in the rowed run; a final
  *                             ';' closes the last row, so [a, b;] ->
  *                             [[a, b]] (NUC 199).
+ * C(a, b; c)               -> [C(a, b), C(c)], for a name-chain callee C, in
+ *                             the argument-row run; each row calls its own
+ *                             copy of C, and a final ';' closes the last
+ *                             row, so C(a;) -> [C(a)] (NUC 229).
  * [a, b if c], {k: v if c, j: w}
  *                          -> Expr::ConditionalMember with the value b or
  *                             v and the condition c as the item or the
@@ -3359,4 +3429,21 @@ REGEX_ESCAPE
  * reads in src\expression.rs, src\expression\children.rs,
  * src\lang\ast\analysis.rs and parser\is_assignment.rs; the rendering in
  * generator\shown\plurals.rs.
+ * Semicolon-separated argument rows: the ArgumentRows mode, the gate
+ * mentions_argument_rows, the callee test names_chain,
+ * reads_argument_rows, argument_rows and argument_row, and ArgumentList,
+ * whose ends_argument ends an argument of a row at SEMI too, all in
+ * parser\argument_rows.rs; mentions_rows_in in parser\rows.rs, the bracket
+ * and template scan that the gate shares with NUC 199's mentions_rows,
+ * asked for a SEMI whose innermost open bracket is an LPAREN; postfix and
+ * call in parser\postfix.rs, where postfix builds every call through call,
+ * which hands the rows of a name-chain callee to argument_rows, and
+ * call_argument there, which reads each argument of a call and of a row
+ * and ends a selector where ends_argument does; opens_argument in
+ * parser\argument_rows.rs, through which mentions_sections in
+ * parser\section.rs also starts the section run at SEMI in the argument-row
+ * run; the argument-row run in parser\source.rs, after the plural run,
+ * carried whole like it, with Run::ARGUMENT_ROWED in parser\run.rs; the
+ * unchanged Expr::List and Expr::Call in src\lang\ast\mod.rs, their
+ * evaluation and their rendering.
  */

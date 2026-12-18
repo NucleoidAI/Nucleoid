@@ -165,11 +165,19 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_plurals() {
+        let failed = if self.mentions_plurals() {
+            match self.attempt_run(parse, line_breaks, Run::PLURAL) {
+                Ok(parsed) => return Ok(parsed),
+                Err(plural) => furthest(failed, plural),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_argument_rows() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::PLURAL)
-            .map_err(|plural| furthest(failed, plural))
+        self.attempt_run(parse, line_breaks, Run::ARGUMENT_ROWED)
+            .map_err(|rowed| furthest(failed, rowed))
     }
 
     pub(super) fn attempt_accepted_runs<T>(

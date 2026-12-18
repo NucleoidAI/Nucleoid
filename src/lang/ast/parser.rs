@@ -1,3 +1,4 @@
+mod argument_rows;
 mod at_variable;
 mod axes;
 mod binder_groups;

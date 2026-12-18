@@ -1,3 +1,4 @@
+use super::argument_rows::ArgumentList;
 use super::{ArgumentContext, MAX_CHAIN, Parser};
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::lexer::{EXPECTED_VERSION_SELECTOR, Token};
@@ -50,11 +51,7 @@ impl Parser {
                     } else {
                         ArgumentContext::Ordinary
                     };
-                    let arguments = self.arguments(context)?;
-                    expression = Expr::Call {
-                        callee: Box::new(expression),
-                        arguments,
-                    };
+                    expression = self.call(expression, context)?;
                 }
                 _ => break,
             }
@@ -84,6 +81,17 @@ impl Parser {
         }
     }
 
+    fn call(&mut self, callee: Expr, context: ArgumentContext) -> Result<Expr> {
+        if self.reads_argument_rows(&callee) {
+            return self.unreserved(|parser| parser.argument_rows(&callee, context));
+        }
+        let arguments = self.arguments(context)?;
+        Ok(Expr::Call {
+            callee: Box::new(callee),
+            arguments,
+        })
+    }
+
     pub(super) fn arguments(&mut self, context: ArgumentContext) -> Result<Vec<Expr>> {
         self.unreserved(|parser| parser.argument_list(context))
     }
@@ -93,15 +101,7 @@ impl Parser {
 
         while !self.check(&Token::RightParen) {
             let named = self.starts_named_argument();
-            let length = self.selector_length();
-            let argument = if self.starts_selector(length) {
-                self.nested_expression(|parser| parser.selector(length))?
-            } else if self.starts_section() {
-                self.within(true, Self::section)?
-            } else {
-                self.within(true, |parser| parser.argument(context))?
-            };
-            arguments.push(argument);
+            arguments.push(self.call_argument(context, ArgumentList::Call)?);
 
             let separated =
                 self.eat(&Token::Comma) || (named && self.continues_named_arguments(context));
@@ -114,11 +114,26 @@ impl Parser {
         Ok(arguments)
     }
 
+    pub(super) fn call_argument(
+        &mut self,
+        context: ArgumentContext,
+        list: ArgumentList,
+    ) -> Result<Expr> {
+        let length = self.selector_length();
+        if self.starts_selector(length, list) {
+            self.nested_expression(|parser| parser.selector(length, list))
+        } else if self.starts_section() {
+            self.within(true, Self::section)
+        } else {
+            self.within(true, |parser| parser.argument(context))
+        }
+    }
+
     pub(super) fn starts_named_argument(&self) -> bool {
         matches!(self.peek(), Token::Identifier(_)) && self.peek_at(1) == &Token::Assign
     }
 
-    fn continues_named_arguments(&self, context: ArgumentContext) -> bool {
+    pub(super) fn continues_named_arguments(&self, context: ArgumentContext) -> bool {
         matches!(context, ArgumentContext::PotentialConstructor) && self.starts_named_argument()
     }
 
@@ -136,12 +151,11 @@ impl Parser {
         length
     }
 
-    fn starts_selector(&self, length: usize) -> bool {
-        length == MAX_CHAIN
-            || (length > 0 && matches!(self.peek_at(2 * length), Token::Comma | Token::RightParen))
+    pub(super) fn starts_selector(&self, length: usize, list: ArgumentList) -> bool {
+        length == MAX_CHAIN || (length > 0 && list.ends_argument(self.peek_at(2 * length)))
     }
 
-    fn selector(&mut self, length: usize) -> Result<Expr> {
+    fn selector(&mut self, length: usize, list: ArgumentList) -> Result<Expr> {
         if length == MAX_CHAIN {
             return Err(Error::syntax("Expression has too many parts")
                 .at(self.position_at(2 * (MAX_CHAIN - 1))));
@@ -151,7 +165,7 @@ impl Parser {
             self.advance();
             path.push(self.member_property()?);
         }
-        debug_assert!(matches!(self.peek(), Token::Comma | Token::RightParen));
+        debug_assert!(list.ends_argument(self.peek()));
         Ok(Expr::Function(Function::selector(path)))
     }
 

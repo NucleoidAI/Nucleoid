@@ -1886,6 +1886,34 @@ due
   accepted errors. See the
   [comma-free named argument contract](../nucleoid.spec.md#comma-free-named-arguments).
 
+### Semicolon-separated argument rows
+
+```
+class Room
+Room(
+    beds=2, rate=40;
+    beds=1, rate=30
+).sum(room -> room.beds * room.rate)
+```
+
+- This is the complete `Nucleoid separates the argument rows of a call with semicolons`
+  program in `tests/reference.md`, without title or expected-return metadata;
+  its expected return is `110`.
+- A call may take several rows of arguments separated by `;`
+  ([NUC 229](nuc-0229.md)), as a list literal takes rows since
+  [NUC 199](nuc-0199.md): `Room(beds=2, rate=40; beds=1, rate=30)` means
+  exactly `[Room(beds=2, rate=40), Room(beds=1, rate=30)]`, one call per
+  row, in order, and the list of their results.
+- Rows follow a callee written as a name chain: a name, `this` or `self`,
+  or a `$Class` reference, with any number of `.name` steps, also after
+  `new` or grouped. Each row is an argument list of its own: rows may
+  differ in length, a comma may end a row, a final `;` closes the last one,
+  and line breaks inside the parentheses never separate rows.
+- A `;` after any other callee, in `super(...)`, in a grouping such as
+  `(1; 2)` and in a parameter list keeps its accepted error, and an empty
+  row, as in `f(;)` or `f(1; ; 2)`, is an error. See the
+  [argument row contract](../nucleoid.spec.md#semicolon-separated-argument-rows).
+
 ### Initializing constructor parameters
 
 - A constructor parameter written `this.name` or `self.name` declares the
@@ -8339,6 +8367,7 @@ instance = Name((param=expression))    explicit positional assignment argument
 instance = Name(first, second=value)   positional arguments followed by labels
 instance = Name(param=a, extra=b)      a label naming no parameter becomes the property extra (NUC 136)
 instance = Name(param=a extra=b)       a named argument needs no comma after a named argument (NUC 175)
+rows = Name(a=1; a=2)                  one call per argument row, the list of the calls (NUC 229)
 
 class Name:                            type with a typed attribute
     attribute: type

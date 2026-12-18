@@ -46,11 +46,11 @@ impl Parser {
             .map_err(|sectioned| furthest(accepted, sectioned))
     }
 
-    fn mentions_sections(&self) -> bool {
+    pub(super) fn mentions_sections(&self) -> bool {
         self.mentions_templates()
             || self.tokens.windows(2).any(|pair| {
                 matches!(pair, [opening, operator]
-                    if matches!(opening.token, Token::LeftParen | Token::Comma)
+                    if self.opens_argument(&opening.token)
                         && section_operator(&operator.token))
             })
     }

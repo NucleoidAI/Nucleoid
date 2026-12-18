@@ -4927,6 +4927,25 @@ left
   adds its own 300. See [NUC 175](nuc-0175.md) and the
   [root contract](../nucleoid.spec.md#comma-free-named-arguments).
 
+## Semicolon-separated argument rows
+
+**Argument rows find several letters in a word at once**
+
+```nuc
+word = "abc"
+spots = word.indexOf("c"; "a")
+assert: spots, [2, 0]
+word = "ca"
+spots
+# return: [0,1]
+```
+
+- `word.indexOf("c"; "a")` calls the method once per row and gives the list
+  of the results, exactly as `[word.indexOf("c"), word.indexOf("a")]` does.
+- `spots` is a declaration, so it follows the word: when the word changes,
+  both positions are read again. See [NUC 229](nuc-0229.md) and the
+  [root contract](../nucleoid.spec.md#semicolon-separated-argument-rows).
+
 ## Transitive property paths
 
 **Transitive paths list the stations a trip reaches, nearest first**

@@ -14,15 +14,20 @@ pub(super) enum Rows {
 
 impl Parser {
     pub(super) fn mentions_rows(&self) -> bool {
-        let mut open = Vec::new();
+        self.mentions_rows_in(&Token::LeftBracket)
+    }
+
+    pub(super) fn mentions_rows_in(&self, opener: &Token) -> bool {
+        let mut open: Vec<&Token> = Vec::new();
         for spanned in &self.tokens {
             match &spanned.token {
-                Token::LeftBracket => open.push(true),
-                Token::LeftParen | Token::LeftBrace => open.push(false),
+                token @ (Token::LeftParen | Token::LeftBracket | Token::LeftBrace) => {
+                    open.push(token);
+                }
                 Token::RightParen | Token::RightBracket | Token::RightBrace => {
                     open.pop();
                 }
-                Token::Semicolon if open.last() == Some(&true) => return true,
+                Token::Semicolon if open.last() == Some(&opener) => return true,
                 token
                     if token
                         .template_text()

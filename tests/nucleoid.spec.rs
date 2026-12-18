@@ -24028,6 +24028,44 @@ bill
 # return: 80"#);
 }
 
+/// Nucleoid builds one instance for each row of constructor arguments
+#[rustfmt::skip]
+#[test]
+fn builds_one_instance_for_each_row_of_constructor_arguments() {
+    let mut run = runner();
+    run(r#"class Task
+Task(hours=3, done=true; hours=5; hours=2)
+assert: Task.sum(task -> task.hours), 10
+Task.count(task -> !task.done)
+# return: 2"#);
+}
+
+/// Nucleoid calls a function once for each argument row in a class level rule and keeps the list live
+#[rustfmt::skip]
+#[test]
+fn calls_a_function_once_for_each_argument_row_in_a_class_level_rule_and_keeps_the_list_live() {
+    let mut run = runner();
+    run(r#"class Tile
+$Tile.fit = Math.min($Tile.w, 4; $Tile.h, 4)
+t = Tile(w=3, h=5)
+assert: t.fit, [3, 4]
+t.h = 2
+t.fit
+# return: [3,2]"#);
+}
+
+/// Nucleoid rolls back the earlier rows of a call when a later row fails
+#[rustfmt::skip]
+#[test]
+fn rolls_back_the_earlier_rows_of_a_call_when_a_later_row_fails() {
+    let mut run = runner();
+    run(r#"class Ticket
+if $Ticket.price > 30: throw Ticket.length
+try: Ticket(price=20; price=40) catch: assert: error, 2
+Ticket.length
+# return: 0"#);
+}
+
 /// Nucleoid follows a property to any depth with a transitive path and keeps it live
 #[rustfmt::skip]
 #[test]

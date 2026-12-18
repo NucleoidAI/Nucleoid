@@ -3225,6 +3225,25 @@ cold
   arguments and method calls keep their commas. See the
   [root contract](nucleoid.spec.md#comma-free-named-arguments).
 
+## Semicolon-separated argument rows
+
+**Argument rows add one item per row**
+
+```nuc
+class Item
+Item(qty=2, price=3; qty=1, price=5).map(item -> item.qty * item.price)
+# return: [6,5]
+```
+
+- [NUC 229](docs/nuc-0229.md) lets one call take several rows of arguments
+  separated by `;`, as a list literal takes rows since
+  [NUC 199](docs/nuc-0199.md): `Item(qty=2, price=3; qty=1, price=5)` means
+  exactly `[Item(qty=2, price=3), Item(qty=1, price=5)]`.
+- Each row builds an item of its own, so one call states a whole table of
+  facts, and the call gives the list of the items it built, which `map`
+  reads. Functions and methods take rows too. See the
+  [root contract](nucleoid.spec.md#semicolon-separated-argument-rows).
+
 ## Transitive property paths
 
 **Transitive paths keep a site ready as its links change**

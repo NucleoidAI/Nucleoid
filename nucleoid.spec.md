@@ -4988,6 +4988,103 @@ statement positions; caught values and transaction recovery are unchanged.
   specify the executable behavior. `tests/comma_free_named_arguments.rs`
   executes the rest.
 
+## Semicolon-separated argument rows
+
+- [NUC 229](docs/nuc-0229.md) lets one call take several rows of
+  arguments, separated by `;`, as
+  [Semicolon-separated list rows](#semicolon-separated-list-rows) separate
+  the rows of a list literal. After `class Room`,
+  `Room(beds=2, rate=40; beds=1, rate=30)` means exactly
+  `[Room(beds=2, rate=40), Room(beds=1, rate=30)]`: one call per row, in
+  order, and the list of their results. No token, keyword, syntax tree
+  node, error type or message is added.
+- **The calls.** Rows follow a callee written as a name chain: a name,
+  `this` or `self`, or a `$Class` reference, then any number of `.name`
+  steps, as in `area(...)`, `Room(...)`, `Math.min(...)`,
+  `word.indexOf(...)` and `this.add(...)`. `new` and grouping leave no
+  node of their own, so `new Room(...)` and `(area)(...)` take rows too.
+  A `;` between the arguments of every other call keeps its accepted
+  error: a call of a call's result, as in `make().add(1; 2)` and the
+  second list of `f(1; 2)(3; 4)`, of a subscript or slice, as in
+  `xs[0](1; 2)` and `xs[0].m(1; 2)`, of a version, a literal, a list or a
+  lambda, and `super(...)`. So does a `;` in a grouping, a parameter list,
+  a parenthesized `if` condition or a class's parameters: `(1; 2)` still
+  raises `SyntaxError("Expected ')' but found ';'")`. A `while` or `repeat`
+  header that does not parse reads as a call of that name, as
+  `while(a, a)` does, so its rows report what its comma spelling reports:
+  `while (a; a): a = 0` raises `SyntaxError("Unexpected ':'")` at the
+  position where `while (a, a): a = 0` raises it.
+- **Rows.** A call holds rows when a `;` stands directly inside its
+  parentheses, outside every nested parenthesis, bracket and brace. Each
+  row is an argument list, read as the call reads its arguments without
+  rows: positional arguments, named arguments with commas, or without them
+  where [Comma-free named arguments](#comma-free-named-arguments) allow
+  it, item labels, [property selectors](#property-selector-arguments) and
+  [operator sections](#operator-section-arguments). A `;` ends an argument
+  wherever a comma or the `)` would, so `f(.a; .b)` holds two property
+  selectors and a row may begin with an operator section.
+- **Layout.** A comma may end a row before its `;` or the `)`, and a final
+  `;` closes the last row: `f(1, 2;)` is `[f(1, 2)]` and `f(1,; 2)` is
+  `[f(1), f(2)]`. Rows may differ in length. Inside the parentheses line
+  breaks carry no layout, so rows may stand on lines of their own, and a
+  line break never separates two rows.
+- **Meaning.** A call with rows builds the syntax tree of its list
+  spelling: the list of one call per row, each with the callee's own tree
+  and that row's arguments, in source order. Rows inside an argument
+  belong to the call that holds them: `f(g(1; 2); 3)` is
+  `[f([g(1), g(2)]), f(3)]`.
+- It therefore evaluates, depends, renders and fails exactly as the list
+  spelling does. The rows run in order, each reading the callee again and
+  then its own arguments. A constructor creates one instance per row, and
+  no variable names them: `rooms = Room(beds=2; beds=1)` holds two
+  anonymous instances, as the list does. A declaration or class-level rule
+  that holds rows re-derives when an argument reads a changed value, and
+  constructor rows then create new instances, as the calls of the list
+  spelling do. An error in a row stops the statement there, and the
+  statement rolls back with everything its earlier rows created.
+- **Where it stands.** A call with rows is a call, so it stands wherever a
+  call stands: expression statements, assignments, returns, `assert:`
+  statements, the arguments of other calls, list items, conditions,
+  class-level rules, the bodies of functions, methods, arrow functions and
+  lambdas, `suppose` and `try` suites, and template, f-string and
+  string-template interpolations, where the list renders as any list does:
+  `` `a${g(1; 2)}b` `` renders what `` `a${[g(1), g(2)]}b` `` renders. A
+  mustache group never reads rows, so `"a{{g(1; 2)}}b"` keeps rendering
+  its own text.
+- **Rendering.** A call with rows has the canonical rendering of its list
+  spelling, which graph output, the `rule` that `why` and `affects` report
+  and error messages show: after `w = 3`, `h = 5` and
+  `fit = Math.min(w, 4; h, 4)`, `why fit` reports the rule
+  `fit = [Math.min(w,4),Math.min(h,4)]`.
+- **Reading.** Every input first runs the parse sequence of the accepted
+  revision exactly as before, the path-group run of
+  [Multi-property transitive paths](#multi-property-transitive-paths)
+  included. Only when all of it fails, and the tokens hold a `;` whose
+  innermost open bracket is a `(`, or a template, f-string or string
+  template whose text holds a `;`, the input is read once more, in a run
+  of its own after the path-group run, with everything that the
+  path-group run reads and with argument rows. Its first success is the
+  result. When that run fails too, the input reports whichever of the
+  earlier error and its own lies further into the source, by line and
+  column, the earlier one on a tie.
+- **Errors.** An empty row raises `SyntaxError("Unexpected ';'")`, as in
+  `f(;)`, `f(; 1)`, `f(1; ; 2)` and `f(1;;)`. A malformed row reports
+  where the parser stops, with the diagnostic of its list spelling:
+  `f(1; 2 3)` raises `SyntaxError("Expected ')' but found number 3")` at
+  the `3`.
+- **Compatibility.** Only programs that the accepted parser rejected
+  change, and each holds a `;` directly inside the parentheses of a call.
+  Such a program now parses, or reports a later parse error. Every program
+  that the accepted parser accepts keeps its parse and its behavior, a `;`
+  inside a function body, block, object literal, list, string or comment
+  among the arguments included.
+- The three entries beginning
+  `Nucleoid builds one instance for each row of constructor arguments`
+  through
+  `Nucleoid rolls back the earlier rows of a call when a later row fails`
+  specify the executable behavior. `tests/semicolon_argument_rows.rs`
+  executes the rest.
+
 ## State-filtered reasoning selections
 
 - `selection |> stated` retains only steps whose existing typed state is
@@ -35482,6 +35579,32 @@ bill = Stay.sum(stay -> stay.nights * stay.rate)
 try: Stay(nights=3 rate=50); assert: bill, 230; Stay(rate=60 rate=70) catch: assert: error, TypeError("Duplicate constructor argument 'rate' for Stay")
 bill
 # return: 80
+---
+# Nucleoid builds one instance for each row of constructor arguments
+
+class Task
+Task(hours=3, done=true; hours=5; hours=2)
+assert: Task.sum(task -> task.hours), 10
+Task.count(task -> !task.done)
+# return: 2
+---
+# Nucleoid calls a function once for each argument row in a class level rule and keeps the list live
+
+class Tile
+$Tile.fit = Math.min($Tile.w, 4; $Tile.h, 4)
+t = Tile(w=3, h=5)
+assert: t.fit, [3, 4]
+t.h = 2
+t.fit
+# return: [3,2]
+---
+# Nucleoid rolls back the earlier rows of a call when a later row fails
+
+class Ticket
+if $Ticket.price > 30: throw Ticket.length
+try: Ticket(price=20; price=40) catch: assert: error, 2
+Ticket.length
+# return: 0
 ---
 # Nucleoid follows a property to any depth with a transitive path and keeps it live
 

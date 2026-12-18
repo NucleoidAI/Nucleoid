@@ -3265,6 +3265,15 @@ Order(
 due
 # return: 17
 ---
+# Nucleoid separates the argument rows of a call with semicolons
+
+class Room
+Room(
+    beds=2, rate=40;
+    beds=1, rate=30
+).sum(room -> room.beds * room.rate)
+# return: 110
+---
 # Nucleoid follows a ring of references around to its start with transitive paths
 
 class Player
