@@ -2037,3 +2037,227 @@ fn load_completes_from_its_prefix_reads_the_file_anew_and_is_in_the_help() {
         1
     );
 }
+
+#[test]
+fn save_writes_the_program_from_either_mode_as_a_message_entry() {
+    let files = LoadFiles::new("save-modes");
+    let model = files.file("model.nuc", b"class Room\r\nr = Room(width=2)\r\n\r\n");
+    let saved = files.root.join("saved.nuc").display().to_string();
+    let message = |inputs: &str| format!("Saved {inputs} to {}.", output::visible(&saved, false));
+    let mut app = App::new(false, true);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, &format!(".load {model}"));
+    run(&mut app, &mut runtime, "r.width = 3\nr.width");
+    run(&mut app, &mut runtime, "missing");
+    run(&mut app, &mut runtime, "r.width + 1");
+    run(&mut app, &mut runtime, &format!(".save {saved}"));
+    let entry = app.entries.last().unwrap();
+    assert_eq!(entry.source, format!(".save {saved}"));
+    assert_eq!(last_text(&app), message("2 inputs"));
+    assert!(!entry.output.is_error(View::Text));
+    assert_eq!(entry.diagnostics, "");
+    assert_eq!(
+        std::fs::read(&saved).unwrap(),
+        b"class Room\r\nr = Room(width=2)\nr.width = 3\nr.width\n"
+    );
+
+    key(&mut app, &mut runtime, KeyCode::F(2), KeyModifiers::NONE);
+    app.editor = editor::new(&format!("  .save {saved}  "));
+    assert!(!key(
+        &mut app,
+        &mut runtime,
+        KeyCode::Enter,
+        KeyModifiers::NONE
+    ));
+    assert_eq!(last_text(&app), message("2 inputs"));
+    assert_eq!(app.history.last(), Some(&format!("  .save {saved}")));
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Undid 'r.width = 3 ...'.");
+    run(&mut app, &mut runtime, &format!(".save {saved}"));
+    assert_eq!(last_text(&app), message("1 input"));
+    assert_eq!(
+        std::fs::read(&saved).unwrap(),
+        b"class Room\r\nr = Room(width=2)\n"
+    );
+    run(&mut app, &mut runtime, ".clear");
+    run(&mut app, &mut runtime, &format!(".save {saved}"));
+    assert_eq!(last_text(&app), message("0 inputs"));
+    assert_eq!(std::fs::read(&saved).unwrap(), b"");
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Undid '.clear'.");
+    run(&mut app, &mut runtime, "r.width");
+    assert_eq!(last_text(&app), "2");
+    assert!(app.mode == Mode::Chat);
+    assert_eq!(runtime.assertions_run(), 0);
+}
+
+#[test]
+fn the_workspace_program_starts_with_the_opening_sources() {
+    let files = LoadFiles::new("save-opening");
+    let saved = files.root.join("saved.nuc").display().to_string();
+    let opening = "class Room\nr = Room(width=2)\n";
+    let mut runtime = Runtime::new();
+    runtime.run(opening).unwrap();
+    let mut app = App::new_with_opening(false, false, vec![Arc::from(opening)]);
+    run(&mut app, &mut runtime, "r.width = 3");
+    run(&mut app, &mut runtime, &format!(".save {saved}"));
+    assert_eq!(
+        last_text(&app),
+        format!("Saved 2 inputs to {}.", output::visible(&saved, false))
+    );
+    assert_eq!(
+        std::fs::read(&saved).unwrap(),
+        b"class Room\nr = Room(width=2)\nr.width = 3\n"
+    );
+    run(&mut app, &mut runtime, ".undo");
+    run(&mut app, &mut runtime, &format!(".save {saved}"));
+    assert_eq!(
+        std::fs::read(&saved).unwrap(),
+        b"class Room\nr = Room(width=2)\n"
+    );
+    run(&mut app, &mut runtime, ".clear");
+    run(&mut app, &mut runtime, &format!(".save {saved}"));
+    assert_eq!(std::fs::read(&saved).unwrap(), b"");
+    assert_eq!(runtime.assertions_run(), 0);
+}
+
+#[test]
+fn save_errors_are_error_entries_that_change_nothing() {
+    let files = LoadFiles::new("save-errors");
+    let missing = files
+        .root
+        .join("missing")
+        .join("model.nuc")
+        .display()
+        .to_string();
+    let folder = files.root.display().to_string();
+    let control = files
+        .root
+        .join("a\tb\u{1b}")
+        .join("model.nuc")
+        .display()
+        .to_string();
+    let mut app = App::new(false, true);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, "a = 1");
+    run(&mut app, &mut runtime, ".save");
+    assert_eq!(last_text(&app), "Usage: .save FILE");
+    run(&mut app, &mut runtime, "  .save   ");
+    assert_eq!(last_text(&app), "Usage: .save FILE");
+    for path in [&missing, &folder, &control] {
+        run(&mut app, &mut runtime, &format!(".save {path}"));
+        let prefix = format!("nucleoid: cannot write {}: ", output::visible(path, false));
+        assert!(last_text(&app).starts_with(&prefix), "{}", last_text(&app));
+        assert!(last_text(&app).len() > prefix.len(), "{}", last_text(&app));
+    }
+    assert!(last_text(&app).contains("a\\tb\\u{1b}"));
+    for source in [".savex", ".Save x.nuc", ".save:x.nuc", ".SAVE x.nuc"] {
+        run(&mut app, &mut runtime, source);
+        assert_eq!(
+            last_text(&app),
+            format!("Unknown command '{source}'. Type .help for commands.")
+        );
+    }
+    assert_eq!(app.entries.len(), 10);
+    for entry in app.entries.iter().skip(1) {
+        assert!(entry.output.is_error(View::Text), "{}", entry.source);
+        assert_eq!(entry.diagnostics, "", "{}", entry.source);
+    }
+    assert!(!files.root.join("missing").exists());
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Undid 'a = 1'.");
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Nothing to undo.");
+}
+
+#[test]
+fn save_messages_escape_control_characters_of_the_path() {
+    let files = LoadFiles::new("save-escapes");
+    let name = "saved\u{7f}.nuc";
+    let saved = files.root.join(name).display().to_string();
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, "a = 1");
+    run(&mut app, &mut runtime, &format!(".save {saved}"));
+    assert_eq!(
+        last_text(&app),
+        format!("Saved 1 input to {}.", output::visible(&saved, false))
+    );
+    assert!(last_text(&app).ends_with("saved\\u{7f}.nuc."));
+    assert_eq!(std::fs::read(files.root.join(name)).unwrap(), b"a = 1\n");
+}
+
+#[test]
+fn save_completes_from_its_prefix_joins_the_history_and_is_in_the_help() {
+    let files = LoadFiles::new("save-completion");
+    let saved = files.root.join("saved.nuc").display().to_string();
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, "a = 1");
+    for prefix in [".s", ".sa", ".sav"] {
+        app.editor = editor::new(prefix);
+        key(&mut app, &mut runtime, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(app.editor.lines(), [".save"], "{prefix}");
+    }
+    app.editor.insert_str(format!(" {saved}"));
+    key(&mut app, &mut runtime, KeyCode::F(5), KeyModifiers::NONE);
+    assert_eq!(std::fs::read(&saved).unwrap(), b"a = 1\n");
+    run(&mut app, &mut runtime, "b = 2");
+    for _ in 0..2 {
+        key(
+            &mut app,
+            &mut runtime,
+            KeyCode::Char('p'),
+            KeyModifiers::CONTROL,
+        );
+    }
+    assert_eq!(app.editor.lines(), [format!(".save {saved}")]);
+    key(&mut app, &mut runtime, KeyCode::F(5), KeyModifiers::NONE);
+    assert_eq!(
+        last_text(&app),
+        format!("Saved 2 inputs to {}.", output::visible(&saved, false))
+    );
+    assert_eq!(std::fs::read(&saved).unwrap(), b"a = 1\nb = 2\n");
+    run(&mut app, &mut runtime, ".help");
+    let help: Vec<&str> = last_text(&app).lines().collect();
+    let position = help
+        .iter()
+        .position(|line| {
+            *line == ".save FILE       Save the inputs that changed runtime state to a file"
+        })
+        .unwrap();
+    assert_eq!(
+        help[position + 1],
+        ".load FILE       Run a file in the session as one input"
+    );
+    assert!(help[position + 2].starts_with(".clear "));
+    assert_eq!(
+        help.iter().filter(|line| line.starts_with(".save")).count(),
+        1
+    );
+}
+
+#[test]
+fn a_save_line_in_an_input_of_several_lines_is_source() {
+    let files = LoadFiles::new("save-several-lines");
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, "m = 1");
+    for source in [
+        ".save missing-folder-231/model.nuc\nm",
+        "m\n.save missing-folder-231/model.nuc",
+    ] {
+        run(&mut app, &mut runtime, source);
+        let entry = app.entries.last().unwrap();
+        assert_eq!(entry.source, source);
+        assert!(entry.output.is_error(View::Text), "{source}");
+        assert!(
+            last_text(&app).starts_with("SyntaxError: Unexpected '.'"),
+            "{}",
+            last_text(&app)
+        );
+    }
+    let saved = files.root.join("saved.nuc").display().to_string();
+    run(&mut app, &mut runtime, &format!(".save {saved}"));
+    assert_eq!(std::fs::read(&saved).unwrap(), b"m = 1\n");
+}

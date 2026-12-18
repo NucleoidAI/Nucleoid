@@ -1,8 +1,11 @@
+mod save;
+
 use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::mem;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use nucleoid::graph::Graph;
 use nucleoid::state::State;
@@ -13,6 +16,7 @@ use rustyline::{Cmd, DefaultEditor, EventHandler, KeyCode, KeyEvent, Modifiers};
 
 use super::continuation::Pending;
 use super::{INDENT, Origin, REPL_TAGLINE, REPL_TITLE, ReadError, print_graph, render};
+pub(super) use save::Save;
 
 pub(super) const CONTINUATION_PROMPT: &str = "..";
 
@@ -40,19 +44,28 @@ pub(super) enum LoadError<'input> {
     Read(ReadError<'input>),
 }
 
+fn file_command<T>(
+    command: &str,
+    name: &str,
+    usage: T,
+    file: impl FnOnce(PathBuf) -> T,
+) -> Option<T> {
+    let argument = command.strip_prefix(name)?;
+    if argument.starts_with(|character: char| !character.is_whitespace()) {
+        return None;
+    }
+    let path = argument.trim();
+    Some(if path.is_empty() {
+        usage
+    } else {
+        file(PathBuf::from(path))
+    })
+}
+
 impl Load {
     #[must_use]
     pub(super) fn parse(command: &str) -> Option<Self> {
-        let argument = command.strip_prefix(LOAD)?;
-        if argument.starts_with(|character: char| !character.is_whitespace()) {
-            return None;
-        }
-        let path = argument.trim();
-        Some(if path.is_empty() {
-            Self::Usage
-        } else {
-            Self::File(PathBuf::from(path))
-        })
+        file_command(command, LOAD, Self::Usage, Self::File)
     }
 
     pub(super) fn read(&self) -> Result<String, LoadError<'_>> {
@@ -70,13 +83,38 @@ impl Load {
 pub(super) struct UndoHistory {
     steps: VecDeque<UndoStep>,
     changes: usize,
+    settled: Vec<Arc<str>>,
 }
 
 #[derive(Debug)]
 struct UndoStep {
-    input: String,
+    input: Input,
     changes: usize,
     restore: Restore,
+}
+
+#[derive(Debug)]
+enum Input {
+    Typed(Arc<str>),
+    Loaded { command: String, text: Arc<str> },
+    Clear,
+}
+
+impl Input {
+    fn text(&self) -> Option<&Arc<str>> {
+        match self {
+            Self::Typed(text) | Self::Loaded { text, .. } => Some(text),
+            Self::Clear => None,
+        }
+    }
+
+    fn name(&self) -> Cow<'_, str> {
+        match self {
+            Self::Typed(text) => Cow::Owned(summary(text)),
+            Self::Loaded { command, .. } => Cow::Borrowed(command),
+            Self::Clear => Cow::Borrowed(CLEAR),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -92,8 +130,16 @@ struct World {
 }
 
 impl UndoHistory {
+    #[must_use]
+    pub(super) fn new(opening: Vec<Arc<str>>) -> Self {
+        Self {
+            settled: opening,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn run(&mut self, runtime: &mut Runtime, source: &str) -> nucleoid::Result<Value> {
-        self.run_step(runtime, source, || summary(source))
+        self.run_step(runtime, source, |_| Input::Typed(Arc::from(source)))
     }
 
     pub(super) fn load(
@@ -102,19 +148,22 @@ impl UndoHistory {
         command: &str,
         source: &str,
     ) -> nucleoid::Result<Value> {
-        self.run_step(runtime, source, || command.to_owned())
+        self.run_step(runtime, source, |history| Input::Loaded {
+            command: command.to_owned(),
+            text: history.shared(source),
+        })
     }
 
     fn run_step(
         &mut self,
         runtime: &mut Runtime,
         source: &str,
-        input: impl FnOnce() -> String,
+        input: impl FnOnce(&Self) -> Input,
     ) -> nucleoid::Result<Value> {
         let (value, transaction) = runtime.run_undoable(source)?;
         if !transaction.is_empty() {
             self.record(UndoStep {
-                input: input(),
+                input: input(self),
                 changes: transaction.len(),
                 restore: Restore::Rollback(transaction),
             });
@@ -122,12 +171,20 @@ impl UndoHistory {
         Ok(value)
     }
 
+    fn shared(&self, source: &str) -> Arc<str> {
+        self.settled
+            .iter()
+            .chain(self.steps.iter().filter_map(|step| step.input.text()))
+            .find(|kept| kept.as_ref() == source)
+            .map_or_else(|| Arc::from(source), Arc::clone)
+    }
+
     pub(super) fn clear(&mut self, runtime: &mut Runtime) {
         let graph = runtime.graph.clone();
         let state = mem::take(&mut runtime.state);
         runtime.clear();
         self.record(UndoStep {
-            input: CLEAR.to_owned(),
+            input: Input::Clear,
             changes: graph.len(),
             restore: Restore::World(Box::new(World { state, graph })),
         });
@@ -147,7 +204,7 @@ impl UndoHistory {
                 runtime.graph = world.graph;
             }
         }
-        format!("Undid '{}'.", step.input)
+        format!("Undid '{}'.", step.input.name())
     }
 
     fn record(&mut self, step: UndoStep) {
@@ -160,6 +217,10 @@ impl UndoHistory {
                 break;
             };
             self.changes = self.changes.saturating_sub(oldest.changes);
+            match oldest.input {
+                Input::Typed(text) | Input::Loaded { text, .. } => self.settled.push(text),
+                Input::Clear => self.settled = Vec::new(),
+            }
         }
         debug_assert!(self.steps.len() <= MAX_UNDO_STEPS);
         debug_assert_eq!(
@@ -188,7 +249,12 @@ pub(super) fn repl_editor() -> Result<DefaultEditor, ReadlineError> {
     Ok(editor)
 }
 
-pub(super) fn repl(runtime: &mut Runtime, mut json: bool, mut graph: bool) -> ExitCode {
+pub(super) fn repl(
+    runtime: &mut Runtime,
+    mut json: bool,
+    mut graph: bool,
+    opening: Vec<Arc<str>>,
+) -> ExitCode {
     let mut editor = match repl_editor() {
         Ok(editor) => editor,
         Err(error) => {
@@ -197,7 +263,7 @@ pub(super) fn repl(runtime: &mut Runtime, mut json: bool, mut graph: bool) -> Ex
         }
     };
     let mut pending = Pending::default();
-    let mut undo = UndoHistory::default();
+    let mut undo = UndoHistory::new(opening);
 
     println!("{REPL_TITLE}");
     println!("{REPL_TAGLINE}");
@@ -268,10 +334,18 @@ fn repl_command(
         ".undo" => println!("{}", undo.undo(runtime)),
         _ if command.starts_with(".json") => update_repl_setting(command, ".json", json),
         _ if command.starts_with(".graph") => update_repl_setting(command, ".graph", graph),
-        _ => match Load::parse(command) {
-            Some(load) => load_file(runtime, undo, command, &load, *json, *graph),
-            None => eprintln!("Unknown command '{command}'. Type .help for commands."),
-        },
+        _ => {
+            if let Some(load) = Load::parse(command) {
+                load_file(runtime, undo, command, &load, *json, *graph);
+            } else if let Some(save) = Save::parse(command) {
+                match undo.save(&save) {
+                    Ok(saved) => println!("{saved}"),
+                    Err(error) => eprintln!("{error}"),
+                }
+            } else {
+                eprintln!("Unknown command '{command}'. Type .help for commands.");
+            }
+        }
     }
     false
 }
@@ -377,6 +451,7 @@ fn print_repl_help() {
 .help            Show this help
 .json [on|off]   Toggle JSON result output
 .graph [on|off]  Toggle logic graph output
+.save FILE       Save the inputs that changed runtime state to a file
 .load FILE       Run a file in the session as one input
 .clear           Clear runtime state and graph
 .undo            Undo the last input that changed runtime state

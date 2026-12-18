@@ -1,7 +1,7 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use nucleoid::Runtime;
 
-use crate::interactive::Load;
+use crate::interactive::{Load, Save};
 
 use super::completion::Completion;
 use super::output::{Entry, Output, View};
@@ -237,7 +237,17 @@ impl App {
         }
     }
 
+    fn save(&self, save: &Save) -> Output {
+        match self.undo.save(save) {
+            Ok(saved) => Output::Message(output::visible(&saved.to_string(), false)),
+            Err(error) => Output::Error(output::visible(&error.to_string(), false)),
+        }
+    }
+
     fn command(&mut self, command: &str, runtime: &mut Runtime) -> Option<Output> {
+        if let Some(save) = Save::parse(command) {
+            return Some(self.save(&save));
+        }
         let mut words = command.split_whitespace();
         Some(match words.next().unwrap_or_default() {
             ".exit" | ".quit" if words.next().is_none() => return None,

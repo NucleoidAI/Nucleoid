@@ -39705,7 +39705,10 @@ assert(solo.map(s -> s.node), ["alone"])
   after a failed input, the order in which `.graph` lists a node's
   `updates` can differ from the order before the input. Undoing `.clear`
   brings back the whole state and graph it cleared.
-- **What it keeps.** Nothing else goes back. The transcript and the output
+- **What it keeps.** Nothing else goes back, apart from the program that
+  `.save` writes, which follows the state as
+  [interactive session saving](#interactive-session-saving) specifies.
+  The transcript and the output
   already printed, the input history, the `.json`, `.table` and `.graph`
   settings, the editor and chat modes, `--max-steps`, `--now` and the
   executed-assertion count stay as they are. A failed assertion is
@@ -39872,6 +39875,168 @@ assert(solo.map(s -> s.node), ["alone"])
   `.load`. At the accepted revision every `.load`
   line was an unknown command, such as
   `Unknown command '.load model.nuc'. Type .help for commands.`, printed on
+  standard error by the line REPL and shown as an error by the workspace.
+  No syntax, keyword, lexer token, built-in, command-line option, library
+  API or dependency is added.
+
+## Interactive session saving
+
+- [NUC 231](docs/nuc-0231.md) adds the `.save FILE` command to both
+  interactive front ends, the full-screen workspace and the line REPL.
+  `.save` writes the session's program to `FILE`: the text of every input
+  that changed the runtime's state and that neither `.undo` nor `.clear`
+  has taken back, in the order the inputs ran. Running the file builds
+  the session's state again, apart from the differences listed under
+  replaying.
+- **The path.** The path is the rest of the line after `.save` and the
+  whitespace that follows it, with its surrounding whitespace removed,
+  read exactly as [interactive file loading](#interactive-file-loading)
+  reads a `.load` path: whitespace inside the path belongs to it, quotes
+  are part of it, it is used without `~` or variable expansion, and a
+  relative path is resolved against the current working directory.
+- **The program.** The session keeps its program, a sequence of texts:
+  - A session opened with `-i` after a run, as
+    [interactive sessions after runs](#interactive-sessions-after-runs)
+    specifies, starts with the text of every source whose run kept its
+    changes, file arguments and `-e` programs in run order, one that
+    changed nothing included: every source when the run succeeded, failed
+    only in assertions or failed to render its last result, and the
+    sources before the failing one when a source's run failed. When a
+    source cannot be read or does not compile, nothing ran, and the
+    program starts empty, as in a session opened without sources.
+  - Every input that is a step of
+    [interactive session undo](#interactive-session-undo) adds the text
+    it ran: a line or a whole multi-line block of the line REPL, or the
+    workspace editor's text, as it ran. A `.load` step adds the file's
+    text as it was read, never the `.load` line.
+  - An input that fails, an input that changes nothing, such as an
+    expression, a query, a passing `assert` or a `.load` of a file that
+    changes nothing, and every command line, `.save` included, add
+    nothing.
+  - `.undo` takes the text of the step it undoes out of the program, and
+    undoing a `.clear` restores the program as it was before that
+    `.clear`. `.clear` empties the program, the opening sources included.
+  - When the undo history drops its oldest step, the step's text stays in
+    the program; when the dropped step is a `.clear`, the text from before
+    it is gone for good, since no `.undo` can bring it back.
+- **The file.** `.save` writes the program's texts in order, in UTF-8
+  without a byte order mark. Each text is written as it ran, without the
+  spaces, tabs, form feeds, carriage returns and line feeds at its end,
+  and followed by one line feed; a text left empty is not written. Line
+  breaks inside a text stay as they were, so a loaded file's CRLF line
+  breaks, those inside its strings included, stay CRLF. One line holding
+  only `pass` separates two written texts when the runtime's lexer,
+  reading each text alone, finds that the later text's first token is an
+  indent; that the earlier text's last tokens, its trailing line breaks,
+  `;` and dedents set aside, end with `:`, as in `class Room:`,
+  `class Room extends Base:` or `class Room:;`, or end with `class`, a
+  name, an optional parenthesized parameter list, `:` and a name, as in
+  `class Room: Base`, with no `;` right after them; or that it cannot
+  read one of the two texts. Without it, the later text would continue
+  the earlier text's block, or become the body of its class. Strings and
+  comments are tokens of their own, so `label = "class Room:"` needs no
+  separator. An empty program writes an empty file.
+- **Writing.** `.save` opens the path for writing, creating the file when
+  none exists and truncating it when one does, then writes the program's
+  texts into it in order as it goes and flushes what it has buffered. A
+  write that fails part way, as on a full disk, or a session killed while
+  it saves, can leave the file partly written; the state and the program
+  are unchanged, so `.save` can write the program again, to the same path
+  or another. `.save` runs nothing and reads no clock.
+- **Reporting.** Success reports `Saved <n> inputs to <path>.`, or
+  `Saved 1 input to <path>.`, where `<n>` counts the texts written, an
+  opening source and a loaded file's text as one each, and counts neither
+  `pass` lines nor texts left empty, and `<path>` is the path as typed,
+  rendered as the error message renders it, as in
+  `Saved 3 inputs to model.nuc.`.
+  The line REPL prints it on standard output, in plain text whatever
+  `.json` says, and prints no graph after it with `.graph on`, as for
+  `.clear` and `.undo`. The workspace adds one transcript entry, in either
+  mode, whose source is the `.save` line and whose message has no
+  diagnostics, escaping control characters as its other messages do.
+  `.save` changes neither the state nor the program and makes no undo
+  step, so `.undo` after it undoes the step before it, and it does not
+  change the session's exit status.
+- **Unwritable paths.** A path that cannot be opened for writing, or
+  written, such as a path in a missing folder or a folder, reports
+  `nucleoid: cannot write <path>: <reason>`, the counterpart of `.load`'s
+  read errors, with the operating system's reason, as in
+  `nucleoid: cannot write out/model.nuc: No such file or directory (os error 2)`.
+  The line REPL prints it on standard error, and the workspace adds it as
+  an error entry without diagnostics, escaping control characters as its
+  other messages do. The state and the program are unchanged.
+- **Usage.** `.save` without a path reports `Usage: .save FILE`, on
+  standard error in the line REPL and as an error entry in the workspace,
+  and changes nothing.
+- **Spelling.** A line is a `.save` command when, without its surrounding
+  whitespace, it is `.save` or begins with `.save` followed by whitespace.
+  Any other line that begins with `.save`, such as `.savex` or `.save:x`,
+  and any other capitalization, such as `.Save x`, stays an unknown
+  command, which changes nothing. While a multi-line block is pending in
+  the line REPL, a `.save` line belongs to the block, as every command
+  line does, and a workspace input of several lines is always source.
+  `save` stays an ordinary name in programs.
+- **History.** The `.save` line joins the input history as every command
+  line does, so recalling and entering it saves again.
+- **Replaying.** Running the saved file with `nucleoid FILE`, with
+  `nucleoid -i FILE`, or with `.load FILE` as the first input of a session
+  opened without sources, with the session's `--max-steps` and `--now`,
+  builds the state the session held when it saved: the same variables
+  with the same values and version histories, the same classes with the
+  same instances and properties, the same declarations and rules, and the
+  same logic graph, as queries, `.json`, `--json`, `.graph` and `--graph`
+  show them. The differences are those of running the texts as one file
+  instead of one by one:
+  - a top-level `return` ends the whole file, so after the inputs
+    `x = 1; return 7` and `y = 2` the replay leaves `y` undefined;
+  - a top-level `defer:` suite runs at the end of the file, not of its
+    input, so after `defer:` with the body `w = 1`, then `z = w`, the
+    replay fails with `ReferenceError: w is not defined (line 3, column 1)`;
+  - without `--now`, a clock read such as `t = Date.now()` reads the clock
+    again;
+  - `--max-steps` counts the whole file as one run, so with
+    `--max-steps 4` the inputs `a = [1, 2, 3].map(v -> v)` and
+    `b = [1, 2, 3].map(v -> v)` each run, while their file fails with
+    `TypeError: Step limit exceeded (line 2, column 1)`;
+  - an assertion that failed in a kept input fails again, so
+    `b = 2; assert(b, 3)` reports `assertion failed: expected 3, got 2`
+    again and `nucleoid FILE` exits with status 1, with the same state;
+  - names generated for anonymous instances come from one counter per
+    process that the inputs left out of the program also advance, those
+    that failed, were undone or cleared, and those that changed nothing,
+    such as a `try` whose body creates an instance and throws or a
+    `suppose` block, so after `class T`, the failing `T(); missing` and
+    `T()` the session's instance is `obj:1` and the replay's `obj:0`;
+  - after an input that failed, was undone or rolled back its own
+    changes, as a `try` whose body throws does, `.graph` can list a
+    node's `updates` and `observes` in another order, so after `a = 1`,
+    `b = a + 1`, `c = a + 2` and the failing `b = 5; missing` the session
+    lists `a`'s `updates` as `c, b` and the replay as `b, c`, with the
+    same values, rules, dependencies and propagation;
+  - a class header with a parent and no body that ends an indented block
+    with no line break after it, which only a workspace input, an `-e`
+    program or a file without a final line break can be, takes the parent
+    as the class's body, while the file gives it a line break that makes
+    it a syntax error: after the loaded file `if true:` with the body line
+    `    class Room: Base` and no final line break, the replay fails with
+    `SyntaxError: Unexpected the end of a block` and runs nothing.
+- **Equivalences.**
+  - Saving twice with no step in between writes the same bytes.
+  - For a saved file that runs without an error, `.save` writes the same
+    bytes again right after a session opens with `nucleoid -i FILE`, and
+    right after a `.load FILE` that changes the state as the first step of
+    a session opened without sources.
+- **Help and completion.** `.help` lists
+  `.save FILE       Save the inputs that changed runtime state to a file`
+  before the `.load FILE` line in both front ends. The workspace completes
+  `.save` from `.s`, `.sa` and `.sav`, and offers it after `.quit` among
+  the commands it completes from `.`. The path is not completed.
+- Every input and every command other than `.save` behaves exactly as
+  before, so a session that never types `.save` prints what it printed,
+  apart from the line `.help` gains and the workspace's completion of
+  `.save`. At the accepted revision every `.save` line was an unknown
+  command, such as
+  `Unknown command '.save model.nuc'. Type .help for commands.`, printed on
   standard error by the line REPL and shown as an error by the workspace.
   No syntax, keyword, lexer token, built-in, command-line option, library
   API or dependency is added.

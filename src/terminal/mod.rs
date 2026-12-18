@@ -7,6 +7,7 @@ mod pointer;
 mod view;
 
 use std::io;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crossterm::event::{
@@ -35,6 +36,7 @@ const HELP: &str = "\
 .graph [on|off]  Include the logic graph with subsequent results
 .editor          Switch to editor mode
 .chat            Switch to chat mode
+.save FILE       Save the inputs that changed runtime state to a file
 .load FILE       Run a file in the session as one input
 .clear           Clear runtime state and graph
 .undo            Undo the last input that changed runtime state
@@ -71,11 +73,16 @@ position/select text. Use the mouse wheel to scroll each pane; Shift-wheel
 scrolls results horizontally. Over completions, the wheel selects suggestions
 without scrolling the pane underneath. Pasted code is never executed automatically.";
 
-pub(super) fn run(runtime: &mut Runtime, json: bool, graph: bool) -> io::Result<()> {
+pub(super) fn run(
+    runtime: &mut Runtime,
+    json: bool,
+    graph: bool,
+    opening: Vec<Arc<str>>,
+) -> io::Result<()> {
     let _session = Session;
     let mut terminal = ratatui::try_init()?;
     execute!(io::stdout(), EnableMouseCapture, EnableBracketedPaste)?;
-    let mut app = App::new(json, graph);
+    let mut app = App::new_with_opening(json, graph, opening);
 
     loop {
         app.sparkle.advance(Instant::now());
@@ -195,6 +202,13 @@ impl App {
             dragging: false,
             sparkle: LogoSparkle::new(Instant::now()),
             regions: Regions::default(),
+        }
+    }
+
+    fn new_with_opening(json: bool, graph: bool, opening: Vec<Arc<str>>) -> Self {
+        Self {
+            undo: UndoHistory::new(opening),
+            ..Self::new(json, graph)
         }
     }
 

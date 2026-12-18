@@ -53,6 +53,7 @@ use std::io::{self, IsTerminal};
 use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use clap::{CommandFactory, Parser};
@@ -176,40 +177,55 @@ fn main() -> ExitCode {
     let origins: Vec<Origin<'_>> = cli.origins().collect();
     if origins.is_empty() {
         debug_assert!(!cli.check);
-        return session(&mut runtime, &cli);
+        return session(&mut runtime, &cli, Vec::new());
     }
 
     let run = execute(&mut runtime, origins, &cli);
     if !cli.interactive {
-        return run;
+        return run.code;
     }
 
     debug_assert!(!cli.check && !cli.stdin);
-    let interaction = session(&mut runtime, &cli);
-    if run == ExitCode::SUCCESS {
+    let interaction = session(&mut runtime, &cli, run.opening);
+    if run.code == ExitCode::SUCCESS {
         interaction
     } else {
-        run
+        run.code
     }
 }
 
-fn execute(runtime: &mut Runtime, origins: Vec<Origin<'_>>, cli: &Cli) -> ExitCode {
+#[derive(Debug)]
+struct Run {
+    code: ExitCode,
+    opening: Vec<Arc<str>>,
+}
+
+impl From<ExitCode> for Run {
+    fn from(code: ExitCode) -> Self {
+        Self {
+            code,
+            opening: Vec::new(),
+        }
+    }
+}
+
+fn execute(runtime: &mut Runtime, origins: Vec<Origin<'_>>, cli: &Cli) -> Run {
     let diagnostics = Diagnostics::new(Naming::of(&origins), cli.error_format);
-    let sources = match compile_all(origins, diagnostics) {
+    let sources = match compile_all(origins, diagnostics, cli) {
         Ok(sources) => sources,
-        Err(code) => return code,
+        Err(code) => return Run::from(code),
     };
 
     if cli.check {
-        return ExitCode::SUCCESS;
+        return Run::from(ExitCode::SUCCESS);
     }
 
-    run_all(runtime, &sources, diagnostics, cli)
+    run_all(runtime, sources, diagnostics, cli)
 }
 
-fn session(runtime: &mut Runtime, cli: &Cli) -> ExitCode {
+fn session(runtime: &mut Runtime, cli: &Cli, opening: Vec<Arc<str>>) -> ExitCode {
     if !cli.plain && io::stdin().is_terminal() && io::stdout().is_terminal() {
-        match terminal::run(runtime, cli.json, cli.graph) {
+        match terminal::run(runtime, cli.json, cli.graph, opening) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 eprintln!("nucleoid: terminal editor failed: {error}");
@@ -217,7 +233,7 @@ fn session(runtime: &mut Runtime, cli: &Cli) -> ExitCode {
             }
         }
     } else {
-        interactive::repl(runtime, cli.json, cli.graph)
+        interactive::repl(runtime, cli.json, cli.graph, opening)
     }
 }
 
@@ -286,12 +302,14 @@ struct ReadError<'input> {
 struct Source<'input> {
     origin: Origin<'input>,
     program: CompiledProgram,
+    text: Option<Arc<str>>,
 }
 
-fn compile_all(
-    origins: Vec<Origin<'_>>,
+fn compile_all<'input>(
+    origins: Vec<Origin<'input>>,
     diagnostics: Diagnostics,
-) -> Result<Vec<Source<'_>>, ExitCode> {
+    cli: &Cli,
+) -> Result<Vec<Source<'input>>, ExitCode> {
     let mut sources = Vec::with_capacity(origins.len());
 
     for origin in origins {
@@ -304,7 +322,11 @@ fn compile_all(
         };
 
         match CompiledProgram::new(&text) {
-            Ok(program) => sources.push(Source { origin, program }),
+            Ok(program) => sources.push(Source {
+                origin,
+                program,
+                text: cli.interactive.then(|| Arc::from(text)),
+            }),
             Err(error) => {
                 diagnostics.compile(origin, &error);
                 return Err(ExitCode::FAILURE);
@@ -317,13 +339,14 @@ fn compile_all(
 
 fn run_all(
     runtime: &mut Runtime,
-    sources: &[Source<'_>],
+    sources: Vec<Source<'_>>,
     diagnostics: Diagnostics,
     cli: &Cli,
-) -> ExitCode {
+) -> Run {
     debug_assert!(!sources.is_empty());
     let mut failures: Vec<(Origin<'_>, AssertionFailure)> = Vec::new();
     let mut last: Option<(Origin<'_>, Value)> = None;
+    let mut opening = Vec::new();
 
     for source in sources {
         let origin = source.origin;
@@ -336,32 +359,40 @@ fn run_all(
                         .map(|failure| (origin, failure)),
                 );
                 last = Some((origin, value));
+                opening.extend(source.text);
             }
             Err(error) => {
                 let _: Vec<AssertionFailure> = runtime.take_assertions();
                 diagnostics.run(runtime, origin, &error);
-                return ExitCode::FAILURE;
+                return Run {
+                    code: ExitCode::FAILURE,
+                    opening,
+                };
             }
         }
     }
 
     let Some((origin, value)) = last else {
-        return ExitCode::SUCCESS;
+        return Run {
+            code: ExitCode::SUCCESS,
+            opening,
+        };
     };
 
-    match render(runtime, &value, cli.json) {
-        Ok(rendered) => println!("{rendered}"),
+    let code = match render(runtime, &value, cli.json) {
+        Ok(rendered) => {
+            println!("{rendered}");
+            if cli.graph {
+                print_graph(runtime);
+            }
+            report(runtime, &failures, diagnostics)
+        }
         Err(error) => {
             diagnostics.render(origin, &error);
-            return ExitCode::FAILURE;
+            ExitCode::FAILURE
         }
-    }
-
-    if cli.graph {
-        print_graph(runtime);
-    }
-
-    report(runtime, &failures, diagnostics)
+    };
+    Run { code, opening }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]

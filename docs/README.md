@@ -153,7 +153,9 @@ Click/drag positions/selects editor text. `.help` documents all controls;
 changed runtime state, while Ctrl-Z only undoes edits to the input; see
 [Interactive session undo](#interactive-session-undo). `.load FILE` runs a
 file in the session as one input; see
-[Interactive file loading](#interactive-file-loading).
+[Interactive file loading](#interactive-file-loading). `.save FILE` writes
+the inputs that built the session's state to a file; see
+[Interactive session saving](#interactive-session-saving).
 
 Use `--plain` for the previous line-oriented REPL. Non-terminal stdin or stdout
 automatically uses that interface, preserving piped input, blank-line/EOF
@@ -9149,7 +9151,9 @@ This document is licensed under the Apache License, Version 2.0. See
   no step is left. It takes no argument, so `.undo 2` is an unknown
   command. The message is plain text whatever `.json` says, and no graph
   follows it.
-- Only the state and the graph go back. The transcript, the input history,
+- Only the state and the graph go back, with the program that
+  [`.save`](#interactive-session-saving) writes. The transcript,
+  the input history,
   the `.json`, `.table` and `.graph` settings, the editor and chat modes,
   `--max-steps` and `--now` stay, and `.undo` runs nothing and reads no
   clock. The workspace's editor and chat modes share one history, and with
@@ -9192,6 +9196,44 @@ This document is licensed under the Apache License, Version 2.0. See
   the block. The
   [normative contract](../nucleoid.spec.md#interactive-file-loading) gives
   the reporting, the errors and the equivalences.
+
+## Interactive session saving
+
+- [NUC 231](nuc-0231.md) adds `.save FILE` to the line REPL and the
+  full-screen workspace, much as Node's `.save` and IPython's `%save`
+  write a session to a file. `.save model.nuc` writes the inputs that
+  built the session's state, so a model built interactively can be read,
+  edited, versioned and run like any program, and `nucleoid -i model.nuc`
+  or `.load model.nuc` takes it up again.
+- The file holds every input that changed the state and that neither
+  `.undo` nor `.clear` took back, in the order the inputs ran, each as the
+  text that ran: a loaded file's text instead of its `.load` line, and
+  with [`-i`](#interactive-sessions-after-runs) the run's sources first.
+  Inputs that failed or changed nothing, and commands, are left out. Each
+  text ends with one line break, and a line `pass` separates two texts
+  where the second begins indented, or where the first ends with a class
+  header such as `class Room:`, which would take the next statement as the
+  class's body.
+- The path is read as [`.load`](#interactive-file-loading) reads it.
+  `.save` creates the file or truncates it and writes the program into it
+  as it goes, and reports `Saved 3 inputs to model.nuc.`, or
+  `nucleoid: cannot write <path>: <reason>` when the path cannot be
+  written; `.save` without a path reports `Usage: .save FILE`. A write
+  that fails part way, as on a full disk, or a session killed while it
+  saves, can leave the file partly written, and `.save` can then write it
+  again. `.save` is not a step of [`.undo`](#interactive-session-undo) and
+  changes nothing in the session.
+- Running the file rebuilds the session's state, except where one file
+  differs from separate inputs: a top-level `return` or `defer:` acts on
+  the whole file, clock reads without `--now` read the clock again,
+  `--max-steps` counts the whole file, failed assertions fail again,
+  anonymous instances are named from `obj:0` again, after inputs whose
+  changes were rolled back `.graph` can list `updates` in another order,
+  and a class header with a parent and no body that ends an indented
+  block and its text, as in a loaded file without a final line break,
+  fails once the file gives it a line break. The
+  [normative contract](../nucleoid.spec.md#interactive-session-saving)
+  gives the file, the writing, the messages and each exception.
 
 ## JSON diagnostics
 
