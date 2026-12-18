@@ -112,6 +112,25 @@ impl Expr {
             Expr::ConditionalMember { value, condition } => {
                 condition.contains_reasoning() || value.contains_reasoning()
             }
+            Expr::Quantified { .. } | Expr::Counted { .. } | Expr::Plural { .. } => {
+                self.binder_reasoning()
+            }
+            Expr::Call { callee, arguments } => {
+                callee.contains_reasoning() || arguments.iter().any(Expr::contains_reasoning)
+            }
+            Expr::List(items) => items.iter().any(Expr::contains_reasoning),
+            Expr::ObjectLiteral(entries) => {
+                entries.iter().any(|(_, value)| value.contains_reasoning())
+            }
+            Expr::SpreadObject(entries) => entries
+                .iter()
+                .any(|entry| entry.value().contains_reasoning()),
+            _ => self.object().is_some_and(Expr::contains_reasoning),
+        }
+    }
+
+    fn binder_reasoning(&self) -> bool {
+        match self {
             Expr::Quantified {
                 collection,
                 condition,
@@ -127,17 +146,13 @@ impl Expr {
                     || collection.contains_reasoning()
                     || condition.contains_reasoning()
             }
-            Expr::Call { callee, arguments } => {
-                callee.contains_reasoning() || arguments.iter().any(Expr::contains_reasoning)
+            Expr::Plural { groups, condition } => {
+                groups
+                    .iter()
+                    .any(|group| group.collection.contains_reasoning())
+                    || condition.contains_reasoning()
             }
-            Expr::List(items) => items.iter().any(Expr::contains_reasoning),
-            Expr::ObjectLiteral(entries) => {
-                entries.iter().any(|(_, value)| value.contains_reasoning())
-            }
-            Expr::SpreadObject(entries) => entries
-                .iter()
-                .any(|entry| entry.value().contains_reasoning()),
-            _ => self.object().is_some_and(Expr::contains_reasoning),
+            _ => false,
         }
     }
 

@@ -3535,6 +3535,20 @@ ann.age = 37
 card
 # return: {"name":"Ann","age":37}
 ---
+# Nucleoid lists the instances that meet a condition with a plural description
+
+class Product
+tea = Product(stock=3, min=5)
+jam = Product(stock=1, min=1)
+reorder = those p in Product: p.stock < p.min
+assert: reorder, [tea]
+salt = Product(stock=9, min=7)
+jam.stock = 0
+assert: reorder, [tea, jam]
+salt.stock = 6
+reorder.length
+# return: 3
+---
 # Nucleoid states that most instances meet a condition with most
 
 class Player

@@ -73,7 +73,7 @@ impl<'a> Ast<'a> {
             | Expr::Xor { .. }
             | Expr::Model => Ast::Reason(reason::Reason::new(node)),
             Expr::Version { .. } => Ast::Version(version::Version::new(node)),
-            Expr::Quantified { .. } | Expr::Counted { .. } => {
+            Expr::Quantified { .. } | Expr::Counted { .. } | Expr::Plural { .. } => {
                 Ast::Quantified(quantified::Quantified::new(node))
             }
         }

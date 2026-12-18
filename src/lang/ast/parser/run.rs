@@ -14,6 +14,7 @@ use super::paths::Paths;
 use super::patterns::Patterns;
 use super::percentages::Percentages;
 use super::picks::Picks;
+use super::plurals::Plurals;
 use super::return_values::ReturnValues;
 use super::rows::Rows;
 use super::throws::Throws;
@@ -39,6 +40,7 @@ pub(super) struct Run {
     pub(super) percentages: Percentages,
     pub(super) members: Members,
     pub(super) path_groups: PathGroups,
+    pub(super) plurals: Plurals,
 }
 
 impl Run {
@@ -62,6 +64,7 @@ impl Run {
         percentages: Percentages::Accepted,
         members: Members::Accepted,
         path_groups: PathGroups::Accepted,
+        plurals: Plurals::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -157,6 +160,11 @@ impl Run {
     pub(super) const PATH_GROUPED: Self = Self {
         path_groups: PathGroups::Read,
         ..Self::CONDITIONED
+    };
+
+    pub(super) const PLURAL: Self = Self {
+        plurals: Plurals::Read,
+        ..Self::PATH_GROUPED
     };
 
     pub(super) fn without_members(self) -> Self {

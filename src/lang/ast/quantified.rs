@@ -36,6 +36,7 @@ impl<'a> Quantified<'a> {
                 let count = runtime.evaluate(count, scope)?;
                 runtime.evaluate_counted(*counting, &count, binder, collection, condition, scope)
             }
+            Expr::Plural { groups, condition } => runtime.evaluate_plural(groups, condition, scope),
             _ => Err(Error::type_error(format!(
                 "{} is not a quantifier",
                 self.node
@@ -45,7 +46,11 @@ impl<'a> Quantified<'a> {
 }
 
 impl Runtime {
-    fn members(&mut self, collection: &Expr, scope: &mut Scope) -> Result<Option<Vec<Value>>> {
+    pub(super) fn members(
+        &mut self,
+        collection: &Expr,
+        scope: &mut Scope,
+    ) -> Result<Option<Vec<Value>>> {
         let members = match self.evaluate(collection, scope)? {
             Value::List(items) => Some(items),
             Value::Class(name) => self.population(&name),

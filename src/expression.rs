@@ -10,7 +10,7 @@ pub(crate) use children::visit_children;
 
 use crate::error::Result;
 use crate::lang::ast::identifier::SNAPSHOT;
-use crate::lang::ast::{BinaryOp, Expr, FunctionBody, UnaryOp};
+use crate::lang::ast::{BinaryOp, BinderGroup, Expr, FunctionBody, UnaryOp};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
 
@@ -193,14 +193,52 @@ fn roots(
                 roots(count, resolve(count), resolve, required, found);
             }
             roots(collection, resolve(collection), resolve, required, found);
-            let mut bound = Vec::new();
-            roots(condition, resolve(condition), resolve, required, &mut bound);
-            found.extend(bound.into_iter().filter(|name| name != binder));
+            bound_roots(condition, &[binder.as_str()], resolve, required, found);
+        }
+        Expr::Plural { groups, condition } => {
+            plural_roots(groups, condition, resolve, required, found);
         }
         _ => visit_children(expression, &mut |child| {
             roots(child, resolve(child), resolve, required, found);
         }),
     }
+}
+
+fn plural_roots(
+    groups: &[BinderGroup],
+    condition: &Expr,
+    resolve: &impl Fn(&Expr) -> bool,
+    required: bool,
+    found: &mut Vec<String>,
+) {
+    let mut binders = Vec::with_capacity(groups.len());
+    for group in groups {
+        bound_roots(&group.collection, &binders, resolve, required, found);
+        binders.push(group.binder.as_str());
+    }
+    bound_roots(condition, &binders, resolve, required, found);
+}
+
+fn bound_roots(
+    expression: &Expr,
+    binders: &[&str],
+    resolve: &impl Fn(&Expr) -> bool,
+    required: bool,
+    found: &mut Vec<String>,
+) {
+    let mut bound = Vec::new();
+    roots(
+        expression,
+        resolve(expression),
+        resolve,
+        required,
+        &mut bound,
+    );
+    found.extend(
+        bound
+            .into_iter()
+            .filter(|name| !binders.contains(&name.as_str())),
+    );
 }
 
 fn class_reference(expression: &Expr, found: &mut Option<String>) {

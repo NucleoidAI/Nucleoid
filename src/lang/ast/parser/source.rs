@@ -157,11 +157,19 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_path_groups() {
+        let failed = if self.mentions_path_groups() {
+            match self.attempt_run(parse, line_breaks, Run::PATH_GROUPED) {
+                Ok(parsed) => return Ok(parsed),
+                Err(grouped) => furthest(failed, grouped),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_plurals() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::PATH_GROUPED)
-            .map_err(|grouped| furthest(failed, grouped))
+        self.attempt_run(parse, line_breaks, Run::PLURAL)
+            .map_err(|plural| furthest(failed, plural))
     }
 
     pub(super) fn attempt_accepted_runs<T>(

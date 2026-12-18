@@ -4,7 +4,7 @@ use super::expression::PathTarget;
 use super::{ArgumentContext, ExpressionContext, Parser, PythonCondition};
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Token};
-use crate::lang::ast::{Axis, Expr, ObjectEntry, Stmt, UnaryOp};
+use crate::lang::ast::{Axis, BinderGroup, Expr, ObjectEntry, Stmt, UnaryOp};
 
 pub(super) fn begins_expression(token: &Token) -> bool {
     matches!(
@@ -92,6 +92,7 @@ fn push_children<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) 
             pending.extend([source, other].map(Box::as_mut));
         }
         Expr::Quantified { .. } | Expr::Counted { .. } => push_quantified(expression, pending),
+        Expr::Plural { groups, condition } => push_plural(groups, condition, pending),
         Expr::Slice { object, start, end } => push_parts(object, [start, end], pending),
         Expr::SteppedSlice {
             object,
@@ -154,6 +155,15 @@ fn push_quantified<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>
     {
         pending.extend([collection, condition].map(Box::as_mut));
     }
+}
+
+fn push_plural<'a>(
+    groups: &'a mut [BinderGroup],
+    condition: &'a mut Expr,
+    pending: &mut Vec<&'a mut Expr>,
+) {
+    pending.extend(groups.iter_mut().map(|group| &mut group.collection));
+    pending.push(condition);
 }
 
 fn push_branches<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) {

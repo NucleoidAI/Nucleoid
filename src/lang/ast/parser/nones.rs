@@ -1,8 +1,10 @@
 use super::Parser;
 use super::descriptions::Descriptions;
 use super::majorities::Majorities;
+use super::plurals::Plurals;
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Spanned, Token};
+use crate::lang::ast::plural::THOSE;
 use crate::lang::ast::{Expr, Quantifier};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -11,15 +13,15 @@ pub(super) enum Nones {
     Read,
 }
 
-fn names(token: &Token, quantifier: Quantifier) -> bool {
-    matches!(token, Token::Identifier(name) if name == quantifier.as_str())
+fn names(token: &Token, word: &str) -> bool {
+    matches!(token, Token::Identifier(name) if name == word)
 }
 
-fn opens(tokens: &[Spanned], quantifier: Quantifier) -> bool {
+fn opens(tokens: &[Spanned], word: &str) -> bool {
     matches!(
         tokens,
-        [word, binder, keyword, ..]
-            if names(&word.token, quantifier)
+        [opener, binder, keyword, ..]
+            if names(&opener.token, word)
                 && matches!(binder.token, Token::Identifier(_))
                 && keyword.token == Token::Keyword(Keyword::In)
     )
@@ -27,18 +29,15 @@ fn opens(tokens: &[Spanned], quantifier: Quantifier) -> bool {
 
 impl Parser {
     pub(super) fn mentions_nones(&self) -> bool {
-        self.mentions_opener(Quantifier::None)
+        self.mentions_opener(Quantifier::None.as_str())
     }
 
-    pub(super) fn mentions_opener(&self, quantifier: Quantifier) -> bool {
-        self.tokens
-            .windows(3)
-            .any(|tokens| opens(tokens, quantifier))
-            || self.templates_mention(quantifier.as_str())
+    pub(super) fn mentions_opener(&self, word: &str) -> bool {
+        self.tokens.windows(3).any(|tokens| opens(tokens, word)) || self.templates_mention(word)
     }
 
     pub(super) fn none_at(&self, offset: usize) -> bool {
-        self.run.nones == Nones::Read && self.opener_at(offset, Quantifier::None)
+        self.run.nones == Nones::Read && self.opener_at(offset, Quantifier::None.as_str())
     }
 
     pub(super) fn binder_word_at(&self, offset: usize) -> Option<Quantifier> {
@@ -53,12 +52,12 @@ impl Parser {
         }
     }
 
-    pub(super) fn opener_at(&self, offset: usize, quantifier: Quantifier) -> bool {
+    pub(super) fn opener_at(&self, offset: usize, word: &str) -> bool {
         opens(
             self.tokens
                 .get(self.position + offset..)
                 .unwrap_or_default(),
-            quantifier,
+            word,
         )
     }
 
@@ -73,13 +72,16 @@ impl Parser {
             .and_then(|index| self.tokens.get(index))
             .map(|spanned| &spanned.token)
         {
-            Some(token) if names(token, Quantifier::None) => self.run.nones = Nones::Accepted,
-            Some(token) if names(token, Quantifier::The) => {
+            Some(token) if names(token, Quantifier::None.as_str()) => {
+                self.run.nones = Nones::Accepted;
+            }
+            Some(token) if names(token, Quantifier::The.as_str()) => {
                 self.run.descriptions = Descriptions::Accepted;
             }
-            Some(token) if names(token, Quantifier::Most) => {
+            Some(token) if names(token, Quantifier::Most.as_str()) => {
                 self.run.majorities = Majorities::Accepted;
             }
+            Some(token) if names(token, THOSE) => self.run.plurals = Plurals::Accepted,
             _ => return parse(self),
         }
         let parsed = parse(self);

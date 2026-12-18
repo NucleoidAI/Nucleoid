@@ -7983,6 +7983,57 @@ unique(3)
   [all-distinct quantifiers](../nucleoid.spec.md#all-distinct-quantifiers)
   section.
 
+### Plural descriptions
+
+```
+class Product
+tea = Product(stock=3, min=5)
+jam = Product(stock=1, min=1)
+reorder = those p in Product: p.stock < p.min
+assert: reorder, [tea]
+salt = Product(stock=9, min=7)
+jam.stock = 0
+assert: reorder, [tea, jam]
+salt.stock = 6
+reorder.length
+```
+
+- This is the complete
+  `Nucleoid lists the instances that meet a condition with a plural description`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `3`.
+- [NUC 228](nuc-0228.md) adds `those NAME in COLLECTION: CONDITION`, the
+  plural of the definite description `the`. It is a new list of the
+  members of the collection whose condition is truthy, in collection order.
+  Every member is tested, and members are listed, not distinct values, so
+  `those v in [1, 1, 2]: v == 1` is `[1, 1]`.
+- `reorder` above lists the products whose stock is below their minimum:
+  `tea` at first, then `jam` once its stock drops, then `salt` too. The
+  collection and the condition read as in `all`, `any` and `the`: the
+  condition reads enclosing binders, parameters, `this` and the instance of
+  a class-level rule, a null collection stores `null`, and any other value
+  that is not a list or a class's instances raises
+  `TypeError("<collection> is not a collection")`. A declaration that holds
+  a description is live.
+- With binder groups, as `all` and `any` take them,
+  `those x in xs, y in ys: CONDITION` lists one record `{x: ..., y: ...}`
+  for each pair of members that meets the condition, in the nested order,
+  the first group outermost. A later group's collection may read an
+  earlier binder, as in `those t in Team, w in t.members: w.hours > t.limit`,
+  and a null later collection adds no record for its tuple.
+- A list is truthy even when it is empty, so a header tests a description's
+  `length`, as in `if (those v in xs: v > 9).length: ...`. Parenthesize a
+  description to read from it, as in `(those o in Order: o.late).length`.
+- `those` stays an ordinary name. Only an input that the accepted parser and
+  its later runs reject is read with plural descriptions, so without the
+  description's colon `those v in xs` stays two juxtaposed statements, a
+  guard such as `those x in xs if x > 1: x` is not read, and the top level
+  of a template interpolation needs parentheses:
+  `` `${(those x in xs: x)}` ``. Mustache groups never read them, so
+  `"{{those x in xs: x}}"` stays text.
+- The authoritative contract is the
+  [plural descriptions](../nucleoid.spec.md#plural-descriptions) section.
+
 ### Hypotheticals
 
 - `suppose PREMISE:` followed by a suite runs the premise statement and the
@@ -8143,6 +8194,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | A `the` definite description over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | A `most` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `all distinct` or `every distinct` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
+| A `those` plural description over a value that is neither null nor a list or a declared class's instances, in any of its groups | `<collection> is not a collection` |
 | An `in`, `not in` or `!in` membership test over a value that is neither null nor a list, a string or a declared class's instances | `<collection> is not a collection` |
 | A `depth` stage limit that is neither `null`, undefined nor a non-negative integer number | `<limit> is not a non-negative integer` |
 | A two-name `for key, value of source` loop over a value that is not an object | `<source> is not an object` |
@@ -8604,6 +8656,8 @@ all x in xs, y in ys: condition       the condition holds for every pair of memb
 any x in xs, y in ys: condition       some pair of members meets the condition (NUC 207)
 all distinct name in coll: key        true when no two members give equal keys (NUC 204)
 every distinct name in coll: key      the same quantifier as all distinct (NUC 204)
+those name in collection: condition   a new list of the members that meet the condition (NUC 228)
+those x in xs, y in ys: condition     one record {x, y} per pair of members that meets it (NUC 228)
 (all name in collection: condition)   parenthesize to combine with what follows (NUC 62)
 suppose premise: suite                run premise and suite, then roll both back (NUC 65)
 suppose: suite                        a hypothetical without a premise (NUC 65)

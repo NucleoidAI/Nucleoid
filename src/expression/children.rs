@@ -1,5 +1,5 @@
 use crate::lang::ast::reason::{self, Link};
-use crate::lang::ast::{Axis, Expr, FunctionBody, TemplatePart};
+use crate::lang::ast::{Axis, BinderGroup, Expr, FunctionBody, TemplatePart};
 
 /// Visits immediate expression children without entering a function's scope.
 pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
@@ -46,6 +46,7 @@ pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'
         | Expr::Conditional { .. }
         | Expr::ConditionalMember { .. } => visit_operands(expression, visit),
         Expr::Quantified { .. } | Expr::Counted { .. } => visit_quantified(expression, visit),
+        Expr::Plural { groups, condition } => visit_plural(groups, condition, visit),
         Expr::Destructured { body, .. } => visit_body(body, visit),
         Expr::Null
         | Expr::Bool(_)
@@ -142,6 +143,17 @@ fn visit_quantified<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) 
     }
 }
 
+fn visit_plural<'a>(
+    groups: &'a [BinderGroup],
+    condition: &'a Expr,
+    visit: &mut impl FnMut(&'a Expr),
+) {
+    for group in groups {
+        visit(&group.collection);
+    }
+    visit(condition);
+}
+
 fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
     match expression {
         Expr::Unary { operand, .. }
@@ -164,6 +176,7 @@ fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
         }
         Expr::Quantified { .. }
         | Expr::Counted { .. }
+        | Expr::Plural { .. }
         | Expr::Member { .. }
         | Expr::Transitive { .. }
         | Expr::TransitiveGroup { .. }

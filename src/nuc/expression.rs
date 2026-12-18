@@ -5,7 +5,7 @@
 use crate::error::{Error, Result};
 use crate::lang::ast::identifier::SNAPSHOT;
 use crate::lang::ast::reason::{self, Link};
-use crate::lang::ast::{Axis, Expr, ObjectEntry, Stmt, TemplatePart, literal};
+use crate::lang::ast::{Axis, BinderGroup, Expr, ObjectEntry, Stmt, TemplatePart, literal};
 use crate::nuc::Outcome;
 use crate::runtime::{MAX_DEPTH, Runtime};
 use crate::scope::Scope;
@@ -72,6 +72,7 @@ impl Runtime {
             | Expr::Template(_)
             | Expr::Interpolated(_) => self.freeze_collection(expression, scope),
             Expr::Pick { object, properties } => self.freeze_pick(object, properties, scope),
+            Expr::Plural { groups, condition } => self.freeze_plural(groups, condition, scope),
             Expr::Reason { .. }
             | Expr::Depth { .. }
             | Expr::Path { .. }
@@ -224,6 +225,22 @@ impl Runtime {
         Ok(Expr::Subscript {
             object,
             axes: frozen,
+        })
+    }
+
+    fn freeze_plural(
+        &mut self,
+        groups: &[BinderGroup],
+        condition: &Expr,
+        scope: &mut Scope,
+    ) -> Result<Expr> {
+        let mut frozen = groups.to_vec();
+        if let Some(first) = frozen.first_mut() {
+            first.collection = self.freeze(&first.collection, scope)?;
+        }
+        Ok(Expr::Plural {
+            groups: frozen,
+            condition: Box::new(condition.clone()),
         })
     }
 

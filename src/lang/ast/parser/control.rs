@@ -127,7 +127,7 @@ impl Parser {
             *count_end = offset + prefix.binder;
             return true;
         }
-        offset >= *count_end && self.binder_word_at(offset).is_some()
+        offset >= *count_end && (self.binder_word_at(offset).is_some() || self.plural_at(offset))
     }
 
     pub(super) fn while_condition(&mut self) -> Option<Expr> {

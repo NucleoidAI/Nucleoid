@@ -1,5 +1,6 @@
 mod axes;
 mod members;
+mod plurals;
 
 use std::fmt;
 
@@ -401,6 +402,7 @@ impl fmt::Display for Shown<'_> {
                 condition,
             } => self.quantified(f, *quantifier, binder, collection, condition),
             Expr::Counted { .. } => self.counted(f),
+            Expr::Plural { groups, condition } => self.plural(f, groups, condition),
             Expr::Of { noun, operand } => write_of(f, noun.as_str(), self.inner(operand)),
             Expr::Enum(members) => write!(f, "enum{{{}}}", join(members)),
         }

@@ -3865,6 +3865,40 @@ team
   over the population, so the user created after it joins the list. See the
   [root contract](nucleoid.spec.md#property-picks).
 
+## Plural descriptions
+
+**Plural descriptions pair every project with its late tasks**
+
+```nuc
+class Project
+class Task
+draft = Task(due=5)
+tests = Task(due=9)
+site = Project(deadline=8, tasks=[draft, tests])
+app = Project(deadline=4, tasks=[draft])
+late = those p in Project, t in p.tasks: t.due > p.deadline
+assert: late, [{p: site, t: tests}, {p: app, t: draft}]
+tests.due = 7
+app.tasks.push(tests)
+assert: late, [{p: app, t: draft}, {p: app, t: tests}]
+Project(deadline=6, tasks=[tests])
+late.length
+# return: 3
+```
+
+- [NUC 228](docs/nuc-0228.md) adds the plural description
+  `those NAME in COLLECTION: CONDITION`, the new list of the collection's
+  members that meet the condition, in collection order. With several
+  binders, `those NAME in COLLECTION, NAME in COLLECTION: CONDITION` lists
+  one record per tuple of members that meets the condition, with one
+  property per binder.
+- `late` pairs every project with each of its tasks that is due after the
+  project's deadline. The second binder ranges over each project's own
+  `tasks`, and the condition compares the task with its project. `late`
+  stays live: moving a due date, adding a task to a project and creating a
+  project each re-derive it. See the
+  [root contract](nucleoid.spec.md#plural-descriptions).
+
 ## Most quantifiers
 
 **Most quantifiers stop most sensors from running over their limits**

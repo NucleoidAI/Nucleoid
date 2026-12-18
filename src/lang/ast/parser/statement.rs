@@ -416,8 +416,11 @@ impl Parser {
 
     pub(super) fn clause_before_colon(&mut self) -> Option<Expr> {
         let clause = self.clause_expression().ok()?;
-        let owns_colon = self.check(&Token::Colon) && !self.ends_with_lambda_word();
-        owns_colon.then_some(clause)
+        self.owns_colon().then_some(clause)
+    }
+
+    pub(super) fn owns_colon(&self) -> bool {
+        self.check(&Token::Colon) && !self.ends_with_lambda_word()
     }
 
     fn ends_with_lambda_word(&self) -> bool {

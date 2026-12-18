@@ -10,6 +10,8 @@ const AT: &str = "at";
 
 const DISTINCT: &str = "distinct";
 
+const THOSE: &str = "those";
+
 #[derive(Default)]
 pub(super) struct Pending {
     pub(super) source: String,
@@ -416,7 +418,7 @@ fn opens_distinct(window: &[Spanned]) -> bool {
 
 fn opens_binder_word(word: &Token, binder: &Token, keyword: &Token) -> bool {
     matches!(word, Token::Identifier(name)
-        if BINDER_WORDS.iter().any(|quantifier| name == quantifier.as_str()))
+        if name == THOSE || BINDER_WORDS.iter().any(|quantifier| name == quantifier.as_str()))
         && matches!(binder, Token::Identifier(_))
         && *keyword == Token::Keyword(Keyword::In)
 }

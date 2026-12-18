@@ -5541,6 +5541,36 @@ bot.pos
   `bot.pos`. See [NUC 201](nuc-0201.md) and the
   [root contract](../nucleoid.spec.md#property-picks).
 
+## Plural descriptions
+
+**Plural descriptions check that every desk serves its visitors in order of arrival**
+
+```nuc
+class Desk
+class Visitor
+front = Desk(queue=[])
+fair = all d in Desk: (those v in Visitor: v.desk == d) == d.queue
+assert: fair, true
+ana = Visitor(desk=front)
+assert: fair, false
+front.queue.push(ana)
+assert: fair, true
+front.queue = [Visitor(desk=front), ana]
+fair
+# return: false
+```
+
+- `fair` holds when, at every desk, the visitors who chose the desk, in the
+  order they arrived, are exactly its queue. The description reads the
+  quantifier's binder `d` in place, which a callback cannot:
+  `Visitor.filter(v -> v.desk == d)` there raises
+  `ReferenceError("d is not defined")`.
+- A new visitor makes `fair` false until the queue holds her. The
+  description lists the visitors in the order they were created, so a
+  queue that puts a later visitor before an earlier one is unfair again.
+  See [NUC 228](nuc-0228.md) and the
+  [root contract](../nucleoid.spec.md#plural-descriptions).
+
 ## Most quantifiers
 
 **Most quantifiers find the party that holds most seats**

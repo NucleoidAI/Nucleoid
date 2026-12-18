@@ -49,8 +49,11 @@ impl Parser {
     }
 
     fn starts_binder_group(&self) -> bool {
-        self.run.binder_groups == BinderGroups::Read
-            && self.check(&Token::Comma)
+        self.run.binder_groups == BinderGroups::Read && self.starts_later_group()
+    }
+
+    pub(super) fn starts_later_group(&self) -> bool {
+        self.check(&Token::Comma)
             && matches!(self.peek_at(1), Token::Identifier(_))
             && self.peek_at(2) == &Token::Keyword(Keyword::In)
     }

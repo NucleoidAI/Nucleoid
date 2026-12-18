@@ -25,6 +25,7 @@ pub mod object;
 pub mod operator;
 pub mod parameter;
 pub mod parser;
+mod plural;
 pub mod quantified;
 pub mod reason;
 mod set_operation;
@@ -38,6 +39,7 @@ pub use counting::Counting;
 pub use destructured::ListPattern;
 pub use parameter::ParameterDefault;
 pub use parser::{Program, parse, parse_expression, parse_program};
+pub use plural::BinderGroup;
 pub use set_operation::SetOperation;
 pub use subscript::Axis;
 pub use transitive::Repetition;
@@ -329,6 +331,10 @@ pub enum Expr {
         count: Box<Expr>,
         binder: String,
         collection: Box<Expr>,
+        condition: Box<Expr>,
+    },
+    Plural {
+        groups: Vec<BinderGroup>,
         condition: Box<Expr>,
     },
     /// `NOUN of OPERAND` (NUC 75): a list query named by a noun, written as a

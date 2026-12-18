@@ -28,6 +28,7 @@ mod paths;
 mod patterns;
 mod percentages;
 mod picks;
+mod plurals;
 mod postfix;
 mod precedence;
 mod predicate;
@@ -50,7 +51,8 @@ use std::collections::{BTreeMap, HashMap};
 use super::lexer::{Keyword, MustacheString, Spanned, Token};
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::{
-    BinaryOp, Expr, ListPattern, LogicalOp, Parameter, ParameterDefault, Quantifier, Stmt,
+    BinaryOp, BinderGroup, Expr, ListPattern, LogicalOp, Parameter, ParameterDefault, Quantifier,
+    Stmt,
 };
 use crate::reasoning::Stage;
 use at_variable::Rejection;
@@ -196,6 +198,7 @@ struct Parser {
     while_conditions: HashMap<(usize, usize), Option<LoopCondition>>,
     counted_prefixes: Prefixes<(Expr, String, Expr)>,
     binder_prefixes: Prefixes<(Quantifier, String, Expr)>,
+    plural_prefixes: Prefixes<Vec<BinderGroup>>,
     indexed_prefixes: Prefixes<(Expr, String)>,
     if_statements: usize,
     guarded_assignment_depth: Option<usize>,
@@ -299,6 +302,7 @@ impl Parser {
             while_conditions: HashMap::new(),
             counted_prefixes: HashMap::new(),
             binder_prefixes: HashMap::new(),
+            plural_prefixes: HashMap::new(),
             indexed_prefixes: HashMap::new(),
             if_statements: 0,
             guarded_assignment_depth: None,

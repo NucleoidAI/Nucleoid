@@ -9744,6 +9744,189 @@ t.promote(bob)
   specify the executable behavior. `tests/all_distinct_quantifiers.rs`
   executes the rest, the native REPL's buffering included.
 
+## Plural descriptions
+
+- [NUC 228](docs/nuc-0228.md) adds the plural description
+  `those NAME in COLLECTION: CONDITION` beside the definite description of
+  [Definite descriptions](#definite-descriptions). It is a new list of the
+  members of the collection that meet the condition, in collection order:
+  with `xs = [1, 5, 2, 7]`, `those v in xs: v > 4` is `[5, 7]` and
+  `those v in xs: v > 9` is `[]`. With several binder groups, written as
+  [Quantifier binder groups](#quantifier-binder-groups) writes them,
+  `those NAME in COLLECTION, NAME in COLLECTION: CONDITION` lists one record
+  for each tuple of members that meets the condition: with `ys = [3, 6]`,
+  `those x in xs, y in ys: x + y == 8` is `[{x: 5, y: 3}, {x: 2, y: 6}]`.
+  No token, keyword, error type or message is added, and `those` stays an
+  ordinary identifier.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before: the accepted passes and the
+  runs of [Multi-property transitive paths](#multi-property-transitive-paths)
+  and the runs before them, with every retry pass, probe and tentative
+  statement they hold. Only when all of them fail, and the tokens hold the
+  name `those` directly followed by a name and the keyword `in`, or a
+  template, f-string or string template whose text holds `those`, the
+  sequence runs once more, reading plural descriptions in every pass,
+  probe, tentative statement and template interpolation, with the readings
+  of the multi-property path run. Its first success is the result. When it
+  fails too, the input reports whichever error lies further into the
+  source, by line and column, the earlier one on a tie. So every input that
+  the accepted parser parses keeps its parse and behavior: the juxtaposed
+  statements `those v in xs`, which read `those` and the membership test
+  `v in xs`, `r = those x: x` and `r = those x in xs if x > 1: x`, which
+  read the variable `those`, `those = 5`, `those + 1`, `those(2)`,
+  `{those: 1}`, `x.those`, `Those`, `all those in xs: those > 0`,
+  `those x in lambda: x`, and `exactly those x in xs: x`, a counting
+  quantifier whose count is the variable `those`. `parse_expression` keeps
+  returning the name `those` for `those x in xs: x`, its accepted result.
+- **Recognition.** In that final run a plural description starts where an
+  operand begins, outside the top level of a template interpolation, when
+  these follow each other: the name `those`, a binder name, the keyword
+  `in` and a complete collection, then any number of further groups, each
+  a `,`, a binder name, the keyword `in` and a complete collection, and the
+  `:` that ends the last collection. The parser reads them tentatively, and
+  when any part is missing or does not parse it consumes nothing and reads
+  the tokens as the accepted parser does, so a juxtaposition without the
+  colon keeps its reading there too. After the colon the condition is
+  required. A comma that does not start a group keeps the accepted error:
+  `those v in xs, w: v`, the trailing `those v in xs, w in xs,: v` and the
+  two-name binder `those a, b in xs: a < b` raise
+  `SyntaxError("Unexpected ','")`, while a comma inside a collection's own
+  brackets or call belongs to it, as in `those v in f(a, b), w in ws: v`. A
+  counting quantifier's count that ends with the name `those`, such as
+  `those` itself, is read as the accepted parser reads it, without plural
+  descriptions. At the top level of a template interpolation, whose
+  trailing tokens are ignored, `` `${those x in xs: x > 5}` `` still
+  renders the variable `those`; parenthesize the description there, as in
+  `` `${(those x in xs: x > 5)}` ``.
+- **Mustache groups never read plural descriptions,** in any pass or run
+  of their own parse sequence, so `"{{those x in xs: x}}"` and
+  `"{{(those x in xs: x)}}"` are those strings.
+- **The collections and the condition** read as in the quantifiers. Each
+  collection is a complete expression that ends at the `,` of the next
+  group or at the description's own `:`, parsed like the source of a `for`
+  header, and a last collection that ends with the name `lambda`, whose
+  colon an accepted lambda owns, does not start a description. The
+  condition is a complete expression that extends as far right as
+  possible, so `those v in xs: v > 1 ?? 0` tests `v > 1 ?? 0` for each
+  member; in a statement header or another clause, the clause's own `:`
+  ends it. Parenthesize a description to combine it with what follows, as
+  in `(those o in Order: o.late).length`. A description is one logical
+  line; parentheses and brackets continue it across lines.
+- **One binder.** The collection is evaluated once. A declared class yields
+  its instances in population order and depends on the population. A list,
+  including a reasoning selection such as `why c`, yields its items. A null
+  or undefined collection tests no member and yields undefined, which a
+  declaration stores as `null`. Any other value, a string included, raises
+  `TypeError("<collection> is not a collection")`, naming the collection's
+  path or canonical source. For each member in order, the binder is bound
+  to it in a new innermost frame and the condition is tested with the
+  truthiness of `if`, spending one step as a quantifier's test does. The
+  description is a new list of the members whose condition is truthy, in
+  collection order. Every member is tested; nothing stops the walk early.
+  Members are listed, not distinct values, so
+  `those v in [1, 1, 2]: v == 1` is `[1, 1]`. Each evaluation builds a new
+  list.
+- The listed items are the members themselves, so a listed instance is that
+  instance, `(those c in C: c.n == 2)[0] == b` holds for the instance `b`,
+  and a list member is a list value, as an item read with `xs[0]` is.
+- **Several binders.** The groups nest as the groups of
+  [Quantifier binder groups](#quantifier-binder-groups) nest, left to
+  right, the first group outermost. The first collection is evaluated once,
+  as with one binder, and a null or undefined first collection makes the
+  description undefined. Each later group's collection is evaluated where
+  the nested reading evaluates it, once for each tuple of the earlier
+  groups' members, with their binders bound, so
+  `those t in Team, w in t.members: w.hours > t.limit` reads each team's
+  own members. A null or undefined later collection yields no members for
+  that tuple, so it adds no record, as `any x in xs, y in null: true` tests
+  no pair; any other value raises
+  `TypeError("<collection> is not a collection")` naming that collection as
+  written, such as `t.members`. Binding a member spends one step at every
+  level.
+- The condition is tested for each complete tuple, in the nested order, and
+  each tuple whose condition is truthy adds one record to the result: a
+  new plain object with one property per binder, named after the binder,
+  in group order, holding that member. A group may rebind an earlier name:
+  it shadows the earlier binder in the later collections and the condition,
+  and the record holds one property under that name, with the later
+  member, as a duplicate key in an object literal does, so
+  `those x in [1, 2], x in [3, 4]: x > 3` is `[{x: 4}, {x: 4}]`. Each
+  record is a plain object, as an object literal is, so a `for` loop, which
+  skips literal objects in lists, visits none of them; read the records
+  with list methods such as `map` and `filter`.
+- A stored declaration whose evaluation read a null binding or property,
+  the binder bound to a null member included, settles to `null`, as with
+  `any`; `(those v in xs: v > 9) ?? []` gives `[]` for a null `xs`.
+- The condition and the later collections are evaluated in place, not as a
+  function call: they read enclosing binders, so plural descriptions nest
+  in either part of a quantifier or another description, function
+  parameters and locals, callback parameters, `this` or `self`, and the
+  instance of a class-level rule. A binder shadows an outer name only
+  inside the later collections and the condition and is not defined after
+  the description, and functions called from them still do not see it.
+  `.value` adds no dependency: in the first collection it is frozen when a
+  declaration is stored, exactly as in [Quantifiers](#quantifiers), and in
+  the later collections and the condition it is read at each test.
+- Class-level rule validation treats each binder as bound inside the later
+  collections and the condition and checks every other name of the
+  collections and the condition when the rule is declared, and a `$Class`
+  property that they read takes part in `TypeError("Circular Dependency")`
+  checks. Each instance evaluates its own description. A description whose
+  collections or condition contain a reasoning operation is a reasoning
+  observer. An error raised by any part propagates through the existing
+  transaction, so a failed standing re-evaluation rolls back the change
+  that triggered it.
+- **Liveness.** A declaration or class-level rule that holds a plural
+  description re-derives when a collection it read, a population it read
+  or anything its condition read for any member changes, and `why`
+  explains it through those reads, as for the quantifiers.
+- **Where it stands.** A plural description is an operand wherever `all`,
+  `any` and `the` are: assignments, returns, colon-led `assert:`
+  statements, call arguments, list items, object values, subscripts,
+  conditional expressions, arrow, lambda and named-function bodies,
+  class-level rules, the collections and conditions of quantifiers and
+  other descriptions, and statement headers with or without their own
+  colon. A header tests the list with the truthiness of `if`, and every
+  list is truthy, an empty one included, so test its `length`, as in
+  `if (those v in xs: v > 9).length: ...`. The direct-alternative and
+  native REPL header scans count a top-level `those`, binder name and `in`
+  as an opener whose colon is not the suite colon, as they count a
+  top-level `the`, except where the `those` stands in the count of a
+  counting prefix.
+- A plural description renders canonically and grouped as
+  `(those NAME in COLLECTION:CONDITION)`, and with groups as written,
+  `(those NAME in COLLECTION,NAME in COLLECTION:CONDITION)`, in graph
+  keys, the `rule` that `why` and `affects` report and error messages, so
+  used as an assignment target it raises
+  `SyntaxError("Cannot assign to (those NAME in COLLECTION:CONDITION)")`
+  when the statement runs.
+- Only inputs that failed to parse at the accepted revision change: there
+  `those v in xs: v > 4` raised `SyntaxError("Unexpected keyword 'in'")`
+  and `those x in xs, y in ys: x < y` raised `SyntaxError("Unexpected ','")`.
+  A malformed description with its colon reports where the final run
+  stops, such as `SyntaxError("Unexpected end of input")` for
+  `ok = those v in xs:`, when that lies further than the accepted error.
+  A line keeps the reading of the run that parses its program, so in a
+  program that only the final run parses,
+  `those x in all Foo: c` is a description over `$Foo`, while alone it is
+  the accepted juxtaposition that raises
+  `ReferenceError("those is not defined")` when it runs.
+- **Limitations.** A guard is not read: `r = those x in xs if x > 1: x`
+  keeps its accepted reading and raises
+  `ReferenceError("those is not defined")` when it runs, and with several
+  groups an `if` after a collection keeps the accepted error, such as
+  `SyntaxError("Unexpected ','")` at the first comma of
+  `those v in xs, w in xs if v > 1: v`; filter the collection instead, as
+  in `those x in xs.filter(.ok): x > 1`. A pipeline terminal
+  such as `|> those`, a method spelling, projection templates and counting
+  or ordering forms such as `those first` are not added.
+- The three entries beginning
+  `Nucleoid lists the list items that meet a condition with a plural description and keeps equal items`
+  through
+  `Nucleoid applies plural descriptions in class level rules and rolls back a failed statement`
+  specify the executable behavior. `tests/plural_descriptions.rs` executes
+  the rest, the native REPL's buffering included.
+
 ## Transitive property paths
 
 - [NUC 179](docs/nuc-0179.md) adds the transitive property paths
@@ -36244,6 +36427,50 @@ try: p.h = 7 catch: assert: [error, p.size], ["big", {w: 2, h: 4}]
 p.w = 3
 p.size
 # return: {"w":3,"h":4}
+---
+# Nucleoid lists the list items that meet a condition with a plural description and keeps equal items
+
+temps = [21, 30, 18, 30]
+high = 25
+alerts = those t in temps: t < 20 || t > high
+assert: alerts, [30, 18, 30]
+temps.push(19)
+high = 30
+assert: alerts, [18, 19]
+temps = null
+assert: alerts, null
+temps = [35, 22, 35]
+alerts
+# return: [35,35]
+---
+# Nucleoid reads a function parameter in place in a plural description
+
+class Order
+a = Order(total=30)
+b = Order(total=80)
+def over(limit) => those o in Order: o.total > limit
+assert: [over(50), over(20)], [[b], [a, b]]
+c = Order(total=60)
+b.total = 10
+assert: [over(50), over(20)], [[c], [a, c]]
+---
+# Nucleoid applies plural descriptions in class level rules and rolls back a failed statement
+
+class Team
+class Worker
+red = Team()
+blue = Team()
+limit = 40
+ana = Worker(team=red, hours=45)
+$Team.over = those w in Worker: w.team == $Team && w.hours > limit
+bo = Worker(team=blue, hours=50)
+assert: [red.over, blue.over], [[ana], [bo]]
+try: limit = 50; assert: blue.over, []; throw 1 catch: assert: error, 1
+assert: blue.over, [bo]
+ana.team = blue
+assert: blue.over, [ana, bo]
+red.over
+# return: []
 ---
 # Nucleoid reads a lambda parameter in place in a most quantifier
 

@@ -10,12 +10,12 @@ pub(super) enum Majorities {
 
 impl Parser {
     pub(super) fn mentions_majorities(&self) -> bool {
-        self.mentions_opener(Quantifier::Most)
+        self.mentions_opener(Quantifier::Most.as_str())
     }
 
     pub(super) fn majority_at(&self, offset: usize) -> bool {
         self.run.majorities == Majorities::Read
-            && self.opener_at(offset, Quantifier::Most)
+            && self.opener_at(offset, Quantifier::Most.as_str())
             && !self.completes_at_most(offset)
     }
 

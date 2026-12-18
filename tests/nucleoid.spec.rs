@@ -25329,6 +25329,64 @@ p.size
 # return: {"w":3,"h":4}"#);
 }
 
+/// Nucleoid lists the list items that meet a condition with a plural description and keeps equal items
+#[rustfmt::skip]
+#[test]
+fn lists_the_list_items_that_meet_a_condition_with_a_plural_description_and_keeps_equal_items() {
+    runner()("temps = [21, 30, 18, 30]\nhigh = 25\nalerts = those t in temps: t < 20 || t > high\nassert: alerts, [30, 18, 30]\ntemps.push(19)\nhigh = 30\nassert: alerts, [18, 19]\ntemps = null\nassert: alerts, null\ntemps = [35, 22, 35]\nalerts\n# return: [35,35]");
+    let mut run = runner();
+    run("temps = [21, 30, 18, 30]");
+    run("high = 25");
+    run("alerts = those t in temps: t < 20 || t > high");
+    assert_eq!(run("alerts"), serde_json::json!([30, 18, 30]));
+    run("temps.push(19)");
+    run("high = 30");
+    assert_eq!(run("alerts"), serde_json::json!([18, 19]));
+    run("temps = null");
+    assert_eq!(run("alerts"), serde_json::Value::Null);
+    run("temps = [35, 22, 35]");
+    run(r#"alerts
+
+# return: [35,35]"#);
+}
+
+/// Nucleoid reads a function parameter in place in a plural description
+#[rustfmt::skip]
+#[test]
+fn reads_a_function_parameter_in_place_in_a_plural_description() {
+    let mut run = runner();
+    run(r#"class Order
+a = Order(total=30)
+b = Order(total=80)
+def over(limit) => those o in Order: o.total > limit
+assert: [over(50), over(20)], [[b], [a, b]]
+c = Order(total=60)
+b.total = 10
+assert: [over(50), over(20)], [[c], [a, c]]"#);
+}
+
+/// Nucleoid applies plural descriptions in class level rules and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn applies_plural_descriptions_in_class_level_rules_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Team
+class Worker
+red = Team()
+blue = Team()
+limit = 40
+ana = Worker(team=red, hours=45)
+$Team.over = those w in Worker: w.team == $Team && w.hours > limit
+bo = Worker(team=blue, hours=50)
+assert: [red.over, blue.over], [[ana], [bo]]
+try: limit = 50; assert: blue.over, []; throw 1 catch: assert: error, 1
+assert: blue.over, [bo]
+ana.team = blue
+assert: blue.over, [ana, bo]
+red.over
+# return: []"#);
+}
+
 /// Nucleoid reads a lambda parameter in place in a most quantifier
 #[rustfmt::skip]
 #[test]
