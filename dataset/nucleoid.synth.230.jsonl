@@ -1,0 +1,12 @@
+{"id":"synth-230-0001","description":"An assignment gives several values separated by commas as one list","code":"corner = 4, 1\ncorner","return":"[4,1]"}
+{"id":"synth-230-0002","description":"A declaration with comma-separated values stays live on the names it reads","code":"low = 2\nhigh = 9\nbounds = low, high\nhigh = 12\nbounds","return":"[2,12]"}
+{"id":"synth-230-0003","description":"A destructuring declaration takes apart a list of comma-separated values","code":"point = 3, 4\nx, y = point\nx * x + y * y","return":"25"}
+{"id":"synth-230-0004","description":"A property of an object takes comma-separated values","code":"order = {id: 7}\norder.items = \"tea\", \"cake\"\norder.items.join(\" and \")","return":"\"tea and cake\""}
+{"id":"synth-230-0005","description":"A class-level rule takes comma-separated values for every instance","code":"class Lamp\n$Lamp.levels = 0, 50, 100\ndesk = Lamp()\ndesk.levels[2]","return":"100"}
+{"id":"synth-230-0006","description":"A method assigns comma-separated values to a property of its instance","code":"class Range:\n    def widen(n): this.span = this.low - n, this.high + n\nr = Range(low=5, high=8)\nr.widen(2)\nr.span","return":"[3,10]"}
+{"id":"synth-230-0007","description":"The suites of an if statement assign comma-separated values","code":"size = 12\nif size > 10:\n    label = \"large\", size\nelse:\n    label = \"small\", size\nlabel","return":"[\"large\",12]"}
+{"id":"synth-230-0008","description":"A braced lambda body assigns comma-separated values before its return","code":"swap = p -> { q = p[1], p[0]; return q }\nswap([1, 2])","return":"[2,1]"}
+{"id":"synth-230-0009","description":"A rejected comma-separated assignment in a one line try suite rolls back","code":"slot = 9, 11\nif slot[1] <= slot[0]: throw \"bad slot\"\ntry: slot = 5, 4 catch: [error, slot]","return":"[\"bad slot\",[9,11]]"}
+{"id":"synth-230-0010","description":"A hypothetical reads a declaration with comma-separated values","code":"price = 10\nquote = price, price * 2\nr = suppose price = 12: quote\n[r, quote]","return":"[[12,24],[10,20]]"}
+{"id":"synth-230-0011","description":"A value keeps the commas between its own call arguments","code":"spread = Math.max(3, 9), Math.min(3, 9)\nspread","return":"[9,3]"}
+{"id":"synth-230-0012","description":"Dot-led values read the class-level target's own properties","code":"class Cup\n$Cup.pair = .small, .large\nc = Cup(small=8, large=12)\nc.pair","return":"[8,12]"}

@@ -5773,6 +5773,28 @@ total
   See [NUC 200](nuc-0200.md) and the
   [root contract](../nucleoid.spec.md#throw-expressions).
 
+## Comma-separated assignment values
+
+**Comma-separated assignment values keep a delivery route's stops live**
+
+```nuc
+class Stop
+depot = Stop(open=8)
+shop = Stop(open=10)
+route = depot, shop, depot
+assert: route.length, 3
+shop.open = 9
+route
+# return: [{"id":"depot","open":8},{"id":"shop","open":9},{"id":"depot","open":8}]
+```
+
+- `route` lists the stops of a round trip after `=`, separated by commas,
+  and the depot stands at both ends. The list holds the stops themselves,
+  not copies, so the shop opening an hour earlier shows in the route.
+- The bracketed `route = [depot, shop, depot]` says the same with two more
+  tokens. See [NUC 230](nuc-0230.md) and the
+  [root contract](../nucleoid.spec.md#comma-separated-assignment-values).
+
 ## Comma-separated return values
 
 **Comma-separated return values report a transfer that would empty a bin**

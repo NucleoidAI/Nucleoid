@@ -25786,6 +25786,54 @@ try: xs.push(-1) catch: [error, xs, doubled]
 # return: ["bad -1",[3,1],[6,2]]"#);
 }
 
+/// Nucleoid assigns comma separated values as one list and keeps the declaration live
+#[rustfmt::skip]
+#[test]
+fn assigns_comma_separated_values_as_one_list_and_keeps_the_declaration_live() {
+    runner()("start = 9, 0\nstop = 17, 30\nshift = start, stop\nassert: shift, [[9, 0], [17, 30]]\nstop = 18, 0\nshift\n# return: [[9,0],[18,0]]");
+    let mut run = runner();
+    run("start = 9, 0");
+    run("stop = 17, 30");
+    run("shift = start, stop");
+    assert_eq!(run("shift"), serde_json::json!([[9, 0], [17, 30]]));
+    run("stop = 18, 0");
+    run(r#"shift
+
+# return: [[9,0],[18,0]]"#);
+}
+
+/// Nucleoid assigns comma separated values to a class level property and to one instance
+#[rustfmt::skip]
+#[test]
+fn assigns_comma_separated_values_to_a_class_level_property_and_to_one_instance() {
+    runner()("class Cup\nsmall = 8\n$Cup.sizes = small, small * 1.5, 20\nlatte = Cup()\nmocha = Cup()\nlatte.sizes = 6, small\nsmall = 10\nassert: mocha.sizes, [10, 15, 20]\nlatte.sizes\n# return: [6,10]");
+    let mut run = runner();
+    run("class Cup");
+    run("small = 8");
+    run("$Cup.sizes = small, small * 1.5, 20");
+    run("latte = Cup()");
+    run("mocha = Cup()");
+    run("latte.sizes = 6, small");
+    run("small = 10");
+    assert_eq!(run("mocha.sizes"), serde_json::json!([10, 15, 20]));
+    run(r#"latte.sizes
+
+# return: [6,10]"#);
+}
+
+/// Nucleoid assigns comma separated values in a one line try suite and rolls back the failed assignment
+#[rustfmt::skip]
+#[test]
+fn assigns_comma_separated_values_in_a_one_line_try_suite_and_rolls_back_the_failed_assignment() {
+    let mut run = runner();
+    run(r#"slot = 9, 11
+if slot[1] <= slot[0]: throw "ends before it starts"
+try: slot = 14, 13 catch: assert: [error, slot], ["ends before it starts", [9, 11]]
+slot = 14, 16
+slot
+# return: [14,16]"#);
+}
+
 /// Nucleoid returns comma separated values from try and catch and keeps declarations live through them
 #[rustfmt::skip]
 #[test]

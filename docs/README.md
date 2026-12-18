@@ -687,6 +687,23 @@ pair = [1, 9]
   `tests/reference.md`; the root contract is
   [Destructuring declarations](../nucleoid.spec.md#destructuring-declarations).
 
+### Comma-separated assignment values
+
+```
+width = 4
+size = width, width * 2
+assert: size, [4, 8]
+width = 5
+size
+```
+
+- This is the complete `Nucleoid assigns comma separated values as one list` program in `tests/reference.md`, without its title and expected-return metadata; it returns `[5, 10]`.
+- [NUC 230](nuc-0230.md) lets an assignment to one target give several values separated by commas, as Python writes a tuple: `size = width, width * 2` assigns the list `[width, width * 2]`, exactly as the bracketed spelling does. It is the declaration's counterpart of [NUC 210](nuc-0210.md)'s `return low, high`, and [destructuring declarations](#destructuring-declarations) take such a list apart again.
+- `size` is a standing declaration: when `width` becomes `5`, it holds `[5, 10]`.
+- The target is a name, a property path rooted in a name, `this` or `self`, or a class-level `$Class.property`, and the operator is `=`. It stands wherever such an assignment statement stands: at the top level, in every suite, one-line suites included, in function, method, constructor and braced lambda bodies, in braced blocks and in class bodies. Each value is read as the single value of the assignment is, so the commas inside a value's brackets, call arguments and property picks belong to it.
+- The values are evaluated once, left to right, and the declaration stays live, explains, renders and rolls back as the bracketed spelling does. A value that ends in an operand that runs on, an assignment, a lambda, a throw expression, the condition of a quantifier or description, a conditional or the right operand of `??`, `||` or `or`, keeps the accepted error, parenthesized or not, and so do subscript targets, compound, value and is assignments, several targets, line breaks directly before or after a comma, trailing commas, `(a, b)` and star and spread values. A statement after the values on the same line follows `;`.
+- Comma-separated values are read only in a run of the parse passes that starts after every accepted pass has failed, and a failure there reports the accepted error, so every input keeps its accepted reading or diagnostic; mustache groups never read them. See the authoritative [comma-separated assignment values](../nucleoid.spec.md#comma-separated-assignment-values) section.
+
 ### Enum declarations
 
 ```
@@ -8310,6 +8327,7 @@ requirements; the Rust parser remains the implementation of those requirements.
 
 ```
 name = expression                      variable assignment
+name = expression, expression, ...     one new list: name = [expression, ...] (NUC 230)
 name := expression                     value assignment: once, no dependency (NUC 66)
 name.property := expression            value assignment to a property (NUC 66)
 name ??:= expression                   one-shot value assignment only for Null/Undefined (NUC 144)

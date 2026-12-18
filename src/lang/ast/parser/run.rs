@@ -1,4 +1,5 @@
 use super::argument_rows::ArgumentRows;
+use super::assignment_values::AssignmentValues;
 use super::axes::Axes;
 use super::binder_groups::BinderGroups;
 use super::counted::Counts;
@@ -43,6 +44,7 @@ pub(super) struct Run {
     pub(super) path_groups: PathGroups,
     pub(super) plurals: Plurals,
     pub(super) argument_rows: ArgumentRows,
+    pub(super) assignment_values: AssignmentValues,
 }
 
 impl Run {
@@ -68,6 +70,7 @@ impl Run {
         path_groups: PathGroups::Accepted,
         plurals: Plurals::Accepted,
         argument_rows: ArgumentRows::Accepted,
+        assignment_values: AssignmentValues::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -173,6 +176,11 @@ impl Run {
     pub(super) const ARGUMENT_ROWED: Self = Self {
         argument_rows: ArgumentRows::Read,
         ..Self::PATH_GROUPED
+    };
+
+    pub(super) const ASSIGNED: Self = Self {
+        assignment_values: AssignmentValues::Read,
+        ..Self::PLURAL
     };
 
     pub(super) fn without_members(self) -> Self {

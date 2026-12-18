@@ -4093,6 +4093,28 @@ gift.fee
   keeps its bag and its fee. See the
   [root contract](nucleoid.spec.md#throw-expressions).
 
+## Comma-separated assignment values
+
+**Comma-separated assignment values keep a rounded map position live**
+
+```nuc
+lat = 59.91
+lon = 10.75
+fix = Math.round(lat), Math.round(lon)
+assert: fix, [60, 11]
+lat = 63.43
+fix
+# return: [63,11]
+```
+
+- [NUC 230](docs/nuc-0230.md) lets an assignment to one target give several
+  values separated by commas: `fix = Math.round(lat), Math.round(lon)`
+  assigns the list `[Math.round(lat), Math.round(lon)]`, exactly as the
+  bracketed spelling does.
+- `fix` is a standing declaration, so it follows the position: moving north
+  to `63.43` rounds the latitude again and leaves the longitude at `11`.
+  See the [root contract](nucleoid.spec.md#comma-separated-assignment-values).
+
 ## Comma-separated return values
 
 **Comma-separated return values report whether a payment went through**

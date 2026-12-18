@@ -381,7 +381,18 @@ impl Parser {
         })
     }
 
+    pub(super) fn starts_except_header(&self) -> bool {
+        self.except_colon().is_some()
+    }
+
     fn except_header(&mut self) -> Option<String> {
+        let (binder, colon) = self.except_colon()?;
+        let parameter = binder.to_string();
+        self.position += colon;
+        Some(parameter)
+    }
+
+    fn except_colon(&self) -> Option<(&str, usize)> {
         if !is_identifier(self.peek(), "except") {
             return None;
         }
@@ -394,12 +405,7 @@ impl Parser {
         } else {
             return None;
         };
-        if self.peek_at(colon) != &Token::Colon {
-            return None;
-        }
-        let parameter = binder.to_string();
-        self.position += colon;
-        Some(parameter)
+        (self.peek_at(colon) == &Token::Colon).then_some((binder, colon))
     }
 
     fn finally_suite(&mut self) -> Result<Option<Vec<Stmt>>> {

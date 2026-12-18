@@ -3629,6 +3629,15 @@ def inverse n => 1 / n if n else throw "no inverse of " + n
 try: inverse(0) catch: [error, inverse(4)]
 # return: ["no inverse of 0",0.25]
 ---
+# Nucleoid assigns comma separated values as one list
+
+width = 4
+size = width, width * 2
+assert: size, [4, 8]
+width = 5
+size
+# return: [5,10]
+---
 # Nucleoid returns comma separated values as one list
 
 stock = {pens: 5}

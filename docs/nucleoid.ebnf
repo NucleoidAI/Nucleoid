@@ -173,6 +173,7 @@ statement
       | isAssignment
       | predicateSentence
       | implicitTarget                    /* the statement of its written-out target */
+      | assignmentStmt                    /* Stmt::Assign of an Expr::List, in the assignment run */
       | expression                        /* Stmt::Assign or Stmt::Expression */
 
 /* Without a value only before NEWLINE, ';', DEDENT, '}' or EOF; any other
@@ -221,6 +222,66 @@ returnStmt
  */
 returnValues
     ::= ( COMMA expression )+                  /* the items of an Expr::List */
+
+/*
+ * Assignment-values contract (NUC 230):
+ * - It is read only in the assignment run of the parse-pass contract. A
+ *   mustache group never reads it; the interpolations of templates,
+ *   f-strings and string templates read it within that run.
+ * - It follows only the value of an assignment that is a statement of its
+ *   own, an expression statement whose top-level operator is ASSIGN, with
+ *   a path target, as PathTarget::of finds it in the tree, where grouping
+ *   leaves no trace. An implicitTarget with ASSIGN whose written-out target
+ *   is a path reads it as that target does. Every other assignment keeps
+ *   its accepted error: a subscript or call target, the other
+ *   assignmentOperators, VALUE_ASSIGN and its COALESCE and AND_AND pairs,
+ *   an isAssignment, a destructuring, and an assignment that is not a
+ *   statement of its own, such as an argument, an item, an object value,
+ *   the operand of RETURN or the inner assignment of 'x = y = 1'.
+ * - Every value is an expression as the assignment reads its single value,
+ *   with the receiver of its target, so a value's own commas stay its own:
+ *   a Python lambda's parameters, call and named arguments, items, object
+ *   entries, picks, rows, subscript axes and binder groups.
+ * - A value that runs on ends the reading, so the COMMA after it keeps the
+ *   accepted error, wherever the value stands among the values. A value
+ *   runs on when the operand it ends with is an assignment, a lambda,
+ *   arrow or function literal, a throwExpression, a quantified,
+ *   countingQuantifier, percentageQuantifier, noneQuantifier,
+ *   definiteDescription, mostQuantifier, allDistinctQuantifier or
+ *   pluralDescription, a conditional of either spelling, or the right
+ *   operand of COALESCE, OR_OR or OR. The operand a value ends with is
+ *   found in the tree, following the right operand of every other binary
+ *   and logical operator, AND_AND and AND included, and the operand of a
+ *   unary operator, a noun query, DELETE and a reasoning stage. These are
+ *   the throw positions of NUC 200 besides a body, and the conditions of
+ *   quantifiers and descriptions, so a program reads as its helper twin:
+ *   'r = x ?? throw "a", 2' reports what 'r = x ?? oops("a"), 2' reports.
+ *   Grouping leaves no trace, so 'x = (a ?? b), 2' keeps the error too.
+ * - After the first value, a COMMA continues the values only when it does not
+ *   begin a physical line, and the token after it is neither NEWLINE, ';',
+ *   DEDENT, '}' nor EOF and does not begin a physical line, as for
+ *   returnValues. A line break inside a value's own parentheses, brackets or
+ *   braces belongs to the value.
+ * - The values end before NEWLINE, ';', DEDENT, '}', EOF, ELSE, CATCH or a
+ *   whole exceptClause header, 'EXCEPT COLON', 'EXCEPT EXCEPTION COLON' or
+ *   'EXCEPT EXCEPTION AS name COLON', matched as tryStmt matches it. Any
+ *   other token after the last value fails the reading, so 'x = 1, 2 y = 3',
+ *   'x = 1, 2 except' and 'x = 1, a is b' keep their accepted errors, and
+ *   FINALLY follows only on a later line; 'a = 1 b = 2, 3' is the
+ *   juxtaposed statements 'a = 1' and 'b = 2, 3'.
+ * - It adds no token, keyword or node: 'x ASSIGN a COMMA b' builds the tree
+ *   of 'x ASSIGN LBRACK a COMMA b RBRACK', an Expr::List value, whose
+ *   rendering, evaluation, reads, dependencies and errors are the bracketed
+ *   spelling's.
+ * - Each value is read at the nesting level of the assignment's single
+ *   value, one level less than an item of the bracketed spelling, and the
+ *   values are read in a loop, so a long run of them takes no level.
+ */
+assignmentStmt
+    ::= path ASSIGN expression assignmentValues    /* the value is an Expr::List of all the values */
+
+assignmentValues
+    ::= ( COMMA expression )+                  /* the later items of the Expr::List */
 
 /* The following token must be NEWLINE, ';', DEDENT or EOF. At the start of
    a statement, a name, COLON and a name before such a token always form a
@@ -2830,6 +2891,23 @@ REGEX_ESCAPE
  * "Unexpected ';'" at the 2, which lies further than the accepted
  * "Expected ')' but found ';'" at its first SEMI. Every input that an
  * earlier run parses keeps its parse, and so does every expressionInput.
+ * Only when that entire sequence fails, the argument-row run included, and
+ * the tokens hold ASSIGN and COMMA, or the texts of templates hold '=' and
+ * ',', the whole sequence runs once more from a fresh parser, with the
+ * original tokens and physical-line metadata, reading everything the plural
+ * run reads and the assignmentValues of NUC 230: the assignment run. Every
+ * restart, rewind, probe, tentative statement, range run and ISOLATED run of
+ * that run reads those twenty-one, the twenty of the plural run and the
+ * assignmentValues; the interpolations of templates read them all but the
+ * memberCondition. Its first success is the result. When it fails
+ * too, the input reports the error above, unchanged, so the assignment run
+ * never changes a diagnostic: 'x = 1, 2,' keeps the accepted
+ * "Unexpected ','" at line 1, column 8, and '{x = 1, y} = p' at line 1,
+ * column 9. Every input that an earlier run parses keeps its parse, and so
+ * does every expressionInput: parse_expression reads the assignment 't = 1'
+ * for 't = 1, 2', its accepted reading, and reads assignmentValues only in a
+ * statement of a function or arrow body that it holds, as in
+ * 'function() { t = 1, 2; return t }'.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -2853,9 +2931,10 @@ REGEX_ESCAPE
  * none run, the indexed run, the starred run, the described run, the
  * rowed run, the picked run, the most run, the throw run, the guard run,
  * the group run, the return run, the distinct run, the percentage run, the
- * conditional-member run, the path-group run, the plural run or the
- * argument-row run, even in a program that those runs read, so a group
- * such as '{{(none x in xs: x)}}' is text (NUC 189), and so are
+ * conditional-member run, the path-group run, the plural run, the
+ * argument-row run or the assignment run, even in a program that those
+ * runs read, so a group such as '{{(none x in xs: x)}}' is text (NUC 189),
+ * and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
  * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
  * '{{[1; 2]}}' (NUC 199), '{{ o.{a} }}' (NUC 201),
@@ -2866,7 +2945,8 @@ REGEX_ESCAPE
  * '{{(all distinct x in xs: x)}}' (NUC 204),
  * '{{(at least 50% x in xs: x)}}' (NUC 217),
  * '{{[1, 2 if c]}}' (NUC 222), '{{ a.(p, q)+ }}' (NUC 226),
- * '{{(those x in xs: x)}}' (NUC 228) and '{{g(1; 2)}}' (NUC 229), while
+ * '{{(those x in xs: x)}}' (NUC 228), '{{g(1; 2)}}' (NUC 229) and
+ * '{{(() -> { t = 1, 2; return t })()}}' (NUC 230), while
  * '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -2935,6 +3015,9 @@ REGEX_ESCAPE
  *                             groups, and a guard on the innermost one.
  * return a, b              -> return [a, b], in the return run (NUC 210);
  *                             also any number of values after the first.
+ * t = a, b                 -> t = [a, b], in the assignment run (NUC 230);
+ *                             also any number of values after the first,
+ *                             and any path target with ASSIGN.
  * exactly k n in s: c      -> Expr::Counted, in the counting run; also
  *                             at least k n in s: c and at most k n in s: c.
  * none n in s: c           -> Expr::Quantified with Quantifier::None, in the
@@ -3445,5 +3528,22 @@ REGEX_ESCAPE
  * run; the argument-row run in parser\source.rs, after the plural run,
  * carried whole like it, with Run::ARGUMENT_ROWED in parser\run.rs; the
  * unchanged Expr::List and Expr::Call in src\lang\ast\mod.rs, their
+ * evaluation and their rendering.
+ * Comma-separated assignment values: the AssignmentValues mode, the gate
+ * mentions_assignment_values, the Assigned reading of the target, the
+ * closed test, which follows the operand each value ends with through the
+ * Ending that ending gives every Expr variant, and the values with their
+ * ends in parser\assignment_values.rs, which assignment in
+ * parser\expression.rs consults for an ASSIGN at the statement level that
+ * guarded_assignment_depth marks in parser\statement.rs and
+ * parser\implicit.rs, with PathTarget::of in parser\expression.rs,
+ * separates_value, mentions_comma_values and later_values in
+ * parser\return_values.rs, which the return values share, tentatively and
+ * adopt in parser.rs, and starts_except_header in parser\control.rs, which
+ * shares the except header's lookahead with except_header there; the
+ * assignment run in parser\source.rs, after the argument-row run, whose
+ * failure reports the accepted error, with Run::ASSIGNED in parser\run.rs;
+ * the
+ * unchanged Stmt::Assign and Expr::List in src\lang\ast\mod.rs, their
  * evaluation and their rendering.
  */

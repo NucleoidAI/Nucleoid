@@ -133,9 +133,10 @@ impl Parser {
             self.check_compound_target(&left)?;
         }
 
+        let assigned = self.assigned(&left);
         self.advance();
         let items = self.leave_items();
-        let value = self.receiving(&left, |parser| parser.expression_in(parser.context));
+        let value = self.receiving(&left, |parser| parser.assigned_value(assigned));
         self.items = items;
         let value = value?;
         let value = match operator {

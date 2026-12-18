@@ -4398,6 +4398,120 @@ statement positions; caught values and transaction recovery are unchanged.
   specify the executable behavior. `tests/comma_return_values.rs` executes
   the rest, the native REPL's buffering included.
 
+## Comma-separated assignment values
+
+- [NUC 230](docs/nuc-0230.md) lets an assignment to one target give several
+  values separated by commas, as Python writes a tuple: `corner = 4, 1`
+  assigns the list `[4, 1]`, exactly as `corner = [4, 1]` does. It is the
+  declaration's counterpart of
+  [Comma-separated return values](#comma-separated-return-values), and
+  [Destructuring declarations](#destructuring-declarations) take such a
+  list apart again, as in `low, high = bounds`. No token, keyword, syntax
+  tree node, error type or message is added.
+- **Meaning.** `TARGET = V1, V2, ...` is `TARGET = [V1, V2, ...]`: the
+  parser builds the tree of that assignment, so the values are evaluated
+  once, from left to right, as the items of a list literal are, every
+  execution assigns a new list, and results, reads, dependencies,
+  liveness, `why`, `affects`, rendering, errors, steps, transactions and
+  rollback are those of the bracketed spelling. A declaration with
+  comma-separated values stays live on every name and property its values
+  read, and a class-level rule `$Cup.sizes = small, 20` holds for every
+  instance, as its bracketed spelling does.
+- **Targets.** The target is a name, a property path rooted in a name,
+  `this` or `self`, or a class-level `$Class.property`, written with `=`;
+  a dot-led implicit target of a class-level conditional, such as
+  `.pair = .k, 2` under `if $C.k > 0:`, takes the values as its
+  written-out target does. Every other assignment
+  keeps its accepted error: a subscript target such as `xs[0] = 1, 2`, the
+  compound assignments `+=`, `-=`, `*=`, `**=`, `/=`, `%=`, `&&=` and
+  `||=`, the value assignments `:=`, `??:=` and `&&:=`, is assignments such
+  as `size is 1, 2`, and assignments to several targets such as
+  `a, b = 1, 2` and `x, y = y, x`.
+- **Where it stands.** It stands wherever an assignment statement with one
+  `=` target stands, with that statement's meaning there: at the top level,
+  after `;` or another statement on the same line, in the block and
+  one-line suites of conditionals, loops, `try`, `catch`, `except`,
+  `finally` and `suppose`, in the bodies of named functions, methods,
+  constructors, `function` literals and braced `->` and `=>` lambdas, in
+  braced blocks and class bodies, and in the braced bodies that template,
+  f-string and string-template interpolations hold. An assignment that is
+  not a statement of its own, such as an argument, a list item, an
+  object value or the assignment inside `x = y = 1`, takes one value.
+- **The values.** Two or more values follow `=`, separated by commas at the
+  top level of the statement. Each value is read exactly as the single
+  value of the assignment is, so a comma inside a value's own brackets,
+  parentheses or braces, between call arguments or in a property pick
+  belongs to that value, and a dot-led operand reads the target's receiver,
+  as in `$Cup.pair = .small, .large`.
+- **Values that run on.** A value keeps the accepted error when the operand
+  it ends with runs on to the end of its value: an assignment; an arrow, a
+  Python lambda or a `function` literal; a throw expression; a quantifier,
+  counting or percentage quantifier, none quantifier, definite description,
+  most or all-distinct quantifier or plural description, whose condition
+  runs on; a conditional, `c ? a : b` or `a if c else b`; or the right
+  operand of `??`, `||` or `or`. The operand a value ends with is found by
+  following the right operand of every other infix operator, `&&` and `and`
+  included, and the operand of a prefix operator, a noun query with `of`,
+  `delete` and a reasoning stage. These are the operands where a
+  [throw expression](#throw-expressions) may stand, besides a lambda's or
+  function's body, and the conditions of quantifiers and descriptions: a
+  comma after one of them would read as continuing it. So `x = y ?? 1, 2`,
+  `x = 1, c ? 2 : 3`, `ok = all v in xs: v > 0, 3`, `f = x => x, 1` and
+  `x = 1, y = 2` keep their accepted `SyntaxError: Unexpected ','`,
+  wherever such a value stands among the values, and
+  `r = x ?? throw "a", 2` reports exactly what its helper twin
+  `r = x ?? oops("a"), 2` reports. The check reads the syntax tree, where
+  grouping leaves no trace, so a parenthesized value such as
+  `x = (a ?? b), 2` keeps the error too; brackets write such lists:
+  `x = [a ?? b, 2]`.
+- **Layout.** No line break stands directly before or after a comma between
+  values. A line break inside a value's own brackets, parentheses or braces
+  belongs to the value, as in any list literal. A comma followed by a line
+  break, `;`, `}` or the end of the input is a trailing comma, and a comma
+  that begins a line follows a finished statement: both keep the accepted
+  error, as do the parenthesized group `x = (1, 2)` and star and spread
+  values such as `x = 1, ...xs`.
+- **What follows the last value.** The values end at the end of the line or
+  the input, at `;`, at the `}` of a braced block or body, and at the
+  `else`, `catch` or `except` clause that continues a one-line suite, as in
+  `try: slot = 14, 13 catch: slot = 9, 11`; `finally` continues a `try` only
+  from the start of a line. Nothing else follows the values on their line:
+  `x = 1, 2 y = 3`, `x = 1, 2 except` and `x = 2, 3 if c: 4` keep their
+  accepted errors, a statement after the values follows `;`, and
+  `a = 1 b = 2, 3` is the statement `a = 1` followed by `b = 2, 3`. A bare
+  `is` never compares inside a value, so `x = 1, a is b` keeps its accepted
+  error, and `x = 1, (a is b)` compares.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before, with the runs of
+  [Plural descriptions](#plural-descriptions),
+  [Semicolon-separated argument rows](#semicolon-separated-argument-rows)
+  and the runs before them. Only
+  when all of them fail, and the tokens hold `=` and `,`, or the texts of
+  templates, f-strings and string templates hold `=` and `,`, the sequence
+  runs once more, reading comma-separated assignment values in every pass,
+  probe, tentative statement and template interpolation, with the readings
+  of the plural run. Its first success is the result. When it fails too,
+  the input reports the error of the accepted sequence, unchanged. So every
+  input that the accepted parser parses keeps its parse and behavior, and
+  every input that neither reading parses keeps its accepted diagnostic:
+  `{x = 1, y} = p` reports `Unexpected ','` at line 1, column 9, and
+  `x = 1, (2, 3)` and `x = 1, ...[2]` report it at line 1, column 8.
+- **Mustache groups never read comma-separated assignment values,** in any
+  pass, so `"{{(() -> { x = 1, 2; return x })()}}"` keeps its text; a group
+  that assigns several values writes the bracketed spelling.
+- **Rendering.** The assignment renders as its bracketed spelling wherever
+  an assignment renders: `fix = 2, 3` is the rule `fix = [2,3]` in `why`.
+- **REPL.** The native REPL reads a line that holds comma-separated
+  assignment values exactly as it reads the same line with the bracketed
+  spelling, and buffers no line merely because it ends with a comma, so
+  `x = 1,` is a trailing comma there too.
+- The three entries beginning
+  `Nucleoid assigns comma separated values as one list and keeps the declaration live`
+  through
+  `Nucleoid assigns comma separated values in a one line try suite and rolls back the failed assignment`
+  specify the executable behavior. `tests/comma_assignment_values.rs`
+  executes the rest, the native REPL included.
+
 ## Default named constructors
 
 - An ordinary `class Student(name, age):` accepts `Student("Can", 20)`,
@@ -36859,6 +36973,38 @@ xs = [3, 1]
 doubled = xs.map(x -> x > 0 ? x * 2 : throw "bad " + x)
 try: xs.push(-1) catch: [error, xs, doubled]
 # return: ["bad -1",[3,1],[6,2]]
+---
+# Nucleoid assigns comma separated values as one list and keeps the declaration live
+
+start = 9, 0
+stop = 17, 30
+shift = start, stop
+assert: shift, [[9, 0], [17, 30]]
+stop = 18, 0
+shift
+# return: [[9,0],[18,0]]
+---
+# Nucleoid assigns comma separated values to a class level property and to one instance
+
+class Cup
+small = 8
+$Cup.sizes = small, small * 1.5, 20
+latte = Cup()
+mocha = Cup()
+latte.sizes = 6, small
+small = 10
+assert: mocha.sizes, [10, 15, 20]
+latte.sizes
+# return: [6,10]
+---
+# Nucleoid assigns comma separated values in a one line try suite and rolls back the failed assignment
+
+slot = 9, 11
+if slot[1] <= slot[0]: throw "ends before it starts"
+try: slot = 14, 13 catch: assert: [error, slot], ["ends before it starts", [9, 11]]
+slot = 14, 16
+slot
+# return: [14,16]
 ---
 # Nucleoid returns comma separated values from try and catch and keeps declarations live through them
 
