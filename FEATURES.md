@@ -1272,6 +1272,36 @@ assert(balance, 800)
   raise a negative base. See the
   [root contract](nucleoid.spec.md#exponentiation).
 
+## Reactive common divisors and multiples
+
+**Math.lcm and Math.gcd keep a sum of fractions in lowest terms**
+
+```nuc
+x = 6
+y = 3
+den = Math.lcm(x, y)
+num = den / x + den / y
+unit = Math.gcd(num, den)
+sum = [num / unit, den / unit]
+assert: [den, sum], [6, [1, 2]]
+y = 4
+[den, sum]
+# return: [12,[5,12]]
+```
+
+- [NUC 233](docs/nuc-0233.md) adds `Math.gcd(value, ...)` and
+  `Math.lcm(value, ...)`, the greatest common divisor and the least common
+  multiple of any number of integers, as Python's `math.gcd` and
+  `math.lcm` compute them. Signs do not matter, `Math.gcd()` is `0`,
+  `Math.lcm()` is `1`, and a NaN, infinite or fractional argument gives
+  NaN.
+- `x` and `y` are the denominators of `1/x + 1/y`. `den` is their least
+  common denominator, `num` the numerator over it and `unit` the common
+  factor that reduces the sum, so `sum` holds the reduced numerator and
+  denominator. Both follow `x` and `y`: 1/6 + 1/3 is 1/2 over a common
+  denominator of 6, and 1/6 + 1/4 is 5/12 over 12. See the
+  [root contract](nucleoid.spec.md#reactive-common-divisors-and-multiples).
+
 ## Hypotheticals
 
 **Suppose blocks answer what-if questions without changing the model**

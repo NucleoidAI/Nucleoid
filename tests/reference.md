@@ -2004,6 +2004,18 @@ assert(growth, 64)
 volume
 # return: 8
 ---
+# Nucleoid keeps common multiples of gears live with Math.lcm
+
+class Gear
+$Gear.cycle = Math.lcm($Gear.teeth, 12)
+small = Gear(teeth=8)
+large = Gear(teeth=18)
+train = Math.lcm(small.cycle, large.cycle)
+assert: [small.cycle, large.cycle, train], [24, 36, 72]
+large.teeth = 15
+[large.cycle, train]
+# return: [60,120]
+---
 # Nucleoid answers what if questions with suppose
 
 class Item(price): this.price = price

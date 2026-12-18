@@ -1,3 +1,5 @@
+use std::num::FpCategory;
+
 use crate::error::{Error, Result};
 use crate::value::Value;
 
@@ -12,6 +14,8 @@ pub fn math(name: &str, arguments: &[Value]) -> Result<Value> {
     let result = match name {
         "max" | "min" => numeric_extremum(arguments.iter().map(Value::to_number), name == "max"),
         "hypot" => numeric_hypot(arguments.iter().map(Value::to_number)),
+        "gcd" => numeric_gcd(arguments.iter().map(Value::to_number)),
+        "lcm" => numeric_lcm(arguments.iter().map(Value::to_number)),
         "random" => return Err(Error::type_error("Math.random is not supported")),
         "PI" => std::f64::consts::PI,
         "E" => std::f64::consts::E,
@@ -224,6 +228,51 @@ fn hypot_scale(largest: f64) -> (f64, f64) {
     } else {
         (1.0, 1.0)
     }
+}
+
+const EUCLID_STEPS: usize = 1476;
+
+fn euclid(mut larger: f64, mut smaller: f64) -> f64 {
+    for _ in 0..EUCLID_STEPS {
+        if smaller == 0.0 {
+            return larger;
+        }
+        let remainder = larger % smaller;
+        larger = smaller;
+        smaller = remainder;
+    }
+    debug_assert_eq!(smaller.classify(), FpCategory::Zero);
+    larger
+}
+
+fn is_integer(number: f64) -> bool {
+    number.fract() == 0.0
+}
+
+fn numeric_gcd(numbers: impl Iterator<Item = f64> + Clone) -> f64 {
+    if !numbers.clone().all(is_integer) {
+        return f64::NAN;
+    }
+    numbers.fold(0.0, |divisor, number| euclid(divisor, number.abs()))
+}
+
+fn numeric_lcm(numbers: impl Iterator<Item = f64> + Clone) -> f64 {
+    if !numbers.clone().all(is_integer) {
+        return f64::NAN;
+    }
+    if numbers.clone().any(|number| number == 0.0) {
+        return 0.0;
+    }
+    let mut multiple = 1.0;
+    for number in numbers {
+        let magnitude = number.abs();
+        let quotient = multiple / euclid(multiple, magnitude);
+        multiple = quotient * magnitude;
+        if multiple.is_infinite() {
+            return f64::INFINITY;
+        }
+    }
+    multiple
 }
 
 /// `Math.<name>` read as a value rather than called.

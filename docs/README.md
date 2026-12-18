@@ -3867,6 +3867,25 @@ Full detail: [NUC 9](nuc-0009.md), [NUC 46](nuc-0046.md), [NUC 119](nuc-0119.md)
   syntax is added. See the
   [hypotenuse contract](../nucleoid.spec.md#reactive-hypotenuse).
 
+- [NUC 233](nuc-0233.md) adds native static `Math.gcd(value, ...)` and
+  `Math.lcm(value, ...)`, the greatest common divisor and the least common
+  multiple of their arguments, as Python's `math.gcd` and `math.lcm`
+  compute them for integers. Both take any number of arguments, and
+  `Math.gcd()` is `0` and `Math.lcm()` is `1`. The arguments evaluate
+  once, left to right, the supplied-Undefined gate applies, and every
+  argument then converts as the arguments of `Math.max` do, none ignored.
+  A NaN, infinite or fractional argument gives NaN, whatever the others
+  are. Signs do not matter, so `Math.gcd(-4, 6)` is `2` and
+  `Math.lcm(-4, 6)` is `12`; a zero argument makes `Math.lcm` `0`, and
+  neither result is ever `-0`. `Math.gcd` is exact for every integer,
+  however large, and `Math.lcm` is exact below 2^53; beyond that each of
+  its multiplications rounds as IEEE multiplication does, so the result
+  can depend on the order of the arguments, up to `Infinity`.
+  Dependencies, live-null deferral and rollback are those of every Math
+  call, and native `Math.gcd` and `Math.lcm` value reads stay Undefined.
+  No alias, receiver method or syntax is added. See the
+  [common divisors and multiples contract](../nucleoid.spec.md#reactive-common-divisors-and-multiples).
+
 ### Reactive hypotenuse
 
 ```
@@ -3885,6 +3904,28 @@ speed + ground
 - This is the complete `Nucleoid keeps Euclidean lengths live with Math.hypot`
   program in `tests/reference.md`, without title or expected-return metadata;
   its expected return is `29`.
+
+### Reactive common divisors and multiples
+
+```
+class Gear
+$Gear.cycle = Math.lcm($Gear.teeth, 12)
+small = Gear(teeth=8)
+large = Gear(teeth=18)
+train = Math.lcm(small.cycle, large.cycle)
+assert: [small.cycle, large.cycle, train], [24, 36, 72]
+large.teeth = 15
+[large.cycle, train]
+```
+
+- This is the complete `Nucleoid keeps common multiples of gears live with Math.lcm`
+  program in `tests/reference.md`, without title or expected-return metadata;
+  its expected return is `[60,120]`.
+- Each gear's class-level rule keeps the number of teeth after which it
+  meets a 12-tooth driver at its first contact again, and `train` is the
+  least common multiple of the two gears' cycles, after which the whole
+  train returns to its first contact. Changing a gear's teeth
+  re-evaluates its cycle and `train`.
 
 ### Reactive cubing argument dependencies
 
@@ -8605,6 +8646,8 @@ Math.copySign(value, sign)               static magnitude with the converted non
 Math.square(value)                       static intrinsic first-value multiplication by itself (NUC 143)
 Math.cube(value)                         ordered square-then-multiply of the intrinsic first value (NUC 146 candidate)
 Math.hypot(value, ...)                   static square root of the sum of the squares, without overflow (NUC 159)
+Math.gcd(value, ...)                     static greatest common divisor of integers, always exact; NaN outside the integers (NUC 233)
+Math.lcm(value, ...)                     static least common multiple of integers, exact below 2^53; NaN outside the integers (NUC 233)
 Name[0]  Name["id"]  Name.find(...)    address an instance
 value[start:end]  value[-n:]           slice, negative counts from the end
 Name[start:end]  Name[:]  Name[-n:]    instance list range (NUC 61)

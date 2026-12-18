@@ -27170,6 +27170,62 @@ fn keeps_cubes_reactive() {
 # return: 1"#);
 }
 
+/// Nucleoid reduces a live ratio with Math.gcd
+#[rustfmt::skip]
+#[test]
+fn reduces_a_live_ratio_with_math_gcd() {
+    runner()("cement = 300\nsand = 600\ngravel = 1200\nunit = Math.gcd(cement, sand, gravel)\nratio = [cement / unit, sand / unit, gravel / unit]\nassert: unit, 300\nsand = 750\nratio\n# return: [2,5,8]");
+    let mut run = runner();
+    run("cement = 300");
+    run("sand = 600");
+    run("gravel = 1200");
+    run("unit = Math.gcd(cement, sand, gravel)");
+    run("ratio = [cement / unit, sand / unit, gravel / unit]");
+    assert_eq!(run("unit"), 300);
+    run("sand = 750");
+    run(r#"ratio
+
+# return: [2,5,8]"#);
+}
+
+/// Nucleoid finds when live cycles meet with Math.lcm
+#[rustfmt::skip]
+#[test]
+fn finds_when_live_cycles_meet_with_math_lcm() {
+    runner()("bus = 12\ntram = 18\ntogether = Math.lcm(bus, tram)\nassert: together, 36\ntram = 8\ntogether\n# return: 24");
+    let mut run = runner();
+    run("bus = 12");
+    run("tram = 18");
+    run("together = Math.lcm(bus, tram)");
+    assert_eq!(run("together"), 36);
+    run("tram = 8");
+    run(r#"together
+
+# return: 24"#);
+}
+
+/// Nucleoid takes any number of integers in Math.gcd and Math.lcm and gives NaN outside them
+#[rustfmt::skip]
+#[test]
+fn takes_any_number_of_integers_in_math_gcd_and_math_lcm_and_gives_nan_outside_them() {
+    let mut run = runner();
+    run(r#"[Math.gcd(12, 18, 27), Math.gcd(4, -6), Math.gcd(0, 5), Math.gcd(), Math.lcm(2, 3, 4), Math.lcm(-4, 6), Math.lcm(0, 5), Math.lcm(), Number.isNaN(Math.gcd(1.5, 3)), Number.isNaN(Math.lcm(0, 1 / 0)), Number.isNaN(Math.gcd("a", 4))]
+
+# return: [3,2,5,0,12,12,0,1,true,true,true]"#);
+}
+
+/// Nucleoid rolls back failed updates through Math.gcd and Math.lcm
+#[rustfmt::skip]
+#[test]
+fn rolls_back_failed_updates_through_math_gcd_and_math_lcm() {
+    let mut run = runner();
+    run(r#"depth = 18
+tile = Math.gcd(12, depth)
+span = Math.lcm(8, depth)
+try: depth = 20; assert: [tile, span], [4, 40]; throw "UNDO" catch: [tile, span]
+# return: [6,72]"#);
+}
+
 /// Nucleoid runs deferred suites on block exit
 #[rustfmt::skip]
 #[test]

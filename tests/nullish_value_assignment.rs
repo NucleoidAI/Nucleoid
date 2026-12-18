@@ -764,7 +764,7 @@ fn exactly_the_two_paired_document_cases_are_appended_with_six_assertions_each()
         ),
         (
             include_str!("reference.md"),
-            220,
+            221,
             "Nucleoid keeps nullish assignment guards isolated",
         ),
     ] {
@@ -773,7 +773,9 @@ fn exactly_the_two_paired_document_cases_are_appended_with_six_assertions_each()
             cases.len(),
             old_count
                 + 8
-                + usize::from(title == "Nucleoid fills nullish values with one-shot assignments")
+                + 5 * usize::from(
+                    title == "Nucleoid fills nullish values with one-shot assignments"
+                )
         );
         assert_eq!(cases.get(old_count).unwrap().title, title);
         assert_eq!(cases.iter().filter(|case| case.title == title).count(), 1);

@@ -617,7 +617,7 @@ fn only_the_new_cases_call_from_and_they_run_every_assertion() {
     assert_eq!(written, 6);
     assert_eq!(calls, 9);
     assert_eq!(assertions, 1);
-    assert_eq!(cases, 1683);
+    assert_eq!(cases, 1690);
 }
 
 #[test]

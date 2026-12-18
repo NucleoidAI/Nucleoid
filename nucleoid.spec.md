@@ -38104,6 +38104,41 @@ assert(cubed, 8)
 1
 # return: 1
 ---
+# Nucleoid reduces a live ratio with Math.gcd
+
+cement = 300
+sand = 600
+gravel = 1200
+unit = Math.gcd(cement, sand, gravel)
+ratio = [cement / unit, sand / unit, gravel / unit]
+assert: unit, 300
+sand = 750
+ratio
+# return: [2,5,8]
+---
+# Nucleoid finds when live cycles meet with Math.lcm
+
+bus = 12
+tram = 18
+together = Math.lcm(bus, tram)
+assert: together, 36
+tram = 8
+together
+# return: 24
+---
+# Nucleoid takes any number of integers in Math.gcd and Math.lcm and gives NaN outside them
+
+[Math.gcd(12, 18, 27), Math.gcd(4, -6), Math.gcd(0, 5), Math.gcd(), Math.lcm(2, 3, 4), Math.lcm(-4, 6), Math.lcm(0, 5), Math.lcm(), Number.isNaN(Math.gcd(1.5, 3)), Number.isNaN(Math.lcm(0, 1 / 0)), Number.isNaN(Math.gcd("a", 4))]
+# return: [3,2,5,0,12,12,0,1,true,true,true]
+---
+# Nucleoid rolls back failed updates through Math.gcd and Math.lcm
+
+depth = 18
+tile = Math.gcd(12, depth)
+span = Math.lcm(8, depth)
+try: depth = 20; assert: [tile, span], [4, 40]; throw "UNDO" catch: [tile, span]
+# return: [6,72]
+---
 # Nucleoid runs deferred suites on block exit
 
 audit = []
@@ -38853,6 +38888,82 @@ assert(solo.map(s -> s.node), ["alone"])
   `Nucleoid keeps the distance between two instances live with Math.hypot`
   through `Nucleoid rolls back failed updates through Math.hypot` specify
   the executable behavior. `tests/math_hypot.rs` executes the rest.
+
+## Reactive common divisors and multiples
+
+- [NUC 233](docs/nuc-0233.md) adds `Math.gcd(value, ...)`, the greatest
+  common divisor of its arguments, and `Math.lcm(value, ...)`, their least
+  common multiple, as Python's `math.gcd` and `math.lcm` compute them for
+  integers. `Math.gcd(12, 18)` is `6`, `Math.gcd(12, 18, 27)` is `3`,
+  `Math.gcd(-4, 6)` is `2` and `Math.gcd(0, 5)` is `5`; `Math.lcm(4, 6)`
+  is `12`, `Math.lcm(2, 3, 4)` is `12`, `Math.lcm(-4, 6)` is `12` and
+  `Math.lcm(0, 5)` is `0`. No token, keyword, syntax tree node, error type
+  or message is added.
+- **Arguments.** Each takes any number of arguments, none included. They
+  are evaluated once, left to right, as for every Math call, and an
+  argument's error propagates before the call runs. Then Math's undefined
+  gate applies: any undefined argument, such as a missing property, makes
+  the call undefined. Otherwise every argument converts as the arguments of
+  `Math.max` do, and none is ignored: `null` and an empty or blank string
+  are `0`, booleans `0` and `1`, a numeric string its trimmed value, an
+  empty list `0`, a one-item list its item, a date its milliseconds, and
+  everything else, such as `"x"`, a longer list, an object or a function,
+  NaN. The keyword `undefined` reads as `null`, so it converts to `0`.
+- **Integers only.** When any converted argument is NaN, infinite or has a
+  fractional part, the result is NaN, whatever the other arguments are:
+  `Math.gcd(1.5, 3)`, `Math.gcd("a", 4)` and `Math.lcm(0, 1 / 0)` are NaN.
+  Every other number is an integer, however large, and `-0` is zero. A NaN
+  result is a value, not an error.
+- **Greatest common divisor.** `Math.gcd()` is `0` and `Math.gcd(x)` is the
+  magnitude of `x`. Otherwise the result is the largest integer that
+  divides every argument, or `0` when every argument is zero. It is never
+  negative and never `-0`: `1 / Math.gcd(-0)` is `Infinity`.
+- **Least common multiple.** `Math.lcm()` is `1` and `Math.lcm(x)` is the
+  magnitude of `x`. Any zero argument makes the result `0`, never `-0`:
+  `1 / Math.lcm(-0, 3)` is `Infinity`. Otherwise the result is the
+  smallest positive integer that every argument divides.
+- **Exactness.** `Math.gcd` is exact for every integer argument, however
+  large, because every divisor of an integer that a number holds is held
+  exactly too: `Math.gcd(2 ** 60, 3 * 2 ** 59) == 2 ** 59` is `true`.
+  `Math.lcm` folds its arguments from the left: it divides the multiple so
+  far by its greatest common divisor with the magnitude of the next
+  argument, which is exact, and multiplies the quotient by that magnitude,
+  which rounds as IEEE multiplication does. The result is exact whenever
+  it is below 2^53, and beyond that whenever each product is held exactly,
+  as `Math.lcm(2 ** 60, 3) == 3 * 2 ** 60` is `true`. Otherwise a rounded
+  multiple can lose a factor that a later argument does not restore, so
+  the result depends on the order of the arguments:
+  `Math.lcm(2 ** 53 - 1, 3, 2)` is `27021597764222972`, while
+  `Math.lcm(2, 3, 2 ** 53 - 1)` is `54043195528445944`, the number nearest
+  to their least common multiple. A multiple beyond the largest number
+  makes the result `Infinity`: `Math.lcm(2 ** 1023, 3)` is `Infinity`.
+- **Live.** A declaration or class-level rule that calls `Math.gcd` or
+  `Math.lcm` depends on what its arguments read, as every Math call does:
+  `unit = Math.gcd(cement, sand, gravel)` follows writes of each variable,
+  and `$Gear.cycle = Math.lcm($Gear.teeth, 12)` follows each gear. A
+  mapping or fold that calls them follows its list or population, and
+  errors roll back through the existing transaction.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys
+  show the call as written, as for every Math call.
+- **Unchanged.** Only calls of `Math.gcd` and `Math.lcm` whose arguments
+  evaluate without error and are not undefined change; each raised
+  `TypeError("Math.gcd is not a function")` or
+  `TypeError("Math.lcm is not a function")`.
+  - `Math.gcd` and `Math.lcm` read without a call are undefined, as the
+    read of every Math function is, and so are `Math["gcd"]` and
+    `Math["lcm"]`; `f = Math.lcm` leaves `f` `null`, and `typeof Math.gcd`
+    stays `"undefined"`.
+  - Object members, instance methods, functions and variables named `gcd`
+    or `lcm` keep their values, and `gcd(3, 4)` without a definition keeps
+    raising `ReferenceError("gcd is not defined")`.
+  - `Math.GCD`, `Math.Lcm`, `Math.gcf`, `String.gcd` and `gcd` or `lcm` on
+    numbers and lists keep their `TypeError`, and `Math.gcd = 1` keeps
+    raising `ReferenceError("Math is not defined")`.
+- The four entries beginning
+  `Nucleoid reduces a live ratio with Math.gcd` through
+  `Nucleoid rolls back failed updates through Math.gcd and Math.lcm`
+  specify the executable behavior. `tests/math_gcd_lcm.rs` executes the
+  rest.
 
 ## Population instance removal
 

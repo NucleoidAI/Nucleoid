@@ -62,3 +62,138 @@ fn numeric_hypot_sums_squares_in_order_without_overflow_or_underflow() {
     assert_eq!(hypot(&one_first), 1.0_f64.to_bits());
     assert_eq!(hypot(&one_last), (1.0 + f64::EPSILON).to_bits());
 }
+
+fn fibonacci() -> impl Iterator<Item = f64> {
+    std::iter::successors(Some((0.0_f64, 1.0_f64)), |&(current, next)| {
+        Some((next, current + next))
+    })
+    .map(|(current, _)| current)
+}
+
+fn gcd(numbers: &[f64]) -> f64 {
+    numeric_gcd(numbers.iter().copied())
+}
+
+fn lcm(numbers: &[f64]) -> f64 {
+    numeric_lcm(numbers.iter().copied())
+}
+
+#[test]
+fn euclid_steps_cover_lames_bound_for_every_pair_of_finite_numbers() {
+    let first_infinite = fibonacci().position(f64::is_infinite).unwrap();
+    assert_eq!(first_infinite, 1477);
+    assert!(fibonacci().nth(first_infinite - 1).unwrap() < f64::MAX);
+    let division_steps = first_infinite - 3;
+    let swap_and_final_test = 2;
+    assert_eq!(EUCLID_STEPS, division_steps + swap_and_final_test);
+}
+
+#[test]
+fn euclid_takes_consecutive_fibonacci_numbers_to_their_common_divisor() {
+    let numbers: Vec<f64> = fibonacci().take(79).collect();
+    assert_eq!(numbers[78].to_bits(), 8_944_394_323_791_464.0_f64.to_bits());
+    let scale = 2.0_f64.powi(970);
+    for pair in numbers.windows(2).skip(1) {
+        let (smaller, larger) = (pair[0], pair[1]);
+        for factor in [1.0, scale] {
+            let expected = factor.to_bits();
+            assert_eq!(
+                euclid(larger * factor, smaller * factor).to_bits(),
+                expected
+            );
+            assert_eq!(
+                euclid(smaller * factor, larger * factor).to_bits(),
+                expected
+            );
+        }
+    }
+}
+
+#[test]
+fn integers_are_the_numbers_without_a_fractional_part() {
+    let large = 2.0_f64.powi(53);
+    for number in [
+        0.0,
+        -0.0,
+        6.0,
+        -7.0,
+        large + 2.0,
+        2.0_f64.powi(1023),
+        f64::MAX,
+        -f64::MAX,
+    ] {
+        assert!(is_integer(number), "{number:e}");
+    }
+    for number in [
+        0.5,
+        -1.5,
+        f64::MIN_POSITIVE,
+        f64::from_bits(1),
+        large / 2.0 - 0.5,
+        f64::NAN,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    ] {
+        assert!(!is_integer(number), "{number:e}");
+    }
+}
+
+#[test]
+fn the_folds_take_magnitudes_from_their_identities() {
+    let top = 2.0_f64.powi(1023);
+    for (numbers, divisor, multiple) in [
+        (&[][..], 0.0_f64, 1.0_f64),
+        (&[-7.0], 7.0, 7.0),
+        (&[-4.0, 6.0], 2.0, 12.0),
+        (&[12.0, -18.0, 8.0], 2.0, 72.0),
+        (&[0.0, 0.0], 0.0, 0.0),
+        (&[-0.0], 0.0, 0.0),
+        (&[-0.0, -0.0], 0.0, 0.0),
+        (&[0.0, 5.0], 5.0, 0.0),
+        (&[5.0, -0.0, 3.0], 1.0, 0.0),
+        (&[top, 3.0, 0.0], 1.0, 0.0),
+    ] {
+        assert_eq!(gcd(numbers).to_bits(), divisor.to_bits(), "{numbers:?}");
+        assert_eq!(lcm(numbers).to_bits(), multiple.to_bits(), "{numbers:?}");
+    }
+}
+
+#[test]
+fn any_number_outside_the_integers_makes_either_result_nan() {
+    let top = 2.0_f64.powi(1023);
+    for numbers in [
+        &[1.5, 3.0][..],
+        &[3.0, 1.5],
+        &[0.0, f64::INFINITY],
+        &[f64::NEG_INFINITY, 0.0],
+        &[f64::NAN],
+        &[top, 3.0, 0.5],
+        &[0.0, 0.0, f64::NAN],
+    ] {
+        assert!(gcd(numbers).is_nan(), "{numbers:?}");
+        assert!(lcm(numbers).is_nan(), "{numbers:?}");
+    }
+}
+
+#[test]
+fn the_multiple_divides_before_it_multiplies_and_stops_at_infinity() {
+    let power = |exponent| 2.0_f64.powi(exponent);
+    let below = power(53) - 1.0;
+    for (numbers, multiple) in [
+        (&[power(600), power(600)][..], power(600)),
+        (&[power(60), 3.0], 3.0 * power(60)),
+        (&[below, 3.0, 2.0], 27_021_597_764_222_972.0),
+        (&[2.0, 3.0, below], 54_043_195_528_445_944.0),
+        (&[f64::MAX, f64::MAX, 2.0], f64::MAX),
+        (&[power(1023), 3.0], f64::INFINITY),
+        (&[power(1023), 3.0, 5.0], f64::INFINITY),
+        (&[f64::MAX, 3.0, 7.0, 11.0], f64::INFINITY),
+    ] {
+        assert_eq!(lcm(numbers).to_bits(), multiple.to_bits(), "{numbers:?}");
+    }
+    assert_eq!(
+        gcd(&[power(60), 3.0 * power(59)]).to_bits(),
+        power(59).to_bits()
+    );
+    assert_eq!(gcd(&[f64::MAX, power(971)]).to_bits(), power(971).to_bits());
+}

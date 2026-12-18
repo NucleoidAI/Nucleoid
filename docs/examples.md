@@ -2768,6 +2768,29 @@ total
 - See [NUC 64](nuc-0064.md) and the
   [root contract](../nucleoid.spec.md#exponentiation).
 
+## Reactive common divisors and multiples
+
+**Math.gcd keeps the largest square tile of every room live**
+
+```nuc
+depth = 240
+widths = [360, 300]
+tiles = widths.map(width -> Math.gcd(width, depth))
+assert: tiles, [120, 60]
+widths.push(400)
+tiles
+# return: [120,60,80]
+```
+
+- The rooms share a depth of 240. The largest square tile that covers a
+  room without cutting is as wide as the greatest common divisor of the
+  room's width and depth, so a 360-wide room takes tiles of 120 and a
+  300-wide room tiles of 60.
+- `tiles` maps every width, so a room pushed later, 400 wide, gets its tile
+  of 80 at once.
+  See [NUC 233](nuc-0233.md) and the
+  [root contract](../nucleoid.spec.md#reactive-common-divisors-and-multiples).
+
 ## Hypotheticals
 
 **Suppose blocks test restocking plans without committing them**
