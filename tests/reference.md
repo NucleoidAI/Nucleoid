@@ -3242,6 +3242,15 @@ quotes[1].qty = 4
 [order, quotes[1]]
 # return: [{"id":"order","price":9,"qty":1,"sku":"ink","total":9},{"price":9,"qty":4,"sku":"ink"}]
 ---
+# Nucleoid gives the orders of one buyer the one customer that it finds or creates
+
+class Customer
+class Order
+$Order.customer = Customer.findOrCreate({name: $Order.buyer})
+Order(buyer="Bo Chen").buyer = "Ann Lee"
+[Order[0].customer == Order(buyer="Ann Lee").customer, Customer.length]
+# return: [true,2]
+---
 # Nucleoid separates named arguments by spaces or line breaks
 
 class Order

@@ -4728,6 +4728,190 @@ statement positions; caught values and transaction recovery are unchanged.
   specify the executable behavior. `tests/instances_from_object_entries.rs`
   executes the rest.
 
+## Population find-or-create
+
+- [NUC 227](docs/nuc-0227.md) adds `Name.findOrCreate(match)` and
+  `Name.findOrCreate(match, defaults)` to declared classes. The call returns
+  the first instance of `Name`'s population whose properties equal every
+  entry of the object `match`. When no instance does, it creates one from
+  the entries of `match` followed by those of `defaults`, as
+  [Instances from object entries](#instances-from-object-entries) creates
+  it, and returns that. No token, keyword, syntax or error type is added;
+  one message is.
+- **The twin.** `Name.findOrCreate(M, D)` gives what this accepted program
+  gives: `m = M` and `d = D`, then
+  `Name.find(x -> x.K1 == m.K1 and ... and x.Kn == m.Kn) ?? Name.from({...m, ...d})`,
+  where `K1` to `Kn` are the keys of the entries of `m`. That covers its
+  value, the population and its order, the instance's properties, the reads
+  it records and so its liveness, rollback, and `--json` and REPL output.
+  Only the differences listed under **Differences from the twin** remain.
+- **Receiver.** `Name` is any receiver that reads a declared class, as for
+  `Name.from` and every population call: the class's name, unless a local,
+  a parameter or a variable of that name shadows it, a variable that holds
+  the class, such as `K` after `K = Customer`, a member that holds it, and
+  `$Customer`. A subclass searches and creates its own instances. The
+  static calls of `Math`, `Number`, `String` and `Date` come first, so a
+  class declared with one of those names keeps
+  `TypeError("<Name>.findOrCreate is not a function")`. Every other
+  receiver keeps its accepted reading: an instance or an object calls its
+  own member of that name, or reads undefined without one, an undeclared
+  `Name` raises `ReferenceError("<Name> is not defined")`, and a list, a
+  string, a number or a function keeps its `TypeError`.
+- **Evaluation.** The receiver comes first: an undeclared `Name` raises its
+  `ReferenceError` before any argument is evaluated. Then every argument is
+  evaluated once, left to right, in the caller's scope, and an argument's
+  error propagates before any check below, as it did at the accepted
+  revision. Arguments after the second are evaluated and ignored.
+- **Validation.** Then, in this order and before the population is read, so
+  that whether a call fails them never depends on the population:
+  - `match` must be an object: an object literal, a declared object or an
+    instance. Anything else, a missing argument, `null`, undefined, a
+    number, a string, a boolean, a list, a function and a class among them,
+    raises `TypeError("findOrCreate expects an object")`.
+  - `defaults` may be omitted, `null` or undefined, which add no entries,
+    as `...null` adds none, or an object. Anything else raises the same
+    `TypeError`.
+  - Every key of the entries of `match`, then of `defaults`, must be one
+    that a named argument can spell, as for `Name.from`. The first that is
+    not, such as `"first name"`, raises
+    `TypeError("Cannot use 'first name' as a property")`.
+- **Entries.** The entries of `match` and `defaults` are those that
+  `Name.from` reads from its source: the keys and values that
+  `for key, value of source` visits at that moment, in that order, each
+  value as it stands, without evaluating anything again. An instance's `id`
+  is never an entry, while an object's `id` key is one like any other. In a
+  property assignment or a class-level rule, the entry of the slot being
+  assigned is skipped, as `Name.from` skips it.
+- **Search.** The call searches the instances that `Name.find` searches, in
+  population order, so a subclass's instances stay outside its parent's
+  search. An instance matches when `instance.K == V` holds for every entry
+  `(K, V)` of `match`, compared as the `==` operator compares: `1` equals
+  `"1"`, `null` equals undefined, lists compare by their items, and
+  objects and instances by identity. Each instance is tested in entry order,
+  and its test stops at the first entry that fails; the search stops at the
+  first match, which the call returns unchanged, `defaults` unused. An
+  empty `match` matches the first instance.
+- **Null reads.** The twin's search is the left operand of `??`, which
+  counts as `null` when it read `null`, as a declaration that reads `null`
+  stores `null`. So a search that reads `null`, a compared property of a
+  tested instance that holds `null` or a `null` value of `match`, finds
+  nothing and the call creates: after `C(name=null)` and `C(name="A")`,
+  `C.findOrCreate({name: "A"})` creates a second `"A"`. A property that was
+  never set is undefined and does not count. A `null` read while `match` is
+  evaluated settles the statement to `null`. A `null` read while `defaults`
+  is evaluated, and a `null` entry of `match` or `defaults`, settle it to
+  `null` when the call creates, as the twin's spread of that entry does,
+  and the instance stays; a call that finds is not settled by what
+  `defaults` read, since the twin does not read it then.
+- **Undefined reads.** A class-level `if` stands aside while its condition
+  reads something undefined. A condition that calls the method counts the
+  undefined reads of the search, compared properties that were never set
+  on the instances it tested, only when it finds, as the twin's `??` keeps
+  the reads of a left operand that is not `null`, and those of evaluating
+  `defaults` only when the call creates. So after `C()` and `C(name="A")`,
+  `if C.findOrCreate({name: $O.k}).name == $O.k:` stands aside for an `O`
+  whose `k` is `"A"`, as its twin does, until `C[0].name` is set.
+- **Creation.** When nothing matches, the call creates one new instance of
+  `Name` exactly as an anonymous `Name.from(o)` creates it, where `o` holds
+  the entries of `match` followed by those of `defaults`. A key in both
+  keeps its place among the entries of `match` and takes its value from
+  `defaults`, as `{...match, ...defaults}` does. An entry whose key names a
+  parameter of the effective constructor binds it, and every other entry
+  becomes a property; class-level rules apply and the population grows. A
+  key that names a rest parameter, and the key `value`, raise the
+  `TypeError` that `Name.from` raises for them, only when the call creates.
+  The call then returns the instance.
+- **Identity.** The instance is always anonymous, as the twin's is. Unlike
+  `ann = Name.from(d)`, which names its instance `ann`,
+  `ann = Name.findOrCreate(d)` stores an anonymous instance, and in a
+  property assignment or a class-level rule the instance is shared, never
+  nested in its owner.
+- **Dependencies.** A standing statement that calls the method records the
+  reads its twin records: the population, each compared property of each
+  tested instance up to the first match, whatever evaluating the arguments
+  reads, a receiver variable that holds the class, the entries of `match`,
+  and when it creates, the keys and entries of `match` and `defaults`, as
+  the twin's spread reads them, but nothing of the instance it creates. It
+  reads the entries of `defaults` when it finds too, where the twin does not
+  read `defaults` then. So it evaluates again:
+  - when an instance is created or removed, by `Name.remove`, `Name.clear`
+    and `Name.removeWhere` too, so it creates its match again after the
+    instance it returned is removed;
+  - when a property it compared changes: renaming the instance it found
+    makes it find or create another, and renaming an instance it tested
+    before the match into a match makes it return that instance;
+  - when what its arguments read changes;
+  - after it created, when a key is added to `match` or `defaults`, as its
+    twin's spread follows their keys.
+  - Renaming the instance it created does not evaluate it again, since it
+    read nothing of that instance: it keeps returning the renamed instance
+    until something it read changes.
+- **Class-level rules.** A rule such as
+  `$Order.customer = Customer.findOrCreate({name: $Order.buyer})` evaluates
+  the call for each order, existing or created later, so orders with equal
+  buyers share one customer, and an order whose buyer changes moves to the
+  customer of its new buyer, found or created. While `Order` has no
+  instance, the declaration calls nothing and creates nothing, as its
+  twin's does, and keeps the outcome it had at the accepted revision; an
+  error that the call raises for an order is raised by the statement that
+  creates or changes the order, which rolls back.
+- **Creations that do not match.** When the instance it creates does not
+  meet `match`, because `defaults` overrides a key or a constructor or rule
+  changes one, the call behaves as its twin: the statement that created it
+  keeps it, and each later evaluation, such as one that the population's
+  growth starts, creates another. After
+  `c = C.findOrCreate({name: "ann"}, {name: "Ann"})`, `C.length` is `1`,
+  and creating any other `C` makes it `3`.
+- **Transactions.** The call runs in the running statement's transaction:
+  a failure while the instance is built, while its changes propagate, later
+  in the statement or in an enclosing transaction removes the instance and
+  restores everything else, as for the twin.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys
+  show the call as written, as for every population call.
+- **Differences from the twin.** Besides that rendering and its `why`,
+  `affects` and graph keys, and the positions that errors report:
+  - The call evaluates each argument once, every time it runs, as a value,
+    where the twin declares `m = M` and `d = D` and reads `d` only when it
+    creates. A `null` that `M` reads makes the twin's `m` `null`, so the
+    twin spreads nothing from it, where the call keeps the entries of
+    `match`. The call records what evaluating `defaults` reads, and the
+    entries of `defaults`, even when it finds, so it may evaluate again
+    where the twin does not.
+  - Each run searches with the keys that `match` has when it runs, where
+    the twin's predicate keeps the keys it was written with: after a key is
+    added to `match`, the call's next run also compares it.
+  - The validation above, which the twin does not do: it would search with
+    or spread from whatever `m` and `d` hold.
+  - Step costs: the call spends no step per tested instance, where the
+    twin's predicate does.
+  - Anonymous ids: the twin's spread builds one more anonymous object for
+    each instance it creates, and the call builds its object-literal
+    arguments each time it runs, so later anonymous ids, those of created
+    instances among them, can differ.
+  - The `--graph` listing: the call reads the entries of an object that it
+    builds from an argument, such as an object literal, each time it runs,
+    and the listing shows them as pending nodes, which no statement can
+    change.
+  - When `match` or `defaults` is an instance, its `id` is never an entry,
+    where the twin's spread copies it into the instance it creates.
+- **Unchanged.** Only calls of `findOrCreate` on a receiver that reads a
+  declared class, other than the four with statics, with arguments that
+  evaluate without error, change; each raised
+  `TypeError("<Name>.findOrCreate is not a function")` at the running
+  statement, and a `try` that caught it now receives the instance or the
+  errors above. A call whose argument raises keeps that error, and a
+  program that fails before it reaches such a call keeps its outcome, as
+  does a class-level declaration that calls it while its class has no
+  instance. Instances, objects, lists, strings, functions, parameters and
+  variables keep their readings, and the bare read `Name.findOrCreate`
+  stays undefined.
+- The three entries beginning
+  `Nucleoid finds the instance whose entries an object matches or creates it with defaults`
+  through
+  `Nucleoid rolls back the instance that a find or create made when its statement fails`
+  specify the executable behavior. `tests/population_find_or_create.rs`
+  executes the rest.
+
 ## Comma-free named arguments
 
 - [NUC 175](docs/nuc-0175.md) lets a named argument follow another named
@@ -35049,6 +35233,39 @@ try: rows.map(r -> Line.from(r)) catch: assert: [error, Line.length], ["TypeErro
 rows[0].qty = 9
 [top, rows]
 # return: [{"code":"PEN","id":"top","price":2,"qty":3,"sku":"pen","total":6},[{"price":2,"qty":9,"sku":"pen"},{"price":1,"qty":5,"sku":7}]]
+---
+# Nucleoid finds the instance whose entries an object matches or creates it with defaults
+
+class Team
+class Player
+$Player.team = Team.findOrCreate({name: $Player.club}, {since: $Player.year})
+Player(club="Red Lions", year=2019)
+p = Player(club="Blue Owls", year=2021)
+p.club = "Red Lions"
+[p.team == Team[0], p.team.since, Team.length]
+# return: [true,2019,2]
+---
+# Nucleoid matches each entry of the object when it finds or creates an instance
+
+class Stock
+class Line
+$Line.stock = Stock.findOrCreate({sku: $Line.sku size: $Line.size})
+Line(sku="T-01", size="L").size = "M"
+[Line[0].stock == Line(sku="T-01", size="M").stock, Stock.length]
+# return: [true,2]
+---
+# Nucleoid rolls back the instance that a find or create made when its statement fails
+
+class City
+$City.code = $City.name.toUpperCase()
+class Trip
+$Trip.city = City.findOrCreate({name: $Trip.to})
+Trip(to="rome")
+b = Trip(to="oslo")
+try: b.to = 7 catch: assert: [error, City.length], ["TypeError: number.toUpperCase is not a function", 2]
+b.to = "rome"
+[b.city == City[0], City.length]
+# return: [true,2]
 ---
 # Nucleoid reads several named arguments without commas between them
 

@@ -23938,6 +23938,51 @@ rows[0].qty = 9
 # return: [{"code":"PEN","id":"top","price":2,"qty":3,"sku":"pen","total":6},[{"price":2,"qty":9,"sku":"pen"},{"price":1,"qty":5,"sku":7}]]"#);
 }
 
+/// Nucleoid finds the instance whose entries an object matches or creates it with defaults
+#[rustfmt::skip]
+#[test]
+fn finds_the_instance_whose_entries_an_object_matches_or_creates_it_with_defaults() {
+    let mut run = runner();
+    run(r#"class Team
+class Player
+$Player.team = Team.findOrCreate({name: $Player.club}, {since: $Player.year})
+Player(club="Red Lions", year=2019)
+p = Player(club="Blue Owls", year=2021)
+p.club = "Red Lions"
+[p.team == Team[0], p.team.since, Team.length]
+# return: [true,2019,2]"#);
+}
+
+/// Nucleoid matches each entry of the object when it finds or creates an instance
+#[rustfmt::skip]
+#[test]
+fn matches_each_entry_of_the_object_when_it_finds_or_creates_an_instance() {
+    let mut run = runner();
+    run(r#"class Stock
+class Line
+$Line.stock = Stock.findOrCreate({sku: $Line.sku size: $Line.size})
+Line(sku="T-01", size="L").size = "M"
+[Line[0].stock == Line(sku="T-01", size="M").stock, Stock.length]
+# return: [true,2]"#);
+}
+
+/// Nucleoid rolls back the instance that a find or create made when its statement fails
+#[rustfmt::skip]
+#[test]
+fn rolls_back_the_instance_that_a_find_or_create_made_when_its_statement_fails() {
+    let mut run = runner();
+    run(r#"class City
+$City.code = $City.name.toUpperCase()
+class Trip
+$Trip.city = City.findOrCreate({name: $Trip.to})
+Trip(to="rome")
+b = Trip(to="oslo")
+try: b.to = 7 catch: assert: [error, City.length], ["TypeError: number.toUpperCase is not a function", 2]
+b.to = "rome"
+[b.city == City[0], City.length]
+# return: [true,2]"#);
+}
+
 /// Nucleoid reads several named arguments without commas between them
 #[rustfmt::skip]
 #[test]

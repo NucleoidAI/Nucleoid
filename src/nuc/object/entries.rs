@@ -159,11 +159,20 @@ impl Runtime {
         source: &ObjectId,
     ) -> Result<Value> {
         let entries = self.entries_of(source);
+        self.create_from_entries(id, class, entries)
+    }
+
+    pub(super) fn create_from_entries(
+        &mut self,
+        id: ObjectId,
+        class: &str,
+        entries: impl IntoIterator<Item = (String, Value)>,
+    ) -> Result<Value> {
         let call = self.bind_entries(class, entries)?;
         Object::new(id, class.to_string(), Vec::new()).create(self, call)
     }
 
-    fn entries_of(&mut self, source: &ObjectId) -> Vec<(String, Value)> {
+    pub(super) fn entries_of(&mut self, source: &ObjectId) -> Vec<(String, Value)> {
         let keys: Vec<String> = self
             .state
             .object(source)
@@ -189,18 +198,18 @@ impl Runtime {
         entries
     }
 
-    fn bind_entries(&self, class: &str, entries: Vec<(String, Value)>) -> Result<ConstructorCall> {
+    fn bind_entries(
+        &self,
+        class: &str,
+        entries: impl IntoIterator<Item = (String, Value)>,
+    ) -> Result<ConstructorCall> {
         let data = self.effective_constructor(class)?;
         let (keys, values): (Vec<String>, Vec<Value>) = entries.into_iter().unzip();
         let mut parameters = IndexSet::new();
         let mut properties = IndexSet::new();
         let mut slots = Vec::with_capacity(keys.len());
         for key in &keys {
-            if !spells_label(key) {
-                return Err(Error::type_error(format!(
-                    "Cannot use '{key}' as a property"
-                )));
-            }
+            check_label(key)?;
             slots.push(label_slot(data, key, &mut parameters, &mut properties)?);
         }
         let mut call = BoundCall::new(ClassShape::of(data));
@@ -209,6 +218,15 @@ impl Runtime {
         }
         Ok(call.finish())
     }
+}
+
+pub(super) fn check_label(key: &str) -> Result<()> {
+    if spells_label(key) {
+        return Ok(());
+    }
+    Err(Error::type_error(format!(
+        "Cannot use '{key}' as a property"
+    )))
 }
 
 fn spells_label(key: &str) -> bool {

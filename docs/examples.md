@@ -4880,6 +4880,29 @@ hire = Employee.from(ann)
   [NUC 218](nuc-0218.md) and the
   [root contract](../nucleoid.spec.md#instances-from-object-entries).
 
+## Population find-or-create
+
+**Posts share the tag that names their topic and each tag counts its posts**
+
+```nuc
+class Tag
+class Post
+$Post.tag = Tag.findOrCreate({word: $Post.topic})
+$Tag.posts = Post.count(p -> p.tag == $Tag)
+Post(topic="home cooking")
+Post(topic="road trips").topic = "home cooking"
+Tag.map(t -> [t.word, t.posts])
+# return: [["home cooking",2],["road trips",0]]
+```
+
+- `Tag.findOrCreate({word: $Post.topic})` gives each post the tag whose
+  `word` is its topic and creates that tag the first time the topic
+  appears, so the posts of one topic share one tag, which counts them.
+- The second post starts under `road trips`, which creates that tag, and
+  moves to `home cooking`, whose tag it finds. The tag it left stays, with
+  no posts. See [NUC 227](nuc-0227.md) and the
+  [root contract](../nucleoid.spec.md#population-find-or-create).
+
 ## Comma-free named arguments
 
 **Named arguments keep a reading list without commas**

@@ -16,6 +16,7 @@ use crate::scope::Scope;
 use crate::value::{ObjectId, Value};
 
 pub(crate) const FROM: &str = "from";
+const FIND_OR_CREATE: &str = "findOrCreate";
 
 #[derive(Debug)]
 pub struct Call<'a> {
@@ -320,6 +321,10 @@ impl Runtime {
 
         if property == FROM {
             return self.create_from(name, arguments, scope);
+        }
+
+        if property == FIND_OR_CREATE {
+            return self.find_or_create(name, arguments, scope);
         }
 
         let removal = matches!(property, "remove" | "clear" | "removeWhere");

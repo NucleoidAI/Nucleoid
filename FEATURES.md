@@ -3172,6 +3172,33 @@ log[0].f = 104
   leaves it as it was. See the
   [root contract](nucleoid.spec.md#instances-from-object-entries).
 
+## Population find-or-create
+
+**A visit that corrects the birth year moves to the record of the patient born then**
+
+```nuc
+class Patient
+class Visit
+$Visit.patient = Patient.findOrCreate({name: $Visit.name born: $Visit.born}, {since: $Visit.day})
+Visit(name="Ann Lee", born=1990, day=1)
+v = Visit(name="Ann Lee", born=2001, day=2)
+v.born = 1990
+[v.patient == Visit[0].patient, v.patient.since, Patient.length]
+# return: [true,1,2]
+```
+
+- [NUC 227](docs/nuc-0227.md) adds `Name.findOrCreate(match)` and
+  `Name.findOrCreate(match, defaults)` to declared classes: the call returns
+  the first instance whose properties equal every entry of `match`, and
+  otherwise creates one from the entries of `match` and then `defaults`, as
+  `Name.from` creates it.
+- Each visit runs the class-level rule. The first visit creates Ann's
+  record of 1990 with its day as `since`, and the second creates a record of
+  2001. Correcting the second visit's birth year moves it to the first
+  record, which keeps the `since` it was created with, and the record of
+  2001 stays. See the
+  [root contract](nucleoid.spec.md#population-find-or-create).
+
 ## Comma-free named arguments
 
 **Named arguments describe each room without commas**

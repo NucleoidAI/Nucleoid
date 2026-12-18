@@ -408,7 +408,7 @@ fn only_the_new_cases_write_percentage_quantifiers_and_they_run_every_assertion(
     }
     assert_eq!(written, 6);
     assert_eq!(assertions, 13);
-    assert_eq!(cases, 1653);
+    assert_eq!(cases, 1659);
 }
 
 #[test]

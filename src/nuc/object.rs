@@ -16,6 +16,7 @@ use crate::state::ClassData;
 use crate::value::{ObjectData, ObjectId, Value};
 
 mod entries;
+mod find_or_create;
 
 const ID: &str = "id";
 

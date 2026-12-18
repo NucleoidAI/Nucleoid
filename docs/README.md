@@ -1812,6 +1812,45 @@ quotes[1].qty = 4
   `from` on a receiver that reads a declared class change. See the
   [entries contract](../nucleoid.spec.md#instances-from-object-entries).
 
+### Population find-or-create
+
+```
+class Customer
+class Order
+$Order.customer = Customer.findOrCreate({name: $Order.buyer})
+Order(buyer="Bo Chen").buyer = "Ann Lee"
+[Order[0].customer == Order(buyer="Ann Lee").customer, Customer.length]
+```
+
+- This is the complete `Nucleoid gives the orders of one buyer the one customer that it finds or creates`
+  program in `tests/reference.md`, without title or expected-return metadata;
+  its expected return is `[true,2]`.
+- `Name.findOrCreate(match)` and `Name.findOrCreate(match, defaults)`
+  ([NUC 227](nuc-0227.md)) return the first instance of the declared class
+  `Name` whose properties equal every entry of the object `match`, compared
+  as `==` compares. When none does, they create one from the entries of
+  `match` followed by those of `defaults`, exactly as `Name.from` creates
+  it, and return it, so only a created instance gets `defaults`.
+- The call gives what
+  `Name.find(x -> x.K1 == m.K1 and ... and x.Kn == m.Kn) ?? Name.from({...m, ...d})`
+  gives after `m = match` and `d = defaults`, with every argument evaluated
+  once. The instance it creates is always anonymous: it is never named
+  after an assignment target or nested in the owner of a class-level rule.
+- In the class-level rule each order runs the call, so orders with equal
+  buyers share one customer. The first order creates the customer of
+  `"Bo Chen"`; when its buyer changes to `"Ann Lee"`, it moves to a new
+  customer for that buyer, which the next order finds.
+  Like its twin, a standing call reads the population and each compared
+  property of the instances it tests up to the first match, but nothing of
+  an instance it creates.
+- A `match` that is not an object, and `defaults` that are neither omitted,
+  `null`, undefined nor an object, raise
+  `TypeError("findOrCreate expects an object")`, and a key that no named
+  argument can spell raises `TypeError("Cannot use '<key>' as a property")`,
+  both before the search. Only calls of `findOrCreate` on a receiver that
+  reads a declared class change. See the
+  [find-or-create contract](../nucleoid.spec.md#population-find-or-create).
+
 ### Comma-free named arguments
 
 ```
@@ -2096,6 +2135,7 @@ assert(child.code, 7)
 - `Name.clear()` removes every instance in a class's own population, each as `Name.remove(instance)` removes it; see [Population clearing](#population-clearing) ([NUC 167](nuc-0167.md)).
 - `Name.removeWhere(predicate)` removes every instance in a class's own population for which the predicate holds, each as `Name.remove(instance)` removes it; see [Predicate population removal](#predicate-population-removal) ([NUC 172](nuc-0172.md)).
 - `Name.from(source)` creates one new instance of a class from an object's entries, as the constructor call with those entries as named arguments does; see [Instances from object entries](#instances-from-object-entries) ([NUC 218](nuc-0218.md)).
+- `Name.findOrCreate(match, defaults)` returns the first instance of a class whose properties equal an object's entries, or creates one from them and the defaults as `Name.from` does; see [Population find-or-create](#population-find-or-create) ([NUC 227](nuc-0227.md)).
 - A variable name is reusable after its instance is deleted.
 
 Full detail: [NUC 3](nuc-0003.md); accepted compact headers: [NUC 14](nuc-0014.md); candidate bare calls: [NUC 16](nuc-0016.md); extends clauses: [NUC 78](nuc-0078.md); initializing constructor parameters: [NUC 87](nuc-0087.md).
@@ -8109,6 +8149,8 @@ Messages are exact and are part of the observable behaviour of the language.
 | A spread entry `...source` or `**source` whose source is neither an object nor `null` or undefined | `<source> is not an object` |
 | A `Name.from(source)` call on a declared class whose first argument is not an object, including a missing argument, `null`, undefined, a list, a string or a class | `from expects an object` |
 | A `Name.from(source)` entry whose key no named argument can spell, such as `"first name"`, `"a.b"` or `"if"` | `Cannot use '<key>' as a property` |
+| A `Name.findOrCreate(match, defaults)` call on a declared class whose `match` is not an object, including a missing argument, `null`, undefined, a list, a string or a class, or whose `defaults` is neither omitted, `null`, undefined nor an object | `findOrCreate expects an object` |
+| A `Name.findOrCreate(match, defaults)` entry of `match` or `defaults` whose key no named argument can spell, such as `"first name"`, `"a.b"` or `"if"` | `Cannot use '<key>' as a property` |
 | Assigning, adding or deleting a property of an enum's object, through any name that holds it | `Enums are read-only` |
 | Assigning a `suppose` block whose last statement is not an expression | `suppose has no value` |
 | Evaluating a `diff` stage while no `suppose` block is running | `Cannot use 'diff' outside suppose` |
@@ -8418,6 +8460,7 @@ Name.remove(instance)                  delete every property of an instance, the
 Name.clear()                           remove every instance of the population, each as Name.remove does (NUC 167)
 Name.removeWhere(predicate)            remove every instance the predicate holds for, each as Name.remove does (NUC 172)
 Name.from(source)                      create an instance from an object's entries, as Name(key=value, ...) does (NUC 218)
+Name.findOrCreate(match, defaults)     the first instance whose properties equal match's entries, or a new one with defaults (NUC 227)
 items.at(-1)  items.findLast(callback) read or search from the end (NUC 61)
 items.sum()  Name.sum(selector)        live numeric total (NUC 68)
 items.max()  Name.min(selector)        live numeric extreme (NUC 69)
