@@ -8081,6 +8081,59 @@ reorder.length
 - The authoritative contract is the
   [plural descriptions](../nucleoid.spec.md#plural-descriptions) section.
 
+### First and last descriptions
+
+```
+class Train
+a = Train(at=8)
+b = Train(at=10)
+c = Train(at=17)
+early = first t in Train: t.at > 9
+late = last t in Train: t.at < 18
+assert: [early, late], [b, c]
+c.at = 20
+assert: [early, late], [b, b]
+a.at = 18
+b.at = 18
+[early, late]
+```
+
+- This is the complete
+  `Nucleoid refers to the first and last instances that meet a condition`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `[{"id":"a","at":18},null]`.
+- [NUC 232](nuc-0232.md) adds `first NAME in COLLECTION: CONDITION` and
+  `last NAME in COLLECTION: CONDITION`. A first description is the first
+  member of the collection whose condition is truthy, a last description
+  the last one, and either is `null` when no member's condition is, as
+  Kotlin's `firstOrNull(predicate)` and `lastOrNull(predicate)` answer. The
+  walk tests the members from the start or from the end and stops at the
+  first one that meets the condition.
+- The result is the member itself, so `early` above is the train `b`, the
+  first train after `9`, until `a` moves to `18`, and `late` is `c`, then
+  `b` once `c` runs at `20`, then `null` once no train runs before `18`.
+  The collection and the condition read as in `the`: the condition reads
+  enclosing binders, parameters, `this` and the instance of a class-level
+  rule, a null collection stores `null`, and any other value that is not a
+  list or a class's instances raises
+  `TypeError("<collection> is not a collection")`. A declaration that holds
+  a description is live, and `if`, `else if`, `while` and
+  direct-alternative headers take one, testing the member with the
+  truthiness of `if`.
+- The `null` of no member is a value, as `find`'s is, so
+  `(first v in xs: v > 9) ?? 0` is `0`. Parenthesize a description to read
+  from it, as in `(last o in Order: o.paid).total`.
+- `first` and `last` stay ordinary names, and the methods `xs.first(f)` and
+  `xs.last(f)` keep their meaning. Only an input that the accepted parser
+  and its later runs reject is read with first and last descriptions, so
+  without the description's colon `first v in xs` stays two juxtaposed
+  statements, and the top level of a template interpolation needs
+  parentheses: `` `${(first x in xs: x)}` ``. Mustache groups never read
+  them, so `"{{first x in xs: x}}"` stays text.
+- The authoritative contract is the
+  [first and last descriptions](../nucleoid.spec.md#first-and-last-descriptions)
+  section.
+
 ### Hypotheticals
 
 - `suppose PREMISE:` followed by a suite runs the premise statement and the
@@ -8242,6 +8295,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | A `most` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `all distinct` or `every distinct` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | A `those` plural description over a value that is neither null nor a list or a declared class's instances, in any of its groups | `<collection> is not a collection` |
+| A `first` or `last` description over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `in`, `not in` or `!in` membership test over a value that is neither null nor a list, a string or a declared class's instances | `<collection> is not a collection` |
 | A `depth` stage limit that is neither `null`, undefined nor a non-negative integer number | `<limit> is not a non-negative integer` |
 | A two-name `for key, value of source` loop over a value that is not an object | `<source> is not an object` |
@@ -8707,6 +8761,8 @@ all distinct name in coll: key        true when no two members give equal keys (
 every distinct name in coll: key      the same quantifier as all distinct (NUC 204)
 those name in collection: condition   a new list of the members that meet the condition (NUC 228)
 those x in xs, y in ys: condition     one record {x, y} per pair of members that meets it (NUC 228)
+first name in collection: condition   the first member that meets the condition, else null (NUC 232)
+last name in collection: condition    the last member that meets the condition, else null (NUC 232)
 (all name in collection: condition)   parenthesize to combine with what follows (NUC 62)
 suppose premise: suite                run premise and suite, then roll both back (NUC 65)
 suppose: suite                        a hypothetical without a premise (NUC 65)

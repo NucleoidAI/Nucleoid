@@ -181,11 +181,16 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_assignment_values() {
+        if self.mentions_assignment_values() {
+            if let Ok(parsed) = self.attempt_run(parse, line_breaks, Run::ASSIGNED) {
+                return Ok(parsed);
+            }
+        }
+        if !self.mentions_ordinals() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::ASSIGNED)
-            .map_err(|_| failed)
+        self.attempt_run(parse, line_breaks, Run::ORDINAL)
+            .map_err(|ordinal| furthest(failed, ordinal))
     }
 
     pub(super) fn attempt_accepted_runs<T>(

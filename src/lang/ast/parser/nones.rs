@@ -1,6 +1,7 @@
 use super::Parser;
 use super::descriptions::Descriptions;
 use super::majorities::Majorities;
+use super::ordinals::{self, Ordinals};
 use super::plurals::Plurals;
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Spanned, Token};
@@ -48,7 +49,7 @@ impl Parser {
         } else if self.majority_at(offset) {
             Some(Quantifier::Most)
         } else {
-            None
+            self.ordinal_at(offset)
         }
     }
 
@@ -82,6 +83,9 @@ impl Parser {
                 self.run.majorities = Majorities::Accepted;
             }
             Some(token) if names(token, THOSE) => self.run.plurals = Plurals::Accepted,
+            Some(Token::Identifier(word)) if ordinals::is_ordinal(word) => {
+                self.run.ordinals = Ordinals::Accepted;
+            }
             _ => return parse(self),
         }
         let parsed = parse(self);

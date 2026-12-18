@@ -5540,6 +5540,35 @@ images[1]
   `bar` redraws its image. See [NUC 199](nuc-0199.md) and the
   [root contract](../nucleoid.spec.md#semicolon-separated-list-rows).
 
+## First and last descriptions
+
+**First descriptions give every parcel the first van with room for it**
+
+```nuc
+class Van
+class Parcel
+small = Van(room=2)
+big = Van(room=9)
+Parcel(size=1)
+Parcel(size=5)
+plan = Parcel.map(p -> first v in Van: v.room >= p.size)
+assert: plan, [small, big]
+small.room = 6
+assert: plan, [small, small]
+Parcel(size=12)
+plan
+# return: [{"id":"small","room":6},{"id":"small","room":6},null]
+```
+
+- Each parcel gets the first van, in the order the vans were created, with
+  room for it. The description reads the callback's parameter `p` in place,
+  which a nested callback cannot: `Van.find(v -> v.room >= p.size)` there
+  raises `ReferenceError("p is not defined")`.
+- `plan` follows every change: once `small` has room `6` it takes both
+  parcels, and a parcel that no van can hold gets `null`. See
+  [NUC 232](nuc-0232.md) and the
+  [root contract](../nucleoid.spec.md#first-and-last-descriptions).
+
 ## Property picks
 
 **Property picks give every robot a live position**

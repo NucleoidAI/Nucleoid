@@ -25324,6 +25324,66 @@ t.box
 # return: [[4,0],[0,5]]"#);
 }
 
+/// Nucleoid picks the first and last list items that meet a condition
+#[rustfmt::skip]
+#[test]
+fn picks_the_first_and_last_list_items_that_meet_a_condition() {
+    runner()("queue = [\"ana\", \"bo\", \"cy\", \"dan\"]\npaid = [\"bo\", \"dan\"]\nhead = first p in queue: p in paid\ntail = last p in queue: p in paid\nassert: [head, tail], [\"bo\", \"dan\"]\npaid.push(\"ana\")\nassert: head, \"ana\"\nqueue = [\"cy\", \"bo\"]\nassert: [head, tail], [\"bo\", \"bo\"]\npaid = []\n[head, tail]\n# return: [null,null]");
+    let mut run = runner();
+    run(r#"queue = ["ana", "bo", "cy", "dan"]"#);
+    run(r#"paid = ["bo", "dan"]"#);
+    run("head = first p in queue: p in paid");
+    run("tail = last p in queue: p in paid");
+    assert_eq!(run("[head, tail]"), serde_json::json!(["bo", "dan"]));
+    run(r#"paid.push("ana")"#);
+    assert_eq!(run("head"), "ana");
+    run(r#"queue = ["cy", "bo"]"#);
+    assert_eq!(run("[head, tail]"), serde_json::json!(["bo", "bo"]));
+    run("paid = []");
+    run(r#"[head, tail]
+
+# return: [null,null]"#);
+}
+
+/// Nucleoid reads a function parameter in place in first and last descriptions
+#[rustfmt::skip]
+#[test]
+fn reads_a_function_parameter_in_place_in_first_and_last_descriptions() {
+    let mut run = runner();
+    run(r#"class Order
+a = Order(total=30)
+b = Order(total=80)
+c = Order(total=60)
+def oldest limit => first o in Order: o.total > limit
+def newest limit => last o in Order: o.total > limit
+assert: [oldest(50), newest(50), oldest(20), newest(20)], [b, c, a, c]
+b.total = 10
+assert: [oldest(50), newest(70)], [c, null]"#);
+}
+
+/// Nucleoid applies first and last descriptions in class level rules and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn applies_first_and_last_descriptions_in_class_level_rules_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Customer
+class Order
+ana = Customer()
+bo = Customer()
+a = Order(buyer=ana, total=30)
+$Customer.latest = last o in Order: o.buyer == $Customer
+$Customer.big = first o in Order: o.buyer == $Customer && o.total > 50
+b = Order(buyer=ana, total=80)
+assert: [ana.latest, ana.big, bo.latest], [b, b, null]
+try: b.buyer = bo; assert: [ana.latest, bo.big], [a, b]; throw 1 catch: assert: error, 1
+assert: [ana.latest, bo.latest], [b, null]
+c = Order(buyer=bo, total=60)
+assert: [bo.latest, bo.big], [c, c]
+b.total = 40
+ana.big
+# return: null"#);
+}
+
 /// Nucleoid picks the properties of a found instance into a live record
 #[rustfmt::skip]
 #[test]

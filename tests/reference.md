@@ -3534,6 +3534,22 @@ a = 5
 grid
 # return: [[5,0],[0,5]]
 ---
+# Nucleoid refers to the first and last instances that meet a condition
+
+class Train
+a = Train(at=8)
+b = Train(at=10)
+c = Train(at=17)
+early = first t in Train: t.at > 9
+late = last t in Train: t.at < 18
+assert: [early, late], [b, c]
+c.at = 20
+assert: [early, late], [b, b]
+a.at = 18
+b.at = 18
+[early, late]
+# return: [{"id":"a","at":18},null]
+---
 # Nucleoid picks properties of an instance into a live record
 
 class Person

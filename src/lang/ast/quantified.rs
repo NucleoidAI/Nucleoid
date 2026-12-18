@@ -81,6 +81,10 @@ impl Runtime {
             Quantifier::The => return self.described_member(binder, members, condition, scope),
             Quantifier::Most => return self.majority(binder, members, condition, scope),
             Quantifier::Distinct => return self.all_distinct(binder, members, condition, scope),
+            Quantifier::First => return self.found_member(binder, members, condition, scope),
+            Quantifier::Last => {
+                return self.found_member(binder, members.into_iter().rev(), condition, scope);
+            }
         };
 
         for member in members {
@@ -100,19 +104,28 @@ impl Runtime {
         scope: &mut Scope,
     ) -> Result<Value> {
         let mut members = members.into_iter();
-        let mut described = Value::Null;
-        for member in members.by_ref() {
-            if self.member_holds(binder, member.clone(), condition, scope)? {
-                described = member;
-                break;
-            }
-        }
+        let described = self.found_member(binder, members.by_ref(), condition, scope)?;
         for member in members {
             if self.member_holds(binder, member, condition, scope)? {
                 return Ok(Value::Null);
             }
         }
         Ok(described)
+    }
+
+    fn found_member(
+        &mut self,
+        binder: &str,
+        members: impl IntoIterator<Item = Value>,
+        condition: &Expr,
+        scope: &mut Scope,
+    ) -> Result<Value> {
+        for member in members {
+            if self.member_holds(binder, member.clone(), condition, scope)? {
+                return Ok(member);
+            }
+        }
+        Ok(Value::Null)
     }
 
     fn majority(

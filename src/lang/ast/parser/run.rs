@@ -11,6 +11,7 @@ use super::indexed::Indexed;
 use super::majorities::Majorities;
 use super::members::Members;
 use super::nones::Nones;
+use super::ordinals::Ordinals;
 use super::path_groups::PathGroups;
 use super::paths::Paths;
 use super::patterns::Patterns;
@@ -45,6 +46,7 @@ pub(super) struct Run {
     pub(super) plurals: Plurals,
     pub(super) argument_rows: ArgumentRows,
     pub(super) assignment_values: AssignmentValues,
+    pub(super) ordinals: Ordinals,
 }
 
 impl Run {
@@ -71,6 +73,7 @@ impl Run {
         plurals: Plurals::Accepted,
         argument_rows: ArgumentRows::Accepted,
         assignment_values: AssignmentValues::Accepted,
+        ordinals: Ordinals::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -181,6 +184,11 @@ impl Run {
     pub(super) const ASSIGNED: Self = Self {
         assignment_values: AssignmentValues::Read,
         ..Self::PLURAL
+    };
+
+    pub(super) const ORDINAL: Self = Self {
+        ordinals: Ordinals::Read,
+        ..Self::ASSIGNED
     };
 
     pub(super) fn without_members(self) -> Self {

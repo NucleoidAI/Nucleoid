@@ -3862,6 +3862,36 @@ grid
   cells that read it. See the
   [root contract](nucleoid.spec.md#semicolon-separated-list-rows).
 
+## First and last descriptions
+
+**Last descriptions find the newest book on every shelf**
+
+```nuc
+class Book
+class Shelf:
+    def newest() => last b in Book: b.shelf == this
+top = Shelf()
+low = Shelf()
+dune = Book(shelf=top)
+emma = Book(shelf=top)
+assert: [top.newest(), low.newest()], [emma, null]
+emma.shelf = low
+top.newest() == dune
+# return: true
+```
+
+- [NUC 232](docs/nuc-0232.md) adds the first and last descriptions
+  `first NAME in COLLECTION: CONDITION` and
+  `last NAME in COLLECTION: CONDITION`, the first or the last member of the
+  collection, in collection order, that meets the condition, or `null` when
+  no member does.
+- `newest` finds the book created last among those on its shelf. The
+  condition reads the method's `this` in place, which a callback cannot:
+  `Book.findLast(b -> b.shelf == this)` there raises
+  `ReferenceError("this is not defined")`. Moving `emma` to the `low` shelf
+  makes `dune` the newest book on `top` again. See the
+  [root contract](nucleoid.spec.md#first-and-last-descriptions).
+
 ## Property picks
 
 **Property picks keep a public view of every user**

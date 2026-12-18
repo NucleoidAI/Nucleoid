@@ -476,6 +476,46 @@ fn most_quantifier_colons_pair_with_their_prefix_unless_most_follows_at() {
 }
 
 #[test]
+fn first_and_last_description_colons_pair_with_their_prefix_in_headers() {
+    for condition in [
+        "first x in xs: x > 1",
+        "last x in xs: x > 1",
+        "first first in xs: first",
+        "last o in Order: o.total > limit",
+        "all r in rs: first x in xs: x > r",
+        "(last x in xs: x) and ready",
+        "ready ? first x in xs: x : false",
+        "exactly first x in xs: x > 0",
+        "at least last x in xs: x > 0",
+    ] {
+        for prefix in ["if", "else if", "elif if", "else", "elif"] {
+            let line = format!("{prefix} {condition}");
+            let keyword = if prefix == "if" {
+                Keyword::If
+            } else {
+                Keyword::Else
+            };
+            assert!(indented_condition_header(&line, keyword), "{line:?}");
+            assert_eq!(indented_body_header(&line), prefix == "if", "{line:?}");
+        }
+    }
+    for line in [
+        "if first x in xs",
+        "if last x in xs: x > 0:",
+        "if first x in xs: x > 0: pass",
+        "if first: x",
+        "if last in xs: x",
+        "if First x in xs: x",
+    ] {
+        assert!(!indented_condition_header(line, Keyword::If), "{line:?}");
+    }
+    assert!(indented_body_header("if last x in xs: x > 0:"));
+    assert!(!indented_body_header("ok = first x in xs: x > 0"));
+    assert!(indented_alternative_header("else last x in xs: x > 1"));
+    assert_eq!(next_indentation("elif first x in xs: x", false), INDENT);
+}
+
+#[test]
 fn all_distinct_quantifier_colons_pair_with_their_prefix_in_headers() {
     for condition in [
         "all distinct x in xs: x % 2",

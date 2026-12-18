@@ -10138,6 +10138,187 @@ t.promote(bob)
   specify the executable behavior. `tests/plural_descriptions.rs` executes
   the rest, the native REPL's buffering included.
 
+## First and last descriptions
+
+- [NUC 232](docs/nuc-0232.md) adds the first and last descriptions
+  `first NAME in COLLECTION: CONDITION` and
+  `last NAME in COLLECTION: CONDITION` beside the definite description of
+  [Definite descriptions](#definite-descriptions) and the plural description
+  of [Plural descriptions](#plural-descriptions). A first description is the
+  first member of the collection, in collection order, that meets the
+  condition, a last description the last one, and either is `null` when no
+  member meets it, as Kotlin's `firstOrNull(predicate)` and
+  `lastOrNull(predicate)` answer: with `xs = [1, 5, 2, 7]`,
+  `first v in xs: v > 4` is `5`, `last v in xs: v > 4` is `7` and
+  `first v in xs: v > 9` is `null`. No token, keyword, error type or message
+  is added, and `first` and `last` stay ordinary identifiers.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before: the accepted passes and the
+  runs of
+  [Comma-separated assignment values](#comma-separated-assignment-values)
+  and the runs before them, with every retry pass, probe and tentative
+  statement they hold. Only when all of them fail, and the tokens hold the
+  name `first` or `last` directly followed by a name and the keyword `in`,
+  or a template, f-string or string template whose text holds `first` or
+  `last`, the sequence runs once more, reading first and last descriptions
+  in every pass, probe, tentative statement and template interpolation,
+  with the readings of the assignment-value run. Its first success is the
+  result. When it fails too, the input reports whichever error lies further
+  into the source, by line and column, the earlier one on a tie. So every
+  input that the accepted parser parses keeps its parse and behavior: the
+  juxtaposed statements `first v in xs`, which read `first` and the
+  membership test `v in xs`, `r = first v in xs` and
+  `r = first x in xs if x > 1: x`, which read the variable `first`,
+  `first = 5`, `first + 1`, `first(2)`, `{first: 1}`, `x.first`,
+  `xs.first(f)` and `xs.last(f)`, `First`, `x@first`, `$Human is first`,
+  `repeat 3 as first`, `all first in xs: first > 0`,
+  `first x in lambda: x`, and `exactly first x in xs: x`, a counting
+  quantifier whose count is the variable `first`, and each of them with
+  `last`. `parse_expression` keeps returning the name `first` for
+  `first x in xs: x`, its accepted result.
+- **Recognition.** In that final run a first or last description starts
+  where an operand begins, outside the top level of a template
+  interpolation, when these follow each other: the name `first` or `last`,
+  a binder name, the keyword `in`, a complete collection and the `:` that
+  ends it. The parser reads them tentatively, and when any part is missing
+  or does not parse it consumes nothing and reads the tokens as the
+  accepted parser does, so a juxtaposition without the colon keeps its
+  reading there too. After the colon the condition is required. A counting
+  quantifier's count that ends with the name `first` or `last`, such as
+  `first` itself or a member `a.last`, is read as the accepted parser reads
+  it, without first and last descriptions. At the top level of a template
+  interpolation, whose trailing tokens are ignored,
+  `` `${first x in xs: x > 5}` `` still renders the variable `first`;
+  parenthesize the description there, as in
+  `` `${(first x in xs: x > 5)}` ``.
+- **Mustache groups never read first or last descriptions,** in any pass or
+  run of their own parse sequence, so `"{{first x in xs: x}}"` and
+  `"{{(last x in xs: x)}}"` are those strings.
+- **The collection and the condition** read as in the definite
+  description. The collection is a complete expression that ends at the
+  description's own `:`, parsed like the source of a `for` header, and a
+  collection that ends with the name `lambda`, whose colon an accepted
+  lambda owns, does not start a description. The condition is a complete
+  expression that extends as far right as possible, so
+  `x and first v in xs: v > 0 and y` tests `v > 0 and y` for each member;
+  in a statement header or another clause, the clause's own `:` ends it.
+  A comma after the condition is an error, as after the condition of a
+  plural description: `r = first v in xs: v > 1, 2` raises
+  `SyntaxError("Unexpected ','")`, as `r = those v in xs: v > 1, 2` does.
+  Parenthesize a description to combine it with what follows, as in
+  `(first c in Customer: c.vip).name`. A description is one logical line;
+  parentheses and brackets continue it across lines.
+- **Meaning.** The collection is evaluated once. A declared class yields its
+  instances in population order and depends on the population. A list,
+  including a reasoning selection such as `why c`, yields its items. A null
+  or undefined collection tests no member and yields undefined, which a
+  declaration stores as `null`. Any other value, a string included, raises
+  `TypeError("<collection> is not a collection")`, naming the collection's
+  path or canonical source. An empty list and a class without instances
+  yield `null`.
+- **The walk.** A first description tests the members in collection order,
+  from the first; a last description tests them in reverse order, from the
+  last. For each tested member, the binder is bound to it in a new
+  innermost frame and the condition is tested with the truthiness of `if`,
+  spending one step as a quantifier's test does. The walk stops at the
+  first tested member whose condition is truthy, and the description is
+  that member; when no member's condition is truthy, it is `null`. Members
+  the walk does not reach are not visited and add no dependency, and an
+  error raised while testing a member propagates, so
+  `first v in [5, 0]: v == 0 ? throw "zero" : v > 4` is `5` while
+  `last v in [5, 0]: v == 0 ? throw "zero" : v > 4` raises `zero`. Members
+  are walked, not distinct values, so with equal members the first
+  description finds the earliest and the last description the latest.
+- The result is the member itself, so a found instance is that instance:
+  `(first c in C: c.n == 2) == b` holds for the first instance `b` whose
+  `n` is `2`, and the description reads its properties as `b` does. A list
+  member is a list value, as an item read with `xs[0]` is.
+- The `null` that a description yields when no member meets the condition
+  is a value, as the `null` that `find` returns is, not a read of a null
+  binding, so `(first v in xs: v > 9) ?? 0` is `0`, in a declaration too. A
+  stored declaration whose evaluation read a null binding or property, the
+  binder bound to a null member included, settles to `null`, as with `any`
+  and `find`: `r = first v in [null, 5]: v > 4` stores `null`, while the
+  walk of `r = last v in [null, 5]: v > 4` stops at `5` before it reaches
+  the null member and stores `5`.
+- The condition is evaluated in place, not as a function call: it reads
+  enclosing binders, so first and last descriptions nest in either part of
+  a quantifier or another description, function parameters and locals,
+  callback parameters, `this` or `self`, and the instance of a class-level
+  rule. The binder shadows an outer name only inside the condition and is
+  not defined after the description, and functions called from the
+  condition still do not see it. `.value` adds no dependency: in the
+  collection it is frozen when a declaration is stored, exactly as in
+  [Quantifiers](#quantifiers), and in the condition it is read at each
+  test.
+- Class-level rule validation treats the binder as bound inside the
+  condition and checks every other name of the collection and the condition
+  when the rule is declared, and a `$Class` property that they read takes
+  part in `TypeError("Circular Dependency")` checks. Each instance evaluates
+  its own description. A description whose collection or condition contains
+  a reasoning operation is a reasoning observer. An error raised by either
+  part propagates through the existing transaction, so a failed standing
+  re-evaluation rolls back the change that triggered it.
+- **Liveness.** A declaration or class-level rule that holds a first or
+  last description re-derives when its collection, the population it read
+  or anything that a tested condition read changes, and `why` explains it
+  through those reads, as for the quantifiers. A value assignment `:=`
+  stores the member found when it runs.
+- **Where it stands.** A first or last description is an operand wherever
+  `all`, `any`, `the` and `those` are: assignments, returns, colon-led
+  `assert:` statements, call arguments, list items, object values,
+  subscripts, conditional expressions, arrow, lambda and named-function
+  bodies, class-level rules, the collections and conditions of quantifiers
+  and other descriptions, and statement headers with or without their own
+  colon, such as `if first v in xs: v > 0:`, the colon-free `if` of
+  [NUC 49](docs/nuc-0049.md), `else if`, `while` and the direct
+  alternatives of [NUC 43](docs/nuc-0043.md). A header tests the found
+  member with the truthiness of `if`, so `if first v in [0, 5]: v < 1:`
+  skips its suite: the first member below `1` is `0`. The
+  direct-alternative and native REPL header scans count a top-level `first`
+  or `last`, binder name and `in` as an opener whose colon is not the suite
+  colon, as they count a top-level `the`, except where the word stands in
+  the count of a counting prefix, which only its binder and the `in` after
+  it end.
+- A first or last description renders canonically and grouped as
+  `(first NAME in COLLECTION:CONDITION)` or
+  `(last NAME in COLLECTION:CONDITION)` in graph keys, the `rule` that `why`
+  and `affects` report and error messages, so used as an assignment target
+  it raises
+  `SyntaxError("Cannot assign to (first NAME in COLLECTION:CONDITION)")`
+  when the statement runs.
+- Only inputs that failed to parse at the accepted revision change: there
+  `first v in xs: v > 4` and `last v in xs: v > 4` raised
+  `SyntaxError("Unexpected keyword 'in'")`. A malformed description with
+  its colon reports where the final run stops, such as
+  `SyntaxError("Unexpected end of input")` for `ok = first v in xs:`, when
+  that lies further than the accepted error, and an error in a later line
+  of a program that holds a description is reported where it stands. A
+  line keeps the reading of the run that parses its program, so in a
+  program that only the final run parses, `first x in all Foo: c` is a
+  description over `$Foo`, while alone it is the accepted juxtaposition
+  that raises `ReferenceError("first is not defined")` when it runs.
+- **Limitations.** A guard is not read: `r = first x in xs if x > 1: x`
+  keeps its accepted reading and raises
+  `ReferenceError("first is not defined")` when it runs; filter the
+  collection instead, as in `first x in xs.filter(.ok): x > 1`. Binder
+  groups are not read: `first x in xs, y in ys: x < y` keeps the accepted
+  `SyntaxError("Unexpected ','")`. The final run does not read the argument
+  rows of
+  [Semicolon-separated argument rows](#semicolon-separated-argument-rows),
+  so a program that needs both, such as one that holds
+  `r = first v in xs: v > 1` and `y = g(1; 2)`, is read by no run and
+  reports the further error, `SyntaxError("Expected ')' but found ';'")` at
+  the row. Counting and ordering forms such as `first 3 v in xs: ...`, a
+  pipeline terminal and a method spelling are not added; the accepted
+  methods `xs.first(f)` and `xs.last(f)` keep their meaning.
+- The three entries beginning
+  `Nucleoid picks the first and last list items that meet a condition`
+  through
+  `Nucleoid applies first and last descriptions in class level rules and rolls back a failed statement`
+  specify the executable behavior. `tests/first_and_last_descriptions.rs`
+  executes the rest, the native REPL's buffering included.
+
 ## Transitive property paths
 
 - [NUC 179](docs/nuc-0179.md) adds the transitive property paths
@@ -36633,6 +36814,52 @@ try: t.h = 7 catch: assert: [error, t.box], ["tall", [[3, 0], [0, 5]]]
 t.w = 4
 t.box
 # return: [[4,0],[0,5]]
+---
+# Nucleoid picks the first and last list items that meet a condition
+
+queue = ["ana", "bo", "cy", "dan"]
+paid = ["bo", "dan"]
+head = first p in queue: p in paid
+tail = last p in queue: p in paid
+assert: [head, tail], ["bo", "dan"]
+paid.push("ana")
+assert: head, "ana"
+queue = ["cy", "bo"]
+assert: [head, tail], ["bo", "bo"]
+paid = []
+[head, tail]
+# return: [null,null]
+---
+# Nucleoid reads a function parameter in place in first and last descriptions
+
+class Order
+a = Order(total=30)
+b = Order(total=80)
+c = Order(total=60)
+def oldest limit => first o in Order: o.total > limit
+def newest limit => last o in Order: o.total > limit
+assert: [oldest(50), newest(50), oldest(20), newest(20)], [b, c, a, c]
+b.total = 10
+assert: [oldest(50), newest(70)], [c, null]
+---
+# Nucleoid applies first and last descriptions in class level rules and rolls back a failed statement
+
+class Customer
+class Order
+ana = Customer()
+bo = Customer()
+a = Order(buyer=ana, total=30)
+$Customer.latest = last o in Order: o.buyer == $Customer
+$Customer.big = first o in Order: o.buyer == $Customer && o.total > 50
+b = Order(buyer=ana, total=80)
+assert: [ana.latest, ana.big, bo.latest], [b, b, null]
+try: b.buyer = bo; assert: [ana.latest, bo.big], [a, b]; throw 1 catch: assert: error, 1
+assert: [ana.latest, bo.latest], [b, null]
+c = Order(buyer=bo, total=60)
+assert: [bo.latest, bo.big], [c, c]
+b.total = 40
+ana.big
+# return: null
 ---
 # Nucleoid picks the properties of a found instance into a live record
 
