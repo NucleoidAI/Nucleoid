@@ -67,3 +67,30 @@ export interface TestInstance {
   input_value: ObjectState;
   output_value?: ObjectState;
 }
+
+/**
+ * How a variation changes every object of a training pair: the object is
+ * moved by `x` columns and `y` rows, then turned clockwise by `rotation`
+ * degrees.
+ */
+export interface Routine {
+  x: number;
+  y: number;
+  rotation: number;
+}
+
+/**
+ * A copy of a training object, moved and turned. The solver makes its input
+ * cells; the agent constructs it, the rules give it an output state, and the
+ * agent draws its output cells, as for an object of the test input.
+ */
+export interface SynthesizedInstance {
+  instance_name: string;
+  /** The training object it is a copy of. */
+  source: string;
+  input_instance_matrix: Grid;
+  output_instance_matrix?: Grid;
+  implementation?: string;
+  input_value?: ObjectState;
+  output_value?: ObjectState;
+}

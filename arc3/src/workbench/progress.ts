@@ -1,10 +1,14 @@
-import type { Grid } from "../domain/matrix.ts";
+import { frame } from "../domain/canvas.ts";
+import { blank, merge, type Grid } from "../domain/matrix.ts";
 import type {
   ArcPair,
+  Routine,
+  SynthesizedInstance,
   TestInstance,
   TrainingInstance,
   WorldModel,
 } from "../domain/model.ts";
+import type { Canvas } from "../nucleoid/world.ts";
 import {
   composition,
   misdrawn,
@@ -42,6 +46,19 @@ export interface WorkbenchRecord {
     input_matrix: Grid;
     output_matrix: Grid;
     instances: TrainingInstance[] | undefined;
+  }[];
+  /**
+   * The variations of training pairs the agent synthesized. A variation has
+   * its `input_matrix` and `output_matrix` once it is kept: every copy drawn,
+   * and at least one of them validated.
+   */
+  synthesized: {
+    pair: number;
+    variation: number;
+    routine: Routine;
+    input_matrix?: Grid;
+    output_matrix?: Grid;
+    instances: (SynthesizedInstance & { validated: boolean })[];
   }[];
   test_instances: TestInstance[] | undefined;
 }
@@ -82,6 +99,46 @@ export function pathOf(slot: Slot): Path {
 }
 
 /**
+ * A variation of one training pair: copies of the pair's objects, each moved
+ * and turned as a routine says. The agent works on it as on the test input,
+ * and it stands beside the puzzle: it opens no check and no submission needs
+ * it.
+ */
+export interface SynthesizedPair {
+  /** The training pair the variation is made from, counted from 1. */
+  readonly pair: number;
+  /** The variation's number among the run's routines, counted from 1. */
+  readonly variation: number;
+  readonly routine: Routine;
+  /** The canvas every copy lies on: the pair's input, grown to hold them all. */
+  readonly canvas: Canvas;
+  /** The copies, in the order of the pair's objects. */
+  readonly instances: SynthesizedInstance[];
+  /** The revision of the world model whose rules gave the copies their output states. */
+  executedAt: number | undefined;
+}
+
+/** What a synthesized pair's drawings have come to. */
+export interface SynthesisOutcome {
+  /** The copies whose drawings agree with their output states. */
+  readonly validated: string[];
+  /** The copies whose drawings do not. */
+  readonly rejected: string[];
+  /** The copies that have an output state but no drawing yet. */
+  readonly undrawn: string[];
+  /**
+   * The pair the validated copies make, merged as a training pair is, once
+   * no copy waits for a drawing.
+   */
+  readonly kept: { input_matrix: Grid; output_matrix: Grid } | undefined;
+}
+
+/** Where what is said about a synthesized pair points. */
+export function pathOfSynthesized({ pair, variation }: SynthesizedPair): Path {
+  return ["synthesized", pair, variation];
+}
+
+/**
  * What the agent has built so far: the world model it generalized, and the
  * objects it figured out in each training pair and in the test input. The
  * tools change it; everything here is a question about it.
@@ -92,8 +149,16 @@ export class Progress {
   private worldModel: WorldModel | undefined;
   private revisions = 0;
   private frozen: Prediction | undefined;
+  private readonly variations: SynthesizedPair[] = [];
 
-  constructor(readonly task: Task) {
+  /**
+   * `routines` says how many variations of each training pair the agent may
+   * synthesize: `0` where the run does not offer synthesis.
+   */
+  constructor(
+    readonly task: Task,
+    private readonly routines = 0,
+  ) {
     this.train = task.train.map(({ input, output }, index: number) => ({
       scope: "train",
       pair: index + 1,
@@ -166,6 +231,11 @@ export class Progress {
         { code: "required", path: ["pair"] },
       ]);
     }
+    return this.pair(pair);
+  }
+
+  /** The training pair a call names by its number, counted from 1. */
+  pair(pair: number): PairSlot {
     const slot: PairSlot | undefined = this.train.at(pair - 1);
     if (!slot) {
       throw new Rejection("unknown_pair", [
@@ -178,6 +248,108 @@ export class Progress {
       ]);
     }
     return slot;
+  }
+
+  /** The synthesized pairs, in the order they were made. */
+  get synthesized(): readonly SynthesizedPair[] {
+    return this.variations;
+  }
+
+  /** The variation of a training pair, if the agent has made it. */
+  variation(pair: number, variation: number): SynthesizedPair | undefined {
+    return this.variations.find(
+      (synthesized) =>
+        synthesized.pair === pair && synthesized.variation === variation,
+    );
+  }
+
+  /** Keeps a synthesized pair in place of the one the same routine made of the same pair. */
+  synthesize(synthesized: SynthesizedPair): void {
+    const index: number = this.variations.findIndex(
+      ({ pair, variation }) =>
+        pair === synthesized.pair && variation === synthesized.variation,
+    );
+    if (index === -1) {
+      this.variations.push(synthesized);
+    } else {
+      this.variations[index] = synthesized;
+    }
+  }
+
+  /** Forgets the variations of a training pair whose objects are replaced. */
+  unsynthesize(pair: number): void {
+    for (let index = this.variations.length - 1; index >= 0; index -= 1) {
+      if (this.variations[index].pair === pair) {
+        this.variations.splice(index, 1);
+      }
+    }
+  }
+
+  /** Whether the rules of the current world model have run over the copies. */
+  applied(synthesized: SynthesizedPair): boolean {
+    return synthesized.executedAt === this.revisions;
+  }
+
+  /** Where a copy's drawing departs from its output state: the state is the truth. */
+  mismatches(
+    synthesized: SynthesizedPair,
+    instance: SynthesizedInstance,
+  ): Finding[] {
+    return misdrawn(instance, [
+      ...pathOfSynthesized(synthesized),
+      instance.instance_name,
+    ]);
+  }
+
+  /**
+   * What the drawings of a synthesized pair have come to under the current
+   * world model. A copy whose drawing does not agree with its output state
+   * is left out of the pair, and nothing else follows from it.
+   */
+  outcome(synthesized: SynthesizedPair): SynthesisOutcome {
+    const { worldModel } = this;
+    const validated: SynthesizedInstance[] = [];
+    const rejected: string[] = [];
+    const undrawn: string[] = [];
+
+    if (worldModel && this.applied(synthesized)) {
+      for (const instance of synthesized.instances) {
+        if (!instance.output_instance_matrix) {
+          undrawn.push(instance.instance_name);
+        } else if (this.mismatches(synthesized, instance).length > 0) {
+          rejected.push(instance.instance_name);
+        } else {
+          validated.push(instance);
+        }
+      }
+    }
+
+    const { width, height } = synthesized.canvas;
+    return {
+      validated: validated.map(({ instance_name }) => instance_name),
+      rejected,
+      undrawn,
+      kept:
+        worldModel && undrawn.length === 0 && validated.length > 0
+          ? {
+              input_matrix: merge(
+                blank(height, width),
+                ...validated.map(
+                  ({ input_instance_matrix }) => input_instance_matrix,
+                ),
+              ),
+              output_matrix: frame(
+                merge(
+                  blank(height, width),
+                  ...validated.flatMap(({ output_instance_matrix }) =>
+                    output_instance_matrix ? [output_instance_matrix] : [],
+                  ),
+                ),
+                worldModel.output_canvas,
+              ),
+            }
+          : undefined,
+    };
   }
 
   /** Every open check: where the work so far departs from the puzzle. */
@@ -288,6 +460,7 @@ export class Progress {
             },
           ]
         : []),
+      ...this.unsynthesized(),
       ...(!this.test.instances
         ? [{ operation: "instances", scope: "test" }]
         : []),
@@ -296,7 +469,53 @@ export class Progress {
         ? [{ operation: "render", instances: undrawn }]
         : []),
     ];
-    return steps.length > 0 ? steps : [{ operation: "submit" }];
+    // A submission waits for every step but the optional ones.
+    return steps.some(({ optional }) => optional !== true)
+      ? steps
+      : [...steps, { operation: "submit" }];
+  }
+
+  /**
+   * The synthesis that is still open, where the run offers it: the training
+   * pairs whose rules have run but whose variation has not, and the copies
+   * that wait for a drawing. A submission needs none of it.
+   */
+  private unsynthesized(): Body[] {
+    const steps: Body[] = [];
+    for (let variation = 1; variation <= this.routines; variation += 1) {
+      const pairs: number[] = this.train
+        .filter((slot: PairSlot) => {
+          const synthesized = this.variation(slot.pair, variation);
+          return (
+            slot.instances !== undefined &&
+            slot.instances.length > 0 &&
+            this.executed(slot) &&
+            !(synthesized && this.applied(synthesized))
+          );
+        })
+        .map(({ pair }) => pair);
+      if (pairs.length > 0) {
+        steps.push({
+          operation: "synthesize",
+          variation,
+          pairs,
+          optional: true,
+        });
+      }
+    }
+    for (const synthesized of this.variations) {
+      const { undrawn } = this.outcome(synthesized);
+      if (undrawn.length > 0) {
+        steps.push({
+          operation: "render",
+          pair: synthesized.pair,
+          variation: synthesized.variation,
+          instances: undrawn,
+          optional: true,
+        });
+      }
+    }
+    return steps;
   }
 
   /** What is done, what remains and every open check, as the agent reads it. */
@@ -329,6 +548,21 @@ export class Progress {
           )
           .map(({ instance_name }) => instance_name),
       },
+      ...(this.routines > 0
+        ? {
+            synthesized: this.variations.map((synthesized) => {
+              const { validated, rejected } = this.outcome(synthesized);
+              return {
+                pair: synthesized.pair,
+                variation: synthesized.variation,
+                copies: synthesized.instances.length,
+                executed: this.applied(synthesized),
+                validated,
+                rejected,
+              };
+            }),
+          }
+        : {}),
       checks: this.findings(),
       remaining: this.remaining(),
     };
@@ -352,6 +586,33 @@ export class Progress {
             : {}),
         })),
       })),
+      synthesized: this.variations.map((synthesized) => {
+        const { validated, kept } = this.outcome(synthesized);
+        return {
+          pair: synthesized.pair,
+          variation: synthesized.variation,
+          routine: synthesized.routine,
+          ...(kept ?? {}),
+          instances: synthesized.instances.map((instance) => ({
+            instance_name: instance.instance_name,
+            source: instance.source,
+            input_instance_matrix: instance.input_instance_matrix,
+            ...(instance.output_instance_matrix
+              ? { output_instance_matrix: instance.output_instance_matrix }
+              : {}),
+            ...(instance.implementation === undefined
+              ? {}
+              : { implementation: instance.implementation }),
+            ...(instance.input_value
+              ? { input_value: instance.input_value }
+              : {}),
+            ...(instance.output_value
+              ? { output_value: instance.output_value }
+              : {}),
+            validated: validated.includes(instance.instance_name),
+          })),
+        };
+      }),
       test_instances: this.test.instances?.map((instance) => ({
         instance_name: instance.instance_name,
         input_instance_matrix: instance.input_instance_matrix,

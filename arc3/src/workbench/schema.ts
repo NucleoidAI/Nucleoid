@@ -107,10 +107,37 @@ export const ExecuteInput = z.strictObject({
   ),
 });
 
+const Variation = z
+  .int()
+  .min(1)
+  .describe("The number of a variation, counted from 1.");
+
+export const SynthesizeInput = z.strictObject({
+  pair: Pair.describe(
+    "The number of the training pair the variation is made from, counted from 1.",
+  ),
+  variation: Variation.default(1),
+  implementations: z
+    .array(z.string().min(1))
+    .optional()
+    .describe(
+      "One Nucleoid statement for each copy, in any order, that constructs the copy under its `instance_name`: `<instance_name> is Object(...)`. Without it, the copies are returned.",
+    ),
+});
+
 export const RenderInput = z.strictObject({
-  instance_name: z.string().min(1).describe("The test object's name."),
+  instance_name: z
+    .string()
+    .min(1)
+    .describe("The name of a test object or of a synthesized copy."),
   output_instance_matrix: GridSchema.describe(
     "The object's output cells. Only their shape and colors count: the drawing is cropped and placed at the `x` and `y` of the object's output state.",
+  ),
+  pair: Pair.optional().describe(
+    "For a synthesized copy, the number of the training pair it is made from. Needed only when several objects have the name.",
+  ),
+  variation: Variation.optional().describe(
+    "For a synthesized copy, the number of its variation. Needed only when several objects have the name.",
   ),
 });
 
@@ -128,5 +155,6 @@ export type ComponentsInput = z.infer<typeof ComponentsInput>;
 export type DefineInput = z.infer<typeof DefineInput>;
 export type InstancesInput = z.infer<typeof InstancesInput>;
 export type ExecuteInput = z.infer<typeof ExecuteInput>;
+export type SynthesizeInput = z.infer<typeof SynthesizeInput>;
 export type RenderInput = z.infer<typeof RenderInput>;
 export type SubmitInput = z.infer<typeof SubmitInput>;

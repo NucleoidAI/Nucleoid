@@ -1,12 +1,12 @@
 import { requires } from "../../core/decorators/index.ts";
-import { NucleoidError } from "../../core/errors.ts";
-import { InvalidDataError } from "../../core/validation.ts";
 import { blank, type Grid } from "../../domain/matrix.ts";
 import type {
   ObjectState,
   TestInstance,
   TrainingInstance,
+  WorldModel,
 } from "../../domain/model.ts";
+import { drawn } from "../../domain/state.ts";
 import { canvasOf, type World } from "../../nucleoid/world.ts";
 import type { Display, Execution } from "../events.ts";
 import {
@@ -16,6 +16,7 @@ import {
   type Finding,
   type Path,
 } from "../findings.ts";
+import { apply, diagnosed } from "../nucleoid.ts";
 import { pathOf, type Progress, type Slot } from "../progress.ts";
 import { DefineInput, ExecuteInput, InstancesInput } from "../schema.ts";
 import { Rejection, tool, type Answer } from "../tool.ts";
@@ -33,11 +34,6 @@ interface Run {
   /** The input states under the current class, when the objects were constructed again. */
   readonly input_values: readonly ObjectState[] | undefined;
   readonly objects: ObjectState[];
-}
-
-/** An object whose output state has no volume leaves the output: it is not drawn. */
-function drawn(state: ObjectState | undefined): boolean {
-  return state?.volume !== 0;
 }
 
 /**
@@ -75,7 +71,7 @@ export class ModelingTools extends Toolset {
     }
 
     // Without objects, the run only shows that Nucleoid takes the class and rules.
-    await this.diagnosed([], () =>
+    await diagnosed([], () =>
       this.world.execute(
         canvasOf(progress.test.input_matrix),
         class_declaration,
@@ -167,6 +163,8 @@ export class ModelingTools extends Toolset {
         }),
       );
       slot.instances = instances;
+      // Its variations were copies of the objects it had.
+      progress.unsynthesize(slot.pair);
       display = {
         kind: "training_instances_set",
         pair: slot.pair,
@@ -245,37 +243,6 @@ export class ModelingTools extends Toolset {
     };
   }
 
-  /** Runs a Nucleoid step and turns its failure into a refusal that says where. */
-  private async diagnosed<Result>(
-    path: Path,
-    step: () => Promise<Result>,
-  ): Promise<Result> {
-    try {
-      return await step();
-    } catch (error) {
-      if (error instanceof NucleoidError) {
-        throw new Rejection(
-          "nucleoid_error",
-          [{ code: "nucleoid_error", path }],
-          {
-            diagnostic: error.report.diagnostic ?? error.message,
-            program: error.report.program,
-          },
-        );
-      }
-      if (error instanceof InvalidDataError) {
-        throw new Rejection(
-          error.code,
-          error.issues.map(({ code, path: at }) => ({
-            code,
-            path: [...path, ...at],
-          })),
-        );
-      }
-      throw error;
-    }
-  }
-
   /**
    * Constructs each object on its own under the current class and returns
    * the states the implementations give them. Each object needs a name of
@@ -293,7 +260,7 @@ export class ModelingTools extends Toolset {
 
     for (const [index, draft] of drafts.entries()) {
       const at: Path = [...path, index];
-      const state: ObjectState = await this.diagnosed(
+      const state: ObjectState = await diagnosed(
         [...at, "implementation"],
         () =>
           this.world.instantiate(
@@ -328,7 +295,7 @@ export class ModelingTools extends Toolset {
   private async run(slot: Slot): Promise<Run> {
     const { progress } = this;
     const path: Path = pathOf(slot);
-    const { class_declaration, declarations } = progress.requireModel();
+    const model: WorldModel = progress.requireModel();
     const { instances } = slot;
     if (!instances) {
       throw new Rejection("instances_undefined", [
@@ -342,34 +309,13 @@ export class ModelingTools extends Toolset {
         ? undefined
         : await this.encode(slot, instances, [...path, "instances"]);
 
-    const objects: ObjectState[] = await this.diagnosed(path, () =>
-      this.world.execute(
-        canvasOf(slot.input_matrix),
-        class_declaration,
-        declarations,
-        instances.map(({ implementation }) => implementation),
-      ),
+    const objects: ObjectState[] = await apply(
+      this.world,
+      canvasOf(slot.input_matrix),
+      model,
+      instances,
+      path,
     );
-
-    // The rules give every object a state, and there is no object but these.
-    const issues: Finding[] = [
-      ...objects
-        .filter(({ id }) =>
-          instances.every(({ instance_name }) => instance_name !== id),
-        )
-        .map(({ id }): Finding => ({
-          code: "unknown_object",
-          path: [...path, id],
-        })),
-      ...instances.flatMap(({ instance_name }, index: number): Finding[] =>
-        objects.some(({ id }) => id === instance_name)
-          ? []
-          : [{ code: "no_object", path: [...path, "instances", index] }],
-      ),
-    ];
-    if (issues.length > 0) {
-      throw new Rejection("invalid_object_states", issues);
-    }
 
     return { slot, input_values, objects };
   }

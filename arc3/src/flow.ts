@@ -209,6 +209,7 @@ export class Flow {
       ...(this.workbench?.record() ?? {
         model: undefined,
         train: [],
+        synthesized: [],
         test_instances: undefined,
       }),
       calls: this.workbench?.calls ?? [],
@@ -320,6 +321,40 @@ export class Flow {
         });
         break;
       }
+      case "copies_synthesized":
+        this.enter("learning");
+        milestones.copiesSynthesized({
+          pair_number: display.pair,
+          variation: display.variation,
+          routine: display.routine,
+          source_matrix: display.source_matrix,
+          input_matrix: display.input_matrix,
+          copies: display.copies,
+        });
+        break;
+      case "copies_executed":
+        this.enter("learning");
+        milestones.copiesExecuted({
+          pair_number: display.pair,
+          variation: display.variation,
+          instances: display.instances,
+          objects: display.objects,
+        });
+        this.settle(display);
+        break;
+      case "copy_rendered":
+        this.enter("learning");
+        milestones.copyRendered({
+          pair_number: display.pair,
+          variation: display.variation,
+          instance_name: display.instance_name,
+          input_instance_matrix: display.input_instance_matrix,
+          output_value: display.output_value,
+          output_instance_matrix: display.output_instance_matrix,
+          findings: display.findings,
+        });
+        this.settle(display);
+        break;
       case "output_rendered":
         this.enter("prediction");
         milestones.outputRendered(display);
@@ -329,6 +364,26 @@ export class Flow {
         milestones.submitted(display);
         this.submission.resolve();
         break;
+    }
+  }
+
+  /**
+   * Shows the synthesized pair a variation has come to, as soon as its last
+   * copy has its drawing.
+   */
+  private settle({
+    pair,
+    variation,
+    outcome,
+  }: Extract<Display, { kind: "copies_executed" | "copy_rendered" }>): void {
+    if (outcome.undrawn.length === 0) {
+      this.services.milestones.pairSynthesized({
+        pair_number: pair,
+        variation,
+        validated: outcome.validated,
+        rejected: outcome.rejected,
+        kept: outcome.kept,
+      });
     }
   }
 

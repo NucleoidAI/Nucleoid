@@ -2,10 +2,13 @@ import type { Grid } from "../domain/matrix.ts";
 import type {
   ObjectState,
   OutputCanvas,
+  Routine,
+  SynthesizedInstance,
   TestInstance,
   TrainingInstance,
 } from "../domain/model.ts";
 import type { Finding } from "./findings.ts";
+import type { SynthesisOutcome } from "./progress.ts";
 import type { Body } from "./tool.ts";
 
 /** One call of a workbench tool, as the run log keeps it. */
@@ -69,6 +72,39 @@ export type Display =
       findings: Finding[];
     }
   | { kind: "executed"; executions: Execution[] }
+  | {
+      /** The solver made a variation of a training pair. */
+      kind: "copies_synthesized";
+      pair: number;
+      variation: number;
+      routine: Routine;
+      /** The input of the training pair the variation is made from. */
+      source_matrix: Grid;
+      /** The copies together, on the variation's canvas. */
+      input_matrix: Grid;
+      copies: number;
+    }
+  | {
+      /** The agent constructed the copies and the rules ran over them. */
+      kind: "copies_executed";
+      pair: number;
+      variation: number;
+      instances: SynthesizedInstance[];
+      objects: ObjectState[];
+      outcome: SynthesisOutcome;
+    }
+  | {
+      /** The agent drew a copy's output. No finding means the copy is validated. */
+      kind: "copy_rendered";
+      pair: number;
+      variation: number;
+      instance_name: string;
+      input_instance_matrix: Grid;
+      output_value: ObjectState;
+      output_instance_matrix: Grid;
+      findings: Finding[];
+      outcome: SynthesisOutcome;
+    }
   | {
       kind: "output_rendered";
       instance_name: string;

@@ -225,10 +225,13 @@ export function composition(
 }
 
 /**
- * A test object's drawing, placed, against the output state the rules
- * computed for it: the state is the truth.
+ * The drawing of a test object or of a synthesized copy, placed, against the
+ * output state the rules computed for it: the state is the truth.
  */
-export function misdrawn(instance: TestInstance, path: Path): Finding[] {
+export function misdrawn(
+  instance: Pick<TestInstance, "output_value" | "output_instance_matrix">,
+  path: Path,
+): Finding[] {
   const { output_value: state, output_instance_matrix: placed } = instance;
   return state && placed
     ? disagreements(state, measure(placed), (property, expected, actual) => ({

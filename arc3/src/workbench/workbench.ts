@@ -24,6 +24,7 @@ import {
 import { CompositionTools } from "./tools/composition.ts";
 import { ModelingTools } from "./tools/modeling.ts";
 import { StudyTools } from "./tools/study.ts";
+import { SynthesisTools } from "./tools/synthesis.ts";
 
 export interface WorkbenchServices {
   readonly world: World;
@@ -53,10 +54,11 @@ function refusal(
 
 /**
  * Where the agent solves a puzzle. The workbench holds the puzzle, the world
- * model the agent generalizes, and the objects it figures out, and it runs
- * them through Nucleoid; the agent decides which operation comes next. Every
- * operation takes JSON and answers with one JSON document: `ok` with the
- * result, or the error code and the issues of a refused call.
+ * model the agent generalizes, the objects it figures out and the variations
+ * it synthesizes, and it runs them through Nucleoid; the agent decides which
+ * operation comes next. Every operation takes JSON and answers with one JSON
+ * document: `ok` with the result, or the error code and the issues of a
+ * refused call.
  *
  * The workbench displays nothing. Each call is handed to the observer with
  * the data a milestone shows.
@@ -73,11 +75,17 @@ export class Workbench {
     settings: WorkbenchSettings,
     private readonly observe: Observer,
   ) {
-    const progress = new Progress(task);
+    const { routines } = settings.synthesis;
+    const progress = new Progress(
+      task,
+      // Synthesis is open work only where the run offers its tool.
+      settings.tools.includes("synthesize") ? routines.length : 0,
+    );
     const tools = new Map<string, Tool>(
       [
         new StudyTools(progress, { library, grammar }),
         new ModelingTools(progress, world),
+        new SynthesisTools(progress, world, routines),
         new CompositionTools(progress, settings.gate),
       ].flatMap((toolset) => [...toolsOf(toolset)]),
     );

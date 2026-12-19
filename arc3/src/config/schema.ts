@@ -80,6 +80,26 @@ export const ConfigSchema = z.strictObject({
        * `off` lets it pass.
        */
       gate: z.enum(GATES).default("override"),
+      /** How the `synthesize` tool makes variations of the training pairs. */
+      synthesis: z
+        .strictObject({
+          /**
+           * One variation of a training pair per routine: every object of the
+           * pair is moved by `x` columns and `y` rows, then turned clockwise
+           * by `rotation` degrees.
+           */
+          routines: z
+            .array(
+              z.strictObject({
+                x: z.int().default(0),
+                y: z.int().default(0),
+                rotation: z.int().multipleOf(90).default(0),
+              }),
+            )
+            .min(1)
+            .default([{ x: 1, y: 1, rotation: 90 }]),
+        })
+        .prefault({}),
     })
     .prefault({}),
 });

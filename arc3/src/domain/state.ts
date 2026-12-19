@@ -11,3 +11,8 @@ export function cells(state: ObjectState, property: string): number {
   }
   return value;
 }
+
+/** An object whose output state has no volume leaves the output: it is not drawn. */
+export function drawn(state: ObjectState | undefined): boolean {
+  return state?.volume !== 0;
+}

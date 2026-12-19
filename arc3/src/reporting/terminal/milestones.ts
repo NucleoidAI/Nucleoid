@@ -1,4 +1,5 @@
 import { crop } from "../../domain/matrix.ts";
+import type { Routine } from "../../domain/model.ts";
 import type { Finding } from "../../workbench/findings.ts";
 import { reporters, type Milestones, type Stage } from "../milestones.ts";
 import { orientation } from "./grid.ts";
@@ -35,6 +36,25 @@ function oriented(title: string, degrees: unknown): string {
 
 function firstLine(text: string): string {
   return text.split("\n", 1)[0].trim();
+}
+
+/** A variation's name: the training pair it is made from and, past the first, its number. */
+function synthesized(pair_number: number, variation: number): string {
+  const title = `Synthesized · Train ${pair_number}`;
+  return variation === 1 ? title : `${title} · Variation ${variation}`;
+}
+
+/** What a routine does to every object, in words. */
+function routineText({ x, y, rotation }: Routine): string {
+  const moves: string[] = [
+    ...(x === 0 ? [] : [`${Math.abs(x)} ${x > 0 ? "right" : "left"}`]),
+    ...(y === 0 ? [] : [`${Math.abs(y)} ${y > 0 ? "down" : "up"}`]),
+  ];
+  const changes: string[] = [
+    ...(moves.length > 0 ? [`moved ${moves.join(" and ")}`] : []),
+    ...(rotation % 360 === 0 ? [] : [`turned ${rotation}°`]),
+  ];
+  return changes.length > 0 ? changes.join(", ") : "unchanged";
 }
 
 function findingRows(findings: readonly Finding[]): TableRow[] {
@@ -322,6 +342,155 @@ export class TerminalMilestones implements Milestones {
       { key: "state", loop: true },
     );
     this.checks(place, findings);
+  }
+
+  copiesSynthesized({
+    pair_number,
+    variation,
+    routine,
+    source_matrix,
+    input_matrix,
+    copies,
+  }: Parameter<"copiesSynthesized">): void {
+    const objects: string = copies === 1 ? "copy" : "copies";
+    this.terminal.step(
+      `Synthesizing Train ${pair_number} · ${copies} ${objects} · ${routineText(routine)}`,
+      { key: "copies_synthesized", loop: true },
+    );
+    this.terminal.panels(synthesized(pair_number, variation), [
+      [
+        this.terminal.gridPanel("Input", source_matrix, {
+          key: "synthesis_source",
+          loop: true,
+        }),
+        this.terminal.gridPanel("Synthesized input", input_matrix, {
+          key: "synthesis_input",
+          loop: true,
+        }),
+      ],
+    ]);
+  }
+
+  copiesExecuted({
+    pair_number,
+    variation,
+    instances,
+    objects,
+  }: Parameter<"copiesExecuted">): void {
+    const title: string = synthesized(pair_number, variation);
+    const copies: string = instances.length === 1 ? "copy" : "copies";
+    this.terminal.step(
+      `Figuring out ${title} · ${instances.length} ${copies}`,
+      { key: "copies_executed", loop: true },
+    );
+    for (const instance of instances) {
+      this.terminal.panels(instance.instance_name, [
+        [
+          this.terminal.gridPanel(
+            "Input crop",
+            crop(instance.input_instance_matrix),
+            { key: "input_crop", loop: true },
+          ),
+          this.terminal.codePanel(
+            "Implementation",
+            instance.implementation ?? "",
+            { key: "implementation", loop: true },
+          ),
+          this.terminal.valuePanel(
+            oriented("Input state", instance.input_value?.orientation),
+            instance.input_value,
+            { key: "input_state", loop: true },
+          ),
+        ],
+      ]);
+    }
+    const properties: string[] = [
+      ...new Set(objects.flatMap((instance) => Object.keys(instance))),
+    ].filter((property: string) => property !== "id");
+    this.terminal.table(
+      `${title} · Output states`,
+      ["id", ...properties],
+      objects.map((instance): TableRow => instance),
+      { key: "state", loop: true },
+    );
+  }
+
+  copyRendered({
+    pair_number,
+    variation,
+    instance_name,
+    input_instance_matrix,
+    output_value,
+    output_instance_matrix,
+    findings,
+  }: Parameter<"copyRendered">): void {
+    this.terminal.step(`Rendering the output object · ${instance_name}`, {
+      key: "rendering_output",
+      loop: true,
+    });
+    this.terminal.panels(
+      `${synthesized(pair_number, variation)} · ${instance_name}`,
+      [
+        [
+          this.terminal.gridPanel("Input", input_instance_matrix, {
+            key: "rendering_input",
+            loop: true,
+          }),
+          this.terminal.valuePanel(
+            oriented("Output state", output_value.orientation),
+            output_value,
+            { key: "rendering_output_state", loop: true },
+          ),
+          this.terminal.gridPanel("Output", output_instance_matrix, {
+            key: "rendering_result",
+            loop: true,
+          }),
+        ],
+      ],
+    );
+    if (findings.length > 0) {
+      this.terminal.table(
+        `${instance_name} · Rejected`,
+        ["check", "at", "expected", "found"],
+        findingRows(findings),
+        { key: "copy_rejected", loop: true },
+      );
+      this.terminal.alert(
+        `Synthesized ${instance_name} rejected · its drawing does not match its output state · continuing`,
+      );
+    }
+  }
+
+  pairSynthesized({
+    pair_number,
+    variation,
+    validated,
+    rejected,
+    kept,
+  }: Parameter<"pairSynthesized">): void {
+    const title: string = synthesized(pair_number, variation);
+    if (!kept) {
+      this.terminal.alert(`${title} kept no copy · continuing`);
+      return;
+    }
+    this.terminal.panels(title, [
+      [
+        this.terminal.gridPanel("Input", kept.input_matrix, {
+          key: "synthesized_input",
+          loop: true,
+        }),
+        this.terminal.gridPanel("Output", kept.output_matrix, {
+          key: "synthesized_output",
+          loop: true,
+        }),
+      ],
+    ]);
+    const total: number = validated.length + rejected.length;
+    const copies: string = total === 1 ? "copy" : "copies";
+    this.terminal.step(
+      `${title} · ${validated.length} of ${total} ${copies} validated`,
+      { key: "pair_synthesized", loop: true },
+    );
   }
 
   outputRendered({

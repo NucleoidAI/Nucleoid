@@ -5,6 +5,8 @@ import type {
   ArcPair,
   ObjectState,
   OutputCanvas,
+  Routine,
+  SynthesizedInstance,
   TestInstance,
   TrainingInstance,
 } from "../domain/model.ts";
@@ -85,6 +87,46 @@ export interface Milestones {
       objects: readonly ObjectState[];
     }[];
     findings: readonly Finding[];
+  }): void;
+  /** The solver made a variation of a training pair: its objects, moved and turned. */
+  copiesSynthesized(synthesis: {
+    pair_number: number;
+    variation: number;
+    routine: Routine;
+    /** The input of the training pair the variation is made from. */
+    source_matrix: ReadonlyGrid;
+    /** The copies together, on the variation's canvas. */
+    input_matrix: ReadonlyGrid;
+    copies: number;
+  }): void;
+  /** The agent constructed the copies of a variation and the rules ran over them. */
+  copiesExecuted(execution: {
+    pair_number: number;
+    variation: number;
+    instances: readonly SynthesizedInstance[];
+    objects: readonly ObjectState[];
+  }): void;
+  /** The agent drew a copy's output. No finding means the copy is validated. */
+  copyRendered(rendering: {
+    pair_number: number;
+    variation: number;
+    instance_name: string;
+    input_instance_matrix: ReadonlyGrid;
+    output_value: ObjectState;
+    output_instance_matrix: ReadonlyGrid;
+    findings: readonly Finding[];
+  }): void;
+  /**
+   * Every copy of a variation has its drawing. The validated copies make a
+   * synthesized pair; without one, nothing is kept.
+   */
+  pairSynthesized(synthesis: {
+    pair_number: number;
+    variation: number;
+    validated: readonly string[];
+    rejected: readonly string[];
+    kept:
+      { input_matrix: ReadonlyGrid; output_matrix: ReadonlyGrid } | undefined;
   }): void;
   outputRendered(rendering: {
     instance_name: string;

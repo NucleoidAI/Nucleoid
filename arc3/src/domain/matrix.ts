@@ -113,6 +113,77 @@ export function pad(
 }
 
 /**
+ * Turns the instance inside the matrix, all of its nonzero cells, clockwise by
+ * a multiple of 90 degrees, the direction in which orientation counts, so the
+ * turn from one orientation to another is their difference. The matrix is
+ * cropped to the instance, which turns in place: its bounding box keeps the
+ * top-left corner that measure reports, and a quarter turn swaps its width and
+ * height. The canvas keeps the matrix's size and grows right or down, as pad
+ * does, when the turned instance needs more room.
+ */
+export function rotateInstance(matrix: ReadonlyGrid, degrees: number): Grid {
+  if (!Number.isInteger(degrees) || degrees % 90 !== 0) {
+    throw new Error(
+      `Rotation ${JSON.stringify(degrees)} is not a multiple of 90 degrees`,
+    );
+  }
+  const rows: number = matrix.length;
+  const cols: number = matrix[0]?.length ?? 0;
+  for (const row of matrix) {
+    if (row.length !== cols) {
+      throw new Error("Matrix must be rectangular for rotating");
+    }
+  }
+
+  const { matrix: instance, x, y, width, height } = measure(matrix);
+  const turns: number = (((degrees / 90) % 4) + 4) % 4;
+  const quarter: boolean = turns % 2 === 1;
+  const rotated: Grid = Array.from(
+    { length: quarter ? width : height },
+    (_, row: number) =>
+      Array.from({ length: quarter ? height : width }, (_, column: number) => {
+        switch (turns) {
+          case 1:
+            return instance[height - 1 - column][row];
+          case 2:
+            return instance[height - 1 - row][width - 1 - column];
+          case 3:
+            return instance[column][width - 1 - row];
+          default:
+            return instance[row][column];
+        }
+      }),
+  );
+  return pad(rotated, rows, cols, x, y);
+}
+
+/**
+ * Pushes the instance inside the matrix, all of its nonzero cells, by x columns
+ * and y rows. The matrix is cropped to the instance, whose bounding box leaves
+ * the position measure reports by that offset; negative offsets push left or
+ * up. The canvas keeps the matrix's size and grows right or down, as pad does,
+ * when the pushed instance needs more room.
+ */
+export function moveInstance(matrix: ReadonlyGrid, x: number, y: number): Grid {
+  const offset: string = JSON.stringify({ x, y });
+  if (!Number.isInteger(x) || !Number.isInteger(y)) {
+    throw new Error(`Move offset ${offset} must be integers`);
+  }
+  const rows: number = matrix.length;
+  const cols: number = matrix[0]?.length ?? 0;
+  const { matrix: instance, x: left, y: top, volume } = measure(matrix);
+  if (volume === 0) {
+    return pad(instance, rows, cols, 0, 0);
+  }
+  if (left + x < 0 || top + y < 0) {
+    throw new Error(
+      `Move offset ${offset} pushes the instance past the left or top edge`,
+    );
+  }
+  return pad(instance, rows, cols, left + x, top + y);
+}
+
+/**
  * Lays the matrices over each other on a canvas as large as the largest of
  * them. A nonzero cell covers what earlier matrices put there.
  */

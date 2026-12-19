@@ -15,10 +15,14 @@ the mindset is the same, but the order of the steps belongs to an
   test objects as their output states describe them, and the program
   composes the prediction.
 
-The program no longer calls a model. It offers a **workbench**: ten tools that
-hold the puzzle, run Nucleoid, measure, check and compose. The agent decides
-which tool to use next, reads what does not agree with the puzzle yet, and
-goes back as far as it needs to.
+Between learning and predicting, the agent can also **synthesize**: the
+workbench moves and turns the objects of a training pair, and the agent
+applies its world model to those copies as it will to the test input.
+
+The program no longer calls a model. It offers a **workbench**: eleven tools
+that hold the puzzle, run Nucleoid, measure, check, synthesize and compose.
+The agent decides which tool to use next, reads what does not agree with the
+puzzle yet, and goes back as far as it needs to.
 
 ```
  arc.ts ─► flow ─► conductor ─► OpenCode agent ─► model
@@ -99,23 +103,24 @@ them. It writes only `logs/<puzzle_id>.log.json` and OpenCode's own home,
 Every tool takes JSON and answers with one JSON document. OpenCode shows the
 tools to the agent as `arc_<tool>`.
 
-| Tool         | Arguments                                                                                              | What it does                                                                                           |
-| ------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `puzzle`     | none                                                                                                   | The training pairs and the test input                                                                  |
-| `examples`   | `id?`, `view?` (`model` or `full`)                                                                     | Lists the solved examples, or returns one: its world model, or all of it                               |
-| `grammar`    | none                                                                                                   | The grammar of the Nucleoid code that the examples use                                                 |
-| `components` | `scope`, `pair?`, `side?`, `connectivity?`, `same_color?`, `gap?`                                      | Separates a grid into connected components and measures each                                           |
-| `define`     | `class_declaration`, `declarations`, `output_canvas`                                                   | Sets the world model, checked by a Nucleoid run without objects                                        |
-| `instances`  | `scope`, `pair?`, `instances[]` (`input_instance_matrix`, `output_instance_matrix?`, `implementation`) | Sets the objects of one training pair or of the test input                                             |
-| `execute`    | `scope`, `pair?`                                                                                       | Runs the rules over the objects and returns their output states                                        |
-| `render`     | `instance_name`, `output_instance_matrix`                                                              | Takes the agent's drawing of one test object, crops it and places it at the output state's `x` and `y` |
-| `submit`     | `override?`                                                                                            | Composes the prediction from the drawings and freezes it                                               |
-| `status`     | none                                                                                                   | What is done, what remains and every open check                                                        |
+| Tool         | Arguments                                                                                              | What it does                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `puzzle`     | none                                                                                                   | The training pairs and the test input                                                                                                  |
+| `examples`   | `id?`, `view?` (`model` or `full`)                                                                     | Lists the solved examples, or returns one: its world model, or all of it                                                               |
+| `grammar`    | none                                                                                                   | The grammar of the Nucleoid code that the examples use                                                                                 |
+| `components` | `scope`, `pair?`, `side?`, `connectivity?`, `same_color?`, `gap?`                                      | Separates a grid into connected components and measures each                                                                           |
+| `define`     | `class_declaration`, `declarations`, `output_canvas`                                                   | Sets the world model, checked by a Nucleoid run without objects                                                                        |
+| `instances`  | `scope`, `pair?`, `instances[]` (`input_instance_matrix`, `output_instance_matrix?`, `implementation`) | Sets the objects of one training pair or of the test input                                                                             |
+| `execute`    | `scope`, `pair?`                                                                                       | Runs the rules over the objects and returns their output states                                                                        |
+| `synthesize` | `pair`, `variation?`, `implementations[]?`                                                             | Makes a variation of one training pair, a moved and turned copy of each object; with `implementations`, runs the rules over the copies |
+| `render`     | `instance_name`, `output_instance_matrix`, `pair?`, `variation?`                                       | Takes the agent's drawing of one test object or of one synthesized copy, crops it and places it at the output state's `x` and `y`      |
+| `submit`     | `override?`                                                                                            | Composes the prediction from the drawings and freezes it                                                                               |
+| `status`     | none                                                                                                   | What is done, what remains and every open check                                                                                        |
 
 An accepted call answers `{"ok": true, …}`. Where it applies, the answer lists
 `checks`, what does not agree with the puzzle yet, and `remaining`, the
 operations that still have work. `remaining` is data, not an order: the agent
-decides.
+decides. A submission does not wait for an operation marked `optional`.
 
 A refused call answers `{"ok": false, "error": …, "issues": [{"code", "path",
 "expected"?, "actual"?}]}` and changes nothing. When Nucleoid is what failed,
@@ -153,7 +158,72 @@ drawing, and only its volume is compared.
 
 A submission is always refused while a step is missing: objects that are not
 set, rules that have not run under the current world model, or a test object
-without its drawing.
+without its drawing. Synthesis is never such a step.
+
+### Synthesis
+
+`arc` synthesizes pairs from the training pairs and shows them to the model
+before it predicts. Here that step is a tool the agent uses between learning
+and predicting:
+
+1. **Copies.** `synthesize` with a `pair` makes a variation of that training
+   pair: a copy of each of its objects, moved and then turned as a routine
+   says. The copies share one canvas, which starts as large as the pair's
+   input and grows to hold them all. The answer lists each copy with its
+   name, `<object>s<variation>`, its place and size, and its cells.
+2. **Statements.** `synthesize` with `implementations` takes one statement
+   for each copy, in any order: the name a statement gives its object says
+   which copy it constructs. The rules run over the copies, and the answer
+   returns each copy's output state.
+3. **Drawings.** `render` takes the drawing of a copy as it takes that of a
+   test object. A copy whose output state has `volume` `0` needs none.
+4. **The synthesized pair.** Once no copy waits for a drawing, the copies
+   whose drawings agree with their output states make up a pair: their
+   inputs merged, and their outputs merged and framed by the output canvas.
+   The terminal shows it, and the log keeps it under `synthesized`.
+
+| Check                                                                                            | Code                                                              | What follows                                 |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | -------------------------------------------- |
+| Each copy has one statement, under the copy's name                                               | `unknown_instance`, `duplicate_instance_name`, `missing_instance` | The call is refused                          |
+| The `x`, `y`, `width`, `height` and `volume` a statement gives are what the copy's cells measure | `state_mismatch`                                                  | The call is refused                          |
+| Nucleoid takes the statements and the rules, and the rules give every copy a state               | `nucleoid_error`, `no_object`, `unknown_object`                   | The call is refused                          |
+| A copy's drawing is what its output state describes                                              | `drawing_mismatch`                                                | The copy is left out of its synthesized pair |
+
+Synthesis stands beside the puzzle: it opens no check, and `remaining` marks
+its steps `optional`. A copy has no expected output, so what a variation
+shows is whether the rules run over objects in other places and
+orientations, what they make of them, and whether the agent's drawings fit
+the states.
+
+A new world model makes a variation's states stale until its statements are
+handed in again. New objects for a training pair forget that pair's
+variations. A name that several objects share needs `pair`, and where
+needed `variation`, to say which copy `render` draws.
+
+`workbench.synthesis.routines` lists the routines; a variation's number
+counts them from 1. The default is `arc`'s one routine: one cell right, one
+cell down, a quarter turn clockwise.
+
+```json
+{
+  "workbench": {
+    "synthesis": { "routines": [{ "x": 1, "y": 1, "rotation": 90 }] }
+  }
+}
+```
+
+A run without `synthesize` in `workbench.tools` offers none of this.
+
+What differs from `arc`:
+
+- The agent decides whether and when to synthesize, and it reads the
+  synthesized pairs in the tool's answers. `arc` always synthesizes, and
+  adds the pairs to its prediction requests.
+- A copy's name counts variations from 1, `<object>s1`. `arc` counts from 0.
+- A statement must give the place and size of the copy. `arc` accepts a
+  statement that still gives those of the object it was copied from.
+- The agent may hand statements in again and draw again. `arc` drops what
+  fails and goes on.
 
 ### What stays with the program
 
@@ -192,14 +262,16 @@ src/
     findings.ts              The checks
     tool.ts                  The `@tool` decorator, `Rejection`
     toolset.ts               The base of a tool set, `open` and `defined`
+    nucleoid.ts              Runs the rules for the tools; a Nucleoid failure becomes a refusal
     tools/study.ts           puzzle, examples, grammar, components, status
     tools/modeling.ts        define, instances, execute
+    tools/synthesis.ts       synthesize
     tools/composition.ts     render, submit
     schema.ts                The arguments of each tool
     server.ts                The tools over HTTP, as a Model Context Protocol server
     events.ts, settings.ts   What a call shows; the tool names and gates
   nucleoid/                Runs Nucleoid programs; composes them from a world model
-  domain/                  Grids, the world model, object states, schemas
+  domain/                  Grids, the world model, object states, variations, schemas
   data/                    Puzzles, instruction datasets, the grammar
   config/                  The configuration schema, loader and environment files
   core/                    Registry, decorators, validation, errors
@@ -212,16 +284,17 @@ src/
 takes its default, an unknown key is an error, and `bun start --print-config`
 prints what a run would use. Paths start from this directory.
 
-| Setting           | Default      | Meaning                                                            |
-| ----------------- | ------------ | ------------------------------------------------------------------ |
-| `puzzle_id`       | `9af7a82c`   | The puzzle a run without an ID solves                              |
-| `paths`           | see the file | Puzzles, datasets, grammar, logs, environment files                |
-| `few_shot.scope`  | `all`        | `all` examples, or `puzzle`: the genesis ones and the puzzle's own |
-| `reporter`        | `terminal`   | What shows the run                                                 |
-| `nucleoid`        | `process`    | What runs Nucleoid: `executable`, `timeout` (seconds)              |
-| `conductor`       | `opencode`   | Who manages the flow                                               |
-| `workbench.tools` | all ten      | The tools the agent is offered; `submit` must be among them        |
-| `workbench.gate`  | `override`   | What open checks mean for a submission                             |
+| Setting                        | Default          | Meaning                                                            |
+| ------------------------------ | ---------------- | ------------------------------------------------------------------ |
+| `puzzle_id`                    | `9af7a82c`       | The puzzle a run without an ID solves                              |
+| `paths`                        | see the file     | Puzzles, datasets, grammar, logs, environment files                |
+| `few_shot.scope`               | `all`            | `all` examples, or `puzzle`: the genesis ones and the puzzle's own |
+| `reporter`                     | `terminal`       | What shows the run                                                 |
+| `nucleoid`                     | `process`        | What runs Nucleoid: `executable`, `timeout` (seconds)              |
+| `conductor`                    | `opencode`       | Who manages the flow                                               |
+| `workbench.tools`              | all eleven       | The tools the agent is offered; `submit` must be among them        |
+| `workbench.gate`               | `override`       | What open checks mean for a submission                             |
+| `workbench.synthesis.routines` | one, as in `arc` | How each variation moves and turns the objects of a training pair  |
 
 `reporter`, `nucleoid` and `conductor` each select a registered
 implementation, by name alone or as `{"use": name, "options": {…}}`.
@@ -343,18 +416,18 @@ the milestones.
 
 ## Differences from `arc2`
 
-|                    | `arc2`                                        | `arc3`                                                   |
-| ------------------ | --------------------------------------------- | -------------------------------------------------------- |
-| Order of the steps | Fixed in `flow.ts`                            | The agent's                                              |
-| Model calls        | The program's, one schema-checked answer each | OpenCode's; the program makes none                       |
-| Retries            | An attempt budget for each step               | The agent reads a refusal or a check and goes back       |
-| Examples           | All sent with every request                   | Read on demand                                           |
-| Model settings     | `arc.config.json`                             | `agent/opencode.jsonc`                                   |
-| Model input        | JSON only                                     | A prose agent file and tool descriptions; JSON otherwise |
-| Log                | The pipeline's stages                         | The tool calls in order, then the final state            |
+|                    | `arc2`                                                         | `arc3`                                                   |
+| ------------------ | -------------------------------------------------------------- | -------------------------------------------------------- |
+| Order of the steps | Fixed in `flow.ts`                                             | The agent's                                              |
+| Model calls        | The program's, one schema-checked answer each                  | OpenCode's; the program makes none                       |
+| Retries            | An attempt budget for each step                                | The agent reads a refusal or a check and goes back       |
+| Examples           | All sent with every request                                    | Read on demand                                           |
+| Synthesized pairs  | Made of every training pair, sent with the prediction requests | Made when the agent calls `synthesize`                   |
+| Model settings     | `arc.config.json`                                              | `agent/opencode.jsonc`                                   |
+| Model input        | JSON only                                                      | A prose agent file and tool descriptions; JSON otherwise |
+| Log                | The pipeline's stages                                          | The tool calls in order, then the final state            |
 
-Left out: synthesized training pairs, the batch runner and the dataset PDF.
-`arc` and `arc2` keep those.
+Left out: the batch runner and the dataset PDF. `arc` and `arc2` keep those.
 
 ## Limits
 
@@ -380,15 +453,27 @@ no model:
   through the tools, as an agent with their answers would. Every call was
   accepted, and 28 predictions matched exactly; the other two are the canvas
   limit above.
+- **Synthesis.** The copies and the synthesized pairs equal those of `arc`'s
+  own functions on every annotated pair of the datasets and every pair of
+  its run logs: 1,508 variations under seven routines, and 40 pairs. From
+  nine of `arc`'s run logs, the statements and drawings recorded for
+  synthesized instances were played through the tools: all 48 output states
+  equal the recorded ones, and all 48 drawings were validated. One recorded
+  variation was refused, because a statement in it gives the place of the
+  object it was copied from. With statements rewritten mechanically from
+  the annotated ones, the rules ran over the copies of 114 of the 120
+  training pairs; the datasets' own validation rules refused the other six
+  rewrites.
 - **OpenCode.** Runs went end to end through the real `opencode` 2.4.5
   against a scripted stand-in for the model, with every outbound connection
   refused and recorded. They covered an exact match, refused calls, a second
   turn, a tool outside the workbench, an agent that never submits, a
-  rejected key, the time limit and a missing executable. Nothing reached
-  outside the machine, and no process or directory was left behind.
+  rejected key, the time limit, a missing executable, a run that synthesizes
+  every training pair, and one without the `synthesize` tool. Nothing
+  reached outside the machine, and no process or directory was left behind.
 - **`attach`.** A protocol client listed the tools, solved a puzzle, and was
   refused without the token, with a browser's `Origin` header, on another
   path and with `GET`.
 
-No run with a real model has been made, so how well an agent solves puzzles
-this way is unknown.
+Only a few runs with a real model have been made, none of them with
+`synthesize`, so how well an agent solves puzzles this way is not measured.
