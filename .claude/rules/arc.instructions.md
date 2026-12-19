@@ -69,8 +69,9 @@ evaluation intact; these are solver data and benchmarking, not automated tests.
 ## JSON data in, JSON data out
 
 - Never use natural-language prompts for ARC LLM calls, apart from the
-  exceptions below. Each message the solver sends its agent, and each answer of
-  the workbench, must independently parse as one complete JSON document.
+  exceptions below. Each message the solver sends its agent, the examples it
+  puts into the model's context, and each answer of the workbench must
+  independently parse as one complete JSON document.
   Construct data objects and serialize them with `JSON.stringify`; do not
   concatenate labels, raw source, Markdown, or pseudo-JSON around them.
 - An agent cannot work from JSON alone. These exceptions, and no others, are
@@ -137,13 +138,15 @@ datasets, NUC candidates, or prompts. Deciding an `/arc-purposal` NUC from its
 one scored run is scoring, not candidate selection: never rerun it or compare
 alternatives against the expected grid.
 
-The few-shot examples are the one exception. The workbench's `examples` tool
-offers every instruction dataset to every run, including the running puzzle's
-own annotated test pairs, and the agent reads the ones it asks for. That is
-intended: the datasets are being prepared as few-shot examples, and runs at
-this stage are not yet held-out tests. Do not report it as a leak or suggest
-excluding those pairs. Every other rule here still holds, and rules are still
-inferred from the training pairs alone.
+The few-shot examples are the one exception. Every run puts every instruction
+dataset into its model's context from the start, including the running puzzle's
+own annotated test pairs; with `few_shot.delivery` set to `tool`, its agent
+reads the ones it asks for with the workbench's `examples` tool instead. That
+is intended: the datasets are being prepared as few-shot examples, later to be
+replaced by a model fine-tuned on them (`few_shot.scope` set to `none`), and
+runs at this stage are not yet held-out tests. Do not report it as a leak or
+suggest excluding those pairs. Every other rule here still holds, and rules are
+still inferred from the training pairs alone.
 
 Preserve puzzle datasets, expected outputs, instruction examples, and scoring.
 Replay every selected training pair, then score held-out predictions by exact

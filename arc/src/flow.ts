@@ -6,7 +6,11 @@ import {
 import { timed } from "./core/decorators/index.ts";
 import { AgentError, messageOf } from "./core/errors.ts";
 import type { Grammar } from "./data/grammar.ts";
-import type { ExampleLibrary } from "./data/library.ts";
+import type {
+  Example,
+  ExampleLibrary,
+  FewShotSettings,
+} from "./data/library.ts";
 import type { PuzzleSource } from "./data/puzzles.ts";
 import { difference, type Grid } from "./domain/matrix.ts";
 import type { Puzzle } from "./domain/model.ts";
@@ -15,6 +19,7 @@ import type { World } from "./nucleoid/world.ts";
 import type { Journal, RunRecord } from "./reporting/journal.ts";
 import type { Milestones, Stage } from "./reporting/milestones.ts";
 import type { Display, WorkbenchEvent } from "./workbench/events.ts";
+import { fewShot } from "./workbench/few-shot.ts";
 import type { Prediction } from "./workbench/progress.ts";
 import { WorkbenchServer } from "./workbench/server.ts";
 import type { WorkbenchSettings } from "./workbench/settings.ts";
@@ -30,6 +35,12 @@ export interface FlowServices {
   readonly conductor: Conductor;
   readonly milestones: Milestones;
   readonly journal: Journal;
+}
+
+/** What a run's configuration says beside the components it selects. */
+export interface FlowSettings {
+  readonly few_shot: FewShotSettings;
+  readonly workbench: WorkbenchSettings;
 }
 
 function sum(total: AgentUsage | undefined, usage: AgentUsage): AgentUsage {
@@ -66,6 +77,8 @@ interface Solution {
  */
 export class Flow {
   private workbench: Workbench | undefined;
+  /** The examples the model has in its context from the start. */
+  private examples: readonly Example[] = [];
   /** The agent harness's own name for the conversation, once it has told it. */
   private session: string | undefined;
   /** How many messages the agent has received. */
@@ -82,7 +95,7 @@ export class Flow {
 
   constructor(
     private readonly services: FlowServices,
-    private readonly settings: WorkbenchSettings,
+    private readonly settings: FlowSettings,
   ) {}
 
   /** Solves the puzzle and returns how many cells of the result are wrong. */
@@ -134,7 +147,7 @@ export class Flow {
     const workbench = new Workbench(
       { puzzle_id, train: puzzle.train, test_input_matrix },
       { world, library, grammar },
-      this.settings,
+      this.settings.workbench,
       (event: WorkbenchEvent) => {
         try {
           this.show(event);
@@ -145,7 +158,7 @@ export class Flow {
     );
     this.workbench = workbench;
 
-    const server = new WorkbenchServer(workbench);
+    const server = new WorkbenchServer(workbench, await this.brief());
     try {
       await conductor.conduct({
         puzzle_id,
@@ -192,6 +205,22 @@ export class Flow {
     };
   }
 
+  /**
+   * What the model knows before the agent's first call: the examples, unless
+   * the agent is the one to ask for them.
+   */
+  private async brief(): Promise<string | undefined> {
+    const { library, milestones } = this.services;
+    if (this.settings.few_shot.delivery === "context") {
+      this.examples = await library.examples();
+    }
+    if (this.examples.length === 0) {
+      return undefined;
+    }
+    milestones.examplesGiven({ count: this.examples.length });
+    return fewShot(this.examples);
+  }
+
   private record(
     puzzle_id: string,
     test_input_matrix: Grid,
@@ -205,6 +234,10 @@ export class Flow {
         session: this.session,
         turns: this.turns,
         usage: this.usage,
+      },
+      few_shot: {
+        ...this.settings.few_shot,
+        examples: this.examples.map(({ id }: Example) => id),
       },
       ...(this.workbench?.record() ?? {
         model: undefined,

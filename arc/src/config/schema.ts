@@ -1,6 +1,6 @@
 import * as z from "zod";
 import type { Selection } from "../core/registry.ts";
-import { FEW_SHOT_SCOPES } from "../data/library.ts";
+import { FEW_SHOT_DELIVERIES, FEW_SHOT_SCOPES } from "../data/library.ts";
 import { GATES, TOOL_NAMES } from "../workbench/settings.ts";
 
 /**
@@ -33,7 +33,7 @@ export const ConfigSchema = z.strictObject({
     .strictObject({
       /** The ARC puzzles, one `<puzzle_id>.json` each. */
       puzzles: z.string().default("data/training"),
-      /** The instruction datasets the agent may read as examples. */
+      /** The instruction datasets the agent gets as examples. */
       datasets: z.string().default("src/dataset"),
       /** The grammar of the Nucleoid code in the instruction datasets. */
       grammar: z.string().default("arc.ebnf"),
@@ -52,10 +52,17 @@ export const ConfigSchema = z.strictObject({
   few_shot: z
     .strictObject({
       /**
-       * `all` offers every instruction dataset; `puzzle` offers the genesis
-       * datasets and the running puzzle's own.
+       * `all` takes every instruction dataset as an example; `puzzle` takes
+       * the genesis datasets and the running puzzle's own; `none` takes none,
+       * for a model that was trained on them.
        */
       scope: z.enum(FEW_SHOT_SCOPES).default("all"),
+      /**
+       * `context` puts all these examples into the model's context from the
+       * start; `tool` offers the `examples` tool instead, with which the agent
+       * asks for the ones it wants.
+       */
+      delivery: z.enum(FEW_SHOT_DELIVERIES).default("context"),
     })
     .prefault({}),
 
@@ -66,7 +73,10 @@ export const ConfigSchema = z.strictObject({
 
   workbench: z
     .strictObject({
-      /** The operations the agent may call. A run ends with `submit`. */
+      /**
+       * The operations the agent may call. A run ends with `submit`. It
+       * offers `examples` only with the few-shot delivery `tool`.
+       */
       tools: z
         .array(z.enum(TOOL_NAMES))
         .refine((tools) => tools.includes("submit"), {

@@ -37,6 +37,9 @@ export interface Milestones {
     },
   ): void;
 
+  /** The model has these examples in its context from the start. */
+  examplesGiven(examples: { count: number }): void;
+
   /** The agent turned to another kind of work. */
   stage(stage: Stage): void;
 

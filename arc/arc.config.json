@@ -9,7 +9,8 @@
     "env": [".env"]
   },
   "few_shot": {
-    "scope": "all"
+    "scope": "all",
+    "delivery": "context"
   },
   "reporter": {
     "use": "terminal",

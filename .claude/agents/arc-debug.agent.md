@@ -62,9 +62,11 @@ repair.
   prediction is frozen, so read it only to score the logged prediction and
   locate its mismatches. A failed run's log never holds it there.
 - `calls` holds it too when the agent read the running puzzle's own dataset
-  in full with `examples`: the test pairs are annotated there. That is
-  intended under the ARC instructions, so do not report it as a leak, and
-  treat those grids as expected test values.
+  in full with `examples`: the test pairs are annotated there. A run whose
+  `few_shot.examples` names that dataset had it in the model's context from
+  the start, and the log holds only its name. Both are intended under the ARC
+  instructions, so do not report them as a leak, and treat those grids as
+  expected test values.
 - Never quote expected test values or reproduce the expected grid in the
   report. Shapes, the difference count and mismatch coordinates are allowed;
   the predicted `outcome.result_matrix` and training data may be shown.
@@ -87,7 +89,11 @@ of writing:
 
 1. `puzzle_id`, and `agent`: the `conductor`, `agent` and `model`, the
    `session`, `turns`, the number of messages the agent received, and `usage`,
-   the tokens and cost its harness counted.
+   the tokens and cost its harness counted. `few_shot` has the settings `scope`
+   and `delivery`, and `examples`, the IDs of the datasets the model had in its
+   context from the start. With the delivery `tool` that list is empty, and
+   `calls` shows which examples the agent asked for. Logs from before
+   19-Dec-2026 have no `few_shot`; their agents had the tool.
 2. `calls[]`: every call that reached the workbench, in order, with `number`,
    `tool`, `arguments`, `result` and `duration` in milliseconds. `"ok": true`
    was carried out. `"ok": false` was refused and changed nothing: it has
@@ -134,10 +140,10 @@ Run every check that applies and record each result:
 - **Training fidelity.** The logged training pairs equal the puzzle's `train`
   pairs, in order and count, and `test_input_matrix` equals its first test
   input.
-- **Conduct.** Follow `calls` in order: the examples the agent listed and
-  read, and whether they relate to the puzzle; every refusal and its cause;
-  refused calls repeated unchanged; how often it replaced the world model, and
-  why; and whether the last `define` or `instances` was followed by
+- **Conduct.** Follow `calls` in order: the examples the agent asked for, when
+  it had the tool, and whether they relate to the puzzle; every refusal and its
+  cause; refused calls repeated unchanged; how often it replaced the world
+  model, and why; and whether the last `define` or `instances` was followed by
   `execute` and, for test objects, by new drawings. Explain more than one turn,
   an `outcome.error`, and every check that was open at an overridden
   submission. Compare the conduct with `arc/agent/agents/solver.md`, which

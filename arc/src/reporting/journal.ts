@@ -1,16 +1,18 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentIdentity, AgentUsage } from "../conductor/conductor.ts";
+import type { FewShotSettings } from "../data/library.ts";
 import type { Grid } from "../domain/matrix.ts";
 import type { ToolCall } from "../workbench/events.ts";
 import type { Finding } from "../workbench/findings.ts";
 import type { WorkbenchRecord } from "../workbench/progress.ts";
 
 /**
- * What a run writes to its log: who managed the flow, every tool call in
- * order with its arguments and its answer, and what the workbench held at the
- * end. A run that froze a prediction adds the comparison; a run that failed
- * adds the error instead, and never the expected output.
+ * What a run writes to its log: who managed the flow, the examples it had,
+ * every tool call in order with its arguments and its answer, and what the
+ * workbench held at the end. A run that froze a prediction adds the
+ * comparison; a run that failed adds the error instead, and never the
+ * expected output.
  */
 export interface RunRecord extends WorkbenchRecord {
   puzzle_id: string;
@@ -21,6 +23,13 @@ export interface RunRecord extends WorkbenchRecord {
     turns: number;
     /** What the harness counted; absent when it reported nothing. */
     usage: AgentUsage | undefined;
+  };
+  few_shot: FewShotSettings & {
+    /**
+     * The examples the model had in its context from the start. The ones an
+     * agent asked for are among its calls instead.
+     */
+    examples: readonly string[];
   };
   calls: readonly ToolCall[];
   test_input_matrix: Grid;

@@ -95,6 +95,11 @@ export class TerminalMilestones implements Milestones {
     this.terminal.puzzle({ train, testInput: test_input_matrix });
   }
 
+  examplesGiven({ count }: Parameter<"examplesGiven">): void {
+    const examples: string = count === 1 ? "example" : "examples";
+    this.terminal.note(`${count} ${examples} in the model's context`);
+  }
+
   stage(stage: Stage): void {
     const { title, detail } = stages[stage];
     this.sections += 1;

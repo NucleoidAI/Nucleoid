@@ -46,7 +46,8 @@ async function main(): Promise<number> {
     ...file,
     puzzle_id: puzzle_id ?? file.puzzle_id,
     few_shot: {
-      scope: values["only-puzzle-dataset"] ? "puzzle" : file.few_shot.scope,
+      ...file.few_shot,
+      ...(values["only-puzzle-dataset"] ? { scope: "puzzle" } : {}),
     },
     // The model and the agent are options of the conductor that takes them.
     conductor: {

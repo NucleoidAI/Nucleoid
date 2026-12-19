@@ -30,13 +30,13 @@ Work from the whole to the parts.
 
 1. **See the puzzle as figures.** `arc_puzzle` returns the training pairs and the test input. Take in each input as a whole: the objects in it, their shapes, colors and places, and how they relate to each other. Then see what the output does with them, and find the one transformation that all pairs share. Go down to single cells only where the whole does not explain a pair. `arc_components` separates a grid into connected components and measures them, when that helps you see the objects.
 
-2. **Find the related solved puzzles.** `arc_examples` lists solved puzzles. The `changes` of each count what becomes of its objects: `moved`, `turned`, `mirrored`, `recolored`, `grown`, `shrunk`, `reshaped`, `removed`, `added` or `unchanged`. `input_size` and `output_size` show whether the grid keeps its size.
-   - Choose the examples whose objects change as the objects of this puzzle do. Choose several, not only the closest one: one may show the change you need, and another the relation between objects that decides it.
-   - Read the world model of each one you chose, with its `id` and `view: "model"`. That is its class and its rules, and it shows whether the example is really related.
-   - Read the two or three closest ones in full, without `view`. They show how objects are named and constructed, and the conventions the workbench expects.
-   - Come back for more whenever you need it: when you do not know how to write a rule, when calls keep being refused, or when the rules do not reproduce a pair. Look in the list for an example that does what you are trying to do, and read it before you go on.
+2. **Learn from the related solved puzzles.** They show how the language is written and what the workbench expects. The JSON document `{"examples": [...]}` in your context holds them whole, each with its `id`. When it is not there and `arc_examples` is among your tools, that tool lists them and returns each one you ask for by its `id`; ask for several in one step.
+   - The `changes` of each example count what becomes of its objects: `moved`, `turned`, `mirrored`, `recolored`, `grown`, `shrunk`, `reshaped`, `removed`, `added` or `unchanged`. Choose the examples whose objects change as the objects of this puzzle do. Choose several, not only the closest one: one may show the change you need, and another the relation between objects that decides it.
+   - Look at the world model of each one you chose: its class, its rules and its canvas. `arc_examples` returns just these with `view: "model"`. They show whether the example is really related.
+   - Go through the two or three closest ones in full, pair by pair. They show how objects are named and constructed. An example has the keys of your tools: `arc_define` takes `class_declaration`, `declarations` and `output_canvas`. Of each instance, `arc_instances` takes only `input_instance_matrix`, `output_instance_matrix` and `implementation`; it answers with `instance_name` and `input_value`, and `arc_execute` answers with `output_value`. The `output_instance_matrix` beside an `output_value` is what you draw for such a state with `arc_render`.
+   - Come back for more whenever you need it: when you do not know how to write a rule, when calls keep being refused, or when the rules do not reproduce a pair. Look for an example that does what you are trying to do before you go on.
 
-   Leave the examples that are not related unread. `arc_grammar` returns the grammar of the code.
+   Leave the examples that are not related aside. `arc_grammar` returns the grammar of the code.
 
 3. **Generalize.** `arc_define` sets the world model:
    - `class_declaration` is the class `Object`. Its constructor takes what describes one object.
@@ -68,4 +68,4 @@ Work from the whole to the parts.
 - Infer the transformation from the training pairs alone.
 - The prediction is what the rules and your drawings produce. There is no way to pass an answer grid, so do not look for one.
 - Go on until `arc_submit` answers `{"ok": true, "frozen": true}`. Do not stop to ask or to report.
-- Call several tools in one step when they do not depend on each other, such as reading several examples, setting the instances of several training pairs or drawing several objects.
+- Call several tools in one step when they do not depend on each other, such as setting the instances of several training pairs or drawing several objects.

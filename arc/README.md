@@ -17,10 +17,12 @@ Between learning and predicting, the agent can also **synthesize**: the
 workbench moves and turns the objects of a training pair, and the agent
 applies its world model to those copies as it will to the test input.
 
-The program itself calls no model. It offers a **workbench**: eleven tools
-that hold the puzzle, run Nucleoid, measure, check, synthesize and compose.
-The agent decides which tool to use next, reads what does not agree with the
-puzzle yet, and goes back as far as it needs to.
+The program itself calls no model. It offers a **workbench**: tools that hold
+the puzzle, run Nucleoid, measure, check, synthesize and compose. The agent
+decides which tool to use next, reads what does not agree with the puzzle yet,
+and goes back as far as it needs to. Its few-shot examples are the
+[instruction datasets](#instruction-datasets), which the model has in its
+context from the start.
 
 ```
  arc.ts ─► flow ─► conductor ─► OpenCode agent ─► model
@@ -61,7 +63,7 @@ installed. With it, `bun install` fills `node_modules` with about 430 MB.
 | `--config <file>`         | Another configuration file than `arc.config.json`                 |
 | `--model <provider/name>` | Another model, as OpenCode names it                               |
 | `--agent <name>`          | Another agent file from `agent/agents/`                           |
-| `--only-puzzle-dataset`   | Offers the genesis examples and the puzzle's own, not all of them |
+| `--only-puzzle-dataset`   | Takes the genesis examples and the puzzle's own, not all of them  |
 
 `bun start` exits with the number of cells in which the result differs from
 the expected output, at most 255, so `0` is an exact match. A run that fails
@@ -147,7 +149,8 @@ it also removes only the reporting entry that invocation added.
 1. `flow.ts` loads the puzzle and opens a workbench with the training pairs
    and the test input. The expected test output stays in the flow.
 2. The workbench is served on `127.0.0.1`, on a port the system picks, to
-   requests that carry the run's random token.
+   requests that carry the run's random token. It hands the
+   [examples](#examples) to the agent that connects, before anything else.
 3. The conductor starts the agent and gives it the task as one JSON document:
    `{"operation":"solve","puzzle_id":"25ff71a9"}`.
 4. The agent calls tools. The terminal shows each call as it is carried out,
@@ -177,6 +180,9 @@ tools to the agent as `arc_<tool>`.
 | `submit`     | `override?`                                                                                            | Composes the prediction from the drawings and freezes it                                                                               |
 | `status`     | none                                                                                                   | What is done, what remains and every open check                                                                                        |
 
+`examples` is offered only with the delivery `tool`, see
+[Examples](#examples).
+
 An accepted call answers `{"ok": true, …}`. Where it applies, the answer lists
 `checks`, what does not agree with the puzzle yet, and `remaining`, the
 operations that still have work. `remaining` is data, not an order: the agent
@@ -189,14 +195,45 @@ and column of the diagnostic can be read.
 
 ### Examples
 
-The agent picks its few-shot examples itself. `examples` lists every
-instruction dataset that `few_shot.scope` offers. The `changes` of an entry
-count what becomes of its objects between the input and the output, over all
-its pairs. One entry, shortened:
+The instruction datasets are the few-shot examples. Two settings decide what
+the model sees of them:
+
+- **`few_shot.scope`** picks the datasets: `all` of them, the genesis ones
+  with the `puzzle`'s own, or `none`.
+- **`few_shot.delivery`** is the way they reach the model:
+  - `context`, the default, puts them all into its context before its first
+    step. The workbench hands them over as its protocol's instructions, one
+    JSON document, and OpenCode adds that to the system prompt of every
+    request.
+  - `tool` leaves the choice to the agent. The tool `examples` lists the
+    datasets and returns the ones the agent asks for, as their world model
+    alone or in full.
+
+The document holds every dataset whole. Shortened to one:
 
 ```json
-{ "id": "dae9d2b5", "changes": { "moved": 7, "recolored": 14 }, "pairs": 7 }
+{
+  "examples": [
+    {
+      "id": "dae9d2b5",
+      "changes": { "moved": 7, "recolored": 14 },
+      "example": {
+        "class_declaration": "…",
+        "declarations": ["…"],
+        "output_canvas": "FIT",
+        "dataset": ["…"]
+      }
+    }
+  ]
+}
 ```
+
+**A model fine-tuned on the datasets** needs no examples. Set
+`few_shot.scope` to `none` and name that model, which needs an entry in
+[`agent/opencode.jsonc`](#the-agent).
+
+The `changes` of an example count what becomes of its objects between the
+input and the output, over all its pairs:
 
 | Change               | The object                                  |
 | -------------------- | ------------------------------------------- |
@@ -210,9 +247,11 @@ its pairs. One entry, shortened:
 
 The workbench computes them from the annotated matrices, so a new dataset
 needs no description. Step 2 of `agent/agents/solver.md` tells the agent how
-to use the list: choose several related examples, not only the closest one,
-read their world models, read the closest ones in full, and come back for
-more whenever a rule, a refused call or an open check calls for it.
+to use them: choose several related examples, not only the closest one, look
+at their world models, go through the closest ones in full, and come back for
+more whenever a rule, a refused call or an open check calls for it. It also
+says which tool takes or returns each key of an example, since they have the
+same names.
 
 ### Checks
 
@@ -345,6 +384,7 @@ src/
     tools/synthesis.ts       synthesize
     tools/composition.ts     render, submit
     schema.ts                The arguments of each tool
+    few-shot.ts              The examples as one JSON document
     server.ts                The tools over HTTP, as a Model Context Protocol server
     events.ts, settings.ts   What a call shows; the tool names and gates
   catalog/                 Writes `dataset.pdf`, with a PDF writer of its own
@@ -372,7 +412,8 @@ prints what a run would use. Paths start from this directory.
 | ------------------------------ | ------------ | ------------------------------------------------------------------ |
 | `puzzle_id`                    | `9af7a82c`   | The puzzle a run without an ID solves                              |
 | `paths`                        | see the file | Puzzles, datasets, grammar, dataset PDF, logs, environment files   |
-| `few_shot.scope`               | `all`        | `all` examples, or `puzzle`: the genesis ones and the puzzle's own |
+| `few_shot.scope`               | `all`        | `all`, `none`, or `puzzle`: the genesis ones and the puzzle's own  |
+| `few_shot.delivery`            | `context`    | `context`: all from the start; `tool`: the ones the agent asks for |
 | `reporter`                     | `terminal`   | What shows the run                                                 |
 | `nucleoid`                     | `process`    | What runs Nucleoid: `executable`, `timeout` (seconds)              |
 | `conductor`                    | `opencode`   | Who manages the flow                                               |
@@ -406,8 +447,15 @@ submitted. Any client of the Model Context Protocol can attach: Streamable
 HTTP, JSON answers, no session. Its options are `agent` and `model`, the
 names the header and the log show, and `timeout`.
 
+Whether the examples reach the agent's model is up to its client, which may
+cut or leave out a server's instructions. With the delivery `tool`, the agent
+asks for them instead:
+
 ```json
-{ "conductor": { "use": "attach", "options": { "timeout": 600 } } }
+{
+  "conductor": { "use": "attach", "options": { "timeout": 600 } },
+  "few_shot": { "delivery": "tool" }
+}
 ```
 
 ### The agent
@@ -456,13 +504,12 @@ of them:
   directory, and its own answers when a call never reaches the workbench:
   an unknown tool, arguments that do not match a tool's schema, or the step
   limit.
-- **JSON, for everything else:** the task message, the message that tells the
-  agent to go on, and every answer of the workbench, with error codes and
-  field paths instead of explanations. Nucleoid's own diagnostics have a JSON
-  field of their own.
+- **JSON, for everything else:** the examples, the task message, the message
+  that tells the agent to go on, and every answer of the workbench, with error
+  codes and field paths instead of explanations. Nucleoid's own diagnostics
+  have a JSON field of their own.
 
-The agent may read every instruction dataset as an example, the running
-puzzle's own included. It reads only the ones it asks for.
+The examples are all instruction datasets, the running puzzle's own included.
 
 ## Decorators
 
@@ -515,7 +562,17 @@ the milestones.
   an error and yields a wrong state. The checks catch what the training
   pairs can show, not more.
 - **Cost.** An agent takes many model requests for one puzzle, each with the
-  conversation so far.
+  conversation so far and with the examples in its context. On 19 December
+  2026 those were 34 datasets in 267,545 characters, and a first request with
+  them took 134,747 tokens of the default model, against about 4,600 without.
+- **Loops.** The default model answers at temperature 0 and can repeat a
+  refused call. On 19 December 2026 a run on `3aa6fb7a` made the same two
+  refused calls 132 times each, which took $0.78 of its $0.86 and ended only
+  when OpenCode shortened the conversation. Nothing but the limits on steps,
+  turns and time stops such a run.
+- **Room.** The default model has 500,000 tokens of context, which about a
+  hundred datasets of that size would fill. From then on, the examples need
+  the delivery `tool`, a narrower scope or a model fine-tuned on them.
 
 ## Verification
 
@@ -538,7 +595,10 @@ no model:
   the annotated ones, the rules ran over the copies of 114 of the 120 training
   pairs; the datasets' own validation rules refused the other six rewrites.
 - **Examples.** The `changes` of all 34 datasets, 310 objects, equal those of
-  a second computation that shares no code with the first.
+  a second computation that shares no code with the first. In runs against the
+  scripted model described next, the system prompt of every request held each
+  dataset in scope exactly once, equal to its file, and no path of this
+  machine but the run's own.
 - **OpenCode.** Runs went end to end through the SDK, version 2.4.5,
   against a scripted stand-in for the model, with every outbound connection
   refused and recorded. They covered two puzzles solved exactly, refused
@@ -555,22 +615,24 @@ no model:
   refused without the token, with a browser's `Origin` header, on another
   path and with `GET`.
 
-Only a few runs with a real model have been made, and none of them used
-`synthesize`. How well an agent solves puzzles this way is not measured.
+Only a few runs with a real model have been made, one of them with the
+delivery `context`, and none of them used `synthesize`. How well an agent
+solves puzzles this way is not measured.
 
 ## Instruction datasets
 
-Every run offers its agent the instruction datasets in `src/dataset` as
-examples, through the workbench's [`examples`](#examples) tool: first the list
-of all of them, then each one the agent asks for, as its world model alone or
-in full. An example read in full has every property of its file and its
-full-canvas matrices. `DatasetDirectory` in `src/data/library.ts` reads every
-`dataset.<id>.json` file directly in that directory, sorted by filename, once
-per run, and checks it against `InstructionDatasetSchema` in
-`src/domain/schema.ts`. A file that does not match stops the run when the
-agent first asks for an example. New datasets need no import or registration.
+The instruction datasets in `src/dataset` are the few-shot
+[examples](#examples) of every run: the model has them all in its context from
+the start, or the agent asks for them one by one. An example has every
+property of its file and its full-canvas matrices. `DatasetDirectory` in
+`src/data/library.ts` reads every `dataset.<id>.json` file directly in that
+directory, sorted by filename, once per run, and checks it against
+`InstructionDatasetSchema` in `src/domain/schema.ts`. A file that does not
+match stops the run: before the agent starts, or, with the delivery `tool`,
+when it first asks for an example. New datasets need no import or
+registration.
 
-By default, a run offers all instruction datasets, including the shared
+By default, a run takes all instruction datasets, including the shared
 genesis examples, whichever puzzle it solves. The
 [`--only-puzzle-dataset`](#run) flag, or `few_shot.scope` set to `puzzle`,
 narrows them to the genesis datasets and the running puzzle's own
@@ -604,16 +666,16 @@ object keeps its position, box, and color but no cell, as
 `dataset.25d8a9c8.json` empties a cleared row, and its output mask and the use
 case's output are empty. The rules of every other puzzle dataset compare no
 object's color with a training color, and none of them has a use case.
-The `examples` tool offers a puzzle's own dataset in that puzzle's
-runs, so the agent of a puzzle that has a dataset can read its expected test
-output there. That is intended: the datasets are being prepared as few-shot
-examples, and these runs are not yet held-out tests.
+A puzzle's own dataset is among the examples of that puzzle's runs, so the
+agent of a puzzle that has a dataset can read its expected test output there.
+That is intended: the datasets are being prepared as few-shot examples, and
+these runs are not yet held-out tests.
 
 The genesis datasets are `dataset.core.json`, `dataset.extension.json`,
 `dataset.curve.json`, and `dataset.line.json`. They are the shared examples of
 the genesis puzzle `3aa6fb7a`, the training puzzle the first solver was built
-and [benchmarked](#benchmark) on, and every run offers them, with or without
-`--only-puzzle-dataset`. The puzzle's own pairs are in
+and [benchmarked](#benchmark) on, and every run with examples has them, with
+or without `--only-puzzle-dataset`. The puzzle's own pairs are in
 `dataset.3aa6fb7a.json`, like those of every other puzzle. Their pairs are
 synthesized varieties of corners, curves, and lines rather than original
 training or test pairs, so they contain no test pair. The fourth and fifth

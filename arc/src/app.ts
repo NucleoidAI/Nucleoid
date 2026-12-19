@@ -12,12 +12,21 @@ import { World } from "./nucleoid/world.ts";
 import { Journal } from "./reporting/journal.ts";
 import { reporters, type Milestones } from "./reporting/milestones.ts";
 import { listing, type ToolListing } from "./workbench/server.ts";
+import type { ToolName } from "./workbench/settings.ts";
 import { Workbench, type WorkbenchServices } from "./workbench/workbench.ts";
 
+/** The tools a run offers: no `examples` where the agent has none to ask for. */
+function offeredTools({ few_shot, workbench }: Config): ToolName[] {
+  return few_shot.delivery === "tool" && few_shot.scope !== "none"
+    ? workbench.tools
+    : workbench.tools.filter((name: ToolName) => name !== "examples");
+}
+
 /**
- * The configuration with every selection checked against its registry and
- * every option spelled out. An unknown name or a wrong option fails here,
- * before anything runs.
+ * The configuration as a run uses it: every selection checked against its
+ * registry, every option spelled out, and the tools narrowed to the ones the
+ * run offers. An unknown name or a wrong option fails here, before anything
+ * runs.
  */
 export function resolveConfig(config: Config): Config {
   return {
@@ -25,6 +34,7 @@ export function resolveConfig(config: Config): Config {
     reporter: reporters.resolve(config.reporter),
     nucleoid: runtimes.resolve(config.nucleoid),
     conductor: conductors.resolve(config.conductor),
+    workbench: { ...config.workbench, tools: offeredTools(config) },
   };
 }
 
@@ -43,12 +53,13 @@ function createWorkbenchServices(
   root: string,
   runtime: NucleoidRuntime,
 ): WorkbenchServices {
-  const { paths } = config;
+  const { paths, few_shot, puzzle_id } = config;
   return {
     world: new World(runtime),
     library: new DatasetDirectory(
       resolve(root, paths.datasets),
-      config.few_shot.scope === "puzzle" ? config.puzzle_id : undefined,
+      few_shot.scope,
+      puzzle_id,
     ),
     grammar: new GrammarFile(resolve(root, paths.grammar)),
   };
@@ -75,7 +86,7 @@ export function createFlow(
       milestones,
       journal: new Journal(resolve(root, config.paths.logs)),
     },
-    config.workbench,
+    config,
   );
 }
 

@@ -80,7 +80,14 @@ export class WorkbenchServer {
     });
   });
 
-  constructor(private readonly workbench: Workbench) {}
+  constructor(
+    private readonly workbench: Workbench,
+    /**
+     * What an agent is told as it connects, for its model to have from the
+     * start: one JSON document, or nothing.
+     */
+    private readonly instructions: string | undefined,
+  ) {}
 
   /** Starts listening and returns where the agent reaches the workbench. */
   async listen(): Promise<Endpoint> {
@@ -176,11 +183,18 @@ export class WorkbenchServer {
     return given.length === expected.length && timingSafeEqual(given, expected);
   }
 
-  /** The protocol side of one request: the tool list, and tool calls. */
+  /**
+   * The protocol side of one request: what an agent is told as it connects,
+   * the tool list, and tool calls.
+   */
   private protocol(): Server {
+    const { instructions } = this;
     const protocol = new Server(
       { name: manifest.name, version: manifest.version },
-      { capabilities: { tools: {} } },
+      {
+        capabilities: { tools: {} },
+        ...(instructions === undefined ? {} : { instructions }),
+      },
     );
 
     protocol.setRequestHandler(ListToolsRequestSchema, () => ({
