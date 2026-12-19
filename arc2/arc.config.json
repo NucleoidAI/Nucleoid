@@ -1,0 +1,105 @@
+{
+  "puzzle_id": "9af7a82c",
+  "paths": {
+    "puzzles": "../arc/data/training",
+    "datasets": "../arc/src/dataset",
+    "grammar": "../arc/arc.ebnf",
+    "logs": "logs",
+    "catalog": "dataset.pdf",
+    "env": [".env", "../arc/.env"]
+  },
+  "few_shot": {
+    "scope": "all"
+  },
+  "reporter": {
+    "use": "terminal",
+    "options": {}
+  },
+  "nucleoid": {
+    "use": "process",
+    "options": {
+      "executable": "../target/debug/nucleoid"
+    }
+  },
+  "model": {
+    "use": "openrouter",
+    "options": {
+      "model": "qwen/qwen4-35b-a3b",
+      "temperature": 0,
+      "top_p": 1,
+      "top_k": 1,
+      "seed": 42,
+      "frequency_penalty": 0,
+      "presence_penalty": 0,
+      "reasoning": false,
+      "providers": ["venice/fp8"],
+      "allow_fallbacks": false,
+      "attempts": 1
+    }
+  },
+  "learning": {
+    "attempts": 3,
+    "inducer": {
+      "use": "llm",
+      "options": {}
+    },
+    "segmenter": {
+      "use": "llm",
+      "options": {}
+    }
+  },
+  "encoding": {
+    "orienter": {
+      "use": "llm",
+      "options": {}
+    },
+    "implementer": {
+      "use": "llm",
+      "options": {}
+    }
+  },
+  "augmentation": {
+    "synthesizer": {
+      "use": "transform",
+      "options": {
+        "routines": [
+          {
+            "x": 1,
+            "y": 1,
+            "rotation": 90
+          }
+        ]
+      }
+    }
+  },
+  "prediction": {
+    "attempts": 3,
+    "separator": {
+      "use": "connected_components",
+      "options": {
+        "connectivity": 8,
+        "same_color": false,
+        "gap": 0
+      }
+    },
+    "segmenter": {
+      "use": "llm",
+      "options": {}
+    },
+    "renderer": {
+      "use": "llm",
+      "options": {}
+    }
+  },
+  "batch": {
+    "puzzles": [
+      "3aa6fb7a",
+      "0ca9ddb6",
+      "e9afcf9a",
+      "6fa7a44f",
+      "d631b094",
+      "d037b0a7"
+    ],
+    "concurrency": 6
+  }
+}
