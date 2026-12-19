@@ -106,7 +106,7 @@ tools to the agent as `arc_<tool>`.
 | Tool         | Arguments                                                                                              | What it does                                                                                                                           |
 | ------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `puzzle`     | none                                                                                                   | The training pairs and the test input                                                                                                  |
-| `examples`   | `id?`, `view?` (`model` or `full`)                                                                     | Lists the solved examples, or returns one: its world model, or all of it                                                               |
+| `examples`   | `id?`, `view?` (`model` or `full`)                                                                     | Lists the solved examples and what becomes of their objects, or returns one: its world model, or all of it                             |
 | `grammar`    | none                                                                                                   | The grammar of the Nucleoid code that the examples use                                                                                 |
 | `components` | `scope`, `pair?`, `side?`, `connectivity?`, `same_color?`, `gap?`                                      | Separates a grid into connected components and measures each                                                                           |
 | `define`     | `class_declaration`, `declarations`, `output_canvas`                                                   | Sets the world model, checked by a Nucleoid run without objects                                                                        |
@@ -126,6 +126,33 @@ A refused call answers `{"ok": false, "error": …, "issues": [{"code", "path",
 "expected"?, "actual"?}]}` and changes nothing. When Nucleoid is what failed,
 the answer also carries its `diagnostic` and the `program` it ran, so the line
 and column of the diagnostic can be read.
+
+### Examples
+
+The agent picks its few-shot examples itself. `examples` lists every
+instruction dataset that `few_shot.scope` offers. The `changes` of an entry
+count what becomes of its objects between the input and the output, over all
+its pairs. One entry, shortened:
+
+```json
+{ "id": "dae9d2b5", "changes": { "moved": 7, "recolored": 14 }, "pairs": 7 }
+```
+
+| Change               | The object                                  |
+| -------------------- | ------------------------------------------- |
+| `moved`              | keeps its outline in another place          |
+| `turned`, `mirrored` | is its input figure turned or mirrored      |
+| `recolored`          | keeps its outline in other colors           |
+| `grown`, `shrunk`    | has more cells, or fewer                    |
+| `reshaped`           | has as many cells in another shape          |
+| `removed`, `added`   | is only in the input, or only in the output |
+| `unchanged`          | is the same                                 |
+
+The workbench computes them from the annotated matrices, so a new dataset
+needs no description. Step 2 of `agent/agents/solver.md` tells the agent how
+to use the list: choose several related examples, not only the closest one,
+read their world models, read the closest ones in full, and come back for
+more whenever a rule, a refused call or an open check calls for it.
 
 ### Checks
 
@@ -271,7 +298,7 @@ src/
     server.ts                The tools over HTTP, as a Model Context Protocol server
     events.ts, settings.ts   What a call shows; the tool names and gates
   nucleoid/                Runs Nucleoid programs; composes them from a world model
-  domain/                  Grids, the world model, object states, variations, schemas
+  domain/                  Grids, the world model, object states, changes, variations, schemas
   data/                    Puzzles, instruction datasets, the grammar
   config/                  The configuration schema, loader and environment files
   core/                    Registry, decorators, validation, errors
@@ -464,6 +491,8 @@ no model:
   the annotated ones, the rules ran over the copies of 114 of the 120
   training pairs; the datasets' own validation rules refused the other six
   rewrites.
+- **Examples.** The `changes` of all 34 datasets, 310 objects, equal those of
+  a second computation that shares no code with the first.
 - **OpenCode.** Runs went end to end through the real `opencode` 2.4.5
   against a scripted stand-in for the model, with every outbound connection
   refused and recorded. They covered an exact match, refused calls, a second
@@ -475,5 +504,5 @@ no model:
   refused without the token, with a browser's `Origin` header, on another
   path and with `GET`.
 
-Only a few runs with a real model have been made, none of them with
-`synthesize`, so how well an agent solves puzzles this way is not measured.
+Only a few runs with a real model have been made, and none of them used
+`synthesize`. How well an agent solves puzzles this way is not measured.

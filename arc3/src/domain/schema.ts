@@ -50,7 +50,12 @@ export const InstructionDatasetSchema = z.looseObject({
     z.looseObject({
       input_matrix: GridSchema,
       output_matrix: GridSchema,
-      instances: z.array(z.looseObject({})),
+      instances: z.array(
+        z.looseObject({
+          input_instance_matrix: GridSchema,
+          output_instance_matrix: GridSchema,
+        }),
+      ),
     }),
   ),
 });

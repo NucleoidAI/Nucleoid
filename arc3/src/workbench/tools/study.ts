@@ -1,6 +1,7 @@
 import { requires } from "../../core/decorators/index.ts";
 import type { Grammar } from "../../data/grammar.ts";
 import type { ExampleLibrary } from "../../data/library.ts";
+import { countChanges } from "../../domain/change.ts";
 import { measure, separate, type Grid } from "../../domain/matrix.ts";
 import type { Progress, Slot } from "../progress.ts";
 import {
@@ -65,7 +66,7 @@ export class StudyTools extends Toolset {
   @tool({
     name: "examples",
     description:
-      "Without `id`, lists the solved example puzzles. With `id`, returns that example: its world model and, unless `view` is `model`, its annotated pairs.",
+      "Without `id`, lists the solved example puzzles; `changes` counts what becomes of the objects of each. With `id`, returns that example: its world model and, unless `view` is `model`, its annotated pairs.",
     input: ExamplesInput,
   })
   @requires(open)
@@ -77,13 +78,12 @@ export class StudyTools extends Toolset {
         result: {
           examples: examples.map(({ id: example_id, dataset }) => {
             const [first] = dataset.dataset;
+            const instances = dataset.dataset.flatMap((pair) => pair.instances);
             return {
               id: example_id,
+              changes: countChanges(instances),
               pairs: dataset.dataset.length,
-              instances: dataset.dataset.reduce(
-                (count: number, { instances }) => count + instances.length,
-                0,
-              ),
+              instances: instances.length,
               declarations: dataset.declarations.length,
               output_canvas: dataset.output_canvas,
               ...(first
