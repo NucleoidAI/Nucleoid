@@ -121,6 +121,12 @@ impl State {
         self.variables.get(name)
     }
 
+    pub fn variables(&self) -> impl Iterator<Item = (&str, &Value)> {
+        self.variables
+            .iter()
+            .map(|(name, value)| (name.as_str(), value))
+    }
+
     #[must_use]
     pub fn has_variable(&self, name: &str) -> bool {
         self.variables.contains_key(name)
@@ -198,7 +204,7 @@ impl State {
         self.classes.get(name)
     }
 
-    pub(crate) fn classes(&self) -> impl Iterator<Item = &ClassData> {
+    pub fn classes(&self) -> impl Iterator<Item = &ClassData> {
         self.classes.values()
     }
 

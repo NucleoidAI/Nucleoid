@@ -175,7 +175,7 @@ impl Display for Record {
 }
 
 #[must_use]
-fn json_string(text: &str) -> String {
+pub(super) fn json_string(text: &str) -> String {
     serde_json::Value::from(text).to_string()
 }
 

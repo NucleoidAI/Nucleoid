@@ -45,6 +45,7 @@
 mod continuation;
 mod diagnostics;
 mod interactive;
+mod listing;
 mod terminal;
 
 use std::borrow::Cow;
@@ -84,6 +85,12 @@ struct Cli {
     /// Print the logic graph after running.
     #[arg(long)]
     graph: bool,
+
+    #[arg(
+        long,
+        help = "Print the program's variables and instances after running"
+    )]
+    state: bool,
 
     /// Serialize the program's result as JSON.
     #[arg(long)]
@@ -143,8 +150,14 @@ struct Cli {
 impl Cli {
     fn parse_checked() -> Self {
         let cli = Self::parse();
-        if cli.check && cli.origins().next().is_none() {
-            let command = Self::command().mut_arg("check", |arg| arg.requires("file"));
+        if (cli.check || cli.state) && cli.origins().next().is_none() {
+            let mut command = Self::command();
+            if cli.check {
+                command = command.mut_arg("check", |arg| arg.requires("file"));
+            }
+            if cli.state {
+                command = command.mut_arg("state", |arg| arg.requires("file"));
+            }
             if let Err(error) = command.try_get_matches() {
                 error.exit();
             }
@@ -176,7 +189,7 @@ fn main() -> ExitCode {
 
     let origins: Vec<Origin<'_>> = cli.origins().collect();
     if origins.is_empty() {
-        debug_assert!(!cli.check);
+        debug_assert!(!cli.check && !cli.state);
         return session(&mut runtime, &cli, Vec::new());
     }
 
@@ -384,6 +397,9 @@ fn run_all(
             println!("{rendered}");
             if cli.graph {
                 print_graph(runtime);
+            }
+            if cli.state {
+                listing::print(runtime, cli.json);
             }
             report(runtime, &failures, diagnostics)
         }

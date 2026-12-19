@@ -41227,3 +41227,167 @@ assert(solo.map(s -> s.node), ["alone"])
   `error: unexpected argument '--error-format' found` with exit status 2.
   No syntax, keyword, lexer token, built-in, library API or dependency is
   added.
+
+## State output after runs
+
+- [NUC 238](docs/nuc-0238.md) prints the state that a program leaves.
+  `nucleoid --state FILE` runs the program exactly as `nucleoid FILE`
+  runs it, prints the same output, and then lists every top-level
+  variable with its value and every declared class with its instances,
+  so a script, a test or a language model reads the world model that a
+  run built without naming each value.
+- **The option.** `--state` takes no value and may stand anywhere among
+  the options, before, between or after the sources. Given twice, it is
+  clap's usage error
+  `error: the argument '--state' cannot be used multiple times`, as
+  `--graph` given twice is, with exit status 2. A file named `--state`
+  after `--` keeps running as a file, and `-e --state` and
+  `--eval=--state` keep running the inline text `--state`.
+- **When it prints.** The listing prints exactly when `--graph` prints the
+  logic graph: once every source has run, after a run that reaches its
+  end, failed assertions included.
+  - It applies to file runs, one or several, to `--stdin` and to `-e`
+    texts. They share one runtime, so the listing shows the state after
+    the last source.
+  - It follows the result and, with `--graph`, the graph, on standard
+    output. Failed assertions still print on standard error, and the exit
+    status is the one that the command line has without the option.
+  - A run that ends in an error prints no listing, and exactly what it
+    prints without the option: a source that cannot be read or does not
+    compile, an error that a source raises and nothing catches, the step
+    limit of `--max-steps`, and a result that `--json` cannot render.
+  - With `--check` nothing runs, and nothing is listed, as no graph is.
+  - With `-i` the listing prints before the session starts, so it comes
+    before the line REPL's banner. The session itself never lists the
+    state, and after a run error, which prints no listing, it opens
+    exactly as it does without the option.
+  - `--plain`, `--max-steps`, `--now` and `--error-format` keep their
+    meaning: the listing shows the state of the run that they govern, and
+    the diagnostics on standard error do not change.
+  - Without a program, that is without a file, `--stdin` or `-e`, the
+    option is clap's usage error
+    `error: the following required arguments were not provided:`, with
+    `<FILE>` on the next line, as `--check` without a file is, and exit
+    status 2. Its usage line names the options given, in their order, as
+    `Usage: nucleoid --state <FILE>` does, or
+    `Usage: nucleoid --interactive --state <FILE>` for `-i --state`.
+- **Variables.** The listing names every top-level variable that the
+  runtime holds, the variables that a statement run after the program
+  reads by name, whatever their values:
+  - a variable that a statement assigns at the top level, or in a block
+    whose assignments reach the top level, such as the body of a
+    function, an `if`, a `while` loop, a `for` loop over a class's
+    instances, a `try` or a `catch`;
+  - a named instance, such as `ann` after `ann = Person("Ann")`, which is
+    a variable that holds its instance;
+  - an enum, which holds its members as an object;
+  - a variable that holds a function, a class, `null` or `undefined`.
+
+  It names no function that `def` or `function` declares, no class-level
+  declaration such as `$Person.age = 30`, no loop variable, parameter,
+  catch variable or other local, such as a name that the body of a `for`
+  loop over a list assigns, and no variable that `delete` removed.
+- **Their order.** Variables are listed in the order of their
+  declarations. A variable takes its place when it is first assigned and
+  keeps it when it is assigned again; `delete` removes it, and assigning
+  it again places it last. A statement that an error undoes, such as a
+  `try` body whose error a `catch` handles, leaves the variables as it
+  found them: one that it declared is gone, and one that it assigned or
+  deleted has its earlier value back. Where a variable that it deleted is
+  listed is not specified.
+- **Classes.** After the variables come the declared classes, in the
+  order of their declarations, a class without instances included; a
+  redeclared class keeps its place and its instances. Under each class
+  come its instances, in the order of their creation, each named by its
+  id: `ann` for a named instance, `obj:0` for one that no variable names,
+  as `Person("Bob")` creates, `ann.address` for one that a property holds
+  and `$Person.country` for one that a class-level declaration holds.
+  - An instance is listed under its own class only, as `Person.length`
+    counts it, so an instance of `Student`, which extends `Person`, is
+    listed under `Student`.
+  - A named instance is listed under its variable and under its class.
+    Once its variable holds another value, the variable shows that value
+    and the class still lists the instance.
+- **Values.** Properties are not entries of their own: they show inside
+  their object's value, and an object that only a value holds, such as
+  `{a: 1}`, shows inside that value. Each value is written as `--json`
+  writes a result, with the text of `Runtime::serialize_json`, unchanged:
+  - compactly, without whitespace outside its strings;
+  - a number as a JSON number, `1` as `1.0`, negative zero as `-0.0`, and
+    NaN and the infinities as `null`;
+  - a string and a boolean as themselves, and `null` and `undefined` as
+    `null`;
+  - a list as an array;
+  - an object or an instance as an object of its defined properties, in
+    alphabetical order, an instance's `id` included, with every object
+    that it holds written out in full;
+  - a class as its name, a date as its milliseconds since the Unix epoch
+    as a string, a regular expression as its pattern, and a function as
+    `"[function]"`.
+- **Values that cannot be written.** A value that `--json` cannot render
+  as a result, such as an object that holds itself or two instances that
+  refer to each other, shows in place of its value the error that `--json`
+  reports for it, `TypeError: Converting circular structure to JSON`. It
+  does so in the variable's entry and in the instance's entry alike, and
+  the entry keeps its place. After `ann.friend = bob` and
+  `bob.friend = ann`, the entries of `ann` and `bob` show that error under
+  the variables and under their class, as `--json` with `ann` as the
+  result fails with it. The rest of the output and the exit status do not
+  change.
+- **Depth.** Values are written to any depth, as `--json` writes a result,
+  so the listing shares the limit that
+  [the Power of 10 adaptation](.claude/rules/power-of-ten.instructions.md)
+  records for runtime values: a value nested tens of thousands of levels
+  deep can overflow the stack when it is written.
+- **Text.** Without `--json`, the listing is a section in the style of the
+  graph's:
+  - an empty line, then the header `state (V variables, C classes)`, with
+    `1 variable` and `1 class` in the singular;
+  - one line for each variable, indented by two spaces: `NAME = VALUE`,
+    or `NAME (ERROR)` for a value that cannot be written;
+  - for each class, a line indented by two spaces,
+    `class NAME (N instances)`, with `1 instance` in the singular, and
+    then one line for each of its instances, indented by four spaces:
+    `ID = VALUE` or `ID (ERROR)`.
+- **JSON.** With `--json`, the listing is one line after the result line,
+  and after the graph with `--graph`, without an empty line or a header.
+  It holds one JSON object, written compactly, its members in
+  alphabetical order, as the lines of
+  [JSON diagnostics](#json-diagnostics) are:
+  `{"classes":[CLASS,...],"variables":[VARIABLE,...]}`.
+  - Each `VARIABLE` is `{"name":NAME,"value":VALUE}`, each `CLASS` is
+    `{"instances":[INSTANCE,...],"name":NAME}`, and each `INSTANCE` is
+    `{"id":ID,"value":VALUE}`, in the order of the text listing.
+  - For a value that cannot be written, `"value"` gives way to an
+    `"error"` object with the `kind` and the `message` of JSON
+    diagnostics, as in
+    `{"error":{"kind":"TypeError","message":"Converting circular structure to JSON"},"name":"item"}`.
+  - Names and ids are JSON strings, and each `VALUE` is the value's text
+    as above.
+  - A program that leaves nothing prints `{"classes":[],"variables":[]}`.
+- **Examples.**
+  - After `a = 1`, `b = a + 1` and `b`, `nucleoid --state FILE` prints
+    `2`, an empty line, `state (2 variables, 0 classes)`, `  a = 1.0` and
+    `  b = 2.0`, and with `--json` it prints `2.0` and
+    `{"classes":[],"variables":[{"name":"a","value":1.0},{"name":"b","value":2.0}]}`.
+  - After `class Person(this.name)`, `class Robot`,
+    `ann = Person("Ann")` and `Person("Bob")`, the text listing is
+    `state (1 variable, 2 classes)`,
+    `  ann = {"id":"ann","name":"Ann"}`, `  class Person (2 instances)`,
+    `    ann = {"id":"ann","name":"Ann"}`,
+    `    obj:0 = {"id":"obj:0","name":"Bob"}` and
+    `  class Robot (0 instances)`.
+  - After `item = {}` and `item.self = item`, the variable's line is
+    `  item (TypeError: Converting circular structure to JSON)`.
+- **Help.** `--help` and `-h` list the option right after `--graph`:
+  `--state          Print the program's variables and instances after running`.
+  Every other line keeps its text and place.
+- Every command line without the option behaves exactly as before, apart
+  from the line that `--help` and `-h` gain; at the accepted revision
+  `--state` was the usage error
+  `error: unexpected argument '--state' found` with exit status 2.
+  Interactive sessions, their commands and the workspace are unchanged,
+  and no syntax, keyword, lexer token, built-in or dependency is added.
+  The library's `State` gains `variables()`, which yields each variable's
+  name and value in the listing's order, and makes `classes()`, which
+  yields each class in declaration order, public.

@@ -9547,3 +9547,48 @@ This document is licensed under the Apache License, Version 2.0. See
   line printed. `--help` lists the option under `Diagnostics:`.
   The [normative contract](../nucleoid.spec.md#json-diagnostics) gives the
   members, the kinds and an example of each.
+
+## State output after runs
+
+- [NUC 238](nuc-0238.md) shows what a run computed, as Prolog's `listing`
+  and CLIPS's `(facts)` and `(instances)` show a database:
+  `nucleoid --state model.nuc` prints the result as before, then every
+  top-level variable with its value and every declared class with its
+  instances. For a `model.nuc` that holds `class Person(this.name)`,
+  `class Robot`, `ann = Person("Ann")`, `Person("Bob")` and
+  `Person.length`, it prints:
+
+  ```text
+  2
+
+  state (1 variable, 2 classes)
+    ann = {"id":"ann","name":"Ann"}
+    class Person (2 instances)
+      ann = {"id":"ann","name":"Ann"}
+      obj:0 = {"id":"obj:0","name":"Bob"}
+    class Robot (0 instances)
+  ```
+
+- Variables come in the order of their declarations, named instances and
+  enums among them, and a variable that `delete` removed is left out.
+  Classes come in the order of their declarations, each with its
+  instances in the order of their creation, named by their ids, so an
+  instance that no variable names, such as `obj:0` above, is listed too.
+  Functions, class-level declarations and locals are not entries;
+  properties show inside their objects.
+- Each value is written as `--json` writes a result, so `1` shows as `1.0`
+  and objects show their properties instead of `[object obj:0]`. A value
+  that `--json` cannot write, such as two instances that refer to each
+  other, shows its error instead:
+  `ann (TypeError: Converting circular structure to JSON)`. With `--json`,
+  the listing is one JSON line after the result, such as
+  `{"classes":[],"variables":[{"name":"a","value":1.0}]}`.
+- The listing prints when `--graph` would print the graph, after it: after
+  a run that reaches its end, failed assertions included, for file,
+  `--stdin` and `-e` runs alike, and before the session of
+  [`-i`](#interactive-sessions-after-runs) opens. A run that ends in an
+  error, and `--check`, list nothing, and exit statuses do not change.
+  Without a program, `--state` is a usage error with exit status 2, and
+  `--help` lists it after `--graph`. The
+  [normative contract](../nucleoid.spec.md#state-output-after-runs) gives
+  the formats and the order.

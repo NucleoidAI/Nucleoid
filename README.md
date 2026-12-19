@@ -312,6 +312,7 @@ Two parts of this repository work on that connection:
 | `-i` | Runs the program, then opens the [interactive session](docs/README.md#interactive-sessions-after-runs) on the state it left |
 | `--json` | Prints the result as JSON |
 | `--graph` | Prints the logic graph after the result |
+| `--state` | Prints every [variable and instance](docs/README.md#state-output-after-runs) that the program leaves, after the result |
 | `--check` | [Parses](docs/README.md#command-line-syntax-check) the program without running it |
 | `--max-steps N` | [Ends and undoes](docs/README.md#execution-step-limits-rust-library-and-command-line) a run that needs more than `N` steps |
 | `--now TIME` | [Fixes the clock](docs/README.md#fixed-runtime-clock-rust-library-and-command-line) that programs read |
