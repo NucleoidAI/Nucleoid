@@ -1943,6 +1943,19 @@ assert(label, 4)
 count
 # return: 4
 ---
+# Nucleoid reads nil as null until a binding takes the name
+reply = nil
+shown = reply ?? "waiting"
+def upper(name) => nil if name == "" else name.toUpperCase()
+assert([shown, upper(""), upper("ada"), typeof nil], ["waiting", null, "ADA", "null"])
+nil = "bound"
+assert([reply, shown, nil], [null, "waiting", "bound"])
+reply = "hi"
+assert(shown, "hi")
+delete nil
+[nil, typeof nil]
+# return: [null, "null"]
+---
 # Nucleoid reads instance lists with ranges and list queries
 
 class Task(title, done):

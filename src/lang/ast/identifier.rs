@@ -5,8 +5,8 @@ use crate::builtins;
 use crate::builtins::Global;
 use crate::error::{Error, Result};
 use crate::graph::{NodeKey, NodeKind};
-use crate::lang::ast::Expr;
 use crate::lang::ast::function::SELECTOR_PARAMETER;
+use crate::lang::ast::{Expr, ParameterDefault};
 use crate::lang::evaluation::TrackingMode;
 use crate::number;
 use crate::runtime::Runtime;
@@ -53,7 +53,7 @@ impl Runtime {
     pub(crate) fn read_identifier(&mut self, name: &str, scope: &Scope) -> Result<Value> {
         self.read_bound(name, scope)
             .or_else(|| self.read_deferred(name))
-            .or_else(|| builtins::boolean_name(name).map(Value::Bool))
+            .or_else(|| ParameterDefault::from_name(name).map(|literal| literal.value()))
             .ok_or_else(|| Error::not_defined(name))
     }
 

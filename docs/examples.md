@@ -2662,6 +2662,33 @@ labels
 - See [NUC 60](nuc-0060.md) and the
   [root contract](../nucleoid.spec.md#nullish-coalescing).
 
+## Nil as null
+
+**A nil default keeps every user's contact live**
+
+```nuc
+class User(name, email = nil):
+    this.name = name
+    this.email = email
+$User.contact = $User.email ?? "no email"
+ada = User("Ada")
+bo = User("Bo", "bo@x.org")
+assert([ada.contact, bo.contact], ["no email", "bo@x.org"])
+ada.email = "ada@x.org"
+bo.email = nil
+[ada.contact, bo.contact]
+# return: ["ada@x.org","no email"]
+```
+
+- Each user is written with the `nil` of Ruby and Go: the class parameter
+  `email = nil` is a literal default, and the class-level rule
+  `$User.contact` falls back to `"no email"` while a user's email is
+  `nil`.
+- Ada's new address replaces her fallback, and clearing Bo's with `nil`
+  brings his back, as the same program written with `null` would. See
+  [NUC 237](nuc-0237.md) and the
+  [root contract](../nucleoid.spec.md#nil-as-null).
+
 ## Instance list ranges and list queries
 
 **Live leaderboards read instance lists by range and position**

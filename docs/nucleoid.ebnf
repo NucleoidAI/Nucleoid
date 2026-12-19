@@ -58,6 +58,11 @@
  *   otherwise raise "<name> is not defined"; every binding, word position
  *   and deferred read keeps its reading. A scalarLiteral takes them as
  *   TRUE and FALSE.
+ * - 'nil' is a NAME token too, never a spelling of NULL (NUC 237). A '/'
+ *   after it follows a name, so 'nil / 2' divides. A read of it gives null
+ *   where nothing binds the name and the runtime would otherwise raise
+ *   "nil is not defined"; every binding, word position and deferred read
+ *   keeps its reading. A scalarLiteral takes it as NULL.
  * - C-style comments win over regular expressions and division. Line
  *   comments start with '//'; block comments end at the first star-slash, do
  *   not nest, and fail when unterminated. So '//' is a comment, never an
@@ -486,7 +491,8 @@ enumMember
    STRING_TEMPLATE here is the text its quoted string decodes to, with '$'
    and '${' as text, as before NUC 177. An FSTRING is not a scalar
    literal. The NAMEs 'True' and 'False' are the booleans of TRUE and FALSE
-   here, whatever binds those names, and take no sign (NUC 234). */
+   here, whatever binds those names, and take no sign (NUC 234). The NAME
+   'nil' is NULL here in the same way (NUC 237). */
 scalarLiteral
     ::= (MINUS | PLUS)? NUMBER
       | STRING
@@ -496,6 +502,7 @@ scalarLiteral
       | 'True'                            /* ParameterDefault::Bool(true) */
       | 'False'                           /* ParameterDefault::Bool(false) */
       | NULL
+      | 'nil'                             /* ParameterDefault::Null */
 
 ifStmt
     ::= IF conditionClause                /* Stmt::If */

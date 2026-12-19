@@ -27303,6 +27303,99 @@ fn fills_nullish_values_with_one_shot_assignments() {
 # return: 1"#);
 }
 
+/// Nucleoid reads nil as null in value positions
+#[rustfmt::skip]
+#[test]
+fn reads_nil_as_null_in_value_positions() {
+    let mut run = runner();
+    run("reply = nil");
+    run(r#"labels = [nil, "ready"]"#);
+    run(r#"profile = {name: "ada", email: nil}"#);
+    run(r#"shown = reply ?? "waiting""#);
+    assert_eq!(run("[labels, profile.email, shown, typeof nil]"), serde_json::json!([[null, "ready"], null, "waiting", "null"]));
+    run(r#"def domain(email):
+    if email == nil:
+        return nil
+    return email.split("@")[1]"#);
+    assert_eq!(run(r#"[domain(profile.email), domain(nil), domain("bo@x.org")]"#), serde_json::json!([null, null, "x.org"]));
+    assert_eq!(run(r#"[0, nil, "", nil].filter(v -> v != nil)"#), serde_json::json!([0, ""]));
+    run("err = nil");
+    run(r#"if err != nil:
+    status = "failed"
+else:
+    status = "ok""#);
+    assert_eq!(run("status"), "ok");
+    run(r#"err = "timeout""#);
+    run(r#"reply = "hi""#);
+    assert_eq!(run("[status, shown]"), serde_json::json!(["failed", "hi"]));
+    run(r#"nil == null
+
+# return: true"#);
+}
+
+/// Nucleoid takes nil as a literal parameter default and class parameter
+#[rustfmt::skip]
+#[test]
+fn takes_nil_as_a_literal_parameter_default_and_class_parameter() {
+    let mut run = runner();
+    run(r#"def measure(name, unit = nil) => [name, unit]
+class Contact(name, phone = nil):
+    this.name = name
+    this.phone = phone
+assert([measure("width"), measure("depth", "cm")], [["width", null], ["depth", "cm"]])
+assert([Contact("bo").phone, Contact("cy", "555").phone], [null, "555"])
+nil = "bound"
+assert([measure("height"), Contact("dan").phone, nil], [["height", null], null, "bound"])
+Contact("eve", nil).phone
+# return: "bound""#);
+}
+
+/// Nucleoid reads nil in class-level rules and rolls back failed statements
+#[rustfmt::skip]
+#[test]
+fn reads_nil_in_class_level_rules_and_rolls_back_failed_statements() {
+    let mut run = runner();
+    run(r#"class Order(total):
+    this.total = total
+$Order.discount = $Order.total / 10 if $Order.total > 100 else nil
+small = Order(50)
+large = Order(500)
+assert([small.discount, large.discount], [null, 50])
+small.total = 200
+assert(small.discount, 20)
+failure = ""
+try:
+    small.total = 80
+    small.total = missing
+catch error:
+    failure = error
+assert([small.total, small.discount, failure], [200, 20, "ReferenceError: missing is not defined"])
+small.total = 90
+small.discount
+# return: null"#);
+}
+
+/// Nucleoid lets bindings named nil win and keeps nil as a word
+#[rustfmt::skip]
+#[test]
+fn lets_bindings_named_nil_win_and_keeps_nil_as_a_word() {
+    let mut run = runner();
+    run(r#"def pick(nil):
+    return nil"#);
+    run("before = nil");
+    run("state is nil");
+    run("items is [nil, 2]");
+    assert_eq!(run("[pick(5), before, state, items]"), serde_json::json!([5, null, "nil", ["nil", 2]]));
+    run("nil = 0");
+    assert_eq!(run("[before, state, items, nil]"), serde_json::json!([null, 0, [0, 2], 0]));
+    run("delete nil");
+    assert_eq!(run("[before, state, items, nil]"), serde_json::json!([null, "nil", ["nil", 2], null]));
+    run(r#"def nil() => "called""#);
+    run(r#"nil()
+
+# return: "called""#);
+}
+
 /// Nucleoid counts direct inputs in reasoning selections
 #[rustfmt::skip]
 #[test]

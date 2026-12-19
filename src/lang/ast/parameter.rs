@@ -46,7 +46,21 @@ impl PartialEq for ParameterDefault {
     }
 }
 
+const TRUE_NAME: &str = "True";
+const FALSE_NAME: &str = "False";
+const NIL_NAME: &str = "nil";
+
 impl ParameterDefault {
+    #[must_use]
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        match name {
+            TRUE_NAME => Some(Self::Bool(true)),
+            FALSE_NAME => Some(Self::Bool(false)),
+            NIL_NAME => Some(Self::Null),
+            _ => None,
+        }
+    }
+
     pub(crate) fn value(&self) -> Value {
         match self {
             Self::Null => Value::Null,
@@ -124,48 +138,4 @@ impl fmt::Display for Parameter {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_absence_uses_the_default() {
-        let parameter = Parameter {
-            name: "value".to_string(),
-            type_name: None,
-            default: Some(ParameterDefault::Number(12.0)),
-            rest: false,
-        };
-        assert_eq!(parameter.effective_value(None), Value::Number(12.0));
-        for supplied in [
-            Value::Null,
-            Value::Undefined,
-            Value::Bool(false),
-            Value::Number(0.0),
-            Value::String(String::new()),
-            Value::List(Vec::new()),
-        ] {
-            assert_eq!(parameter.effective_value(Some(supplied.clone())), supplied);
-        }
-        let plain = Parameter {
-            default: None,
-            ..parameter
-        };
-        assert_eq!(plain.effective_value(None), Value::Null);
-    }
-
-    #[test]
-    fn absent_default_metadata_preserves_the_accepted_ast_debug_representation() {
-        let mut parameter = Parameter {
-            name: "value".to_string(),
-            type_name: None,
-            default: None,
-            rest: false,
-        };
-        assert_eq!(
-            format!("{parameter:?}"),
-            r#"Parameter { name: "value", type_name: None }"#
-        );
-        parameter.default = Some(ParameterDefault::Number(12.0));
-        assert!(format!("{parameter:?}").contains("default: Some(Number(12.0))"));
-    }
-}
+mod tests;

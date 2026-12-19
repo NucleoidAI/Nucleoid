@@ -790,7 +790,8 @@ Full detail: [NUC 2](nuc-0002.md).
 - `true`, `false`, `null`. Python's `True` and `False` read as `true` and
   `false` where nothing binds the name
   ([Python-style True and False](#python-style-true-and-false)), and `None`
-  is `null`.
+  is `null`, as is `nil` where nothing binds the name
+  ([Nil as null](#nil-as-null)).
 - Lists in brackets, whose rows a semicolon may separate, as in `[a, b; c, d]`
   ([Semicolon-separated list rows](#semicolon-separated-list-rows)); objects in
   braces, with quoted or bare keys.
@@ -2064,6 +2065,45 @@ delete True
   [root contract](../nucleoid.spec.md#python-style-true-and-false) and its
   five entries define deferred reads, other paths such as `True()` and
   `$True`, which keep their errors, and the near misses.
+
+### Nil as null
+
+```
+reply = nil
+shown = reply ?? "waiting"
+def upper(name) => nil if name == "" else name.toUpperCase()
+assert([shown, upper(""), upper("ada"), typeof nil], ["waiting", null, "ADA", "null"])
+nil = "bound"
+assert([reply, shown, nil], [null, "waiting", "bound"])
+reply = "hi"
+assert(shown, "hi")
+delete nil
+[nil, typeof nil]
+```
+
+- [NUC 237](nuc-0237.md) reads `nil`, which Ruby, Go, Swift and Lua write
+  for the absent value, as `null`, as Nucleoid already reads `None` and
+  `undefined`. It stays a name: a read gives `null` exactly where it would
+  otherwise raise `ReferenceError("nil is not defined")`, in every value
+  position, so `typeof nil` is `"null"` and `nil == null` is `true`.
+- Every binding wins, as for any name: parameters, loop names, variables,
+  classes, enums and functions named `nil`. After `nil = "bound"`, `nil`
+  reads `"bound"` until `delete nil`, while `reply`, declared from `nil`,
+  keeps `null`: the read records no dependency. Properties such as `o.nil`
+  and `{nil: 1}` keys are not names.
+- Parameter defaults and enum member values take it as the literal
+  `null`, even when a binding named `nil` exists:
+  `def greet(name, title = nil)`, `class Contact(name, phone = nil)` and
+  `enum Slot: EMPTY = nil, FULL = 1`.
+- Word positions keep their text: `state is nil` stores `"nil"`, and
+  `value is nil` compares with that text, so it is `false` when `value` is
+  `null`. Write `value is null` or `value == nil` there.
+- This is the executable entry
+  `Nucleoid reads nil as null until a binding takes the name` in
+  `tests/reference.md`; it returns `[null, "null"]`. The
+  [root contract](../nucleoid.spec.md#nil-as-null) and its four entries
+  define deferred reads, other paths such as `nil()` and `$nil`, which
+  keep their errors, and the near misses.
 
 ### Instance keywords
 
@@ -8667,6 +8707,9 @@ left ?? right                          left unless it is null, else right (NUC 6
 True  False                            true and false where nothing binds the name (NUC 234)
 def f(on = True)  enum E: A = False    literal defaults and enum values take them too
 if flag is True:                       a word: compares with the text "True"; write true or ==
+nil                                    null where nothing binds the name (NUC 237)
+def f(a = nil)  class P(b = nil)       literal defaults and enum values take it too
+if value is nil:                       a word: compares with the text "nil"; write null or ==
 if value is "EXACT":                   value == "EXACT" in a condition or other enclosed position (NUC 86)
 if value is EXACT:                     a bare word reads its variable, else its own text "EXACT" (NUC 86)
 flag = (value is not EXACT)            != with the same word rule; bare at statement level is a name (NUC 86)

@@ -2,7 +2,6 @@ use std::sync::Arc;
 
 use super::class::initializer;
 use super::{ExpressionContext, FunctionSpelling, ParameterList, Parser, ScalarLiteral};
-use crate::builtins;
 use crate::error::{Position, Result};
 use crate::lang::ast::lexer::{Keyword, Token, unescape};
 use crate::lang::ast::{
@@ -309,10 +308,12 @@ impl Parser {
             }
             Token::Keyword(Keyword::True) if negative.is_none() => ParameterDefault::Bool(true),
             Token::Keyword(Keyword::False) if negative.is_none() => ParameterDefault::Bool(false),
-            Token::Identifier(name) if negative.is_none() => match builtins::boolean_name(name) {
-                Some(value) => ParameterDefault::Bool(value),
-                None => return ScalarLiteral::Missing,
-            },
+            Token::Identifier(name) if negative.is_none() => {
+                match ParameterDefault::from_name(name) {
+                    Some(literal) => literal,
+                    None => return ScalarLiteral::Missing,
+                }
+            }
             Token::Keyword(Keyword::Null) if negative.is_none() => ParameterDefault::Null,
             _ => return ScalarLiteral::Missing,
         };

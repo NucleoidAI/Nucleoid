@@ -1195,6 +1195,34 @@ assert(shown, 12)
   unknown value. See the
   [root contract](nucleoid.spec.md#nullish-coalescing).
 
+## Nil as null
+
+**A nil token keeps a Go-style sign-in check and its default live**
+
+```nuc
+token = nil
+if token != nil:
+    state = "signed in"
+else:
+    state = "guest"
+user = token ?? "anonymous"
+assert([state, user, typeof nil], ["guest", "anonymous", "null"])
+token = "ada"
+[state, user]
+# return: ["signed in","ada"]
+```
+
+- [NUC 237](docs/nuc-0237.md) reads `nil`, which Ruby, Go, Swift and Lua
+  write for the absent value, as `null`, as Nucleoid already reads `None`
+  and `undefined`. It stays a name, so a variable, parameter, class or
+  function named `nil` keeps its reading, and only reads that raised
+  `ReferenceError("nil is not defined")` change.
+- `state` and `user` follow `token` once it arrives: the standing `if`
+  takes its other branch and `??` stops defaulting. Parameter defaults and
+  enum member values take `nil` as the literal `null`, as in
+  `def greet(name, title = nil)`, while `x is nil` keeps the word `"nil"`.
+  See the [root contract](nucleoid.spec.md#nil-as-null).
+
 ## Instance list ranges and list queries
 
 **Instance lists slice like lists and answer live queries**

@@ -7,7 +7,9 @@ use crate::builtins;
 use crate::error::{Error, Result};
 use crate::expression::Expression;
 use crate::graph::{NodeKey, NodeKind};
-use crate::lang::ast::{ClassDecl, Expr, FunctionBody, Stmt, find_class_reference_statement};
+use crate::lang::ast::{
+    ClassDecl, Expr, FunctionBody, ParameterDefault, Stmt, find_class_reference_statement,
+};
 use crate::lang::evaluation::TrackingMode;
 use crate::nuc::Outcome;
 use crate::nuc::object::Object;
@@ -116,7 +118,7 @@ impl Runtime {
                 || self.state.has_class(&root)
                 || self.state.has_function(&root)
                 || builtins::is_global(&root)
-                || builtins::boolean_name(&root).is_some();
+                || ParameterDefault::from_name(&root).is_some();
 
             if !known {
                 return Err(Error::not_defined(root));

@@ -6910,6 +6910,126 @@ statement positions; caught values and transaction recovery are unchanged.
   rest, the near misses, files, `--json`, `--graph`, `--check` and the native
   REPL included.
 
+## Nil as null
+
+- [NUC 237](docs/nuc-0237.md) reads `nil`, which Ruby, Go, Swift, Lua and
+  Objective-C write for the absent value, as `null`, as the lexer already
+  reads Python's `None` and JavaScript's `undefined` as `null`. It stays a
+  name, as [Python-style True and False](#python-style-true-and-false)
+  are: the lexer reads it as a NAME token, and no token, keyword, global
+  name, error type or message is added.
+- **Meaning.** A read of the name `nil` gives `null` exactly where the
+  accepted runtime raises `ReferenceError("nil is not defined")` for that
+  read: where nothing binds the name and no deferred read applies. Every
+  value position reads it so: declarations, returns, list items, object
+  values, arguments, conditions of `if` and `while`, `?:` and Python-style
+  conditionals, comprehensions, lambda and function bodies, `not`, `!`,
+  `and`, `or`, `??`, arithmetic and comparisons, the interpolations of
+  f-strings, templates and quoted strings, `typeof`, which gives `"null"`,
+  and `.value`. `nil == null`, `nil === None` and `nil == undefined` are
+  `true`, and the value is the ordinary `null`, which prints and
+  serializes as `null`. A rendering of source keeps the name as written:
+  the rule that `why` names for `$Order.note = nil` is
+  `"$Order.note = nil"`.
+- **A constant, not a variable.** The read gives `null` as the keyword
+  `null` does, not as a variable that holds `null` does, so it does not
+  make a declaration `null`: `labels = [nil, "ready"]` stores
+  `[null, "ready"]` and `x = nil + 1` stores `1`, as their `null`
+  spellings do, while after `n = null`, `x = n + 1` stores `null`.
+- **Bindings win.** A binding of the name keeps its reading, as for any
+  other name: parameters, loop names, comprehension and quantifier
+  binders, `catch` binders, destructured names, variables, classes, enums
+  and functions. After `nil = 0`, `nil` reads `0` until `delete nil`, and
+  in `def pick(nil): return nil` the parameter wins. The entries
+  `Nucleoid preserves numeric coercion while clamping values` and
+  `Nucleoid preserves numeric coercion while interpolating values` bind a
+  variable named `nil` and keep their results. Properties are not names:
+  `o.nil`, `o["nil"]`, the key of `{nil: 1}`, `this.nil` and the implicit
+  receiver `.nil` keep their readings.
+- **No dependency.** The read records no dependency, as a read of a
+  built-in global records none: after `x = nil`, a later `nil = 0` leaves
+  `x` `null`, while reads written after the binding give `0`. Because of
+  that, `nil += 1` reads `null` and binds `nil` to `1`.
+- **Deferred reads are unchanged.** Where the accepted runtime defers a
+  read of the name and gives undefined, the read is still deferred:
+  - while the propagation of `delete nil` runs, reads of the name give
+    undefined, so after `nil = 0`, `x = nil` and `delete nil`, `x` is
+    `null`; after `q = 1`, `nil = 0`, `x = q + nil`, `delete nil` and
+    `q = 2`, `x` is `null` too; reads after the deletion give `null`
+    again;
+  - a statement whose word reading of the name, as below, made it depend
+    on the name reads the name undefined when a propagation re-evaluates
+    it, as at the accepted revision: after `q = 1` and
+    `x = q > 1 ? nil : (q is nil)`, writing `q = 2` makes `x` `null`, and
+    after `x = [q, q is nil, nil]`, which first holds `[1, false, null]`,
+    it makes `x` `[2, false, undefined]`. The same holds for a class-level
+    rule with such a word reading when a change re-applies it. A statement
+    whose evaluation reads the name only in value positions is never
+    deferred so.
+- **Word positions keep their text.** A bare name in a word position reads
+  its binding, and otherwise its own text, as before: the right operand of
+  NUC 86's `is` and `is not` comparisons, NUC 93's word values, NUC 94's
+  conditional words and NUC 95's item words. So `state is nil` stores the
+  string `"nil"`, `items is [nil, 2]` stores `["nil", 2]`, and
+  `value is nil` compares with the text `"nil"`, so it is `false` when
+  `value` is `null`. To compare with `null` there, write `null`, `None` or
+  `==`: `value is null`, `value is None` or `value == nil`. A
+  statement-level `x is not nil` is NUC 93's is assignment of `not nil`,
+  so it stores `true`, and `x is @nil` reads the name, which gives
+  `null`.
+- **Literal positions.** Parameter defaults and enum member values, which
+  take only scalar literals, take `nil` as `null`:
+  `def greet(name, title = nil)`, `(text, suffix = nil) => ...`,
+  `function f(a = nil) {...}`, `class Contact(name, phone = nil)`,
+  `class Box(this.v = nil)`, `def __init__(self, on = nil)`,
+  `enum Slot: EMPTY = nil, FULL = 1` and its indented form. A scalar
+  literal reads no names, so these are `null` even when a binding named
+  `nil` exists. A sign keeps its accepted error, as it does before `null`:
+  `def f(a = -nil)` raises
+  `SyntaxError("Expected a scalar literal parameter default")`. Bare and
+  comma-free signatures and Python-style lambdas still take no defaults.
+- **Other reads.** Only the identifier read changes:
+  - a call `nil()` keeps `ReferenceError("nil is not defined")`;
+  - `$nil` and `every nil` read a class, `why nil` and `affects nil`
+    explain a node and `nil |> isolated` selects one, and each keeps
+    `ReferenceError("nil is not defined")`;
+  - `delete nil` still returns `false`, and `nil@first` still reads
+    undefined;
+  - member reads and writes, spreads and iteration act on the `null` that
+    the name reads, as their `null` spellings do, with the name written as
+    is: `nil.value` is `null`, `nil.x` is undefined, `x = {a: 1, ...nil}`
+    stores `{a: 1}`, `for c of nil: pass` raises
+    `TypeError("nil is not iterable")`, and `nil.x = 1` raises
+    `ReferenceError("nil is not defined")`, as a property write on any
+    `null` raises the `ReferenceError` of its object.
+- **Division.** As a name, `nil` is followed by division: `nil / 2` is
+  `0`, as `(null) / 2` is, and `x = nil / 2 / 1` stores `0`, while after
+  the keyword `null` a `/` in operand position still begins a regular
+  expression.
+- **Near misses.** Only the exact spelling reads `null`. `Nil`, `NIL`,
+  `NULL`, `Null`, `nul`, `nill`, `none` and `nullptr` keep
+  `ReferenceError("<name> is not defined")`, and `None` and `undefined`
+  stay the keyword `null`. The terminal's completion lists `null` and
+  `undefined` and, as for `None`, not `nil`.
+- **Only errors change.** A program changes only where the accepted
+  runtime raised `ReferenceError("nil is not defined")` for a read,
+  including a class-level rule that it rejected for reading the name, or
+  where the accepted parser raised a `SyntaxError` because `nil` stood in
+  a literal position:
+  `SyntaxError("Expected a scalar literal parameter default")`,
+  `SyntaxError("Expected a scalar literal enum member value")`, for a
+  default of a method with a `self` receiver in a class body
+  `SyntaxError("Expected a parameter but found keyword 'this'")`, or the
+  error of another parse run that the accepted parser reported instead,
+  such as `SyntaxError("Unexpected ','")` for `pair = 1, 2` followed by
+  `def f(a = nil) => a`.
+- The four entries beginning
+  `Nucleoid reads nil as null in value positions` through
+  `Nucleoid lets bindings named nil win and keeps nil as a word` specify
+  the executable behavior. `tests/nil_as_null.rs` executes the rest, the
+  near misses, files, `--json`, `--graph`, `--check` and the native REPL
+  included.
+
 ## Class-level state version anchors
 
 - Extend NUC53 property histories inside per-instance class rules, without new
@@ -8028,7 +8148,9 @@ t.promote(bob)
   while nothing defines `EXACT`. The left operand is never a word. Python's
   `True` and `False` are names, not keywords, so they are words here:
   `value is True` compares with `"True"` while nothing binds the name, as
-  [Python-style True and False](#python-style-true-and-false) states.
+  [Python-style True and False](#python-style-true-and-false) states. So
+  is `nil`: `value is nil` compares with `"nil"` while nothing binds the
+  name, as [Nil as null](#nil-as-null) states.
 - The right operand may hold the `@name` of [At variables](#at-variables),
   which reads the variable and is never a word: `value is @EXACT` means
   `value == EXACT`.
@@ -8125,7 +8247,8 @@ t.promote(bob)
   `false`, `null` (also spelled `None` and `undefined`), `this` (also `self`),
   `super`, `new`, `delete`, `function`, `not` and `typeof`. Python's `True`
   and `False` are identifiers, so `a is True` stores the word `"True"` while
-  nothing binds the name. Any other token
+  nothing binds the name, and `nil` is one too, so `a is nil` stores the
+  word `"nil"`. Any other token
   after `is` keeps the accepted reading, in which `is` is a name that begins
   the next statement: `:`, `=`, `:=`, a compound assignment such as `+=`,
   another operator or punctuation, a keyword such as `if`, `and` or `of`, or
@@ -38480,6 +38603,77 @@ assert(chosen, 99)
 1
 # return: 1
 
+---
+# Nucleoid reads nil as null in value positions
+reply = nil
+labels = [nil, "ready"]
+profile = {name: "ada", email: nil}
+shown = reply ?? "waiting"
+assert([labels, profile.email, shown, typeof nil], [[null, "ready"], null, "waiting", "null"])
+def domain(email):
+    if email == nil:
+        return nil
+    return email.split("@")[1]
+assert([domain(profile.email), domain(nil), domain("bo@x.org")], [null, null, "x.org"])
+assert([0, nil, "", nil].filter(v -> v != nil), [0, ""])
+err = nil
+if err != nil:
+    status = "failed"
+else:
+    status = "ok"
+assert(status, "ok")
+err = "timeout"
+reply = "hi"
+assert([status, shown], ["failed", "hi"])
+nil == null
+# return: true
+---
+# Nucleoid takes nil as a literal parameter default and class parameter
+def measure(name, unit = nil) => [name, unit]
+class Contact(name, phone = nil):
+    this.name = name
+    this.phone = phone
+assert([measure("width"), measure("depth", "cm")], [["width", null], ["depth", "cm"]])
+assert([Contact("bo").phone, Contact("cy", "555").phone], [null, "555"])
+nil = "bound"
+assert([measure("height"), Contact("dan").phone, nil], [["height", null], null, "bound"])
+Contact("eve", nil).phone
+# return: "bound"
+---
+# Nucleoid reads nil in class-level rules and rolls back failed statements
+class Order(total):
+    this.total = total
+$Order.discount = $Order.total / 10 if $Order.total > 100 else nil
+small = Order(50)
+large = Order(500)
+assert([small.discount, large.discount], [null, 50])
+small.total = 200
+assert(small.discount, 20)
+failure = ""
+try:
+    small.total = 80
+    small.total = missing
+catch error:
+    failure = error
+assert([small.total, small.discount, failure], [200, 20, "ReferenceError: missing is not defined"])
+small.total = 90
+small.discount
+# return: null
+---
+# Nucleoid lets bindings named nil win and keeps nil as a word
+def pick(nil):
+    return nil
+before = nil
+state is nil
+items is [nil, 2]
+assert([pick(5), before, state, items], [5, null, "nil", ["nil", 2]])
+nil = 0
+assert([before, state, items, nil], [null, 0, [0, 2], 0])
+delete nil
+assert([before, state, items, nil], [null, "nil", ["nil", 2], null])
+def nil() => "called"
+nil()
+# return: "called"
 ---
 
 # Nucleoid counts direct inputs in reasoning selections
