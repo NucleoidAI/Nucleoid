@@ -2016,6 +2016,18 @@ large.teeth = 15
 [large.cycle, train]
 # return: [60,120]
 ---
+# Nucleoid keeps the activation of every neuron live with Math.tanh
+
+class Neuron
+$Neuron.output = Math.tanh($Neuron.weight * $Neuron.input)
+a = Neuron(weight=3, input=0)
+b = Neuron(weight=-3, input=10)
+out = Math.round(Math.tanh(a.output - b.output) * 100)
+assert: [a.output, b.output, out], [0, -1, 76]
+a.input = 10
+[a.output, b.output, out]
+# return: [1,-1,96]
+---
 # Nucleoid answers what if questions with suppose
 
 class Item(price): this.price = price

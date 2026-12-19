@@ -38558,6 +38558,30 @@ span = Math.lcm(8, depth)
 try: depth = 20; assert: [tile, span], [4, 40]; throw "UNDO" catch: [tile, span]
 # return: [6,72]
 ---
+# Nucleoid keeps Fisher's z of a correlation live with Math.atanh
+
+r = 0.3
+n = 40
+z = Math.atanh(r) * Math.sqrt(n - 3)
+assert: Math.round(z * 100) / 100, 1.88
+n = 60
+Math.round(z * 100) / 100
+# return: 2.34
+---
+# Nucleoid gives exact hyperbolic values at domain edges and NaN outside the domains
+
+[Math.sinh(0), Math.cosh(0), Math.tanh(1 / 0), Math.asinh(0), Math.acosh(1), Math.atanh(0), Math.atanh(1) == 1 / 0, Math.sinh(-1 / 0) == -1 / 0, Number.isNaN(Math.acosh(0.5)), Number.isNaN(Math.atanh(2)), Number.isNaN(Math.sinh("a"))]
+# return: [0,1,1,0,0,0,true,true,true,true,true]
+---
+# Nucleoid rolls back failed updates through Math.sinh and Math.asinh
+
+g = 1.03
+years = 5
+earth = Math.round(Math.sinh(g * years) / g)
+crew = Math.round(Math.asinh(g * years) / g * 10) / 10
+try: years = 10; assert: [earth, crew], [14433, 2.9]; throw "UNDO" catch: [earth, crew]
+# return: [84,2.3]
+---
 # Nucleoid runs deferred suites on block exit
 
 audit = []
@@ -39382,6 +39406,88 @@ assert(solo.map(s -> s.node), ["alone"])
   `Nucleoid reduces a live ratio with Math.gcd` through
   `Nucleoid rolls back failed updates through Math.gcd and Math.lcm`
   specify the executable behavior. `tests/math_gcd_lcm.rs` executes the
+  rest.
+
+## Reactive hyperbolic functions
+
+- [NUC 236](docs/nuc-0236.md) adds `Math.sinh(value)`, `Math.cosh(value)`
+  and `Math.tanh(value)`, the hyperbolic sine, cosine and tangent, and
+  their inverses `Math.asinh(value)`, `Math.acosh(value)` and
+  `Math.atanh(value)`, the functions of the same names in JavaScript's
+  `Math`, Python's `math` and C's `<math.h>`. Their results at zeros,
+  infinities and the edges of their domains are JavaScript's:
+  `Math.sinh(0)` is `0`, `Math.cosh(0)` is `1`, `Math.tanh(1 / 0)` is `1`,
+  `Math.acosh(1)` is `0` and `Math.atanh(1)` is `Infinity`. No token,
+  keyword, syntax tree node, error type or message is added.
+- **Arguments.** Each takes one argument. Every supplied argument is
+  evaluated once, left to right, as for every Math call, and an argument's
+  error propagates before the call runs. Then Math's undefined gate
+  applies: any undefined argument, such as a missing property, makes the
+  call undefined, even one after the first. Otherwise the first argument
+  converts as the first argument of `Math.sin` does, and the others are
+  ignored: `null` and an empty or blank string are `0`, booleans `0` and
+  `1`, a numeric string its trimmed value, an empty list `0`, a one-item
+  list its item, a date its milliseconds, and everything else, such as
+  `"x"`, a longer list, an object or a function, NaN. A call without an
+  argument is NaN. The keyword `undefined` reads as `null`, so it converts
+  to `0`.
+- **Domains.** `Math.acosh` is NaN below `1`, `-Infinity` included, and
+  `Math.atanh` is NaN outside `-1` to `1`, the infinities included. Every
+  function of NaN is NaN. A NaN result is a value, not an error.
+- **Symmetry.** `Math.sinh`, `Math.tanh`, `Math.asinh` and `Math.atanh`
+  are odd and `Math.cosh` is even, exactly: opposite arguments give
+  opposite results, or for `Math.cosh` the same result, on every platform,
+  so `Math.atanh(-0.9999999999999999)` is exactly
+  `-Math.atanh(0.9999999999999999)`.
+- **Exact edges.**
+  - The odd functions keep the sign of zero, so `1 / Math.sinh(-0)` is
+    `-Infinity`, and return a subnormal argument, such as `5e-324`,
+    unchanged. `Math.cosh(0)` and `Math.cosh(-0)` are `1`, and
+    `Math.acosh(1)` is `0`.
+  - `Math.sinh` and `Math.asinh` of an infinity are that infinity,
+    `Math.cosh` of either infinity and `Math.acosh(1 / 0)` are `Infinity`,
+    `Math.tanh` of an infinity is `1` or `-1`, and `Math.atanh(1)` and
+    `Math.atanh(-1)` are `Infinity` and `-Infinity`.
+  - `Math.sinh` and `Math.cosh` overflow once the magnitude of the
+    argument passes about `710.4758600739439`, where they reach the
+    largest number: `Math.sinh(711)` is `Infinity`, `Math.sinh(-711)` is
+    `-Infinity`, and `Math.cosh(1000)` and `Math.cosh(-1000)` are
+    `Infinity`, while `Math.sinh(710)` is finite. `Math.tanh` never
+    overflows, and every finite argument in the domain of `Math.asinh` or
+    `Math.acosh` gives a finite result: `Math.asinh(1.7976931348623157e308)`
+    and `Math.acosh(1.7976931348623157e308)` are about `710.476`, the
+    natural logarithm of twice the largest number.
+- **Precision.** Every other result is the platform math library's
+  approximation of the exact value, so its last digit can differ between
+  platforms, as JavaScript's can. Programs that compare such results
+  round them or allow a tolerance, as the entries below do.
+- **Live.** A declaration or class-level rule that calls one of them
+  depends on what its argument reads, as every Math call does:
+  `z = Math.atanh(r) * Math.sqrt(n - 3)` follows writes of `r` and `n`,
+  and `$Neuron.output = Math.tanh($Neuron.weight * $Neuron.input)` follows
+  each neuron. A mapping that calls them follows its list or population,
+  and errors roll back through the existing transaction.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys
+  show the call as written, as for every Math call.
+- **Unchanged.** Only calls of the six functions whose arguments evaluate
+  without error and are not undefined change; each raised
+  `TypeError("Math.<name> is not a function")`.
+  - The six functions read without a call are undefined, as the read of
+    every Math function is, and so is `Math["sinh"]`; `f = Math.sinh`
+    leaves `f` `null`, and `typeof Math.cosh` stays `"undefined"`.
+  - Object members, instance methods, functions and variables named
+    `sinh`, `cosh`, `tanh`, `asinh`, `acosh` or `atanh` keep their values,
+    and a `Math` variable, parameter or object that shadows the native
+    namespace keeps its members.
+  - Only the six lowercase names are added. Other spellings, such as
+    `Math.Sinh`, the reciprocal functions `Math.coth`, `Math.sech` and
+    `Math.csch` and their inverses, and methods of numbers and other
+    receivers, such as `x.sinh()`, are not.
+- The three entries beginning
+  `Nucleoid keeps Fisher's z of a correlation live with Math.atanh`
+  through
+  `Nucleoid rolls back failed updates through Math.sinh and Math.asinh`
+  specify the executable behavior. `tests/math_hyperbolic.rs` executes the
   rest.
 
 ## Population instance removal

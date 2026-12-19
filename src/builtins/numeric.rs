@@ -19,10 +19,10 @@ pub fn math(name: &str, arguments: &[Value]) -> Result<Value> {
         "random" => return Err(Error::type_error("Math.random is not supported")),
         "PI" => std::f64::consts::PI,
         "E" => std::f64::consts::E,
-        _ => match math_unary(name, first).or_else(|| math_interpolation(name, first, arguments)) {
-            Some(result) => result,
-            None => return Err(Error::type_error(format!("Math.{name} is not a function"))),
-        },
+        _ => math_unary(name, first)
+            .or_else(|| math_hyperbolic(name, first))
+            .or_else(|| math_interpolation(name, first, arguments))
+            .ok_or_else(|| Error::type_error(format!("Math.{name} is not a function")))?,
     };
 
     Ok(Value::Number(result))
@@ -90,6 +90,19 @@ fn math_unary(name: &str, first: f64) -> Option<f64> {
         "atan" => first.atan(),
         "asin" => first.asin(),
         "acos" => first.acos(),
+        _ => return None,
+    })
+}
+
+fn math_hyperbolic(name: &str, first: f64) -> Option<f64> {
+    let magnitude = first.abs();
+    Some(match name {
+        "sinh" => magnitude.sinh().copysign(first),
+        "cosh" => magnitude.cosh(),
+        "tanh" => magnitude.tanh().copysign(first),
+        "asinh" => magnitude.asinh().copysign(first),
+        "acosh" => first.acosh(),
+        "atanh" => magnitude.atanh().copysign(first),
         _ => return None,
     })
 }

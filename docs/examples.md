@@ -2791,6 +2791,31 @@ tiles
   See [NUC 233](nuc-0233.md) and the
   [root contract](../nucleoid.spec.md#reactive-common-divisors-and-multiples).
 
+## Reactive hyperbolic functions
+
+**Math.acosh keeps the impedance of open-wire feed lines live**
+
+```nuc
+class Line
+$Line.impedance = Math.round(120 * Math.acosh($Line.spacing / $Line.diameter))
+twin = Line(spacing=12, diameter=2)
+open = Line(spacing=150, diameter=2)
+assert: [twin.impedance, open.impedance], [297, 601]
+twin.spacing = 16
+twin.impedance
+# return: 332
+```
+
+- A line of two parallel wires in air has a characteristic impedance of
+  about `120 * Math.acosh(spacing / diameter)` ohms, where `spacing` is
+  the distance between the centres of the wires. Wires of diameter 2
+  spaced 12 apart give about 297 ohms, and spaced 150 apart about 601.
+- The class-level rule keeps the impedance of every line live: moving the
+  twin line's wires 16 apart re-evaluates its impedance to 332, and the
+  open line keeps its own.
+  See [NUC 236](nuc-0236.md) and the
+  [root contract](../nucleoid.spec.md#reactive-hyperbolic-functions).
+
 ## Hypotheticals
 
 **Suppose blocks test restocking plans without committing them**

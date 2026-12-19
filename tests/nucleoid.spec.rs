@@ -27410,6 +27410,45 @@ try: depth = 20; assert: [tile, span], [4, 40]; throw "UNDO" catch: [tile, span]
 # return: [6,72]"#);
 }
 
+/// Nucleoid keeps Fisher's z of a correlation live with Math.atanh
+#[rustfmt::skip]
+#[test]
+fn keeps_fisher_s_z_of_a_correlation_live_with_math_atanh() {
+    runner()("r = 0.3\nn = 40\nz = Math.atanh(r) * Math.sqrt(n - 3)\nassert: Math.round(z * 100) / 100, 1.88\nn = 60\nMath.round(z * 100) / 100\n# return: 2.34");
+    let mut run = runner();
+    run("r = 0.3");
+    run("n = 40");
+    run("z = Math.atanh(r) * Math.sqrt(n - 3)");
+    assert_eq!(run("Math.round(z * 100) / 100"), 1.88);
+    run("n = 60");
+    run(r#"Math.round(z * 100) / 100
+
+# return: 2.34"#);
+}
+
+/// Nucleoid gives exact hyperbolic values at domain edges and NaN outside the domains
+#[rustfmt::skip]
+#[test]
+fn gives_exact_hyperbolic_values_at_domain_edges_and_nan_outside_the_domains() {
+    let mut run = runner();
+    run(r#"[Math.sinh(0), Math.cosh(0), Math.tanh(1 / 0), Math.asinh(0), Math.acosh(1), Math.atanh(0), Math.atanh(1) == 1 / 0, Math.sinh(-1 / 0) == -1 / 0, Number.isNaN(Math.acosh(0.5)), Number.isNaN(Math.atanh(2)), Number.isNaN(Math.sinh("a"))]
+
+# return: [0,1,1,0,0,0,true,true,true,true,true]"#);
+}
+
+/// Nucleoid rolls back failed updates through Math.sinh and Math.asinh
+#[rustfmt::skip]
+#[test]
+fn rolls_back_failed_updates_through_math_sinh_and_math_asinh() {
+    let mut run = runner();
+    run(r#"g = 1.03
+years = 5
+earth = Math.round(Math.sinh(g * years) / g)
+crew = Math.round(Math.asinh(g * years) / g * 10) / 10
+try: years = 10; assert: [earth, crew], [14433, 2.9]; throw "UNDO" catch: [earth, crew]
+# return: [84,2.3]"#);
+}
+
 /// Nucleoid runs deferred suites on block exit
 #[rustfmt::skip]
 #[test]

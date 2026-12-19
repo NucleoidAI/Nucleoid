@@ -254,7 +254,7 @@ fn the_appended_cases_run_every_assertion_and_end_each_document() {
             cases.len()
                 - 2
                 - 10 * usize::from(own[0] == SPEC_TITLES[0] || own[0] == REFERENCE_TITLE)
-                - 5 * usize::from(own[0] == SPEC_TITLES[0]),
+                - 8 * usize::from(own[0] == SPEC_TITLES[0]),
             "the appended cases end the document of {}",
             own[0]
         );
@@ -293,7 +293,7 @@ fn only_the_appended_cases_write_bang_in() {
         }
     }
     assert_eq!(written, 25);
-    assert_eq!(cases, 1704);
+    assert_eq!(cases, 1710);
 }
 
 #[test]

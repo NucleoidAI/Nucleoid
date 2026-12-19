@@ -1302,6 +1302,34 @@ y = 4
   denominator of 6, and 1/6 + 1/4 is 5/12 over 12. See the
   [root contract](nucleoid.spec.md#reactive-common-divisors-and-multiples).
 
+## Reactive hyperbolic functions
+
+**Math.cosh keeps the sag of a hanging cable live**
+
+```nuc
+span = 100
+a = 30
+sag = Math.round(a * Math.cosh(span / 2 / a) - a)
+assert: sag, 52
+span = 120
+sag
+# return: 83
+```
+
+- [NUC 236](docs/nuc-0236.md) adds `Math.sinh(value)`, `Math.cosh(value)`
+  and `Math.tanh(value)`, the hyperbolic sine, cosine and tangent, and
+  their inverses `Math.asinh(value)`, `Math.acosh(value)` and
+  `Math.atanh(value)`, as JavaScript's `Math` and Python's `math` name
+  them. `Math.acosh` is NaN below `1` and `Math.atanh` outside `-1` to
+  `1`, `Math.atanh(1)` is `Infinity`, and `Math.sinh` and `Math.cosh`
+  reach `Infinity` once the argument passes about `710.48`.
+- A cable hanging between two supports at the same height takes the shape
+  of a catenary, `a * Math.cosh(x / a)`, where `a` is its horizontal
+  tension divided by its weight per unit of length. Its sag at mid-span
+  is `a * Math.cosh(span / 2 / a) - a`: 52 for a span of 100, and 83 once
+  `span` grows to 120. See the
+  [root contract](nucleoid.spec.md#reactive-hyperbolic-functions).
+
 ## Hypotheticals
 
 **Suppose blocks answer what-if questions without changing the model**

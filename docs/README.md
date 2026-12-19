@@ -3928,6 +3928,26 @@ Full detail: [NUC 9](nuc-0009.md), [NUC 46](nuc-0046.md), [NUC 119](nuc-0119.md)
   No alias, receiver method or syntax is added. See the
   [common divisors and multiples contract](../nucleoid.spec.md#reactive-common-divisors-and-multiples).
 
+- [NUC 236](nuc-0236.md) adds native static `Math.sinh(value)`,
+  `Math.cosh(value)` and `Math.tanh(value)`, the hyperbolic sine, cosine
+  and tangent, and their inverses `Math.asinh(value)`, `Math.acosh(value)`
+  and `Math.atanh(value)`, as JavaScript's `Math`, Python's `math` and C's
+  `<math.h>` name them. Each takes one argument: the arguments evaluate
+  once, left to right, the supplied-Undefined gate applies, and the first
+  argument then converts as that of `Math.sin` does; a call without one
+  is NaN. Results at zeros, infinities and the edges of the domains are
+  JavaScript's: `Math.acosh` is NaN below `1` and `Math.atanh` outside
+  `-1` to `1`, `Math.atanh(1)` is `Infinity`, `Math.tanh` of an infinity
+  is `1` or `-1`, and `Math.sinh` and `Math.cosh` overflow to an infinity
+  once the magnitude of the argument passes about `710.4758600739439`.
+  `Math.sinh`, `Math.tanh`, `Math.asinh` and `Math.atanh` keep the sign
+  of zero and give exactly opposite results for opposite arguments, and
+  `Math.cosh` the same result; other results can differ between platforms
+  in the last digit. Dependencies, live-null deferral and rollback are
+  those of every Math call, and native value reads such as `Math.sinh`
+  stay Undefined. No alias, receiver method or syntax is added. See the
+  [hyperbolic functions contract](../nucleoid.spec.md#reactive-hyperbolic-functions).
+
 ### Reactive hypotenuse
 
 ```
@@ -3968,6 +3988,27 @@ large.teeth = 15
   least common multiple of the two gears' cycles, after which the whole
   train returns to its first contact. Changing a gear's teeth
   re-evaluates its cycle and `train`.
+
+### Reactive hyperbolic functions
+
+```
+class Neuron
+$Neuron.output = Math.tanh($Neuron.weight * $Neuron.input)
+a = Neuron(weight=3, input=0)
+b = Neuron(weight=-3, input=10)
+out = Math.round(Math.tanh(a.output - b.output) * 100)
+assert: [a.output, b.output, out], [0, -1, 76]
+a.input = 10
+[a.output, b.output, out]
+```
+
+- This is the complete `Nucleoid keeps the activation of every neuron live with Math.tanh`
+  program in `tests/reference.md`, without title or expected-return metadata;
+  its expected return is `[1,-1,96]`.
+- Each neuron's class-level rule keeps its output, the hyperbolic tangent
+  of its weighted input, between `-1` and `1`, and `out` keeps the tangent
+  of the difference of the two outputs as a percentage. Raising `a`'s
+  input to 10 saturates its output at `1`, which re-evaluates `out`.
 
 ### Reactive cubing argument dependencies
 
@@ -8743,6 +8784,12 @@ Math.cube(value)                         ordered square-then-multiply of the int
 Math.hypot(value, ...)                   static square root of the sum of the squares, without overflow (NUC 159)
 Math.gcd(value, ...)                     static greatest common divisor of integers, always exact; NaN outside the integers (NUC 233)
 Math.lcm(value, ...)                     static least common multiple of integers, exact below 2^53; NaN outside the integers (NUC 233)
+Math.sinh(value)                         static hyperbolic sine (NUC 236)
+Math.cosh(value)                         static hyperbolic cosine (NUC 236)
+Math.tanh(value)                         static hyperbolic tangent (NUC 236)
+Math.asinh(value)                        static inverse hyperbolic sine (NUC 236)
+Math.acosh(value)                        static inverse hyperbolic cosine; NaN below 1 (NUC 236)
+Math.atanh(value)                        static inverse hyperbolic tangent; NaN outside -1 to 1 (NUC 236)
 Name[0]  Name["id"]  Name.find(...)    address an instance
 value[start:end]  value[-n:]           slice, negative counts from the end
 Name[start:end]  Name[:]  Name[-n:]    instance list range (NUC 61)
