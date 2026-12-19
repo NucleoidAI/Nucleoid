@@ -24,7 +24,6 @@
   "conductor": {
     "use": "opencode",
     "options": {
-      "executable": "opencode",
       "agent": "solver",
       "model": "openrouter/qwen/qwen4-35b-a3b",
       "config": "agent",
@@ -32,11 +31,7 @@
       "workspace": null,
       "turns": 3,
       "timeout": 3600,
-      "environment": ["OPENROUTER_API_KEY"],
-      "settings": {
-        "OPENCODE_DISABLE_MODELS_FETCH": "1",
-        "OPENCODE_DISABLE_AUTOUPDATE": "1"
-      }
+      "environment": ["OPENROUTER_API_KEY"]
     }
   },
   "workbench": {

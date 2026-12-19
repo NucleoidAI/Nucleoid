@@ -1,39 +1,32 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { once } from "node:events";
 import { statSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { createInterface } from "node:readline";
 import * as z from "zod";
 import { retry } from "../core/decorators/index.ts";
-import { AgentError, ConfigError, messageOf } from "../core/errors.ts";
+import { AgentError, ConfigError } from "../core/errors.ts";
 import {
   conductors,
+  type AgentEvent,
   type AgentIdentity,
   type Conductor,
   type ConductorContext,
   type Mission,
 } from "./conductor.ts";
-import { isScript, locate } from "./executable.ts";
-import { read, type Reading } from "./opencode-events.ts";
+import { OpenCodeHost } from "./opencode-host.ts";
 
 const Options = z.strictObject({
-  /**
-   * The OpenCode executable: a command on `PATH`, or a path from the project
-   * directory unless absolute. The `OPENCODE_EXECUTABLE` environment variable
-   * takes precedence.
-   */
-  executable: z.string().min(1).default("opencode"),
   /** The agent that solves the puzzle: `<config>/agents/<agent>.md`. */
   agent: z
     .string()
     .regex(/^[A-Za-z0-9_.-]+$/)
     .default("solver"),
-  /** The model, as OpenCode names it: `<provider>/<model>`. */
+  /** The model, as OpenCode names it: `<provider>/<model>`, or `<provider>/<model>#<variant>`. */
   model: z
     .string()
-    .regex(/^[A-Za-z0-9_.:@#/-]+$/)
+    .regex(/^[^\s/#]+\/[^\s#]+(#[^\s#]+)?$/, {
+      error: "The model must be <provider>/<model>",
+    })
     .default("openrouter/qwen/qwen4-35b-a3b"),
   /**
    * The directory OpenCode reads its configuration and its agents from,
@@ -41,11 +34,11 @@ const Options = z.strictObject({
    */
   config: z.string().min(1).default("agent"),
   /**
-   * Where OpenCode keeps its own data, cache and state for these runs, apart
-   * from your OpenCode: a run then sees none of your logins, sessions or
-   * global configuration. `null` runs in your own OpenCode home instead.
+   * Where OpenCode keeps the sessions, data, cache and state of these runs,
+   * from the project directory unless absolute. An OpenCode of your own has
+   * its home elsewhere, so a run sees none of its logins or sessions.
    */
-  home: z.string().min(1).nullable().default(".opencode-home"),
+  home: z.string().min(1).default(".opencode-home"),
   /**
    * The directory under which each run gets a working directory of its own,
    * removed when the run ends. OpenCode tells the model this path, so it
@@ -61,22 +54,17 @@ const Options = z.strictObject({
   /** How many seconds the agent may take over all its turns. */
   timeout: z.number().positive().default(3600),
   /**
-   * The environment variables OpenCode inherits besides the system's own.
-   * Everything else in this process's environment stays out of it.
+   * The environment variables OpenCode sees besides the system's own.
+   * Everything else in this process's environment stays out of its sight.
    */
   environment: z
     .array(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/))
     .default(["OPENROUTER_API_KEY"]),
-  /** Environment variables set for OpenCode. */
-  settings: z.record(z.string(), z.string()).default({
-    OPENCODE_DISABLE_MODELS_FETCH: "1",
-    OPENCODE_DISABLE_AUTOUPDATE: "1",
-  }),
 });
 
 type Options = z.infer<typeof Options>;
 
-/** What an operating system needs set for a program to start and reach the network. */
+/** What OpenCode, and a program it may start, needs to know of the system and the network. */
 const SYSTEM_VARIABLES: readonly string[] = [
   "PATH",
   "PATHEXT",
@@ -103,19 +91,9 @@ const SYSTEM_VARIABLES: readonly string[] = [
   "HTTP_PROXY",
   "HTTPS_PROXY",
   "NO_PROXY",
-  "ALL_PROXY",
-  "NODE_EXTRA_CA_CERTS",
-  "SSL_CERT_FILE",
-  "SSL_CERT_DIR",
 ];
 
 const windows: boolean = process.platform === "win32";
-
-/** The session's title; with a title given, OpenCode asks no model for one. */
-const title = "arc3";
-
-/** How much of what OpenCode writes to its error output a failure quotes. */
-const errorOutputLimit = 4000;
 
 /** The agent stopped although the puzzle has no prediction yet. */
 class Unfinished extends AgentError {
@@ -132,10 +110,7 @@ class Unfinished extends AgentError {
 
 /** Everything one conversation with OpenCode runs with. */
 interface Setup {
-  readonly executable: string;
-  /** The directory OpenCode works in. */
-  readonly directory: string;
-  readonly environment: NodeJS.ProcessEnv;
+  readonly host: OpenCodeHost;
   readonly options: Options;
   readonly mission: Mission;
   /** Aborted when the mission stops or the time is up. */
@@ -145,15 +120,15 @@ interface Setup {
 }
 
 /**
- * Lets an OpenCode agent manage the flow. Each turn is one `opencode run`:
- * the message goes in as one JSON document, the agent works with the
- * workbench's tools until it stops, and its events come back line by line.
- * While the puzzle has no prediction, the next turn continues the same
- * session with a reminder.
+ * Lets an OpenCode agent manage the flow. Each turn gives the agent one
+ * message, a JSON document, and lasts until the agent stops working with the
+ * workbench's tools. While the puzzle has no prediction, the next turn
+ * continues the same session with a reminder.
  *
- * OpenCode runs apart from everything else on the machine: it reads only the
- * configuration directory of this project, keeps its own home, starts in an
- * empty directory, and inherits only the environment variables it is given.
+ * OpenCode runs inside this process and yet apart from everything else on
+ * the machine: it reads only the configuration directory of this project,
+ * keeps its own home, works in an empty directory, and sees only the
+ * environment variables it is given.
  */
 @conductors.register("opencode", Options)
 export class OpenCode implements Conductor {
@@ -171,25 +146,41 @@ export class OpenCode implements Conductor {
   }
 
   async conduct(mission: Mission): Promise<void> {
-    const executable: string = this.executable();
+    const { agent, model, timeout } = this.options;
     const config: string = this.config();
+    const home: string = resolve(this.context.root, this.options.home);
+    const data: string = join(home, "data");
+    await mkdir(join(data, "opencode"), { recursive: true });
     const workspace: string = await this.workspace();
-    const deadline: AbortSignal = AbortSignal.timeout(
-      this.options.timeout * 1000,
-    );
-
-    const conversation = new Conversation({
-      executable,
-      directory: join(workspace, "work"),
-      environment: this.environment(mission, config, join(workspace, "tmp")),
-      options: this.options,
-      mission,
-      signal: AbortSignal.any([mission.signal, deadline]),
-      deadline,
-    });
 
     try {
-      await conversation.solve();
+      const host = new OpenCodeHost(
+        {
+          config,
+          directory: join(workspace, "work"),
+          database: join(data, "opencode", "opencode.db"),
+          agent,
+          model,
+        },
+        this.environment(mission, home, join(workspace, "tmp")),
+        (event: AgentEvent) => {
+          mission.observe(event);
+        },
+      );
+      const deadline: AbortSignal = AbortSignal.timeout(timeout * 1000);
+      const conversation = new Conversation({
+        host,
+        options: this.options,
+        mission,
+        signal: AbortSignal.any([mission.signal, deadline]),
+        deadline,
+      });
+
+      try {
+        await conversation.solve();
+      } finally {
+        await host.close();
+      }
     } finally {
       // The run made this directory itself; what OpenCode left in it goes with it.
       await rm(workspace, {
@@ -199,18 +190,6 @@ export class OpenCode implements Conductor {
         retryDelay: 200,
       }).catch(() => undefined);
     }
-  }
-
-  private executable(): string {
-    const command: string =
-      process.env.OPENCODE_EXECUTABLE ?? this.options.executable;
-    const executable: string | undefined = locate(command, this.context.root);
-    if (!executable) {
-      throw new ConfigError(
-        `OpenCode was not found as "${command}". Install it (https://opencode.ai), or name its executable in OPENCODE_EXECUTABLE or in the conductor's "executable" option`,
-      );
-    }
-    return executable;
   }
 
   private config(): string {
@@ -237,65 +216,64 @@ export class OpenCode implements Conductor {
   }
 
   /**
-   * The environment OpenCode starts with: the system's variables, the ones
-   * the options hand on, and what points OpenCode at this run.
+   * The environment OpenCode sees: the system's variables, the ones the
+   * options hand on, and what points OpenCode at this run.
    */
   private environment(
     { endpoint }: Mission,
-    config: string,
+    home: string,
     temporary: string,
   ): NodeJS.ProcessEnv {
-    const { home, settings } = this.options;
-    const inherited = new Set<string>(
+    // Windows reads variable names without regard to case, but a thread's own
+    // environment does not, so each gets the name that programs look for.
+    const nameOf = (name: string): string =>
+      windows ? name.toUpperCase() : name;
+    const visible = new Set<string>(
       [...SYSTEM_VARIABLES, ...this.options.environment].map((name: string) =>
         name.toUpperCase(),
       ),
     );
-    // Windows reads variable names without regard to case, so each is kept once.
-    const key = (name: string): string => (windows ? name.toUpperCase() : name);
-    const variables = new Map<string, [string, string]>();
+    const inherited: NodeJS.ProcessEnv = Object.fromEntries(
+      Object.entries(process.env)
+        .filter(([name]) => visible.has(name.toUpperCase()))
+        .map(([name, value]) => [nameOf(name), value]),
+    );
 
-    for (const [name, value] of Object.entries(process.env)) {
-      if (value !== undefined && inherited.has(name.toUpperCase())) {
-        variables.set(key(name), [name, value]);
-      }
-    }
-
-    const directory: string | undefined =
-      home === null ? undefined : resolve(this.context.root, home);
-    const own: Record<string, string> = {
-      ...settings,
-      OPENCODE_CONFIG_DIR: config,
-      // Neither the working directory nor Claude Code's files configure the agent.
-      OPENCODE_DISABLE_PROJECT_CONFIG: "1",
-      OPENCODE_DISABLE_CLAUDE_CODE: "1",
+    return {
+      ...inherited,
+      ...throughProxy(inherited),
       ARC_WORKBENCH_URL: endpoint.url,
       ARC_WORKBENCH_TOKEN: endpoint.token,
-      // OpenCode tells the model its temporary directory as well.
+      // OpenCode tells the model its temporary directory.
       TEMP: temporary,
       TMP: temporary,
       TMPDIR: temporary,
-      ...(directory === undefined
-        ? {}
-        : {
-            XDG_DATA_HOME: join(directory, "data"),
-            XDG_CONFIG_HOME: join(directory, "config"),
-            XDG_CACHE_HOME: join(directory, "cache"),
-            XDG_STATE_HOME: join(directory, "state"),
-          }),
+      XDG_DATA_HOME: join(home, "data"),
+      XDG_CONFIG_HOME: join(home, "config"),
+      XDG_CACHE_HOME: join(home, "cache"),
+      XDG_STATE_HOME: join(home, "state"),
     };
-    for (const [name, value] of Object.entries(own)) {
-      variables.set(key(name), [name, value]);
-    }
-
-    return Object.fromEntries(variables.values());
   }
+}
+
+/**
+ * Node uses a proxy only when it is told to, and then for every address but
+ * the ones it is told to reach directly, as the workbench must be.
+ */
+function throughProxy(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const value = (name: string): string | undefined =>
+    environment[name.toLowerCase()] ?? environment[name];
+  if (!value("HTTP_PROXY") && !value("HTTPS_PROXY")) {
+    return {};
+  }
+  const direct: string = [value("NO_PROXY"), "127.0.0.1", "localhost"]
+    .filter(Boolean)
+    .join(",");
+  return { NODE_USE_ENV_PROXY: "1", NO_PROXY: direct, no_proxy: direct };
 }
 
 /** One OpenCode session: the task, and the reminders that follow it. */
 class Conversation {
-  /** OpenCode's ID of the session, known once its first event arrives. */
-  private session: string | undefined;
   /** How many messages the agent has received. */
   private turns = 0;
 
@@ -336,132 +314,22 @@ class Conversation {
     }
   }
 
-  /** Sends one message, as one JSON document, and follows the agent until it stops. */
+  /** Gives the agent one message, as one JSON document, and waits until it stops. */
   private async say(message: object): Promise<void> {
-    const { executable, directory, environment, options, signal } = this.setup;
+    const { host, signal } = this.setup;
     if (signal.aborted) {
       throw this.stopped();
     }
-    if (this.session !== undefined && !/^[\w-]+$/.test(this.session)) {
-      throw new AgentError(
-        `OpenCode named its session ${JSON.stringify(this.session)}, which cannot be passed back to it`,
-      );
-    }
-
-    const script: boolean = isScript(executable);
-    const child: ChildProcess = spawn(
-      script ? `"${executable}"` : executable,
-      [
-        "run",
-        "--standalone",
-        "--agent",
-        options.agent,
-        "--model",
-        options.model,
-        "--format",
-        "json",
-        "--archived",
-        "--title",
-        title,
-        ...(this.session === undefined ? [] : ["--session", this.session]),
-      ],
-      {
-        cwd: directory,
-        env: environment,
-        // Windows runs a command script through its interpreter. Every
-        // argument above is a plain word, so the interpreter reads it as is.
-        shell: script,
-        stdio: ["pipe", "pipe", "pipe"],
-        windowsHide: true,
-      },
-    );
-    const { stdin, stdout, stderr } = child;
-    if (!stdin || !stdout || !stderr) {
-      throw new AgentError("OpenCode started without its input and output");
-    }
-
     const stop = (): void => {
-      terminate(child);
+      host.stop();
     };
     signal.addEventListener("abort", stop, { once: true });
-
-    let reported: string | undefined;
-    let errorOutput = "";
-    stderr.setEncoding("utf8").on("data", (chunk: string) => {
-      errorOutput = (errorOutput + chunk).slice(-errorOutputLimit);
-    });
-    // A child that ends early closes its input before the message is written.
-    stdin.on("error", () => undefined);
-    stdin.end(JSON.stringify(message));
-
-    const exited = once(child, "close") as Promise<[number | null]>;
-    // Awaited below; until then a failed start must not go unhandled.
-    exited.catch(() => undefined);
-
     try {
-      for await (const line of createInterface({ input: stdout })) {
-        const reading: Reading | undefined = read(line);
-        if (reading) {
-          this.named(reading.session);
-          reported = this.follow(reading) ?? reported;
-        }
-      }
-
-      const [status] = await exited.catch((error: unknown) => {
-        throw new AgentError(
-          `OpenCode could not be started: ${messageOf(error)}`,
-          { cause: error },
-        );
-      });
-      if (signal.aborted) {
-        throw this.stopped();
-      }
-      if (status !== 0) {
-        throw new AgentError(
-          `OpenCode failed with exit status ${String(status)}: ${reported ?? (errorOutput.trim() || "it reported no error")}`,
-        );
-      }
+      await host.prompt(JSON.stringify(message));
+    } catch (error) {
+      throw signal.aborted ? this.stopped() : error;
     } finally {
       signal.removeEventListener("abort", stop);
-    }
-  }
-
-  /** Keeps the session's ID, which a later turn continues, once OpenCode tells it. */
-  private named(session: string | undefined): void {
-    if (session !== undefined && this.session === undefined) {
-      this.session = session;
-      this.setup.mission.observe({ type: "session", session });
-    }
-  }
-
-  /** Hands an event on to the mission; returns the message of an error event. */
-  private follow({ signal }: Reading): string | undefined {
-    const { mission } = this.setup;
-    switch (signal?.kind) {
-      case "remark":
-        mission.observe({ type: "remark", text: signal.text });
-        return undefined;
-      case "usage":
-        mission.observe({ type: "usage", usage: signal.usage });
-        return undefined;
-      case "tool_failed":
-        mission.observe({
-          type: "tool_failed",
-          tool: signal.tool,
-          error: signal.error,
-        });
-        return undefined;
-      case "retrying":
-        mission.observe({
-          type: "retrying",
-          attempt: signal.attempt,
-          error: signal.error,
-        });
-        return undefined;
-      case "error":
-        return signal.message;
-      case undefined:
-        return undefined;
     }
   }
 
@@ -472,20 +340,5 @@ class Conversation {
         ? `The agent did not finish within ${options.timeout} seconds`
         : "The run was stopped before the agent finished",
     );
-  }
-}
-
-function terminate(child: ChildProcess): void {
-  if (child.exitCode !== null || child.pid === undefined) {
-    return;
-  }
-  if (windows) {
-    // Ends the process with everything it started, which `kill` would not.
-    spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
-      stdio: "ignore",
-      windowsHide: true,
-    }).on("error", () => child.kill());
-  } else {
-    child.kill("SIGTERM");
   }
 }

@@ -1,115 +1,63 @@
-import * as z from "zod";
-import type { AgentUsage } from "./conductor.ts";
+import type { OpenCodeEvent } from "@opencode/sdk";
+import type { AgentEvent } from "./conductor.ts";
 
-/**
- * The events `opencode run --format json` prints, one JSON document a line,
- * as far as a run reads them. Anything else in an event passes unread, and an
- * event of a type the run does not know is skipped.
- */
-const EventSchema = z.looseObject({
-  type: z.string(),
-  sessionID: z.string().optional(),
-  attempt: z.number().optional(),
-  part: z
-    .looseObject({
-      text: z.string().optional(),
-      tool: z.string().optional(),
-      cost: z.number().optional(),
-      tokens: z
-        .looseObject({
-          input: z.number().optional(),
-          output: z.number().optional(),
-          reasoning: z.number().optional(),
-          cache: z
-            .looseObject({
-              read: z.number().optional(),
-              write: z.number().optional(),
-            })
-            .optional(),
-        })
-        .optional(),
-      state: z
-        .looseObject({
-          status: z.string().optional(),
-          error: z.unknown().optional(),
-        })
-        .optional(),
-    })
-    .optional(),
-  error: z
-    .looseObject({
-      type: z.string().optional(),
-      message: z.string().optional(),
-    })
-    .optional(),
-});
+/** The types of OpenCode's events that show how the agent gets on. */
+export const PROGRESS_EVENTS = [
+  "session.text.ended",
+  "session.step.ended",
+  "session.tool.input.started",
+  "session.tool.failed",
+  "session.retry.scheduled",
+] as const satisfies readonly OpenCodeEvent["type"][];
 
-/** What one printed event means for the run. */
-export type Signal =
-  | { kind: "remark"; text: string }
-  | { kind: "usage"; usage: AgentUsage }
-  | { kind: "tool_failed"; tool: string; error: string }
-  | { kind: "retrying"; attempt: number; error: string }
-  | { kind: "error"; message: string };
-
-export interface Reading {
-  /** OpenCode's ID of the conversation, which a later turn continues. */
-  session: string | undefined;
-  signal: Signal | undefined;
+/** What went wrong, as OpenCode words it: the kind of failure, then its message. */
+export function describe(error: { type: string; message: string }): string {
+  return [error.type, error.message].filter(Boolean).join(": ");
 }
 
-function text(value: unknown): string {
-  return typeof value === "string" ? value : JSON.stringify(value);
-}
+/** Reads the events of one OpenCode session as events of the run. */
+export class EventReader {
+  /** The tools the agent called, by the ID of the call: a failure names only that. */
+  private readonly tools = new Map<string, string>();
 
-/** Reads one line of OpenCode's output; a line that is not an event reads as nothing. */
-export function read(line: string): Reading | undefined {
-  let document: unknown;
-  try {
-    document = JSON.parse(line);
-  } catch {
-    return undefined;
-  }
-  const parsed = EventSchema.safeParse(document);
-  if (!parsed.success) {
-    return undefined;
-  }
-  const { type, sessionID: session, attempt, part, error } = parsed.data;
-  const message: string =
-    [error?.type, error?.message].filter(Boolean).join(": ") || type;
-
-  const signal = ((): Signal | undefined => {
-    switch (type) {
-      case "text":
-        return part?.text ? { kind: "remark", text: part.text } : undefined;
-      case "step_finish":
+  /** Returns what an event means for the run; most mean nothing. */
+  read(event: OpenCodeEvent): AgentEvent | undefined {
+    switch (event.type) {
+      case "session.text.ended":
+        return event.data.text === ""
+          ? undefined
+          : { type: "remark", text: event.data.text };
+      case "session.step.ended": {
+        const { tokens, cost } = event.data;
         return {
-          kind: "usage",
+          type: "usage",
           usage: {
-            input: part?.tokens?.input ?? 0,
-            output: part?.tokens?.output ?? 0,
-            reasoning: part?.tokens?.reasoning ?? 0,
-            cache_read: part?.tokens?.cache?.read ?? 0,
-            cache_write: part?.tokens?.cache?.write ?? 0,
-            cost: part?.cost ?? 0,
+            input: tokens.input,
+            output: tokens.output,
+            reasoning: tokens.reasoning,
+            cache_read: tokens.cache.read,
+            cache_write: tokens.cache.write,
+            cost,
           },
         };
-      case "tool_use":
-        return part?.state?.status === "error"
-          ? {
-              kind: "tool_failed",
-              tool: part.tool ?? "",
-              error: text(part.state.error),
-            }
-          : undefined;
-      case "retry":
-        return { kind: "retrying", attempt: attempt ?? 0, error: message };
-      case "error":
-        return { kind: "error", message };
+      }
+      case "session.tool.input.started":
+        this.tools.set(event.data.id, event.data.name);
+        return undefined;
+      case "session.tool.failed":
+        return {
+          type: "tool_failed",
+          tool: this.tools.get(event.data.id) ?? "",
+          error: event.data.error.message,
+        };
+      case "session.retry.scheduled":
+        return {
+          type: "retrying",
+          attempt: event.data.attempt,
+          error: describe(event.data.error),
+        };
       default:
         return undefined;
     }
-  })();
-
-  return { session, signal };
+  }
 }

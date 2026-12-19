@@ -14,10 +14,11 @@
   "author": "Can Mingir",
   "license": "Apache-2.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=24.11.1"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@opencode/sdk": "2.4.5",
     "dotenv": "^16.4.5",
     "string-width": "^4.2.3",
     "tsx": "^4.20.0",

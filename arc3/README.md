@@ -41,7 +41,9 @@ cargo build                       # in the repository root: target/debug/nucleoi
 bun start 25ff71a9                # solve one puzzle
 ```
 
-A run needs OpenCode on `PATH` (checked with 2.4.5) and an OpenRouter key.
+A run needs Node 24.11.1 or newer and an OpenRouter key. OpenCode is a package
+of this project, `@opencode/sdk`, so no `opencode` program has to be
+installed. With it, `bun install` fills `node_modules` with about 430 MB.
 **Every run calls a paid model**, as many times as the agent takes steps.
 
 | Command                                                 | What it does                                                |
@@ -69,7 +71,6 @@ of time, or its model could not be reached.
 | --------------------- | ---------------------------------------------------------------- |
 | `OPENROUTER_API_KEY`  | The key OpenCode sends to OpenRouter                             |
 | `NUCLEOID_EXECUTABLE` | The Nucleoid executable, instead of the configured one           |
-| `OPENCODE_EXECUTABLE` | The OpenCode executable, instead of `opencode` on `PATH`         |
 | `DOTENV_CONFIG_PATH`  | The one environment file to read, instead of the configured ones |
 
 Environment files are read in the configured order, by default `.env` here
@@ -280,8 +281,9 @@ src/
   conductor/               Who manages the flow
     conductor.ts             The contract, the agent events, the registry
     opencode.ts              Runs an OpenCode agent, turn by turn
-    opencode-events.ts       Reads the events OpenCode prints
-    executable.ts            Finds an executable as the shell would
+    opencode-host.ts         Starts the thread that hosts OpenCode, and talks to it
+    opencode-worker.ts       That thread: one OpenCode, one session
+    opencode-events.ts       Reads OpenCode's events
     attach.ts                Waits for an agent that is started elsewhere
   workbench/               What the agent works with
     workbench.ts             Dispatches calls, keeps the trace, answers refusals
@@ -328,20 +330,20 @@ implementation, by name alone or as `{"use": name, "options": {…}}`.
 
 ### Conductors
 
-**`opencode`** runs the agent with `opencode run`, one invocation a turn.
+**`opencode`** runs the agent with OpenCode's SDK: one session a run, one
+message a turn. `package.json` names the exact version of the SDK, because
+another one may tell the model something else.
 
 | Option        | Default                         | Meaning                                                                           |
 | ------------- | ------------------------------- | --------------------------------------------------------------------------------- |
-| `executable`  | `opencode`                      | A command on `PATH`, or a path                                                    |
 | `agent`       | `solver`                        | The agent file, `<config>/agents/<agent>.md`                                      |
 | `model`       | `openrouter/qwen/qwen4-35b-a3b` | The model, as OpenCode names it                                                   |
 | `config`      | `agent`                         | The directory OpenCode reads its configuration and agents from                    |
-| `home`        | `.opencode-home`                | OpenCode's own data, apart from yours; `null` uses your OpenCode home             |
+| `home`        | `.opencode-home`                | Where OpenCode keeps the sessions and data of these runs                          |
 | `workspace`   | `null`                          | Where each run gets its working directory; `null` picks a shared system directory |
 | `turns`       | `3`                             | How many messages the agent may get                                               |
 | `timeout`     | `3600`                          | Seconds the agent may take over all its turns                                     |
 | `environment` | `["OPENROUTER_API_KEY"]`        | The variables OpenCode inherits besides the system's own                          |
-| `settings`    | no model list fetch, no update  | Variables set for OpenCode                                                        |
 
 **`attach`** starts no agent. It prints where the workbench listens and the
 `Authorization` header a request must carry, and waits until some agent has
@@ -355,23 +357,27 @@ names the header and the log show, and `timeout`.
 
 ### The agent
 
-`agent/` is all OpenCode reads. A run starts it apart from everything else on
-the machine:
+`agent/` is all OpenCode reads. It runs in a thread of this process, and yet
+apart from everything else on the machine:
 
 - **Its own configuration.** Only `agent/` applies. Project and global
   OpenCode configuration, and Claude Code's files, are switched off.
-- **Its own home.** Data, cache and state go to `.opencode-home/`, so a run
-  sees none of your logins or sessions. The key comes from the environment.
+- **Its own home.** Sessions, data, cache and state go to `.opencode-home/`,
+  so a run sees no login or session of an OpenCode of your own. The key comes
+  from the environment.
 - **An empty working directory**, made for the run under a path that names
   nothing private and removed afterwards. OpenCode tells the model this path.
-- **A short environment.** OpenCode inherits the system's variables, the
-  proxy and certificate ones, and those named in `environment`. Nothing else
-  of this process's environment reaches it.
+- **A short environment.** The thread sees the system's variables, the proxy
+  ones, and those named in `environment`. Nothing else of this process's
+  environment reaches it.
 - **Only the workbench's tools.** The agent's permissions and the
   configuration's policy both deny everything but `arc_*`: no files, no
-  shell, no web.
-- **No server left behind.** Each turn runs `--standalone` and ends with its
-  process.
+  shell, no web. A call that a changed agent file leaves to a person is
+  refused, since nobody is there to ask.
+- **The tools first.** The model is asked nothing before OpenCode has the
+  workbench's tools. Without them after 30 seconds, the run fails.
+- **Nothing left behind.** OpenCode opens no port, and its thread ends with
+  the run.
 
 `agent/opencode.jsonc` declares the default model with the request fields
 `arc` pins: temperature `0`, `top_p` `1`, `top_k` `1`, seed `42`, no
@@ -493,13 +499,16 @@ no model:
   rewrites.
 - **Examples.** The `changes` of all 34 datasets, 310 objects, equal those of
   a second computation that shares no code with the first.
-- **OpenCode.** Runs went end to end through the real `opencode` 2.4.5
+- **OpenCode.** Runs went end to end through the SDK, version 2.4.5,
   against a scripted stand-in for the model, with every outbound connection
-  refused and recorded. They covered an exact match, refused calls, a second
-  turn, a tool outside the workbench, an agent that never submits, a
-  rejected key, the time limit, a missing executable, a run that synthesizes
-  every training pair, and one without the `synthesize` tool. Nothing
-  reached outside the machine, and no process or directory was left behind.
+  refused and recorded. They covered two puzzles solved exactly, refused
+  calls, the synthesis of every training pair, a run without the
+  `synthesize` tool, a second turn, an agent that never submits, the step
+  limit, tools outside the workbench, a call left to a person, an unknown
+  agent, an unknown model, a rejected key, a failing model, the time limit,
+  and a workbench that is slow, cannot be reached or refuses the token.
+  Nothing reached outside the machine, and no process or directory was left
+  behind.
 - **`attach`.** A protocol client listed the tools, solved a puzzle, and was
   refused without the token, with a browser's `Origin` header, on another
   path and with `GET`.

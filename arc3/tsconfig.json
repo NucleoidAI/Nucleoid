@@ -2,8 +2,10 @@
   "compilerOptions": {
     "target": "ES2023",
     "lib": ["ES2024"],
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
+    // The declarations of @opencode/sdk import each other without file
+    // extensions, which "nodenext" does not resolve.
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "types": ["node"],
 
     "strict": true,
