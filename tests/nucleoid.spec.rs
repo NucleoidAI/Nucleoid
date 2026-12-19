@@ -22663,6 +22663,92 @@ assert([report.table, notes.table, selected], [false, false, []])
 # return: ["draft_notes.csv",true,false]"#);
 }
 
+/// Nucleoid averages multiplies and deduplicates lists with the NumPy and pandas names mean prod and unique and keeps them live
+#[rustfmt::skip]
+#[test]
+fn averages_multiplies_and_deduplicates_lists_with_the_numpy_and_pandas_names_mean_prod_and_unique_and_keeps_them_live() {
+    let mut run = runner();
+    run("sizes = [2, 3, 2]");
+    run("factor = 1");
+    run("typical = sizes.mean()");
+    run("volume = sizes.prod()");
+    run("kinds = sizes.unique()");
+    run("scaled = sizes.prod(size -> size * factor)");
+    assert_eq!(run("[typical, volume, kinds, scaled]"), serde_json::json!([2.3333333333333335, 12, [2, 3], 12]));
+    run("sizes.push(5)");
+    run("factor = 2");
+    assert_eq!(run("[typical, volume, kinds, scaled]"), serde_json::json!([3, 60, [2, 3, 5], 960]));
+    run("orders = [{total: 4}, {total: 8}]");
+    run("spend = orders.mean(order -> order.total)");
+    run("large = orders.unique(order -> order.total > 5)");
+    assert_eq!(run("[spend, large]"), serde_json::json!([6, [false, true]]));
+    run("orders[0].total = 6");
+    run("orders.push({total: 1})");
+    assert_eq!(run("[spend, large]"), serde_json::json!([5, [true, false]]));
+    assert_eq!(run("[Number.isNaN([].mean()), [].prod(), [].unique()]"), serde_json::json!([true, 1, []]));
+    run(r#"[typical, kinds, spend]
+
+# return: [3,[2,3,5],5]"#);
+}
+
+/// Nucleoid queries the stages of a class with the NumPy and pandas names and follows new changed and deleted stages
+#[rustfmt::skip]
+#[test]
+fn queries_the_stages_of_a_class_with_the_numpy_and_pandas_names_and_follows_new_changed_and_deleted_stages() {
+    let mut run = runner();
+    run(r#"class Stage(team, odds):
+    this.team = team
+    this.odds = odds"#);
+    run("typical = Stage.mean(stage -> stage.odds)");
+    run("passes = Stage.prod(stage -> stage.odds)");
+    run("teams = Stage.unique(stage -> stage.team)");
+    assert_eq!(run("[Number.isNaN(typical), passes, teams]"), serde_json::json!([true, 1, []]));
+    run(r#"ops = Stage("ops", 0.5)"#);
+    run(r#"Stage("dev", 1)"#);
+    assert_eq!(run("[typical, passes, teams]"), serde_json::json!([0.75, 0.5, ["ops", "dev"]]));
+    run(r#"extra = Stage("ops", 0.25)"#);
+    assert_eq!(run("[typical, passes, teams]"), serde_json::json!([0.5833333333333334, 0.125, ["ops", "dev"]]));
+    run("ops.odds = 1");
+    run(r#"ops.team = "qa""#);
+    assert_eq!(run("[typical, passes, teams]"), serde_json::json!([0.75, 0.25, ["qa", "dev", "ops"]]));
+    run("delete extra.team");
+    run("delete extra.odds");
+    run("delete extra");
+    assert_eq!(run("[typical, passes, Stage.unique().length]"), serde_json::json!([1, 1, 2]));
+    run(r#"teams
+
+# return: ["qa","dev"]"#);
+}
+
+/// Nucleoid uses the NumPy and pandas names in a class level rule a method and a function and rolls back a selector that is not a function
+#[rustfmt::skip]
+#[test]
+fn uses_the_numpy_and_pandas_names_in_a_class_level_rule_a_method_and_a_function_and_rolls_back_a_selector_that_is_not_a_function() {
+    let mut run = runner();
+    run(r#"class Team(scores):
+    this.scores = scores
+    def mean() => this.scores.mean()
+chance = score -> score / 10
+$Team.odds = $Team.scores.prod(chance)
+def levels(team) => team.scores.unique(score -> score > 4)
+red = Team([5, 2])
+blue = Team([6])
+league = Team.mean(team -> team.mean())
+assert([red.mean(), red.odds, levels(red), league], [3.5, 0.1, [true, false], 4.75])
+red.scores.push(5)
+Team([1])
+assert([red.mean(), red.odds, levels(blue), league], [4, 0.05, [true], 3.6666666666666665])
+failure = ""
+try:
+    chance = 4
+catch error:
+    failure = error
+assert([failure, red.odds, blue.odds], [TypeError("product expects a function"), 0.05, 0.6])
+chance = score -> score / 5
+[red.odds, blue.odds, league]
+# return: [0.4,1.2,3.6666666666666665]"#);
+}
+
 /// Nucleoid collects and selects lists with Ruby method names
 #[rustfmt::skip]
 #[test]

@@ -63,10 +63,10 @@ fn original_query<'name>(property: &'name str, arguments: &[Value]) -> &'name st
         "Any" | "Exists" => "some",
         "Count" if arguments.is_empty() => "size",
         "Count" => "count",
-        "Average" => "average",
+        "Average" | "mean" => "average",
         "First" => "first",
         "Last" => "last",
-        "Distinct" | "uniq" => "distinct",
+        "Distinct" | "uniq" | "unique" => "distinct",
         "Contains" => "contains",
         "Find" | "detect" => "find",
         "FindLast" => "findLast",
@@ -79,6 +79,7 @@ fn original_query<'name>(property: &'name str, arguments: &[Value]) -> &'name st
         "max_by" => "maxBy",
         "min_by" => "minBy",
         "sort_by" => "sortBy",
+        "prod" => "product",
         other => other,
     }
 }

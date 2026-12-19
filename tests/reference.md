@@ -3095,6 +3095,19 @@ assert([draft, table], [true, true])
 
 ---
 
+# Nucleoid keeps a portfolio's mean return growth and return levels live with the NumPy and pandas names mean prod and unique
+
+returns = [0.5, 0.25, 0.5]
+typical = returns.mean()
+growth = returns.prod(r -> 1 + r)
+levels = returns.unique()
+assert([typical, growth, levels], [0.4166666666666667, 2.8125, [0.5, 0.25]])
+returns.push(1)
+[typical, growth, levels]
+# return: [0.5625,5.625,[0.5,0.25,1]]
+
+---
+
 # Nucleoid collects and selects live collections with Ruby spellings
 
 numbers = [1, 2, 3]

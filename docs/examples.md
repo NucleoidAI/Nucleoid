@@ -4711,6 +4711,29 @@ selected
   not Rust pattern overloads. See [NUC 132](nuc-0132.md) and the
   [root contract](../nucleoid.spec.md#rust-string-boundary-method-aliases).
 
+## NumPy and pandas method aliases
+
+**NumPy and pandas names keep a production line's yield, typical rate and operators live**
+
+```nuc
+line = [{operator: "kim", rate: 0.5}, {operator: "lee", rate: 1}, {operator: "kim", rate: 0.75}]
+overall = line.prod(station -> station.rate)
+typical = line.mean(station -> station.rate)
+operators = line.unique(station -> station.operator)
+assert([overall, typical, operators], [0.375, 0.75, ["kim", "lee"]])
+line[1].rate = 0.5
+line.push({operator: "ray", rate: 1})
+[overall, typical, operators]
+# return: [0.1875,0.6875,["kim","lee","ray"]]
+```
+
+- `prod` multiplies the stations' rates into the line's yield, `mean`
+  gives the typical rate and `unique` lists each operator once.
+- All three are declarations, so the slower second station and the new
+  station derive them again: the yield halves to `0.1875`, and `ray` joins
+  the operators. See [NUC 239](nuc-0239.md) and the
+  [root contract](../nucleoid.spec.md#numpy-and-pandas-method-aliases).
+
 ## Unknown constructor arguments as properties
 
 **Unknown constructor arguments describe a fleet's vehicles**

@@ -3034,6 +3034,34 @@ assert([file.draft, file.table], [false, false])
   JavaScript and Python spellings remain available.
 - See the [root contract](nucleoid.spec.md#rust-string-boundary-method-aliases).
 
+## NumPy and pandas method aliases
+
+**NumPy and pandas names keep a network's typical uptime, joint uptime and sites live**
+
+```nuc
+class Link(site, up):
+    this.site = site
+    this.up = up
+Link("east", 0.5)
+Link("west", 0.75)
+typical = Link.mean(link -> link.up)
+joint = Link.prod(link -> link.up)
+sites = Link.unique(link -> link.site)
+assert([typical, joint, sites], [0.625, 0.375, ["east", "west"]])
+Link("east", 0.5)
+[typical, joint, sites]
+# return: [0.5833333333333334,0.1875,["east","west"]]
+```
+
+- [NUC 239](docs/nuc-0239.md) adds the method names of NumPy and pandas to
+  lists and class instance lists, as names of the accepted queries: `mean`
+  is `average`, `prod` is `product` and `unique` is `distinct`.
+- `typical`, `joint` and `sites` are declarations, so the new link joins
+  all three: `mean` averages the uptimes, `prod` multiplies them into the
+  joint uptime of independent links, and `unique` lists each site once, in
+  the order of first appearance, as pandas' `unique` does. See the
+  [root contract](nucleoid.spec.md#numpy-and-pandas-method-aliases).
+
 ## Unknown constructor arguments as properties
 
 **Unknown constructor arguments become live properties**

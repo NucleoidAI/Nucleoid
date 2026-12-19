@@ -3414,6 +3414,134 @@ statement positions; caught values and transaction recovery are unchanged.
   specify the executable behavior. `tests/character_list_aliases.rs`
   executes the rest.
 
+## NumPy and pandas method aliases
+
+- [NUC 239](docs/nuc-0239.md) adds NumPy's and pandas' method names
+  `mean`, `prod` and `unique` to lists and class populations, each a name
+  of the accepted query that does the same work. No token, keyword, global
+  name, error type or message is added.
+- The three names and their accepted spellings:
+  - `mean()` is `average()` and `mean(f)` is `average(f)`;
+  - `prod()` is `product()` and `prod(f)` is `product(f)`;
+  - `unique()` is `distinct()` and `unique(f)` is `distinct(f)`.
+- **Arguments.** Each name passes its arguments to its accepted spelling
+  unchanged, whatever their number. A selector receives the item alone, so
+  a second parameter reads `null`, and arguments after the selector are
+  evaluated and ignored: `xs.mean(f, 2)` is `xs.average(f)`. A selector
+  that is not a function raises the accepted spelling's error, which names
+  that spelling, even on an empty receiver: `xs.mean(0)` raises
+  `TypeError("average expects a function")`, `xs.prod(3)` raises
+  `TypeError("product expects a function")` and `xs.unique(5)` raises
+  `TypeError("distinct expects a function")`. The receiver is read first,
+  then every argument once, left to right, and an argument's error, such as
+  `ReferenceError("missing is not defined")`, propagates before the query
+  runs.
+- **Meaning.** A call of an alias is its accepted spelling's call: the same
+  result, reads, dependencies, liveness and rollback, also under `.value`,
+  `:=`, `suppose`, `why` and `affects`. `mean` and `prod` convert the items
+  or the selected values to numbers as `average` and `product` do: `null`
+  counts as `0`, `true` as `1`, and an undefined value makes the result
+  undefined. `unique` compares as `distinct` does and keeps the first of
+  each value in the order of the receiver. On an empty receiver `mean`
+  gives `NaN`, `prod` gives `1` and `unique` gives `[]`.
+- **Receivers.** A list however it is reached, including a literal, a name,
+  a property, an index or a slice, a call or query result such as
+  `filter(...)` or `split(...)`, a range such as `(1..=4)`, a `.value`
+  snapshot and a list read from a state version such as `xs@first`; and a
+  declared class's instances, named by the class, by a variable or
+  parameter that holds it, by a call that returns it, or by `$Name` outside
+  a class-level rule or conditional, with or without instances. A class's
+  population holds its own instances, not those of its subclasses. On a
+  class name the population query wins over an instance method of the same
+  name, as `Name.average(f)` does, and the instances keep calling the
+  method: when `Team` declares `def mean()`,
+  `Team.mean(team -> team.mean())` averages what each team's method gives.
+- **Live.** A declaration or class-level rule that holds an alias call
+  depends on what its receiver and its arguments read, as one holding the
+  accepted spelling does: `kinds = sizes.unique()` follows pushes and
+  replacements of `sizes`, `typical = Stage.mean(stage -> stage.odds)`
+  follows new, changed and deleted stages, and
+  `$Team.odds = $Team.scores.prod(chance)` follows each team's scores and
+  the selector `chance`. Errors roll back through the existing transaction.
+- **Per evaluation.** The receiver decides the reading each time a call is
+  evaluated. When a later write replaces a held receiver with another kind
+  of value, the re-evaluated call reads its name on that value, as it reads
+  any other method name. After `m = xs.mean()` over a list, writing
+  `xs = "abc"` raises `TypeError("abc.mean is not a function")` and rolls
+  back, as `xs.average()` raises `TypeError("abc.average is not a function")`;
+  writing `xs = 5` raises `TypeError("number.mean is not a function")` and
+  rolls back; and an object whose `mean` is a function runs it.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys show
+  the call as written, its lambdas as `function()` as for every call, so
+  `why m` after `m = xs.mean(x -> x)` shows the rule
+  `m = xs.mean(function())` and `m` read from `xs`, and a standing
+  `if xs.mean() > 2: flag = 1` keys its node `if(xs.mean()>2)`.
+- **Unchanged.** Only calls of the three names on a list or class
+  population receiver change, and each of them raised
+  `TypeError("<receiver>.<name> is not a function")` before, unless an
+  argument raised its own error first, which it still does.
+  - Objects and instances keep their routing: instance methods and callable
+    properties with these names keep running, a property of such a name
+    that is not a function keeps its `TypeError`, and a missing member stays
+    undefined without evaluating the arguments: after `o = {a: 1}`,
+    `typeof o.mean(x -> x)` is `"undefined"`. Inside a class-level rule or
+    conditional `$Name` stands for each instance, so `$Name.mean()` there is
+    an instance call and keeps its reading: it runs the instance's `mean`
+    method when the class declares one.
+  - Strings, numbers, booleans, functions, dates and regular expressions
+    keep their `TypeError`: `"aba".unique()` raises
+    `TypeError("aba.unique is not a function")`, as `"aba".distinct()`
+    raises its own, and `(5).mean()` raises
+    `TypeError("number.mean is not a function")`.
+  - A class declared as `Math`, `Number`, `String` or `Date` reaches that
+    namespace's static methods, so `Math.mean([1, 2])` keeps raising
+    `TypeError("Math.mean is not a function")`, while a variable of such a
+    name that holds a list is a list. `Boolean`, `Class`, `Object`, `List`,
+    `Function`, `JSON` and `RegExp`, without a declared class of that name,
+    keep `ReferenceError("<name> is not defined")`.
+  - A `null` or undefined receiver stays undefined without evaluating the
+    arguments. Reads without a call stay undefined: `xs.mean` reads the
+    undefined member, `typeof xs.prod` is `"undefined"`, and
+    `xs.mean = 7` keeps raising `TypeError("Cannot assign 'mean' on list")`.
+    Functions, parameters and variables named like the aliases keep their
+    readings, `mean([1, 2])` keeps raising
+    `ReferenceError("mean is not defined")`, `x is unique` still reads the
+    text `"unique"`, `xs |> mean` keeps raising
+    `TypeError("mean is not an operation")`, `xs["mean"]()` keeps the
+    accepted `TypeError` that names `xs["mean"]`, and `mean of xs` keeps
+    raising `SyntaxError("Unexpected keyword 'of'")`.
+  - Other names keep the error of an unknown method, among them `var` and
+    `std`, `avg`, `nunique`, `cumprod`, `argmax`, `argmin`, `tolist`,
+    `head`, `tail`, `nanmean`, `nanprod` and `drop_duplicates`, and the
+    aliases spelled in another way, such as `Mean`, `MEAN`, `Prod`,
+    `Unique`, `means`, `prods`, `products` and `uniques`.
+- **Source-language differences.**
+  - `unique()` keeps the first of each value in the order of the receiver,
+    as pandas' `Series.unique` does, where NumPy's `np.unique` is a function
+    that sorts its result. `unique(f)` gives the distinct values of `f`, as
+    `distinct(f)` does.
+  - `unique` compares as `distinct` does, and `NaN` equals nothing there,
+    so `[0/0, 0/0, 1].unique()` keeps both `NaN` items, where pandas'
+    `unique` keeps one.
+  - pandas skips missing values by default. Here `null` counts as `0`, so
+    `[1, null, 3].mean()` is `1.3333333333333333`, where pandas gives `2`
+    for the mean of `1`, a missing value and `3`, and `NaN` makes the mean
+    and the product `NaN`, as NumPy's do.
+  - NumPy's `axis` and pandas' keyword arguments are not options. A number
+    is not a selector, so `xs.mean(0)` raises
+    `TypeError("average expects a function")`, and a keyword argument of a
+    method call is an assignment here, so `xs.mean(skipna=false)` passes
+    `false` and raises the same error.
+  - NumPy and pandas compute these once, when they are called. Here a call
+    runs each time it is evaluated, and a declaration that holds it stays
+    live.
+- The three entries beginning
+  `Nucleoid averages multiplies and deduplicates lists with the NumPy and pandas names mean prod and unique and keeps them live`
+  through
+  `Nucleoid uses the NumPy and pandas names in a class level rule a method and a function and rolls back a selector that is not a function`
+  specify the executable behavior. `tests/numpy_pandas_aliases.rs`
+  executes the rest.
+
 ## Reactive flat mapping
 
 - `list.flatMap(callback)` is a read-only ordered zero/one/many projection.
@@ -35187,6 +35315,84 @@ suffix = ".txt"
 assert([report.table, notes.table, selected], [false, false, []])
 [notes.name, notes.draft, notes.table]
 # return: ["draft_notes.csv",true,false]
+
+---
+
+# Nucleoid averages multiplies and deduplicates lists with the NumPy and pandas names mean prod and unique and keeps them live
+
+sizes = [2, 3, 2]
+factor = 1
+typical = sizes.mean()
+volume = sizes.prod()
+kinds = sizes.unique()
+scaled = sizes.prod(size -> size * factor)
+assert([typical, volume, kinds, scaled], [2.3333333333333335, 12, [2, 3], 12])
+sizes.push(5)
+factor = 2
+assert([typical, volume, kinds, scaled], [3, 60, [2, 3, 5], 960])
+orders = [{total: 4}, {total: 8}]
+spend = orders.mean(order -> order.total)
+large = orders.unique(order -> order.total > 5)
+assert([spend, large], [6, [false, true]])
+orders[0].total = 6
+orders.push({total: 1})
+assert([spend, large], [5, [true, false]])
+assert([Number.isNaN([].mean()), [].prod(), [].unique()], [true, 1, []])
+[typical, kinds, spend]
+# return: [3,[2,3,5],5]
+
+---
+
+# Nucleoid queries the stages of a class with the NumPy and pandas names and follows new changed and deleted stages
+
+class Stage(team, odds):
+    this.team = team
+    this.odds = odds
+typical = Stage.mean(stage -> stage.odds)
+passes = Stage.prod(stage -> stage.odds)
+teams = Stage.unique(stage -> stage.team)
+assert([Number.isNaN(typical), passes, teams], [true, 1, []])
+ops = Stage("ops", 0.5)
+Stage("dev", 1)
+assert([typical, passes, teams], [0.75, 0.5, ["ops", "dev"]])
+extra = Stage("ops", 0.25)
+assert([typical, passes, teams], [0.5833333333333334, 0.125, ["ops", "dev"]])
+ops.odds = 1
+ops.team = "qa"
+assert([typical, passes, teams], [0.75, 0.25, ["qa", "dev", "ops"]])
+delete extra.team
+delete extra.odds
+delete extra
+assert([typical, passes, Stage.unique().length], [1, 1, 2])
+teams
+# return: ["qa","dev"]
+
+---
+
+# Nucleoid uses the NumPy and pandas names in a class level rule a method and a function and rolls back a selector that is not a function
+
+class Team(scores):
+    this.scores = scores
+    def mean() => this.scores.mean()
+chance = score -> score / 10
+$Team.odds = $Team.scores.prod(chance)
+def levels(team) => team.scores.unique(score -> score > 4)
+red = Team([5, 2])
+blue = Team([6])
+league = Team.mean(team -> team.mean())
+assert([red.mean(), red.odds, levels(red), league], [3.5, 0.1, [true, false], 4.75])
+red.scores.push(5)
+Team([1])
+assert([red.mean(), red.odds, levels(blue), league], [4, 0.05, [true], 3.6666666666666665])
+failure = ""
+try:
+    chance = 4
+catch error:
+    failure = error
+assert([failure, red.odds, blue.odds], [TypeError("product expects a function"), 0.05, 0.6])
+chance = score -> score / 5
+[red.odds, blue.odds, league]
+# return: [0.4,1.2,3.6666666666666665]
 
 ---
 
