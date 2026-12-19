@@ -5,7 +5,12 @@ applyTo: "**"
 # ARC project and solver proposals
 
 These rules apply when working on `arc/`, its LLM exchanges, or its associated
-ARC records. Run an ARC proposal with `/arc-purposal [<puzzle-id>]` (the
+ARC records. The solver in `arc/` lets an agent manage its flow:
+`arc/src/flow.ts` opens a workbench of tools on the puzzle, and an OpenCode
+agent, whose instructions are `arc/agent/agents/solver.md`, decides which tool
+comes next. [arc/README.md](../../arc/README.md) describes it.
+
+Run an ARC proposal with `/arc-purposal [<puzzle-id>]` (the
 `arc-purposal` skill and agent), which selects a default puzzle when the ID is
 omitted. The `arc-dataset` agent writes the puzzle's
 instruction dataset, any Nucleoid enhancement that dataset requires goes
@@ -26,12 +31,12 @@ and a form leaves it once no dataset uses it. Afterwards it
 documents the puzzle's progress in `arc/docs/ARC-NUC-<puzzle-id>.md`. When it
 is done, it commits and pushes its own changes under the
 [git synchronization policy](git.instructions.md).
-`/arc-purposal` never changes the TypeScript implementation in `arc/`, except
-that it sets the default `puzzle_id` in `arc/src/flow.ts` to the puzzle it runs;
-that default only selects the puzzle for a bare `bun start` and is not solver
-logic. It orchestrates its approach between `/arc-dataset` and `/nuc-proposal`
-and, when the solver would need a change, suggests that change at the end of
-the process.
+`/arc-purposal` never changes the solver in `arc/`, neither its TypeScript nor
+its agent in `arc/agent/`, except that it sets the default `puzzle_id` in
+`arc/arc.config.json` to the puzzle it runs; that default only selects the
+puzzle for a bare `bun start` and is not solver logic. It orchestrates its
+approach between `/arc-dataset` and `/nuc-proposal` and, when the solver would
+need a change, suggests that change at the end of the process.
 Agent-configuration changes alone do not launch a solver run.
 
 `arc/dataset.pdf` shows every instruction dataset in `arc/src/dataset/` for
@@ -63,13 +68,20 @@ evaluation intact; these are solver data and benchmarking, not automated tests.
 
 ## JSON data in, JSON data out
 
-- Never use natural-language prompts for ARC LLM calls. Each message's content
-  must independently parse as one complete JSON document, regardless of role.
+- Never use natural-language prompts for ARC LLM calls, apart from the
+  exceptions below. Each message the solver sends its agent, and each answer of
+  the workbench, must independently parse as one complete JSON document.
   Construct data objects and serialize them with `JSON.stringify`; do not
   concatenate labels, raw source, Markdown, or pseudo-JSON around them.
-- Cover the entire prompt path: learning, prediction, shared LLM wrapper,
-  instruction datasets, few-shot examples, control IDs, and retry feedback.
-  Provider JSON output mode does not enforce JSON input.
+- An agent cannot work from JSON alone. These exceptions, and no others, are
+  prose:
+  - the agent's instructions, `arc/agent/agents/solver.md`;
+  - the descriptions of the workbench's tools and of their arguments;
+  - what OpenCode writes itself: the model's name, the date, the working
+    directory, and its own answers when a call never reaches the workbench.
+- Cover everything else that reaches the model: the task message, the message
+  that tells the agent to go on, instruction datasets, few-shot examples, tool
+  answers, control IDs, and refusals.
 - Encode operations, schemas, constraints, examples, and diagnostics as
   structured data with identifiers and enum values. No natural-language
   instructions, explanations, chain-of-thought, or prose hidden in string
@@ -79,12 +91,14 @@ evaluation intact; these are solver data and benchmarking, not automated tests.
   `declarations` they describe the world model's classes and rules, and in
   `implementation` they describe the object it constructs. No other field
   carries them.
-- Require exactly one JSON response matching the operation's schema. Validate
-  its structure and values before code execution or grid composition.
-  Reject surrounding prose, Markdown fences, malformed JSON, invalid grids,
-  and unknown operations explicitly; never strip text to manufacture success.
-- Keep errors visible. Any model-facing retry uses JSON error codes and field
-  paths, stays within the caller's budget, and never supplies test answers.
+- Require every tool call to carry one JSON object of arguments matching the
+  tool's schema. Validate its structure and values before code execution or
+  grid composition. Reject malformed JSON, invalid grids, and unknown
+  operations explicitly; never strip text to manufacture success. What the
+  agent writes besides its tool calls is shown and never acted on.
+- Keep errors visible. A refused call, and any other model-facing retry, uses
+  JSON error codes and field paths, stays within the caller's budget, and never
+  supplies test answers. Nucleoid's own diagnostic has a JSON field of its own.
   Human-facing repository documentation and terminal diagnostics may use prose.
 
 ## Object-oriented world model
@@ -123,12 +137,13 @@ datasets, NUC candidates, or prompts. Deciding an `/arc-purposal` NUC from its
 one scored run is scoring, not candidate selection: never rerun it or compare
 alternatives against the expected grid.
 
-The shared few-shot context is the one exception. `document()` sends every
-instruction dataset to every run, including the running puzzle's own annotated
-test pairs. That is intended: the datasets are being prepared as few-shot
-examples, and runs at this stage are not yet held-out tests. Do not report it
-as a leak or suggest excluding those pairs. Every other rule here still holds,
-and rules are still inferred from the training pairs alone.
+The few-shot examples are the one exception. The workbench's `examples` tool
+offers every instruction dataset to every run, including the running puzzle's
+own annotated test pairs, and the agent reads the ones it asks for. That is
+intended: the datasets are being prepared as few-shot examples, and runs at
+this stage are not yet held-out tests. Do not report it as a leak or suggest
+excluding those pairs. Every other rule here still holds, and rules are still
+inferred from the training pairs alone.
 
 Preserve puzzle datasets, expected outputs, instruction examples, and scoring.
 Replay every selected training pair, then score held-out predictions by exact
@@ -158,47 +173,43 @@ The solver's terminal always displays by group and side by side, as the data
 is generated:
 
 - Results that belong together share one box, one column per panel, each
-  under its own numbered title: one object's input, output and state, every
-  object that one step separates, segments or composes, or the expected and
-  predicted grids. Milestones in `arc/src/lib/milestone.ts` build these boxes
+  under its own numbered title: one object's input, output, implementation and
+  state, every object that one step separates or composes, or the expected and
+  predicted grids. The output states of one `execute` call share one table.
+  Milestones in `arc/src/reporting/terminal/milestones.ts` build these boxes
   with `terminal.panels`, which moves panels onto further rows of the same
   box only when the window is too narrow.
 - Never print related results as a run of separate boxes, one after another,
   and never print a result on its own before a later group shows it: it
   appears once, in its group, and again only as the data a later step opens
   with. A result that no later group shows, such as a rejected synthesized
-  instance, gets its own group where it happens.
+  copy, gets its own group where it happens.
 - Display data as it is generated, never held back for a later step or
-  summary. A step that works on data its own results do not show opens with
-  that data, in one group before its model call, even when an earlier group
-  showed it: each `Segmenting training objects` step opens with its training
-  pair's `Input` and `Output`, and each test object's
-  `Rendering the output object` step with the object's `Input` and
-  `Output state`. A synthesized instance's rendering opens with none,
-  because its box follows at once with the same data. Every other group prints
-  as soon as its last result exists: each synthesized instance's box follows
-  its rendering, and each validated synthesized pair's box, its merged
-  `Input` and `Output`, follows its last instance.
-- One-line progress steps, model usage lines, alerts and the failure box stay
-  outside the groups.
+  summary: each tool call's groups print as soon as the workbench has carried
+  it out. A step that works on data its own results do not show opens with
+  that data, in one group, even when an earlier group showed it: each
+  `Figuring out Train <k>` step opens with its training pair's `Input` and
+  `Output` before the box of each object, and each
+  `Rendering the output object` box shows the object's `Input` and
+  `Output state` beside its `Output`. Each synthesized pair's box, the merged
+  `Input` and `Output` of its validated copies, follows its last copy.
+- One-line progress steps, the agent's remarks, model usage lines, alerts,
+  refused calls and the failure box stay outside the groups.
 
 ## Milestones at the flow level
 
-All milestones in `arc/src/lib/milestone.ts` are called at the flow level, by
-`arc/src/flow.ts`, just before or after the step they mark. The only
-exceptions are the OpenRouter client, `arc/src/lib/openrouter.ts`, which
-prints each model call's usage line and prompt-cache alert as the call
-returns, and the entry point, `arc/arc.ts`, which prints the failure box,
+All milestones, the interface in `arc/src/reporting/milestones.ts`, are called
+at the flow level, by `arc/src/flow.ts`, as the event they mark arrives. The
+only exception is the entry point, `arc/arc.ts`, which prints the failure box,
 also for errors raised before the flow starts. No other module calls a
 milestone.
 
-- The stage modules, `arc/src/learning.ts`, `arc/src/augmentation.ts`,
-  `arc/src/prediction.ts` and `arc/src/object.ts`, display nothing. They
-  return the data a milestone shows and take no parameter that only a
-  milestone needs, such as an attempt number, a pair number or the phase.
-- When a milestone falls inside a stage function's work, split the function
-  there and let `flow.ts` call the milestone between the parts, as it does
-  between `learning.encode` and `learning.instantiate`. A loop that displays
-  in every iteration runs in `flow.ts`, as the synthesis loops over pairs,
-  routines and instances do. Each milestone then still prints as soon as its
-  data exists.
+- The workbench and the conductors display nothing. The workbench reports each
+  tool call it carried out or refused as a `WorkbenchEvent`, and a conductor
+  reports what its agent does as an `AgentEvent`. An event holds the data its
+  milestone shows.
+- A new tool brings a `Display` kind in `arc/src/workbench/events.ts`, and
+  anything else a conductor reports an `AgentEvent`, each with the milestone
+  that `flow.ts` calls for it.
+- Each event is reported as soon as its data exists, so its milestone prints
+  at once.

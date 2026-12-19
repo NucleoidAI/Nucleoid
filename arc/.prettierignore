@@ -1,0 +1,8 @@
+logs
+bun.lock
+.opencode-home
+reports
+data
+docs
+src/dataset
+README.md

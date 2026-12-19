@@ -76,9 +76,10 @@ Follow `.claude/CLAUDE.md`, the
   in `arc/src/dataset/` use, each alternative, optional part and repetition
   only as wide as some program uses it, and a form leaves once no dataset
   uses it. Verify both offline, never with a repository test.
-- Never change the TypeScript implementation in `arc/`, except that before
-  the run you make the puzzle the solver's default puzzle in `arc/src/flow.ts`
-  under the skill's [run step](../skills/arc-purposal/SKILL.md#run-the-puzzle).
+- Never change the solver in `arc/`, neither its TypeScript nor its agent in
+  `arc/agent/`, except that before the run you make the puzzle the solver's
+  default puzzle in `arc/arc.config.json` under the skill's
+  [run step](../skills/arc-purposal/SKILL.md#run-the-puzzle).
   Orchestrate the approach between `arc-dataset` and `nuc-proposal` alone, and
   when the solver would need a change, suggest it in the final report instead
   of making it.

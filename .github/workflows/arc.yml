@@ -127,6 +127,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
 

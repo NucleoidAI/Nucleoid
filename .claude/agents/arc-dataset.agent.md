@@ -77,43 +77,21 @@ output-canvas mode for the whole dataset, inferred only from the training pairs.
 ## Follow the existing datasets
 
 Before writing, read `arc/src/dataset/dataset.28bf18c6.json`, at least one other
-dataset, and the "Instruction datasets" and "Analysis" sections of
-`arc/README.md`. Every dataset in `arc/src/dataset/` may serve as a reference
-for world-model idioms, properties, rules, and kinds. The solver sends every
-JSON instruction dataset as shared few-shot context. Match their structure,
-key order, and
-formatting exactly:
+dataset, and the "Instruction datasets" section of `arc/README.md`, with its
+"Orientation" and "States" parts. Every dataset in `arc/src/dataset/` may
+serve as a reference for world-model idioms, properties, rules, and kinds. The
+solver offers its agent every JSON instruction dataset as an example. Match
+their structure, key order, and formatting exactly:
 
-- Top level: `declarations`, `output_canvas` (`EXACT` or `FIT`, inferred from
-  the training pairs), then `dataset` with one entry per pair: the training
-  pairs, then the test pairs.
+- Top level: `class_declaration`, `declarations`, `output_canvas` (`EXACT` or
+  `FIT`, inferred from the training pairs), then `dataset` with one entry per
+  pair: the training pairs, then the test pairs.
 - Each pair: `input_matrix`, `output_matrix`, `instances`.
-- Each instance: `instance_name`, `input_x`, `output_x`, `input_y`,
-  `output_y`, `input_orientation`, `output_orientation`,
-  `input_instance_matrix`, `output_instance_matrix`, `implementation`,
-  `input_value`, `output_value`.
+- Each instance: `instance_name`, `input_instance_matrix`,
+  `output_instance_matrix`, `implementation`, `input_value`, `output_value`.
 - Two-space indentation, one matrix row per line, and `implementation`,
   `input_value`, and `output_value` each on a single line.
-- Every declaration and every `implementation` starts with one `#` comment
-  line for the model that describes the whole block, as in every existing
-  dataset and the "Instruction datasets" section of `arc/README.md`. Lines
-  inside a class or `if` body carry no comment. The model copies these
-  comments into the code it writes for the calls that receive no instruction
-  dataset, so write what those calls need, in the words the other datasets
-  use:
-  - The class: what one object is, which is how the grid is segmented, then
-    what the transformation does to the objects.
-  - Each rule: its visible effect on the grid, calling a value read with
-    `@first` the input value. Each `if`: which objects its branch selects and
-    what happens to them.
-  - Each implementation: its object as the grid shows it. Give its shape and
-    colors, and the features its arguments or the rules depend on, such as a
-    corner's vertex, a row's head, a pattern's period, or the color with the
-    most cells. Do not restate its arguments.
-
-  Every statement must hold for the dataset's grids and snapshots. No comment
-  uses a quote, a backslash, or a second `#`, and no other field carries
-  comments.
+- No code field carries a `#` comment.
 
 ## Model the world
 
@@ -126,17 +104,18 @@ formatting exactly:
   cannot express what the training pairs show. A pixel-level model is then
   allowed, but the big picture is always the starting point, and the handoff
   names the big-picture formulation you started from and why it fell short.
-- `declarations[0]` holds every class declaration of the world model, because
-  the solver runs it alone to build input states. Existing datasets declare one
-  class,
+- `class_declaration` holds the world model's class, as a string of its own,
+  because the solver runs it without the rules to build input states. Existing
+  datasets declare one class,
   `Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, ...)`;
-  add another class only for a distinct sort of object the transformation needs.
+  add another class, in the same string, only for a distinct sort of object the
+  transformation needs.
   Each class whose instances are annotated objects takes `grid: list` first,
   the object's input cells: its input mask cropped to its nonzero bounding box,
-  as `Matrix.crop` crops it, a list of rows with each cell's color and `0`
-  where the box holds no cell of the object, so it has `height` rows, `width`
-  columns and `volume` nonzero cells. It then takes the optional
-  `kind: str = 'default'`, which names no geometry, then the standard
+  as `crop` in `arc/src/domain/matrix.ts` crops it, a list of rows with each
+  cell's color and `0` where the box holds no cell of the object, so it has
+  `height` rows, `width` columns and `volume` nonzero cells. It then takes the
+  optional `kind: str = 'default'`, which names no geometry, then the standard
   entries
   `x: int, y: int, width: int, height: int, orientation: int, volume: int`, in
   that order, and its body assigns every parameter to `this` in that order,
@@ -160,11 +139,12 @@ formatting exactly:
   `$Object.width = $Object.width@first + 1`. Use them for an object's size instead
   of separate size properties such as `bar_height` or `bar_width`.
 - `volume` is the number of nonzero cells in the object's input mask, not the
-  area of its bounding box; the solver measures it with `Matrix.measure` and
-  sends it to the implementation call as `input_volume`. Like `width` and
-  `height`, it does not change when only the orientation changes. When the
-  transformation adds or removes cells, a rule recomputes it, so that every
-  output state's `volume` is the number of nonzero cells in its output mask:
+  area of its bounding box. The solver measures each object's cells and refuses
+  an implementation whose `x`, `y`, `width`, `height` or `volume` differs. Like
+  `width` and `height`, it does not change when only the orientation changes.
+  When the transformation adds or removes cells, a rule recomputes it, so that
+  every output state's `volume` is the number of nonzero cells in its output
+  mask:
   from the input value with `@first`, as in
   `$Object.volume is $Object.volume@first * 2` for a mirror image
   (`dataset.6d0aefbc.json`), or from other properties, as in
@@ -173,12 +153,11 @@ formatting exactly:
   separate property such as `cell_count`.
 - The solver starts every Nucleoid program with `canvas_width` and
   `canvas_height`, the column and row counts of the pair's `input_matrix`
-  (every `nucleoid.run` call in `arc/src/learning.ts` and
-  `arc/src/prediction.ts`). Rules that need the canvas size read these
+  (`arc/src/nucleoid/world.ts`). Rules that need the canvas size read these
   variables, as `$Object.height = canvas_height - $Object.y@first` in
   `dataset.d037b0a7.json` does. No class takes the canvas size as a parameter
   or stores it as a property, and no implementation passes it.
-- The remaining declarations are declarative class-level rules, written with
+- The `declarations` are declarative class-level rules, written with
   the class reference `$Class` (for example `$Object`), using `if` for
   conditions and `$Class.x@first` for a property's value before the rules
   ran. One rule set must explain every original train and test pair: no
@@ -205,8 +184,9 @@ formatting exactly:
   depend on, such as descriptive properties agreeing with the grid, a single
   cell, or the box that the rules move, that every object of every pair meets
   and that still holds when an object is moved one cell right and down and
-  turned a quarter turn: the solver's synthesis runs the rules on such copies
-  and, without a retry, drops the synthesized pair of a copy that breaks one.
+  turned a quarter turn: the solver's agent may run the rules on such copies,
+  with the workbench's `synthesize` tool, and a copy that breaks one makes the
+  tool refuse the call.
 - A kind is `l` followed by four digits and names a geometry. It acts as a
   child class that the implementation assigns once and the rules only read.
   Each rule transforms only the kinds it is written for, in an `if` that opens
@@ -217,11 +197,13 @@ formatting exactly:
   Reuse the kind an existing dataset uses for the same geometry; otherwise
   mint one unused elsewhere.
 - Orientation is degrees clockwise from north (N = 0, E = 90, S = 180,
-  W = 270, diagonals 45, 135, 225, and 315). Use 0 for shapes that are
-  symmetric or not rotated.
+  W = 270, diagonals 45, 135, 225, and 315), the direction the object's own
+  shape points. The README's
+  [Orientation](../../arc/README.md#orientation) part gives the rules for
+  lines, corners and chevrons; every other shape is 0.
 - Rules move `x` and `y` to the output crop's origin, so `output_value.x` and
-  `output_value.y` equal `output_x` and `output_y`. `prediction.render` places each
-  predicted output crop at `output_value`'s position.
+  `output_value.y` are the column and row where the output mask's nonzero
+  bounding box starts. The solver places each output object it draws there.
 
 If no single rule set explains every training pair, stop and report why
 instead of writing a partial or special-cased dataset. If the rules inferred
@@ -277,27 +259,28 @@ The caller decides whether to propose the feature; you never start a NUC.
   their canvas coordinates and pad every other cell with `0`. Never store
   cropped masks, including for points or bars; input and output canvas sizes
   may differ.
-- `input_x`/`input_y` and `output_x`/`output_y` are the zero-based column and
-  row of each mask's nonzero bounding-box origin.
+- `x` and `y` are the zero-based column and row where a mask's nonzero
+  bounding box starts: the input mask's in `implementation` and `input_value`,
+  the output mask's in `output_value`.
 - `instance_name` is `o` plus 12 random lowercase hexadecimal characters,
   unique across all datasets
   (`node -e "console.log(require('crypto').randomBytes(6).toString('hex'))"`).
 - `implementation` is
-  `<instance_name> is <Class>(grid=<grid>, kind=<kind>, x=<input_x>, y=<input_y>, width=<width>, height=<height>, orientation=<input_orientation>, volume=<volume>, ...)`,
+  `<instance_name> is <Class>(grid=<grid>, kind=<kind>, x=<x>, y=<y>, width=<width>, height=<height>, orientation=<orientation>, volume=<volume>, ...)`,
   constructing the instance's class (`Object` in existing datasets) with named
   arguments matching its parameters, where `grid` is the input mask cropped to
   its nonzero bounding box, `width` and `height` are that box's column and row
-  counts and `volume` is its number of nonzero cells, below its comment line.
-- Never hand-write `input_value` or `output_value`. As `arc/src/learning.ts`
-  does, run the Nucleoid executable (`NUCLEOID_EXECUTABLE`, else the debug
-  build in `target/debug/`; build it with `cargo build` if missing) as
-  `nucleoid --json <file>`. Start every file as the solver's `nucleoid.run`
-  calls do, with `canvas_width = <columns>` and `canvas_height = <rows>` of
-  the pair's `input_matrix`, each followed by a blank line. For
-  `input_value` the file then holds `declarations[0]` and the
-  implementation. For output states, run all declarations and all of the
-  same pair's implementations together, followed by `Object[:]`, and copy each
-  object's result by its ID.
+  counts and `volume` is its number of nonzero cells.
+- Never hand-write `input_value` or `output_value`. As the solver does in
+  `arc/src/nucleoid/`, run the Nucleoid executable (`NUCLEOID_EXECUTABLE`, else
+  the debug build in `target/debug/`; build it with `cargo build` if missing)
+  as `nucleoid --json <file>`. Start every file with `canvas_width = <columns>`
+  and `canvas_height = <rows>` of the pair's `input_matrix`, and leave a blank
+  line between its parts. For `input_value` the file then holds
+  `class_declaration` and the implementation. For output states, run
+  `class_declaration`, all declarations and all of the same pair's
+  implementations together, followed by `Object[:]`, and copy each object's
+  result by its ID.
   Population-dependent rules must see the entire world, not an isolated
   instance. Keep program files in a temporary directory outside the
   repository. Copy the JSON output, normalized with
@@ -308,11 +291,12 @@ The caller decides whether to propose the feature; you never start a NUC.
 
 Verify with a throwaway script outside the repository; do not add tests:
 
-- The single dataset parses, and `document()` from
-  `arc/src/dataset/dataset.ts` includes it among all JSON instruction files in
-  filename order. When using external staging, verify the
-  staged document and leave the canonical loader check to the caller after
-  integration.
+- The single dataset parses, and the solver's loader takes it among all JSON
+  instruction files: `bun run dataset:pdf --output <file>` in `arc/`, with a
+  file outside the repository, reads them as a run does, fails on one whose
+  structure is wrong, and prints their number. When using external staging,
+  verify the staged document and leave the canonical loader check to the caller
+  after integration.
 - Pair count and order match `train` followed by `test`; every `input_matrix`
   and `output_matrix` equals its original grid, including dimensions, colors,
   positions, and zero padding. There are no synthesized examples.
@@ -322,8 +306,9 @@ Verify with a throwaway script outside the repository; do not add tests:
   instance names are unique across all retained datasets.
 - Every input mask has exactly its pair's `input_matrix` dimensions, and every
   output mask has exactly its pair's `output_matrix` dimensions. Both masks are
-  rectangular, padded with `0` outside the object, match their x/y fields, and
-  hold only cells of their respective matrices.
+  rectangular, padded with `0` outside the object, start at the `x` and `y` of
+  their states unless they are empty, and hold only cells of their respective
+  matrices.
 - Merging a pair's input masks reproduces `input_matrix`, and merging its
   output masks reproduces `output_matrix`, cell for cell.
 - Every `input_value.volume` and `output_value.volume` equals the number of
@@ -334,11 +319,7 @@ Verify with a throwaway script outside the repository; do not add tests:
   assumption throws its message, and every pair's objects, each moved one
   cell right and down, turned a quarter turn and encoded from its own cells,
   raise no error.
-- Every declaration and `implementation` starts with exactly one comment
-  line in that convention, and no line inside a class or `if` body has one.
-  Removing the comment lines leaves the code alone. Every statement in each
-  comment holds for the grids and snapshots, and no comment holds a quote, a
-  backslash, or a second `#`.
+- No code field holds a `#` comment.
 - Rerunning Nucleoid reproduces every `input_value` and `output_value`.
 
 For an explicitly authorized padding-only repair, restore unambiguous
@@ -365,14 +346,14 @@ make a check pass.
 ## Update the dataset PDF
 
 `arc/dataset.pdf` shows every JSON instruction dataset in `arc/src/dataset/`,
-in the filename order in which `document()` reads them: each dataset's
+in filename order: each dataset's
 `class_declaration`, `declarations` and `output_canvas`, then one box per
 pair with its `input_matrix` and `output_matrix` drawn as colored grids and,
 for each instance, its `input_instance_matrix`, `output_instance_matrix` and
 `implementation`. Whenever you write or change a dataset, regenerate the PDF
 once the checks pass: run `bun run dataset:pdf` in `arc/`, which rewrites the
 whole file from the dataset files alone, without model calls. Never edit the
-PDF by hand or change its generator, `arc/src/dataset/catalog.ts`; report a
+PDF by hand or change its generator in `arc/src/catalog/`; report a
 failing run's error as a blocker. With external staging, leave the PDF to the
 caller, who regenerates it after integrating the dataset. A `blocked` or
 `nucleoid_enhancement_required` handoff writes no dataset and leaves the PDF
@@ -380,12 +361,13 @@ unchanged.
 
 ## Document and hand off
 
-Add one paragraph about the dataset to the "Instruction datasets" section of
-`arc/README.md`, in the style of the `dataset.28bf18c6.json` paragraph: source
-puzzle, its single canonical path, that it contains the exact original training
-pairs in order followed by the test pairs, pair and instance counts,
-instances, the transformation, properties the rules create, kinds, the original
-canvas and object sizes, and orientation.
+Add one paragraph about the dataset to the "Each dataset" part of the
+"Instruction datasets" section of `arc/README.md`, in the style of the
+`dataset.28bf18c6.json` paragraph: source puzzle, its single canonical path,
+that it contains the exact original training pairs in order followed by the
+test pairs, pair and instance counts, instances, the transformation,
+properties the rules create, kinds, the original canvas and object sizes, and
+orientation.
 With a candidate executable, also name the NUC whose feature the rules use.
 
 Whenever you successfully introduce a new dataset, also add its puzzle ID
@@ -403,8 +385,8 @@ introduces no dataset and does not change the reporting list.
 
 Apart from the single dataset, README paragraph, reporting-list update, and
 regenerated `arc/dataset.pdf`, change nothing else: no other datasets, puzzle
-data, or TypeScript in `arc/`, including `dataset.ts`, which aggregates all
-JSON instruction files. Preserve all shared genesis files. When
+data, or TypeScript in `arc/`, and nothing of the solver's agent in
+`arc/agent/`. Preserve all shared genesis files. When
 the solver would need a change to use the dataset, suggest it in the handoff
 instead. Do not run the solver or make LLM calls, read `.env`, change
 versions, spawn agents, start a NUC, commit, or push.

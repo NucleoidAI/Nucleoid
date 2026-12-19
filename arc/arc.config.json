@@ -1,0 +1,57 @@
+{
+  "puzzle_id": "9af7a82c",
+  "paths": {
+    "puzzles": "data/training",
+    "datasets": "src/dataset",
+    "grammar": "arc.ebnf",
+    "catalog": "dataset.pdf",
+    "logs": "logs",
+    "env": [".env"]
+  },
+  "few_shot": {
+    "scope": "all"
+  },
+  "reporter": {
+    "use": "terminal",
+    "options": {}
+  },
+  "nucleoid": {
+    "use": "process",
+    "options": {
+      "executable": "../target/debug/nucleoid",
+      "timeout": 60
+    }
+  },
+  "conductor": {
+    "use": "opencode",
+    "options": {
+      "agent": "solver",
+      "model": "openrouter/qwen/qwen4-35b-a3b",
+      "config": "agent",
+      "home": ".opencode-home",
+      "workspace": null,
+      "turns": 3,
+      "timeout": 3600,
+      "environment": ["OPENROUTER_API_KEY"]
+    }
+  },
+  "workbench": {
+    "tools": [
+      "puzzle",
+      "examples",
+      "grammar",
+      "components",
+      "define",
+      "instances",
+      "execute",
+      "synthesize",
+      "render",
+      "submit",
+      "status"
+    ],
+    "gate": "override",
+    "synthesis": {
+      "routines": [{ "x": 1, "y": 1, "rotation": 90 }]
+    }
+  }
+}

@@ -28,19 +28,19 @@ If you cannot launch agents, stop and report `agent_launch_unavailable`.
 
 ## Keep the solver unchanged
 
-Never change the TypeScript implementation in `arc/`: no `.ts` file there,
-such as `arc.ts`, `src/flow.ts`, or `src/dataset/dataset.ts`, is
-added, edited, or removed, except for the solver's default puzzle in
-`src/flow.ts`, which the [run step](#run-the-puzzle) sets. Orchestrate the
-approach between `/arc-dataset` and `/nuc-proposal` alone. In `arc/`, only
-six things change: the puzzle's dataset and its README paragraph, both
-written by arc-dataset, the dataset PDF `arc/dataset.pdf`, which arc-dataset
-regenerates with `bun run dataset:pdf`, that default, the
-[dataset grammar](#keep-the-dataset-grammar) `arc/arc.ebnf`, and the
-puzzle's [progress record](#document-the-progress) in `arc/docs/`. A NUC
-candidate changes nothing there. When the solver would need a change, finish
-the process without it and [suggest the change](#suggest-solver-changes) at
-the end.
+Never change the solver in `arc/`: no `.ts` file there, such as `arc.ts` or
+`src/flow.ts`, is added, edited, or removed, nothing in `agent/`, the agent's
+instructions and its model settings, changes, and neither does any setting in
+`arc.config.json` except the solver's default puzzle, which the
+[run step](#run-the-puzzle) sets. Orchestrate the approach between
+`/arc-dataset` and `/nuc-proposal` alone. In `arc/`, only six things change:
+the puzzle's dataset and its README paragraph, both written by arc-dataset,
+the dataset PDF `arc/dataset.pdf`, which arc-dataset regenerates with
+`bun run dataset:pdf`, that default, the
+[dataset grammar](#keep-the-dataset-grammar) `arc/arc.ebnf`, and the puzzle's
+[progress record](#document-the-progress) in `arc/docs/`. A NUC candidate
+changes nothing there. When the solver would need a change, finish the process
+without it and [suggest the change](#suggest-solver-changes) at the end.
 
 The dataset agent also registers a new dataset's puzzle in
 `.github/workflows/arc.yml`, as its profile requires. Keep that reporting-list
@@ -88,7 +88,7 @@ solver run.
 
 The workflow and its workers may use every dataset in `arc/src/dataset/` as a
 reference for structure, world-model idioms, properties, rules, and kinds.
-The solver sends every JSON instruction dataset as shared few-shot context,
+The solver offers its agent every JSON instruction dataset as an example,
 including the running puzzle's own annotated test pairs. That is intended
 while the datasets are prepared as few-shot examples, under the
 [ARC instructions](../../rules/arc.instructions.md#honest-evaluation-and-bounded-changes):
@@ -146,7 +146,7 @@ requirement to every `/arc-dataset` run too. A quote is a single- or
 double-quoted string literal that the runtime lexer reads in a code field,
 `declarations` or an instance's `implementation`; the JSON file's own quotes
 and `#` comments are not quotes. The dataset writes a literal as a bare word
-wherever the run's runtime, run as `arc/src/lib/nucleoid.ts` runs it, reads
+wherever the run's runtime, run as `arc/src/nucleoid/process.ts` runs it, reads
 that word as the same value, as NUC 86, NUC 93 and NUC 94 read `right` in
 `if $Object.repeat_direction is right:`, `$Object.repeat_direction is right` and
 `$Object.repeat_direction is right if $Object.wide else down`. The arc-dataset
@@ -311,12 +311,12 @@ The only other NUC an invocation prepares is its
 ## Run the puzzle
 
 Before the run, make the puzzle the solver's default puzzle: in
-`arc/src/flow.ts`, replace only the string literal of `start`'s default
-`puzzle_id` with the puzzle ID, keeping the genesis comment and every other
-line, and record the previous value in the session workspace. A bare
-`bun start` then loads this puzzle. The default only selects that puzzle; it
-is not solver logic, and the run below names its puzzle explicitly, so setting
-it changes nothing around the run. A skipped run leaves the default unchanged.
+`arc/arc.config.json`, replace only the value of `puzzle_id` with the puzzle
+ID, keeping every other line, and record the previous value in the session
+workspace. A bare `bun start` then loads this puzzle. The default only selects
+that puzzle; it is not solver logic, and the run below names its puzzle
+explicitly, so setting it changes nothing around the run. A skipped run leaves
+the default unchanged.
 
 The invocation authorizes exactly one live solver run, which makes paid
 OpenRouter calls. With dependencies installed from the committed lockfile, run
@@ -417,7 +417,8 @@ Whenever a quote is used in `arc/src/dataset/`, trigger `/nuc-proposal` to
 propose a version without it. After the outcome is decided and recorded, list
 every [quote](#write-the-dataset) in the datasets that `arc/src/dataset/`
 holds at `HEAD` and in this invocation's kept dataset. Check each one's bare
-spelling with the accepted runtime, run as `arc/src/lib/nucleoid.ts` runs it:
+spelling with the accepted runtime, run as `arc/src/nucleoid/process.ts` runs
+it:
 
 - **Already bare:** the bare word reads the same value, so the dataset should
   drop the quote. This invocation's dataset was checked before the run.
@@ -473,10 +474,11 @@ quotes it lets the datasets drop as respellings for a later invocation.
 ## Suggest solver changes
 
 When a dataset or NUC handoff, or an error in the run's log, shows that the
-solver's TypeScript would need a change, describe that change for the user
-instead of making it: the files, the change, and the evidence for it. Base no
-suggestion on the expected test grid or the difference from it, and never
-apply a suggestion or rerun the puzzle within the invocation.
+solver would need a change, in its TypeScript or in its agent, describe that
+change for the user instead of making it: the files, the change, and the
+evidence for it. Base no suggestion on the expected test grid or the
+difference from it, and never apply a suggestion or rerun the puzzle within
+the invocation.
 
 ## Keep the dataset grammar
 
@@ -580,7 +582,7 @@ nothing.
 2. Stage, by explicit path, only what this invocation changed and kept in the
    primary checkout: `arc/src/dataset/dataset.<puzzle-id>.json`, its
    paragraph in `arc/README.md`, its entry in `.github/workflows/arc.yml`,
-   the default puzzle in `arc/src/flow.ts` while it names this puzzle,
+   the default puzzle in `arc/arc.config.json` while it names this puzzle,
    `arc/arc.ebnf` when the [grammar step](#keep-the-dataset-grammar)
    changed it, `arc/dataset.pdf`, regenerated with `bun run dataset:pdf`
    right before staging, and `arc/docs/ARC-NUC-<puzzle-id>.md`. A withdrawn
