@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use super::class::initializer;
 use super::{ExpressionContext, FunctionSpelling, ParameterList, Parser, ScalarLiteral};
+use crate::builtins;
 use crate::error::{Position, Result};
 use crate::lang::ast::lexer::{Keyword, Token, unescape};
 use crate::lang::ast::{
@@ -295,37 +296,28 @@ impl Parser {
         } else {
             None
         };
-        ScalarLiteral::Value(match self.peek().clone() {
+        let literal = match self.peek() {
             Token::Number(number) if !number.is_finite() => return ScalarLiteral::NotFinite,
-            Token::Number(number) => {
-                self.advance();
-                ParameterDefault::Number(if negative == Some(true) {
-                    -number
-                } else {
-                    number
-                })
-            }
-            Token::Str(value) if negative.is_none() => {
-                self.advance();
-                ParameterDefault::String(value)
-            }
+            Token::Number(number) => ParameterDefault::Number(if negative == Some(true) {
+                -number
+            } else {
+                *number
+            }),
+            Token::Str(value) if negative.is_none() => ParameterDefault::String(value.clone()),
             Token::StringTemplate(value) if negative.is_none() => {
-                self.advance();
-                ParameterDefault::String(unescape(&value))
+                ParameterDefault::String(unescape(value))
             }
-            Token::Keyword(Keyword::True | Keyword::False) if negative.is_none() => {
-                let value = self.eat_keyword(Keyword::True);
-                if !value {
-                    self.advance();
-                }
-                ParameterDefault::Bool(value)
-            }
-            Token::Keyword(Keyword::Null) if negative.is_none() => {
-                self.advance();
-                ParameterDefault::Null
-            }
+            Token::Keyword(Keyword::True) if negative.is_none() => ParameterDefault::Bool(true),
+            Token::Keyword(Keyword::False) if negative.is_none() => ParameterDefault::Bool(false),
+            Token::Identifier(name) if negative.is_none() => match builtins::boolean_name(name) {
+                Some(value) => ParameterDefault::Bool(value),
+                None => return ScalarLiteral::Missing,
+            },
+            Token::Keyword(Keyword::Null) if negative.is_none() => ParameterDefault::Null,
             _ => return ScalarLiteral::Missing,
-        })
+        };
+        self.advance();
+        ScalarLiteral::Value(literal)
     }
 
     /// Recognize adjacent dots only here, without changing tokenization of

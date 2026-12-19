@@ -2579,6 +2579,20 @@ boiler.reading = 80
 [boiler.status, fridge.status]
 # return: ["normal","critical"]
 ---
+# Nucleoid reads Python's True and False as booleans until a binding takes the name
+ready = True
+done = False
+status = "go" if ready and not done else "wait"
+def toggle(flag = False) => not flag
+assert([status, toggle(), toggle(True)], ["go", true, false])
+done = True
+assert(status, "wait")
+True = "yes"
+assert([ready, True], [true, "yes"])
+delete True
+[True, typeof False]
+# return: [true, "boolean"]
+---
 # Nucleoid sorts lists and populations by key with sortBy
 
 scores = [{name: "ben", points: 3}, {name: "ana", points: 9}, {name: "dan", points: 5}, {name: "cy", points: 9}]

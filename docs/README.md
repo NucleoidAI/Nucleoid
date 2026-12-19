@@ -787,7 +787,10 @@ Full detail: [NUC 2](nuc-0002.md).
 - A quoted string also reads `{{expression}}` as an f-string reads
   `{expression}`; see
   [Mustache string interpolation](#mustache-string-interpolation-nuc-187).
-- `true`, `false`, `null`.
+- `true`, `false`, `null`. Python's `True` and `False` read as `true` and
+  `false` where nothing binds the name
+  ([Python-style True and False](#python-style-true-and-false)), and `None`
+  is `null`.
 - Lists in brackets, whose rows a semicolon may separate, as in `[a, b; c, d]`
   ([Semicolon-separated list rows](#semicolon-separated-list-rows)); objects in
   braces, with quoted or bare keys.
@@ -2022,6 +2025,45 @@ counter.doubled()
 - Exact rules are in the authoritative
   [Python-style self parameters](../nucleoid.spec.md#python-style-self-parameters)
   section.
+
+### Python-style True and False
+
+```
+ready = True
+done = False
+status = "go" if ready and not done else "wait"
+def toggle(flag = False) => not flag
+assert([status, toggle(), toggle(True)], ["go", true, false])
+done = True
+assert(status, "wait")
+True = "yes"
+assert([ready, True], [true, "yes"])
+delete True
+[True, typeof False]
+```
+
+- [NUC 234](nuc-0234.md) reads Python's `True` and `False` as the booleans
+  `true` and `false`, as `None` already reads as `null`. They stay names:
+  a read gives the boolean exactly where it would otherwise raise
+  `ReferenceError("True is not defined")`, in every value position, so
+  `typeof True` is `"boolean"` and `True == true` is `true`.
+- Every binding wins, as for any name: parameters, loop names, variables,
+  classes, enums and functions named `True` or `False`. After
+  `True = "yes"`, `True` reads `"yes"` until `delete True`, while `ready`,
+  declared from the boolean, keeps `true`: the read records no dependency.
+  Properties such as `o.True` and `{True: 1}` keys are not names.
+- Parameter defaults and enum member values take them as literals, even
+  when a binding named `True` exists: `def toggle(flag = False)`,
+  `class Flag(this.on = True)` and `enum Mode: ON = True, OFF = False`.
+- Word positions keep their text: `state is True` stores `"True"`, and
+  `flag is True` compares with that text, so it is `false` for every
+  boolean. Write `flag is true` or `flag == True` there.
+- This is the executable entry
+  `Nucleoid reads Python's True and False as booleans until a binding takes the name`
+  in `tests/reference.md`; it returns `[true, "boolean"]`. The
+  [root contract](../nucleoid.spec.md#python-style-true-and-false) and its
+  five entries define deferred reads, other paths such as `True()` and
+  `$True`, which keep their errors, and the near misses.
 
 ### Instance keywords
 
@@ -8531,6 +8573,9 @@ consequent if condition else alternate same expression, Python spelling
 [a, b if condition, c]                 b is an item only while condition holds (NUC 222)
 {a: x, b: y if condition}              b is an entry only while condition holds (NUC 222)
 left ?? right                          left unless it is null, else right (NUC 60)
+True  False                            true and false where nothing binds the name (NUC 234)
+def f(on = True)  enum E: A = False    literal defaults and enum values take them too
+if flag is True:                       a word: compares with the text "True"; write true or ==
 if value is "EXACT":                   value == "EXACT" in a condition or other enclosed position (NUC 86)
 if value is EXACT:                     a bare word reads its variable, else its own text "EXACT" (NUC 86)
 flag = (value is not EXACT)            != with the same word rule; bare at statement level is a name (NUC 86)

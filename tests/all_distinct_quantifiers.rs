@@ -632,7 +632,7 @@ fn only_the_new_cases_write_all_distinct_quantifiers_and_they_run_every_assertio
     assert_eq!(written, 6);
     assert_eq!(assertions, 14);
     assert_eq!(returns, 6);
-    assert_eq!(cases, 1690);
+    assert_eq!(cases, 1698);
 }
 
 #[test]

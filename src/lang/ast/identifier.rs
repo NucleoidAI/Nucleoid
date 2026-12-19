@@ -51,10 +51,10 @@ impl<'a> Identifier<'a> {
 
 impl Runtime {
     pub(crate) fn read_identifier(&mut self, name: &str, scope: &Scope) -> Result<Value> {
-        match self.read_bound(name, scope) {
-            Some(value) => Ok(value),
-            None => self.read_missing_identifier(name),
-        }
+        self.read_bound(name, scope)
+            .or_else(|| self.read_deferred(name))
+            .or_else(|| builtins::boolean_name(name).map(Value::Bool))
+            .ok_or_else(|| Error::not_defined(name))
     }
 
     pub(crate) fn read_word(&mut self, word: &str, scope: &Scope) -> Value {
@@ -90,6 +90,11 @@ impl Runtime {
     }
 
     pub(crate) fn read_missing_identifier(&mut self, name: &str) -> Result<Value> {
+        self.read_deferred(name)
+            .ok_or_else(|| Error::not_defined(name))
+    }
+
+    fn read_deferred(&mut self, name: &str) -> Option<Value> {
         let key = NodeKey::variable(name);
         // Only prior dependents may defer a deleted name in later cascades.
         let deferred = self.deleted.contains(&key)
@@ -105,10 +110,10 @@ impl Runtime {
         if deferred {
             self.track(&key);
             self.undefined_read = true;
-            return Ok(Value::Undefined);
+            return Some(Value::Undefined);
         }
 
-        Err(Error::not_defined(name))
+        None
     }
 
     pub(crate) fn read_class_ref(&mut self, name: &str, scope: &mut Scope) -> Result<Value> {

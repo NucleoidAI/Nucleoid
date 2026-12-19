@@ -3,6 +3,7 @@
 
 use indexmap::IndexSet;
 
+use crate::builtins;
 use crate::error::{Error, Result};
 use crate::expression::Expression;
 use crate::graph::{NodeKey, NodeKind};
@@ -114,7 +115,8 @@ impl Runtime {
                 || self.state.has_variable(&root)
                 || self.state.has_class(&root)
                 || self.state.has_function(&root)
-                || crate::builtins::is_global(&root);
+                || builtins::is_global(&root)
+                || builtins::boolean_name(&root).is_some();
 
             if !known {
                 return Err(Error::not_defined(root));

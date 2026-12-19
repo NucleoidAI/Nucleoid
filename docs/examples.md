@@ -3742,6 +3742,34 @@ all Shelf is tracked
   `$Shelf.tracked = true` for every shelf. See [NUC 104](nuc-0104.md) and the
   [root contract](../nucleoid.spec.md#any-and-all-class-references).
 
+## Python-style True and False
+
+**Python's booleans keep every room's heating decision live**
+
+```nuc
+class Room(name, temp, away = False):
+    this.name = name
+    this.temp = temp
+    this.away = away
+$Room.heat = True if $Room.temp < 18 and not $Room.away else False
+kitchen = Room("kitchen", 16)
+office = Room("office", 15, True)
+assert([kitchen.heat, office.heat], [true, false])
+kitchen.temp = 21
+office.away = False
+[kitchen.heat, office.heat]
+# return: [false,true]
+```
+
+- Each room is written with Python's `True` and `False`: the class
+  parameter `away = False` is a literal default, and the class-level
+  rule `$Room.heat` gives `True` or `False` from the room's own
+  temperature and presence.
+- A warmer kitchen stops its heating and an occupied office starts it, as
+  the same rule written with `true` and `false` would. See
+  [NUC 234](nuc-0234.md) and the
+  [root contract](../nucleoid.spec.md#python-style-true-and-false).
+
 ## List and population sorting by key
 
 **Sorting by key keeps every courier's route in order of distance**

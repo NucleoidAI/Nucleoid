@@ -875,7 +875,7 @@ fn no_document_case_writes_a_double_star_entry() {
         cases += 1;
         powers += usize::from(case.source.contains("**"));
     }
-    assert_eq!(cases, 1690);
+    assert_eq!(cases, 1698);
     assert_eq!(powers, 19);
 }
 

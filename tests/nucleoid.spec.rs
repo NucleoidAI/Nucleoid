@@ -23104,6 +23104,129 @@ assert(events.count, 0)
 assert(Shape.length, 0)"#);
 }
 
+/// Nucleoid reads Python's True and False as the booleans in value positions
+#[rustfmt::skip]
+#[test]
+fn reads_python_s_true_and_false_as_the_booleans_in_value_positions() {
+    let mut run = runner();
+    run("flags = [True, False]");
+    run("settings = {debug: False, verbose: True}");
+    assert_eq!(run("[flags, settings.verbose]"), serde_json::json!([[true, false], true]));
+    assert_eq!(run("[True == true, False === false, True != False]"), serde_json::json!([true, true, true]));
+    assert_eq!(run("[typeof True, typeof False]"), serde_json::json!(["boolean", "boolean"]));
+    assert_eq!(run("[not True, !False, True and False, True or False]"), serde_json::json!([false, true, false, true]));
+    run(r#"label = "on" if True else "off""#);
+    run(r#"mark = False ? "yes" : "no""#);
+    run("evens = [1, 2, 3, 4].filter(n => n % 2 == 0 or False)");
+    run("same = lambda b: b == False");
+    assert_eq!(run("[label, mark, evens, same(False)]"), serde_json::json!(["on", "no", [2, 4], true]));
+    assert_eq!(run(r#"["on=" + True, String(False)]"#), serde_json::json!(["on=true", "false"]));
+    run("steps = 0");
+    run("running = True");
+    run(r#"while running:
+    steps = steps + 1
+    running = steps < 3"#);
+    run(r#"if False:
+    steps = 0"#);
+    assert_eq!(run("steps"), 3);
+    run(r#"def positive(n):
+    return True if n > 0 else False"#);
+    run(r#"[positive(2), positive(-2)]
+
+# return: [true, false]"#);
+}
+
+/// Nucleoid takes True and False as literal parameter defaults and class parameters
+#[rustfmt::skip]
+#[test]
+fn takes_true_and_false_as_literal_parameter_defaults_and_class_parameters() {
+    let mut run = runner();
+    run(r#"def greet(name, loud = False):
+    return name.toUpperCase() if loud else name
+shout = (text, loud = True) => text + "!" if loud else text
+class Lamp(room, on = True):
+    this.room = room
+    this.on = on
+assert([greet("ada"), greet("ada", True), shout("hi"), shout("hi", False)], ["ada", "ADA", "hi!", "hi"])
+assert([Lamp("hall").on, Lamp("den", False).on], [true, false])
+True = 5
+assert([greet("bo"), Lamp("loft").on, True], ["bo", true, 5])
+Lamp("attic", False).on
+# return: false"#);
+}
+
+/// Nucleoid reads True and False in class level rules and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn reads_true_and_false_in_class_level_rules_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Order
+$Order.big = True if $Order.total > 100 else False
+$Order.rush = False
+small = Order()
+small.total = 50
+large = Order()
+large.total = 500
+assert([small.big, large.big, small.rush], [false, true, false])
+small.total = 200
+assert(small.big, true)
+failure = ""
+try:
+    small.rush = True
+    small.total = missing
+catch error:
+    failure = error
+assert([small.rush, small.total, failure], [false, 200, "ReferenceError: missing is not defined"])
+small.rush = True
+small.rush
+# return: true"#);
+}
+
+/// Nucleoid lets bindings named True and False win without a dependency
+#[rustfmt::skip]
+#[test]
+fn lets_bindings_named_true_and_false_win_without_a_dependency() {
+    let mut run = runner();
+    run(r#"def pick(True):
+    return True"#);
+    assert_eq!(run("pick(5)"), 5);
+    run("double = True => True * 2");
+    assert_eq!(run("double(4)"), 8);
+    run("x = True");
+    run("True = 0");
+    assert_eq!(run("[x, True]"), serde_json::json!([true, 0]));
+    run("delete True");
+    assert_eq!(run("[True, x]"), serde_json::json!([true, true]));
+    run("class False");
+    assert_eq!(run("False == false"), false);
+    run("def True() => 7");
+    assert_eq!(run("True()"), 7);
+    run(r#"[x, True()]
+
+# return: [true, 7]"#);
+}
+
+/// Nucleoid keeps True and False as their text in word positions
+#[rustfmt::skip]
+#[test]
+fn keeps_true_and_false_as_their_text_in_word_positions() {
+    let mut run = runner();
+    run("flag = true");
+    run("state is True");
+    run("check = (flag is True)");
+    assert_eq!(run("[state, check, flag is not False]"), serde_json::json!(["True", false, true]));
+    run("answer is True if flag else False");
+    run("items is [True, False]");
+    assert_eq!(run("[answer, items]"), serde_json::json!(["True", ["True", "False"]]));
+    assert_eq!(run("[flag is true, flag == True]"), serde_json::json!([true, true]));
+    run(r#"True = "yes""#);
+    assert_eq!(run("[state, answer, items, check]"), serde_json::json!(["yes", "yes", ["yes", "False"], false]));
+    run("delete True");
+    run(r#"[state, answer, items]
+
+# return: ["True", "True", ["True", "False"]]"#);
+}
+
 /// Nucleoid builds half-open and closed integer ranges
 #[rustfmt::skip]
 #[test]

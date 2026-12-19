@@ -427,7 +427,7 @@ fn only_the_appended_cases_write_holds_and_they_run_every_assertion() {
         assert_eq!(matching, 1, "{title}");
     }
     assert_eq!(assertions, 27);
-    assert_eq!(cases, 1690);
+    assert_eq!(cases, 1698);
 }
 
 #[test]

@@ -6813,6 +6813,103 @@ statement positions; caught values and transaction recovery are unchanged.
   `Nucleoid rolls back failed self parameter method calls and constructions`
   specify the executable behavior.
 
+## Python-style True and False
+
+- [NUC 234](docs/nuc-0234.md) reads Python's `True` and `False` as the
+  booleans `true` and `false`, as the lexer already reads Python's `None` as
+  `null`. They stay names: the lexer reads each as a NAME token, and no
+  token, keyword, global name, error type or message is added.
+- **Meaning.** A read of the name `True` or `False` gives `true` or `false`
+  exactly where the accepted runtime raises
+  `ReferenceError("True is not defined")` or
+  `ReferenceError("False is not defined")` for that read: where nothing
+  binds the name and no deferred read applies. Every value position reads
+  them so: declarations, returns, list items, object values, arguments,
+  conditions of `if` and `while`, `?:` and Python-style conditionals,
+  comprehensions, lambda and function bodies, `not`, `and` and `or`, the
+  interpolations of f-strings, templates and quoted strings, `typeof`,
+  which gives `"boolean"`, and `.value`. `True == true` and
+  `False === false` are `true`, and the values are ordinary booleans, which
+  print and serialize as `true` and `false`. A rendering of source keeps
+  the name as written: the rule that `why` names for
+  `$Human.mortal = True` is `"$Human.mortal = True"`.
+- **Bindings win.** A binding of the name keeps its reading, as for any
+  other name: parameters, loop names, comprehension binders, destructured
+  names, variables, classes, enums, functions and the built-in globals.
+  After `True = 0`, `True` reads `0` until `delete True`; `enum True: A, B`
+  declares an enum named `True`; and in `def pick(True): return True` the
+  parameter wins. Properties are not names: `o.True`, the key of
+  `{True: 1}` and the implicit receiver `.True` keep their readings.
+- **No dependency.** The read records no dependency, as a read of a
+  built-in global records none: after `x = True`, a later `True = 0`
+  leaves `x` `true`, while reads written after the binding give `0`.
+  Because of that, `True += 1` reads `true` and binds `True` to `2`.
+- **Deferred reads are unchanged.** Where the accepted runtime defers a read
+  of the unbound name and gives undefined, the read is still deferred:
+  - while the propagation of `delete True` runs, reads of the name give
+    undefined, so after `True = 0`, `x = True` and `delete True`, `x` is
+    `null`, and reads after the deletion give `true` again;
+  - a statement whose word reading of the name, as below, made it depend on
+    the name reads the name undefined when a propagation re-evaluates it,
+    as at the accepted revision: after `q = 1` and
+    `x = q > 1 ? True : (q is True)`, writing `q = 2` makes `x` `null`, and
+    after `x = [q, q is True, True]` it makes `x` `[2, false, undefined]`.
+    The same holds for a class-level rule with such a word reading when a
+    change re-applies it. A statement whose evaluation reads the name only
+    in value positions is never deferred so.
+- **Word positions keep their text.** A bare name in a word position reads
+  its binding, and otherwise its own text, as before: the right operand of
+  NUC 86's `is` and `is not` comparisons, NUC 93's word values, NUC 94's
+  conditional words and NUC 95's item words. So `state is True` stores the
+  string `"True"`, `flag is True` compares with that text and is `false`
+  for every boolean, and `flag is not False` is `true` for every boolean.
+  To compare with a boolean there, write `true`, `false` or `==`:
+  `flag is true` and `flag == True`. A statement-level `x is not True` is
+  NUC 93's is assignment of `not True`, so it stores `false`.
+- **Literal positions.** Parameter defaults and enum member values, which
+  take only scalar literals, take `True` and `False` as `true` and `false`:
+  `def greet(name, loud = False)`, `(text, loud = True) => ...`,
+  `function f(on = True) {...}`, `class Flag(this.on = False)`,
+  `def __init__(self, on = True)`, `enum Mode: ON = True, OFF = False` and
+  its indented form. A scalar literal reads no names, so these are the
+  booleans even when a binding named `True` exists. A sign keeps its
+  accepted error, as it does before `true`: `def f(a = -True)` raises
+  `SyntaxError("Expected a scalar literal parameter default")`. Bare and
+  comma-free signatures and Python-style lambdas still take no defaults.
+- **Other reads.** Only the identifier read changes:
+  - a call `True()` keeps `ReferenceError("True is not defined")`;
+  - `$True` and `every True` read a class, `why True` and `affects True`
+    explain a node and `True |> isolated` selects one, and each keeps
+    `ReferenceError("True is not defined")`;
+  - `delete True` still returns `false`, and `True@first` still reads
+    undefined;
+  - member reads and writes act on the boolean: `True.value` is `true`,
+    `True.toString()` is `"true"`, `True.x` is undefined and `True.x = 1`
+    raises `TypeError("Cannot assign 'x' on boolean")`.
+- **Division.** As names, the two are followed by division: `True / 2` is
+  `0.5`, while after the keyword `true` a `/` in operand position still
+  begins a regular expression.
+- **Near misses.** Only the two spellings read the booleans. `TRUE`,
+  `FALSE`, `tRue`, `Yes`, `No`, `T`, `F`, `Nil`, `NULL`, `NaN` and
+  `Infinity` keep `ReferenceError("<name> is not defined")`, and `None`
+  stays the keyword `null`. The terminal's completion lists `true` and
+  `false` and, as for `None`, not these spellings.
+- **Only errors change.** A program changes only where the accepted runtime
+  raised `ReferenceError("True is not defined")` or
+  `ReferenceError("False is not defined")` for a read, including a
+  class-level rule that it rejected for reading the name, or a
+  `SyntaxError` for one of the two names in a literal position:
+  `SyntaxError("Expected a scalar literal parameter default")`,
+  `SyntaxError("Expected a scalar literal enum member value")`, or, for a
+  default of a method with a `self` receiver in a class body,
+  `SyntaxError("Expected a parameter but found keyword 'this'")`.
+- The five entries beginning
+  `Nucleoid reads Python's True and False as the booleans in value positions`
+  through `Nucleoid keeps True and False as their text in word positions`
+  specify the executable behavior. `tests/python_true_false.rs` executes the
+  rest, the near misses, files, `--json`, `--graph`, `--check` and the native
+  REPL included.
+
 ## Class-level state version anchors
 
 - Extend NUC53 property histories inside per-instance class rules, without new
@@ -7928,7 +8025,10 @@ t.promote(bob)
   references, paths such as `EXACT.x`, calls, subscripts, versions, operator
   expressions and parenthesized operands are not words and read as they do
   with `==`: `value is (EXACT)` raises `ReferenceError("EXACT is not defined")`
-  while nothing defines `EXACT`. The left operand is never a word.
+  while nothing defines `EXACT`. The left operand is never a word. Python's
+  `True` and `False` are names, not keywords, so they are words here:
+  `value is True` compares with `"True"` while nothing binds the name, as
+  [Python-style True and False](#python-style-true-and-false) states.
 - The right operand may hold the `@name` of [At variables](#at-variables),
   which reads the variable and is never a word: `value is @EXACT` means
   `value == EXACT`.
@@ -8023,7 +8123,9 @@ t.promote(bob)
   reference, a number, a string in either quote, a template, a regular
   expression, `(`, `[`, `{`, `!`, `-`, `+`, or one of the keywords `true`,
   `false`, `null` (also spelled `None` and `undefined`), `this` (also `self`),
-  `super`, `new`, `delete`, `function`, `not` and `typeof`. Any other token
+  `super`, `new`, `delete`, `function`, `not` and `typeof`. Python's `True`
+  and `False` are identifiers, so `a is True` stores the word `"True"` while
+  nothing binds the name. Any other token
   after `is` keeps the accepted reading, in which `is` is a name that begins
   the next statement: `:`, `=`, `:=`, a compound assignment such as `+=`,
   another operator or punctuation, a keyword such as `if`, `and` or `of`, or
@@ -35115,6 +35217,101 @@ catch error:
     assert(error, ReferenceError("missing is not defined"))
 assert(events.count, 0)
 assert(Shape.length, 0)
+---
+# Nucleoid reads Python's True and False as the booleans in value positions
+flags = [True, False]
+settings = {debug: False, verbose: True}
+assert([flags, settings.verbose], [[true, false], true])
+assert([True == true, False === false, True != False], [true, true, true])
+assert([typeof True, typeof False], ["boolean", "boolean"])
+assert([not True, !False, True and False, True or False], [false, true, false, true])
+label = "on" if True else "off"
+mark = False ? "yes" : "no"
+evens = [1, 2, 3, 4].filter(n => n % 2 == 0 or False)
+same = lambda b: b == False
+assert([label, mark, evens, same(False)], ["on", "no", [2, 4], true])
+assert(["on=" + True, String(False)], ["on=true", "false"])
+steps = 0
+running = True
+while running:
+    steps = steps + 1
+    running = steps < 3
+if False:
+    steps = 0
+assert(steps, 3)
+def positive(n):
+    return True if n > 0 else False
+[positive(2), positive(-2)]
+# return: [true, false]
+---
+# Nucleoid takes True and False as literal parameter defaults and class parameters
+def greet(name, loud = False):
+    return name.toUpperCase() if loud else name
+shout = (text, loud = True) => text + "!" if loud else text
+class Lamp(room, on = True):
+    this.room = room
+    this.on = on
+assert([greet("ada"), greet("ada", True), shout("hi"), shout("hi", False)], ["ada", "ADA", "hi!", "hi"])
+assert([Lamp("hall").on, Lamp("den", False).on], [true, false])
+True = 5
+assert([greet("bo"), Lamp("loft").on, True], ["bo", true, 5])
+Lamp("attic", False).on
+# return: false
+---
+# Nucleoid reads True and False in class level rules and rolls back a failed statement
+class Order
+$Order.big = True if $Order.total > 100 else False
+$Order.rush = False
+small = Order()
+small.total = 50
+large = Order()
+large.total = 500
+assert([small.big, large.big, small.rush], [false, true, false])
+small.total = 200
+assert(small.big, true)
+failure = ""
+try:
+    small.rush = True
+    small.total = missing
+catch error:
+    failure = error
+assert([small.rush, small.total, failure], [false, 200, "ReferenceError: missing is not defined"])
+small.rush = True
+small.rush
+# return: true
+---
+# Nucleoid lets bindings named True and False win without a dependency
+def pick(True):
+    return True
+assert(pick(5), 5)
+double = True => True * 2
+assert(double(4), 8)
+x = True
+True = 0
+assert([x, True], [true, 0])
+delete True
+assert([True, x], [true, true])
+class False
+assert(False == false, false)
+def True() => 7
+assert(True(), 7)
+[x, True()]
+# return: [true, 7]
+---
+# Nucleoid keeps True and False as their text in word positions
+flag = true
+state is True
+check = (flag is True)
+assert([state, check, flag is not False], ["True", false, true])
+answer is True if flag else False
+items is [True, False]
+assert([answer, items], ["True", ["True", "False"]])
+assert([flag is true, flag == True], [true, true])
+True = "yes"
+assert([state, answer, items, check], ["yes", "yes", ["yes", "False"], false])
+delete True
+[state, answer, items]
+# return: ["True", "True", ["True", "False"]]
 ---
 # Nucleoid builds half-open and closed integer ranges
 

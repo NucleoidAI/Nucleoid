@@ -82,6 +82,18 @@ pub fn is_global(name: &str) -> bool {
     Global::from_name(name).is_some()
 }
 
+const TRUE_NAME: &str = "True";
+const FALSE_NAME: &str = "False";
+
+#[must_use]
+pub(crate) fn boolean_name(name: &str) -> Option<bool> {
+    match name {
+        TRUE_NAME => Some(true),
+        FALSE_NAME => Some(false),
+        _ => None,
+    }
+}
+
 /// `Number.<name>` read as a value.
 #[must_use]
 pub fn number_constant(name: &str) -> Option<Value> {

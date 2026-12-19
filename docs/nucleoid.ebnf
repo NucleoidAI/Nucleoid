@@ -51,6 +51,13 @@
  *   REGEX, ')', ']', '}' or THIS token. After any other token, TRUE, FALSE
  *   and NULL included, or at the start of the input, a '/' is in operand
  *   position: 'x = true / 2 / 1' reads the regular expression '/ 2 /'.
+ * - 'True' and 'False' are NAME tokens, never spellings of TRUE and FALSE,
+ *   while 'None' is a spelling of NULL (NUC 234). A '/' after them follows
+ *   a name, so 'True / 2' divides. A read of either name gives the boolean
+ *   true or false where nothing binds the name and the runtime would
+ *   otherwise raise "<name> is not defined"; every binding, word position
+ *   and deferred read keeps its reading. A scalarLiteral takes them as
+ *   TRUE and FALSE.
  * - C-style comments win over regular expressions and division. Line
  *   comments start with '//'; block comments end at the first star-slash, do
  *   not nest, and fail when unterminated. So '//' is a comment, never an
@@ -478,13 +485,16 @@ enumMember
 /* A STRING here is its decoded text, braces included (NUC 187). A
    STRING_TEMPLATE here is the text its quoted string decodes to, with '$'
    and '${' as text, as before NUC 177. An FSTRING is not a scalar
-   literal. */
+   literal. The NAMEs 'True' and 'False' are the booleans of TRUE and FALSE
+   here, whatever binds those names, and take no sign (NUC 234). */
 scalarLiteral
     ::= (MINUS | PLUS)? NUMBER
       | STRING
       | STRING_TEMPLATE
       | TRUE
       | FALSE
+      | 'True'                            /* ParameterDefault::Bool(true) */
+      | 'False'                           /* ParameterDefault::Bool(false) */
       | NULL
 
 ifStmt

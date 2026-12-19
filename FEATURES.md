@@ -2111,6 +2111,33 @@ assert([a.color, b.color], [null, "red"])
   before. See the
   [root contract](nucleoid.spec.md#any-and-all-class-references).
 
+## Python-style True and False
+
+**True and False keep a feature switch's theme and features live**
+
+```nuc
+dark = False
+beta = True
+theme = "dark" if dark else "light"
+features = ["search", "chat"].filter(name => beta)
+assert([theme, features], ["light", ["search", "chat"]])
+dark = True
+beta = False
+[theme, features]
+# return: ["dark",[]]
+```
+
+- [NUC 234](docs/nuc-0234.md) reads Python's `True` and `False` as the
+  booleans `true` and `false`, as `None` already reads as `null`. They stay
+  names, so a variable, parameter, class, enum or function named `True`
+  keeps its reading, and only reads that raised
+  `ReferenceError("True is not defined")` change.
+- `theme` and `features` are declarations, so the flipped switches derive
+  them again. Parameter defaults and enum member values take the two names
+  as literals, as in `def toggle(flag = False)`, while `x is True` keeps
+  the word `"True"`. See the
+  [root contract](nucleoid.spec.md#python-style-true-and-false).
+
 ## List and population sorting by key
 
 **Sorting by key keeps a live agenda while the list keeps its order**
