@@ -1,0 +1,394 @@
+# nuc-arc3
+
+An ARC solver whose flow is managed by an agent.
+
+[`../arc`](../arc) and [`../arc2`](../arc2) run a fixed pipeline: the program
+decides which step comes next and asks a model for one answer at a time. Here
+the mindset is the same, but the order of the steps belongs to an
+[OpenCode](https://opencode.ai) agent:
+
+- **Generalize.** The agent states a world model: the Nucleoid class `Object`
+  and declarative rules over `$Object`.
+- **Figure out instances.** It names the objects of every training pair and
+  of the test input, each with the statement that constructs it.
+- **Apply.** Nucleoid runs the rules over those objects. The agent draws the
+  test objects as their output states describe them, and the program
+  composes the prediction.
+
+The program no longer calls a model. It offers a **workbench**: ten tools that
+hold the puzzle, run Nucleoid, measure, check and compose. The agent decides
+which tool to use next, reads what does not agree with the puzzle yet, and
+goes back as far as it needs to.
+
+```
+ arc.ts ─► flow ─► conductor ─► OpenCode agent ─► model
+             │                        │
+             │                  tool calls (JSON)
+             │                        ▼
+             └── milestones ◄──── workbench ─► Nucleoid
+                 log, score
+```
+
+## Run
+
+```sh
+bun install
+cargo build                       # in the repository root: target/debug/nucleoid
+bun start 25ff71a9                # solve one puzzle
+```
+
+A run needs OpenCode on `PATH` (checked with 2.4.5) and an OpenRouter key.
+**Every run calls a paid model**, as many times as the agent takes steps.
+
+| Command                                                 | What it does                                                |
+| ------------------------------------------------------- | ----------------------------------------------------------- |
+| `bun start [puzzle_id] [options]`                       | Solves one puzzle; without an ID, the configured one        |
+| `bun start --print-config`                              | Prints the resolved configuration and exits                 |
+| `bun start --print-tools`                               | Prints the tools as the agent is told them, and exits       |
+| `bun run typecheck` · `bun run lint` · `bun run format` | `tsc --noEmit` · ESLint and Prettier check · Prettier write |
+
+| Option                    | Meaning                                                           |
+| ------------------------- | ----------------------------------------------------------------- |
+| `--config <file>`         | Another configuration file than `arc.config.json`                 |
+| `--model <provider/name>` | Another model, as OpenCode names it                               |
+| `--agent <name>`          | Another agent file from `agent/agents/`                           |
+| `--only-puzzle-dataset`   | Offers the genesis examples and the puzzle's own, not all of them |
+
+`bun start` exits with the number of cells in which the result differs from
+the expected output, at most 255, so `0` is an exact match. A run that fails
+prints a failure box and exits with `1`: the agent never submitted, ran out
+of time, or its model could not be reached.
+
+### Environment
+
+| Variable              | Meaning                                                          |
+| --------------------- | ---------------------------------------------------------------- |
+| `OPENROUTER_API_KEY`  | The key OpenCode sends to OpenRouter                             |
+| `NUCLEOID_EXECUTABLE` | The Nucleoid executable, instead of the configured one           |
+| `OPENCODE_EXECUTABLE` | The OpenCode executable, instead of `opencode` on `PATH`         |
+| `DOTENV_CONFIG_PATH`  | The one environment file to read, instead of the configured ones |
+
+Environment files are read in the configured order, by default `.env` here
+and then `../arc/.env`, so the key that `arc` uses works here too.
+
+### Shared data
+
+`arc3` reads the puzzles (`../arc/data/training`), the instruction datasets
+(`../arc/src/dataset`) and their grammar (`../arc/arc.ebnf`) where `arc` keeps
+them. It writes only `logs/<puzzle_id>.log.json` and OpenCode's own home,
+`.opencode-home/`.
+
+## How a run goes
+
+1. `flow.ts` loads the puzzle and opens a workbench with the training pairs
+   and the test input. The expected test output stays in the flow.
+2. The workbench is served on `127.0.0.1`, on a port the system picks, to
+   requests that carry the run's random token.
+3. The conductor starts the agent and gives it the task as one JSON document:
+   `{"operation":"solve","puzzle_id":"25ff71a9"}`.
+4. The agent calls tools. The terminal shows each call as it is carried out,
+   and opens a new section each time the agent turns to another kind of work:
+   **Study**, **Learn** or **Predict**, numbered as they come.
+5. When the agent stops without a prediction, it gets one more message:
+   `{"operation":"continue","reason":"prediction_not_submitted","status":{…}}`.
+6. `submit` freezes the prediction. Only then does the flow read the expected
+   output, compare, and write the log.
+
+## The workbench
+
+Every tool takes JSON and answers with one JSON document. OpenCode shows the
+tools to the agent as `arc_<tool>`.
+
+| Tool         | Arguments                                                                                              | What it does                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `puzzle`     | none                                                                                                   | The training pairs and the test input                                                                  |
+| `examples`   | `id?`, `view?` (`model` or `full`)                                                                     | Lists the solved examples, or returns one: its world model, or all of it                               |
+| `grammar`    | none                                                                                                   | The grammar of the Nucleoid code that the examples use                                                 |
+| `components` | `scope`, `pair?`, `side?`, `connectivity?`, `same_color?`, `gap?`                                      | Separates a grid into connected components and measures each                                           |
+| `define`     | `class_declaration`, `declarations`, `output_canvas`                                                   | Sets the world model, checked by a Nucleoid run without objects                                        |
+| `instances`  | `scope`, `pair?`, `instances[]` (`input_instance_matrix`, `output_instance_matrix?`, `implementation`) | Sets the objects of one training pair or of the test input                                             |
+| `execute`    | `scope`, `pair?`                                                                                       | Runs the rules over the objects and returns their output states                                        |
+| `render`     | `instance_name`, `output_instance_matrix`                                                              | Takes the agent's drawing of one test object, crops it and places it at the output state's `x` and `y` |
+| `submit`     | `override?`                                                                                            | Composes the prediction from the drawings and freezes it                                               |
+| `status`     | none                                                                                                   | What is done, what remains and every open check                                                        |
+
+An accepted call answers `{"ok": true, …}`. Where it applies, the answer lists
+`checks`, what does not agree with the puzzle yet, and `remaining`, the
+operations that still have work. `remaining` is data, not an order: the agent
+decides.
+
+A refused call answers `{"ok": false, "error": …, "issues": [{"code", "path",
+"expected"?, "actual"?}]}` and changes nothing. When Nucleoid is what failed,
+the answer also carries its `diagnostic` and the `program` it ran, so the line
+and column of the diagnostic can be read.
+
+### Checks
+
+A **hard check** refuses the call. An **open check** lets the call through and
+stays listed until it is resolved.
+
+| Check                                                                                                    | Code                                        | Kind |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ---- |
+| An instance matrix has its grid's size                                                                   | `shape_mismatch`                            | hard |
+| Every nonzero cell of an input instance is the grid's cell                                               | `cell_mismatch`                             | hard |
+| An input instance has at least one cell                                                                  | `empty_instance`                            | hard |
+| Each implementation constructs an object, under a name of its own                                        | `nucleoid_error`, `duplicate_instance_name` | hard |
+| The `x`, `y`, `width`, `height` and `volume` an implementation gives are what the object's cells measure | `state_mismatch`                            | hard |
+| The rules give every object a state, and no other object                                                 | `no_object`, `unknown_object`               | hard |
+| Every nonzero cell of an input belongs to an object                                                      | `uncovered_cells`                           | open |
+| A training pair's output objects compose to the pair's output                                            | `output_mismatch`                           | open |
+| A training object's output state is what its output cells measure                                        | `state_mismatch`                            | open |
+| A test object's drawing is what its output state describes                                               | `drawing_mismatch`                          | open |
+
+An object whose output state has `volume` `0` is not drawn: it needs no
+drawing, and only its volume is compared.
+
+`workbench.gate` says what open checks mean for `submit`:
+
+| Gate       | A submission with open checks                                 |
+| ---------- | ------------------------------------------------------------- |
+| `strict`   | is refused                                                    |
+| `override` | is refused unless the agent passes `override: true` (default) |
+| `off`      | passes                                                        |
+
+A submission is always refused while a step is missing: objects that are not
+set, rules that have not run under the current world model, or a test object
+without its drawing.
+
+### What stays with the program
+
+The agent manages the flow. It does not get to decide the following.
+
+- **The expected output.** It never enters the workbench. `flow.ts` reads it
+  after the prediction is frozen.
+- **The answer grid.** No tool takes one. The prediction is composed from the
+  drawings, each placed where the rules put its object.
+- **The state.** Only an accepted call changes it, a refused call changes
+  nothing, and nothing changes after `submit`.
+- **The score.** The agent is told that the prediction is frozen, never
+  whether it is right.
+
+## Layout
+
+```
+arc.ts                     Entry point: arguments, exit status, failure box
+arc.config.json            The default configuration, every setting spelled out
+agent/
+  opencode.jsonc           OpenCode: the model, the tool server, the tool policy
+  agents/solver.md         The agent: its instructions and its permissions
+src/
+  app.ts                   Composition root: builds a run from a configuration
+  flow.ts                  One run: workbench, conductor, milestones, score
+  builtins.ts              Imports every built-in implementation
+  conductor/               Who manages the flow
+    conductor.ts             The contract, the agent events, the registry
+    opencode.ts              Runs an OpenCode agent, turn by turn
+    opencode-events.ts       Reads the events OpenCode prints
+    executable.ts            Finds an executable as the shell would
+    attach.ts                Waits for an agent that is started elsewhere
+  workbench/               What the agent works with
+    workbench.ts             Dispatches calls, keeps the trace, answers refusals
+    progress.ts              The world model and the objects so far
+    findings.ts              The checks
+    tool.ts                  The `@tool` decorator, `Rejection`
+    toolset.ts               The base of a tool set, `open` and `defined`
+    tools/study.ts           puzzle, examples, grammar, components, status
+    tools/modeling.ts        define, instances, execute
+    tools/composition.ts     render, submit
+    schema.ts                The arguments of each tool
+    server.ts                The tools over HTTP, as a Model Context Protocol server
+    events.ts, settings.ts   What a call shows; the tool names and gates
+  nucleoid/                Runs Nucleoid programs; composes them from a world model
+  domain/                  Grids, the world model, object states, schemas
+  data/                    Puzzles, instruction datasets, the grammar
+  config/                  The configuration schema, loader and environment files
+  core/                    Registry, decorators, validation, errors
+  reporting/               Milestones, the terminal reporter, the run log
+```
+
+## Configuration
+
+`arc.config.json` holds every setting with its default. A setting left out
+takes its default, an unknown key is an error, and `bun start --print-config`
+prints what a run would use. Paths start from this directory.
+
+| Setting           | Default      | Meaning                                                            |
+| ----------------- | ------------ | ------------------------------------------------------------------ |
+| `puzzle_id`       | `9af7a82c`   | The puzzle a run without an ID solves                              |
+| `paths`           | see the file | Puzzles, datasets, grammar, logs, environment files                |
+| `few_shot.scope`  | `all`        | `all` examples, or `puzzle`: the genesis ones and the puzzle's own |
+| `reporter`        | `terminal`   | What shows the run                                                 |
+| `nucleoid`        | `process`    | What runs Nucleoid: `executable`, `timeout` (seconds)              |
+| `conductor`       | `opencode`   | Who manages the flow                                               |
+| `workbench.tools` | all ten      | The tools the agent is offered; `submit` must be among them        |
+| `workbench.gate`  | `override`   | What open checks mean for a submission                             |
+
+`reporter`, `nucleoid` and `conductor` each select a registered
+implementation, by name alone or as `{"use": name, "options": {…}}`.
+
+### Conductors
+
+**`opencode`** runs the agent with `opencode run`, one invocation a turn.
+
+| Option        | Default                         | Meaning                                                                           |
+| ------------- | ------------------------------- | --------------------------------------------------------------------------------- |
+| `executable`  | `opencode`                      | A command on `PATH`, or a path                                                    |
+| `agent`       | `solver`                        | The agent file, `<config>/agents/<agent>.md`                                      |
+| `model`       | `openrouter/qwen/qwen4-35b-a3b` | The model, as OpenCode names it                                                   |
+| `config`      | `agent`                         | The directory OpenCode reads its configuration and agents from                    |
+| `home`        | `.opencode-home`                | OpenCode's own data, apart from yours; `null` uses your OpenCode home             |
+| `workspace`   | `null`                          | Where each run gets its working directory; `null` picks a shared system directory |
+| `turns`       | `3`                             | How many messages the agent may get                                               |
+| `timeout`     | `3600`                          | Seconds the agent may take over all its turns                                     |
+| `environment` | `["OPENROUTER_API_KEY"]`        | The variables OpenCode inherits besides the system's own                          |
+| `settings`    | no model list fetch, no update  | Variables set for OpenCode                                                        |
+
+**`attach`** starts no agent. It prints where the workbench listens and the
+`Authorization` header a request must carry, and waits until some agent has
+submitted. Any client of the Model Context Protocol can attach: Streamable
+HTTP, JSON answers, no session. Its options are `agent` and `model`, the
+names the header and the log show, and `timeout`.
+
+```json
+{ "conductor": { "use": "attach", "options": { "timeout": 600 } } }
+```
+
+### The agent
+
+`agent/` is all OpenCode reads. A run starts it apart from everything else on
+the machine:
+
+- **Its own configuration.** Only `agent/` applies. Project and global
+  OpenCode configuration, and Claude Code's files, are switched off.
+- **Its own home.** Data, cache and state go to `.opencode-home/`, so a run
+  sees none of your logins or sessions. The key comes from the environment.
+- **An empty working directory**, made for the run under a path that names
+  nothing private and removed afterwards. OpenCode tells the model this path.
+- **A short environment.** OpenCode inherits the system's variables, the
+  proxy and certificate ones, and those named in `environment`. Nothing else
+  of this process's environment reaches it.
+- **Only the workbench's tools.** The agent's permissions and the
+  configuration's policy both deny everything but `arc_*`: no files, no
+  shell, no web.
+- **No server left behind.** Each turn runs `--standalone` and ends with its
+  process.
+
+`agent/opencode.jsonc` declares the default model with the request fields
+`arc` pins: temperature `0`, `top_p` `1`, `top_k` `1`, seed `42`, no
+reasoning, and the one provider `venice/fp8` without fallbacks. Another model
+needs an entry there, then `--model`. The prices in the entry only feed the
+cost that the summary shows.
+
+`agent/agents/solver.md` holds the agent's instructions and `steps`, the
+number of model requests one message may take.
+
+### What the model reads
+
+`arc` and `arc2` send nothing but JSON to the model. An agent cannot work
+that way, so `arc3` departs from that rule, and this is the whole departure:
+
+- **Prose that `arc3` writes:** the instructions in `agent/agents/solver.md`,
+  and the descriptions of the tools and their arguments.
+- **Prose that OpenCode writes:** the model's name, the date, the working
+  directory, and its own answers when a call never reaches the workbench:
+  an unknown tool, arguments that do not match a tool's schema, or the step
+  limit.
+- **JSON, as before:** the task message, the message that tells the agent to
+  go on, and every answer of the workbench, with error codes and field
+  paths instead of explanations.
+
+The examples follow `arc`'s rule for the shared few-shot context: the agent
+may read every instruction dataset, the running puzzle's own included.
+Unlike the fixed pipeline, it reads only the ones it asks for.
+
+## Decorators
+
+| Decorator                  | Where                           | What it does                                                  |
+| -------------------------- | ------------------------------- | ------------------------------------------------------------- |
+| `@tool(definition)`        | every tool method               | Offers the method to the agent and checks its arguments       |
+| `@requires(check)`         | every tool but `status`         | States a precondition: `open`, `defined`                      |
+| `@serialized`              | `Workbench.call`                | Runs the calls an agent sends at once one at a time, in order |
+| `@recover(handler)`        | `Workbench.dispatch`            | Turns a refused call into the answer the agent reads          |
+| `@retry(policy)`           | the OpenCode conversation       | Gives the agent another turn while it has not submitted       |
+| `@timed(report)`           | `Flow.solve`                    | Measures the run for the summary                              |
+| `@memoize`                 | the examples, the grammar       | Reads a file once                                             |
+| `@registry.register(name)` | conductors, runtimes, reporters | Makes a class selectable by name in the configuration         |
+
+They are standard (TC39) decorators, which `tsx`, `tsc` and Bun all run.
+
+## Extend
+
+**A tool.** Add a method to a tool set, or a tool set to `Workbench`:
+
+```ts
+@tool({ name: "palette", description: "…", input: PaletteInput })
+@requires(open)
+palette({ scope, pair }: PaletteInput): Promise<Answer> { … }
+```
+
+Then add its name to `TOOL_NAMES` in `workbench/settings.ts`, a `Display` kind
+in `workbench/events.ts`, and the milestone that shows it. `@tool` goes above
+a method's other decorators.
+
+**A conductor.** Implement `Conductor`, register it, and import the module in
+`builtins.ts`:
+
+```ts
+@conductors.register("my-agent", Options)
+export class MyAgent implements Conductor { … }
+```
+
+A conductor displays nothing. It reports `AgentEvent`s, and `flow.ts` calls
+the milestones.
+
+## Differences from `arc2`
+
+|                    | `arc2`                                        | `arc3`                                                   |
+| ------------------ | --------------------------------------------- | -------------------------------------------------------- |
+| Order of the steps | Fixed in `flow.ts`                            | The agent's                                              |
+| Model calls        | The program's, one schema-checked answer each | OpenCode's; the program makes none                       |
+| Retries            | An attempt budget for each step               | The agent reads a refusal or a check and goes back       |
+| Examples           | All sent with every request                   | Read on demand                                           |
+| Model settings     | `arc.config.json`                             | `agent/opencode.jsonc`                                   |
+| Model input        | JSON only                                     | A prose agent file and tool descriptions; JSON otherwise |
+| Log                | The pipeline's stages                         | The tool calls in order, then the final state            |
+
+Left out: synthesized training pairs, the batch runner and the dataset PDF.
+`arc` and `arc2` keep those.
+
+## Limits
+
+- **The canvas.** The output is composed on a canvas that starts as large as
+  the input and grows where an object reaches past it; `FIT` crops it to
+  what is drawn. A blank row or column at the edge of an expected output is
+  out of reach either way. With their own annotations, the datasets of
+  `8be77c9e` and `fafffa47` therefore do not compose to an exact match. `arc`
+  and `arc2` share this.
+- **Lenient Nucleoid.** A rule that misspells a property often runs without
+  an error and yields a wrong state. The checks catch what the training
+  pairs can show, not more.
+- **Cost.** An agent takes many model requests for one puzzle, each with the
+  conversation so far.
+
+## Verification
+
+The repository keeps no automated tests for the ARC projects. `arc3` is
+checked with `bun run typecheck`, `bun run lint`, and offline runs that call
+no model:
+
+- **The workbench.** The annotations of all 30 puzzle datasets were played
+  through the tools, as an agent with their answers would. Every call was
+  accepted, and 28 predictions matched exactly; the other two are the canvas
+  limit above.
+- **OpenCode.** Runs went end to end through the real `opencode` 2.4.5
+  against a scripted stand-in for the model, with every outbound connection
+  refused and recorded. They covered an exact match, refused calls, a second
+  turn, a tool outside the workbench, an agent that never submits, a
+  rejected key, the time limit and a missing executable. Nothing reached
+  outside the machine, and no process or directory was left behind.
+- **`attach`.** A protocol client listed the tools, solved a puzzle, and was
+  refused without the token, with a browser's `Origin` header, on another
+  path and with `GET`.
+
+No run with a real model has been made, so how well an agent solves puzzles
+this way is unknown.
