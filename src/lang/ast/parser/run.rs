@@ -20,6 +20,7 @@ use super::picks::Picks;
 use super::plurals::Plurals;
 use super::return_values::ReturnValues;
 use super::rows::Rows;
+use super::tallies::Tallies;
 use super::throws::Throws;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +48,7 @@ pub(super) struct Run {
     pub(super) argument_rows: ArgumentRows,
     pub(super) assignment_values: AssignmentValues,
     pub(super) ordinals: Ordinals,
+    pub(super) tallies: Tallies,
 }
 
 impl Run {
@@ -74,6 +76,7 @@ impl Run {
         argument_rows: ArgumentRows::Accepted,
         assignment_values: AssignmentValues::Accepted,
         ordinals: Ordinals::Accepted,
+        tallies: Tallies::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -189,6 +192,11 @@ impl Run {
     pub(super) const ORDINAL: Self = Self {
         ordinals: Ordinals::Read,
         ..Self::ASSIGNED
+    };
+
+    pub(super) const TALLIED: Self = Self {
+        tallies: Tallies::Read,
+        ..Self::ORDINAL
     };
 
     pub(super) fn without_members(self) -> Self {

@@ -45,6 +45,7 @@ mod section;
 mod self_parameter;
 mod source;
 mod statement;
+mod tallies;
 mod template;
 mod tentative;
 mod throws;

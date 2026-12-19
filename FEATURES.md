@@ -3777,6 +3777,36 @@ Match.map(m -> m.home + "-" + m.away)
   player listed before it, and each pair plays once. See the
   [root contract](nucleoid.spec.md#indexed-repeat-loops).
 
+## Count descriptions
+
+**Count descriptions tell how many players of every team are fit or hurt**
+
+```nuc
+class Player
+class Team:
+    def fit() => count p in Player: p.team == this && !p.hurt
+    def hurt() => count p in Player: p.team == this && p.hurt
+red = Team()
+blue = Team()
+Player(team=red, hurt=false)
+bo = Player(team=red, hurt=true)
+assert: [red.fit(), red.hurt(), blue.fit()], [1, 1, 0]
+bo.hurt = false
+Player(team=blue, hurt=true)
+[red.fit(), red.hurt(), blue.hurt()]
+# return: [2,0,1]
+```
+
+- [NUC 235](docs/nuc-0235.md) adds the count description
+  `count NAME in COLLECTION: CONDITION`, the number of members of the
+  collection that meet the condition, or `0` when no member does.
+- `fit` and `hurt` count the players of their own team. The conditions read
+  the method's `this` in place, which a callback cannot:
+  `Player.count(p -> p.team == this && p.hurt)` there raises
+  `ReferenceError("this is not defined")`. Once `bo` recovers, `red` has two
+  fit players and none hurt, and a new hurt player counts for `blue`. See
+  the [root contract](nucleoid.spec.md#count-descriptions).
+
 ## List and population repetition
 
 **Repeat keeps a training plan live across its weeks**

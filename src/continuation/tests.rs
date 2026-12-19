@@ -516,6 +516,72 @@ fn first_and_last_description_colons_pair_with_their_prefix_in_headers() {
 }
 
 #[test]
+fn count_description_colons_pair_with_their_prefix_in_headers() {
+    for condition in [
+        "count x in xs: x > 1",
+        "count count in xs: count",
+        "count o in Order: o.total > limit",
+        "all r in rs: count x in xs: x > r",
+        "count x in xs: first y in ys: y > x",
+        "(count x in xs: x) > 2 and ready",
+        "ready ? count x in xs: x : 0",
+        "exactly count x in xs: x > 0",
+        "at least count x in xs: x > 0",
+    ] {
+        for prefix in ["if", "else if", "elif if", "else", "elif"] {
+            let line = format!("{prefix} {condition}");
+            let keyword = if prefix == "if" {
+                Keyword::If
+            } else {
+                Keyword::Else
+            };
+            assert!(indented_condition_header(&line, keyword), "{line:?}");
+            assert_eq!(indented_body_header(&line), prefix == "if", "{line:?}");
+        }
+    }
+    for line in [
+        "if count x in xs",
+        "if count x in xs: x > 0:",
+        "if count x in xs: x > 0: pass",
+        "if ready ? count x in xs : 2",
+        "if count: x",
+        "if count in xs: x",
+        "if Count x in xs: x",
+    ] {
+        assert!(!indented_condition_header(line, Keyword::If), "{line:?}");
+    }
+    for line in ["if count > 1", "if ready ? count : 2", "if count"] {
+        assert!(indented_condition_header(line, Keyword::If), "{line:?}");
+    }
+    assert!(indented_body_header("if count x in xs: x > 0:"));
+    assert!(!indented_body_header("n = count x in xs: x > 0"));
+    assert!(indented_alternative_header("else count x in xs: x > 1"));
+    assert_eq!(next_indentation("elif count x in xs: x", false), INDENT);
+    for header in [
+        "if count > 1:",
+        "while count < 3:",
+        "for count in xs:",
+        "def count(x):",
+        "if exactly count x in xs: x > 4",
+        "if count x in xs: x > 4",
+    ] {
+        assert_eq!(
+            submitted(&[header, "    r = count", ""]),
+            [None, None, Some(format!("{header}\n    r = count\n"))],
+            "{header}"
+        );
+    }
+    assert_eq!(
+        submitted(&["if count x in xs", "    r = 1", ""]),
+        [
+            Some("if count x in xs\n".to_string()),
+            Some("    r = 1\n".to_string()),
+            None
+        ]
+    );
+}
+
+#[test]
 fn all_distinct_quantifier_colons_pair_with_their_prefix_in_headers() {
     for condition in [
         "all distinct x in xs: x % 2",

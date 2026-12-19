@@ -4,12 +4,13 @@ use nucleoid::{ErrorKind, Position};
 
 use super::INDENT;
 
-const BINDER_WORDS: [Quantifier; 5] = [
+const BINDER_WORDS: [Quantifier; 6] = [
     Quantifier::None,
     Quantifier::The,
     Quantifier::Most,
     Quantifier::First,
     Quantifier::Last,
+    Quantifier::Count,
 ];
 
 const AT: &str = "at";

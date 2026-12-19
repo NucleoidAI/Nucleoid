@@ -10421,6 +10421,181 @@ t.promote(bob)
   specify the executable behavior. `tests/first_and_last_descriptions.rs`
   executes the rest, the native REPL's buffering included.
 
+## Count descriptions
+
+- [NUC 235](docs/nuc-0235.md) adds the count description
+  `count NAME in COLLECTION: CONDITION` beside the definite description of
+  [Definite descriptions](#definite-descriptions), the plural description
+  of [Plural descriptions](#plural-descriptions) and the first and last
+  descriptions of [First and last descriptions](#first-and-last-descriptions).
+  A count description is the number of members of the collection that meet
+  the condition, and `0` when no member meets it, as LINQ's
+  `Count(predicate)` and Kotlin's `count { }` answer: with
+  `xs = [1, 5, 2, 7]`, `count v in xs: v > 4` is `2` and
+  `count v in xs: v > 9` is `0`. It counts the members that the plural
+  description `those v in xs: v > 4` lists. No token, keyword, error type
+  or message is added, and `count` stays an ordinary identifier.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before: the accepted passes and the
+  run of [First and last descriptions](#first-and-last-descriptions) and
+  the runs before it, with every retry pass, probe and tentative statement
+  they hold. Only when all of them fail, and the tokens hold the name
+  `count` directly followed by a name and the keyword `in`, or a template,
+  f-string or string template whose text holds `count`, the sequence runs
+  once more, reading count descriptions in every pass, probe, tentative
+  statement and template interpolation, with the readings of the first and
+  last description run. Its first success is the result. When it fails
+  too, the input reports whichever error lies further into the source, by
+  line and column, the earlier one on a tie. So every input that the
+  accepted parser parses keeps its parse and behavior: the juxtaposed
+  statements `count v in xs`, which read `count` and the membership test
+  `v in xs`, `n = count v in xs` and `n = count v in xs if v > 4: v`, which
+  read the variable `count`, `count = 5`, `count + 1`, `count(2)`,
+  `{count: 1}`, `x.count`, `xs.count(f)` and `Worker.count(f)`, `Count`,
+  `$Human is count`, `repeat 3 as count`, `for count in xs`,
+  `all count in xs: count > 0`, `count x in lambda: x`, and
+  `exactly count x in xs: x`, a counting quantifier whose count is the
+  variable `count`. `parse_expression` keeps returning the name `count`
+  for `count x in xs: x`, its accepted result.
+- **Recognition.** In that final run a count description starts where an
+  operand begins, outside the top level of a template interpolation, when
+  these follow each other: the name `count`, a binder name, the keyword
+  `in`, a complete collection and the `:` that ends it. The parser reads
+  them tentatively, and when any part is missing or does not parse it
+  consumes nothing and reads the tokens as the accepted parser does, so a
+  juxtaposition without the colon keeps its reading there too. After the
+  colon the condition is required. A counting quantifier's count that ends
+  with the name `count`, such as `count` itself or a member `a.count`, is
+  read as the accepted parser reads it, without count descriptions. At the
+  top level of a template interpolation, whose trailing tokens are
+  ignored, `` `${count x in xs: x > 5}` `` still renders the variable
+  `count`; parenthesize the description there, as in
+  `` `${(count x in xs: x > 5)}` ``.
+- **Mustache groups never read count descriptions,** in any pass or run of
+  their own parse sequence, so `"{{count x in xs: x}}"` and
+  `"{{(count x in xs: x)}}"` are those strings.
+- **The collection and the condition** read as in the plural description
+  with one binder. The collection is a complete expression that ends at
+  the description's own `:`, parsed like the source of a `for` header, and
+  a collection that ends with the name `lambda`, whose colon an accepted
+  lambda owns, does not start a description. The condition is a complete
+  expression that extends as far right as possible, so
+  `x and count v in xs: v > 0 and y` tests `v > 0 and y` for each member;
+  in a statement header or another clause, the clause's own `:` ends it.
+  A comma after the condition is an error, as after the condition of a
+  plural description: `r = count v in xs: v > 1, 2` raises
+  `SyntaxError("Unexpected ','")`. Parenthesize a description to combine
+  it with what follows, as in `(count o in Order: o.late) > 2`. A
+  description is one logical line; parentheses and brackets continue it
+  across lines.
+- **Meaning.** The collection is evaluated once. A declared class yields its
+  instances in population order and depends on the population. A list,
+  including a reasoning selection such as `why c`, yields its items. A null
+  or undefined collection tests no member and yields undefined, which a
+  declaration stores as `null`, as for `those`. Any other value, a string
+  included, raises `TypeError("<collection> is not a collection")`, naming
+  the collection's path or canonical source. An empty list and a class
+  without instances yield `0`.
+- **The walk.** A count description tests every member in collection
+  order, from the first. For each member, the binder is bound to it in a
+  new innermost frame and the condition is tested with the truthiness of
+  `if`, spending one step as a quantifier's test does. The description is
+  the number of members whose condition is truthy, a number. Nothing stops
+  the walk early, so every member is read and an error raised while
+  testing any member propagates:
+  `count v in [5, 0]: v == 0 ? throw "zero" : v > 4` raises `zero`.
+  Members are counted, not distinct values, so `count v in [8, 8]: v > 1`
+  is `2`.
+- A stored declaration whose evaluation read a null binding or property,
+  the binder bound to a null member included, settles to `null`, as with
+  `any`, `those` and `xs.count(f)`: `r = count v in [null, 5]: v > 4`
+  stores `null`, while the expression `count v in [null, 5]: v > 4` is
+  `1`.
+- The condition is evaluated in place, not as a function call: it reads
+  enclosing binders, so count descriptions nest in either part of a
+  quantifier or another description, function parameters and locals,
+  callback parameters, `this` or `self`, and the instance of a class-level
+  rule. The binder shadows an outer name only inside the condition and is
+  not defined after the description, and functions called from the
+  condition still do not see it. `.value` adds no dependency: in the
+  collection it is frozen when a declaration is stored, exactly as in
+  [Quantifiers](#quantifiers), and in the condition it is read at each
+  test.
+- Class-level rule validation treats the binder as bound inside the
+  condition and checks every other name of the collection and the
+  condition when the rule is declared, and a `$Class` property that they
+  read takes part in `TypeError("Circular Dependency")` checks. Each
+  instance evaluates its own description. A description whose collection
+  or condition contains a reasoning operation is a reasoning observer. An
+  error raised by either part propagates through the existing
+  transaction, so a failed standing re-evaluation rolls back the change
+  that triggered it.
+- **Liveness.** A declaration or class-level rule that holds a count
+  description re-derives when its collection, the population it read or
+  anything that a tested condition read changes, and `why` explains it
+  through those reads, as for the quantifiers. A value assignment `:=`
+  stores the count when it runs.
+- **Where it stands.** A count description is an operand wherever `all`,
+  `any`, `the`, `those`, `first` and `last` are: assignments, returns,
+  colon-led `assert:` statements, call arguments, list items, object
+  values, subscripts, conditional expressions, arrow, lambda and
+  named-function bodies, class-level rules, the collections and conditions
+  of quantifiers and other descriptions, and statement headers with or
+  without their own colon, such as `if count v in xs: v > 4:`, the
+  colon-free `if` of [NUC 49](docs/nuc-0049.md), `else if`, `while` and the
+  direct alternatives of [NUC 43](docs/nuc-0043.md). A header tests the
+  count with the truthiness of `if`, so `if count v in [0, 5]: v > 9:`
+  skips its suite. The direct-alternative and native REPL header scans
+  count a top-level `count`, binder name and `in` as an opener whose colon
+  is not the suite colon, as they count a top-level `first`, except where
+  the word stands in the count of a counting prefix, which only its binder
+  and the `in` after it end. So the native REPL waits for the indented
+  suite of `if count v in xs: v > 4`, and submits a header whose opener has
+  no colon of its own, such as `if count v in xs`, at once; every header
+  that parses at the accepted revision buffers as before.
+- A count description renders canonically and grouped as
+  `(count NAME in COLLECTION:CONDITION)` in graph keys, the `rule` that
+  `why` and `affects` report and error messages, so used as an assignment
+  target it raises
+  `SyntaxError("Cannot assign to (count NAME in COLLECTION:CONDITION)")`
+  when the statement runs.
+- Only inputs that failed to parse at the accepted revision change: there
+  `count v in xs: v > 4` raised `SyntaxError("Unexpected keyword 'in'")`.
+  A malformed description with its colon reports where the final run
+  stops, such as `SyntaxError("Unexpected end of input")` for
+  `ok = count v in xs:`, when that lies further than the accepted error,
+  and an error in a later line of a program that holds a description, or
+  whose templates hold `count`, is reported where it stands. A line keeps
+  the reading of the run that parses its program, so in a program that
+  only the final run parses, `count x in all Foo: c` is a description over
+  `$Foo`, while alone it is the accepted juxtaposition that raises
+  `ReferenceError("count is not defined")` when it runs, and
+  `n = the count v in xs: v > 4` reads the assignment `n = the` beside a
+  count description and raises `ReferenceError("the is not defined")`
+  when it runs, as `n = the first v in xs: v > 4` does.
+- **Limitations.** A guard is not read: `n = count v in xs if v > 4: v`
+  keeps its accepted reading and raises
+  `ReferenceError("count is not defined")` when it runs; join the
+  conditions instead, as in `count v in xs: v > 4 && v < 9`. Binder
+  groups are not read: `count v in xs, w in ys: v < w` keeps the accepted
+  `SyntaxError("Unexpected ','")`. The final run does not read the
+  argument rows of
+  [Semicolon-separated argument rows](#semicolon-separated-argument-rows),
+  so a program that needs both, such as one that holds
+  `r = count v in xs: v > 1` and `y = g(1; 2)`, is read by no run and
+  reports the further error, `SyntaxError("Expected ')' but found ';'")`
+  at the row. No other spelling is added: `count of xs` and
+  `number of xs` keep the accepted `SyntaxError("Unexpected keyword 'of'")`,
+  `the count v in xs: v > 4` reads `the` beside a count description, as
+  above, and the accepted methods `xs.count(f)` and `Worker.count(f)` keep
+  their meaning.
+- The three entries beginning
+  `Nucleoid counts the list items that meet a condition and counts equal items apart`
+  through
+  `Nucleoid applies count descriptions in class level rules and rolls back a failed statement`
+  specify the executable behavior. `tests/count_descriptions.rs` executes
+  the rest, the native REPL's buffering included.
+
 ## Transitive property paths
 
 - [NUC 179](docs/nuc-0179.md) adds the transitive property paths
@@ -36794,6 +36969,53 @@ pack([3, 2, 4, 1], 5)
 pack([4, 4], 6)
 Box.map(b -> [b.n, b.row, b.x])
 # return: [[0,0,0],[1,0,3],[2,1,0],[3,1,4],[0,0,0],[1,1,0]]
+---
+# Nucleoid counts the list items that meet a condition and counts equal items apart
+
+ages = [8, 70, 35, 8]
+senior = 65
+discounted = count a in ages: a < 12 || a >= senior
+assert: discounted, 3
+ages.push(66)
+assert: discounted, 4
+senior = 75
+assert: discounted, 2
+ages = []
+assert: discounted, 0
+ages = [5, 40, 5]
+discounted
+# return: 2
+---
+# Nucleoid reads a function parameter in place in count descriptions
+
+class Order
+Order(total=30)
+b = Order(total=80)
+def over limit => count o in Order: o.total > limit
+def under limit => count o in Order: o.total < limit
+assert: [over(50), under(50), over(90)], [1, 1, 0]
+Order(total=60)
+b.total = 40
+assert: [over(50), under(50)], [1, 2]
+---
+# Nucleoid applies count descriptions in class level rules and rolls back a failed statement
+
+class Project
+class Task
+web = Project()
+app = Project()
+a = Task(project=web, done=false)
+$Project.open = count t in Task: t.project == $Project && !t.done
+b = Task(project=web, done=false)
+c = Task(project=app, done=true)
+assert: [web.open, app.open], [2, 0]
+try: a.done = true; assert: web.open, 1; throw 1 catch: assert: error, 1
+assert: web.open, 2
+c.done = false
+b.project = app
+assert: [web.open, app.open], [1, 2]
+web.open
+# return: 1
 ---
 # Nucleoid repeats the items of a list a live number of times with repeat
 

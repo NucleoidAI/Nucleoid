@@ -973,7 +973,7 @@ fn only_the_new_cases_hold_conditional_members_and_they_run_every_assertion() {
     assert_eq!(written, 6);
     assert_eq!(found, 14);
     assert_eq!(assertions, 11);
-    assert_eq!(cases, 1698);
+    assert_eq!(cases, 1704);
 }
 
 #[test]

@@ -25149,6 +25149,67 @@ Box.map(b -> [b.n, b.row, b.x])
 # return: [[0,0,0],[1,0,3],[2,1,0],[3,1,4],[0,0,0],[1,1,0]]"#);
 }
 
+/// Nucleoid counts the list items that meet a condition and counts equal items apart
+#[rustfmt::skip]
+#[test]
+fn counts_the_list_items_that_meet_a_condition_and_counts_equal_items_apart() {
+    runner()("ages = [8, 70, 35, 8]\nsenior = 65\ndiscounted = count a in ages: a < 12 || a >= senior\nassert: discounted, 3\nages.push(66)\nassert: discounted, 4\nsenior = 75\nassert: discounted, 2\nages = []\nassert: discounted, 0\nages = [5, 40, 5]\ndiscounted\n# return: 2");
+    let mut run = runner();
+    run("ages = [8, 70, 35, 8]");
+    run("senior = 65");
+    run("discounted = count a in ages: a < 12 || a >= senior");
+    assert_eq!(run("discounted"), 3);
+    run("ages.push(66)");
+    assert_eq!(run("discounted"), 4);
+    run("senior = 75");
+    assert_eq!(run("discounted"), 2);
+    run("ages = []");
+    assert_eq!(run("discounted"), 0);
+    run("ages = [5, 40, 5]");
+    run(r#"discounted
+
+# return: 2"#);
+}
+
+/// Nucleoid reads a function parameter in place in count descriptions
+#[rustfmt::skip]
+#[test]
+fn reads_a_function_parameter_in_place_in_count_descriptions() {
+    let mut run = runner();
+    run(r#"class Order
+Order(total=30)
+b = Order(total=80)
+def over limit => count o in Order: o.total > limit
+def under limit => count o in Order: o.total < limit
+assert: [over(50), under(50), over(90)], [1, 1, 0]
+Order(total=60)
+b.total = 40
+assert: [over(50), under(50)], [1, 2]"#);
+}
+
+/// Nucleoid applies count descriptions in class level rules and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn applies_count_descriptions_in_class_level_rules_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Project
+class Task
+web = Project()
+app = Project()
+a = Task(project=web, done=false)
+$Project.open = count t in Task: t.project == $Project && !t.done
+b = Task(project=web, done=false)
+c = Task(project=app, done=true)
+assert: [web.open, app.open], [2, 0]
+try: a.done = true; assert: web.open, 1; throw 1 catch: assert: error, 1
+assert: web.open, 2
+c.done = false
+b.project = app
+assert: [web.open, app.open], [1, 2]
+web.open
+# return: 1"#);
+}
+
 /// Nucleoid repeats the items of a list a live number of times with repeat
 #[rustfmt::skip]
 #[test]

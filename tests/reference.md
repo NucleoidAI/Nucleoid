@@ -3496,6 +3496,20 @@ assert: Step.at(-1).prev.prev.n, 0
 k
 # return: 2
 ---
+# Nucleoid counts the instances that meet a condition with a count description
+
+class Room
+Room(beds=2, guests=2)
+loft = Room(beds=3, guests=1)
+full = count r in Room: r.guests >= r.beds
+assert: full, 1
+Room(beds=1, guests=1)
+loft.guests = 3
+assert: full, 3
+loft.beds = 4
+full
+# return: 2
+---
 # Nucleoid tiles a grid across and down with repeat
 
 k = 2

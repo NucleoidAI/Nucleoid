@@ -3,6 +3,7 @@ use super::descriptions::Descriptions;
 use super::majorities::Majorities;
 use super::ordinals::{self, Ordinals};
 use super::plurals::Plurals;
+use super::tallies::Tallies;
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Spanned, Token};
 use crate::lang::ast::plural::THOSE;
@@ -48,6 +49,8 @@ impl Parser {
             Some(Quantifier::The)
         } else if self.majority_at(offset) {
             Some(Quantifier::Most)
+        } else if self.tally_at(offset) {
+            Some(Quantifier::Count)
         } else {
             self.ordinal_at(offset)
         }
@@ -85,6 +88,9 @@ impl Parser {
             Some(token) if names(token, THOSE) => self.run.plurals = Plurals::Accepted,
             Some(Token::Identifier(word)) if ordinals::is_ordinal(word) => {
                 self.run.ordinals = Ordinals::Accepted;
+            }
+            Some(token) if names(token, Quantifier::Count.as_str()) => {
+                self.run.tallies = Tallies::Accepted;
             }
             _ => return parse(self),
         }

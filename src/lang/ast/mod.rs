@@ -414,6 +414,7 @@ pub enum Quantifier {
     Distinct,
     First,
     Last,
+    Count,
 }
 
 impl Quantifier {
@@ -428,6 +429,7 @@ impl Quantifier {
             Quantifier::Distinct => "all distinct",
             Quantifier::First => "first",
             Quantifier::Last => "last",
+            Quantifier::Count => "count",
         }
     }
 

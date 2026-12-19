@@ -39,7 +39,8 @@ pub(super) fn guarded(quantifier: Quantifier, guard: Option<Expr>, condition: Ex
         | Quantifier::Most
         | Quantifier::Distinct
         | Quantifier::First
-        | Quantifier::Last => (LogicalOp::And, guard),
+        | Quantifier::Last
+        | Quantifier::Count => (LogicalOp::And, guard),
         Quantifier::All => (
             LogicalOp::Or,
             Expr::Unary {

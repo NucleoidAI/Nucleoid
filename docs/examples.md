@@ -5456,6 +5456,36 @@ pairs("()()")
   [NUC 195](nuc-0195.md) and the
   [root contract](../nucleoid.spec.md#indexed-repeat-loops).
 
+## Count descriptions
+
+**Count descriptions tally the votes of every candidate**
+
+```nuc
+class Candidate
+class Ballot
+ana = Candidate()
+bo = Candidate()
+Ballot(pick=ana)
+Ballot(pick=bo)
+late = Ballot(pick=ana)
+tally = Candidate.map(c -> count b in Ballot: b.pick == c)
+assert: tally, [2, 1]
+late.pick = bo
+assert: tally, [1, 2]
+Candidate()
+tally
+# return: [1,2,0]
+```
+
+- Each candidate gets the number of ballots that pick it, in the order the
+  candidates were created. The description reads the callback's parameter
+  `c` in place, which a nested callback cannot:
+  `Ballot.count(b -> b.pick == c)` there raises
+  `ReferenceError("c is not defined")`.
+- `tally` follows every change: a changed pick moves a vote, and a new
+  candidate that no ballot picks counts `0`. See [NUC 235](nuc-0235.md) and
+  the [root contract](../nucleoid.spec.md#count-descriptions).
+
 ## List and population repetition
 
 **Repeat keeps the turn order of every round live**

@@ -85,6 +85,10 @@ impl Runtime {
             Quantifier::Last => {
                 return self.found_member(binder, members.into_iter().rev(), condition, scope);
             }
+            Quantifier::Count => {
+                let holding = self.holding(binder, members, condition, scope)?;
+                return Ok(Value::Number(number::from_usize(holding)));
+            }
         };
 
         for member in members {

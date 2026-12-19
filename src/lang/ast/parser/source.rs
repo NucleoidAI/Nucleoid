@@ -186,11 +186,19 @@ impl Parser {
                 return Ok(parsed);
             }
         }
-        if !self.mentions_ordinals() {
+        let failed = if self.mentions_ordinals() {
+            match self.attempt_run(parse, line_breaks, Run::ORDINAL) {
+                Ok(parsed) => return Ok(parsed),
+                Err(ordinal) => furthest(failed, ordinal),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_tallies() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::ORDINAL)
-            .map_err(|ordinal| furthest(failed, ordinal))
+        self.attempt_run(parse, line_breaks, Run::TALLIED)
+            .map_err(|tallied| furthest(failed, tallied))
     }
 
     pub(super) fn attempt_accepted_runs<T>(

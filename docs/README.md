@@ -8217,6 +8217,55 @@ b.at = 18
   [first and last descriptions](../nucleoid.spec.md#first-and-last-descriptions)
   section.
 
+### Count descriptions
+
+```
+class Room
+Room(beds=2, guests=2)
+loft = Room(beds=3, guests=1)
+full = count r in Room: r.guests >= r.beds
+assert: full, 1
+Room(beds=1, guests=1)
+loft.guests = 3
+assert: full, 3
+loft.beds = 4
+full
+```
+
+- This is the complete
+  `Nucleoid counts the instances that meet a condition with a count description`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `2`.
+- [NUC 235](nuc-0235.md) adds `count NAME in COLLECTION: CONDITION`, the
+  number of members of the collection whose condition is truthy, `0` when
+  no member's condition is, as LINQ's `Count(predicate)` and Kotlin's
+  `count { }` answer. The walk tests every member, in collection order, and
+  counts equal members apart.
+- `full` counts the rooms whose guests fill their beds: `1` at first, `3`
+  once a full room is created and `loft` takes a third guest, and `2` once
+  `loft` gains a fourth bed. The collection and the condition read as in
+  `those`: the condition reads enclosing binders, parameters, `this` and
+  the instance of a class-level rule, which a callback cannot, a null
+  collection stores `null`, and any other value that is not a list or a
+  class's instances raises `TypeError("<collection> is not a collection")`.
+  A declaration that holds a count description is live, and `if`,
+  `else if`, `while` and direct-alternative headers take one, testing the
+  count with the truthiness of `if`, so a count of `0` skips the suite.
+- `count` stays an ordinary name, and the methods `xs.count(f)` and
+  `Worker.count(f)` keep their meaning. Only an input that the accepted
+  parser and its later runs reject is read with count descriptions, so
+  without the description's colon `count v in xs` stays two juxtaposed
+  statements, and the top level of a template interpolation needs
+  parentheses: `` `${(count x in xs: x)}` ``. Mustache groups never read
+  them, so `"{{count x in xs: x}}"` stays text. The native REPL waits for
+  the indented suite of a header such as `if count v in xs: v > 4`, as it
+  does for `if first v in xs: v > 4`, and submits `if count v in xs`, whose
+  opener has no colon of its own, at once; every header that the accepted
+  parser reads, such as `if count > 1:` or `for count in xs:`, buffers as
+  before.
+- The authoritative contract is the
+  [count descriptions](../nucleoid.spec.md#count-descriptions) section.
+
 ### Hypotheticals
 
 - `suppose PREMISE:` followed by a suite runs the premise statement and the
@@ -8379,6 +8428,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | An `all distinct` or `every distinct` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | A `those` plural description over a value that is neither null nor a list or a declared class's instances, in any of its groups | `<collection> is not a collection` |
 | A `first` or `last` description over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
+| A `count` description over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `in`, `not in` or `!in` membership test over a value that is neither null nor a list, a string or a declared class's instances | `<collection> is not a collection` |
 | A `depth` stage limit that is neither `null`, undefined nor a non-negative integer number | `<limit> is not a non-negative integer` |
 | A two-name `for key, value of source` loop over a value that is not an object | `<source> is not an object` |
@@ -8851,6 +8901,7 @@ those name in collection: condition   a new list of the members that meet the co
 those x in xs, y in ys: condition     one record {x, y} per pair of members that meets it (NUC 228)
 first name in collection: condition   the first member that meets the condition, else null (NUC 232)
 last name in collection: condition    the last member that meets the condition, else null (NUC 232)
+count name in collection: condition   the number of members that meet the condition (NUC 235)
 (all name in collection: condition)   parenthesize to combine with what follows (NUC 62)
 suppose premise: suite                run premise and suite, then roll both back (NUC 65)
 suppose: suite                        a hypothetical without a premise (NUC 65)
