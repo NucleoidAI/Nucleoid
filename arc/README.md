@@ -682,9 +682,10 @@ the milestones.
   colors. Figures that touch come as one component, and a figure in several
   parts comes as several: in 58 of the 183 annotated pairs of the datasets,
   the objects are not the components. The agent is told to join and split
-  them. Whether a model does so, and whether the components help it at all,
-  is not measured. They make the `puzzle` answer larger, by 1,490 characters
-  for the median training puzzle and by 16,046 for the largest.
+  them. Whether a model does so is not measured: the one real run with the
+  components, on `3aa6fb7a`, needed neither. They make the `puzzle` answer
+  larger, by 1,490 characters for the median training puzzle and by 16,046
+  for the largest.
 - **Room.** The default model has 500,000 tokens of context, which about a
   hundred datasets of that size would fill. From then on, the examples need
   the delivery `tool`, a narrower scope or a model fine-tuned on them.
@@ -761,12 +762,17 @@ no model:
   refused without the token, with a browser's `Origin` header, on another
   path and with `GET`.
 
-Only a few runs with a real model have been made, three of them with the
-delivery `context`. None of them used `synthesize`, and only the last one had
-the shape check and the limit on repeated refusals. None had the components
-with the puzzle, the refusal of objects that hold others, or the limit on
-calls that change nothing. How well an agent solves puzzles this way is not
-measured.
+Only a few runs with a real model have been made, four of them on `3aa6fb7a`
+with the delivery `context`, and none used `synthesize`. Three came before the
+components: exact in 289 calls for $0.86, wrong in 4 cells in 18 calls for
+$0.04, and, with the shape check and the limit on repeated refusals, exact in
+75 calls for $0.22. The fourth, on 20 December 2026, had the components with
+the puzzle: exact in 13 calls and 64 seconds for $0.03. Every object it set
+was a component it had been given, and its one refused call held two matrices
+that each lacked a cell of their component. No object held another and no
+call was repeated, so the two newer checks had nothing to do. Four runs show
+no trend: the first two had the same code and settings. How well an agent
+solves puzzles this way is not measured.
 
 ## Instruction datasets
 
