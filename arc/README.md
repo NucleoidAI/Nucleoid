@@ -140,13 +140,15 @@ it also removes only the reporting entry that invocation added.
 
 ## How a run goes
 
-[Download the run milestones (PDF)](process.pdf). The opening and scoring
-milestones have a fixed order. Study, Learn and Predict are terminal sections
-that open as the agent changes kinds of work, not steps in a pipeline.
+[Download the terminal milestones (PDF)](process.pdf). Each card shows a
+heading or line from the terminal and what appears with it. Square brackets
+stand for values from the run; `│` separates panels in the same box or
+columns in a table. Arrows mark display order when the steps apply.
+Elsewhere the cards can appear and repeat as events arrive.
 
 ```mermaid
 ---
-title: Nucleoid ARC · Run milestones
+title: Nucleoid ARC · Terminal milestones
 config:
   theme: base
   fontFamily: Arial
@@ -162,105 +164,165 @@ config:
     edgeLabelBackground: "#ffffff"
   themeCSS: |
     .flowchartTitleText { font-size: 36px; font-weight: bold; fill: #182b3d; }
-    .cluster-label .text-inner-tspan,
     .node .label .text-outer-tspan:first-child .text-inner-tspan {
       font-weight: bold;
     }
     .edgeLabel rect { opacity: 1; }
   flowchart:
     curve: linear
-    diagramPadding: 30
-    nodeSpacing: 26
-    rankSpacing: 40
-    wrappingWidth: 340
+    diagramPadding: 24
+    nodeSpacing: 18
+    rankSpacing: 18
+    wrappingWidth: 360
     subGraphTitleMargin:
       top: 8
       bottom: 12
 ---
 flowchart TB
-  subgraph opening["Opening the run"]
+  subgraph opening["At the start"]
     direction LR
-    start("Start<br/>Puzzle header<br/>Training pairs and test input")
-    separated("Separating the inputs<br/>If enabled")
-    examples("Examples in context<br/>If supplied")
-    start --> separated --> examples
+    start("Nucleoid - Logic Language<br/>for World Models<br/>Inspired by Nature<br/>Generalize / Instantiate / Apply<br/>Version [version]<br/>Run time (UTC) [time]<br/>Puzzle [id]<br/>Agent [runner] · [name] · [model]<br/>Training: each Train [pair]<br/>Input │ Output<br/>Test input: its own grid")
+    separated("Separating the inputs · [count] components<br/>If enabled<br/>Components box, one row per input:<br/>Train [pair] input or Test input │<br/>Component [n] │ …")
+    context("[count] examples in the model's context<br/>Only when examples are supplied in context")
+    start --> separated --> context
   end
 
-  turn("Agent turn<br/>Agent chooses the tools<br/>Attach first waits for a client")
-  opening -->|"Workbench ready"| turn
+  subgraph live["As events arrive"]
+    direction TB
 
-  subgraph calls["Tool milestones"]
-    direction LR
-    study("Study<br/>Reading the puzzle<br/>Listing or reading examples<br/>Reading the grammar")
-    learn("Learn<br/>Separating a training grid<br/>World model<br/>Figuring out Train<br/>Train output states<br/>Optional synthesis: copies, states,<br/>drawings and validated pairs")
-    predict("Predict<br/>Separating the test input<br/>Figuring out the test input<br/>Test output states<br/>Rendering the output object")
-    study ~~~ learn ~~~ predict
+    %% Invisible links in this group arrange reference cards, not calls.
+    subgraph sections["Section displays"]
+      direction LR
+      subgraph study[" "]
+        direction TB
+        study_heading("STUDY<br/>Read the puzzle, the examples<br/>and the grammar"):::heading
+        puzzle_read("Reading the puzzle")
+        list("Listing the examples · [count] examples")
+        example("Reading example [id]<br/>or Reading the world model of example [id]")
+        grammar("Reading the grammar")
+        study_heading ~~~ puzzle_read ~~~ list ~~~ example ~~~ grammar
+      end
+      subgraph learn[" "]
+        direction TB
+        learn_heading("LEARN<br/>Generalize the world model<br/>and figure out the training objects"):::heading
+        world("World model · Revision [revision]<br/>· Output canvas [canvas]<br/>Code box: class declaration, then declarations")
+        train("Figuring out Train [pair] · [count] objects<br/>Train [pair] box: Input │ Output<br/>Each [object] box:<br/>Input crop │ Output crop │<br/>Implementation │ Input state<br/>Train [pair] · Open checks, if any<br/>check │ at │ expected │ found")
+        learn_heading ~~~ world ~~~ train
+      end
+      subgraph predict[" "]
+        direction TB
+        predict_heading("PREDICT<br/>Apply the world model to the test input"):::heading
+        test("Figuring out the test input · [count] objects<br/>Test input: its own grid<br/>Each [object] box:<br/>Input crop │ Implementation │ Input state<br/>Test · Open checks, if any<br/>check │ at │ expected │ found")
+        output("Rendering the output object · [object]<br/>[object] box:<br/>Input │ Output state │ Output<br/>[object] · Open checks, if any<br/>check │ at │ expected │ found")
+        predict_heading ~~~ test ~~~ output
+      end
+      study ~~~ learn ~~~ predict
+    end
+
+    subgraph both["In LEARN or PREDICT"]
+      direction LR
+      components("Separating [grid] · [count] components<br/>[grid]: Train [pair] input/output or Test input<br/>[grid] box:<br/>Input or Output │ Component │ …")
+      states("[place] · Output states<br/>[place]: Train [pair], Train, or Test<br/>One table: id │ state properties<br/>Leading pair column if several training pairs<br/>[place] · Open checks, if any<br/>check │ at │ expected │ found")
+      components ~~~ states
+    end
+
+    subgraph details["Conditional displays"]
+      direction LR
+      subgraph synthesis["Optional in LEARN"]
+        direction TB
+        copies("Synthesizing Train [pair] · [count] copies<br/>· moved [distance and direction],<br/>turned [degrees]° when applicable,<br/>or · unchanged<br/>Synthesized · Train [pair] box:<br/>Input │ Synthesized input<br/>Titles add · Variation [n] after the first")
+        copies_run("Figuring out Synthesized · Train [pair]<br/>· [count] copies<br/>Each [copy] box:<br/>Input crop │ Implementation │ Input state<br/>Synthesized · Train [pair] · Output states<br/>One table: id │ state properties")
+        copy("Rendering the output object · [copy]<br/>Synthesized · Train [pair] · [copy] box:<br/>Input │ Output state │ Output<br/>If rejected: [copy] · Rejected table<br/>check │ at │ expected │ found<br/>Synthesized [copy] rejected · its drawing<br/>does not match its output state · continuing")
+        pair("Synthesized · Train [pair]<br/>Box: Input │ Output<br/>Both merged from validated copies<br/>Then: [validated] of [total] copies validated<br/>If none are kept: kept no copy · continuing")
+        copies --> copies_run
+        copies_run -->|"Per drawing"| copy
+        copies_run -->|"No drawings needed"| pair
+        copy -->|"No drawings left"| pair
+      end
+      subgraph any_section["In the current section"]
+        direction TB
+        status("Reading the status")
+        refused("Refused [tool] · [error]<br/>Adds · repeated when marked as a repeat<br/>Nucleoid code box if a diagnostic exists<br/>Issues table for other issues:<br/>check │ at │ expected │ found<br/>Shapes box, one row per shape issue:<br/>Expected · [path] │ Found · [path]"):::warning
+        repeated("Repeated [tool] · nothing changed<br/>After a repeated accepted call"):::note
+        status ~~~ refused ~~~ repeated
+      end
+      synthesis ~~~ any_section
+    end
+
+    subgraph notices["Notes and alerts"]
+      direction LR
+      subgraph messages[" "]
+        direction TB
+        waiting("Waiting for an agent at [address]<br/>Authorization: Bearer [token]<br/>Only when waiting for a client"):::note
+        turn("Agent turn [turn]"):::note
+        remark("Agent [remark]<br/>Up to 12 nonblank lines<br/>If more: … [count] more lines"):::note
+        usage("Model usage<br/>[input] input / [output] output tokens<br/>After input: ([cached] cached), if any<br/>After output: / [reasoning] reasoning, if any"):::note
+        waiting ~~~ turn ~~~ remark ~~~ usage
+      end
+      subgraph alerts[" "]
+        direction TB
+        tool_failed("Tool call [tool] failed · [first error line]"):::warning
+        retrying("Model request failed · [first error line]<br/>· attempt [attempt]"):::warning
+        stuck("Tool call [tool] repeated<br/>· refused [count] times or<br/>[count] times without a change<br/>· ending the turn"):::warning
+        unfinished("Agent turn [turn] ended without<br/>a prediction · continuing"):::warning
+        tool_failed ~~~ retrying ~~~ stuck ~~~ unfinished
+      end
+      messages ~~~ alerts
+    end
+    sections ~~~ both ~~~ details ~~~ notices
   end
 
-  turn <-->|"MCP calls<br/>JSON replies"| calls
-  calls <-->|"submit / refusal"| gate{"Complete and<br/>checks permit?"}
-  gate -->|"Accepted"| submitted("Composing output objects<br/>Freeze prediction; reply frozen: true")
-
-  calls <-->|"Unfinished / new turn"| retry{"Another<br/>OpenCode turn?"}
-  retry -->|"No"| failure(["Failure box<br/>Exit 1"])
-  calls -->|"Fault or timeout"| failure
-
-  subgraph scoring["Scoring and exit"]
+  subgraph finish["When scored"]
     direction LR
-    compare("Compare<br/>Expected and predicted canvases")
-    summary("Summary<br/>Difference, duration and calls<br/>Usage if reported")
-    exit(["Exit<br/>min(difference, 255)"])
-    compare --> summary -->|"Run record saved"| exit
+    compare("COMPARE<br/>Expected and predicted canvases<br/>One box: Expected │ Result")
+    summary("Run complete<br/>EXACT MATCH or MISMATCH<br/>Difference [cells]<br/>Elapsed [time]<br/>Tool calls [count]<br/>Tokens [input] input / [output] output, if known<br/>· $[cost], if positive and reported")
+    compare --> summary
   end
-  submitted -->|"Conductor ends cleanly<br/>MCP closes"| scoring
 
-  classDef milestone fill:#ffffff,stroke:#718da6,color:#182b3d;
-  classDef result fill:#eaf4fb,stroke:#2675a5,color:#182b3d;
-  classDef decision fill:#fff7e6,stroke:#997542,color:#182b3d;
-  classDef error fill:#fdf0f2,stroke:#a54051,color:#632736;
-  class start,separated,examples,turn,study,learn,predict milestone;
-  class submitted,compare,summary,exit result;
-  class gate,retry decision;
-  class failure error;
+  opening --> live
+  live -->|"On accepted submission"| submitted("Composing [count] output objects<br/>Output │ Output │ …<br/>One panel per drawing in one box<br/>If open checks were allowed:<br/>Submitted with open checks<br/>Submission · Open checks table<br/>check │ at │ expected │ found")
+  submitted --> finish
+  live -->|"On failure at any point"| failed("Run failed<br/>Error details in a failure box")
+
+  classDef heading fill:#eaf4fb,stroke:#2675a5,color:#182b3d;
+  classDef note fill:#f4f7fa,stroke:#8da3b8,color:#182b3d;
+  classDef warning fill:#fff7e6,stroke:#997542,color:#182b3d;
+  classDef failure fill:#fdf0f2,stroke:#a54051,color:#632736;
+  class start,submitted,compare,summary heading;
+  class context note;
+  class failed failure;
+  style live fill:#ffffff,stroke:#a9bacb
+  style study fill:none,stroke:none
+  style learn fill:none,stroke:none
+  style predict fill:none,stroke:none
+  style messages fill:none,stroke:none
+  style alerts fill:none,stroke:none
 ```
 
-- **Start.** `arc.ts` loads and resolves configuration; `src/app.ts`
-  builds the run services. `--print-config` and `--print-tools` exit before
-  a run starts. `src/flow.ts` loads the puzzle via `src/data/puzzles.ts`.
-  The workbench gets the training pairs and test input, not the expected
-  test output. If enabled, initial separation shows the inputs and their
-  components before the agent's first call. Context [examples](#examples)
-  are announced only when present and sent as JSON at MCP initialization;
-  with `tool` delivery the agent can request them instead.
-- **Agent turn.** `src/workbench/server.ts` listens on `127.0.0.1` with a
-  per-run bearer token. `src/conductor/opencode-worker.ts` waits for MCP
-  before prompting; `src/conductor/attach.ts` waits for a client to submit
-  or for its deadline. OpenCode can end a turn on repeated refusals or
-  unchanged calls counted by `opencode-events.ts`. If its [budget](#conductors)
-  allows, `opencode.ts` sends JSON `continue` with current status, starting
-  a fresh session after repeats.
-- **Study, Learn and Predict.** `src/workbench/workbench.ts` serializes calls
-  and hands validated arguments to the handlers in `src/workbench/tools/`:
-  `study.ts`, `modeling.ts`, `synthesis.ts` and `composition.ts`. Modeling
-  and optional [synthesis](#synthesis) send programs to `src/nucleoid/world.ts`
-  and the selected runtime (`process.ts` by default) for JSON states. Hard
-  checks get a structured refusal; accepted calls can still report open checks.
-  `src/flow.ts` turns `WorkbenchEvent` and `AgentEvent` into live output via
-  `src/reporting/terminal/milestones.ts`, separate from MCP replies.
-  Status, refusals, repeats, agent remarks and usage can appear during the
-  loop; `remaining` informs the agent, not the order of the sections.
-- **Compose, compare and exit.** `src/workbench/tools/composition.ts`
-  refuses `submit` if instances, current rule executions or required test
-  drawings are missing, or the configured [gate](#checks) bars open checks.
-  Synthesis is never required. The agent gets the freeze acknowledgment,
-  not a score. Only after the conductor ends and MCP closes does `flow.ts`
-  read the expected grid and score the frozen prediction by shape and
-  cells. The summary precedes `src/reporting/journal.ts` writing the run
-  record.
-- **Failure.** An error or timeout, or turns exhausted without submission,
-  ends the run. After puzzle load, the flow tries to log the failure without
-  the expected output. `arc.ts` prints the failure box even for errors
-  before the flow starts or when the run record cannot be written.
+- **Display and order.** The titles and contents come from
+  [`milestones.ts`](src/reporting/terminal/milestones.ts) and its
+  [`terminal.ts`](src/reporting/terminal/terminal.ts) display helpers.
+  [`flow.ts`](src/flow.ts) opens or reopens a numbered section on a change
+  of work. Status and refusals stay in the current section, or open Study
+  if there is none. The reading steps print just their lines, not the data
+  read. Listing and reading examples appear when requested. Notes and
+  alerts are unnumbered; the repeat alert follows an accepted call's display.
+- **Inside a box.** Panels share a row unless the terminal is too narrow.
+  A wide `Train [pair]` preview gets its own box. State panels print the
+  object's properties, with a matrix for its grid when present; `Input
+  state`, `Output state` and composed `Output` panels can append an
+  orientation. `Open checks` is an optional table below a step, not a step
+  of its own: `check │ at │ expected │ found`. Shape rows belong to the
+  refusal; other issues go in `Issues`.
+- **Synthesized displays.** The box names add `· Variation [n]` after
+  the first variation. The pair appears as soon as no copy needs a
+  drawing: after the output states if no drawing is needed, or after the
+  last drawing. A rejected copy gets its own table and alert and is not
+  included in the pair.
+- **End of a run.** `COMPARE` and `Run complete` follow a scored
+  submission. `arc.ts` can show `Run failed` even before the header or
+  after `Run complete` if saving the run fails. A failed run exits with 1;
+  otherwise the exit status is the difference capped at 255.
 
 ### Regenerate the control-flow PDF
 
@@ -270,8 +332,8 @@ Add or change milestones in the Mermaid block above, then regenerate
 installed outside the project. To use a system browser, set
 `PUPPETEER_EXECUTABLE_PATH` to its executable. With `mmdc` on `PATH`, run
 this in `arc/` using PowerShell. It neither starts the solver nor contacts
-a model. Check the regenerated page, labels and arrows, not byte equality:
-Chromium's output can vary.
+a model. View the long page at fit width and check the box contents and
+arrows, not byte equality: Chromium's output can vary.
 
 ```powershell
 $fence = '(?ms)^```mermaid[ \t]*\r?\n(.*?)^```[ \t]*\r?$'
