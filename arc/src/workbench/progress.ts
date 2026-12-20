@@ -1,5 +1,11 @@
 import { frame } from "../domain/canvas.ts";
-import { blank, merge, type Grid } from "../domain/matrix.ts";
+import {
+  blank,
+  merge,
+  separate,
+  type Grid,
+  type Separation,
+} from "../domain/matrix.ts";
 import type {
   ArcPair,
   Routine,
@@ -70,6 +76,12 @@ export interface WorkbenchRecord {
  */
 interface Steps {
   readonly input_matrix: Grid;
+  /**
+   * The input's nonzero cells as the workbench separated them, each component
+   * a matrix of the input's size; `undefined` where the run leaves the
+   * separating to the agent.
+   */
+  readonly components: readonly Grid[] | undefined;
   /** The revision of the world model that gave the objects their input states. */
   encodedAt: number | undefined;
   /** The revision of the world model whose rules gave the objects their output states. */
@@ -153,16 +165,23 @@ export class Progress {
 
   /**
    * `routines` says how many variations of each training pair the agent may
-   * synthesize: `0` where the run does not offer synthesis.
+   * synthesize: `0` where the run does not offer synthesis. `separation` says
+   * how each input is separated into components before the agent reads it:
+   * `null` where the run leaves that to the agent.
    */
   constructor(
     readonly task: Task,
     private readonly routines = 0,
+    readonly separation: Separation | null = null,
   ) {
+    const componentsOf = (input_matrix: Grid): Grid[] | undefined =>
+      separation ? separate(input_matrix, separation) : undefined;
+
     this.train = task.train.map(({ input, output }, index: number) => ({
       scope: "train",
       pair: index + 1,
       input_matrix: input,
+      components: componentsOf(input),
       output_matrix: output,
       instances: undefined,
       encodedAt: undefined,
@@ -171,6 +190,7 @@ export class Progress {
     this.test = {
       scope: "test",
       input_matrix: task.test_input_matrix,
+      components: componentsOf(task.test_input_matrix),
       instances: undefined,
       encodedAt: undefined,
       executedAt: undefined,

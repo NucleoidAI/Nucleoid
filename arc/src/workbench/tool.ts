@@ -36,6 +36,11 @@ export interface ToolDefinition<Input = unknown> {
   readonly name: string;
   readonly description: string;
   readonly input: z.ZodType<Input>;
+  /**
+   * Whether the tool only reads. A call that reads leaves the work as it is by
+   * its nature, so making it again says nothing about the agent.
+   */
+  readonly reads?: boolean;
 }
 
 /** A tool bound to the object that carries it out. */

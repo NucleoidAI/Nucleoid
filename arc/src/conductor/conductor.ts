@@ -29,8 +29,11 @@ export type AgentEvent =
   | { type: "usage"; usage: AgentUsage }
   /** The harness refused or failed a tool call before the workbench saw it. */
   | { type: "tool_failed"; tool: string; error: string }
-  /** The agent made the same refused call this many times; its turn ends. */
-  | { type: "repeated"; tool: string; times: number }
+  /**
+   * The agent made the same call this many times to no other end: it was
+   * `refused` each time, or it changed nothing. Its turn ends.
+   */
+  | { type: "repeated"; tool: string; times: number; refused: boolean }
   /** A model request failed and the harness is sending it again. */
   | { type: "retrying"; attempt: number; error: string }
   /** A turn ended without a prediction; another one follows. */

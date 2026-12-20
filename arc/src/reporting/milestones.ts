@@ -40,6 +40,19 @@ export interface Milestones {
   /** The model has these examples in its context from the start. */
   examplesGiven(examples: { count: number }): void;
 
+  /**
+   * The workbench separated every input into components, before the agent's
+   * first call: the training inputs in order, then the test input.
+   */
+  inputsSeparated(separation: {
+    inputs: readonly {
+      scope: "train" | "test";
+      pair_number: number | undefined;
+      matrix: ReadonlyGrid;
+      components: readonly ReadonlyGrid[];
+    }[];
+  }): void;
+
   /** The agent turned to another kind of work. */
   stage(stage: Stage): void;
 
@@ -50,8 +63,11 @@ export interface Milestones {
   agentUnfinished(turn: { turn_number: number }): void;
   agentRetrying(retry: { attempt: number; error: string }): void;
   agentToolFailed(failure: { tool: string; error: string }): void;
-  /** The agent made the same refused call too often; its turn ends. */
-  agentRepeated(call: { tool: string; times: number }): void;
+  /**
+   * The agent made the same call too often to no other end: `refused` each
+   * time, or without a change to its work. Its turn ends.
+   */
+  agentRepeated(call: { tool: string; times: number; refused: boolean }): void;
   usage(usage: AgentUsage): void;
 
   puzzleRead(): void;
@@ -153,6 +169,8 @@ export interface Milestones {
     issues: readonly Finding[];
     diagnostic: string | undefined;
   }): void;
+  /** A call was carried out as before and left the work as it stood then: it changed nothing. */
+  callRepeated(call: { tool: string }): void;
 
   comparison(canvases: {
     test_output_matrix: ReadonlyGrid;

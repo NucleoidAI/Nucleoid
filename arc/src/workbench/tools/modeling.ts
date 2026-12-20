@@ -10,6 +10,7 @@ import { drawn } from "../../domain/state.ts";
 import { canvasOf, type World } from "../../nucleoid/world.ts";
 import type { Display, Execution } from "../events.ts";
 import {
+  contained,
   misdescribed,
   sameShape,
   shared,
@@ -140,6 +141,17 @@ export class ModelingTools extends Toolset {
     });
     if (issues.length > 0) {
       throw new Rejection("invalid_instances", issues);
+    }
+
+    // Every matrix is cells of the grid by now, so they can be held together.
+    const matrices: Grid[] = drafts.map(
+      ({ input_instance_matrix }) => input_instance_matrix,
+    );
+    const nested: Finding[] = drafts.flatMap((_, index: number) =>
+      contained(matrices, index, ["instances", index, "input_instance_matrix"]),
+    );
+    if (nested.length > 0) {
+      throw new Rejection("invalid_instances", nested);
     }
 
     const states: ObjectState[] = await this.encode(slot, drafts, [

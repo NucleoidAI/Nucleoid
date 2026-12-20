@@ -126,7 +126,7 @@ async function connect(): Promise<void> {
 
 /**
  * Gives the agent one message and follows it until it stops, or stops it when
- * it repeats a refused call.
+ * it repeats a call that is refused or changes nothing.
  */
 async function converse(text: string): Promise<Ending> {
   const { id: sessionID, reader } = session;

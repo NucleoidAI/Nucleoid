@@ -23,24 +23,27 @@ interface Call {
   readonly arguments: string;
 }
 
+/** How often a call has ended the same way in a row, with the work as it stood. */
+interface Repetition {
+  readonly tool: string;
+  /** Whether the call was refused; otherwise it was carried out. */
+  readonly refused: boolean;
+  readonly times: number;
+}
+
 /**
  * Reads the events of one OpenCode session as events of the run, and counts
- * how often the agent makes a call that has been refused.
+ * how often the agent makes a call to no other end: one that is refused as
+ * before, or one that is carried out and changes nothing.
  */
 export class EventReader {
   /** The agent's calls, by their IDs: what follows on a call names only that. */
   private readonly calls = new Map<string, Call>();
-  /**
-   * How often each call has been refused since the work last changed. A call
-   * that was carried out is not among them.
-   */
-  private readonly refusals = new Map<
-    string,
-    { tool: string; times: number }
-  >();
+  /** How each call last ended, and how often in a row it has ended that way. */
+  private readonly repetitions = new Map<string, Repetition>();
 
   constructor(
-    /** At which refusal of the same call the agent counts as repeating it. */
+    /** At which time the same call ends the same way the agent counts as repeating it. */
     private readonly repeats: number,
   ) {}
 
@@ -85,18 +88,14 @@ export class EventReader {
         const { ok, repeated } = verdict(
           answer.type === "text" ? answer.text : "",
         );
-        if (ok === false) {
-          this.refuse(event.data.id, repeated === true);
-        } else {
-          this.refusals.delete(this.keyOf(event.data.id));
-        }
+        this.count(event.data.id, ok === false, repeated === true);
         return [];
       }
       case "session.tool.failed":
         // OpenCode refused the call itself, whatever the work is. A call that
         // was cut off got no answer at all.
         if (event.data.error.type !== "aborted") {
-          this.refuse(event.data.id, true);
+          this.count(event.data.id, true, true);
         }
         return [
           {
@@ -128,28 +127,30 @@ export class EventReader {
   }
 
   /**
-   * Counts a refused call. `unchanged` says that the same call would meet the
-   * same refusal again; when the work has changed in between, the count
-   * starts over.
+   * Counts how a call ended: `refused`, or carried out. `unchanged` says that
+   * the same call ended this way before with the work as it stands, so it
+   * would end this way again. The count starts over when the work has changed
+   * in between, or when the call ends the other way.
    */
-  private refuse(id: string, unchanged: boolean): void {
+  private count(id: string, refused: boolean, unchanged: boolean): void {
     const key: string = this.keyOf(id);
-    const before: number = this.refusals.get(key)?.times ?? 0;
-    this.refusals.set(key, {
+    const before: Repetition | undefined = this.repetitions.get(key);
+    this.repetitions.set(key, {
       tool: this.toolOf(id),
-      times: unchanged ? before + 1 : 1,
+      refused,
+      times: unchanged && before?.refused === refused ? before.times + 1 : 1,
     });
   }
 
   /**
-   * The call that has been refused too often, looked for when a step ends. By
-   * then each of the step's calls has its answer and its usage is counted, so
-   * the turn can end.
+   * The call that has ended the same way too often, looked for when a step
+   * ends. By then each of the step's calls has its answer and its usage is
+   * counted, so the turn can end.
    */
   private repetition(): AgentEvent[] {
-    const repeated = [...this.refusals.values()].find(
-      ({ times }) => times >= this.repeats,
-    );
+    const repeated: Repetition | undefined = [
+      ...this.repetitions.values(),
+    ].find(({ times }) => times >= this.repeats);
     return repeated ? [{ type: "repeated", ...repeated }] : [];
   }
 }

@@ -19,7 +19,7 @@ export interface RunRecord extends WorkbenchRecord {
   agent: AgentIdentity & {
     /**
      * The agent harness's own names for its sessions, in order. A run has
-     * more than one when its agent repeated a refused call.
+     * more than one when its agent repeated a call.
      */
     sessions: readonly string[];
     /** How many messages the agent received. */

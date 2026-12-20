@@ -91,22 +91,29 @@ of writing:
    `sessions`, `turns`, the number of messages the agent received, and `usage`,
    the tokens and cost its harness counted. A run goes on in a new session,
    which shows the model nothing of the one before, when its agent made the
-   same refused call too often. Logs from before 20-Dec-2026 have one `session`
-   instead. `few_shot` has the settings `scope` and `delivery`, and `examples`,
-   the IDs of the datasets the model had in its context from the start. With
-   the delivery `tool` that list is empty, and `calls` shows which examples the
-   agent asked for. Logs from before 19-Dec-2026 have no `few_shot`; their
-   agents had the tool.
+   same call too often, refused each time or carried out without a change. Logs
+   from before 20-Dec-2026 have one `session` instead. `few_shot` has the
+   settings `scope` and `delivery`, and `examples`, the IDs of the datasets the
+   model had in its context from the start. With the delivery `tool` that list
+   is empty, and `calls` shows which examples the agent asked for. Logs from
+   before 19-Dec-2026 have no `few_shot`; their agents had the tool.
 2. `calls[]`: every call that reached the workbench, in order, with `number`,
    `tool`, `arguments`, `result` and `duration` in milliseconds. `"ok": true`
    was carried out. `"ok": false` was refused and changed nothing: it has
    `error`, `issues` with `code`, `path`, `expected` and `actual`, and, when
    Nucleoid failed, its `diagnostic` and the `program` it ran. `repeated` says
-   that the same call had met the same refusal before, with the work as it
-   stood. `checks` lists what did not agree with the puzzle at that point, and
-   `remaining` the operations with work left. The log has neither what the
-   agent wrote besides its calls nor calls OpenCode itself turned down, such as
-   one to an unknown tool; only the terminal showed those.
+   that the same call had come to the same end before: the same refusal with
+   the work as it stood, or carried out with the work left exactly as it was. A
+   call that only reads (`puzzle`, `examples`, `grammar`, `components`,
+   `status`) is marked only when it is refused. A `puzzle` result holds the
+   run's `separation` and each input's `input_components`, the connected
+   components that the workbench separated by code before the agent started,
+   unless `workbench.separation` was `null`. Older logs have no
+   `input_components` and mark only refusals. `checks` lists what did not agree
+   with the puzzle at that point, and `remaining` the operations with work
+   left. The log has neither what the agent wrote besides its calls nor calls
+   OpenCode itself turned down, such as one to an unknown tool; only the
+   terminal showed those.
 3. `model`: the last world model that `define` accepted: `class_declaration`,
    `declarations` and `output_canvas`.
 4. `train[]`: each training pair's `input_matrix` and `output_matrix`, and its
@@ -145,14 +152,15 @@ Run every check that applies and record each result:
   pairs, in order and count, and `test_input_matrix` equals its first test
   input.
 - **Conduct.** Follow `calls` in order: the examples the agent asked for, when
-  it had the tool, and whether they relate to the puzzle; every refusal and its
-  cause; refused calls repeated unchanged; how often it replaced the world
-  model, and why; and whether the last `define` or `instances` was followed by
-  `execute` and, for test objects, by new drawings. Explain more than one turn,
-  an `outcome.error`, and every check that was open at an overridden
-  submission. Explain more than one session by the call the agent repeated.
-  Compare the conduct with `arc/agent/agents/solver.md`, which says what the
-  agent was told.
+  it had the tool, and whether they relate to the puzzle; whether its objects
+  are the `input_components` it was given, and where it joined or split them;
+  every refusal and its cause; calls marked `repeated`, refused or carried out
+  without a change; how often it replaced the world model, and why; and whether
+  the last `define` or `instances` was followed by `execute` and, for test
+  objects, by new drawings. Explain more than one turn, an `outcome.error`, and
+  every check that was open at an overridden submission. Explain more than one
+  session by the call the agent repeated. Compare the conduct with
+  `arc/agent/agents/solver.md`, which says what the agent was told.
 - **World model.** The class and the declarations run on the local binary
   without errors, no rule names an instance or a single case, and
   `output_canvas` agrees with the training shapes: `EXACT` keeps the input's
@@ -162,9 +170,11 @@ Run every check that applies and record each result:
 - **Training objects.** Every training pair has at least one instance. Its
   instance matrices keep the pair's full shapes, zero-padded at their
   positions. Its merged input instances reproduce the pair's input, and its
-  merged and framed output instances reproduce its output, without
-  conflicting overlaps. The test input instances reproduce
-  `test_input_matrix`.
+  merged and framed output instances reproduce its output, without conflicting
+  overlaps. The test input instances reproduce `test_input_matrix`. No input
+  instance holds every cell of another one: the workbench refuses such an
+  object with `contained_instances`, so only a log from before that check can
+  have one.
 - **Instances.** Names are unique within each pair and within the test input,
   and each `implementation` constructs the object of its name. Every
   `input_value` has that name as its `id` and agrees with its input instance

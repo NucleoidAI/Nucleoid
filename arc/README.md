@@ -147,7 +147,9 @@ it also removes only the reporting entry that invocation added.
 ## How a run goes
 
 1. `flow.ts` loads the puzzle and opens a workbench with the training pairs
-   and the test input. The expected test output stays in the flow.
+   and the test input. The expected test output stays in the flow. As it
+   opens, the workbench [separates](#separation) every input into its
+   connected components, by code, and the terminal shows them.
 2. The workbench is served on `127.0.0.1`, on a port the system picks, to
    requests that carry the run's random token. It hands the
    [examples](#examples) to the agent that connects, before anything else.
@@ -160,7 +162,7 @@ it also removes only the reporting entry that invocation added.
    with its work so far: `{"operation":"continue","reason":"…","status":{…}}`.
    The reason is `prediction_not_submitted` when the agent stopped by itself,
    and `call_repeated` when it was [stopped](#conductors) because it kept
-   making a refused call.
+   making a call that was refused or changed nothing.
 6. `submit` freezes the prediction. Only then does the flow read the expected
    output, compare, and write the log.
 
@@ -171,7 +173,7 @@ tools to the agent as `arc_<tool>`.
 
 | Tool         | Arguments                                                                                              | What it does                                                                                                                           |
 | ------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `puzzle`     | none                                                                                                   | The training pairs and the test input                                                                                                  |
+| `puzzle`     | none                                                                                                   | The training pairs and the test input, each input with its [components](#separation)                                                   |
 | `examples`   | `id?`, `view?` (`model` or `full`)                                                                     | Lists the solved examples and what becomes of their objects, or returns one: its world model, or all of it                             |
 | `grammar`    | none                                                                                                   | The grammar of the Nucleoid code that the examples use                                                                                 |
 | `components` | `scope`, `pair?`, `side?`, `connectivity?`, `same_color?`, `gap?`                                      | Separates a grid into connected components and measures each                                                                           |
@@ -194,9 +196,73 @@ decides. A submission does not wait for an operation marked `optional`.
 A refused call answers `{"ok": false, "error": …, "issues": [{"code", "path",
 "expected"?, "actual"?}]}` and changes nothing. When Nucleoid is what failed,
 the answer also carries its `diagnostic` and the `program` it ran, so the line
-and column of the diagnostic can be read. When the same call has met the same
-refusal before, and the work stands as it did then, the answer also says
-`"repeated": true`.
+and column of the diagnostic can be read.
+
+Either answer also says `"repeated": true` when the same call has come to the
+same end before: it met the same refusal while the work stood as it does now,
+or it was carried out and left the work exactly as it is now. A tool that
+only reads, `puzzle`, `examples`, `grammar`, `components` or `status`, is
+marked only when it is refused. A call that ends the same way three times in
+a row [ends the agent's turn](#conductors).
+
+### Separation
+
+The workbench separates every training input and the test input as it opens,
+by code, before the agent is asked anything. `puzzle` hands the components
+over with the grids. Shortened to one:
+
+```json
+{
+  "ok": true,
+  "puzzle_id": "3aa6fb7a",
+  "separation": { "connectivity": 8, "same_color": false, "gap": 0 },
+  "train": [
+    {
+      "pair": 1,
+      "input_matrix": ["…"],
+      "input_components": [
+        {
+          "component": 1,
+          "x": 1,
+          "y": 1,
+          "width": 2,
+          "height": 2,
+          "volume": 3,
+          "colors": [8],
+          "crop": [
+            [8, 0],
+            [8, 8]
+          ]
+        }
+      ],
+      "output_matrix": ["…"]
+    }
+  ],
+  "test": { "input_matrix": ["…"], "input_components": ["…"] }
+}
+```
+
+A component is a group of nonzero cells that touch. Its `x`, `y`, `width`,
+`height` and `volume` are the measures that an object's statement gives, and
+its `crop` is the object's `grid`: its cells, cropped to their bounding box.
+The `crop` laid at `x` and `y` on a matrix of zeros is the object's
+`input_instance_matrix`. The `components` tool returns that matrix whole, and
+separates any grid another way, a training output too.
+
+The components are a first cut, not the objects. Step 1 of
+`agent/agents/solver.md` tells the agent to start from them, to join those
+that make one figure, and to split one that holds several, where the pairs
+show it. In 125 of the 183 annotated pairs of the datasets, the objects are
+exactly these components.
+
+`workbench.separation` says how cells join, and `null` turns the separation
+off: `puzzle` then answers with the grids alone.
+
+| Setting        | Default | Meaning                                                               |
+| -------------- | ------- | --------------------------------------------------------------------- |
+| `connectivity` | `8`     | `8` joins cells that share a side or a corner, `4` only a side        |
+| `same_color`   | `false` | Whether joined cells must have the same color                         |
+| `gap`          | `0`     | How many cells may lie between two cells that still join, `0` to `30` |
 
 ### Examples
 
@@ -268,6 +334,7 @@ stays listed until it is resolved.
 | An instance matrix has its grid's size                                                                           | `shape_mismatch`                            | hard |
 | Every nonzero cell of an input instance is the grid's cell                                                       | `cell_mismatch`                             | hard |
 | An input instance has at least one cell                                                                          | `empty_instance`                            | hard |
+| No input instance holds every cell of another one                                                                | `contained_instances`                       | hard |
 | Each implementation constructs an object, under a name of its own                                                | `nucleoid_error`, `duplicate_instance_name` | hard |
 | The `x`, `y`, `width`, `height`, `volume` and `grid` an implementation gives are what the object's cells measure | `state_mismatch`                            | hard |
 | The rules give every object a state, and no other object                                                         | `no_object`, `unknown_object`               | hard |
@@ -284,6 +351,11 @@ When an object does not fit its statement, the fault may be in its matrix. If
 other objects hold some of the same cells, a `shared_cells` issue comes first
 and names those cells and objects. Shared cells alone refuse nothing: two
 lines of one color may cross.
+
+An object that holds every cell of another one is refused, and the issue
+lists the objects it holds by index. Such an object is usually the whole
+grid, or a figure that is set once whole and once in its parts. Two objects
+with the same cells hold each other.
 
 An object whose output state has `volume` `0` is not drawn: it needs no
 drawing, and only its volume is compared.
@@ -384,11 +456,11 @@ src/
     opencode.ts              Runs an OpenCode agent, turn by turn
     opencode-host.ts         Starts the thread that hosts OpenCode, and talks to it
     opencode-worker.ts       That thread: one OpenCode, one session at a time
-    opencode-events.ts       Reads OpenCode's events, counts repeated refusals
+    opencode-events.ts       Reads OpenCode's events, counts repeated calls
     attach.ts                Waits for an agent that is started elsewhere
   workbench/               What the agent works with
     workbench.ts             Dispatches calls, keeps the trace, answers refusals
-    progress.ts              The world model and the objects so far
+    progress.ts              The components, the world model and the objects so far
     findings.ts              The checks
     tool.ts                  The `@tool` decorator, `Rejection`
     toolset.ts               The base of a tool set, `open` and `defined`
@@ -433,6 +505,7 @@ prints what a run would use. Paths start from this directory.
 | `conductor`                    | `opencode`   | Who manages the flow                                               |
 | `workbench.tools`              | all eleven   | The tools the agent is offered; `submit` must be among them        |
 | `workbench.gate`               | `override`   | What open checks mean for a submission                             |
+| `workbench.separation`         | touching     | How the inputs are [separated](#separation); `null` for not at all |
 | `workbench.synthesis.routines` | one routine  | How each variation moves and turns the objects of a training pair  |
 
 `reporter`, `nucleoid` and `conductor` each select a registered
@@ -445,13 +518,16 @@ implementation, by name alone or as `{"use": name, "options": {…}}`.
 tell the model something else.
 
 The turns share one session, the conversation that the model sees, unless the
-agent repeats itself. A model that finds its refused calls in the conversation
-can go on making them. So the third refusal of the same call ends the turn,
-and the next turn starts a new session. The count starts over when the work
-changes or the call is carried out. In the new session the model sees its
-instructions, the examples and the message with its work so far, and nothing
-of what it repeated. The terminal says when this happens, and the log lists
-the `sessions` of the run.
+agent repeats itself. A model that finds its own calls in the conversation can
+go on making them: a refused call, or a round of accepted calls that leaves
+the same checks open each time. So the turn ends when the same call ends the
+same way for the third time in a row: refused as before, or carried out
+without a change to the work. The next turn starts a new session. A call's
+count starts over when it ends another way or the work has changed. A call
+that only reads counts only when it is refused. In the new session the model
+sees its instructions, the examples and the message with its work so far, and
+nothing of what it repeated. The terminal says when this happens, and the log
+lists the `sessions` of the run.
 
 | Option        | Default                         | Meaning                                                                           |
 | ------------- | ------------------------------- | --------------------------------------------------------------------------------- |
@@ -461,7 +537,7 @@ the `sessions` of the run.
 | `home`        | `.opencode-home`                | Where OpenCode keeps the sessions and data of these runs                          |
 | `workspace`   | `null`                          | Where each run gets its working directory; `null` picks a shared system directory |
 | `turns`       | `3`                             | How many messages the agent may get                                               |
-| `repeats`     | `3`                             | At which refusal of the same call the turn ends                                   |
+| `repeats`     | `3`                             | How often in a row the same call ends the same way before the turn ends           |
 | `timeout`     | `3600`                          | Seconds the agent may take over all its turns                                     |
 | `environment` | `["OPENROUTER_API_KEY"]`        | The variables OpenCode inherits besides the system's own                          |
 
@@ -470,8 +546,7 @@ the `sessions` of the run.
 submitted. Any client of the Model Context Protocol can attach: Streamable
 HTTP, JSON answers, no session. Its options are `agent` and `model`, the
 names the header and the log show, and `timeout`. The run cannot end the turn
-of such an agent: when it repeats a refused call, it only reads
-`"repeated": true`.
+of such an agent: when it repeats a call, it only reads `"repeated": true`.
 
 Whether the examples reach the agent's model is up to its client, which may
 cut or leave out a server's instructions. With the delivery `tool`, the agent
@@ -564,7 +639,8 @@ palette({ scope, pair }: PaletteInput): Promise<Answer> { … }
 
 Then add its name to `TOOL_NAMES` in `workbench/settings.ts`, a `Display` kind
 in `workbench/events.ts`, and the milestone that shows it. `@tool` goes above
-a method's other decorators.
+a method's other decorators. A tool that changes nothing says `reads: true`
+in its definition, so that carrying it out again is not counted as a repeat.
 
 **A conductor.** Implement `Conductor`, register it, and import the module in
 `builtins.ts`:
@@ -594,13 +670,21 @@ the milestones.
 - **Loops.** The default model answers at temperature 0 and can go round in
   circles. On 19 December 2026 a run on `3aa6fb7a` made the same two refused
   calls 132 times each, which took $0.78 of its $0.86 and ended only when
-  OpenCode shortened the conversation. That is why the third refusal of the
-  same call [ends the turn](#conductors). Whether the model does better in a
-  new session is not measured yet. Accepted calls are not counted: on
-  20 December a run on the same puzzle defined the same world model, set the
-  same object and ran the rules 15 times, each time with the same open check,
-  until the step limit ended the turn. Refused calls that differ a little each
-  time go on until the limits on steps, turns and time as well.
+  OpenCode shortened the conversation. On 20 December a run on the same puzzle
+  defined the same world model, set the same object and ran the rules 15
+  times, each time with the same open check, until the step limit ended the
+  turn. That is why a call that is refused the same way, or carried out
+  without a change, for the third time in a row
+  [ends the turn](#conductors). Whether the model does better in a new
+  session is not measured yet. Calls that differ a little each time, and calls
+  that only read, go on until the limits on steps, turns and time.
+- **Components.** The separation joins cells that touch, whatever their
+  colors. Figures that touch come as one component, and a figure in several
+  parts comes as several: in 58 of the 183 annotated pairs of the datasets,
+  the objects are not the components. The agent is told to join and split
+  them. Whether a model does so, and whether the components help it at all,
+  is not measured. They make the `puzzle` answer larger, by 1,490 characters
+  for the median training puzzle and by 16,046 for the largest.
 - **Room.** The default model has 500,000 tokens of context, which about a
   hundred datasets of that size would fill. From then on, the examples need
   the delivery `tool`, a narrower scope or a model fine-tuned on them.
@@ -629,6 +713,19 @@ no model:
   passed it, and so did matching statements of a copy of each, moved and
   turned. A statement with another shape in the same box was refused for each
   of the 310, and for its `grid` alone.
+- **Separation.** For all 400 training puzzles, 1,702 inputs, the 5,505
+  components that `puzzle` hands over equal those of a flood fill that shares
+  no code with the first, and their crops laid at their places rebuild every
+  input. In 16 of the 30 puzzle datasets the annotated objects are the
+  components in every pair. With each object's matrix built from its component
+  alone, every call for those 16 was accepted and all 16 predictions matched
+  exactly, and what their 92 annotated statements say of place, size, volume
+  and `grid` is what the component gives.
+- **Objects that hold others.** No annotated pair of the 34 datasets has one,
+  and the objects of all 183 pairs were accepted. With the first object of a
+  pair given the cells of the second one as well, the call was refused, and
+  the issue named that object, in each of the 72 pairs with two objects or
+  more.
 - **Examples.** The `changes` of all 34 datasets, 310 objects, equal those of
   a second computation that shares no code with the first. In runs against the
   scripted model described next, the system prompt of every request held each
@@ -651,7 +748,13 @@ no model:
   ended too, as did one with accepted calls in between and one of four equal
   calls in a single request. No request followed the last refusal. A
   submission refused nine times while the work went on ended nothing, and
-  neither did a run whose only refusals came from the step limit.
+  neither did a run whose only refusals came from the step limit. The 75 calls
+  of the run of 20 December in [Limits](#limits), made one by one, ended their
+  turn after the nineteenth, when one `define` had ended the same way three
+  times in a row, and the puzzle was then solved in a new session. Two of the
+  calls before it set an object that holds another and were refused. A round
+  of accepted calls that every session repeated ended all three turns and the
+  run. A loop of `status` calls ended only at the step limit.
 - **The dataset PDF.** `dataset:pdf` writes the same bytes as the generator of
   the fixed pipeline did for the same datasets and text.
 - **`attach`.** A protocol client listed the tools, solved a puzzle, and was
@@ -660,8 +763,10 @@ no model:
 
 Only a few runs with a real model have been made, three of them with the
 delivery `context`. None of them used `synthesize`, and only the last one had
-the shape check and the limit on repeated calls. How well an agent solves
-puzzles this way is not measured.
+the shape check and the limit on repeated refusals. None had the components
+with the puzzle, the refusal of objects that hold others, or the limit on
+calls that change nothing. How well an agent solves puzzles this way is not
+measured.
 
 ## Instruction datasets
 

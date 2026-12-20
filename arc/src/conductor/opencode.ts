@@ -52,7 +52,8 @@ const Options = z.strictObject({
    */
   turns: z.int().min(1).default(3),
   /**
-   * At which refusal of the same call the turn ends. The next turn then
+   * At which time the same call ends the same way the turn ends: refused as
+   * before, or carried out without a change to the work. The next turn then
    * starts a fresh session, away from the calls that the model repeats.
    */
   repeats: z.int().min(2).default(3),
@@ -110,7 +111,7 @@ class Unfinished extends AgentError {
     const count = `${turns} ${turns === 1 ? "turn" : "turns"}`;
     super(
       ending === "repeated"
-        ? `The agent was stopped for repeating a refused call, without a prediction after ${count}`
+        ? `The agent was stopped for repeating a call, without a prediction after ${count}`
         : `The agent stopped without submitting a prediction after ${count}`,
     );
   }
@@ -130,7 +131,7 @@ interface Setup {
 /**
  * Lets an OpenCode agent manage the flow. Each turn gives the agent one
  * message, a JSON document, and lasts until the agent stops working with the
- * workbench's tools or repeats a refused call too often. While the puzzle has
+ * workbench's tools or repeats a call too often. While the puzzle has
  * no prediction, another turn follows: in the same session, or in a fresh one
  * after a repeated call.
  *

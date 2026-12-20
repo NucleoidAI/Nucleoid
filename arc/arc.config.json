@@ -52,6 +52,7 @@
       "status"
     ],
     "gate": "override",
+    "separation": { "connectivity": 8, "same_color": false, "gap": 0 },
     "synthesis": {
       "routines": [{ "x": 1, "y": 1, "rotation": 90 }]
     }

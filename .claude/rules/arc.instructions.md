@@ -208,9 +208,10 @@ also for errors raised before the flow starts. No other module calls a
 milestone.
 
 - The workbench and the conductors display nothing. The workbench reports each
-  tool call it carried out or refused as a `WorkbenchEvent`, and a conductor
-  reports what its agent does as an `AgentEvent`. An event holds the data its
-  milestone shows.
+  tool call it carried out or refused, and the components it separates the
+  inputs into as it opens, as a `WorkbenchEvent`, and a conductor reports what
+  its agent does as an `AgentEvent`. An event holds the data its milestone
+  shows.
 - A new tool brings a `Display` kind in `arc/src/workbench/events.ts`, and
   anything else a conductor reports an `AgentEvent`, each with the milestone
   that `flow.ts` calls for it.

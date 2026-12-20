@@ -265,12 +265,28 @@ export class Flow {
     }
   }
 
-  /** Shows a tool call the workbench carried out or refused. */
+  /**
+   * Shows what the workbench reports: an input it separated as it opened, or
+   * a tool call it carried out or refused.
+   */
   private show(event: WorkbenchEvent): void {
     const { milestones } = this.services;
 
     if (event.type === "fault") {
       this.fail(event.error);
+      return;
+    }
+    if (event.type === "separated") {
+      // The workbench separates as it opens, before the agent's first call:
+      // this belongs to no kind of the agent's work.
+      milestones.inputsSeparated({
+        inputs: event.inputs.map(({ scope, pair, matrix, components }) => ({
+          scope,
+          pair_number: pair,
+          matrix,
+          components,
+        })),
+      });
       return;
     }
     if (event.type === "refused") {
@@ -286,7 +302,16 @@ export class Flow {
       return;
     }
 
-    const display: Display = event.display;
+    this.display(event.display);
+    if (event.repeated) {
+      milestones.callRepeated({ tool: event.call.tool });
+    }
+  }
+
+  /** Shows what a call that was carried out gives the run to show. */
+  private display(display: Display): void {
+    const { milestones } = this.services;
+
     switch (display.kind) {
       case "puzzle_read":
         this.enter("study");
@@ -447,7 +472,11 @@ export class Flow {
         milestones.agentToolFailed({ tool: event.tool, error: event.error });
         break;
       case "repeated":
-        milestones.agentRepeated({ tool: event.tool, times: event.times });
+        milestones.agentRepeated({
+          tool: event.tool,
+          times: event.times,
+          refused: event.refused,
+        });
         break;
       case "retrying":
         milestones.agentRetrying({

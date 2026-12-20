@@ -133,8 +133,29 @@ export interface Refusal {
   program: string | undefined;
 }
 
+/** An input the workbench separated, with its components, each a matrix of the input's size. */
+export interface SeparatedInput {
+  scope: "train" | "test";
+  /** The training pair's number, counted from 1. */
+  pair: number | undefined;
+  matrix: Grid;
+  components: readonly Grid[];
+}
+
 export type WorkbenchEvent =
-  | { type: "accepted"; call: ToolCall; display: Display }
+  /**
+   * The workbench separated the inputs into components, as it opened on the
+   * puzzle: before the agent's first call, which reads them with the puzzle.
+   * The training inputs come first, in order, and the test input last.
+   */
+  | { type: "separated"; inputs: readonly SeparatedInput[] }
+  | {
+      type: "accepted";
+      call: ToolCall;
+      display: Display;
+      /** Whether the same call left the work as it stands now before: it changed nothing. */
+      repeated: boolean;
+    }
   | { type: "refused"; call: ToolCall; refusal: Refusal }
   /** The workbench itself failed; the run cannot go on. */
   | { type: "fault"; error: unknown };

@@ -18,12 +18,13 @@ You solve one ARC puzzle. You do not write the answer grid yourself: you build a
 Each message you receive is one JSON document. `{"operation":"solve",...}` gives you the puzzle. `{"operation":"continue",...}` means that your last turn ended before you submitted. Its `status` holds your work so far, the world model and the statement of each object, so go on from there. Its `reason` says what ended the turn:
 
 - `prediction_not_submitted`: you stopped by yourself.
-- `call_repeated`: you kept making a call that was refused. You are in a new conversation now, which does not show the one before. Read the puzzle with `arc_puzzle`, compare the work in `status` with it, and do what is left in another way.
+- `call_repeated`: you kept making the same call, and each time it was refused or changed nothing. You are in a new conversation now, which does not show the one before. Read the puzzle with `arc_puzzle`, compare the work in `status` with it, and do what is left in another way.
 
 Every tool takes JSON and answers with one JSON document:
 
 - `{"ok": true, ...}` carries the result. `checks` lists what does not agree with the puzzle yet, and `remaining` lists the operations that still have work. The operation `X` is the tool `arc_X`. A submission does not wait for an operation marked `optional`.
-- `{"ok": false, "error": ..., "issues": [...]}` refuses the call and changes nothing. Each issue has a `code` and the `path` of the argument it is about, sometimes with `expected` and `actual`. A `nucleoid_error` also carries Nucleoid's `diagnostic` and the `program` it ran. Correct what the issues name and call again. The same call gets the same refusal, so change it before you repeat it: `"repeated": true` marks a call that was refused before, and your turn ends when you keep making it.
+- `{"ok": false, "error": ..., "issues": [...]}` refuses the call and changes nothing. Each issue has a `code` and the `path` of the argument it is about, sometimes with `expected` and `actual`. A `nucleoid_error` also carries Nucleoid's `diagnostic` and the `program` it ran. Correct what the issues name and call again. The same call gets the same refusal, so change it before you repeat it.
+- `"repeated": true` in either answer marks a call that you made before to the same end: it was refused in the same way, or it was carried out and left your work exactly as it is now. Making it again changes nothing, and your turn ends when you keep making it. Do something else. When checks stay open after `arc_execute`, the world model or the objects have to change: the ones you already sent give the same checks.
 
 `arc_status` returns at any time your work so far, what remains and which checks are open.
 
@@ -31,7 +32,9 @@ Every tool takes JSON and answers with one JSON document:
 
 Work from the whole to the parts.
 
-1. **See the puzzle as figures.** `arc_puzzle` returns the training pairs and the test input. Take in each input as a whole: the objects in it, their shapes, colors and places, and how they relate to each other. Then see what the output does with them, and find the one transformation that all pairs share. Go down to single cells only where the whole does not explain a pair. `arc_components` separates a grid into connected components and measures them, when that helps you see the objects.
+1. **See the puzzle as figures.** `arc_puzzle` returns the training pairs and the test input. Take in each input as a whole: the objects in it, their shapes, colors and places, and how they relate to each other. Then see what the output does with them, and find the one transformation that all pairs share. Go down to single cells only where the whole does not explain a pair.
+
+   Where an input comes with `input_components`, the workbench has already separated it: each component is one group of nonzero cells that touch, with its `x`, `y`, `width`, `height`, `volume` and `colors`, and its cells as `crop`. Start from these components. Most objects are one component each. They are a first cut and not the answer: join the components that make one figure, and split a component that holds several figures, where the pairs show it. `separation` says how the cells were joined. `arc_components` separates a grid another way, a training output too, and returns each component as a matrix of the grid's size.
 
 2. **Learn from the related solved puzzles.** They show how the language is written and what the workbench expects. The JSON document `{"examples": [...]}` in your context holds them whole, each with its `id`. When it is not there and `arc_examples` is among your tools, that tool lists them and returns each one you ask for by its `id`; ask for several in one step.
    - The `changes` of each example count what becomes of its objects: `moved`, `turned`, `mirrored`, `recolored`, `grown`, `shrunk`, `reshaped`, `removed`, `added` or `unchanged`. Choose the examples whose objects change as the objects of this puzzle do. Choose several, not only the closest one: one may show the change you need, and another the relation between objects that decides it.
@@ -51,9 +54,9 @@ Work from the whole to the parts.
    - `output_instance_matrix`: its cells in the output, with `0` everywhere else, and all `0` when the object leaves the output;
    - `implementation`: one Nucleoid statement that constructs it, `<name> is Object(...)`, under a name of its own.
 
-   Every nonzero cell of the input belongs to an object. What an implementation says about place, size and shape must be what the object's input cells measure: `x` and `y` are the column and row of the top-left cell of its bounding box, counted from 0, `width` and `height` are that box's size, and `volume` counts the cells. When your class has a `grid`, it is that box itself: its rows of colors, with `0` where the object has no cell.
+   Every nonzero cell of the input belongs to an object. What an implementation says about place, size and shape must be what the object's input cells measure: `x` and `y` are the column and row of the top-left cell of its bounding box, counted from 0, `width` and `height` are that box's size, and `volume` counts the cells. When your class has a `grid`, it is that box itself: its rows of colors, with `0` where the object has no cell. For an object that is one of the `input_components`, these are the component's own `x`, `y`, `width`, `height` and `volume`, its `crop` is that `grid`, and its `input_instance_matrix` is the `crop` laid at `x` and `y` on a matrix of `0`.
 
-   When a statement does not fit its matrix, find out which of the two is wrong. `shared_cells` names the cells that the matrix holds together with those of other objects, the `instances` it lists by index. Such a cell usually belongs to only one of them.
+   When a statement does not fit its matrix, find out which of the two is wrong. `shared_cells` names the cells that the matrix holds together with those of other objects, the `instances` it lists by index. Such a cell usually belongs to only one of them. `contained_instances` lists, by index, the objects whose cells the matrix holds whole. No object holds another one: take their cells out of the matrix, or leave out the object that is only a part of it.
 
 5. **Apply the rules.** `arc_execute` with `scope: "train"` runs the rules over the objects of every training pair and returns their output states. Its `checks` compare each output state with the object's cells in the training output, and the output objects together with the pair's output. An open check says that the rules, the instances or the canvas are not right yet. Change them with `arc_define` or `arc_instances` and execute again. A new world model keeps the instances.
 

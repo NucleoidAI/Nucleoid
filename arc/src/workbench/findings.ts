@@ -173,6 +173,39 @@ export function shared(
 }
 
 /**
+ * The instances an instance holds whole, which it names by their index: each
+ * of them has every one of its cells in this one. Every object has cells of
+ * its own, so such an instance is more than one object, or the other one is
+ * only a part of it. The matrices are as large as each other.
+ */
+export function contained(
+  instance_matrices: readonly ReadonlyGrid[],
+  index: number,
+  path: Path,
+): Finding[] {
+  const holder: ReadonlyGrid = instance_matrices[index];
+  const instances: number[] = [...instance_matrices.keys()].filter(
+    (other: number) =>
+      other !== index &&
+      instance_matrices[other].every((row, y: number) =>
+        row.every(
+          (value: number, x: number) => value === 0 || holder[y][x] !== 0,
+        ),
+      ),
+  );
+  return instances.length === 0
+    ? []
+    : [
+        {
+          code: "contained_instances",
+          path,
+          expected: 0,
+          actual: { count: instances.length, instances },
+        },
+      ];
+}
+
+/**
  * The measurable properties in which an object state and the cells it
  * describes disagree. A property the state does not hold as a number is not
  * compared.

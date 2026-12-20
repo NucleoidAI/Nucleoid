@@ -13,13 +13,13 @@ export interface HostSettings {
   readonly agent: string;
   /** The model, as OpenCode names it: `<provider>/<model>`. */
   readonly model: string;
-  /** At which refusal of the same call in one session the turn ends. */
+  /** At which time the same call ends the same way in one session the turn ends. */
   readonly repeats: number;
 }
 
 /**
  * How a turn ended: the agent stopped by itself, or it was stopped because it
- * repeated a refused call.
+ * repeated a call that was refused or changed nothing.
  */
 export type Ending = "stopped" | "repeated";
 

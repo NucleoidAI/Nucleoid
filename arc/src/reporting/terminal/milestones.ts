@@ -101,6 +101,34 @@ export class TerminalMilestones implements Milestones {
     this.terminal.note(`${count} ${examples} in the model's context`);
   }
 
+  inputsSeparated({ inputs }: Parameter<"inputsSeparated">): void {
+    const count: number = inputs.reduce(
+      (sum: number, { components }) => sum + components.length,
+      0,
+    );
+    const groups: string = count === 1 ? "component" : "components";
+    this.terminal.step(`Separating the inputs · ${count} ${groups}`, {
+      key: "inputs_separated",
+    });
+    // One box, a row for each input: the input, then its components.
+    this.terminal.panels(
+      "Components",
+      inputs.map(({ scope, pair_number, matrix, components }) => [
+        this.terminal.gridPanel(
+          scope === "train" ? `Train ${pair_number} input` : "Test input",
+          matrix,
+          { key: "separated_input", loop: true },
+        ),
+        ...components.map((component, index: number) =>
+          this.terminal.gridPanel(`Component ${index + 1}`, component, {
+            key: "separated_component",
+            loop: true,
+          }),
+        ),
+      ]),
+    );
+  }
+
   stage(stage: Stage): void {
     const { title, detail } = stages[stage];
     this.sections += 1;
@@ -145,9 +173,12 @@ export class TerminalMilestones implements Milestones {
     this.terminal.alert(`Tool call ${tool} failed · ${firstLine(error)}`);
   }
 
-  agentRepeated({ tool, times }: Parameter<"agentRepeated">): void {
+  agentRepeated({ tool, times, refused }: Parameter<"agentRepeated">): void {
+    const outcome: string = refused
+      ? `refused ${times} times`
+      : `${times} times without a change`;
     this.terminal.alert(
-      `Tool call ${tool} repeated · refused ${times} times · ending the turn`,
+      `Tool call ${tool} repeated · ${outcome} · ending the turn`,
     );
   }
 
@@ -595,6 +626,10 @@ export class TerminalMilestones implements Milestones {
       );
     }
     this.shapes(shapes);
+  }
+
+  callRepeated({ tool }: Parameter<"callRepeated">): void {
+    this.terminal.alert(`Repeated ${tool} · nothing changed`);
   }
 
   comparison({

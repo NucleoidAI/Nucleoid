@@ -92,6 +92,22 @@ export const ConfigSchema = z.strictObject({
        * `off` lets it pass.
        */
       gate: z.enum(GATES).default("override"),
+      /**
+       * How each input is separated into connected components before the
+       * agent reads it: the `puzzle` tool hands them over with the grids.
+       * `null` leaves the separating to the agent.
+       */
+      separation: z
+        .strictObject({
+          /** `4` joins cells that share a side; `8` also joins cells that share a corner. */
+          connectivity: z.union([z.literal(4), z.literal(8)]).default(8),
+          /** Whether joined cells must have the same color. */
+          same_color: z.boolean().default(false),
+          /** How many cells may lie between two cells that still join. */
+          gap: z.int().min(0).max(30).default(0),
+        })
+        .nullable()
+        .prefault({}),
       /** How the `synthesize` tool makes variations of the training pairs. */
       synthesis: z
         .strictObject({

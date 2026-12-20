@@ -2,7 +2,7 @@ import { requires } from "../../core/decorators/index.ts";
 import type { Grammar } from "../../data/grammar.ts";
 import type { ExampleLibrary } from "../../data/library.ts";
 import { countChanges } from "../../domain/change.ts";
-import { measure, separate, type Grid } from "../../domain/matrix.ts";
+import { crop, measure, separate, type Grid } from "../../domain/matrix.ts";
 import type { Progress, Slot } from "../progress.ts";
 import {
   ComponentsInput,
@@ -11,7 +11,7 @@ import {
   PuzzleInput,
   StatusInput,
 } from "../schema.ts";
-import { Rejection, tool, type Answer } from "../tool.ts";
+import { Rejection, tool, type Answer, type Body } from "../tool.ts";
 import { open, Toolset } from "../toolset.ts";
 
 function sizeOf(matrix: Grid): { width: number; height: number } {
@@ -24,10 +24,40 @@ function colorsOf(matrix: Grid): number[] {
     .sort((first: number, second: number) => first - second);
 }
 
+/** What a component's cells measure: its number, its place and size, and its colors. */
+function measuresOf(component: Grid, index: number): Body {
+  const { x, y, width, height, volume } = measure(component);
+  return {
+    component: index + 1,
+    x,
+    y,
+    width,
+    height,
+    volume,
+    colors: colorsOf(component),
+  };
+}
+
 /**
- * What the agent reads: the puzzle, the solved examples it learns the
- * language from, the grammar of that language, the connected components of a
- * grid, and how far its own work has come. None of these changes anything.
+ * The components an input comes with, where the run separates it: each with
+ * its measures and its cells, cropped to their bounding box.
+ */
+function given(components: readonly Grid[] | undefined): Body {
+  return components
+    ? {
+        input_components: components.map((component: Grid, index: number) => ({
+          ...measuresOf(component, index),
+          crop: crop(component),
+        })),
+      }
+    : {};
+}
+
+/**
+ * What the agent reads: the puzzle, with the components the workbench
+ * separated each input into, the solved examples it learns the language from,
+ * the grammar of that language, the connected components of a grid, and how
+ * far its own work has come. None of these changes anything.
  */
 export class StudyTools extends Toolset {
   constructor(
@@ -43,21 +73,27 @@ export class StudyTools extends Toolset {
   @tool({
     name: "puzzle",
     description:
-      "Returns the puzzle: every training pair's input and output, and the test input.",
+      "Returns the puzzle: every training pair's input and output, and the test input. Where the run separates the inputs, each comes with `input_components`: its nonzero cells in connected groups, each with its place, size, volume and colors, and its cells as `crop`.",
     input: PuzzleInput,
+    reads: true,
   })
   @requires(open)
   puzzle(): Promise<Answer> {
-    const { task, train, test } = this.progress;
+    const { task, train, test, separation } = this.progress;
     return Promise.resolve({
       result: {
         puzzle_id: task.puzzle_id,
-        train: train.map(({ pair, input_matrix, output_matrix }) => ({
-          pair,
-          input_matrix,
-          output_matrix,
-        })),
-        test: { input_matrix: test.input_matrix },
+        // How the components were made, for an agent that wants them another way.
+        ...(separation ? { separation } : {}),
+        train: train.map(
+          ({ pair, input_matrix, components, output_matrix }) => ({
+            pair,
+            input_matrix,
+            ...given(components),
+            output_matrix,
+          }),
+        ),
+        test: { input_matrix: test.input_matrix, ...given(test.components) },
       },
       display: { kind: "puzzle_read" },
     });
@@ -68,6 +104,7 @@ export class StudyTools extends Toolset {
     description:
       "Without `id`, lists the solved example puzzles; `changes` counts what becomes of the objects of each. With `id`, returns that example: its world model and, unless `view` is `model`, its annotated pairs.",
     input: ExamplesInput,
+    reads: true,
   })
   @requires(open)
   async examples({ id, view }: ExamplesInput): Promise<Answer> {
@@ -123,6 +160,7 @@ export class StudyTools extends Toolset {
     description:
       "Returns the grammar of the Nucleoid code that the examples use.",
     input: GrammarInput,
+    reads: true,
   })
   @requires(open)
   async grammar(): Promise<Answer> {
@@ -136,8 +174,9 @@ export class StudyTools extends Toolset {
   @tool({
     name: "components",
     description:
-      "Separates the nonzero cells of a training input, a training output or the test input into connected components and measures each.",
+      "Separates the nonzero cells of a training input, a training output or the test input into connected components and measures each. Returns each component as a matrix of the grid's size.",
     input: ComponentsInput,
+    reads: true,
   })
   @requires(open)
   components({
@@ -170,19 +209,10 @@ export class StudyTools extends Toolset {
         scope,
         ...(slot.scope === "train" ? { pair: slot.pair } : {}),
         side,
-        components: components.map((component: Grid, index: number) => {
-          const { x, y, width, height, volume } = measure(component);
-          return {
-            component: index + 1,
-            x,
-            y,
-            width,
-            height,
-            volume,
-            colors: colorsOf(component),
-            matrix: component,
-          };
-        }),
+        components: components.map((component: Grid, index: number) => ({
+          ...measuresOf(component, index),
+          matrix: component,
+        })),
       },
       display: {
         kind: "components_separated",
@@ -200,6 +230,7 @@ export class StudyTools extends Toolset {
     description:
       "Returns the work so far, what remains to do and every open check. The work is the world model and the statement of each object.",
     input: StatusInput,
+    reads: true,
   })
   status(): Answer {
     return {

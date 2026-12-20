@@ -6,7 +6,13 @@ import type { Grammar } from "../data/grammar.ts";
 import type { ExampleLibrary } from "../data/library.ts";
 import type { WorldModel } from "../domain/model.ts";
 import type { World } from "../nucleoid/world.ts";
-import type { Display, Observer, Refusal, ToolCall } from "./events.ts";
+import type {
+  Display,
+  Observer,
+  Refusal,
+  SeparatedInput,
+  ToolCall,
+} from "./events.ts";
 import {
   Progress,
   type Prediction,
@@ -33,7 +39,8 @@ export interface WorkbenchServices {
 }
 
 type Outcome =
-  { result: Body; display: Display } | { result: Body; refusal: Refusal };
+  | { result: Body; display: Display; repeated: boolean }
+  | { result: Body; refusal: Refusal };
 
 /**
  * Where the agent solves a puzzle. The workbench holds the puzzle, the world
@@ -41,18 +48,22 @@ type Outcome =
  * it synthesizes, and it runs them through Nucleoid; the agent decides which
  * operation comes next. Every operation takes JSON and answers with one JSON
  * document: `ok` with the result, or the error code and the issues of a
- * refused call, marked `repeated` when the agent has made it before.
+ * refused call. Either is marked `repeated` when the agent has made the call
+ * before to no other end: refused in the same way, or leaving the same work.
  *
  * The workbench displays nothing. Each call is handed to the observer with
- * the data a milestone shows.
+ * the data a milestone shows, and so is each input it separates as it opens.
  */
 export class Workbench {
   private readonly progress: Progress;
   /** The tools the run offers the agent, by name, in their listed order. */
   private readonly offered: ReadonlyMap<string, Tool>;
   private readonly trace: ToolCall[] = [];
-  /** A fingerprint of each refused call, why it was refused and the work it met. */
-  private readonly refused = new Set<string>();
+  /**
+   * A fingerprint of each call that was refused or that changed the work:
+   * the call, how it ended and the work it left.
+   */
+  private readonly outcomes = new Set<string>();
 
   constructor(
     task: Task,
@@ -65,6 +76,7 @@ export class Workbench {
       task,
       // Synthesis is open work only where the run offers its tool.
       settings.tools.includes("synthesize") ? routines.length : 0,
+      settings.separation,
     );
     const tools = new Map<string, Tool>(
       [
@@ -85,6 +97,24 @@ export class Workbench {
         return [name, offered];
       }),
     );
+
+    // What the workbench separates is there before the agent's first call.
+    const inputs: SeparatedInput[] = [...progress.train, progress.test].flatMap(
+      (slot): SeparatedInput[] =>
+        slot.components
+          ? [
+              {
+                scope: slot.scope,
+                pair: slot.scope === "train" ? slot.pair : undefined,
+                matrix: slot.input_matrix,
+                components: slot.components,
+              },
+            ]
+          : [],
+    );
+    if (inputs.length > 0) {
+      observe({ type: "separated", inputs });
+    }
   }
 
   get tools(): readonly ToolDefinition[] {
@@ -134,7 +164,12 @@ export class Workbench {
     this.trace.push(call);
     this.observe(
       "display" in outcome
-        ? { type: "accepted", call, display: outcome.display }
+        ? {
+            type: "accepted",
+            call,
+            display: outcome.display,
+            repeated: outcome.repeated,
+          }
         : { type: "refused", call, refusal: outcome.refusal },
     );
     return call.result;
@@ -153,7 +188,14 @@ export class Workbench {
       ]);
     }
     const { result, display } = await offered.run(args);
-    return { result: { ok: true, ...result }, display };
+    // A call that reads changes nothing by its nature, however often it is made.
+    const repeated: boolean =
+      offered.reads !== true && this.repeats([name, args, "ok"]);
+    return {
+      result: { ok: true, ...(repeated ? { repeated } : {}), ...result },
+      display,
+      repeated,
+    };
   }
 
   /** Reads whatever stopped a call as the reason it is refused. */
@@ -201,16 +243,19 @@ export class Workbench {
   }
 
   /**
-   * Whether the same call has met the same refusal before, with the work as
-   * it stands now. A call made again after the work has changed is not
-   * repeated: it may be refused several times on the way to being right.
+   * Whether the same call has ended the same way before, with the work as it
+   * stands now: it met the same refusal, or it was carried out and left this
+   * same work. A call made again after the work has changed is not repeated:
+   * it may be refused several times on the way to being right. A call that is
+   * carried out is repeated when the work comes back to where that call left
+   * it before, however many other calls lie between.
    */
-  private repeats(refusal: readonly unknown[]): boolean {
+  private repeats(outcome: readonly unknown[]): boolean {
     const fingerprint: string = createHash("sha256")
-      .update(JSON.stringify([...refusal, this.progress.record()]))
+      .update(JSON.stringify([...outcome, this.progress.record()]))
       .digest("hex");
-    const repeated: boolean = this.refused.has(fingerprint);
-    this.refused.add(fingerprint);
+    const repeated: boolean = this.outcomes.has(fingerprint);
+    this.outcomes.add(fingerprint);
     return repeated;
   }
 }
