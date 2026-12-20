@@ -199,6 +199,23 @@ Bring these in step in the same change:
 - The [arc-dataset profile](arc-dataset.agent.md), when the format of a dataset
   or its loader has changed.
 
+### Control-flow diagram
+
+Keep one canonical, version-controlled Mermaid flowchart of the ARC solver's
+end-to-end control flow in [arc/README.md](../../arc/README.md). Reuse the
+existing flow overview rather than adding a second diagram. The diagram and
+its notes are for human readers, not for the solver model.
+
+Name the actual modules and files and what they do. Trace execution from
+startup through agent-directed tool calls to scoring and exit. Label data
+and event handoffs and show meaningful decisions, including refusals,
+retries and failure paths. Put technical details in labels or nearby notes.
+
+On every ARC code change, create the flowchart if it is missing; otherwise,
+review it and its notes against the code. Update affected parts of the
+diagram and notes in the same commit as the code, before handoff. A
+documentation-only task that does not affect them need not update them.
+
 ## Commits
 
 Commit your progress as you go, and never push it. The
@@ -257,7 +274,8 @@ commits of your own changes, and nothing more.
    what you could not check.
 3. Whether anything that the model reads has changed.
 4. The documents you brought in step, and sentences in the rules that need new
-   wording.
+   wording. For ARC code changes, say whether you updated the diagram or its
+   notes, or whether both were still accurate.
 5. Your commits, each with its hash and subject, that they are not pushed, and
    what you left uncommitted and why.
 6. What needs the user's word, such as a push, a paid run or an open question,

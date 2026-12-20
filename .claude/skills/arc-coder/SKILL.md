@@ -12,6 +12,8 @@ Follow the [arc-coder agent profile](../../agents/arc-coder.agent.md). If that
 profile is not already your system prompt, delegate this request to the
 `arc-coder` agent. Without a task, ask for one and stop.
 
+- On ARC code changes, maintain the README's
+  [control-flow diagram](../../agents/arc-coder.agent.md#control-flow-diagram).
 - Check the change offline. Make a paid solver run only when the user has asked
   for that run.
 - Add no automated tests, and never read `.env` files or credentials.
