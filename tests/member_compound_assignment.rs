@@ -275,7 +275,7 @@ fn only_the_appended_cases_and_the_rewritten_sort_write_member_compound_assignme
         written += spelled;
     }
     assert_eq!(written, 17);
-    assert_eq!(cases, 1745);
+    assert_eq!(cases, 1751);
 }
 
 #[test]

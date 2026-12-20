@@ -1882,10 +1882,22 @@ assert(python, [10, 20, 30])
 python
 # return: [10,20,30]
 ---
+# Nucleoid passes binary operators in parentheses as two-parameter functions
+
+add = (+)
+budget = [500, 120, 80]
+left = budget.reduce((-))
+prices = [12, 9, 100]
+assert(prices.sort((-)), [9, 12, 100])
+assert([add(2, 3), (-)(10, 4), left], [5, 6, 300])
+budget.push(50)
+left
+# return: 250
+---
 # Nucleoid sorts lists in place
 
 scores = [30, 10, 20]
-ranked = scores.slice().sort((a, b) => a - b)
+ranked = scores.slice().sort((-))
 best = scores.sort((a, b) => b - a)[0]
 assert(scores, [30, 20, 10])
 assert(ranked, [10, 20, 30])

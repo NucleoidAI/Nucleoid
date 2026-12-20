@@ -11214,6 +11214,56 @@ assert(scaled, [5, 10])
 assert(charge, 50)"#);
 }
 
+/// Nucleoid writes a binary operator in parentheses as a two-parameter function
+#[rustfmt::skip]
+#[test]
+fn writes_a_binary_operator_in_parentheses_as_a_two_parameter_function() {
+    let mut run = runner();
+    run("add = (+)");
+    run("ops = [(+), (-)]");
+    run("costs = [12, 9, 100]");
+    assert_eq!(run("add(2, 3)"), 5);
+    assert_eq!(run(r#"add("tea", "pot")"#), "teapot");
+    assert_eq!(run("(-)(10, 4)"), 6);
+    assert_eq!(run("[ops[0](1, 2), ops[1](10, 4)]"), serde_json::json!([3, 6]));
+    assert_eq!(run("[add(4), add(1, 2, 3)]"), serde_json::json!([4, 3]));
+    assert_eq!(run("costs.sort((-))"), serde_json::json!([9, 12, 100]));
+    assert_eq!(run("costs.reduce((-))"), -103);
+    assert_eq!(run("[( - )(1, 2), (- 1)]"), serde_json::json!([-1, -1]));
+}
+
+/// Nucleoid folds an instance with the operator function it stores
+#[rustfmt::skip]
+#[test]
+fn folds_an_instance_with_the_operator_function_it_stores() {
+    let mut run = runner();
+    run(r#"class Ledger
+$Ledger.balance = $Ledger.amounts.reduce($Ledger.settle)
+cash = Ledger(amounts=[40, 5, 12], settle=(-))
+assert(cash.balance, 23)
+cash.amounts.push(3)
+cash.settle = (+)
+assert([cash.balance, cash.settle(10, 4)], [60, 14])"#);
+}
+
+/// Nucleoid rolls back operator functions assigned in a failed block
+#[rustfmt::skip]
+#[test]
+fn rolls_back_operator_functions_assigned_in_a_failed_block() {
+    let mut run = runner();
+    run(r#"rules = {settle: (-)}
+stock = [40, 5]
+left = stock.reduce(rules.settle)
+try:
+    stock.push(12)
+    rules.settle = (+)
+    assert([stock.sort((-)), left], [[5, 12, 40], 57])
+    throw "UNDO"
+catch error:
+    assert(error, "UNDO")
+assert([stock, left, rules.settle(40, 5)], [[40, 5], 35, 35])"#);
+}
+
 /// Nucleoid sorts a list in place like JavaScript
 #[rustfmt::skip]
 #[test]
@@ -11287,7 +11337,7 @@ fn sorts_properties_and_instance_members_in_place() {
 fn returns_sorted_copies_from_receivers_without_a_list_place() {
     let mut run = runner();
     run(r#"scores = [30, 10, 20]
-ranked = scores.slice().sort((a, b) => a - b)
+ranked = scores.slice().sort((-))
 assert(ranked, [10, 20, 30])
 assert(scores, [30, 10, 20])
 assert([3, 1, 2].sort(), [1, 2, 3])
@@ -11410,7 +11460,7 @@ fn rolls_back_failed_in_place_sorts() {
     run(r#"scores = [3, 1, 2]
 failure = ""
 try:
-    scores.sort((a, b) => a - b)
+    scores.sort((-))
     throw "SORT_ROLLBACK"
 catch error:
     failure = error

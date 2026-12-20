@@ -27,6 +27,7 @@ mod majorities;
 mod member_values;
 mod members;
 mod nones;
+mod operator_functions;
 mod ordinals;
 mod path_groups;
 mod paths;

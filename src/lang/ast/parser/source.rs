@@ -211,11 +211,32 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_abbreviations() {
+        if self.mentions_abbreviations() {
+            if let Ok(parsed) = self.attempt_run(parse, line_breaks, Run::ABBREVIATED) {
+                return Ok(parsed);
+            }
+        }
+        self.attempt_operator_runs(parse, line_breaks, failed)
+    }
+
+    fn attempt_operator_runs<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+        failed: Error,
+    ) -> Result<T> {
+        if !self.mentions_operator_functions() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::ABBREVIATED)
-            .map_err(|_| failed)
+        if let Ok(parsed) = self.attempt_run(parse, line_breaks, Run::OPERATED) {
+            return Ok(parsed);
+        }
+        if self.mentions_argument_rows() {
+            if let Ok(parsed) = self.attempt_run(parse, line_breaks, Run::ROWED_OPERATED) {
+                return Ok(parsed);
+            }
+        }
+        Err(failed)
     }
 
     pub(super) fn attempt_accepted_runs<T>(
