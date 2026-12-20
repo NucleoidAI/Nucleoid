@@ -140,135 +140,138 @@ it also removes only the reporting entry that invocation added.
 
 ## How a run goes
 
-[Download the control-flow diagram (PDF)](process.pdf). The tool groups
-are choices in a loop, not a prescribed order. Dashed arrows carry events to
-the terminal; they are not replies to the agent.
+[Download the run milestones (PDF)](process.pdf). The opening and scoring
+milestones have a fixed order. Study, Learn and Predict are terminal sections
+that open as the agent changes kinds of work, not steps in a pipeline.
 
 ```mermaid
 ---
-title: Nucleoid ARC solver control flow
+title: Nucleoid ARC · Run milestones
 config:
   theme: base
   fontFamily: Arial
+  htmlLabels: false
   themeVariables:
-    fontSize: 16px
+    fontSize: 19px
     primaryColor: "#ffffff"
-    primaryTextColor: "#212529"
-    primaryBorderColor: "#adb5bd"
-    lineColor: "#495057"
-    clusterBkg: "#f1f3f5"
-    clusterBorder: "#ced4da"
+    primaryTextColor: "#182b3d"
+    primaryBorderColor: "#8da3b8"
+    lineColor: "#41566a"
+    clusterBkg: "#f3f6f9"
+    clusterBorder: "#a9bacb"
     edgeLabelBackground: "#ffffff"
   themeCSS: |
-    svg, svg text { font-family: Arial, sans-serif; }
-    .flowchartTitleText { font-size: 36px; font-weight: bold; }
-    .cluster-label { font-weight: bold; }
+    .flowchartTitleText { font-size: 36px; font-weight: bold; fill: #182b3d; }
+    .cluster-label .text-inner-tspan,
+    .node .label .text-outer-tspan:first-child .text-inner-tspan {
+      font-weight: bold;
+    }
     .edgeLabel rect { opacity: 1; }
   flowchart:
-    htmlLabels: false
     curve: linear
-    diagramPadding: 36
-    nodeSpacing: 28
-    rankSpacing: 34
-    wrappingWidth: 350
+    diagramPadding: 30
+    nodeSpacing: 26
+    rankSpacing: 40
+    wrappingWidth: 340
+    subGraphTitleMargin:
+      top: 8
+      bottom: 12
 ---
 flowchart TB
-  subgraph start["01 · Startup"]
+  subgraph opening["Opening the run"]
     direction LR
-    cli["arc.ts<br/>Parse args; load configuration"]
-    app["src/app.ts<br/>Resolve registries; build run services"]
-    flow["src/flow.ts<br/>Load puzzle; open on train pairs and test input<br/>Separate inputs if enabled; start MCP"]
-    cli -->|"Configuration"| app -->|"Run services"| flow
-    app -->|"Print config or tools"| info(["Exit 0"])
+    start("Start<br/>Puzzle header<br/>Training pairs and test input")
+    separated("Separating the inputs<br/>If enabled")
+    examples("Examples in context<br/>If supplied")
+    start --> separated --> examples
   end
 
-  subgraph loop["02 · Agent-directed loop"]
-    direction TB
-    agent["src/conductor/opencode.ts<br/>Worker connects before JSON solve;<br/>OpenCode agent/model chooses calls<br/>attach.ts waits for an external client"]
-    server["src/workbench/server.ts<br/>Authenticated, stateless JSON MCP<br/>Context examples at initialization"]
-    dispatch["src/workbench/workbench.ts<br/>Serialize calls; check tool, args, preconditions<br/>Reply with results and checks or a Rejection"]
-    tools["src/workbench/tools/<br/>study.ts · puzzle, status, examples (tool), etc.<br/>modeling.ts · define, instances, execute<br/>composition.ts · render, submit<br/>synthesis.ts · optional variations"]
-    rules["src/nucleoid/world.ts + process.ts<br/>Evaluate programs; validate states"]
-    gate{"Submit complete<br/>and permitted?"}
-    freeze["Merge and frame drawings<br/>Freeze prediction; reply frozen: true"]
-    reject["Return refusal to agent<br/>incomplete / checks_open"]
-    retry["Unfinished OpenCode turn<br/>If budget remains, send JSON continue + status<br/>Use a fresh session after repeated calls"]
-    terminal["src/flow.ts → reporting/terminal/milestones.ts<br/>Live grouped panels, not MCP replies"]
-    agent <-->|"Tool calls / JSON replies"| server
-    server <-->|"Arguments / tool result"| dispatch
-    dispatch <-->|"Dispatch / result or refusal"| tools
-    tools <-->|"Programs / JSON states"| rules
-    tools -->|"submit"| gate
-    gate -->|"Yes"| freeze
-    gate -->|"No"| reject
-    agent <-->|"Turn ends / continue"| retry
-    agent -.->|"AgentEvent"| terminal
-    dispatch -.->|"WorkbenchEvent"| terminal
-  end
+  turn("Agent turn<br/>Agent chooses the tools<br/>Attach first waits for a client")
+  opening -->|"Workbench ready"| turn
 
-  subgraph finish["03 · Scoring and exit"]
+  subgraph calls["Tool milestones"]
     direction LR
-    done{"src/flow.ts<br/>Frozen prediction<br/>and no run error?"}
-    score["Read expected grid only now<br/>Compare shape and cells; show comparison"]
-    journal["src/reporting/journal.ts<br/>Write outcome and trace to logs/"]
-    exit(["arc.ts · Exit min(difference, 255)"])
-    failure(["arc.ts · Failure box · exit 1<br/>Flow logs error when possible"])
-    done -->|"Yes"| score --> journal --> exit
-    done -->|"Fault or no submit"| failure
-    journal -->|"Write failed"| failure
+    study("Study<br/>Reading the puzzle<br/>Listing or reading examples<br/>Reading the grammar")
+    learn("Learn<br/>Separating a training grid<br/>World model<br/>Figuring out Train<br/>Train output states<br/>Optional synthesis: copies, states,<br/>drawings and validated pairs")
+    predict("Predict<br/>Separating the test input<br/>Figuring out the test input<br/>Test output states<br/>Rendering the output object")
+    study ~~~ learn ~~~ predict
   end
-  start -->|"MCP endpoint + mission"| loop
-  loop -->|"Conductor ends; close MCP<br/>Frozen prediction or error"| finish
 
-  classDef boundary fill:#eaf4fc,stroke:#0074d9,color:#212529;
-  classDef failure fill:#fcf1f3,stroke:#870c25,color:#212529;
-  class server,freeze,done boundary;
-  class reject,failure failure;
+  turn <-->|"MCP calls<br/>JSON replies"| calls
+  calls <-->|"submit / refusal"| gate{"Complete and<br/>checks permit?"}
+  gate -->|"Accepted"| submitted("Composing output objects<br/>Freeze prediction; reply frozen: true")
+
+  calls <-->|"Unfinished / new turn"| retry{"Another<br/>OpenCode turn?"}
+  retry -->|"No"| failure(["Failure box<br/>Exit 1"])
+  calls -->|"Fault or timeout"| failure
+
+  subgraph scoring["Scoring and exit"]
+    direction LR
+    compare("Compare<br/>Expected and predicted canvases")
+    summary("Summary<br/>Difference, duration and calls<br/>Usage if reported")
+    exit(["Exit<br/>min(difference, 255)"])
+    compare --> summary -->|"Run record saved"| exit
+  end
+  submitted -->|"Conductor ends cleanly<br/>MCP closes"| scoring
+
+  classDef milestone fill:#ffffff,stroke:#718da6,color:#182b3d;
+  classDef result fill:#eaf4fb,stroke:#2675a5,color:#182b3d;
+  classDef decision fill:#fff7e6,stroke:#997542,color:#182b3d;
+  classDef error fill:#fdf0f2,stroke:#a54051,color:#632736;
+  class start,separated,examples,turn,study,learn,predict milestone;
+  class submitted,compare,summary,exit result;
+  class gate,retry decision;
+  class failure error;
 ```
 
-- **Startup and few-shot.** `data/puzzles.ts` validates the puzzle file.
-  The workbench gets the training pairs and the test input, never the
-  expected test output. `server.ts` listens on `127.0.0.1` with a per-run
-  bearer token. With `context` delivery, MCP initialization carries the
-  selected [examples](#examples) as JSON instructions. With `tool` delivery,
-  the agent can ask for them when `examples` is offered. Scope `none`
-  supplies no examples.
-- **Tool outcomes.** The server rejects bad transport requests before
-  dispatch. `tool.ts` validates arguments, and the tools check
-  preconditions and grids. Modeling and optional [synthesis](#synthesis)
-  send Nucleoid programs to the selected runtime, by default the local
-  process. Hard failures, including Nucleoid errors, return a structured
-  refusal through the same MCP path. Open [checks](#checks), such as
-  coverage, training replay and drawing mismatches, don't refuse those
-  calls. `remaining` informs the agent, but doesn't schedule anything.
-- **Turns.** `opencode-worker.ts` waits for MCP before prompting. On an
-  unfinished turn, the worker can interrupt on repeated refusals or
-  unchanged calls counted by `opencode-events.ts`. The conductor sends
-  JSON `continue` with the current status, in a new session after repeats
-  and in the same session otherwise, subject to the [budget](#conductors).
-  `attach` waits for an external client to submit or for its deadline.
-- **Submission and score.** `submit` requires instances, current rule
-  executions on the training pairs and test input, and the required test
-  drawings. Open checks pass only as the configured [gate](#checks)
-  permits; synthesis is never required. A refusal goes back to the agent.
-  A successful call freezes the composed prediction, and only after the
-  conductor ends and the server closes does `flow.ts` read the expected
-  grid for scoring. The agent gets the freeze acknowledgment, not a score.
-- **Human output and failure.** `flow.ts` turns tool and agent events into
-  live milestones and records the outcome independently of MCP. A
-  connection or model error, timeout, exhausted turns without a submission,
-  or an internal fault ends the run. After puzzle load, the flow tries to
-  write a failure record with no expected output; `arc.ts` shows the failure
-  box even for errors before the flow starts.
+- **Start.** `arc.ts` loads and resolves configuration; `src/app.ts`
+  builds the run services. `--print-config` and `--print-tools` exit before
+  a run starts. `src/flow.ts` loads the puzzle via `src/data/puzzles.ts`.
+  The workbench gets the training pairs and test input, not the expected
+  test output. If enabled, initial separation shows the inputs and their
+  components before the agent's first call. Context [examples](#examples)
+  are announced only when present and sent as JSON at MCP initialization;
+  with `tool` delivery the agent can request them instead.
+- **Agent turn.** `src/workbench/server.ts` listens on `127.0.0.1` with a
+  per-run bearer token. `src/conductor/opencode-worker.ts` waits for MCP
+  before prompting; `src/conductor/attach.ts` waits for a client to submit
+  or for its deadline. OpenCode can end a turn on repeated refusals or
+  unchanged calls counted by `opencode-events.ts`. If its [budget](#conductors)
+  allows, `opencode.ts` sends JSON `continue` with current status, starting
+  a fresh session after repeats.
+- **Study, Learn and Predict.** `src/workbench/workbench.ts` serializes calls
+  and hands validated arguments to the handlers in `src/workbench/tools/`:
+  `study.ts`, `modeling.ts`, `synthesis.ts` and `composition.ts`. Modeling
+  and optional [synthesis](#synthesis) send programs to `src/nucleoid/world.ts`
+  and the selected runtime (`process.ts` by default) for JSON states. Hard
+  checks get a structured refusal; accepted calls can still report open checks.
+  `src/flow.ts` turns `WorkbenchEvent` and `AgentEvent` into live output via
+  `src/reporting/terminal/milestones.ts`, separate from MCP replies.
+  Status, refusals, repeats, agent remarks and usage can appear during the
+  loop; `remaining` informs the agent, not the order of the sections.
+- **Compose, compare and exit.** `src/workbench/tools/composition.ts`
+  refuses `submit` if instances, current rule executions or required test
+  drawings are missing, or the configured [gate](#checks) bars open checks.
+  Synthesis is never required. The agent gets the freeze acknowledgment,
+  not a score. Only after the conductor ends and MCP closes does `flow.ts`
+  read the expected grid and score the frozen prediction by shape and
+  cells. The summary precedes `src/reporting/journal.ts` writing the run
+  record.
+- **Failure.** An error or timeout, or turns exhausted without submission,
+  ends the run. After puzzle load, the flow tries to log the failure without
+  the expected output. `arc.ts` prints the failure box even for errors
+  before the flow starts or when the run record cannot be written.
 
 ### Regenerate the control-flow PDF
 
-Use local Mermaid CLI (`@mermaid-js/mermaid-cli` and `mermaid`, both
-11.12.0) and Chromium, installed outside the project. To use a system
-browser, set `PUPPETEER_EXECUTABLE_PATH` to its executable. With `mmdc` on
-`PATH`, run this in `arc/` using PowerShell. It renders locally from the
-README; it neither starts the solver nor contacts a model. Check the
-regenerated page and labels, not byte equality: Chromium's output can vary.
+Add or change milestones in the Mermaid block above, then regenerate
+`process.pdf`; there is no separate PDF source. Use local Mermaid CLI
+(`@mermaid-js/mermaid-cli` and `mermaid`, both 11.12.0) and Chromium,
+installed outside the project. To use a system browser, set
+`PUPPETEER_EXECUTABLE_PATH` to its executable. With `mmdc` on `PATH`, run
+this in `arc/` using PowerShell. It neither starts the solver nor contacts
+a model. Check the regenerated page, labels and arrows, not byte equality:
+Chromium's output can vary.
 
 ```powershell
 $fence = '(?ms)^```mermaid[ \t]*\r?\n(.*?)^```[ \t]*\r?$'
