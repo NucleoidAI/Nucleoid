@@ -33,6 +33,12 @@ export type Execution =
     }
   | { scope: "test"; objects: ObjectState[]; findings: Finding[] };
 
+/** The test input and its components, each a matrix of the input's size. */
+interface TestInputSeparation {
+  readonly matrix: Grid;
+  readonly components: readonly Grid[];
+}
+
 /**
  * What an accepted call gives the run to show. The workbench displays
  * nothing itself: it hands over the data, and the flow calls the milestones.
@@ -44,11 +50,7 @@ export type Display =
   | { kind: "grammar_read" }
   | {
       kind: "components_separated";
-      scope: "train" | "test";
-      pair: number | undefined;
-      side: "input" | "output";
-      matrix: Grid;
-      components: Grid[];
+      separation: TestInputSeparation;
     }
   | {
       kind: "model_defined";
@@ -133,22 +135,12 @@ export interface Refusal {
   program: string | undefined;
 }
 
-/** An input the workbench separated, with its components, each a matrix of the input's size. */
-export interface SeparatedInput {
-  scope: "train" | "test";
-  /** The training pair's number, counted from 1. */
-  pair: number | undefined;
-  matrix: Grid;
-  components: readonly Grid[];
-}
-
 export type WorkbenchEvent =
   /**
-   * The workbench separated the inputs into components, as it opened on the
-   * puzzle: before the agent's first call, which reads them with the puzzle.
-   * The training inputs come first, in order, and the test input last.
+   * The workbench separated the test input as it opened, before the agent
+   * can read its components with the puzzle.
    */
-  | { type: "separated"; inputs: readonly SeparatedInput[] }
+  | { type: "test_input_separated"; separation: TestInputSeparation }
   | {
       type: "accepted";
       call: ToolCall;

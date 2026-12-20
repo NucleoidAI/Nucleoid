@@ -19,6 +19,11 @@ import type { Finding } from "../workbench/findings.ts";
  */
 export type Stage = "study" | "learning" | "prediction";
 
+interface TestInputComponents {
+  readonly matrix: ReadonlyGrid;
+  readonly components: readonly ReadonlyGrid[];
+}
+
 /**
  * What a run shows as it goes. `flow.ts` calls each milestone as the event
  * it marks arrives: a tool call the workbench carried out, or something the
@@ -40,18 +45,8 @@ export interface Milestones {
   /** The model has these examples in its context from the start. */
   examplesGiven(examples: { count: number }): void;
 
-  /**
-   * The workbench separated every input into components, before the agent's
-   * first call: the training inputs in order, then the test input.
-   */
-  inputsSeparated(separation: {
-    inputs: readonly {
-      scope: "train" | "test";
-      pair_number: number | undefined;
-      matrix: ReadonlyGrid;
-      components: readonly ReadonlyGrid[];
-    }[];
-  }): void;
+  /** The workbench separated the test input before the agent's first call. */
+  testInputSeparated(separation: TestInputComponents): void;
 
   /** The agent turned to another kind of work. */
   stage(stage: Stage): void;
@@ -75,13 +70,7 @@ export interface Milestones {
   exampleRead(example: { id: string; view: "model" | "full" }): void;
   grammarRead(): void;
   statusRead(): void;
-  componentsSeparated(separation: {
-    scope: "train" | "test";
-    pair_number: number | undefined;
-    side: "input" | "output";
-    matrix: ReadonlyGrid;
-    components: readonly ReadonlyGrid[];
-  }): void;
+  componentsSeparated(separation: TestInputComponents): void;
   modelDefined(model: {
     revision: number;
     class_declaration: string;

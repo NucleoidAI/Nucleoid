@@ -3,7 +3,7 @@ import type { Grammar } from "../../data/grammar.ts";
 import type { ExampleLibrary } from "../../data/library.ts";
 import { countChanges } from "../../domain/change.ts";
 import { crop, measure, separate, type Grid } from "../../domain/matrix.ts";
-import type { Progress, Slot } from "../progress.ts";
+import type { Progress } from "../progress.ts";
 import {
   ComponentsInput,
   ExamplesInput,
@@ -39,8 +39,8 @@ function measuresOf(component: Grid, index: number): Body {
 }
 
 /**
- * The components an input comes with, where the run separates it: each with
- * its measures and its cells, cropped to their bounding box.
+ * The components the test input comes with when the run separates it, with
+ * their measures and cells cropped to their bounding boxes.
  */
 function given(components: readonly Grid[] | undefined): Body {
   return components
@@ -54,10 +54,9 @@ function given(components: readonly Grid[] | undefined): Body {
 }
 
 /**
- * What the agent reads: the puzzle, with the components the workbench
- * separated each input into, the solved examples it learns the language from,
- * the grammar of that language, the connected components of a grid, and how
- * far its own work has come. None of these changes anything.
+ * What the agent reads: the puzzle, with the components of the test input,
+ * the solved examples it learns the language from, the grammar of that
+ * language, and how far its own work has come. None changes the work.
  */
 export class StudyTools extends Toolset {
   constructor(
@@ -73,7 +72,7 @@ export class StudyTools extends Toolset {
   @tool({
     name: "puzzle",
     description:
-      "Returns the puzzle: every training pair's input and output, and the test input. Where the run separates the inputs, each comes with `input_components`: its nonzero cells in connected groups, each with its place, size, volume and colors, and its cells as `crop`.",
+      "Returns every training pair's input and output grids and the test input. When startup separation is enabled, only the test input includes `input_components`: its nonzero cells in connected groups, each with its place, size, volume, colors, and cells as `crop`.",
     input: PuzzleInput,
     reads: true,
   })
@@ -85,14 +84,11 @@ export class StudyTools extends Toolset {
         puzzle_id: task.puzzle_id,
         // How the components were made, for an agent that wants them another way.
         ...(separation ? { separation } : {}),
-        train: train.map(
-          ({ pair, input_matrix, components, output_matrix }) => ({
-            pair,
-            input_matrix,
-            ...given(components),
-            output_matrix,
-          }),
-        ),
+        train: train.map(({ pair, input_matrix, output_matrix }) => ({
+          pair,
+          input_matrix,
+          output_matrix,
+        })),
         test: { input_matrix: test.input_matrix, ...given(test.components) },
       },
       display: { kind: "puzzle_read" },
@@ -174,40 +170,18 @@ export class StudyTools extends Toolset {
   @tool({
     name: "components",
     description:
-      "Separates the nonzero cells of a training input, a training output or the test input into connected components and measures each. Returns each component as a matrix of the grid's size.",
+      "Separates only the test input's nonzero cells into connected components and measures each. Returns each component as a matrix of the test input's size.",
     input: ComponentsInput,
     reads: true,
   })
   @requires(open)
-  components({
-    scope,
-    pair,
-    side,
-    connectivity,
-    same_color,
-    gap,
-  }: ComponentsInput): Promise<Answer> {
-    const slot: Slot = this.progress.slot(scope, pair);
-    if (slot.scope === "test" && side === "output") {
-      // The expected test output is not here to be separated.
-      throw new Rejection("unknown_grid", [
-        { code: "unknown_grid", path: ["side"] },
-      ]);
-    }
-    const matrix: Grid =
-      slot.scope === "train" && side === "output"
-        ? slot.output_matrix
-        : slot.input_matrix;
-    const components: Grid[] = separate(matrix, {
-      connectivity,
-      same_color,
-      gap,
-    });
+  components({ scope, side, ...options }: ComponentsInput): Promise<Answer> {
+    const { input_matrix: matrix } = this.progress.test;
+    const components: Grid[] = separate(matrix, options);
 
     return Promise.resolve({
       result: {
         scope,
-        ...(slot.scope === "train" ? { pair: slot.pair } : {}),
         side,
         components: components.map((component: Grid, index: number) => ({
           ...measuresOf(component, index),
@@ -216,11 +190,7 @@ export class StudyTools extends Toolset {
       },
       display: {
         kind: "components_separated",
-        scope,
-        pair: slot.scope === "train" ? slot.pair : undefined,
-        side,
-        matrix,
-        components,
+        separation: { matrix, components },
       },
     });
   }

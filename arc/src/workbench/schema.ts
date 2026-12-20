@@ -38,12 +38,11 @@ export const ExamplesInput = z.strictObject({
 export const GrammarInput = none;
 
 export const ComponentsInput = z.strictObject({
-  scope: Scope,
-  pair: Pair.optional(),
+  scope: z.literal("test").describe("Only the test input can be separated."),
   side: z
-    .enum(["input", "output"])
+    .literal("input")
     .default("input")
-    .describe("Which grid of a training pair. The test has only its input."),
+    .describe("Must be `input` when given."),
   connectivity: z
     .union([z.literal(4), z.literal(8)])
     .default(8)

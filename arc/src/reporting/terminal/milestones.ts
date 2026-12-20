@@ -101,32 +101,29 @@ export class TerminalMilestones implements Milestones {
     this.terminal.note(`${count} ${examples} in the model's context`);
   }
 
-  inputsSeparated({ inputs }: Parameter<"inputsSeparated">): void {
-    const count: number = inputs.reduce(
-      (sum: number, { components }) => sum + components.length,
-      0,
+  testInputSeparated({
+    matrix,
+    components,
+  }: Parameter<"testInputSeparated">): void {
+    const groups: string = components.length === 1 ? "component" : "components";
+    this.terminal.step(
+      `Separating the test input · ${components.length} ${groups}`,
+      { key: "test_input_separated" },
     );
-    const groups: string = count === 1 ? "component" : "components";
-    this.terminal.step(`Separating the inputs · ${count} ${groups}`, {
-      key: "inputs_separated",
-    });
-    // One box, a row for each input: the input, then its components.
-    this.terminal.panels(
-      "Components",
-      inputs.map(({ scope, pair_number, matrix, components }) => [
-        this.terminal.gridPanel(
-          scope === "train" ? `Train ${pair_number} input` : "Test input",
-          matrix,
-          { key: "separated_input", loop: true },
-        ),
+    this.terminal.panels("Components", [
+      [
+        this.terminal.gridPanel("Test input", matrix, {
+          key: "separated_input",
+          loop: true,
+        }),
         ...components.map((component, index: number) =>
           this.terminal.gridPanel(`Component ${index + 1}`, component, {
             key: "separated_component",
             loop: true,
           }),
         ),
-      ]),
-    );
+      ],
+    ]);
   }
 
   stage(stage: Stage): void {
@@ -225,22 +222,17 @@ export class TerminalMilestones implements Milestones {
   }
 
   componentsSeparated({
-    scope,
-    pair_number,
-    side,
     matrix,
     components,
   }: Parameter<"componentsSeparated">): void {
-    const grid: string =
-      scope === "train" ? `Train ${pair_number} ${side}` : "Test input";
     const groups: string = components.length === 1 ? "component" : "components";
-    this.terminal.step(`Separating ${grid} · ${components.length} ${groups}`, {
-      key: "components_separated",
-      loop: true,
-    });
-    this.terminal.panels(grid, [
+    this.terminal.step(
+      `Separating the test input · ${components.length} ${groups}`,
+      { key: "components_separated", loop: true },
+    );
+    this.terminal.panels("Test input", [
       [
-        this.terminal.gridPanel(side === "input" ? "Input" : "Output", matrix, {
+        this.terminal.gridPanel("Input", matrix, {
           key: "components_grid",
           loop: true,
         }),

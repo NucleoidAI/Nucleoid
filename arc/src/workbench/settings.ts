@@ -37,8 +37,8 @@ export interface WorkbenchSettings {
   readonly tools: readonly ToolName[];
   readonly gate: Gate;
   /**
-   * How the workbench separates each input into components before the agent
-   * reads the puzzle; `null` leaves the separating to the agent.
+   * How the workbench separates the test input before the agent reads the
+   * puzzle; `null` disables startup separation.
    */
   readonly separation: Separation | null;
   readonly synthesis: SynthesisSettings;

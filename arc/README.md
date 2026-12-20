@@ -182,7 +182,7 @@ flowchart TB
   subgraph opening["At the start"]
     direction LR
     start("Nucleoid - Logic Language<br/>for World Models<br/>Inspired by Nature<br/>Generalize / Instantiate / Apply<br/>Version [version]<br/>Run time (UTC) [time]<br/>Puzzle [id]<br/>Agent [runner] · [name] · [model]<br/>Training: each Train [pair]<br/>Input │ Output<br/>Test input: its own grid")
-    separated("Separating the inputs · [count] components<br/>If enabled<br/>Components box, one row per input:<br/>Train [pair] input or Test input │<br/>Component [n] │ …")
+    separated("Separating the test input · [count] components<br/>If enabled<br/>Components box:<br/>Test input │ Component [n] │ …")
     context("[count] examples in the model's context<br/>Only when examples are supplied in context")
     start --> separated --> context
   end
@@ -212,18 +212,17 @@ flowchart TB
       subgraph predict[" "]
         direction TB
         predict_heading("PREDICT<br/>Apply the world model to the test input"):::heading
+        components("Separating the test input · [count] components<br/>On a components call<br/>Test input box:<br/>Input │ Component │ …")
         test("Figuring out the test input · [count] objects<br/>Test input: its own grid<br/>Each [object] box:<br/>Input crop │ Implementation │ Input state<br/>Test · Open checks, if any<br/>check │ at │ expected │ found")
         output("Rendering the output object · [object]<br/>[object] box:<br/>Input │ Output state │ Output<br/>[object] · Open checks, if any<br/>check │ at │ expected │ found")
-        predict_heading ~~~ test ~~~ output
+        predict_heading ~~~ components ~~~ test ~~~ output
       end
       study ~~~ learn ~~~ predict
     end
 
     subgraph both["In LEARN or PREDICT"]
       direction LR
-      components("Separating [grid] · [count] components<br/>[grid]: Train [pair] input/output or Test input<br/>[grid] box:<br/>Input or Output │ Component │ …")
       states("[place] · Output states<br/>[place]: Train [pair], Train, or Test<br/>One table: id │ state properties<br/>Leading pair column if several training pairs<br/>[place] · Open checks, if any<br/>check │ at │ expected │ found")
-      components ~~~ states
     end
 
     subgraph details["Conditional displays"]
@@ -307,6 +306,12 @@ flowchart TB
   if there is none. The reading steps print just their lines, not the data
   read. Listing and reading examples appear when requested. Notes and
   alerts are unnumbered; the repeat alert follows an accepted call's display.
+- **Test input separation.** [`progress.ts`](src/workbench/progress.ts)
+  separates the test input at startup when enabled, and
+  [`workbench.ts`](src/workbench/workbench.ts) reports it to `flow.ts`.
+  [`tools/study.ts`](src/workbench/tools/study.ts) can separate that same
+  grid on a `components` call, shown in Predict. That tool refuses requests
+  for training grids or outputs.
 - **Inside a box.** Panels share a row unless the terminal is too narrow.
   A wide `Train [pair]` preview gets its own box. State panels print the
   object's properties, with a matrix for its grid when present; `Input
@@ -356,10 +361,10 @@ tools to the agent as `arc_<tool>`.
 
 | Tool         | Arguments                                                                                              | What it does                                                                                                                           |
 | ------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `puzzle`     | none                                                                                                   | The training pairs and the test input, each input with its [components](#separation)                                                   |
+| `puzzle`     | none                                                                                                   | The training pairs and the test input, with [components](#separation) only for the test input when enabled                             |
 | `examples`   | `id?`, `view?` (`model` or `full`)                                                                     | Lists the solved examples and what becomes of their objects, or returns one: its world model, or all of it                             |
 | `grammar`    | none                                                                                                   | The grammar of the Nucleoid code that the examples use                                                                                 |
-| `components` | `scope`, `pair?`, `side?`, `connectivity?`, `same_color?`, `gap?`                                      | Separates a grid into connected components and measures each                                                                           |
+| `components` | `scope` (`test`), `side?` (`input`), `connectivity?`, `same_color?`, `gap?`                            | Separates the test input into connected components and measures each                                                                   |
 | `define`     | `class_declaration`, `declarations`, `output_canvas`                                                   | Sets the world model, checked by a Nucleoid run without objects                                                                        |
 | `instances`  | `scope`, `pair?`, `instances[]` (`input_instance_matrix`, `output_instance_matrix?`, `implementation`) | Sets the objects of one training pair or of the test input                                                                             |
 | `execute`    | `scope`, `pair?`                                                                                       | Runs the rules over the objects and returns their output states                                                                        |
@@ -390,9 +395,10 @@ a row [ends the agent's turn](#conductors).
 
 ### Separation
 
-The workbench separates every training input and the test input as it opens,
-by code, before the agent is asked anything. `puzzle` hands the components
-over with the grids. Shortened to one:
+The workbench separates only the test input as it opens, before the agent is
+asked anything. `puzzle` hands the components over with the test input.
+Training inputs and outputs are still returned as grids, without component
+hints. Shortened to one training pair and one test component:
 
 ```json
 {
@@ -403,25 +409,27 @@ over with the grids. Shortened to one:
     {
       "pair": 1,
       "input_matrix": ["…"],
-      "input_components": [
-        {
-          "component": 1,
-          "x": 1,
-          "y": 1,
-          "width": 2,
-          "height": 2,
-          "volume": 3,
-          "colors": [8],
-          "crop": [
-            [8, 0],
-            [8, 8]
-          ]
-        }
-      ],
       "output_matrix": ["…"]
     }
   ],
-  "test": { "input_matrix": ["…"], "input_components": ["…"] }
+  "test": {
+    "input_matrix": ["…"],
+    "input_components": [
+      {
+        "component": 1,
+        "x": 5,
+        "y": 0,
+        "width": 2,
+        "height": 2,
+        "volume": 3,
+        "colors": [8],
+        "crop": [
+          [8, 8],
+          [0, 8]
+        ]
+      }
+    ]
+  }
 }
 ```
 
@@ -429,17 +437,20 @@ A component is a group of nonzero cells that touch. Its `x`, `y`, `width`,
 `height` and `volume` are the measures that an object's statement gives, and
 its `crop` is the object's `grid`: its cells, cropped to their bounding box.
 The `crop` laid at `x` and `y` on a matrix of zeros is the object's
-`input_instance_matrix`. The `components` tool returns that matrix whole, and
-separates any grid another way, a training output too.
+`input_instance_matrix`. The `components` tool returns those matrices whole
+and lets the agent separate the test input with other options. It takes
+`scope: "test"` and an optional `side: "input"`, but no `pair`. Requests for
+training grids or outputs are refused with `invalid_arguments`.
 
-The components are a first cut, not the objects. Step 1 of
-`agent/agents/solver.md` tells the agent to start from them, to join those
-that make one figure, and to split one that holds several, where the pairs
-show it. In 125 of the 183 annotated pairs of the datasets, the objects are
-exactly these components.
+The components are a first cut, not the objects. Step 7 of
+`agent/agents/solver.md` tells the agent to start from them for the test input,
+then join or split them as the objects in the training pairs suggest. In 125
+of the 183 annotated pairs of the datasets, the objects are exactly these
+components.
 
-`workbench.separation` says how cells join, and `null` turns the separation
-off: `puzzle` then answers with the grids alone.
+`workbench.separation` says how cells join at startup. `null` skips startup
+separation, so `puzzle` answers with the grids alone. It does not disable
+the `components` tool.
 
 | Setting        | Default | Meaning                                                               |
 | -------------- | ------- | --------------------------------------------------------------------- |
@@ -689,7 +700,7 @@ prints what a run would use. Paths start from this directory.
 | `conductor`                    | `opencode`   | Who manages the flow                                               |
 | `workbench.tools`              | all eleven   | The tools the agent is offered; `submit` must be among them        |
 | `workbench.gate`               | `override`   | What open checks mean for a submission                             |
-| `workbench.separation`         | touching     | How the inputs are [separated](#separation); `null` for not at all |
+| `workbench.separation`         | touching     | Startup [separation](#separation) of the test input; `null` skips  |
 | `workbench.synthesis.routines` | one routine  | How each variation moves and turns the objects of a training pair  |
 
 `reporter`, `nucleoid` and `conductor` each select a registered
@@ -866,10 +877,11 @@ the milestones.
   colors. Figures that touch come as one component, and a figure in several
   parts comes as several: in 58 of the 183 annotated pairs of the datasets,
   the objects are not the components. The agent is told to join and split
-  them. Whether a model does so is not measured: the one real run with the
-  components, on `3aa6fb7a`, needed neither. They make the `puzzle` answer
-  larger, by 1,490 characters for the median training puzzle and by 16,046
-  for the largest.
+  test components as needed. Whether a model does so is not measured: the
+  one real run with components, on `3aa6fb7a`, needed neither and also had
+  training components. Before separation was restricted to the test input,
+  components made the `puzzle` answer larger by 1,490 characters for the
+  median training puzzle and by 16,046 for the largest.
 - **Room.** The default model has 500,000 tokens of context, which about a
   hundred datasets of that size would fill. From then on, the examples need
   the delivery `tool`, a narrower scope or a model fine-tuned on them.
@@ -898,14 +910,16 @@ no model:
   passed it, and so did matching statements of a copy of each, moved and
   turned. A statement with another shape in the same box was refused for each
   of the 310, and for its `grid` alone.
-- **Separation.** For all 400 training puzzles, 1,702 inputs, the 5,505
-  components that `puzzle` hands over equal those of a flood fill that shares
-  no code with the first, and their crops laid at their places rebuild every
-  input. In 16 of the 30 puzzle datasets the annotated objects are the
-  components in every pair. With each object's matrix built from its component
-  alone, every call for those 16 was accepted and all 16 predictions matched
-  exactly, and what their 92 annotated statements say of place, size, volume
-  and `grid` is what the component gives.
+- **Separation.** Before separation was restricted to the test input, the
+  5,505 components that `puzzle` returned for all 400 training puzzles,
+  1,702 inputs, matched an independent flood fill, and their crops laid at
+  their places rebuilt every input. In 16 of the 30 puzzle datasets the
+  annotated objects are the components in every pair. With each object's
+  matrix built from its component alone, every call for those 16 was accepted
+  and all 16 predictions matched exactly, and what their 92 annotated
+  statements say of place, size, volume and `grid` is what the component gives.
+  With test-only separation, the offline `3aa6fb7a` replay still matched exactly,
+  replaying both training pairs and validating both copies in one variation.
 - **Objects that hold others.** No annotated pair of the 34 datasets has one,
   and the objects of all 183 pairs were accepted. With the first object of a
   pair given the cells of the second one as well, the call was refused, and

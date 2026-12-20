@@ -93,9 +93,9 @@ export const ConfigSchema = z.strictObject({
        */
       gate: z.enum(GATES).default("override"),
       /**
-       * How each input is separated into connected components before the
-       * agent reads it: the `puzzle` tool hands them over with the grids.
-       * `null` leaves the separating to the agent.
+       * How the test input is separated into connected components before the
+       * agent reads it: `puzzle` returns them with the test input grid.
+       * `null` disables startup separation.
        */
       separation: z
         .strictObject({

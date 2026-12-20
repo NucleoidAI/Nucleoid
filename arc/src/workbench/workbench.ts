@@ -6,13 +6,7 @@ import type { Grammar } from "../data/grammar.ts";
 import type { ExampleLibrary } from "../data/library.ts";
 import type { WorldModel } from "../domain/model.ts";
 import type { World } from "../nucleoid/world.ts";
-import type {
-  Display,
-  Observer,
-  Refusal,
-  SeparatedInput,
-  ToolCall,
-} from "./events.ts";
+import type { Display, Observer, Refusal, ToolCall } from "./events.ts";
 import {
   Progress,
   type Prediction,
@@ -52,7 +46,7 @@ type Outcome =
  * before to no other end: refused in the same way, or leaving the same work.
  *
  * The workbench displays nothing. Each call is handed to the observer with
- * the data a milestone shows, and so is each input it separates as it opens.
+ * the data a milestone shows, and so is the test input it separates as it opens.
  */
 export class Workbench {
   private readonly progress: Progress;
@@ -98,22 +92,12 @@ export class Workbench {
       }),
     );
 
-    // What the workbench separates is there before the agent's first call.
-    const inputs: SeparatedInput[] = [...progress.train, progress.test].flatMap(
-      (slot): SeparatedInput[] =>
-        slot.components
-          ? [
-              {
-                scope: slot.scope,
-                pair: slot.scope === "train" ? slot.pair : undefined,
-                matrix: slot.input_matrix,
-                components: slot.components,
-              },
-            ]
-          : [],
-    );
-    if (inputs.length > 0) {
-      observe({ type: "separated", inputs });
+    const { input_matrix: matrix, components } = progress.test;
+    if (components) {
+      observe({
+        type: "test_input_separated",
+        separation: { matrix, components },
+      });
     }
   }
 

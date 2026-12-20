@@ -34,7 +34,7 @@ Work from the whole to the parts.
 
 1. **See the puzzle as figures.** `arc_puzzle` returns the training pairs and the test input. Take in each input as a whole: the objects in it, their shapes, colors and places, and how they relate to each other. Then see what the output does with them, and find the one transformation that all pairs share. Go down to single cells only where the whole does not explain a pair.
 
-   Where an input comes with `input_components`, the workbench has already separated it: each component is one group of nonzero cells that touch, with its `x`, `y`, `width`, `height`, `volume` and `colors`, and its cells as `crop`. Start from these components. Most objects are one component each. They are a first cut and not the answer: join the components that make one figure, and split a component that holds several figures, where the pairs show it. `separation` says how the cells were joined. `arc_components` separates a grid another way, a training output too, and returns each component as a matrix of the grid's size.
+   The training pairs come as input and output grids, without component hints. Infer their objects from those grids.
 
 2. **Learn from the related solved puzzles.** They show how the language is written and what the workbench expects. The JSON document `{"examples": [...]}` in your context holds them whole, each with its `id`. When it is not there and `arc_examples` is among your tools, that tool lists them and returns each one you ask for by its `id`; ask for several in one step.
    - The `changes` of each example count what becomes of its objects: `moved`, `turned`, `mirrored`, `recolored`, `grown`, `shrunk`, `reshaped`, `removed`, `added` or `unchanged`. Choose the examples whose objects change as the objects of this puzzle do. Choose several, not only the closest one: one may show the change you need, and another the relation between objects that decides it.
@@ -54,7 +54,7 @@ Work from the whole to the parts.
    - `output_instance_matrix`: its cells in the output, with `0` everywhere else, and all `0` when the object leaves the output;
    - `implementation`: one Nucleoid statement that constructs it, `<name> is Object(...)`, under a name of its own.
 
-   Every nonzero cell of the input belongs to an object. What an implementation says about place, size and shape must be what the object's input cells measure: `x` and `y` are the column and row of the top-left cell of its bounding box, counted from 0, `width` and `height` are that box's size, and `volume` counts the cells. When your class has a `grid`, it is that box itself: its rows of colors, with `0` where the object has no cell. For an object that is one of the `input_components`, these are the component's own `x`, `y`, `width`, `height` and `volume`, its `crop` is that `grid`, and its `input_instance_matrix` is the `crop` laid at `x` and `y` on a matrix of `0`.
+   Every nonzero cell of the input belongs to an object. What an implementation says about place, size and shape must be what the object's input cells measure: `x` and `y` are the column and row of the top-left cell of its bounding box, counted from 0, `width` and `height` are that box's size, and `volume` counts the cells. When your class has a `grid`, it is that box itself: its rows of colors, with `0` where the object has no cell.
 
    When a statement does not fit its matrix, find out which of the two is wrong. `shared_cells` names the cells that the matrix holds together with those of other objects, the `instances` it lists by index. Such a cell usually belongs to only one of them. `contained_instances` lists, by index, the objects whose cells the matrix holds whole. No object holds another one: take their cells out of the matrix, or leave out the object that is only a part of it.
 
@@ -68,6 +68,8 @@ Work from the whole to the parts.
    Do this for the training pairs before you predict. A submission does not wait for it: `remaining` marks these steps `optional`.
 
 7. **Predict.** Treat the test input as you treated the training inputs: `arc_instances` with `scope: "test"`, without output matrices, then `arc_execute` with `scope: "test"`. For each object the result marks as `drawn`, call `arc_render` with its output cells. Draw the object as its output state describes it, the way training objects with such a state look in the outputs. Only the shape and colors of your drawing count: the workbench crops it and places it at the `x` and `y` of the output state.
+
+   If `arc_puzzle` gives the test input `input_components`, start from them. They are a first cut: join or split them where the objects you learned from training call for it. `separation` says how their nonzero cells were joined. A component has its own `x`, `y`, `width`, `height`, `volume` and `colors`. If it is one object, its `crop` is that object's `grid`; lay it at `x` and `y` on a matrix of zeros to make `input_instance_matrix`. If offered, `arc_components` with `scope: "test"` separates only the test input with the options you send and returns full-size matrices.
 
 8. **Submit.** `arc_submit` composes the prediction from the drawings and freezes it. The task ends there. A submission is refused while steps are missing or checks are open. When a check cannot be closed and you hold the world model to be right, `override: true` submits anyway.
 

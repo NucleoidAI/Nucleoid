@@ -266,8 +266,8 @@ export class Flow {
   }
 
   /**
-   * Shows what the workbench reports: an input it separated as it opened, or
-   * a tool call it carried out or refused.
+   * Shows what the workbench reports: the test input it separated as it
+   * opened, or a tool call it carried out or refused.
    */
   private show(event: WorkbenchEvent): void {
     const { milestones } = this.services;
@@ -276,17 +276,10 @@ export class Flow {
       this.fail(event.error);
       return;
     }
-    if (event.type === "separated") {
+    if (event.type === "test_input_separated") {
       // The workbench separates as it opens, before the agent's first call:
       // this belongs to no kind of the agent's work.
-      milestones.inputsSeparated({
-        inputs: event.inputs.map(({ scope, pair, matrix, components }) => ({
-          scope,
-          pair_number: pair,
-          matrix,
-          components,
-        })),
-      });
+      milestones.testInputSeparated(event.separation);
       return;
     }
     if (event.type === "refused") {
@@ -334,14 +327,8 @@ export class Flow {
         milestones.statusRead();
         break;
       case "components_separated":
-        this.enter(display.scope === "train" ? "learning" : "prediction");
-        milestones.componentsSeparated({
-          scope: display.scope,
-          pair_number: display.pair,
-          side: display.side,
-          matrix: display.matrix,
-          components: display.components,
-        });
+        this.enter("prediction");
+        milestones.componentsSeparated(display.separation);
         break;
       case "model_defined":
         this.enter("learning");

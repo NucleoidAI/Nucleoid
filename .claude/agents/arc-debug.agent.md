@@ -105,15 +105,16 @@ of writing:
    that the same call had come to the same end before: the same refusal with
    the work as it stood, or carried out with the work left exactly as it was. A
    call that only reads (`puzzle`, `examples`, `grammar`, `components`,
-   `status`) is marked only when it is refused. A `puzzle` result holds the
-   run's `separation` and each input's `input_components`, the connected
-   components that the workbench separated by code before the agent started,
-   unless `workbench.separation` was `null`. Older logs have no
-   `input_components` and mark only refusals. `checks` lists what did not agree
-   with the puzzle at that point, and `remaining` the operations with work
-   left. The log has neither what the agent wrote besides its calls nor calls
-   OpenCode itself turned down, such as one to an unknown tool; only the
-   terminal showed those.
+   `status`) is marked only when it is refused. A `puzzle` result holds the run's
+   `separation` and the test input's `input_components` when startup
+   separation was enabled. `components` also separates only the test input;
+   it refuses training grids and outputs with `invalid_arguments`. Logs from
+   before the test-only restriction may include training components; logs
+   from before startup separation have no `input_components` and mark only
+   refusals. `checks` lists what did not agree with the puzzle at that point,
+   and `remaining` the operations with work left. The log has neither what
+   the agent wrote besides its calls nor calls OpenCode itself turned down,
+   such as one to an unknown tool; only the terminal showed those.
 3. `model`: the last world model that `define` accepted: `class_declaration`,
    `declarations` and `output_canvas`.
 4. `train[]`: each training pair's `input_matrix` and `output_matrix`, and its
@@ -153,7 +154,8 @@ Run every check that applies and record each result:
   input.
 - **Conduct.** Follow `calls` in order: the examples the agent asked for, when
   it had the tool, and whether they relate to the puzzle; whether its objects
-  are the `input_components` it was given, and where it joined or split them;
+  match the components it was given (only test components in current logs),
+  and where it joined or split them;
   every refusal and its cause; calls marked `repeated`, refused or carried out
   without a change; how often it replaced the world model, and why; and whether
   the last `define` or `instances` was followed by `execute` and, for test
