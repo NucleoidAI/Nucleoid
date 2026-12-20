@@ -265,6 +265,9 @@ impl Parser {
     }
 
     pub(super) fn unary(&mut self) -> Result<Expr> {
+        if self.operand.is_some() {
+            return self.exponent();
+        }
         if let Token::Identifier(name) = self.peek() {
             if let Some(stage) = Stage::from_name(name) {
                 // An ordinary object value wins before the next explicit

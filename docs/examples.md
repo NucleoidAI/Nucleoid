@@ -2795,6 +2795,29 @@ total
 - See [NUC 64](nuc-0064.md) and the
   [root contract](../nucleoid.spec.md#exponentiation).
 
+## Member compound assignment
+
+**Member compound assignment cleans imported rows in a loop**
+
+```nuc
+class Product
+lamp = Product(sku=" ab-12 ", name=" Desk Lamp  ")
+desk = Product(sku="cd-34 ", name="Desk ")
+assert: [lamp.sku, desk.name], [" ab-12 ", "Desk "]
+for Product
+    it.sku .= trim().toUpperCase()
+    it.name .= trim()
+[lamp.sku, lamp.name, desk.sku, desk.name]
+# return: ["AB-12","Desk Lamp","CD-34","Desk"]
+```
+
+- The loop visits every imported product and cleans its fields in place:
+  `it.sku .= trim().toUpperCase()` is
+  `it.sku = it.sku.trim().toUpperCase()`, so each statement names its
+  field once.
+- See [NUC 240](nuc-0240.md) and the
+  [root contract](../nucleoid.spec.md#member-compound-assignment).
+
 ## Reactive common divisors and multiples
 
 **Math.gcd keeps the largest square tile of every room live**

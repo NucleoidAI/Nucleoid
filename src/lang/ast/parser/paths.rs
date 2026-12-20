@@ -40,7 +40,9 @@ fn suffixed(window: &[Spanned]) -> bool {
     let [dot, name, suffix] = window else {
         return false;
     };
-    dot.token == Token::Dot && repetition(&suffix.token).is_some() && touches(name, suffix)
+    matches!(dot.token, Token::Dot | Token::DotAssign)
+        && repetition(&suffix.token).is_some()
+        && touches(name, suffix)
 }
 
 impl Parser {

@@ -1300,6 +1300,31 @@ assert(balance, 800)
   raise a negative base. See the
   [root contract](nucleoid.spec.md#exponentiation).
 
+## Member compound assignment
+
+**Member compound assignment updates a value through its own members**
+
+```nuc
+user = {name: " ada ", email: "  Ada@Example.COM "}
+domain = user.email.split("@")[1]
+assert: [user.name, domain], [" ada ", "Example.COM "]
+user.name .= trim()
+user.email .= trim().toLowerCase()
+[user.name, user.email, domain]
+# return: ["ada","ada@example.com","example.com"]
+```
+
+- [NUC 240](docs/nuc-0240.md) adds member compound assignment,
+  `target .= chain`, the mutating method call of Raku: `user.name .= trim()`
+  is `user.name = user.name.trim()`, so the target is written once. The
+  chain after `.=` starts with a property name and goes on with any
+  members, calls, subscripts and picks, as after a written `.`.
+- The update is the written-out assignment, so it keeps every relationship:
+  `domain`, which reads `user.email`, follows the cleaned address. Targets
+  are those of `+=`, and the update renders, explains and rolls back as its
+  written-out form does. See the
+  [root contract](nucleoid.spec.md#member-compound-assignment).
+
 ## Reactive common divisors and multiples
 
 **Math.lcm and Math.gcd keep a sum of fractions in lowest terms**

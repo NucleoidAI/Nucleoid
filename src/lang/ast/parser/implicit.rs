@@ -49,7 +49,7 @@ impl Parser {
         self.with_class(None, |parser| parser.without_instance(parse))
     }
 
-    fn with_operand(
+    pub(super) fn with_operand(
         &mut self,
         operand: Option<Expr>,
         parse: impl FnOnce(&mut Self) -> Result<Expr>,

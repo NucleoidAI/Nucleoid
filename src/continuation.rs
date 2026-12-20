@@ -81,13 +81,15 @@ fn opens_function_body(source: &str) -> bool {
         return false;
     };
     let mut tokens = header_tokens(&tokens).peekable();
-    let mut previous = None;
+    let mut previous: Option<&Token> = None;
     let mut declares = false;
     let mut opened = 0usize;
     let mut closed = 0usize;
     while let Some(token) = tokens.next() {
         match token {
-            Token::Keyword(Keyword::Function) if previous != Some(&Token::Dot) => {
+            Token::Keyword(Keyword::Function)
+                if !matches!(previous, Some(Token::Dot | Token::DotAssign)) =>
+            {
                 declares |= matches!(tokens.peek(), Some(Token::Identifier(_)));
             }
             Token::LeftBrace => opened += 1,

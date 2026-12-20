@@ -40,6 +40,13 @@
  * - '&&:=' is the existing AND_AND then VALUE_ASSIGN tokens, not a new
  *   token. Ordinary inter-token whitespace/comments are permitted, but a
  *   logical NEWLINE still separates statements. '&&=' keeps AND_ASSIGN.
+ * - '.' directly followed by '=' reads one DOT_ASSIGN (NUC 240), unless the
+ *   '.' directly follows another '.': a run of dots keeps its DOT tokens and
+ *   the '=' after it starts the next token as before, so '0..=3' stays DOT
+ *   DOT ASSIGN, an inclusive range, and '...' three DOTs. 'a.==b' is
+ *   DOT_ASSIGN then ASSIGN, and whitespace or a comment between '.' and '='
+ *   leaves DOT then ASSIGN. A '/' after DOT_ASSIGN is in operand position,
+ *   as after ASSIGN.
  * - Where ordinary tokenization would read '/' or '/=', first read a
  *   C_COMMENT, then, in operand position, a REGEX. Strings, string
  *   templates, f-strings, templates and '#' comments are read whole before
@@ -430,8 +437,9 @@ classReference
  * - The statement is read as 'CLASS_REF DOT property ...' is read, with the
  *   class as the CLASS_REF before the DOT: its target continues as a postfix
  *   chain, counted as the written-out chain, and the statement must be an
- *   assignment: assignmentOperator, VALUE_ASSIGN, the COALESCE VALUE_ASSIGN
- *   or AND_AND VALUE_ASSIGN pair, or IS. Any other dot-led statement, such as
+ *   assignment: assignmentOperator, DOT_ASSIGN, VALUE_ASSIGN, the COALESCE
+ *   VALUE_ASSIGN or AND_AND VALUE_ASSIGN pair, or IS. Any other dot-led
+ *   statement, such as
  *   an expression statement, DELETE or THROW, keeps "Unexpected '.'" at its
  *   property.
  * - The value has the receiver of the written-out target under the
@@ -448,6 +456,7 @@ classReference
 implicitTarget
     ::= DOT property (version | member | subscript | call)*
         ( assignmentOperator expression
+        | DOT_ASSIGN memberValue
         | VALUE_ASSIGN expression
         | COALESCE VALUE_ASSIGN expression
         | AND_AND VALUE_ASSIGN expression
@@ -847,7 +856,8 @@ clauseExpression
     ::= expression
 
 expression
-    ::= conditional (assignmentOperator expression)?         /* Expr::Assign, right */
+    ::= conditional ( assignmentOperator expression           /* Expr::Assign, right */
+                    | DOT_ASSIGN memberValue )?               /* Expr::Assign (NUC 240) */
 
 assignmentOperator
     ::= ASSIGN
@@ -860,7 +870,44 @@ assignmentOperator
       | AND_ASSIGN
       | OR_ASSIGN
 
-/* Compound assignments, ':=', '??:=', '&&:=' and isAssignment require a path, not an
+/*
+ * Member-compound-assignment contract (NUC 240):
+ * - 'path DOT_ASSIGN memberValue' builds the tree of
+ *   'path ASSIGN path DOT memberValue', an Expr::Assign whose value is the
+ *   member chain read on a copy of the target. The target is a path, as for
+ *   the compound assignments, checked before it is copied, and the value is
+ *   read with the receiver of the target, at the nesting level of the
+ *   written-out value. Every reading that reads assignmentOperator reads
+ *   DOT_ASSIGN, apart from the mustache groups of the
+ *   mustache-interpolation contract. In arguments it is an expression
+ *   argument, as the compound assignments are, never a namedArgument, so
+ *   'f(a .= b)' builds the tree of 'f((a = a.b))'.
+ * - memberValue is read as the written-out value reads its chain after
+ *   that DOT: a property first, with the pathRepetition of the path run,
+ *   then any postfix parts. The target's links count toward the MAX_CHAIN
+ *   parts of one chain, including the links inside the target's
+ *   parentheses, as the compound targets count them. A chain is therefore
+ *   too long exactly where its written-out spelling's is when no link of the
+ *   target is inside parentheses, and can be too long sooner, never later,
+ *   when one is, since the written-out value counts its links again after a
+ *   ')': '(o.a).b .=' followed by a chain of 126 names is too long, and
+ *   '(o.a).b = (o.a).b.' followed by the same names is not. A pick or
+ *   pathGroup may follow the first property, never replace it, and any
+ *   other token there is "Expected a property but found <token>".
+ * - Nothing continues the chain. The written-out value's own levels, from
+ *   expression down to power, are tried once after it, and a chain that one
+ *   of them continues, or that fails there, raises "Unexpected <token>" at
+ *   the first token after the chain. The continuations that only the range
+ *   run or the passes that read 'is' comparisons read fail there too, and
+ *   the parse-pass contract keeps the earlier error, which lies as far into
+ *   the source or further: 'a .= b()..=3' keeps "Expected a property but
+ *   found '.'", and '[a .= b() is c]' "Expected ']' but found identifier
+ *   'is'".
+ */
+memberValue
+    ::= property pathRepetition? (version | member | pick | pathGroup | subscript | call)*
+
+/* Compound assignments, '.=', ':=', '??:=', '&&:=' and isAssignment require a path, not an
    arbitrary expression. The parser checks the tree, where grouping leaves
    no trace, so parentheses may enclose the path or any part of it that
    starts at its root. A class root needs at least one link, and a path has
@@ -1007,7 +1054,9 @@ relationalOperator
  * Range contract (NUC 148):
  * - A rangeOperator is three adjacent tokens: each starts on the line of
  *   the token before it, in the column right after it, so no whitespace,
- *   comment or line break lies inside it. The lexer is unchanged.
+ *   comment or line break lies inside it. The lexer is unchanged, and no
+ *   DOT_ASSIGN forms inside it, since its '=' follows a DOT that directly
+ *   follows a DOT (NUC 240).
  * - It applies only in the range run of the parse-pass contract. Elsewhere
  *   a postfix chain reads the first DOT as a member, so 'a..<b' keeps its
  *   accepted "Expected a property but found '.'". In the range run a
@@ -1440,8 +1489,8 @@ atVariable
  * Receiver-read contract (NUC 102):
  * - It applies only in the final parse of the parse-pass contract, in the
  *   value of an assignment with a receiver. ASSIGN, VALUE_ASSIGN, the
- *   COALESCE VALUE_ASSIGN statement pair and the compound operators give
- *   their value the receiver of their target: a
+ *   COALESCE VALUE_ASSIGN statement pair and the compound operators,
+ *   DOT_ASSIGN included, give their value the receiver of their target: a
  *   path whose last link is a member, rooted in a name, CLASS_REF,
  *   spelledClass or THIS, without that last member. A variable, a
  *   destructuring pattern, a computed target and a path ending in a
@@ -2240,8 +2289,9 @@ interpolation
 
 /* NUC 177. The interpolation of an f-string's '{' or a string template's
    '${': one conditional, parsed in interpolation context inside each parse
-   pass as an interpolation is, but with no top-level assignmentOperator,
-   and only layout after it. Any other token after the conditional is
+   pass as an interpolation is, but with no top-level assignmentOperator
+   or DOT_ASSIGN, and only layout after it. Any other token after the
+   conditional is
    "Unexpected <token> in f-string expression" or "Unexpected <token> in
    template expression" at that token, so ':', '!', a trailing '=' and a
    Python-style 'if' are reserved there; group them, as in '(a if c else
@@ -2262,7 +2312,7 @@ anyToken
     ::= NAME | WORD_TOKEN | CLASS_REF | NUMBER | STRING | STRING_TEMPLATE
       | FSTRING | TEMPLATE | REGEX | VERSION_INDEX | NEWLINE | INDENT
       | DEDENT | STRICT_EQUAL | STRICT_NOT_EQUAL | POWER_ASSIGN | AND_ASSIGN
-      | OR_ASSIGN | ARROW
+      | OR_ASSIGN | DOT_ASSIGN | ARROW
       | THIN_ARROW | VALUE_ASSIGN | PLUS_ASSIGN | MINUS_ASSIGN | STAR_ASSIGN
       | SLASH_ASSIGN | PERCENT_ASSIGN | EQUAL | NOT_EQUAL | LESS_EQUAL
       | GREATER_EQUAL | POWER | AND_AND | OR_OR | COALESCE | PIPE | LPAREN
@@ -2429,6 +2479,7 @@ STRICT_NOT_EQUAL ::= '!=='
 POWER_ASSIGN     ::= '**='
 AND_ASSIGN       ::= '&&='
 OR_ASSIGN        ::= '||='
+DOT_ASSIGN       ::= '.='
 ARROW            ::= '=>'
 THIN_ARROW       ::= '->'
 VALUE_ASSIGN     ::= ':='
@@ -3064,6 +3115,9 @@ REGEX_ESCAPE
  * Its dots are those of the pass that reads its string, so a receiver dot
  * in a group reads only when another statement asks for the receivers pass,
  * as an implicitTarget does. A group never reads an implicitTarget itself.
+ * A group never reads DOT_ASSIGN, in any of its passes, and neither does
+ * an interpolation inside it, so '{{ (a.=b) }}' and '{{ f'{(a.=b)}' }}'
+ * are text (NUC 240).
  * A group's own sequence ends with the pattern run and never takes the
  * none run, the indexed run, the starred run, the described run, the
  * rowed run, the picked run, the most run, the throw run, the guard run,
@@ -3115,6 +3169,7 @@ REGEX_ESCAPE
  *
  * Lowerings and contextual values:
  * a op= b                  -> a = a op b, including &&= and ||=.
+ * a .= m                   -> a = a.m, m one member chain (NUC 240).
  * "a$n b"                  -> "a${n} b", n the longest run of name
  *                             characters after '$' (NUC 177).
  * "a${e}b", f"a{e}b"       -> Expr::Interpolated [a, e, b], rendered as

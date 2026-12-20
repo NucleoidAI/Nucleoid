@@ -348,16 +348,16 @@ fn only_the_appended_cases_write_stepped_slices_and_they_run_every_assertion() {
     }
     assert_eq!(slices, 10);
     assert_eq!(assertions, 20);
-    assert_eq!(cases, 1723);
+    assert_eq!(cases, 1729);
 }
 
 #[test]
 fn the_appended_cases_stand_after_nuc_124_and_before_nuc_103() {
     let [(_, spec), (_, reference), (_, readme), (_, examples)] = documents();
     let titles: Vec<&str> = spec.iter().map(|case| case.title.as_str()).collect();
-    assert_eq!(titles[814], "Nucleoid rolls back failed quantile updates");
-    assert_eq!(titles[815..819], SPEC_TITLES);
-    assert_eq!(titles[839], "Nucleoid flattens nested lists by one level");
+    assert_eq!(titles[817], "Nucleoid rolls back failed quantile updates");
+    assert_eq!(titles[818..822], SPEC_TITLES);
+    assert_eq!(titles[842], "Nucleoid flattens nested lists by one level");
     for (cases, title, previous, following) in [
         (
             &reference,

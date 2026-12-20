@@ -1,3 +1,4 @@
+use super::braces::MemberAssignments;
 use super::is_assignment::Branches;
 use super::{
     CompoundOp, EXPRESSIONS_TOO_DEEP, ExpressionContext, MAX_CHAIN, MAX_NESTING, Parser,
@@ -34,6 +35,24 @@ impl PathTarget {
             Expr::Identifier(_) => PathTarget::Plain,
             Expr::ClassRef(_) | Expr::This if parts > 0 => PathTarget::Plain,
             _ => PathTarget::Invalid,
+        }
+    }
+}
+
+impl CompoundOp {
+    fn lowered(self, target: &Expr, value: Expr) -> Expr {
+        match self {
+            CompoundOp::Arithmetic(operator) => Expr::Binary {
+                operator,
+                left: Box::new(target.clone()),
+                right: Box::new(value),
+            },
+            CompoundOp::Logical(operator) => Expr::Logical {
+                operator,
+                left: Box::new(target.clone()),
+                right: Box::new(value),
+            },
+            CompoundOp::Member => value,
         }
     }
 }
@@ -120,6 +139,9 @@ impl Parser {
             Token::PercentAssign => Some(CompoundOp::Arithmetic(BinaryOp::Modulo)),
             Token::AndAndAssign => Some(CompoundOp::Logical(LogicalOp::And)),
             Token::OrOrAssign => Some(CompoundOp::Logical(LogicalOp::Or)),
+            Token::DotAssign if self.origin.member_assignments == MemberAssignments::Read => {
+                Some(CompoundOp::Member)
+            }
             _ => return Ok(left),
         };
         self.check_target_start(start)?;
@@ -136,26 +158,16 @@ impl Parser {
         let assigned = self.assigned(&left);
         self.advance();
         let items = self.leave_items();
-        let value = self.receiving(&left, |parser| parser.assigned_value(assigned));
+        let value = self.receiving(&left, |parser| match operator {
+            Some(CompoundOp::Member) => parser.member_value(&left),
+            Some(CompoundOp::Arithmetic(_) | CompoundOp::Logical(_)) | None => {
+                parser.assigned_value(assigned)
+            }
+        });
         self.items = items;
         let value = value?;
         let value = match operator {
-            Some(operator) => {
-                let left = Box::new(left.clone());
-                let right = Box::new(value);
-                match operator {
-                    CompoundOp::Arithmetic(operator) => Expr::Binary {
-                        operator,
-                        left,
-                        right,
-                    },
-                    CompoundOp::Logical(operator) => Expr::Logical {
-                        operator,
-                        left,
-                        right,
-                    },
-                }
-            }
+            Some(operator) => operator.lowered(&left, value),
             None => value,
         };
         Ok(Expr::Assign {

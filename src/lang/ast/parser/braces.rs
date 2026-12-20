@@ -19,6 +19,12 @@ fn passes_limit(error: &Error) -> bool {
     message == EXPRESSIONS_TOO_DEEP || message == STATEMENTS_TOO_DEEP
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(super) enum MemberAssignments {
+    Accepted,
+    Read,
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Origin {
     pub(super) base: usize,
@@ -29,6 +35,7 @@ pub(super) struct Origin {
     pub(super) dots: Dots,
     pub(super) receiver: Receiver,
     pub(super) targets: Targets,
+    pub(super) member_assignments: MemberAssignments,
 }
 
 impl Default for Origin {
@@ -42,6 +49,7 @@ impl Default for Origin {
             dots: Dots::Accepted,
             receiver: Receiver::Absent,
             targets: Targets::Accepted,
+            member_assignments: MemberAssignments::Read,
         }
     }
 }
@@ -68,6 +76,7 @@ pub(super) struct Memo {
     if_statements: usize,
     in_class: bool,
     dots: Dots,
+    member_assignments: MemberAssignments,
 }
 
 impl Memo {
@@ -80,6 +89,7 @@ impl Memo {
             if_statements: origin.if_statements,
             in_class: origin.in_class,
             dots: origin.dots,
+            member_assignments: origin.member_assignments,
         })
     }
 }
@@ -181,6 +191,7 @@ impl Parser {
             dots: self.dots,
             receiver: self.receiver.clone(),
             targets: self.targets,
+            member_assignments: self.origin.member_assignments,
         }
     }
 
@@ -206,6 +217,7 @@ impl Parser {
         let text = excerpt(raw, body..close);
         let origin = Origin {
             targets: Targets::Written,
+            member_assignments: MemberAssignments::Accepted,
             ..self.inner_origin(ceiling, tokens)
         };
         let expression = match Memo::of(text, &origin) {

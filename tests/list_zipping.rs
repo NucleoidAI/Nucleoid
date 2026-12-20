@@ -333,7 +333,7 @@ fn only_the_appended_cases_zip_and_they_run_every_assertion() {
     }
     assert_eq!(calls, 9);
     assert_eq!(assertions, 18);
-    assert_eq!(cases, 1723);
+    assert_eq!(cases, 1729);
 }
 
 #[test]
@@ -360,11 +360,11 @@ fn the_appended_cases_stand_after_nuc_126_and_before_nuc_103() {
     let [(_, spec), (_, reference), (_, readme), (_, examples)] = documents();
     let titles: Vec<&str> = spec.iter().map(|case| case.title.as_str()).collect();
     assert_eq!(
-        titles[822],
+        titles[825],
         "Nucleoid rolls back a repeat-until loop that fails during an iteration"
     );
-    assert_eq!(titles[827..831], SPEC_TITLES);
-    assert_eq!(titles[839], "Nucleoid flattens nested lists by one level");
+    assert_eq!(titles[830..834], SPEC_TITLES);
+    assert_eq!(titles[842], "Nucleoid flattens nested lists by one level");
     for (cases, title, previous, following) in [
         (
             &reference,

@@ -2017,6 +2017,17 @@ assert(growth, 64)
 volume
 # return: 8
 ---
+# Nucleoid preserves member compound assignment relationships
+
+train = {at: {name: "ford" next: {name: "mill" next: {name: "depot"}}}}
+here = train.at.name
+assert: here, "ford"
+train.at .= next
+assert: here, "mill"
+train.at .= next
+here
+# return: "depot"
+---
 # Nucleoid keeps common multiples of gears live with Math.lcm
 
 class Gear

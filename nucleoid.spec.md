@@ -7548,7 +7548,7 @@ statement positions; caught values and transaction recovery are unchanged.
   `$Order.total = $Order.price * $Order.qty`. No token, keyword, syntax tree
   node, error type or message is added.
 - **Receivers.** The assignment forms are `=`, `:=`, `??:=`, `&&:=`, `+=`, `-=`, `*=`,
-  `**=`, `/=`, `%=`, `&&=` and `||=`. A target that is a plain path whose
+  `**=`, `/=`, `%=`, `&&=`, `||=` and `.=`. A target that is a plain path whose
   last link is a property, `RECEIVER.NAME`, rooted in a name, a class
   reference `$Class`, `every Class`, `all Class` or `any Class`, `this` or
   `self`, gives its value the receiver `RECEIVER`, the path without its last
@@ -7838,8 +7838,8 @@ t.promote(bob)
   first token is `.`, directly followed by a name, in a suite that has a
   class. The name is an identifier, or a keyword in its canonical spelling,
   as after any `.`. The assignment forms are `=`, `:=`, `??:=`, `&&:=`, the
-  compound assignments `+=`, `-=`, `*=`, `**=`, `/=`, `%=`, `&&=` and `||=`,
-  and the `is` assignments of [Is assignments](#is-assignments), bare words
+  compound assignments `+=`, `-=`, `*=`, `**=`, `/=`, `%=`, `&&=`, `||=` and
+  `.=`, and the `is` assignments of [Is assignments](#is-assignments), bare words
   and `is not` included.
 - The parser places the class reference `$CLASS` before the dot, so the
   statement is its written-out spelling `$CLASS.NAME ...`. The target
@@ -11309,6 +11309,102 @@ t.promote(bob)
   `Nucleoid raises numbers to powers with the exponentiation operator`
   through `Nucleoid rolls back failed exponentiation updates` specify the
   executable behavior.
+
+## Member compound assignment
+
+- [NUC 240](docs/nuc-0240.md) adds member compound assignment,
+  `target .= chain`, an optional spelling of `target = target.chain`, as
+  Raku writes its mutating method call. `name .= trim()` is
+  `name = name.trim()`, `book.title .= trim().toUpperCase()` is
+  `book.title = book.title.trim().toUpperCase()` and `train.at .= next` is
+  `train.at = train.at.next`. `.=` is one lexer token, and diagnostics name
+  it `'.='`. No keyword, syntax tree node, error type or message is added.
+- **Targets** are those of the compound assignments above: a name, or a
+  property path rooted at a name, `this` or `self`, or a class reference,
+  parentheses allowed; a class or receiver root needs a property. Computed
+  targets such as `x[0]`, `f().a`, `this`, `$Class`, `1` and `(a + b)` raise
+  `SyntaxError("Invalid compound assignment target")`, and validation
+  precedes the copy of the target. A version
+  target such as `a@1` raises `TypeError("State versions are read-only")`
+  when it runs, and an undefined name
+  `ReferenceError("<name> is not defined")`.
+- **The chain** starts with a property, a name or a keyword as after `.`,
+  which may carry a transitive path suffix such as `next+`. Any member
+  reads, picks, path groups, subscripts, calls and version selectors
+  follow, as after a written `target.`. Anything else directly after `.=`,
+  such as a string, `(`, `[`, `{`, a `.` or the end of the line, raises
+  `SyntaxError("Expected a property but found <token>")`. The target's
+  links count toward the 128 parts of one chain, including the links
+  inside the target's parentheses, as the compound targets above count
+  them. `target .= chain` therefore raises
+  `SyntaxError("Expression has too many parts")` exactly where
+  `target = target.chain` does when no link of the target is inside
+  parentheses, and can raise it sooner, never later, when one is, because
+  the written-out right side counts its links again after a `)`:
+  `(o.a).b .=` followed by a chain of 126 names raises it, while
+  `(o.a).b = (o.a).b.` followed by the same names parses.
+- **Nothing continues the chain.** An operator that would continue the
+  written-out right side raises a syntax error at the first token after the
+  chain: `SyntaxError("Unexpected '+'")` for `s .= trim() + "x"`, and the
+  same error, naming the operator, for every binary and membership
+  operator, `??`, `|>`, a conditional with `?` or `if` and every assignment
+  operator, a second `.=` included. A range operator or an `is`
+  comparison, which only a retried reading of a program reads, does not
+  continue the chain either: a range fails with the first reading's
+  `Expected a property but found '.'`, an `is` comparison inside brackets
+  with `Expected ']' but found identifier 'is'`, and at the end of a
+  statement `s .= trim() is c` reads `is c` as further statements, as
+  `s = s.trim() is c` does. Statement ends, closers and juxtaposed
+  statements follow the chain as they follow the written-out form, so
+  `s .= trim() !done` is two statements.
+- **Behavior.** The parser builds exactly the syntax tree of
+  `target = target.chain`, so the assignment evaluates, depends,
+  re-evaluates, renders, explains and rolls back as that form does. In a
+  call argument, where `name = value` names an argument, `name .= chain`
+  stays a positional argument, as `name += value` does, and builds the tree
+  of `(name = name.chain)`. The
+  chain reads the target's current value: a standing assignment that reads
+  another name, as `cart.items .= concat(extra)` reads `extra`,
+  re-evaluates when that name changes and applies the chain to the value
+  the target holds then, as `+=` does. A receiver read in its arguments,
+  such as `.width` in `label.text .= padEnd(1 * .width, "!")`, reads the
+  target's receiver, and a `.` that starts an argument stays a selector, as
+  in the written-out value. A class-level self-reference such as
+  `$Badge.label .= trim()` raises
+  `TypeError("Circular Dependency")`, and an error in the chain or in a
+  rule it triggers rolls the statement back.
+- **Positions.** `.=` stands wherever `+=` does: statements, inline suites
+  such as `try: post.title .= trim()`, parenthesized expressions, call
+  arguments, list items and object values, conditional branches, lambda and
+  `def ... =>` bodies, `return`, loops, methods, constructors and
+  class-conditioned implicit targets. Like `+=` it is right-associative:
+  `x = s .= trim()` is `x = (s = s.trim())`. Backtick template
+  interpolations read it as they read `=`. At the top level of an f-string
+  or string template interpolation it raises
+  `SyntaxError("Unexpected '.=' in f-string expression")` or
+  `SyntaxError("Unexpected '.=' in template expression")`, and the
+  expression of a mustache group never reads it, so `"{{ a.=b }}"` stays
+  text.
+- **Lexing.** A `.` directly followed by `=` forms `.=` unless it directly
+  follows another `.`. Dot runs keep their tokens: `0..=3` is still `.`,
+  `.`, `=` and an inclusive range, and `...` three dots. Strings, comments,
+  regular expressions, template text and numbers such as `.5` are
+  unchanged, `. =` with a space is still two tokens, and a `/` after `.=`
+  starts a regular expression, as after `=`.
+- **Compatibility.** In code, a `.` and `=` that now form `.=` raised a
+  syntax error at the accepted revision, such as
+  `SyntaxError("Expected a property but found '='")`. Where tokens are not
+  read, in the ignored trailing tokens of a backtick template interpolation
+  and in mustache text, they keep their reading. Every program that parsed
+  keeps its tokens, tree and result.
+- The entries
+  `Nucleoid keeps member compound assignments equivalent`,
+  `Nucleoid keeps member compound assignments reactive` and
+  `Nucleoid rolls back failed member compound assignments` specify the
+  executable behavior, and the entry
+  `Nucleoid keeps a list sorted with a standing sort` writes its standing
+  sort as `values .= sort()`. `tests/member_compound_assignment.rs`
+  executes the rest.
 
 ## Hypotheticals
 
@@ -26415,7 +26511,7 @@ players = [cara, alice]
 assert(names, ["alice", "cara"])
 assert(ranked, players)
 values = [3, 1, 2]
-values = values.sort()
+values .= sort()
 values.push(0)
 assert(values, [1, 2, 3, 0])
 names
@@ -27771,6 +27867,54 @@ assert(balance, 3)
 power = 2
 assert(balance, 3)
 assert(result, 9)
+---
+# Nucleoid keeps member compound assignments equivalent
+
+name = "  ada lovelace  "
+size = name.length
+book = {title: " dune "}
+assert: [size, book.title], [16, " dune "]
+name .= trim()
+book.title .= trim().toUpperCase()
+assert: [name, size, book.title], ["ada lovelace", 12, "DUNE"]
+name .= split(" ")[1].toUpperCase()
+assert: [name, size], ["LOVELACE", 8]
+class Tag:
+    def tidy() => this.text .= trim().toLowerCase()
+tag = Tag(text="  Rust ")
+[tag.text, tag.tidy(), tag.text]
+# return: ["  Rust ","rust","rust"]
+---
+# Nucleoid keeps member compound assignments reactive
+
+cart = {items: ["tea"]}
+extra = ["jam"]
+cart.items .= concat(extra)
+count = cart.items.length
+assert: [cart.items, count], [["tea", "jam"], 2]
+extra = ["bun"]
+assert: [cart.items, count], [["tea", "jam", "bun"], 3]
+cart.items .= slice(1)
+extra = ["cake"]
+[cart.items, count]
+# return: [["jam","bun"],2]
+---
+# Nucleoid rolls back failed member compound assignments
+
+post = {title: " draft "}
+if post.title.length > 7: throw "LONG"
+try: post.title .= replace("draft", "final draft")
+catch error: assert: error, "LONG"
+assert: post.title, " draft "
+post.title .= trim()
+class Badge
+badge1 = Badge(label=" new ")
+try: $Badge.label .= trim()
+catch error: assert: error, TypeError("Circular Dependency")
+try: missing .= trim()
+catch error: assert: error, ReferenceError("missing is not defined")
+[post.title, badge1.label]
+# return: ["draft"," new "]
 ---
 # Nucleoid runs a suppose block in a hypothetical world
 

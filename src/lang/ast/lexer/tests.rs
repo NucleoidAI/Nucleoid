@@ -757,6 +757,132 @@ fn colon_assign_is_one_adjacent_token_outside_literal_text() {
 }
 
 #[test]
+fn dot_assign_is_one_adjacent_token_outside_dot_runs_and_literal_text() {
+    let identifier = |name: &str| Token::Identifier(name.into());
+    assert_eq!(Token::DotAssign.describe(), "'.='");
+    for (source, mut expected) in [
+        (
+            "x.=y",
+            vec![identifier("x"), Token::DotAssign, identifier("y")],
+        ),
+        (
+            "x .= y",
+            vec![identifier("x"), Token::DotAssign, identifier("y")],
+        ),
+        (
+            "x . = y",
+            vec![identifier("x"), Token::Dot, Token::Assign, identifier("y")],
+        ),
+        (
+            "x.==y",
+            vec![
+                identifier("x"),
+                Token::DotAssign,
+                Token::Assign,
+                identifier("y"),
+            ],
+        ),
+        (
+            "x.===y",
+            vec![
+                identifier("x"),
+                Token::DotAssign,
+                Token::Equal,
+                identifier("y"),
+            ],
+        ),
+        (
+            "x.=>y",
+            vec![
+                identifier("x"),
+                Token::DotAssign,
+                Token::Greater,
+                identifier("y"),
+            ],
+        ),
+        (
+            "1.=2",
+            vec![Token::Number(1.0), Token::DotAssign, Token::Number(2.0)],
+        ),
+        (
+            "x.=.5",
+            vec![identifier("x"), Token::DotAssign, Token::Number(0.5)],
+        ),
+        (
+            "0..=3",
+            vec![
+                Token::Number(0.0),
+                Token::Dot,
+                Token::Dot,
+                Token::Assign,
+                Token::Number(3.0),
+            ],
+        ),
+        (
+            "0..==3",
+            vec![
+                Token::Number(0.0),
+                Token::Dot,
+                Token::Dot,
+                Token::Equal,
+                Token::Number(3.0),
+            ],
+        ),
+        (
+            "0..=>3",
+            vec![
+                Token::Number(0.0),
+                Token::Dot,
+                Token::Dot,
+                Token::Arrow,
+                Token::Number(3.0),
+            ],
+        ),
+        (
+            "0...=3",
+            vec![
+                Token::Number(0.0),
+                Token::Dot,
+                Token::Dot,
+                Token::Dot,
+                Token::Assign,
+                Token::Number(3.0),
+            ],
+        ),
+        (
+            "...xs",
+            vec![Token::Dot, Token::Dot, Token::Dot, identifier("xs")],
+        ),
+        (
+            "x .= /=/",
+            vec![identifier("x"), Token::DotAssign, Token::Regex("=".into())],
+        ),
+        ("\"a.=b\"", vec![Token::Str("a.=b".into())]),
+        ("'a.=b'", vec![Token::Str("a.=b".into())]),
+        ("/a.=b/", vec![Token::Regex("a.=b".into())]),
+        ("`${x.=2}`", vec![Token::Template("${x.=2}".into())]),
+        ("x # a.=b", vec![identifier("x")]),
+        ("x /* a.=b */", vec![identifier("x")]),
+    ] {
+        expected.push(Token::Eof);
+        assert_eq!(tokens(source), expected, "{source}");
+    }
+    let spanned = tokenize("name .= trim()\nname = 1").unwrap();
+    assert_eq!(spanned[1].token, Token::DotAssign);
+    assert_eq!(spanned[1].position, Position::new(1, 6));
+    assert_eq!(spanned[2].position, Position::new(1, 9));
+    assert_eq!(spanned[7].token, Token::Assign);
+    assert_eq!(spanned[7].position, Position::new(2, 6));
+    assert_eq!(
+        spanned
+            .iter()
+            .filter(|spanned| spanned.token != Token::Eof)
+            .count(),
+        9
+    );
+}
+
+#[test]
 fn f_strings_and_string_templates_keep_raw_text_and_string_boundaries() {
     let identifier = |name: &str| Token::Identifier(name.into());
     for (source, mut expected) in [

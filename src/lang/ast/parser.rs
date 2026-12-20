@@ -23,6 +23,7 @@ mod interpolated;
 mod is_assignment;
 mod list;
 mod majorities;
+mod member_values;
 mod members;
 mod nones;
 mod ordinals;
@@ -121,10 +122,13 @@ const MAX_CHAIN: usize = 128;
 
 const MAX_DESTRUCTURING_TARGETS: usize = 128;
 
-/// Compound syntax selects an existing operator, never a new runtime path.
+/// Compound syntax selects an existing operator or member chain, never a new
+/// runtime path.
+#[derive(Clone, Copy)]
 enum CompoundOp {
     Arithmetic(BinaryOp),
     Logical(LogicalOp),
+    Member,
 }
 
 #[derive(Clone, Copy)]

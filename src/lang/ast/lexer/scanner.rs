@@ -71,6 +71,10 @@ pub(super) fn scan_until<'a>(
                 };
                 (token, None)
             }
+            Raw::Dot if joins_assignment(source, span.start) => {
+                lexer.bump(1);
+                (Token::DotAssign, None)
+            }
             other => (other.plain(), None),
         };
 
@@ -230,6 +234,15 @@ fn version_index(source: &str, span: &Range<usize>, lines: &Lines<'_>) -> Result
         Some(index) if !malformed_suffix => Ok(Token::VersionIndex(index)),
         _ => Err(Error::syntax(EXPECTED_VERSION_SELECTOR).at(lines.position(span.start))),
     }
+}
+
+fn joins_assignment(source: &str, dot: usize) -> bool {
+    source
+        .as_bytes()
+        .split_at_checked(dot)
+        .is_some_and(|(before, after)| {
+            matches!(after, [b'.', b'=', ..]) && !matches!(before, [.., b'.'])
+        })
 }
 
 /// Reads the body of a regular expression literal, given the source that

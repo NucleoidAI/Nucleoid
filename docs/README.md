@@ -357,6 +357,37 @@ amount += step
   for downstream exhaustive matches. A human must decide the API semver action;
   no version or dependency change is part of this revision.
 
+### Member compound assignment
+
+```
+train = {at: {name: "ford" next: {name: "mill" next: {name: "depot"}}}}
+here = train.at.name
+assert: here, "ford"
+train.at .= next
+assert: here, "mill"
+train.at .= next
+here
+```
+
+- [NUC 240](nuc-0240.md) adds `target .= chain`, an optional spelling of
+  `target = target.chain`, as Raku writes its mutating method call: the
+  target updates itself through its own members. `train.at .= next` is
+  `train.at = train.at.next`, and `name .= trim().toUpperCase()` is
+  `name = name.trim().toUpperCase()`.
+- This is the complete `Nucleoid preserves member compound assignment relationships`
+  program in `tests/reference.md`, without title or expected-return metadata;
+  its expected return is `"depot"`. `here` reads `train.at.name`, so each
+  step moves it on, to `"mill"` and then to `"depot"`.
+- Targets are those of the compound assignments above. The chain starts
+  with a property and goes on with any members, picks, subscripts, calls
+  and version selectors; nothing may continue it, so `s .= trim() + "x"`
+  raises `SyntaxError("Unexpected '+'")`.
+- The parser builds the tree of the written-out form, so the assignment
+  depends, re-evaluates, renders, explains and rolls back as that form
+  does. The authoritative contract is the
+  [member compound assignment](../nucleoid.spec.md#member-compound-assignment)
+  section.
+
 ### The value property
 
 - `.value` reads the current value and records no dependency.
@@ -1188,6 +1219,9 @@ card
 - Compound assignment: `+=`, `-=`, `*=`, `**=`, `/=`, `%=`; each operator is one token.
 - Logical compound assignment: `&&=`, `||=`; adjacent characters form
   one token. `&& =`, `|| =`, `and=`, and `or=` do not form compound operators.
+- Member compound assignment: `.=`, one token, as in `x .= trim()`; see
+  [member compound assignment](#member-compound-assignment). A `.` that
+  directly follows another `.` never forms it, so `0..=3` stays a range.
 - Comparison: `==`, `!=`, `<`, `>`, `<=`, `>=`.
 - Comparison words: `is` and `is not`, spellings of `==` and `!=` with a bare
   word rule; see [is and is not comparisons](#is-and-is-not-comparisons).
@@ -8658,6 +8692,7 @@ name is A if c else B                  bare-word branches are words too (NUC 94)
 name is [A, {k: B}, X(n=C)]            bare-word items, values and labels are words too (NUC 95)
 name is @a + 2                         @name reads the variable a, never the word "a" (NUC 96)
 name += expression                     compound assignment; also -=, *=, **=, /=, %=
+name .= method(...).property           member compound assignment: name = name.method(...).property (NUC 240)
 {a, b} = expression                    one declaration per field: a = expression.a (NUC 67)
 {key: name} = expression               renamed field: name = expression.key (NUC 67)
 a, b = expression                      one declaration per position: a = expression[0] (NUC 67)

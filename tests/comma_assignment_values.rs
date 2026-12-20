@@ -1007,7 +1007,7 @@ fn only_the_new_cases_assign_comma_separated_values_and_they_run_every_assertion
     assert_eq!(written, WRITTEN_ASSIGNMENTS);
     assert_eq!(assertions, NEW_ASSERTIONS);
     assert_eq!(returns, NEW_CASES);
-    assert_eq!(cases, 1723);
+    assert_eq!(cases, 1729);
 }
 
 #[test]

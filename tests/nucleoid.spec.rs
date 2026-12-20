@@ -11375,7 +11375,7 @@ fn keeps_a_list_sorted_with_a_standing_sort() {
         assert_eq!(actual, expected);
     }
     run("values = [3, 1, 2]");
-    run("values = values.sort()");
+    run("values .= sort()");
     run("values.push(0)");
     assert_eq!(run("values"), serde_json::json!([1, 2, 3, 0]));
     run(r#"names
@@ -13049,6 +13049,68 @@ assert(balance, 3)
 power = 2
 assert(balance, 3)
 assert(result, 9)"#);
+}
+
+/// Nucleoid keeps member compound assignments equivalent
+#[rustfmt::skip]
+#[test]
+fn keeps_member_compound_assignments_equivalent() {
+    let mut run = runner();
+    run(r#"name = "  ada lovelace  "
+size = name.length
+book = {title: " dune "}
+assert: [size, book.title], [16, " dune "]
+name .= trim()
+book.title .= trim().toUpperCase()
+assert: [name, size, book.title], ["ada lovelace", 12, "DUNE"]
+name .= split(" ")[1].toUpperCase()
+assert: [name, size], ["LOVELACE", 8]
+class Tag:
+    def tidy() => this.text .= trim().toLowerCase()
+tag = Tag(text="  Rust ")
+[tag.text, tag.tidy(), tag.text]
+# return: ["  Rust ","rust","rust"]"#);
+}
+
+/// Nucleoid keeps member compound assignments reactive
+#[rustfmt::skip]
+#[test]
+fn keeps_member_compound_assignments_reactive() {
+    runner()("cart = {items: [\"tea\"]}\nextra = [\"jam\"]\ncart.items .= concat(extra)\ncount = cart.items.length\nassert: [cart.items, count], [[\"tea\", \"jam\"], 2]\nextra = [\"bun\"]\nassert: [cart.items, count], [[\"tea\", \"jam\", \"bun\"], 3]\ncart.items .= slice(1)\nextra = [\"cake\"]\n[cart.items, count]\n# return: [[\"jam\",\"bun\"],2]");
+    let mut run = runner();
+    run(r#"cart = {items: ["tea"]}"#);
+    run(r#"extra = ["jam"]"#);
+    run("cart.items .= concat(extra)");
+    run("count = cart.items.length");
+    assert_eq!(run("[cart.items, count]"), serde_json::json!([["tea", "jam"], 2]));
+    run(r#"extra = ["bun"]"#);
+    assert_eq!(run("[cart.items, count]"), serde_json::json!([["tea", "jam", "bun"], 3]));
+    run("cart.items .= slice(1)");
+    run(r#"extra = ["cake"]"#);
+    run(r#"[cart.items, count]
+
+# return: [["jam","bun"],2]"#);
+}
+
+/// Nucleoid rolls back failed member compound assignments
+#[rustfmt::skip]
+#[test]
+fn rolls_back_failed_member_compound_assignments() {
+    let mut run = runner();
+    run(r#"post = {title: " draft "}
+if post.title.length > 7: throw "LONG"
+try: post.title .= replace("draft", "final draft")
+catch error: assert: error, "LONG"
+assert: post.title, " draft "
+post.title .= trim()
+class Badge
+badge1 = Badge(label=" new ")
+try: $Badge.label .= trim()
+catch error: assert: error, TypeError("Circular Dependency")
+try: missing .= trim()
+catch error: assert: error, ReferenceError("missing is not defined")
+[post.title, badge1.label]
+# return: ["draft"," new "]"#);
 }
 
 /// Nucleoid runs a suppose block in a hypothetical world

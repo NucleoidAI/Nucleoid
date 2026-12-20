@@ -294,7 +294,7 @@ fn no_earlier_document_case_writes_a_union_stage() {
         with_stage += usize::from(uses);
     }
     assert_eq!(with_stage, 7);
-    assert_eq!(cases, 1723);
+    assert_eq!(cases, 1729);
 }
 
 #[test]
@@ -302,11 +302,11 @@ fn the_appended_cases_stand_after_nuc_119_and_before_nuc_103() {
     let [spec, reference, readme, examples] = documents();
     let titles: Vec<&str> = spec.iter().map(|case| case.title.as_str()).collect();
     assert_eq!(
-        titles[795],
+        titles[798],
         "Nucleoid runs a finally clause before an error or a return leaves"
     );
-    assert_eq!(titles[796..800], SPEC_TITLES);
-    assert_eq!(titles[839], "Nucleoid flattens nested lists by one level");
+    assert_eq!(titles[799..803], SPEC_TITLES);
+    assert_eq!(titles[842], "Nucleoid flattens nested lists by one level");
     for (cases, title, previous, following) in [
         (
             &reference,
