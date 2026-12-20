@@ -25,7 +25,7 @@ and goes back as far as it needs to. Its few-shot examples are the
 context from the start.
 
 See [how a run goes](#how-a-run-goes) for the control-flow diagram and its
-[printable PDF](control-flow.pdf).
+[printable PDF](process.pdf).
 
 The solver before this one ran a fixed pipeline, which the program managed
 step by step. The Git history keeps it and its typed rewrite, `arc2`, for
@@ -140,7 +140,7 @@ it also removes only the reporting entry that invocation added.
 
 ## How a run goes
 
-[Download the control-flow diagram (PDF)](control-flow.pdf). The tool groups
+[Download the control-flow diagram (PDF)](process.pdf). The tool groups
 are choices in a loop, not a prescribed order. Dashed arrows carry events to
 the terminal; they are not replies to the agent.
 
@@ -277,7 +277,7 @@ if ($chart.Count -ne 1) { throw 'Expected one Mermaid chart in README.md.' }
 $source = [IO.Path]::GetTempFileName()
 try {
     [IO.File]::WriteAllText($source, $chart[0].Groups[1].Value)
-    mmdc -i $source -o control-flow.pdf --pdfFit --width 1240
+    mmdc -i $source -o process.pdf --pdfFit --width 1240
     if ($LASTEXITCODE -ne 0) { throw 'Mermaid rendering failed.' }
 } finally {
     Remove-Item -LiteralPath $source
@@ -600,7 +600,7 @@ src/
   reporting/               Milestones, the terminal reporter, the run log
   dataset/                 The instruction datasets, one JSON file each
 arc.ebnf                   The grammar of the code in the instruction datasets
-control-flow.pdf           The Mermaid diagram in this README; generated
+process.pdf                The Mermaid diagram in this README; generated
 dataset.pdf                Every instruction dataset, for reading; generated
 data/                      The ARC puzzles
 docs/                      One progress record for each puzzle worked on
