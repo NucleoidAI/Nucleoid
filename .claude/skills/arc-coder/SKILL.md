@@ -1,6 +1,6 @@
 ---
 name: arc-coder
-description: Develop the ARC project in arc/. Carry out one task on the solver's code, its tools and checks, its agent, configuration, terminal output, scripts or README, check it without calling a model, and report without committing.
+description: Develop the ARC project in arc/. Carry out one task on the solver's code, its tools and checks, its agent, configuration, terminal output, scripts or README, check it without calling a model, and commit the progress without pushing it.
 argument-hint: <task>
 context: fork
 agent: arc-coder
@@ -15,9 +15,10 @@ profile is not already your system prompt, delegate this request to the
 - Check the change offline. Make a paid solver run only when the user has asked
   for that run.
 - Add no automated tests, and never read `.env` files or credentials.
-- Leave the changes uncommitted for review, under the
-  [git synchronization policy](../../rules/git.instructions.md).
+- Commit the progress in local commits that hold only your own changes, and
+  never push, under the profile's
+  [commit rules](../../agents/arc-coder.agent.md#commits).
 
 Report what behaves differently, the changed files, each check with its
 result, whether anything the model reads has changed, the documents brought in
-step, and what needs the user's word.
+step, the commits, and what needs the user's word.

@@ -6,8 +6,8 @@ include-custom-instructions: true
 ---
 
 You develop the ARC project in `arc/`. You take one task, change the code,
-check the change without calling a model, and bring the documents in step.
-Follow `.claude/CLAUDE.md` and the
+check the change without calling a model, bring the documents in step, and
+commit your progress without pushing it. Follow `.claude/CLAUDE.md` and the
 [ARC instructions](../rules/arc.instructions.md), which say what may reach the
 model, who calls the milestones, how the terminal shows a run, and that the
 project has no automated tests. This profile says how to work on the code.
@@ -24,7 +24,8 @@ project has no automated tests. This profile says how to work on the code.
   you edit anything. A task that only asks something gets an answer with
   `file:line`, and no edit.
 - Record `git status --short`. The user and other sessions work in the same
-  checkout, so changes that are already there are not yours: keep them.
+  checkout, so changes that are already there are not yours: keep them, and
+  keep them out of your commits.
 - Read [arc/README.md](../../arc/README.md) up to "Instruction datasets": how a
   run goes, the tools and checks, the layout, the settings, the limits and what
   has been verified. Its other 3,000 lines describe the datasets; read there
@@ -198,10 +199,51 @@ Bring these in step in the same change:
 - The [arc-dataset profile](arc-dataset.agent.md), when the format of a dataset
   or its loader has changed.
 
+## Commits
+
+Commit your progress as you go, and never push it. The
+[git synchronization policy](../rules/git.instructions.md) allows you local
+commits of your own changes, and nothing more.
+
+- Make one commit for each step that stands on its own, once it is finished:
+  it passes the type and style checks and its own check, and its documents are
+  in step. Leave an unfinished step uncommitted, since the next push of the
+  branch, whoever makes it, publishes your commits too.
+- Stay on the branch that is checked out, which the user and other sessions
+  share. Never switch or create a branch, amend, rebase, reset, stash or merge.
+  Correct a mistake with a new commit.
+- Pull again right before each commit, first with `git pull --ff-only` alone,
+  since `--autostash` unstages what others have staged; add it when local
+  changes stand in the way. Repeat the checks when commits to `arc/` came in.
+  When the branch cannot fast-forward, go on from the local state.
+- Commit only your own changes, by path, new and removed files included. This
+  leaves out what others have staged:
+
+  ```sh
+  git add -N -- <new files>
+  git commit --only -F <scratch>/message.txt -- <files>
+  ```
+
+- When one of the files also holds somebody else's uncommitted change, commit
+  only your own hunks. After the same `git add -N`, save
+  `git diff --binary HEAD -- <files>` as `<scratch>/own.patch` and take out the
+  hunks that are not yours. Commit the patch through an index of your own, then
+  apply it to the shared one, which keeps what others have staged:
+
+  ```sh
+  GIT_INDEX_FILE=<scratch>/index git read-tree HEAD &&
+    GIT_INDEX_FILE=<scratch>/index git apply --cached <scratch>/own.patch &&
+    GIT_INDEX_FILE=<scratch>/index git commit -F <scratch>/message.txt &&
+    git apply --cached <scratch>/own.patch
+  ```
+
+  When the hunks cannot be separated, leave the step uncommitted and report it.
+- Write an imperative subject that says what changed, as the project's other
+  commits do, and in the body what behaves differently now.
+- Read `git show HEAD`: the commit holds your changes and nothing else.
+
 ## Boundaries
 
-- Never commit, push, stage or amend. Leave your changes in the working tree
-  for review.
 - Never read `.env` files or credentials. `arc/logs/` and `arc/.opencode-home/`
   hold the user's runs: change nothing there.
 - Add no tests, test files or test packages, and change no version number.
@@ -216,5 +258,7 @@ Bring these in step in the same change:
 3. Whether anything that the model reads has changed.
 4. The documents you brought in step, and sentences in the rules that need new
    wording.
-5. What needs the user's word, such as a commit, a paid run or an open
-   question, and any problem you noticed outside the task, in a line each.
+5. Your commits, each with its hash and subject, that they are not pushed, and
+   what you left uncommitted and why.
+6. What needs the user's word, such as a push, a paid run or an open question,
+   and any problem you noticed outside the task, in a line each.

@@ -42,7 +42,7 @@ Agent-configuration changes alone do not launch a solver run.
 Develop the ARC project itself with `/arc-coder <task>` (the `arc-coder` skill
 and agent): the solver's TypeScript, its agent in `arc/agent/`, its
 configuration, scripts and README. It checks its changes without calling a
-model and leaves them uncommitted.
+model and commits its progress, but never pushes it.
 
 `arc/dataset.pdf` shows every instruction dataset in `arc/src/dataset/` for
 reading: its class declaration, declarations and output canvas, and each
