@@ -216,6 +216,10 @@ review it and its notes against the code. Update affected parts of the
 diagram and notes in the same commit as the code, before handoff. A
 documentation-only task that does not affect them need not update them.
 
+When the Mermaid block changes, regenerate `arc/control-flow.pdf` locally
+using the README procedure and include it in the same commit. The PDF has no
+diagram source of its own.
+
 ## Commits
 
 Commit your progress as you go, and never push it. The

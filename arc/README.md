@@ -24,14 +24,8 @@ and goes back as far as it needs to. Its few-shot examples are the
 [instruction datasets](#instruction-datasets), which the model has in its
 context from the start.
 
-```
- arc.ts ─► flow ─► conductor ─► OpenCode agent ─► model
-             │                        │
-             │                  tool calls (JSON)
-             │                        ▼
-             └── milestones ◄──── workbench ─► Nucleoid
-                 log, score
-```
+See [how a run goes](#how-a-run-goes) for the control-flow diagram and its
+[printable PDF](control-flow.pdf).
 
 The solver before this one ran a fixed pipeline, which the program managed
 step by step. The Git history keeps it and its typed rewrite, `arc2`, for
@@ -146,25 +140,149 @@ it also removes only the reporting entry that invocation added.
 
 ## How a run goes
 
-1. `flow.ts` loads the puzzle and opens a workbench with the training pairs
-   and the test input. The expected test output stays in the flow. As it
-   opens, the workbench [separates](#separation) every input into its
-   connected components, by code, and the terminal shows them.
-2. The workbench is served on `127.0.0.1`, on a port the system picks, to
-   requests that carry the run's random token. It hands the
-   [examples](#examples) to the agent that connects, before anything else.
-3. The conductor starts the agent and gives it the task as one JSON document:
-   `{"operation":"solve","puzzle_id":"25ff71a9"}`.
-4. The agent calls tools. The terminal shows each call as it is carried out,
-   and opens a new section each time the agent turns to another kind of work:
-   **Study**, **Learn** or **Predict**, numbered as they come.
-5. When a turn ends without a prediction, the agent gets one more message,
-   with its work so far: `{"operation":"continue","reason":"…","status":{…}}`.
-   The reason is `prediction_not_submitted` when the agent stopped by itself,
-   and `call_repeated` when it was [stopped](#conductors) because it kept
-   making a call that was refused or changed nothing.
-6. `submit` freezes the prediction. Only then does the flow read the expected
-   output, compare, and write the log.
+[Download the control-flow diagram (PDF)](control-flow.pdf). The tool groups
+are choices in a loop, not a prescribed order. Dashed arrows carry events to
+the terminal; they are not replies to the agent.
+
+```mermaid
+---
+title: Nucleoid ARC solver control flow
+config:
+  theme: base
+  fontFamily: Arial
+  themeVariables:
+    fontSize: 16px
+    primaryColor: "#ffffff"
+    primaryTextColor: "#212529"
+    primaryBorderColor: "#adb5bd"
+    lineColor: "#495057"
+    clusterBkg: "#f1f3f5"
+    clusterBorder: "#ced4da"
+    edgeLabelBackground: "#ffffff"
+  themeCSS: |
+    svg, svg text { font-family: Arial, sans-serif; }
+    .flowchartTitleText { font-size: 36px; font-weight: bold; }
+    .cluster-label { font-weight: bold; }
+    .edgeLabel rect { opacity: 1; }
+  flowchart:
+    htmlLabels: false
+    curve: linear
+    diagramPadding: 36
+    nodeSpacing: 28
+    rankSpacing: 34
+    wrappingWidth: 350
+---
+flowchart TB
+  subgraph start["01 · Startup"]
+    direction LR
+    cli["arc.ts<br/>Parse args; load configuration"]
+    app["src/app.ts<br/>Resolve registries; build run services"]
+    flow["src/flow.ts<br/>Load puzzle; open on train pairs and test input<br/>Separate inputs if enabled; start MCP"]
+    cli -->|"Configuration"| app -->|"Run services"| flow
+    app -->|"Print config or tools"| info(["Exit 0"])
+  end
+
+  subgraph loop["02 · Agent-directed loop"]
+    direction TB
+    agent["src/conductor/opencode.ts<br/>Worker connects before JSON solve;<br/>OpenCode agent/model chooses calls<br/>attach.ts waits for an external client"]
+    server["src/workbench/server.ts<br/>Authenticated, stateless JSON MCP<br/>Context examples at initialization"]
+    dispatch["src/workbench/workbench.ts<br/>Serialize calls; check tool, args, preconditions<br/>Reply with results and checks or a Rejection"]
+    tools["src/workbench/tools/<br/>study.ts · puzzle, status, examples (tool), etc.<br/>modeling.ts · define, instances, execute<br/>composition.ts · render, submit<br/>synthesis.ts · optional variations"]
+    rules["src/nucleoid/world.ts + process.ts<br/>Evaluate programs; validate states"]
+    gate{"Submit complete<br/>and permitted?"}
+    freeze["Merge and frame drawings<br/>Freeze prediction; reply frozen: true"]
+    reject["Return refusal to agent<br/>incomplete / checks_open"]
+    retry["Unfinished OpenCode turn<br/>If budget remains, send JSON continue + status<br/>Use a fresh session after repeated calls"]
+    terminal["src/flow.ts → reporting/terminal/milestones.ts<br/>Live grouped panels, not MCP replies"]
+    agent <-->|"Tool calls / JSON replies"| server
+    server <-->|"Arguments / tool result"| dispatch
+    dispatch <-->|"Dispatch / result or refusal"| tools
+    tools <-->|"Programs / JSON states"| rules
+    tools -->|"submit"| gate
+    gate -->|"Yes"| freeze
+    gate -->|"No"| reject
+    agent <-->|"Turn ends / continue"| retry
+    agent -.->|"AgentEvent"| terminal
+    dispatch -.->|"WorkbenchEvent"| terminal
+  end
+
+  subgraph finish["03 · Scoring and exit"]
+    direction LR
+    done{"src/flow.ts<br/>Frozen prediction<br/>and no run error?"}
+    score["Read expected grid only now<br/>Compare shape and cells; show comparison"]
+    journal["src/reporting/journal.ts<br/>Write outcome and trace to logs/"]
+    exit(["arc.ts · Exit min(difference, 255)"])
+    failure(["arc.ts · Failure box · exit 1<br/>Flow logs error when possible"])
+    done -->|"Yes"| score --> journal --> exit
+    done -->|"Fault or no submit"| failure
+    journal -->|"Write failed"| failure
+  end
+  start -->|"MCP endpoint + mission"| loop
+  loop -->|"Conductor ends; close MCP<br/>Frozen prediction or error"| finish
+
+  classDef boundary fill:#eaf4fc,stroke:#0074d9,color:#212529;
+  classDef failure fill:#fcf1f3,stroke:#870c25,color:#212529;
+  class server,freeze,done boundary;
+  class reject,failure failure;
+```
+
+- **Startup and few-shot.** `data/puzzles.ts` validates the puzzle file.
+  The workbench gets the training pairs and the test input, never the
+  expected test output. `server.ts` listens on `127.0.0.1` with a per-run
+  bearer token. With `context` delivery, MCP initialization carries the
+  selected [examples](#examples) as JSON instructions. With `tool` delivery,
+  the agent can ask for them when `examples` is offered. Scope `none`
+  supplies no examples.
+- **Tool outcomes.** The server rejects bad transport requests before
+  dispatch. `tool.ts` validates arguments, and the tools check
+  preconditions and grids. Modeling and optional [synthesis](#synthesis)
+  send Nucleoid programs to the selected runtime, by default the local
+  process. Hard failures, including Nucleoid errors, return a structured
+  refusal through the same MCP path. Open [checks](#checks), such as
+  coverage, training replay and drawing mismatches, don't refuse those
+  calls. `remaining` informs the agent, but doesn't schedule anything.
+- **Turns.** `opencode-worker.ts` waits for MCP before prompting. On an
+  unfinished turn, the worker can interrupt on repeated refusals or
+  unchanged calls counted by `opencode-events.ts`. The conductor sends
+  JSON `continue` with the current status, in a new session after repeats
+  and in the same session otherwise, subject to the [budget](#conductors).
+  `attach` waits for an external client to submit or for its deadline.
+- **Submission and score.** `submit` requires instances, current rule
+  executions on the training pairs and test input, and the required test
+  drawings. Open checks pass only as the configured [gate](#checks)
+  permits; synthesis is never required. A refusal goes back to the agent.
+  A successful call freezes the composed prediction, and only after the
+  conductor ends and the server closes does `flow.ts` read the expected
+  grid for scoring. The agent gets the freeze acknowledgment, not a score.
+- **Human output and failure.** `flow.ts` turns tool and agent events into
+  live milestones and records the outcome independently of MCP. A
+  connection or model error, timeout, exhausted turns without a submission,
+  or an internal fault ends the run. After puzzle load, the flow tries to
+  write a failure record with no expected output; `arc.ts` shows the failure
+  box even for errors before the flow starts.
+
+### Regenerate the control-flow PDF
+
+Use local Mermaid CLI (`@mermaid-js/mermaid-cli` and `mermaid`, both
+11.12.0) and Chromium, installed outside the project. To use a system
+browser, set `PUPPETEER_EXECUTABLE_PATH` to its executable. With `mmdc` on
+`PATH`, run this in `arc/` using PowerShell. It renders locally from the
+README; it neither starts the solver nor contacts a model. Check the
+regenerated page and labels, not byte equality: Chromium's output can vary.
+
+```powershell
+$fence = '(?ms)^```mermaid[ \t]*\r?\n(.*?)^```[ \t]*\r?$'
+$chart = [regex]::Matches((Get-Content -Raw -Encoding utf8 README.md), $fence)
+if ($chart.Count -ne 1) { throw 'Expected one Mermaid chart in README.md.' }
+$source = [IO.Path]::GetTempFileName()
+try {
+    [IO.File]::WriteAllText($source, $chart[0].Groups[1].Value)
+    mmdc -i $source -o control-flow.pdf --pdfFit --width 1240
+    if ($LASTEXITCODE -ne 0) { throw 'Mermaid rendering failed.' }
+} finally {
+    Remove-Item -LiteralPath $source
+}
+```
 
 ## The workbench
 
@@ -482,6 +600,7 @@ src/
   reporting/               Milestones, the terminal reporter, the run log
   dataset/                 The instruction datasets, one JSON file each
 arc.ebnf                   The grammar of the code in the instruction datasets
+control-flow.pdf           The Mermaid diagram in this README; generated
 dataset.pdf                Every instruction dataset, for reading; generated
 data/                      The ARC puzzles
 docs/                      One progress record for each puzzle worked on
