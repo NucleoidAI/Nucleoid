@@ -34,6 +34,7 @@ const HELP: &str = "\
 .json [on|off]   Toggle the JSON result view
 .table [on|off]  Toggle the table result view
 .graph [on|off]  Include the logic graph with subsequent results
+.state           List the variables and instances in runtime state
 .editor          Switch to editor mode
 .chat            Switch to chat mode
 .save FILE       Save the inputs that changed runtime state to a file

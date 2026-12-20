@@ -9,10 +9,20 @@ const ENTRY_INDENT: &str = "  ";
 const INSTANCE_INDENT: &str = "    ";
 
 pub(super) fn print(runtime: &Runtime, json: bool) {
+    let listing = render(runtime, json);
     if json {
-        println!("{}", Json(runtime));
+        println!("{listing}");
     } else {
-        println!("\n{}", Text(runtime));
+        println!("\n{listing}");
+    }
+}
+
+#[must_use]
+pub(super) fn render(runtime: &Runtime, json: bool) -> String {
+    if json {
+        Json(runtime).to_string()
+    } else {
+        Text(runtime).to_string()
     }
 }
 

@@ -41769,9 +41769,11 @@ assert(solo.map(s -> s.node), ["alone"])
     limit of `--max-steps`, and a result that `--json` cannot render.
   - With `--check` nothing runs, and nothing is listed, as no graph is.
   - With `-i` the listing prints before the session starts, so it comes
-    before the line REPL's banner. The session itself never lists the
-    state, and after a run error, which prints no listing, it opens
-    exactly as it does without the option.
+    before the line REPL's banner. The session lists the state again only
+    when asked with `.state`, as
+    [interactive state listing](#interactive-state-listing) specifies, and
+    after a run error, which prints no listing, it opens exactly as it does
+    without the option.
   - `--plain`, `--max-steps`, `--now` and `--error-format` keep their
     meaning: the listing shows the state of the run that they govern, and
     the diagnostics on standard error do not change.
@@ -41897,8 +41899,89 @@ assert(solo.map(s -> s.node), ["alone"])
   from the line that `--help` and `-h` gain; at the accepted revision
   `--state` was the usage error
   `error: unexpected argument '--state' found` with exit status 2.
-  Interactive sessions, their commands and the workspace are unchanged,
-  and no syntax, keyword, lexer token, built-in or dependency is added.
+  The option leaves interactive sessions, their commands and the
+  workspace unchanged, and no syntax, keyword, lexer token, built-in or
+  dependency is added.
   The library's `State` gains `variables()`, which yields each variable's
   name and value in the listing's order, and makes `classes()`, which
   yields each class in declaration order, public.
+
+## Interactive state listing
+
+- [NUC 242](docs/nuc-0242.md) adds the `.state` command to both
+  interactive front ends, the full-screen workspace and the line REPL.
+  `.state` prints the state that the session holds when it runs, as the
+  listing that `--state` prints after a run: the entries, their order,
+  the values and the error entries that
+  [state output after runs](#state-output-after-runs) specifies, as text
+  or as the same JSON document.
+- **What it lists.** Every top-level variable with its value, named
+  instances and enums among them, in the order of their declarations,
+  then every declared class with its instances in the order of their
+  creation, named by their ids, so an instance that no variable names is
+  listed too. The listing follows everything the session did: the sources
+  that `-i` ran, every input and loaded file, and what `.clear` and
+  `.undo` changed.
+- **Line REPL.** The line REPL prints the listing on standard output.
+  While results show as text, it prints the text listing, which starts
+  with `state (<n> variables, <m> classes)`; while `.json` is on, as
+  `--json` turns it on from the start, it prints the listing as one JSON
+  line, `{"classes":[...],"variables":[...]}`. No empty line comes before
+  the listing, as none comes before the reply of any command, and with
+  `.graph on` no graph follows it, as for `.clear`, `.undo` and `.save`.
+  A value that cannot be written shows its error entry inside the
+  listing, as in `  item (TypeError: Converting circular structure to JSON)`,
+  and nothing is printed on standard error.
+- **Workspace.** The workspace adds one transcript entry, in either mode,
+  whose source is the `.state` line and which has no diagnostics. The
+  entry keeps the listing of the moment the command ran: its text and
+  table views show the text listing, its JSON view shows the JSON line,
+  and no view shows it as an error. Control characters, apart from the
+  line breaks of the text listing, show escaped, such as DEL as `\u{7f}`,
+  as the workspace's messages show them; every other character is that of
+  the listing that `--state` and `--state --json` print.
+- **What it changes.** Nothing. `.state` runs no source and reads no
+  clock. It changes neither the state, nor the graph, nor the program that
+  `.save` writes, and it makes no undo step, so `.undo` after it undoes
+  the step before it. It does not change the session's exit status, and
+  the input history keeps the line, as it keeps every command.
+- **Spelling.** `.state` takes no argument. Whitespace around it is
+  ignored, as around every command; anything after it, as in `.state x`,
+  makes the line an unknown command, as `.exit now` is, which changes
+  nothing. While a multi-line block is pending in the line REPL, a
+  `.state` line belongs to the block, as every command line does, and a
+  workspace input of several lines is source.
+- **Equivalence.** For a program that runs without an error, `.state` as
+  the first input of the session that `nucleoid -i FILE` opens prints the
+  listing that `nucleoid --state FILE` prints after the result, without
+  the empty line before it, and with `--json` the line that
+  `nucleoid --state --json FILE` prints after the result.
+- **Examples.**
+  - A session without inputs, or right after `.clear`, lists
+    `state (0 variables, 0 classes)`, and with `.json on`
+    `{"classes":[],"variables":[]}`.
+  - After `class Person(this.name)`, `ann = Person("Ann")`,
+    `Person("Bob")` and `total = 2` in a new session, `.state` prints
+    `state (2 variables, 1 class)`, `  ann = {"id":"ann","name":"Ann"}`,
+    `  total = 2.0`, `  class Person (2 instances)`,
+    `    ann = {"id":"ann","name":"Ann"}` and
+    `    obj:0 = {"id":"obj:0","name":"Bob"}`.
+  - After `x = 1`, `y = x + 1` and `.undo`, `.state` prints
+    `state (1 variable, 0 classes)` and `  x = 1.0`, and with `.json on`
+    `{"classes":[],"variables":[{"name":"x","value":1.0}]}`. After a
+    following `.load extra.nuc`, whose file holds `z = x * 10`, it lists
+    `  x = 1.0` and `  z = 10.0`.
+- **Help and completion.** `.help` lists
+  `.state           List the variables and instances in runtime state`
+  after the `.graph [on|off]` line in both front ends. The workspace
+  completes `.state` from `.st`, `.sta` and `.stat`, and offers it after
+  `.save` among the commands it completes from `.`; `.s` still completes
+  `.save`.
+- Every input and every command other than `.state` behaves exactly as
+  before, so a session that never types `.state` prints what it printed,
+  apart from the line `.help` gains and the workspace's completion of
+  `.state`. At the accepted revision `.state` was an unknown command,
+  `Unknown command '.state'. Type .help for commands.`, printed on
+  standard error by the line REPL and shown as an error by the workspace.
+  No syntax, keyword, lexer token, built-in, command-line option, library
+  API or dependency is added.

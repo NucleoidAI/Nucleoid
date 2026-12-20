@@ -2261,3 +2261,167 @@ fn a_save_line_in_an_input_of_several_lines_is_source() {
     run(&mut app, &mut runtime, &format!(".save {saved}"));
     assert_eq!(std::fs::read(&saved).unwrap(), b"m = 1\n");
 }
+
+const STATE_HELP: &str = ".state           List the variables and instances in runtime state";
+const PEOPLE_STATE: &str = "state (2 variables, 1 class)
+  ann = {\"id\":\"ann\",\"name\":\"Ann\"}
+  total = 2.0
+  class Person (1 instance)
+    ann = {\"id\":\"ann\",\"name\":\"Ann\"}";
+const PEOPLE_STATE_JSON: &str = "{\"classes\":[{\"instances\":[{\"id\":\"ann\",\"value\":{\"id\":\"ann\",\"name\":\"Ann\"}}],\"name\":\"Person\"}],\"variables\":[{\"name\":\"ann\",\"value\":{\"id\":\"ann\",\"name\":\"Ann\"}},{\"name\":\"total\",\"value\":2.0}]}";
+
+#[test]
+fn state_lists_the_session_in_every_view_and_mode_without_changing_it() {
+    for mode in [Mode::Editor, Mode::Chat] {
+        let mut app = App::new(false, true);
+        let mut runtime = Runtime::new();
+        app.set_mode(mode);
+        run(
+            &mut app,
+            &mut runtime,
+            "class Person(this.name)\nann = Person(\"Ann\")\ntotal = 2",
+        );
+        let before = world(&runtime);
+        for source in [".state", "  .state  ", ".state\t"] {
+            run(&mut app, &mut runtime, source);
+            assert_eq!(world(&runtime), before, "{source:?}");
+            let entry = app.entries.last().unwrap();
+            assert_eq!(entry.source, source.trim_end());
+            assert_eq!(entry.diagnostics, "");
+            assert!(entry.output.table().is_none());
+            assert_eq!(entry.output.text(View::Text), PEOPLE_STATE);
+            assert_eq!(entry.output.text(View::Table), PEOPLE_STATE);
+            assert_eq!(entry.output.text(View::Json), PEOPLE_STATE_JSON);
+            assert_eq!(
+                app.history.last().map(String::as_str),
+                Some(source.trim_end())
+            );
+        }
+        let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
+        for view in View::ALL {
+            assert!(
+                !app.entries.last().unwrap().output.is_error(view),
+                "{}",
+                view.label()
+            );
+            app.set_view(view);
+            terminal.draw(|frame| app.draw(frame)).unwrap();
+            let screen = (0..30)
+                .map(|row| screen_line(&terminal, row))
+                .collect::<Vec<_>>()
+                .join("\n");
+            let shown = if view == View::Json {
+                "{\"classes\":[{\"instances\":"
+            } else {
+                "state (2 variables, 1 class)"
+            };
+            assert!(screen.contains(shown), "{}:\n{screen}", view.label());
+        }
+    }
+}
+
+#[test]
+fn a_state_entry_keeps_the_listing_of_its_moment_and_is_no_undo_step() {
+    let mut app = App::new(true, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, ".state");
+    assert_eq!(
+        app.entries.last().unwrap().output.text(app.view),
+        "{\"classes\":[],\"variables\":[]}"
+    );
+    assert_eq!(last_text(&app), "state (0 variables, 0 classes)");
+    run(&mut app, &mut runtime, "total = 2");
+    run(&mut app, &mut runtime, ".state");
+    run(&mut app, &mut runtime, "total = 3");
+    assert_eq!(
+        app.entries[2].output.text(View::Text),
+        "state (1 variable, 0 classes)\n  total = 2.0"
+    );
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Undid 'total = 3'.");
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Undid 'total = 2'.");
+    run(&mut app, &mut runtime, ".state");
+    assert_eq!(last_text(&app), "state (0 variables, 0 classes)");
+    run(&mut app, &mut runtime, "x = 1");
+    run(&mut app, &mut runtime, ".clear");
+    run(&mut app, &mut runtime, ".state");
+    assert_eq!(last_text(&app), "state (0 variables, 0 classes)");
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Undid '.clear'.");
+    run(&mut app, &mut runtime, ".state");
+    assert_eq!(last_text(&app), "state (1 variable, 0 classes)\n  x = 1.0");
+}
+
+#[test]
+fn state_escapes_control_characters_in_every_view() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(
+        &mut app,
+        &mut runtime,
+        "t = String.fromCharCode(127)\nu = String.fromCharCode(133)\nv = \"tab\\there\"",
+    );
+    run(&mut app, &mut runtime, ".state");
+    let output = &app.entries.last().unwrap().output;
+    let text = "state (3 variables, 0 classes)\n  t = \"\\u{7f}\"\n  u = \"\\u{85}\"\n  v = \"tab\\there\"";
+    assert_eq!(output.text(View::Text), text);
+    assert_eq!(output.text(View::Table), text);
+    assert_eq!(
+        output.text(View::Json),
+        "{\"classes\":[],\"variables\":[{\"name\":\"t\",\"value\":\"\\u{7f}\"},{\"name\":\"u\",\"value\":\"\\u{85}\"},{\"name\":\"v\",\"value\":\"tab\\there\"}]}"
+    );
+}
+
+#[test]
+fn state_completes_from_its_prefix_and_is_in_the_help_once_after_graph() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    for prefix in [".st", ".sta", ".stat"] {
+        app.editor = editor::new(prefix);
+        key(&mut app, &mut runtime, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(app.editor.lines(), [".state"], "{prefix}");
+    }
+    key(&mut app, &mut runtime, KeyCode::F(5), KeyModifiers::NONE);
+    assert_eq!(last_text(&app), "state (0 variables, 0 classes)");
+    run(&mut app, &mut runtime, ".help");
+    let help: Vec<&str> = last_text(&app).lines().collect();
+    let state = help.iter().position(|line| *line == STATE_HELP).unwrap();
+    let graph = help
+        .iter()
+        .position(|line| line.starts_with(".graph "))
+        .unwrap();
+    assert!(graph < state, "{help:?}");
+    assert_eq!(
+        help.iter()
+            .filter(|line| line.starts_with(".state"))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn a_state_line_in_an_input_of_several_lines_is_source() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, "m = 1");
+    for (state, undo) in [("m\n.state", "m\n.undo"), (".state\nm", ".undo\nm")] {
+        run(&mut app, &mut runtime, undo);
+        let entry = app.entries.last().unwrap();
+        let expected = (
+            entry.output.text(View::Text).to_owned(),
+            entry.output.is_error(View::Text),
+        );
+        run(&mut app, &mut runtime, state);
+        let entry = app.entries.last().unwrap();
+        assert_eq!(entry.source, state);
+        assert_eq!(
+            (
+                entry.output.text(View::Text).to_owned(),
+                entry.output.is_error(View::Text)
+            ),
+            expected,
+            "{state}"
+        );
+    }
+}

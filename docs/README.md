@@ -155,7 +155,9 @@ changed runtime state, while Ctrl-Z only undoes edits to the input; see
 file in the session as one input; see
 [Interactive file loading](#interactive-file-loading). `.save FILE` writes
 the inputs that built the session's state to a file; see
-[Interactive session saving](#interactive-session-saving).
+[Interactive session saving](#interactive-session-saving). `.state` lists
+the variables and instances that the session holds; see
+[Interactive state listing](#interactive-state-listing).
 
 Use `--plain` for the previous line-oriented REPL. Non-terminal stdin or stdout
 automatically uses that interface, preserving piped input, blank-line/EOF
@@ -9726,3 +9728,45 @@ This document is licensed under the Apache License, Version 2.0. See
   `--help` lists it after `--graph`. The
   [normative contract](../nucleoid.spec.md#state-output-after-runs) gives
   the formats and the order.
+
+## Interactive state listing
+
+- [NUC 242](nuc-0242.md) adds `.state` to the line REPL and the
+  full-screen workspace, much as IPython's `%whos`, MATLAB's `whos` and
+  R's `ls()` list what a session holds. It prints the listing of
+  [state output after runs](#state-output-after-runs) for the session as
+  it is at that moment: every top-level variable with its value and every
+  declared class with its instances. After `class Person(this.name)`,
+  `ann = Person("Ann")`, `Person("Bob")` and `total = 2`, it prints:
+
+  ```text
+  state (2 variables, 1 class)
+    ann = {"id":"ann","name":"Ann"}
+    total = 2.0
+    class Person (2 instances)
+      ann = {"id":"ann","name":"Ann"}
+      obj:0 = {"id":"obj:0","name":"Bob"}
+  ```
+
+- While `.json` is on, the line REPL prints the listing as the one JSON
+  line that `--state --json` prints, such as
+  `{"classes":[],"variables":[{"name":"x","value":1.0}]}`. No empty line
+  comes before the listing and, with `.graph on`, no graph after it. A
+  value that cannot be written shows its error inside the listing, on
+  standard output.
+- The workspace adds one transcript entry that keeps the listing of the
+  moment `.state` ran: the text listing in its text and table views and
+  the JSON line in its JSON view. Control characters other than the
+  listing's line breaks show escaped, such as DEL as `\u{7f}`, as the
+  workspace's messages show them; every other character is that of the
+  listing that `--state` prints.
+- `.state` only reads: it is not a step that
+  [`.undo`](#interactive-session-undo) takes back or that
+  [`.save`](#interactive-session-saving) writes, and the state it lists
+  follows every input, `.load`, `.clear` and `.undo`. It takes no
+  argument, so `.state x` stays an unknown command, and inside a pending
+  multi-line block a `.state` line is block source, as every command line
+  is. `.help` lists it after `.graph`, and the workspace completes it from
+  `.st`. The
+  [normative contract](../nucleoid.spec.md#interactive-state-listing)
+  gives the output, the workspace entry and the spelling.

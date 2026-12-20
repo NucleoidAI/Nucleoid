@@ -92,6 +92,10 @@ pub(super) enum Output {
         text: String,
         structured: Result<(String, TableData), String>,
     },
+    Listing {
+        text: String,
+        json: String,
+    },
     Message(String),
     Error(String),
 }
@@ -118,6 +122,14 @@ impl Output {
         Self::Value { text, structured }
     }
 
+    #[must_use]
+    pub(super) fn listing(runtime: &Runtime) -> Self {
+        Self::Listing {
+            text: visible(&crate::listing::render(runtime, false), true),
+            json: visible(&crate::listing::render(runtime, true), false),
+        }
+    }
+
     pub(super) fn text(&self, view: View) -> &str {
         match self {
             Self::Value {
@@ -128,7 +140,11 @@ impl Output {
                 structured: Err(error),
                 ..
             } if view != View::Text => error,
-            Self::Value { text, .. } | Self::Message(text) | Self::Error(text) => text,
+            Self::Listing { json, .. } if view == View::Json => json,
+            Self::Value { text, .. }
+            | Self::Listing { text, .. }
+            | Self::Message(text)
+            | Self::Error(text) => text,
         }
     }
 

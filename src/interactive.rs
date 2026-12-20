@@ -15,7 +15,7 @@ use rustyline::error::ReadlineError;
 use rustyline::{Cmd, DefaultEditor, EventHandler, KeyCode, KeyEvent, Modifiers};
 
 use super::continuation::Pending;
-use super::{INDENT, Origin, REPL_TAGLINE, REPL_TITLE, ReadError, print_graph, render};
+use super::{INDENT, Origin, REPL_TAGLINE, REPL_TITLE, ReadError, listing, print_graph, render};
 pub(super) use save::Save;
 
 pub(super) const CONTINUATION_PROMPT: &str = "..";
@@ -332,6 +332,7 @@ fn repl_command(
             println!("State cleared.");
         }
         ".undo" => println!("{}", undo.undo(runtime)),
+        ".state" => println!("{}", listing::render(runtime, *json)),
         _ if command.starts_with(".json") => update_repl_setting(command, ".json", json),
         _ if command.starts_with(".graph") => update_repl_setting(command, ".graph", graph),
         _ => {
@@ -451,6 +452,7 @@ fn print_repl_help() {
 .help            Show this help
 .json [on|off]   Toggle JSON result output
 .graph [on|off]  Toggle logic graph output
+.state           List the variables and instances in runtime state
 .save FILE       Save the inputs that changed runtime state to a file
 .load FILE       Run a file in the session as one input
 .clear           Clear runtime state and graph

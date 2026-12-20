@@ -267,6 +267,7 @@ impl App {
             ".undo" if words.next().is_none() => {
                 Output::Message(output::visible(&self.undo.undo(runtime), false))
             }
+            ".state" if words.next().is_none() => Output::listing(runtime),
             name @ (".json" | ".table" | ".graph") => self.setting(name, command),
             _ => Output::Error(format!(
                 "Unknown command '{}'. Type .help for commands.",
