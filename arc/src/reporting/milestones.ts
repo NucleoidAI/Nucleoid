@@ -50,6 +50,8 @@ export interface Milestones {
   agentUnfinished(turn: { turn_number: number }): void;
   agentRetrying(retry: { attempt: number; error: string }): void;
   agentToolFailed(failure: { tool: string; error: string }): void;
+  /** The agent made the same refused call too often; its turn ends. */
+  agentRepeated(call: { tool: string; times: number }): void;
   usage(usage: AgentUsage): void;
 
   puzzleRead(): void;
@@ -146,6 +148,8 @@ export interface Milestones {
   callRefused(refusal: {
     tool: string;
     error: string;
+    /** Whether the same call met the same refusal before, with the work as it stands now. */
+    repeated: boolean;
     issues: readonly Finding[];
     diagnostic: string | undefined;
   }): void;

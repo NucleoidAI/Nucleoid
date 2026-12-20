@@ -518,7 +518,12 @@ export class Progress {
     return steps;
   }
 
-  /** What is done, what remains and every open check, as the agent reads it. */
+  /**
+   * The work so far, what remains and every open check, as the agent reads
+   * it. With the puzzle, it is all that an agent needs to go on with work it
+   * has not seen: the world model, the statement of each object and the
+   * output states that the test objects' drawings follow.
+   */
   status(): Body {
     const { test, worldModel } = this;
     const executed: boolean = this.executed(test);
@@ -526,20 +531,25 @@ export class Progress {
     return {
       puzzle_id: this.task.puzzle_id,
       frozen: this.frozen !== undefined,
-      model: worldModel
-        ? {
-            revision: this.revisions,
-            declarations: worldModel.declarations.length,
-            output_canvas: worldModel.output_canvas,
-          }
-        : null,
+      model: worldModel ? { revision: this.revisions, ...worldModel } : null,
       train: this.train.map((slot: PairSlot) => ({
         pair: slot.pair,
-        instances: slot.instances?.length ?? null,
+        instances:
+          slot.instances?.map(({ instance_name, implementation }) => ({
+            instance_name,
+            implementation,
+          })) ?? null,
         executed: this.executed(slot),
       })),
       test: {
-        instances: test.instances?.length ?? null,
+        instances:
+          test.instances?.map(
+            ({ instance_name, implementation, output_value }) => ({
+              instance_name,
+              implementation,
+              ...(executed ? { output_value } : {}),
+            }),
+          ) ?? null,
         executed,
         rendered: (test.instances ?? [])
           .filter(

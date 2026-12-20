@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { JsonValue } from "../core/json.ts";
 import { frame } from "../domain/canvas.ts";
 import {
@@ -6,6 +7,7 @@ import {
   measure,
   merge,
   type Grid,
+  type Measured,
   type Measurement,
   type ReadonlyGrid,
 } from "../domain/matrix.ts";
@@ -126,6 +128,51 @@ export function uncovered(
 }
 
 /**
+ * The cells an instance holds together with other instances, which it names
+ * by their index. Every object has cells of its own, so when an instance does
+ * not fit its statement, cells of another object in its matrix say why.
+ */
+export function shared(
+  instance_matrices: readonly ReadonlyGrid[],
+  index: number,
+  path: Path,
+): Finding[] {
+  const cells: [number, number][] = [];
+  const others = new Set<number>();
+  for (const [y, row] of instance_matrices[index].entries()) {
+    for (const [x, value] of row.entries()) {
+      if (value === 0) continue;
+      const holders: number[] = [...instance_matrices.keys()].filter(
+        (other: number) =>
+          other !== index && instance_matrices[other][y][x] !== 0,
+      );
+      if (holders.length > 0) {
+        cells.push([x, y]);
+      }
+      for (const other of holders) {
+        others.add(other);
+      }
+    }
+  }
+  return cells.length === 0
+    ? []
+    : [
+        {
+          code: "shared_cells",
+          path,
+          expected: 0,
+          actual: {
+            count: cells.length,
+            cells: cells.slice(0, cellLimit),
+            instances: [...others].sort(
+              (first: number, second: number) => first - second,
+            ),
+          },
+        },
+      ];
+}
+
+/**
  * The measurable properties in which an object state and the cells it
  * describes disagree. A property the state does not hold as a number is not
  * compared.
@@ -148,23 +195,33 @@ function disagreements(
 
 /**
  * What an implementation says about its object against the object's cells in
- * the input: the input cells are the truth.
+ * the input: the input cells are the truth. A `grid` that is a list is the
+ * object itself, its cells cropped to their bounding box. Only input states
+ * are held to that, since the rules leave `grid` as the object came.
  */
 export function misdescribed(
   state: ObjectState,
   input_instance_matrix: ReadonlyGrid,
   path: Path,
 ): Finding[] {
-  return disagreements(
-    state,
-    measure(input_instance_matrix),
-    (property, actual, expected) => ({
-      code: "state_mismatch",
-      path: [...path, property],
-      expected,
-      actual,
-    }),
-  );
+  const measured: Measured = measure(input_instance_matrix);
+  const mismatch = (
+    property: string,
+    actual: JsonValue,
+    expected: JsonValue,
+  ): Finding => ({
+    code: "state_mismatch",
+    path: [...path, property],
+    expected,
+    actual,
+  });
+  const { grid } = state;
+  return [
+    ...disagreements(state, measured, mismatch),
+    ...(Array.isArray(grid) && !isDeepStrictEqual(grid, measured.matrix)
+      ? [mismatch("grid", grid, measured.matrix)]
+      : []),
+  ];
 }
 
 /**

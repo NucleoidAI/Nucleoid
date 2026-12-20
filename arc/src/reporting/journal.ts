@@ -17,8 +17,11 @@ import type { WorkbenchRecord } from "../workbench/progress.ts";
 export interface RunRecord extends WorkbenchRecord {
   puzzle_id: string;
   agent: AgentIdentity & {
-    /** The agent harness's own name for the conversation, if it told one. */
-    session: string | undefined;
+    /**
+     * The agent harness's own names for its sessions, in order. A run has
+     * more than one when its agent repeated a refused call.
+     */
+    sessions: readonly string[];
     /** How many messages the agent received. */
     turns: number;
     /** What the harness counted; absent when it reported nothing. */

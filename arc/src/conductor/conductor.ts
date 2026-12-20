@@ -19,7 +19,7 @@ export interface AgentUsage {
 export type AgentEvent =
   /** The run waits for an agent that is started elsewhere to reach the workbench. */
   | { type: "awaiting"; endpoint: Endpoint }
-  /** The harness named the conversation, as it knows it. */
+  /** The harness opened a session, all that the model sees, under this name. */
   | { type: "session"; session: string }
   /** The agent received a message: the task, or a reminder to finish it. */
   | { type: "turn"; turn_number: number }
@@ -29,9 +29,11 @@ export type AgentEvent =
   | { type: "usage"; usage: AgentUsage }
   /** The harness refused or failed a tool call before the workbench saw it. */
   | { type: "tool_failed"; tool: string; error: string }
+  /** The agent made the same refused call this many times; its turn ends. */
+  | { type: "repeated"; tool: string; times: number }
   /** A model request failed and the harness is sending it again. */
   | { type: "retrying"; attempt: number; error: string }
-  /** The agent stopped without a prediction; another turn follows. */
+  /** A turn ended without a prediction; another one follows. */
   | { type: "unfinished"; turn_number: number };
 
 /** One puzzle for an agent to solve at a workbench. */
@@ -43,7 +45,10 @@ export interface Mission {
   finished(): boolean;
   /** Settles once the agent has submitted its prediction. */
   whenFinished(): Promise<void>;
-  /** The workbench's status document, for an agent that is told to go on. */
+  /**
+   * The workbench's status document, for an agent that is told to go on. It
+   * holds the work so far, for an agent that does not see it any more.
+   */
   status(): unknown;
   observe(event: AgentEvent): void;
   /** Aborted when the run must stop before the agent is done. */

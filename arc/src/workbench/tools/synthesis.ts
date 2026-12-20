@@ -183,8 +183,8 @@ export class SynthesisTools extends Toolset {
   /**
    * Constructs every copy from the agent's statements and lets the rules run
    * over them. Each statement says itself which copy it constructs, by the
-   * name it gives its object, and what it says of the copy's place and size
-   * must be what the copy's cells measure.
+   * name it gives its object, and what it says of the copy's place, its size
+   * and its shape must be what the copy's cells measure.
    */
   private async execute(
     synthesized: SynthesizedPair,

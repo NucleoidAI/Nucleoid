@@ -88,21 +88,25 @@ did, and the other fields are what the workbench held at the end. At the time
 of writing:
 
 1. `puzzle_id`, and `agent`: the `conductor`, `agent` and `model`, the
-   `session`, `turns`, the number of messages the agent received, and `usage`,
-   the tokens and cost its harness counted. `few_shot` has the settings `scope`
-   and `delivery`, and `examples`, the IDs of the datasets the model had in its
-   context from the start. With the delivery `tool` that list is empty, and
-   `calls` shows which examples the agent asked for. Logs from before
-   19-Dec-2026 have no `few_shot`; their agents had the tool.
+   `sessions`, `turns`, the number of messages the agent received, and `usage`,
+   the tokens and cost its harness counted. A run goes on in a new session,
+   which shows the model nothing of the one before, when its agent made the
+   same refused call too often. Logs from before 20-Dec-2026 have one `session`
+   instead. `few_shot` has the settings `scope` and `delivery`, and `examples`,
+   the IDs of the datasets the model had in its context from the start. With
+   the delivery `tool` that list is empty, and `calls` shows which examples the
+   agent asked for. Logs from before 19-Dec-2026 have no `few_shot`; their
+   agents had the tool.
 2. `calls[]`: every call that reached the workbench, in order, with `number`,
    `tool`, `arguments`, `result` and `duration` in milliseconds. `"ok": true`
    was carried out. `"ok": false` was refused and changed nothing: it has
    `error`, `issues` with `code`, `path`, `expected` and `actual`, and, when
-   Nucleoid failed, its `diagnostic` and the `program` it ran. `checks` lists
-   what did not agree with the puzzle at that point, and `remaining` the
-   operations with work left. The log has neither what the agent wrote
-   besides its calls nor calls OpenCode itself turned down, such as one to an
-   unknown tool; only the terminal showed those.
+   Nucleoid failed, its `diagnostic` and the `program` it ran. `repeated` says
+   that the same call had met the same refusal before, with the work as it
+   stood. `checks` lists what did not agree with the puzzle at that point, and
+   `remaining` the operations with work left. The log has neither what the
+   agent wrote besides its calls nor calls OpenCode itself turned down, such as
+   one to an unknown tool; only the terminal showed those.
 3. `model`: the last world model that `define` accepted: `class_declaration`,
    `declarations` and `output_canvas`.
 4. `train[]`: each training pair's `input_matrix` and `output_matrix`, and its
@@ -146,8 +150,9 @@ Run every check that applies and record each result:
   model, and why; and whether the last `define` or `instances` was followed by
   `execute` and, for test objects, by new drawings. Explain more than one turn,
   an `outcome.error`, and every check that was open at an overridden
-  submission. Compare the conduct with `arc/agent/agents/solver.md`, which
-  says what the agent was told.
+  submission. Explain more than one session by the call the agent repeated.
+  Compare the conduct with `arc/agent/agents/solver.md`, which says what the
+  agent was told.
 - **World model.** The class and the declarations run on the local binary
   without errors, no rule names an instance or a single case, and
   `output_canvas` agrees with the training shapes: `EXACT` keeps the input's
@@ -164,9 +169,10 @@ Run every check that applies and record each result:
   and each `implementation` constructs the object of its name. Every
   `input_value` has that name as its `id` and agrees with its input instance
   matrix: `x`, `y`, `width`, `height` and `volume` as `measure` in
-  `arc/src/domain/matrix.ts` gives them, which the workbench enforces, so a
-  mismatch there is a fault of the solver; and `grid`, colors, kind and
-  orientation, which it does not check.
+  `arc/src/domain/matrix.ts` gives them, and a `grid` as the object's cells
+  cropped to their box. The workbench enforces these, the `grid` since
+  20-Dec-2026, so a mismatch there is a fault of the solver. It does not check
+  the other properties, such as color, kind and orientation.
 - **Training replay.** Every training instance's rule-derived `output_value`
   agrees with its actual `output_instance_matrix`: the position, size, volume
   and colors. The workbench compares all but the colors, as open checks. A

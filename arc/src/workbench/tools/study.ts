@@ -198,7 +198,7 @@ export class StudyTools extends Toolset {
   @tool({
     name: "status",
     description:
-      "Returns what is done, what remains to do and every open check.",
+      "Returns the work so far, what remains to do and every open check. The work is the world model and the statement of each object.",
     input: StatusInput,
   })
   status(): Answer {

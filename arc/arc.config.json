@@ -32,6 +32,7 @@
       "home": ".opencode-home",
       "workspace": null,
       "turns": 3,
+      "repeats": 3,
       "timeout": 3600,
       "environment": ["OPENROUTER_API_KEY"]
     }

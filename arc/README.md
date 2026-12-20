@@ -156,8 +156,11 @@ it also removes only the reporting entry that invocation added.
 4. The agent calls tools. The terminal shows each call as it is carried out,
    and opens a new section each time the agent turns to another kind of work:
    **Study**, **Learn** or **Predict**, numbered as they come.
-5. When the agent stops without a prediction, it gets one more message:
-   `{"operation":"continue","reason":"prediction_not_submitted","status":{…}}`.
+5. When a turn ends without a prediction, the agent gets one more message,
+   with its work so far: `{"operation":"continue","reason":"…","status":{…}}`.
+   The reason is `prediction_not_submitted` when the agent stopped by itself,
+   and `call_repeated` when it was [stopped](#conductors) because it kept
+   making a refused call.
 6. `submit` freezes the prediction. Only then does the flow read the expected
    output, compare, and write the log.
 
@@ -178,7 +181,7 @@ tools to the agent as `arc_<tool>`.
 | `synthesize` | `pair`, `variation?`, `implementations[]?`                                                             | Makes a variation of one training pair, a moved and turned copy of each object; with `implementations`, runs the rules over the copies |
 | `render`     | `instance_name`, `output_instance_matrix`, `pair?`, `variation?`                                       | Takes the agent's drawing of one test object or of one synthesized copy, crops it and places it at the output state's `x` and `y`      |
 | `submit`     | `override?`                                                                                            | Composes the prediction from the drawings and freezes it                                                                               |
-| `status`     | none                                                                                                   | What is done, what remains and every open check                                                                                        |
+| `status`     | none                                                                                                   | The work so far, what remains and every open check                                                                                     |
 
 `examples` is offered only with the delivery `tool`, see
 [Examples](#examples).
@@ -191,7 +194,9 @@ decides. A submission does not wait for an operation marked `optional`.
 A refused call answers `{"ok": false, "error": …, "issues": [{"code", "path",
 "expected"?, "actual"?}]}` and changes nothing. When Nucleoid is what failed,
 the answer also carries its `diagnostic` and the `program` it ran, so the line
-and column of the diagnostic can be read.
+and column of the diagnostic can be read. When the same call has met the same
+refusal before, and the work stands as it did then, the answer also says
+`"repeated": true`.
 
 ### Examples
 
@@ -258,18 +263,27 @@ same names.
 A **hard check** refuses the call. An **open check** lets the call through and
 stays listed until it is resolved.
 
-| Check                                                                                                    | Code                                        | Kind |
-| -------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ---- |
-| An instance matrix has its grid's size                                                                   | `shape_mismatch`                            | hard |
-| Every nonzero cell of an input instance is the grid's cell                                               | `cell_mismatch`                             | hard |
-| An input instance has at least one cell                                                                  | `empty_instance`                            | hard |
-| Each implementation constructs an object, under a name of its own                                        | `nucleoid_error`, `duplicate_instance_name` | hard |
-| The `x`, `y`, `width`, `height` and `volume` an implementation gives are what the object's cells measure | `state_mismatch`                            | hard |
-| The rules give every object a state, and no other object                                                 | `no_object`, `unknown_object`               | hard |
-| Every nonzero cell of an input belongs to an object                                                      | `uncovered_cells`                           | open |
-| A training pair's output objects compose to the pair's output                                            | `output_mismatch`                           | open |
-| A training object's output state is what its output cells measure                                        | `state_mismatch`                            | open |
-| A test object's drawing is what its output state describes                                               | `drawing_mismatch`                          | open |
+| Check                                                                                                            | Code                                        | Kind |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ---- |
+| An instance matrix has its grid's size                                                                           | `shape_mismatch`                            | hard |
+| Every nonzero cell of an input instance is the grid's cell                                                       | `cell_mismatch`                             | hard |
+| An input instance has at least one cell                                                                          | `empty_instance`                            | hard |
+| Each implementation constructs an object, under a name of its own                                                | `nucleoid_error`, `duplicate_instance_name` | hard |
+| The `x`, `y`, `width`, `height`, `volume` and `grid` an implementation gives are what the object's cells measure | `state_mismatch`                            | hard |
+| The rules give every object a state, and no other object                                                         | `no_object`, `unknown_object`               | hard |
+| Every nonzero cell of an input belongs to an object                                                              | `uncovered_cells`                           | open |
+| A training pair's output objects compose to the pair's output                                                    | `output_mismatch`                           | open |
+| A training object's output state is what its output cells measure                                                | `state_mismatch`                            | open |
+| A test object's drawing is what its output state describes                                                       | `drawing_mismatch`                          | open |
+
+A `grid` is compared when the class has it and it is a list. It must be the
+object's cells, cropped to their bounding box. Only the input states are held
+to it, since the rules leave `grid` as the object came.
+
+When an object does not fit its statement, the fault may be in its matrix. If
+other objects hold some of the same cells, a `shared_cells` issue comes first
+and names those cells and objects. Shared cells alone refuse nothing: two
+lines of one color may cross.
 
 An object whose output state has `volume` `0` is not drawn: it needs no
 drawing, and only its volume is compared.
@@ -308,12 +322,12 @@ uses between learning and predicting:
    inputs merged, and their outputs merged and framed by the output canvas.
    The terminal shows it, and the log keeps it under `synthesized`.
 
-| Check                                                                                            | Code                                                              | What follows                                 |
-| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | -------------------------------------------- |
-| Each copy has one statement, under the copy's name                                               | `unknown_instance`, `duplicate_instance_name`, `missing_instance` | The call is refused                          |
-| The `x`, `y`, `width`, `height` and `volume` a statement gives are what the copy's cells measure | `state_mismatch`                                                  | The call is refused                          |
-| Nucleoid takes the statements and the rules, and the rules give every copy a state               | `nucleoid_error`, `no_object`, `unknown_object`                   | The call is refused                          |
-| A copy's drawing is what its output state describes                                              | `drawing_mismatch`                                                | The copy is left out of its synthesized pair |
+| Check                                                                                                    | Code                                                              | What follows                                 |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------- |
+| Each copy has one statement, under the copy's name                                                       | `unknown_instance`, `duplicate_instance_name`, `missing_instance` | The call is refused                          |
+| The `x`, `y`, `width`, `height`, `volume` and `grid` a statement gives are what the copy's cells measure | `state_mismatch`                                                  | The call is refused                          |
+| Nucleoid takes the statements and the rules, and the rules give every copy a state                       | `nucleoid_error`, `no_object`, `unknown_object`                   | The call is refused                          |
+| A copy's drawing is what its output state describes                                                      | `drawing_mismatch`                                                | The copy is left out of its synthesized pair |
 
 Synthesis stands beside the puzzle: it opens no check, and `remaining` marks
 its steps `optional`. A copy has no expected output, so what a variation
@@ -369,8 +383,8 @@ src/
     conductor.ts             The contract, the agent events, the registry
     opencode.ts              Runs an OpenCode agent, turn by turn
     opencode-host.ts         Starts the thread that hosts OpenCode, and talks to it
-    opencode-worker.ts       That thread: one OpenCode, one session
-    opencode-events.ts       Reads OpenCode's events
+    opencode-worker.ts       That thread: one OpenCode, one session at a time
+    opencode-events.ts       Reads OpenCode's events, counts repeated refusals
     attach.ts                Waits for an agent that is started elsewhere
   workbench/               What the agent works with
     workbench.ts             Dispatches calls, keeps the trace, answers refusals
@@ -426,9 +440,18 @@ implementation, by name alone or as `{"use": name, "options": {…}}`.
 
 ### Conductors
 
-**`opencode`** runs the agent with OpenCode's SDK: one session a run, one
-message a turn. `package.json` names the exact version of the SDK, because
-another one may tell the model something else.
+**`opencode`** runs the agent with OpenCode's SDK, one message a turn.
+`package.json` names the exact version of the SDK, because another one may
+tell the model something else.
+
+The turns share one session, the conversation that the model sees, unless the
+agent repeats itself. A model that finds its refused calls in the conversation
+can go on making them. So the third refusal of the same call ends the turn,
+and the next turn starts a new session. The count starts over when the work
+changes or the call is carried out. In the new session the model sees its
+instructions, the examples and the message with its work so far, and nothing
+of what it repeated. The terminal says when this happens, and the log lists
+the `sessions` of the run.
 
 | Option        | Default                         | Meaning                                                                           |
 | ------------- | ------------------------------- | --------------------------------------------------------------------------------- |
@@ -438,6 +461,7 @@ another one may tell the model something else.
 | `home`        | `.opencode-home`                | Where OpenCode keeps the sessions and data of these runs                          |
 | `workspace`   | `null`                          | Where each run gets its working directory; `null` picks a shared system directory |
 | `turns`       | `3`                             | How many messages the agent may get                                               |
+| `repeats`     | `3`                             | At which refusal of the same call the turn ends                                   |
 | `timeout`     | `3600`                          | Seconds the agent may take over all its turns                                     |
 | `environment` | `["OPENROUTER_API_KEY"]`        | The variables OpenCode inherits besides the system's own                          |
 
@@ -445,7 +469,9 @@ another one may tell the model something else.
 `Authorization` header a request must carry, and waits until some agent has
 submitted. Any client of the Model Context Protocol can attach: Streamable
 HTTP, JSON answers, no session. Its options are `agent` and `model`, the
-names the header and the log show, and `timeout`.
+names the header and the log show, and `timeout`. The run cannot end the turn
+of such an agent: when it repeats a refused call, it only reads
+`"repeated": true`.
 
 Whether the examples reach the agent's model is up to its client, which may
 cut or leave out a server's instructions. With the delivery `tool`, the agent
@@ -565,11 +591,16 @@ the milestones.
   conversation so far and with the examples in its context. On 19 December
   2026 those were 34 datasets in 267,545 characters, and a first request with
   them took 134,747 tokens of the default model, against about 4,600 without.
-- **Loops.** The default model answers at temperature 0 and can repeat a
-  refused call. On 19 December 2026 a run on `3aa6fb7a` made the same two
-  refused calls 132 times each, which took $0.78 of its $0.86 and ended only
-  when OpenCode shortened the conversation. Nothing but the limits on steps,
-  turns and time stops such a run.
+- **Loops.** The default model answers at temperature 0 and can go round in
+  circles. On 19 December 2026 a run on `3aa6fb7a` made the same two refused
+  calls 132 times each, which took $0.78 of its $0.86 and ended only when
+  OpenCode shortened the conversation. That is why the third refusal of the
+  same call [ends the turn](#conductors). Whether the model does better in a
+  new session is not measured yet. Accepted calls are not counted: on
+  20 December a run on the same puzzle defined the same world model, set the
+  same object and ran the rules 15 times, each time with the same open check,
+  until the step limit ended the turn. Refused calls that differ a little each
+  time go on until the limits on steps, turns and time as well.
 - **Room.** The default model has 500,000 tokens of context, which about a
   hundred datasets of that size would fill. From then on, the examples need
   the delivery `tool`, a narrower scope or a model fine-tuned on them.
@@ -594,6 +625,10 @@ no model:
   of the object it was copied from. With statements rewritten mechanically from
   the annotated ones, the rules ran over the copies of 114 of the 120 training
   pairs; the datasets' own validation rules refused the other six rewrites.
+- **The shape check.** The statements of all 310 objects of the 34 datasets
+  passed it, and so did matching statements of a copy of each, moved and
+  turned. A statement with another shape in the same box was refused for each
+  of the 310, and for its `grid` alone.
 - **Examples.** The `changes` of all 34 datasets, 310 objects, equal those of
   a second computation that shares no code with the first. In runs against the
   scripted model described next, the system prompt of every request held each
@@ -609,15 +644,24 @@ no model:
   and a workbench that is slow, cannot be reached or refuses the token.
   Nothing reached outside the machine, and no process or directory was left
   behind. Six runs at once shared one OpenCode home and were all exact.
+- **Repeated calls.** Against the same stand-in, the calls of the run in
+  [Limits](#limits) ended their turn after eight model requests, and the calls
+  with which that run solved the puzzle then solved it in a new session. Loops
+  on an unknown tool, on malformed arguments and on arguments of the wrong type
+  ended too, as did one with accepted calls in between and one of four equal
+  calls in a single request. No request followed the last refusal. A
+  submission refused nine times while the work went on ended nothing, and
+  neither did a run whose only refusals came from the step limit.
 - **The dataset PDF.** `dataset:pdf` writes the same bytes as the generator of
   the fixed pipeline did for the same datasets and text.
 - **`attach`.** A protocol client listed the tools, solved a puzzle, and was
   refused without the token, with a browser's `Origin` header, on another
   path and with `GET`.
 
-Only a few runs with a real model have been made, one of them with the
-delivery `context`, and none of them used `synthesize`. How well an agent
-solves puzzles this way is not measured.
+Only a few runs with a real model have been made, three of them with the
+delivery `context`. None of them used `synthesize`, and only the last one had
+the shape check and the limit on repeated calls. How well an agent solves
+puzzles this way is not measured.
 
 ## Instruction datasets
 

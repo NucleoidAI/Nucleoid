@@ -2,14 +2,25 @@ import { parentPort, workerData } from "node:worker_threads";
 import { Model, OpenCode } from "@opencode/sdk";
 import { messageOf } from "../core/errors.ts";
 import { describe, EventReader, PROGRESS_EVENTS } from "./opencode-events.ts";
-import type { HostReport, HostRequest, HostSettings } from "./opencode-host.ts";
+import type {
+  Ending,
+  HostReport,
+  HostRequest,
+  HostSettings,
+} from "./opencode-host.ts";
 
 /**
  * The thread that hosts OpenCode for `OpenCodeHost`: one OpenCode, one
- * session, and one message after another.
+ * session at a time, and one message after another.
  */
 
-/** The session's title; with a title given, OpenCode asks no model for one. */
+/** An OpenCode session, with the reader that follows its events. */
+interface Session {
+  readonly id: string;
+  readonly reader: EventReader;
+}
+
+/** Every session's title; with a title given, OpenCode asks no model for one. */
 const title = "arc";
 
 /** The name `opencode.jsonc` gives the workbench, which its tools start with. */
@@ -22,7 +33,7 @@ if (!parentPort) {
   throw new Error("This module runs in a worker thread");
 }
 const run = parentPort;
-const { config, directory, database, agent, model } =
+const { config, directory, database, agent, model, repeats } =
   workerData as HostSettings;
 const location = { directory };
 
@@ -38,39 +49,50 @@ const opencode = await OpenCode.create({
   fetch: inOrder(process.env.ARC_WORKBENCH_URL),
 });
 
-const { id, providerID, variant } = Model.Ref.parse(model);
-const { id: sessionID } = await opencode.sessions.create({
-  title,
-  agent,
-  model: { id, providerID, ...(variant === undefined ? {} : { variant }) },
-  location,
-});
-report({ type: "event", event: { type: "session", session: sessionID } });
-
-const reader = new EventReader();
+let session: Session = await open();
 let connected = false;
 
 run.on("message", (request: HostRequest) => {
-  void (request.type === "prompt" ? answer(request.text) : close());
+  void (request.type === "prompt"
+    ? answer(request.text, request.fresh)
+    : close());
 });
 
-async function answer(text: string): Promise<void> {
-  let error: string | undefined;
+async function answer(text: string, fresh: boolean): Promise<void> {
   try {
+    if (fresh) {
+      session = await open();
+    }
     if (!connected) {
       await connect();
       connected = true;
     }
-    await converse(text);
-  } catch (reason) {
-    error = messageOf(reason);
+    report({ type: "ended", ending: await converse(text) });
+  } catch (error) {
+    report({ type: "failed", error: messageOf(error) });
   }
-  report({ type: "stopped", error });
 }
 
 async function close(): Promise<void> {
   await opencode.close();
   run.close();
+}
+
+/** Opens a session: the agent under its instructions, with nothing said yet. */
+async function open(): Promise<Session> {
+  const { id: modelID, providerID, variant } = Model.Ref.parse(model);
+  const { id } = await opencode.sessions.create({
+    title,
+    agent,
+    model: {
+      id: modelID,
+      providerID,
+      ...(variant === undefined ? {} : { variant }),
+    },
+    location,
+  });
+  report({ type: "event", event: { type: "session", session: id } });
+  return { id, reader: new EventReader(repeats) };
 }
 
 /**
@@ -102,8 +124,13 @@ async function connect(): Promise<void> {
   );
 }
 
-/** Gives the agent one message and follows it until it stops. */
-async function converse(text: string): Promise<void> {
+/**
+ * Gives the agent one message and follows it until it stops, or stops it when
+ * it repeats a refused call.
+ */
+async function converse(text: string): Promise<Ending> {
+  const { id: sessionID, reader } = session;
+  let ending: Ending = "stopped";
   const events = opencode.events.subscribe({
     types: [
       ...PROGRESS_EVENTS,
@@ -125,10 +152,13 @@ async function converse(text: string): Promise<void> {
     }
     switch (event.type) {
       case "session.execution.succeeded":
-        return;
+        return ending;
       case "session.execution.failed":
         throw new Error(describe(event.data.error));
       case "session.execution.interrupted":
+        if (ending === "repeated") {
+          return ending;
+        }
         throw new Error(
           `the conversation was interrupted: ${event.data.reason}`,
         );
@@ -142,12 +172,14 @@ async function converse(text: string): Promise<void> {
           message: "permission_not_granted",
         });
         break;
-      default: {
-        const progress = reader.read(event);
-        if (progress) {
+      default:
+        for (const progress of reader.read(event)) {
           report({ type: "event", event: progress });
+          if (progress.type === "repeated") {
+            ending = "repeated";
+            await opencode.sessions.interrupt({ sessionID });
+          }
         }
-      }
     }
   }
   throw new Error("it ended the conversation's events early");

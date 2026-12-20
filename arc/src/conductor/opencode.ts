@@ -13,7 +13,7 @@ import {
   type ConductorContext,
   type Mission,
 } from "./conductor.ts";
-import { OpenCodeHost } from "./opencode-host.ts";
+import { OpenCodeHost, type Ending } from "./opencode-host.ts";
 
 const Options = z.strictObject({
   /** The agent that solves the puzzle: `<config>/agents/<agent>.md`. */
@@ -47,10 +47,15 @@ const Options = z.strictObject({
    */
   workspace: z.string().min(1).nullable().default(null),
   /**
-   * How many messages the agent may get: the task, then a reminder each time
-   * it stops without a prediction.
+   * How many messages the agent may get: the task, then another one each time
+   * a turn ends without a prediction.
    */
   turns: z.int().min(1).default(3),
+  /**
+   * At which refusal of the same call the turn ends. The next turn then
+   * starts a fresh session, away from the calls that the model repeats.
+   */
+  repeats: z.int().min(2).default(3),
   /** How many seconds the agent may take over all its turns. */
   timeout: z.number().positive().default(3600),
   /**
@@ -95,15 +100,18 @@ const SYSTEM_VARIABLES: readonly string[] = [
 
 const windows: boolean = process.platform === "win32";
 
-/** The agent stopped although the puzzle has no prediction yet. */
+/** A turn ended although the puzzle has no prediction yet. */
 class Unfinished extends AgentError {
   static {
     this.prototype.name = "Unfinished";
   }
 
-  constructor(turns: number) {
+  constructor(turns: number, ending: Ending) {
+    const count = `${turns} ${turns === 1 ? "turn" : "turns"}`;
     super(
-      `The agent stopped without submitting a prediction after ${turns} ${turns === 1 ? "turn" : "turns"}`,
+      ending === "repeated"
+        ? `The agent was stopped for repeating a refused call, without a prediction after ${count}`
+        : `The agent stopped without submitting a prediction after ${count}`,
     );
   }
 }
@@ -122,8 +130,9 @@ interface Setup {
 /**
  * Lets an OpenCode agent manage the flow. Each turn gives the agent one
  * message, a JSON document, and lasts until the agent stops working with the
- * workbench's tools. While the puzzle has no prediction, the next turn
- * continues the same session with a reminder.
+ * workbench's tools or repeats a refused call too often. While the puzzle has
+ * no prediction, another turn follows: in the same session, or in a fresh one
+ * after a repeated call.
  *
  * OpenCode runs inside this process and yet apart from everything else on
  * the machine: it reads only the configuration directory of this project,
@@ -146,7 +155,7 @@ export class OpenCode implements Conductor {
   }
 
   async conduct(mission: Mission): Promise<void> {
-    const { agent, model, timeout } = this.options;
+    const { agent, model, repeats, timeout } = this.options;
     const config: string = this.config();
     const home: string = resolve(this.context.root, this.options.home);
     const data: string = join(home, "data");
@@ -161,6 +170,7 @@ export class OpenCode implements Conductor {
           database: join(data, "opencode", "opencode.db"),
           agent,
           model,
+          repeats,
         },
         this.environment(mission, home, join(workspace, "tmp")),
         (event: AgentEvent) => {
@@ -272,17 +282,19 @@ function throughProxy(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return { NODE_USE_ENV_PROXY: "1", NO_PROXY: direct, no_proxy: direct };
 }
 
-/** One OpenCode session: the task, and the reminders that follow it. */
+/** What the run says to the agent: the task, and a message for each further turn. */
 class Conversation {
   /** How many messages the agent has received. */
   private turns = 0;
+  /** How the agent's last turn ended; `undefined` before its first. */
+  private ending: Ending | undefined;
 
   constructor(private readonly setup: Setup) {}
 
   /**
-   * Gives the agent the task and, as long as it stops without a prediction,
-   * a reminder. Only that outcome earns another turn: a failed or stopped
-   * run ends the conversation.
+   * Gives the agent the task and, as long as its turns end without a
+   * prediction, another message. Only that outcome earns another turn: a
+   * failed or stopped run ends the conversation.
    */
   @retry<Conversation>({
     attempts: (conversation) => conversation.setup.options.turns,
@@ -299,23 +311,32 @@ class Conversation {
     this.turns += 1;
     mission.observe({ type: "turn", turn_number: this.turns });
 
-    await this.say(
-      this.turns === 1
-        ? { operation: "solve", puzzle_id: mission.puzzle_id }
-        : {
-            operation: "continue",
-            reason: "prediction_not_submitted",
-            status: mission.status(),
-          },
-    );
+    // A model that repeats itself would find the same calls in its session.
+    const fresh: boolean = this.ending === "repeated";
+    this.ending = await this.say(this.message(), fresh);
 
     if (!mission.finished()) {
-      throw new Unfinished(this.turns);
+      throw new Unfinished(this.turns, this.ending);
     }
   }
 
-  /** Gives the agent one message, as one JSON document, and waits until it stops. */
-  private async say(message: object): Promise<void> {
+  /** The task, or the work so far and why the agent is told to go on with it. */
+  private message(): object {
+    const { mission } = this.setup;
+    return this.ending === undefined
+      ? { operation: "solve", puzzle_id: mission.puzzle_id }
+      : {
+          operation: "continue",
+          reason:
+            this.ending === "repeated"
+              ? "call_repeated"
+              : "prediction_not_submitted",
+          status: mission.status(),
+        };
+  }
+
+  /** Gives the agent one message, as one JSON document, and waits until its turn is over. */
+  private async say(message: object, fresh: boolean): Promise<Ending> {
     const { host, signal } = this.setup;
     if (signal.aborted) {
       throw this.stopped();
@@ -325,7 +346,7 @@ class Conversation {
     };
     signal.addEventListener("abort", stop, { once: true });
     try {
-      await host.prompt(JSON.stringify(message));
+      return await host.prompt(JSON.stringify(message), fresh);
     } catch (error) {
       throw signal.aborted ? this.stopped() : error;
     } finally {

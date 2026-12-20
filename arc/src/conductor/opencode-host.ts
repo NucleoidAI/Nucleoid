@@ -13,20 +13,33 @@ export interface HostSettings {
   readonly agent: string;
   /** The model, as OpenCode names it: `<provider>/<model>`. */
   readonly model: string;
+  /** At which refusal of the same call in one session the turn ends. */
+  readonly repeats: number;
 }
+
+/**
+ * How a turn ended: the agent stopped by itself, or it was stopped because it
+ * repeated a refused call.
+ */
+export type Ending = "stopped" | "repeated";
 
 /** What the run asks of the thread. */
 export type HostRequest =
-  /** Give the agent this message. */
-  | { type: "prompt"; text: string }
+  /**
+   * Give the agent this message. A fresh one opens a session of its own, in
+   * which the model sees nothing of the sessions before it.
+   */
+  | { type: "prompt"; text: string; fresh: boolean }
   /** Let go of everything, so that the thread ends. */
   | { type: "close" };
 
 /** What the thread tells the run. */
 export type HostReport =
   | { type: "event"; event: AgentEvent }
-  /** The agent stopped after a message, with an error unless it was done. */
-  | { type: "stopped"; error: string | undefined };
+  /** The turn that a message began is over. */
+  | { type: "ended"; ending: Ending }
+  /** OpenCode could not carry the turn on. */
+  | { type: "failed"; error: string };
 
 /** How many milliseconds OpenCode may take to close before its thread is ended. */
 const closeLimit = 5000;
@@ -43,7 +56,7 @@ export class OpenCodeHost {
   /** Why the thread can take no more messages, once it has ended. */
   private failure: AgentError | undefined;
   /** The message the agent is working on. */
-  private turn: PromiseWithResolvers<void> | undefined;
+  private turn: PromiseWithResolvers<Ending> | undefined;
 
   constructor(
     settings: HostSettings,
@@ -79,16 +92,17 @@ export class OpenCodeHost {
   }
 
   /**
-   * Gives the agent a message and waits until it stops. Fails when OpenCode
-   * could not carry the conversation on.
+   * Gives the agent a message, in a fresh session or in the one it is in, and
+   * waits until its turn is over. Fails when OpenCode could not carry the
+   * turn on.
    */
-  async prompt(text: string): Promise<void> {
+  async prompt(text: string, fresh: boolean): Promise<Ending> {
     if (this.failure) {
       throw this.failure;
     }
-    this.turn = Promise.withResolvers<void>();
-    this.send({ type: "prompt", text });
-    await this.turn.promise;
+    this.turn = Promise.withResolvers<Ending>();
+    this.send({ type: "prompt", text, fresh });
+    return this.turn.promise;
   }
 
   /** Ends the thread at once, whatever the agent is doing. */
@@ -111,12 +125,16 @@ export class OpenCodeHost {
   }
 
   private receive(report: HostReport): void {
-    if (report.type === "event") {
-      this.observe(report.event);
-    } else if (report.error === undefined) {
-      this.turn?.resolve();
-    } else {
-      this.turn?.reject(new AgentError(`OpenCode failed: ${report.error}`));
+    switch (report.type) {
+      case "event":
+        this.observe(report.event);
+        break;
+      case "ended":
+        this.turn?.resolve(report.ending);
+        break;
+      case "failed":
+        this.turn?.reject(new AgentError(`OpenCode failed: ${report.error}`));
+        break;
     }
   }
 }

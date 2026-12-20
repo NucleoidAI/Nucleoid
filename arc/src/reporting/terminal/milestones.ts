@@ -6,6 +6,7 @@ import { orientation } from "./grid.ts";
 import type { Panel } from "./panels.ts";
 import { Label, type TableRow } from "./table.ts";
 import { Terminal } from "./terminal.ts";
+import { isGrid, stateGrid } from "./value.ts";
 
 type Parameter<Milestone extends keyof Milestones> = Parameters<
   Milestones[Milestone]
@@ -142,6 +143,12 @@ export class TerminalMilestones implements Milestones {
 
   agentToolFailed({ tool, error }: Parameter<"agentToolFailed">): void {
     this.terminal.alert(`Tool call ${tool} failed · ${firstLine(error)}`);
+  }
+
+  agentRepeated({ tool, times }: Parameter<"agentRepeated">): void {
+    this.terminal.alert(
+      `Tool call ${tool} repeated · refused ${times} times · ending the turn`,
+    );
   }
 
   usage(usage: Parameter<"usage">): void {
@@ -559,27 +566,35 @@ export class TerminalMilestones implements Milestones {
   callRefused({
     tool,
     error,
+    repeated,
     issues,
     diagnostic,
   }: Parameter<"callRefused">): void {
-    this.terminal.rejection(`Refused ${tool} · ${error}`, {
-      key: "call_refused",
-      loop: true,
-    });
+    this.terminal.rejection(
+      `Refused ${tool} · ${error}${repeated ? " · repeated" : ""}`,
+      { key: "call_refused", loop: true },
+    );
     if (diagnostic !== undefined) {
       this.terminal.code("Nucleoid", diagnostic, {
         key: "diagnostic",
         loop: true,
       });
     }
-    if (issues.length > 0) {
+    const shapes: Finding[] = issues.filter(
+      ({ path, expected }) => path.at(-1) === stateGrid && isGrid(expected),
+    );
+    const others: Finding[] = issues.filter(
+      (issue: Finding) => !shapes.includes(issue),
+    );
+    if (others.length > 0) {
       this.terminal.table(
         "Issues",
         ["check", "at", "expected", "found"],
-        findingRows(issues),
+        findingRows(others),
         { key: "issues", loop: true },
       );
     }
+    this.shapes(shapes);
   }
 
   comparison({
@@ -626,5 +641,26 @@ export class TerminalMilestones implements Milestones {
         { key: "open_checks", loop: true },
       );
     }
+  }
+
+  /**
+   * The shape each object's cells have beside the one its statement gives,
+   * one object a row.
+   */
+  private shapes(findings: readonly Finding[]): void {
+    const panel = (title: string, shape: unknown, key: string): Panel =>
+      isGrid(shape)
+        ? this.terminal.gridPanel(title, shape, { key, loop: true })
+        : this.terminal.valuePanel(title, shape, { key, loop: true });
+    this.terminal.panels(
+      "Shapes",
+      findings.map(({ path, expected, actual }) => {
+        const place: string = path.slice(0, -2).join(" › ");
+        return [
+          panel(`Expected · ${place}`, expected, "expected_shape"),
+          panel(`Found · ${place}`, actual, "found_shape"),
+        ];
+      }),
+    );
   }
 }

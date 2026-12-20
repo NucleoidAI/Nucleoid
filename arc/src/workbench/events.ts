@@ -124,6 +124,8 @@ export type Display =
 /** Why a call was refused, as the agent was told. */
 export interface Refusal {
   error: string;
+  /** Whether the same call met the same refusal before, with the work as it stands now. */
+  repeated: boolean;
   issues: readonly Finding[];
   /** What Nucleoid printed, when its run is what failed. */
   diagnostic: string | undefined;

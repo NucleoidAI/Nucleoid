@@ -12,6 +12,7 @@ import type { Display, Execution } from "../events.ts";
 import {
   misdescribed,
   sameShape,
+  shared,
   unfaithful,
   type Finding,
   type Path,
@@ -246,8 +247,8 @@ export class ModelingTools extends Toolset {
   /**
    * Constructs each object on its own under the current class and returns
    * the states the implementations give them. Each object needs a name of
-   * its own, and what its implementation says of its place and size must be
-   * what its cells measure.
+   * its own, and what its implementation says of its place, its size and its
+   * shape must be what its cells measure.
    */
   private async encode(
     slot: Slot,
@@ -255,6 +256,9 @@ export class ModelingTools extends Toolset {
     path: Path,
   ): Promise<ObjectState[]> {
     const { class_declaration } = this.progress.requireModel();
+    const matrices: Grid[] = drafts.map(
+      ({ input_instance_matrix }) => input_instance_matrix,
+    );
     const states: ObjectState[] = [];
     const issues: Finding[] = [];
 
@@ -276,12 +280,18 @@ export class ModelingTools extends Toolset {
           actual: state.id,
         });
       }
-      issues.push(
-        ...misdescribed(state, draft.input_instance_matrix, [
-          ...at,
-          "input_value",
-        ]),
+      const mismatches: Finding[] = misdescribed(
+        state,
+        draft.input_instance_matrix,
+        [...at, "input_value"],
       );
+      if (mismatches.length > 0) {
+        // The statement may be right and the matrix hold more than the object.
+        issues.push(
+          ...shared(matrices, index, [...at, "input_instance_matrix"]),
+          ...mismatches,
+        );
+      }
       states.push(state);
     }
 

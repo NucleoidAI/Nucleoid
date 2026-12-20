@@ -79,8 +79,8 @@ export class Flow {
   private workbench: Workbench | undefined;
   /** The examples the model has in its context from the start. */
   private examples: readonly Example[] = [];
-  /** The agent harness's own name for the conversation, once it has told it. */
-  private session: string | undefined;
+  /** The agent harness's own names for its sessions, in order. */
+  private readonly sessions: string[] = [];
   /** How many messages the agent has received. */
   private turns = 0;
   /** What the agent's harness has counted, once it has reported any. */
@@ -231,7 +231,7 @@ export class Flow {
       puzzle_id,
       agent: {
         ...conductor.identity,
-        session: this.session,
+        sessions: this.sessions,
         turns: this.turns,
         usage: this.usage,
       },
@@ -274,11 +274,12 @@ export class Flow {
       return;
     }
     if (event.type === "refused") {
-      const { error, issues, diagnostic } = event.refusal;
+      const { error, repeated, issues, diagnostic } = event.refusal;
       this.enter(this.stage ?? "study");
       milestones.callRefused({
         tool: event.call.tool,
         error,
+        repeated,
         issues,
         diagnostic,
       });
@@ -429,7 +430,7 @@ export class Flow {
         milestones.agentAwaited(event.endpoint);
         break;
       case "session":
-        this.session = event.session;
+        this.sessions.push(event.session);
         break;
       case "turn":
         this.turns = event.turn_number;
@@ -444,6 +445,9 @@ export class Flow {
         break;
       case "tool_failed":
         milestones.agentToolFailed({ tool: event.tool, error: event.error });
+        break;
+      case "repeated":
+        milestones.agentRepeated({ tool: event.tool, times: event.times });
         break;
       case "retrying":
         milestones.agentRetrying({
