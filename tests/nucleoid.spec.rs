@@ -12066,6 +12066,57 @@ bonus = 9
 assert(reward, 9)"#);
 }
 
+/// Nucleoid abbreviates comparisons that share a left operand
+#[rustfmt::skip]
+#[test]
+fn abbreviates_comparisons_that_share_a_left_operand() {
+    let mut run = runner();
+    run(r#"class Sensor
+inlet = Sensor(current=3.5)
+outlet = Sensor(current=21.5)
+nominal = sensor => sensor.current >= 4 && <= 20
+failed = any sensor in Sensor: sensor.current < 3.6 || > 21
+readings = Sensor.map(sensor => sensor.current >= 3.8 and <= 20.5 ? sensor.current : null)
+assert: [nominal(inlet), nominal(outlet), failed, readings], [false, false, true, [null, null]]
+inlet.current = 12.5
+[nominal(inlet), failed, readings]
+# return: [true,true,[12.5,null]]"#);
+}
+
+/// Nucleoid keeps abbreviated comparisons live in class level rules
+#[rustfmt::skip]
+#[test]
+fn keeps_abbreviated_comparisons_live_in_class_level_rules() {
+    let mut run = runner();
+    run(r#"class Tank
+if $Tank.ph < 0 or > 14: throw "PH_RANGE"
+$Tank.safe = $Tank.ph >= 7.8 and <= 8.5
+reef = Tank(ph=9.2, temp=26.5)
+alarm = reef.ph < 7.5 || > 9 || reef.temp < 24 || > 28
+assert: [reef.safe, alarm], [false, true]
+reef.ph = 8.2
+try: reef.ph = 14.5
+catch error: assert: error, "PH_RANGE"
+[reef.ph, reef.safe, alarm]
+# return: [8.2,true,false]"#);
+}
+
+/// Nucleoid continues the comparison written last before each logical operator
+#[rustfmt::skip]
+#[test]
+fn continues_the_comparison_written_last_before_each_logical_operator() {
+    let mut run = runner();
+    run(r#"class Lamp
+desk = Lamp(level=100, watts=60)
+porch = Lamp(level=95.5, watts=40)
+valid = all lamp in Lamp: lamp.level >= 20 and <= 80 or == 100
+soft = lamp => lamp.watts <= 40 and lamp.level > 5 and < 50
+assert: [valid, soft(desk), soft(porch)], [false, false, false]
+porch.level = 35.5
+[valid, soft(porch)]
+# return: [true,true]"#);
+}
+
 /// Nucleoid slices class instance lists with ranges
 #[rustfmt::skip]
 #[test]
@@ -25301,11 +25352,11 @@ Box.map(b -> [b.n, b.row, b.x])
 #[rustfmt::skip]
 #[test]
 fn counts_the_list_items_that_meet_a_condition_and_counts_equal_items_apart() {
-    runner()("ages = [8, 70, 35, 8]\nsenior = 65\ndiscounted = count a in ages: a < 12 || a >= senior\nassert: discounted, 3\nages.push(66)\nassert: discounted, 4\nsenior = 75\nassert: discounted, 2\nages = []\nassert: discounted, 0\nages = [5, 40, 5]\ndiscounted\n# return: 2");
+    runner()("ages = [8, 70, 35, 8]\nsenior = 65\ndiscounted = count a in ages: a < 12 || >= senior\nassert: discounted, 3\nages.push(66)\nassert: discounted, 4\nsenior = 75\nassert: discounted, 2\nages = []\nassert: discounted, 0\nages = [5, 40, 5]\ndiscounted\n# return: 2");
     let mut run = runner();
     run("ages = [8, 70, 35, 8]");
     run("senior = 65");
-    run("discounted = count a in ages: a < 12 || a >= senior");
+    run("discounted = count a in ages: a < 12 || >= senior");
     assert_eq!(run("discounted"), 3);
     run("ages.push(66)");
     assert_eq!(run("discounted"), 4);
@@ -25763,11 +25814,11 @@ p.size
 #[rustfmt::skip]
 #[test]
 fn lists_the_list_items_that_meet_a_condition_with_a_plural_description_and_keeps_equal_items() {
-    runner()("temps = [21, 30, 18, 30]\nhigh = 25\nalerts = those t in temps: t < 20 || t > high\nassert: alerts, [30, 18, 30]\ntemps.push(19)\nhigh = 30\nassert: alerts, [18, 19]\ntemps = null\nassert: alerts, null\ntemps = [35, 22, 35]\nalerts\n# return: [35,35]");
+    runner()("temps = [21, 30, 18, 30]\nhigh = 25\nalerts = those t in temps: t < 20 || > high\nassert: alerts, [30, 18, 30]\ntemps.push(19)\nhigh = 30\nassert: alerts, [18, 19]\ntemps = null\nassert: alerts, null\ntemps = [35, 22, 35]\nalerts\n# return: [35,35]");
     let mut run = runner();
     run("temps = [21, 30, 18, 30]");
     run("high = 25");
-    run("alerts = those t in temps: t < 20 || t > high");
+    run("alerts = those t in temps: t < 20 || > high");
     assert_eq!(run("alerts"), serde_json::json!([30, 18, 30]));
     run("temps.push(19)");
     run("high = 30");

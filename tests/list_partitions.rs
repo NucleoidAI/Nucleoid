@@ -347,7 +347,7 @@ fn only_the_appended_cases_partition_and_they_run_every_assertion() {
         assert_eq!(matching, 1, "{title}");
     }
     assert_eq!(assertions, 29);
-    assert_eq!(cases, 1729);
+    assert_eq!(cases, 1735);
 }
 
 #[test]
@@ -355,11 +355,11 @@ fn the_appended_cases_stand_after_nuc_107_and_before_nuc_103() {
     let [(_, spec), (_, reference), (_, readme), (_, examples)] = documents();
     let titles: Vec<&str> = spec.iter().map(|case| case.title.as_str()).collect();
     assert_eq!(
-        titles[755],
+        titles[758],
         "Nucleoid rolls back failed self parameter method calls and constructions"
     );
-    assert_eq!(titles[756..762], SPEC_TITLES);
-    assert_eq!(titles[842], "Nucleoid flattens nested lists by one level");
+    assert_eq!(titles[759..765], SPEC_TITLES);
+    assert_eq!(titles[845], "Nucleoid flattens nested lists by one level");
     for (cases, title, previous, following) in [
         (
             &reference,

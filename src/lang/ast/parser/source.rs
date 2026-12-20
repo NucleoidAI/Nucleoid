@@ -181,6 +181,15 @@ impl Parser {
         } else {
             failed
         };
+        self.attempt_closing_runs(parse, line_breaks, failed)
+    }
+
+    fn attempt_closing_runs<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+        failed: Error,
+    ) -> Result<T> {
         if self.mentions_assignment_values() {
             if let Ok(parsed) = self.attempt_run(parse, line_breaks, Run::ASSIGNED) {
                 return Ok(parsed);
@@ -194,11 +203,19 @@ impl Parser {
         } else {
             failed
         };
-        if !self.mentions_tallies() {
+        let failed = if self.mentions_tallies() {
+            match self.attempt_run(parse, line_breaks, Run::TALLIED) {
+                Ok(parsed) => return Ok(parsed),
+                Err(tallied) => furthest(failed, tallied),
+            }
+        } else {
+            failed
+        };
+        if !self.mentions_abbreviations() {
             return Err(failed);
         }
-        self.attempt_run(parse, line_breaks, Run::TALLIED)
-            .map_err(|tallied| furthest(failed, tallied))
+        self.attempt_run(parse, line_breaks, Run::ABBREVIATED)
+            .map_err(|_| failed)
     }
 
     pub(super) fn attempt_accepted_runs<T>(

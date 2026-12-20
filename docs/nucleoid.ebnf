@@ -997,10 +997,58 @@ stage
       | XOR LPAREN expression RPAREN                         /* Expr::Xor */
 
 logicalOr
-    ::= logicalAnd ((OR_OR | OR) (throwExpression | logicalAnd))* /* Expr::Logical, left */
+    ::= logicalAnd ((OR_OR | OR) (throwExpression | abbreviatedAnd | logicalAnd))* /* Expr::Logical, left */
 
 logicalAnd
-    ::= equality ((AND_AND | AND) equality)*                 /* Expr::Logical, left */
+    ::= equality ((AND_AND | AND) (abbreviatedEquality | equality))* /* Expr::Logical, left */
+
+/*
+ * Abbreviated-comparison contract (NUC 241):
+ * - abbreviatedEquality and abbreviatedAnd are read only in the
+ *   abbreviation run of the parse-pass contract, and only where the
+ *   comparisonOperator they begin with starts on the line of the AND_AND,
+ *   AND, OR_OR or OR directly before it. A GREATER in the column right
+ *   after an OR_OR never begins one, so 'x > 0 ||> 5' keeps its error,
+ *   while '||>=' follows this rule.
+ * - The left operand they leave out is the left operand of the continued
+ *   comparison: the equality or relational operation written last before
+ *   that logical operator, at the right end of the operator's left operand,
+ *   found through logicalAnd and logicalOr operations and never through
+ *   COALESCE. It is continued only when its operator is a
+ *   comparisonOperator, so IS, IS NOT, IN, NOT IN and BANG IN never are;
+ *   when its right operand ends at the token directly before the logical
+ *   operator, so a parenthesized comparison is not; when neither operand is
+ *   itself an equality or relational operation; and when its left operand
+ *   is neither a NOT or BANG prefix operation nor the operand that an
+ *   operator section supplies, which the parser recognizes as the
+ *   SELECTOR_PARAMETER identifier that Function::unnamed_parameter builds,
+ *   the empty name that no program can spell.
+ *   Any other abbreviation keeps its accepted error.
+ * - The parse is the written-out operation, with a copy of that left
+ *   operand in front, read at the level of the written-out operand:
+ *   'x > 0 and < 10' is 'x > 0 and x < 10', 'x < 0 or > 10 and < 20' is
+ *   'x < 0 or (x > 10 and x < 20)', and 'x > 0 and < 10 > 5' is
+ *   'x > 0 and (x < 10) > 5'. It renders, depends, explains and evaluates
+ *   as that operation, which evaluates the left operand once for each
+ *   comparison it reaches.
+ */
+abbreviatedEquality
+    ::= (LESS | LESS_EQUAL | GREATER | GREATER_EQUAL) range (relationalOperator range)* (equalityOperator relational)*
+      | (EQUAL | NOT_EQUAL | STRICT_EQUAL | STRICT_NOT_EQUAL) relational (equalityOperator relational)*
+                                                             /* Expr::Binary, the left operand copied (NUC 241) */
+
+abbreviatedAnd
+    ::= abbreviatedEquality ((AND_AND | AND) (abbreviatedEquality | equality))* /* Expr::Logical, left */
+
+comparisonOperator
+    ::= LESS
+      | LESS_EQUAL
+      | GREATER
+      | GREATER_EQUAL
+      | EQUAL
+      | NOT_EQUAL
+      | STRICT_EQUAL
+      | STRICT_NOT_EQUAL
 
 equality
     ::= relational (equalityOperator relational)*            /* Expr::Binary, left */
@@ -3096,6 +3144,26 @@ REGEX_ESCAPE
  * input that an earlier run parses keeps its parse, and so does every
  * expressionInput: parse_expression returns the name 'count' for
  * 'count x in xs: x', its accepted reading.
+ * Only when that entire sequence fails, the tally run included, and the
+ * tokens hold an AND_AND, AND, OR_OR or OR directly followed, on its line,
+ * by a comparisonOperator other than a GREATER in the column right after
+ * an OR_OR, or a template whose text holds 'and', 'or', '&&' or '||'
+ * followed, after nothing but spaces or tabs, by one of the eight
+ * spellings of a comparisonOperator, the whole sequence runs once more
+ * from a fresh parser, with the original tokens and physical-line
+ * metadata, reading everything the tally run reads and the
+ * abbreviatedEquality and abbreviatedAnd of NUC 241: the abbreviation run.
+ * It does not read the argumentRows of the argument-row run. Every
+ * restart, rewind, probe, tentative statement, range run and ISOLATED run
+ * of that run reads those twenty-four, the twenty-three of the tally run
+ * and the abbreviated comparisons; the interpolations of templates read
+ * them all but the memberCondition. Its first success is the result. When
+ * it fails too, the input reports the error above, unchanged, so the
+ * abbreviation run never changes a diagnostic: 'xs.filter(> 4 && < 9)'
+ * keeps "Unexpected '<'" and 'x > 0 ||> 5' keeps "Unexpected '>'". Every
+ * input that an earlier run parses keeps its parse, and so does every
+ * expressionInput that one parses, while parse_expression reads
+ * 'x > 0 and < 10' as 'x > 0 and x < 10'.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -3123,8 +3191,8 @@ REGEX_ESCAPE
  * rowed run, the picked run, the most run, the throw run, the guard run,
  * the group run, the return run, the distinct run, the percentage run, the
  * conditional-member run, the path-group run, the plural run, the
- * argument-row run, the assignment run, the ordinal run or the tally run,
- * even in a program that those runs read, so a group such as
+ * argument-row run, the assignment run, the ordinal run, the tally run or
+ * the abbreviation run, even in a program that those runs read, so a group such as
  * '{{(none x in xs: x)}}' is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
  * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
@@ -3138,8 +3206,9 @@ REGEX_ESCAPE
  * '{{[1, 2 if c]}}' (NUC 222), '{{ a.(p, q)+ }}' (NUC 226),
  * '{{(those x in xs: x)}}' (NUC 228), '{{g(1; 2)}}' (NUC 229),
  * '{{(() -> { t = 1, 2; return t })()}}' (NUC 230),
- * '{{(first x in xs: x)}}' (NUC 232) and
- * '{{(count x in xs: x)}}' (NUC 235), while
+ * '{{(first x in xs: x)}}' (NUC 232),
+ * '{{(count x in xs: x)}}' (NUC 235) and '{{x > 0 and < 10}}' (NUC 241),
+ * while
  * '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -3170,6 +3239,11 @@ REGEX_ESCAPE
  * Lowerings and contextual values:
  * a op= b                  -> a = a op b, including &&= and ||=.
  * a .= m                   -> a = a.m, m one member chain (NUC 240).
+ * x > 0 and < 10           -> x > 0 and x < 10, a copy of the left operand
+ *                             of the comparison written last, in the
+ *                             abbreviation run (NUC 241); also after OR,
+ *                             AND_AND and OR_OR and for every
+ *                             comparisonOperator.
  * "a$n b"                  -> "a${n} b", n the longest run of name
  *                             characters after '$' (NUC 177).
  * "a${e}b", f"a{e}b"       -> Expr::Interpolated [a, e, b], rendered as
@@ -3771,4 +3845,15 @@ REGEX_ESCAPE
  * Run::TALLIED in parser\run.rs; Quantifier::Count in
  * src\lang\ast\mod.rs and the walk of holding, which majority and the
  * counting quantifiers share, in src\lang\ast\quantified.rs.
+ * Abbreviated combined comparisons: the Abbreviations mode, the token and
+ * template gate, the continued-comparison search and its qualification,
+ * and record_comparison_end, which records the comparison_end of each
+ * symbolic comparison, in parser\abbreviations.rs; the copied left operand
+ * read through with_operand in parser\implicit.rs from logical_and and
+ * logical_or, and the calls of record_comparison_end from equality and
+ * relational, in parser\precedence.rs; the abbreviation run in
+ * parser\source.rs, after the tally run, whose failure reports the
+ * accepted error, with Run::ABBREVIATED in parser\run.rs; the unchanged
+ * Expr::Binary and Expr::Logical in src\lang\ast\mod.rs, their evaluation
+ * and their rendering.
  */

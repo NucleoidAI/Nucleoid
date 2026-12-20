@@ -1956,6 +1956,18 @@ delete nil
 [nil, typeof nil]
 # return: [null, "null"]
 ---
+# Nucleoid abbreviates combined comparisons
+
+class Room
+den = Room(temp=21.5)
+hall = Room(temp=18.5)
+comfy = all room in Room: room.temp >= 18 and <= 24
+alert = any room in Room: room.temp < 12 || > 30
+assert: [comfy, alert], [true, false]
+den.temp = 31.5
+[comfy, alert]
+# return: [false,true]
+---
 # Nucleoid reads instance lists with ranges and list queries
 
 class Task(title, done):

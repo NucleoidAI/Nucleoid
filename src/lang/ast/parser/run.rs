@@ -1,3 +1,4 @@
+use super::abbreviations::Abbreviations;
 use super::argument_rows::ArgumentRows;
 use super::assignment_values::AssignmentValues;
 use super::axes::Axes;
@@ -49,6 +50,7 @@ pub(super) struct Run {
     pub(super) assignment_values: AssignmentValues,
     pub(super) ordinals: Ordinals,
     pub(super) tallies: Tallies,
+    pub(super) abbreviations: Abbreviations,
 }
 
 impl Run {
@@ -77,6 +79,7 @@ impl Run {
         assignment_values: AssignmentValues::Accepted,
         ordinals: Ordinals::Accepted,
         tallies: Tallies::Accepted,
+        abbreviations: Abbreviations::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -197,6 +200,11 @@ impl Run {
     pub(super) const TALLIED: Self = Self {
         tallies: Tallies::Read,
         ..Self::ORDINAL
+    };
+
+    pub(super) const ABBREVIATED: Self = Self {
+        abbreviations: Abbreviations::Read,
+        ..Self::TALLIED
     };
 
     pub(super) fn without_members(self) -> Self {

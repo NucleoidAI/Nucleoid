@@ -345,7 +345,7 @@ fn only_the_appended_cases_call_the_aliases_and_they_run_every_assertion() {
     }
     assert!(declared > 0, "an accepted case calls a member it declares");
     assert_eq!(assertions, 28);
-    assert_eq!(cases, 1729);
+    assert_eq!(cases, 1735);
 }
 
 #[test]
@@ -390,11 +390,11 @@ fn the_appended_cases_stand_after_nuc_116_and_before_nuc_103() {
     let [(_, spec), (_, reference), (_, readme), (_, examples)] = documents();
     let titles: Vec<&str> = spec.iter().map(|case| case.title.as_str()).collect();
     assert_eq!(
-        titles[789],
+        titles[792],
         "Nucleoid rolls back failed updates through size and emptiness aliases"
     );
-    assert_eq!(titles[790..793], SPEC_TITLES);
-    assert_eq!(titles[842], "Nucleoid flattens nested lists by one level");
+    assert_eq!(titles[793..796], SPEC_TITLES);
+    assert_eq!(titles[845], "Nucleoid flattens nested lists by one level");
     for (cases, title, previous, following) in [
         (
             &reference,

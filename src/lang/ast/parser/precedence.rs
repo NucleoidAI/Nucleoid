@@ -18,7 +18,10 @@ impl Parser {
                 return Err(self.error("Expression has too many operands"));
             }
 
-            let right = self.thrown_or(self.context, Self::logical_and)?;
+            let right = match self.abbreviated_subject(&left) {
+                Some(subject) => self.with_operand(Some(subject), Self::logical_and),
+                None => self.thrown_or(self.context, Self::logical_and),
+            }?;
             left = Expr::Logical {
                 operator: LogicalOp::Or,
                 left: Box::new(left),
@@ -46,7 +49,10 @@ impl Parser {
                 return Err(self.error("Expression has too many operands"));
             }
 
-            let right = self.equality()?;
+            let right = match self.abbreviated_subject(&left) {
+                Some(subject) => self.with_operand(Some(subject), Self::equality),
+                None => self.equality(),
+            }?;
             left = Expr::Logical {
                 operator: LogicalOp::And,
                 left: Box::new(left),
@@ -90,6 +96,7 @@ impl Parser {
                 _ => self.relational(),
             }?;
             let word = self.position == start + 1 && matches!(right, Expr::Identifier(_));
+            self.record_comparison_end(operator);
             left = Expr::Binary {
                 operator: match operator {
                     BinaryOp::Is if !word => BinaryOp::Equal,
@@ -144,6 +151,7 @@ impl Parser {
                 self.position = start;
                 break;
             }
+            self.record_comparison_end(operator);
             left = Expr::Binary {
                 operator,
                 left: Box::new(left),

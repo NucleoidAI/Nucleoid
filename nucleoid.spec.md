@@ -8253,6 +8253,128 @@ t.promote(bob)
   `Nucleoid rolls back failed nullish coalescing updates` specify the
   executable behavior.
 
+## Abbreviated combined comparisons
+
+- [NUC 241](docs/nuc-0241.md) adds abbreviated combined comparisons, as
+  COBOL writes its abbreviated combined relation conditions. In the right
+  operand of `and`, `or`, `&&` or `||`, a comparison may leave out its left
+  operand when the operand before the logical operator ends in a
+  comparison: the missing operand is the left operand of that comparison,
+  the continued comparison. `x > 0 and < 10` is `x > 0 and x < 10`,
+  `t < 30 || > 90` is `t < 30 || t > 90` and `kind == 1 or == 2` is
+  `kind == 1 or kind == 2`. No token, keyword, syntax tree node, error type
+  or message is added.
+- **The abbreviation** begins with one of the eight symbolic comparison
+  operators `<`, `<=`, `>`, `>=`, `==`, `!=`, `===` and `!==`, directly
+  after the logical operator and on its line. A `>` written directly after
+  `||` never begins one, so `x > 0 ||> 5` keeps its error, while `||>=`
+  follows the general rule.
+- **The continued comparison** is the comparison written last before the
+  logical operator: the comparison at the right end of the operator's left
+  operand, found through `and`, `or`, `&&` and `||` operations but never
+  through `??`. Abbreviations chain, each continuing the comparison before
+  it, so `x > 0 and < 10 and != 5` is `x > 0 and x < 10 and x != 5` and
+  `x >= 0 and < 10 or == 99` is `x >= 0 and x < 10 or x == 99`. A
+  comparison with a left operand of its own starts again: in
+  `x > 0 and y > 1 or < 5` the `< 5` reads `y < 5`, and in
+  `lamp.watts <= 40 and lamp.level > 5 and < 50` the `< 50` reads
+  `lamp.level < 50`.
+- **What is continued.** A comparison is continued only when all of these
+  hold:
+  - it is written with one of the eight symbolic operators, so an `is`,
+    `is not`, `in`, `not in` or `!in` comparison is not, as in
+    `x is 1 or == 5` and `x in xs or in ys`;
+  - it ends directly before the logical operator, so a parenthesized
+    comparison is not, as in `(x > 0) and < 10`, while
+    `x > f(y) and < 10` and `x > ys[0] and < 10` are continued;
+  - neither of its operands is itself a comparison, as in
+    `a < b > c and < d` and `a == b < c or > d`;
+  - its left operand is not a `not` or `!` operation, because `not x > 1`
+    is `(not x) > 1`, as in `not x > 1 and < 5`. Other prefix operations
+    are continued: `-x > 1 and < 5` and `typeof v == "number" or == "string"`;
+  - its left operand is not the operand that an
+    [operator section](#operator-section-arguments) supplies, so
+    `xs.filter(> 4 && < 9)` is not continued. Abbreviations elsewhere in a
+    section read normally: `xs.filter(> 4 && y > 1 and < 5)` reads
+    `y < 5`, and `xs.map(* 2 > 4 && < 9)` continues the comparison whose
+    left operand is the product, as `xs.map(v -> v * 2 > 4 && v * 2 < 9)`.
+- **Inputs that keep their errors.** An abbreviation that no comparison
+  qualifies for keeps the error it raised at the accepted revision, such as
+  `SyntaxError("Unexpected '<'")` for `(x > 0) and < 10`, `not x > 1 and < 5`
+  and `xs.filter(> 4 && < 9)`, `SyntaxError("Unexpected '=='")` for
+  `x is 1 or == 5` and `SyntaxError("Unexpected keyword 'in'")` for
+  `x in xs or in ys`. So do an abbreviation inside parentheses, as in
+  `x > 0 and (< 10)`, a `not` before the operator, as in
+  `x > 0 and not < 10`, a logical operator with no comparison before it,
+  as in `x and < 10`, and an operator on the next line:
+  `y = x > 0 and` followed by `< 10` raises
+  `SyntaxError("Unexpected end of line")`, and inside brackets
+  `SyntaxError("Unexpected '<'")`. A later proposal may give these inputs
+  a meaning.
+- **Precedence.** The abbreviation stands where the written-out comparison
+  would. After `and` and `&&` it is an operand at the level of the
+  comparisons, so `x > 0 and < 10 + 1` is `x > 0 and x < 10 + 1`; after
+  `or` and `||` it starts an operand at the level of `and`, so
+  `x < 0 or > 10 and < 20` is `x < 0 or (x > 10 and x < 20)`. What follows
+  the operator parses as in the written-out form: `x > 0 and < 10 > 5` is
+  `x > 0 and (x < 10) > 5`.
+- **Behavior.** The parser builds the syntax tree of the written-out form,
+  with a copy of the continued comparison's left operand, so evaluation,
+  short circuits, dependencies, standing declarations, `if` rules,
+  class-level rules, `why`, `affects`, graph keys, rendering, error
+  messages and rollback are those of that form: `x > 0 and < 10` renders
+  `x>0&&x<10`. The left operand is evaluated again by each comparison that
+  reads it, as written out: `f() > 0 and < 10` calls `f` twice when
+  `f() > 0` holds, and once when it does not.
+- **Positions.** An abbreviation stands wherever an expression does:
+  declarations and assignments; class-level declarations and `if` rules,
+  as in `if $Tank.ph < 0 or > 14: throw "PH_RANGE"`, and their receiver
+  reads, as in `$Tank.safe = .ph >= 7.8 and <= 8.5`; `if`, `elif` and
+  `while` conditions; quantifier, description, count and comprehension
+  conditions; both conditional spellings; lambda, arrow and function
+  bodies and `return`; `assert:` operands, list items, object values and
+  call arguments; and the interpolations of backtick templates, f-strings
+  and string templates.
+- **Reading.** Every input first runs the parse sequence of the accepted
+  revision exactly as before, through the run of
+  [Count descriptions](#count-descriptions). Only when all of it fails,
+  and the tokens hold `and`, `or`, `&&` or `||` directly followed, on its
+  line, by one of the eight operators, other than a `>` directly after
+  `||`, or a template, f-string or string template whose text holds `and`,
+  `or`, `&&` or `||` followed, after nothing but spaces or tabs, by one of
+  the eight operator spellings, the input is read once more, in an
+  abbreviation run after that one, with everything that run reads and
+  with abbreviations, in every pass, probe, tentative statement and
+  interpolation. Its first success is the result. When it fails too, the
+  input reports the error of the accepted sequence unchanged.
+- **Limitations.** The abbreviation run does not read the argument rows of
+  [Semicolon-separated argument rows](#semicolon-separated-argument-rows),
+  as the runs of [First and last descriptions](#first-and-last-descriptions)
+  and [Count descriptions](#count-descriptions) do not, so a program that
+  needs both, such as `Item(qty=2, price=3; qty=1, price=5)` beside
+  `x > 0 and < 10`, is read by no run and reports the error of the accepted
+  sequence. The expression of a mustache group never reads an
+  abbreviation, so `'{{x > 0 and < 10}}'` stays text, also in a program
+  that the abbreviation run reads.
+- **Compatibility.** Only programs that the accepted parser rejected
+  change: each holds a logical operator directly followed by a comparison
+  operator, which raised a syntax error there, such as
+  `SyntaxError("Unexpected '<'")` for `x > 0 and < 10`. Every program that
+  the accepted parser accepts keeps its tokens, parse and behavior, among
+  them `x is 1 or is 5`, `xs.filter(> 2 && 5 > 1)`, the string template
+  `"$x > 0 and < 10"`, which interpolates `x` and keeps the rest as text,
+  and mustache text.
+- The entries
+  `Nucleoid abbreviates comparisons that share a left operand`,
+  `Nucleoid keeps abbreviated comparisons live in class level rules` and
+  `Nucleoid continues the comparison written last before each logical operator`
+  specify the executable behavior, and the entries
+  `Nucleoid counts the list items that meet a condition and counts equal items apart`
+  and
+  `Nucleoid lists the list items that meet a condition with a plural description and keeps equal items`
+  write their conditions as `a < 12 || >= senior` and `t < 20 || > high`.
+  `tests/abbreviated_comparisons.rs` executes the rest.
+
 ## Is and is not comparisons
 
 - [NUC 86](docs/nuc-0086.md) adds `is` and `is not` as spellings of `==` and
@@ -27129,6 +27251,45 @@ assert(reward, 0)
 bonus = 9
 assert(reward, 9)
 ---
+# Nucleoid abbreviates comparisons that share a left operand
+
+class Sensor
+inlet = Sensor(current=3.5)
+outlet = Sensor(current=21.5)
+nominal = sensor => sensor.current >= 4 && <= 20
+failed = any sensor in Sensor: sensor.current < 3.6 || > 21
+readings = Sensor.map(sensor => sensor.current >= 3.8 and <= 20.5 ? sensor.current : null)
+assert: [nominal(inlet), nominal(outlet), failed, readings], [false, false, true, [null, null]]
+inlet.current = 12.5
+[nominal(inlet), failed, readings]
+# return: [true,true,[12.5,null]]
+---
+# Nucleoid keeps abbreviated comparisons live in class level rules
+
+class Tank
+if $Tank.ph < 0 or > 14: throw "PH_RANGE"
+$Tank.safe = $Tank.ph >= 7.8 and <= 8.5
+reef = Tank(ph=9.2, temp=26.5)
+alarm = reef.ph < 7.5 || > 9 || reef.temp < 24 || > 28
+assert: [reef.safe, alarm], [false, true]
+reef.ph = 8.2
+try: reef.ph = 14.5
+catch error: assert: error, "PH_RANGE"
+[reef.ph, reef.safe, alarm]
+# return: [8.2,true,false]
+---
+# Nucleoid continues the comparison written last before each logical operator
+
+class Lamp
+desk = Lamp(level=100, watts=60)
+porch = Lamp(level=95.5, watts=40)
+valid = all lamp in Lamp: lamp.level >= 20 and <= 80 or == 100
+soft = lamp => lamp.watts <= 40 and lamp.level > 5 and < 50
+assert: [valid, soft(desk), soft(porch)], [false, false, false]
+porch.level = 35.5
+[valid, soft(porch)]
+# return: [true,true]
+---
 # Nucleoid slices class instance lists with ranges
 
 class User(name):
@@ -37447,7 +37608,7 @@ Box.map(b -> [b.n, b.row, b.x])
 
 ages = [8, 70, 35, 8]
 senior = 65
-discounted = count a in ages: a < 12 || a >= senior
+discounted = count a in ages: a < 12 || >= senior
 assert: discounted, 3
 ages.push(66)
 assert: discounted, 4
@@ -37788,7 +37949,7 @@ p.size
 
 temps = [21, 30, 18, 30]
 high = 25
-alerts = those t in temps: t < 20 || t > high
+alerts = those t in temps: t < 20 || > high
 assert: alerts, [30, 18, 30]
 temps.push(19)
 high = 30

@@ -1223,6 +1223,33 @@ token = "ada"
   `def greet(name, title = nil)`, while `x is nil` keeps the word `"nil"`.
   See the [root contract](nucleoid.spec.md#nil-as-null).
 
+## Abbreviated combined comparisons
+
+**Abbreviated comparisons let a vending machine accept genuine coins**
+
+```nuc
+class Coin
+dime = Coin(grams=2.27)
+slug = Coin(grams=3.1)
+genuine = coin => coin.grams >= 2.2 and <= 2.35 or >= 5.6 and <= 5.75
+accepted = Coin.filter(genuine)
+assert: [genuine(dime), genuine(slug), accepted], [true, false, [dime]]
+slug.grams = 5.67
+[genuine(slug), accepted.length]
+# return: [true,2]
+```
+
+- [NUC 241](docs/nuc-0241.md) lets a comparison after `and`, `or`, `&&`
+  or `||` leave out its left operand when the comparison written last
+  before it has the same one, as COBOL's abbreviated combined conditions
+  do: `coin.grams >= 2.2 and <= 2.35` is
+  `coin.grams >= 2.2 and coin.grams <= 2.35`.
+- Each abbreviation continues the comparison written last, so the second
+  weight window goes on from `coin.grams` after `or`. The parser builds
+  the written-out comparisons, so `accepted` follows the slug's new
+  weight. See the
+  [root contract](nucleoid.spec.md#abbreviated-combined-comparisons).
+
 ## Instance list ranges and list queries
 
 **Instance lists slice like lists and answer live queries**

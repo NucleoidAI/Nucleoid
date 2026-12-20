@@ -1233,6 +1233,10 @@ card
   level between the comparisons and `+` and `-`; see
   [integer range literals](#integer-range-literals).
 - Logical: `and` / `&&`, `or` / `||`, `not` / `!`.
+- Abbreviated comparisons: after `and`, `or`, `&&` or `||`, a comparison may
+  leave out the left operand of the comparison written last, as in
+  `x > 0 and < 10`; see
+  [abbreviated combined comparisons](#abbreviated-combined-comparisons).
 - Conditional: `condition ? consequent : alternate` or
   `consequent if condition else alternate`; see below.
 - Nullish coalescing: `left ?? right`; see below.
@@ -1388,6 +1392,50 @@ count
   section.
 
 Full detail: [NUC 60](nuc-0060.md).
+
+### Abbreviated combined comparisons
+
+- After `and`, `or`, `&&` or `||`, a comparison may leave out its left
+  operand when the comparison written last before the logical operator has
+  the same one, as COBOL writes its abbreviated combined conditions:
+  `x > 0 and < 10` is `x > 0 and x < 10`, `t < 30 || > 90` is
+  `t < 30 || t > 90` and `kind == 1 or == 2` is `kind == 1 or kind == 2`.
+- The abbreviation starts with `<`, `<=`, `>`, `>=`, `==`, `!=`, `===` or
+  `!==` on the logical operator's line and continues the comparison
+  written last: `x > 0 and < 10 and != 5` is `x > 0 and x < 10 and x != 5`,
+  while in `x > 0 and y > 1 or < 5` the `< 5` reads `y < 5`. It binds as
+  the written-out comparison does, so `x < 0 or > 10 and < 20` is
+  `x < 0 or (x > 10 and x < 20)`.
+
+```
+class Room
+den = Room(temp=21.5)
+hall = Room(temp=18.5)
+comfy = all room in Room: room.temp >= 18 and <= 24
+alert = any room in Room: room.temp < 12 || > 30
+assert: [comfy, alert], [true, false]
+den.temp = 31.5
+[comfy, alert]
+```
+
+- This is the complete `Nucleoid abbreviates combined comparisons` program
+  in `tests/reference.md`, without its title and expected-return metadata;
+  it returns `[false,true]`.
+- The parser builds the written-out comparisons, so declarations, rules,
+  `why`, graph keys and rendering are those of the written-out form, and
+  the left operand is evaluated again by each comparison:
+  `f() > 0 and < 10` calls `f` twice when `f() > 0` holds.
+- `is`, `is not` and membership comparisons, parenthesized comparisons,
+  comparisons whose left operand is a `not` operation and the operand of an
+  operator section are not continued, so `x is 1 or == 5` and
+  `xs.filter(> 4 && < 9)` keep their errors, while `x is 1 or is 5` keeps
+  its reading and a mustache group keeps its text. A program that also
+  needs the argument rows of a call is read by no run. Grammar, limits and
+  edge cases are in the authoritative
+  [abbreviated combined comparisons](../nucleoid.spec.md#abbreviated-combined-comparisons)
+  section.
+
+Full detail: [NUC 241](nuc-0241.md).
 
 ### Is and is not comparisons
 
@@ -8787,6 +8835,7 @@ consequent if condition else alternate same expression, Python spelling
 [a, b if condition, c]                 b is an item only while condition holds (NUC 222)
 {a: x, b: y if condition}              b is an entry only while condition holds (NUC 222)
 left ?? right                          left unless it is null, else right (NUC 60)
+x > 0 and < 10                         x > 0 and x < 10: the left operand of the comparison written last (NUC 241)
 True  False                            true and false where nothing binds the name (NUC 234)
 def f(on = True)  enum E: A = False    literal defaults and enum values take them too
 if flag is True:                       a word: compares with the text "True"; write true or ==

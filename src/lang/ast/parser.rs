@@ -1,3 +1,4 @@
+mod abbreviations;
 mod argument_rows;
 mod assignment_values;
 mod at_variable;
@@ -193,6 +194,7 @@ struct Parser {
     run: Run,
     reservation: Reservation,
     operand: Option<Expr>,
+    comparison_end: Option<usize>,
     /// Python-style conditional attempts by `if` token position and nesting
     /// depth, which together decide one: the qualified condition and the
     /// position after its `else`, or `None`. A re-parse of the same source
@@ -301,6 +303,7 @@ impl Parser {
             run: Run::ACCEPTED,
             reservation: Reservation::Open,
             operand: None,
+            comparison_end: None,
             python_conditions: HashMap::new(),
             variable_conditions: HashMap::new(),
             item_conditions: HashMap::new(),

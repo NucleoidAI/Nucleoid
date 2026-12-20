@@ -2689,6 +2689,30 @@ bo.email = nil
   [NUC 237](nuc-0237.md) and the
   [root contract](../nucleoid.spec.md#nil-as-null).
 
+## Abbreviated combined comparisons
+
+**Abbreviated comparisons sort garden beds by soil moisture**
+
+```nuc
+class Bed
+roses = Bed(moisture=42.5)
+herbs = Bed(moisture=12)
+status = bed => bed.moisture < 20 or > 80 ? "check" : bed.moisture >= 35 and <= 60 ? "ideal" : "ok"
+assert: [status(roses), status(herbs)], ["ideal", "check"]
+herbs.moisture = 27.5
+[status(roses), status(herbs)]
+# return: ["ideal","ok"]
+```
+
+- Each band names the bed's moisture once: `bed.moisture < 20 or > 80` is
+  `bed.moisture < 20 or bed.moisture > 80`, and
+  `bed.moisture >= 35 and <= 60` is
+  `bed.moisture >= 35 and bed.moisture <= 60`.
+- Watering the herbs moves them from the `"check"` band to `"ok"`, while
+  the roses stay `"ideal"`, as the written-out comparisons would. See
+  [NUC 241](nuc-0241.md) and the
+  [root contract](../nucleoid.spec.md#abbreviated-combined-comparisons).
+
 ## Instance list ranges and list queries
 
 **Live leaderboards read instance lists by range and position**
