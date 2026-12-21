@@ -1,6 +1,6 @@
 ---
 name: arc-debug
-description: Investigate one finished ARC solver run log, arc/logs/<puzzle-id>.log.json, for abnormalities and report them back without changing any file.
+description: Investigate one finished ARC solver run log, arc/logs/<puzzle-id>.log.json, for abnormalities and report them back without changing any repository file.
 argument-hint: <puzzle-id> [focus]
 context: fork
 agent: arc-debug
@@ -12,15 +12,17 @@ the [arc-debug agent profile](../../agents/arc-debug.agent.md). If that profile
 is not already your system prompt, delegate this request to the `arc-debug`
 agent.
 
-The investigation is read-only, apart from the fast-forward pull of the
+The repository is read-only, apart from the fast-forward pull of the
 primary checkout that every agent makes before it starts, under the
 [git synchronization policy](../../rules/git.instructions.md#pull-first):
 
 - Read `arc/logs/<puzzle-id>.log.json` and the solver sources that explain it.
 - Never edit, stage or commit a repository file, including the log, and
   never push.
-- Never run the solver, an LLM call, or anything that reads `.env` or
-  credentials.
+- Work offline by default. Run the solver or call a model only for a
+  [paid reproduction in scratch](../../agents/arc-debug.agent.md#boundaries)
+  that the user explicitly confirms immediately before it starts.
+- Never run anything that reads `.env` or credentials.
 - Never quote the expected test grid's values. Label findings that depend on
   it as scoring-only, and base suggested fixes on the training pairs only.
 

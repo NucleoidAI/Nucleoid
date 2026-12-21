@@ -178,14 +178,28 @@ original, and other sessions rebuild it while you work.
 `bun start`, `arc.ts` with the project's own configuration, `run-puzzles.ps1`
 and the ARC Benchmark workflow call a paid model.
 
-- Make such a run only when your task quotes the user's go-ahead for it, and
-  then exactly that run, once. Otherwise name the run that would answer what
-  your checks cannot.
-- It overwrites `arc/logs/<puzzle-id>.log.json`, which may be the only record
-  of the user's last run. Copy that file to `<scratch>` first.
+- Follow the [confirmation rule](#confirm-each-paid-run). Without confirmation,
+  name the run that would answer what your checks cannot.
+- A run from `arc/` can overwrite `arc/logs/<puzzle-id>.log.json`, which may
+  be the only record of the user's last run. Copy it to `<scratch>` first
+  and keep new logs in scratch.
 - Report the result, calls, refusals, time and cost from the new log. One run
-  shows no trend. Never repeat a run for a better result, and take nothing from
-  the expected grid into code, instructions or datasets.
+  shows no trend.
+
+### Confirm each paid run
+
+`/arc-coder` and `/arc-debug` work offline by default. Immediately before
+each paid ARC solver run, tell the user the puzzle ID, adapter, model, scope
+and potential cost (one run can make several billable calls). Ask the user
+to confirm that specific run. If delegated and unable to ask, return the
+plan to the caller and wait for the caller to obtain and relay the user's
+explicit confirmation.
+
+A skill invocation, general permission or a previous approval does not count.
+If the user declines or does not explicitly confirm, stay offline. Run only
+the confirmed plan, once. Any repeat or change requires fresh confirmation.
+Disable automatic `.env` loading. Never rerun for a better score. Use expected
+test grids only for scoring, never to change code, instructions or datasets.
 
 ## Keep in step
 

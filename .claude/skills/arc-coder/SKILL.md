@@ -17,8 +17,9 @@ profile is not already your system prompt, delegate this request to the
 - Do not add code comments.
 - On ARC code changes, maintain the README's
   [control-flow diagram](../../agents/arc-coder.agent.md#control-flow-diagram).
-- Check the change offline. Make a paid solver run only when the user has asked
-  for that run.
+- Check the change offline. The user must explicitly confirm
+  [each paid solver run](../../agents/arc-coder.agent.md#confirm-each-paid-run)
+  immediately before it starts.
 - Add no automated tests, and never read `.env` files or credentials.
 - Commit the progress in local commits that hold only your own changes, and
   never push, under the profile's

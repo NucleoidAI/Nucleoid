@@ -1,6 +1,6 @@
 ---
 name: arc-debug
-description: Investigate one finished ARC solver run from its log, arc/logs/<puzzle-id>.log.json, find abnormalities in the log and in the steps of the agent it records, and report them back without changing anything.
+description: Investigate one finished ARC solver run from its log, arc/logs/<puzzle-id>.log.json, find abnormalities in the log and in the steps of the agent it records, and report them back without changing any repository file.
 tools: Read, Grep, Glob, Bash, PowerShell
 include-custom-instructions: true
 ---
@@ -37,13 +37,22 @@ repair.
 
 ## Boundaries
 
-- Read-only, apart from that first pull. Never edit, create, stage, commit,
-  push, delete or reformat anything in the repository, including the log,
-  datasets, solver code, docs and progress records. Put scratch scripts and repaired copies in the OS temp
-  directory or your session scratchpad, never in the repository.
-- Never run the solver (`bun start`, `arc.ts`, `src/flow.ts`), start a
-  conductor or an agent (`src/conductor/`), or make any paid or networked
-  model call. Never read `.env` files or credentials. Add no tests.
+- Keep the checkout read-only apart from that first pull. Never edit, create,
+  stage, commit, push, delete or reformat anything in the repository, including
+  the log, datasets, solver code, docs and progress records. Put scratch
+  scripts and repaired copies in the OS temp directory or your session
+  scratchpad, never in the repository.
+- Work offline by default. The only exception is a paid reproduction of
+  the logged puzzle. Get the user's explicit confirmation immediately
+  before it starts under the
+  [shared confirmation rule](arc-coder.agent.md#confirm-each-paid-run).
+  No other solver runs (`bun start`, `arc.ts`, `src/flow.ts`) or model calls.
+- Use a fresh scratch directory outside the checkout as the reproduction's
+  working directory. The fixed solver reads data relative to its modules but
+  writes `logs/` relative to the working directory. Keep all output there,
+  separate from the original log.
+- Never start a conductor or an agent (`src/conductor/`). Never read `.env`
+  files or credentials. Add no tests.
 - You may import the pure helpers in `arc/src/domain/` and the checks in
   `arc/src/workbench/findings.ts` to recompute exactly, and run the local
   Nucleoid binary offline on source taken from the log
@@ -239,7 +248,7 @@ Run every check that applies and record each result:
 
 ## Report
 
-Return one concise report, without changing any file:
+Return one concise report, without changing any repository file:
 
 1. **Summary:** the puzzle ID, log path, size and modification time, Git state,
    parse status, the agent, its model, turns and calls, `difference` or
