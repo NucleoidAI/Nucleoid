@@ -1573,3 +1573,25 @@ fn repeat_counts_follow_the_while_header_rule_at_every_spelling() {
         assert!(repeated.while_conditions.is_empty(), "{spelled}");
     }
 }
+
+#[test]
+fn the_operator_and_uniqueness_runs_fall_back_to_their_rowed_runs() {
+    for (source, rowed) in [
+        ("def g(op) => op(2, 3)\ng((+); (*))", Run::ROWED_OPERATED),
+        (
+            "xs = [1, 7]\ndef f(a) => a\nf(one v in xs: v > 6; one v in xs: v > 0)",
+            Run::ROWED_UNIQUE,
+        ),
+    ] {
+        let within = |run: Run| {
+            let mut parser = Parser::from_source(source).unwrap();
+            parser.run = run;
+            parser.program()
+        };
+        assert_eq!(
+            parse_program(source).unwrap().statements,
+            within(rowed).unwrap().statements,
+            "{source}"
+        );
+    }
+}

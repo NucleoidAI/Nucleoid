@@ -89,6 +89,10 @@ impl Runtime {
                 let holding = self.holding(binder, members, condition, scope)?;
                 return Ok(Value::Number(number::from_usize(holding)));
             }
+            Quantifier::One => {
+                let holding = self.holding(binder, members, condition, scope)?;
+                return Ok(Value::Bool(holding == UNIQUE));
+            }
         };
 
         for member in members {
@@ -245,6 +249,8 @@ impl Runtime {
         }
     }
 }
+
+const UNIQUE: usize = 1;
 
 const HUNDRED: f64 = 100.0;
 

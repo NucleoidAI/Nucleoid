@@ -345,7 +345,7 @@ fn only_the_appended_cases_call_the_aliases_and_they_run_every_assertion() {
     }
     assert!(declared > 0, "an accepted case calls a member it declares");
     assert_eq!(assertions, 28);
-    assert_eq!(cases, 1741);
+    assert_eq!(cases, 1747);
 }
 
 #[test]
@@ -418,7 +418,7 @@ fn the_appended_cases_stand_after_nuc_116_and_before_nuc_103() {
         let index = cases.iter().position(|case| case.title == title).unwrap();
         assert_eq!(
             index,
-            cases.len() - 79 - 12 * usize::from(title == REFERENCE_TITLE),
+            cases.len() - 80 - 12 * usize::from(title == REFERENCE_TITLE),
             "{title}"
         );
         assert_eq!(cases[index - 1].title, previous);

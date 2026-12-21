@@ -3700,6 +3700,35 @@ stocked
   empty milk breaks `stocked`; taking each off the shelf mends its claim.
   See the [root contract](nucleoid.spec.md#none-quantifiers).
 
+## Uniqueness quantifiers
+
+**Uniqueness quantifiers keep one shipping address on every order**
+
+```nuc
+class Order
+class Address
+a = Order()
+b = Order()
+Address(order=a)
+home = Address(order=a)
+$Order.ships = one d in Address: d.order == $Order
+assert: [a.ships, b.ships], [false, false]
+home.order = b
+assert: [a.ships, b.ships], [true, true]
+Address(order=b)
+[a.ships, b.ships]
+# return: [true,false]
+```
+
+- [NUC 245](docs/nuc-0245.md) adds the quantifier
+  `one NAME in COLLECTION: CONDITION` beside `all`, `any`, `none` and the
+  counts. It holds when exactly one member meets the condition, as
+  `exactly 1` does: `ships` holds for an order with exactly one address.
+- The class-level rule stays live for every order. Moving the home address
+  to `b` leaves each order one address, and a second address for `b`
+  breaks its claim. See the
+  [root contract](nucleoid.spec.md#uniqueness-quantifiers).
+
 ## List transposition
 
 **Transposition keeps the months of a sales table live**

@@ -4,6 +4,7 @@ use super::majorities::Majorities;
 use super::ordinals::{self, Ordinals};
 use super::plurals::Plurals;
 use super::tallies::Tallies;
+use super::uniqueness::Uniqueness;
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Spanned, Token};
 use crate::lang::ast::plural::THOSE;
@@ -45,6 +46,8 @@ impl Parser {
     pub(super) fn binder_word_at(&self, offset: usize) -> Option<Quantifier> {
         if self.none_at(offset) {
             Some(Quantifier::None)
+        } else if self.uniqueness_at(offset) {
+            Some(Quantifier::One)
         } else if self.description_at(offset) {
             Some(Quantifier::The)
         } else if self.majority_at(offset) {
@@ -91,6 +94,9 @@ impl Parser {
             }
             Some(token) if names(token, Quantifier::Count.as_str()) => {
                 self.run.tallies = Tallies::Accepted;
+            }
+            Some(token) if names(token, Quantifier::One.as_str()) => {
+                self.run.uniqueness = Uniqueness::Accepted;
             }
             _ => return parse(self),
         }

@@ -24,6 +24,7 @@ use super::return_values::ReturnValues;
 use super::rows::Rows;
 use super::tallies::Tallies;
 use super::throws::Throws;
+use super::uniqueness::Uniqueness;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Run {
@@ -53,6 +54,7 @@ pub(super) struct Run {
     pub(super) tallies: Tallies,
     pub(super) abbreviations: Abbreviations,
     pub(super) operator_functions: OperatorFunctions,
+    pub(super) uniqueness: Uniqueness,
 }
 
 impl Run {
@@ -83,6 +85,7 @@ impl Run {
         tallies: Tallies::Accepted,
         abbreviations: Abbreviations::Accepted,
         operator_functions: OperatorFunctions::Accepted,
+        uniqueness: Uniqueness::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -218,6 +221,16 @@ impl Run {
     pub(super) const ROWED_OPERATED: Self = Self {
         operator_functions: OperatorFunctions::Read,
         ..Self::ARGUMENT_ROWED
+    };
+
+    pub(super) const UNIQUE: Self = Self {
+        uniqueness: Uniqueness::Read,
+        ..Self::OPERATED
+    };
+
+    pub(super) const ROWED_UNIQUE: Self = Self {
+        uniqueness: Uniqueness::Read,
+        ..Self::ROWED_OPERATED
     };
 
     pub(super) fn without_members(self) -> Self {

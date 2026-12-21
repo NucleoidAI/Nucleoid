@@ -452,7 +452,7 @@ fn only_the_new_cases_call_the_aliases_and_they_run_every_assertion() {
     assert_eq!(written, 6);
     assert_eq!(calls, 31);
     assert_eq!(assertions, 8);
-    assert_eq!(cases, 1741);
+    assert_eq!(cases, 1747);
 }
 
 #[test]
