@@ -34,20 +34,19 @@ environment or in the CLI's local `.env` file:
 
 | Setting              | Default                          |
 | -------------------- | -------------------------------- |
-| `ARC_LLM_ADAPTER`    | `openrouter`                     |
+| `ARC_LLM_ADAPTER`    | `opencode`                       |
 | `ARC_OPENCODE_MODEL` | `openrouter/qwen/qwen4-35b-a3b`  |
 
-- **Direct OpenRouter (default)**: supply `OPENROUTER_API_KEY`. Leave
-  `ARC_LLM_ADAPTER` unset or set `ARC_LLM_ADAPTER=openrouter`.
-  `src/lib/openrouter.ts` uses `@openrouter/sdk` with retries disabled and
-  the fixed model `qwen/qwen4-35b-a3b`. It ignores `ARC_OPENCODE_MODEL`.
-- **OpenCode**: set `ARC_LLM_ADAPTER=opencode` to use `src/lib/opencode.ts`.
-  Its default model runs through OpenRouter and needs only
-  `OPENROUTER_API_KEY`. To use OpenCode's own inference service, set
-  `ARC_OPENCODE_MODEL=opencode/<model>` and supply `OPENCODE_API_KEY`
-  instead. Choose a Chat Completions model that supports streaming, JSON
-  objects and the size of the examples.
+- **OpenCode (default)** uses `src/lib/opencode.ts`. The default model
+  runs through OpenRouter and needs only `OPENROUTER_API_KEY`. To use
+  OpenCode's own inference service, set `ARC_OPENCODE_MODEL=opencode/<model>`
+  and supply `OPENCODE_API_KEY` instead. Choose a Chat Completions model
+  that supports streaming, JSON objects and the size of the examples.
   `openrouter/<model>` selects a model on the pinned OpenRouter provider.
+- **Direct OpenRouter**: set `ARC_LLM_ADAPTER=openrouter` and supply
+  `OPENROUTER_API_KEY`. `src/lib/openrouter.ts` uses `@openrouter/sdk` with
+  retries disabled and the fixed model `qwen/qwen4-35b-a3b`. It ignores
+  `ARC_OPENCODE_MODEL`.
 
 An unknown adapter, invalid model prefix or missing required key fails
 before a request. Each generation sends one request, with no redirect,
@@ -131,7 +130,7 @@ built and [benchmarked](#benchmark) on. Its examples include
 The **ARC Benchmark** workflow in `.github\workflows\arc.yml` runs
 manually from the repository's Actions tab. Configure the repository Actions
 secret `OPENROUTER_API_KEY` before dispatching it; do not upload an environment
-file. The workflow uses the direct OpenRouter adapter by default and
+file. The default OpenCode model uses this same secret. The workflow
 disables environment-file loading. Its `build` job checks
 the secret and the puzzle list, then builds the checked-out Nucleoid runtime
 once and shares it with one `puzzle` job per entry of `ARC_PUZZLES`, up to 256,
@@ -3529,8 +3528,8 @@ flowchart TD
     Run -. steps and results .-> Show["lib/milestone.ts<br/>lib/terminal.ts · steps and groups"]
     Run -->|training pairs| Learn["learning.ts · induce class,<br/>rules and output canvas"]
     Run -. each generation .-> LLM{"lib/llm.ts · JSON messages<br/>ARC_LLM_ADAPTER?"}
-    LLM -->|opencode| Code["lib/opencode.ts · step events to flow.ts<br/>One streamed generation"]
-    LLM -->|openrouter · default| Router["lib/openrouter.ts<br/>One direct request"]
+    LLM -->|opencode · default| Code["lib/opencode.ts · step events to flow.ts<br/>One streamed generation"]
+    LLM -->|openrouter| Router["lib/openrouter.ts<br/>One direct request"]
     Code --> Reply["lib/response.ts · usage to flow.ts<br/>Return a JSON object to caller"]
     Router --> Reply
     Learn --> Train["learning.ts · segment each pair<br/>Encode and instantiate each object"]

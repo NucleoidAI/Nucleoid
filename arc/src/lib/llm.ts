@@ -4,7 +4,7 @@ import { v4 as uuid } from "uuid";
 import { z } from "zod";
 import * as dataset from "../dataset";
 
-const adapter = z.enum(["opencode", "openrouter"]).default("openrouter");
+const adapter = z.enum(["opencode", "openrouter"]).default("opencode");
 
 export async function generate({
   operation,
