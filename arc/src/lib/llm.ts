@@ -48,13 +48,15 @@ export async function prepare({
     route === "opencode"
       ? await import("./opencode.ts")
       : await import("./openrouter.ts");
+  const request = { operation, messages: [...context, ...messages] };
   return {
     adapter: route,
-    generate: (corrections: { role: "user"; content: string }[] = []) =>
-      client.generate({
-        operation,
-        messages: [...context, ...messages, ...corrections],
-      }),
+    generate: () => client.generate(request),
+    implement:
+      "implement" in client
+        ? (instance_name: string, validate) =>
+            client.implement({ ...request, instance_name, validate })
+        : undefined,
   };
 }
 

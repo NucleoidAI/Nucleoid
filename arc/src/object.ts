@@ -3,10 +3,8 @@ import { z } from "zod";
 import * as llm from "./lib/llm.ts";
 import * as Matrix from "./lib/Matrix.ts";
 import * as nucleoid from "./lib/nucleoid";
-import { InvalidJSON, modelEvents } from "./lib/response.ts";
+import { modelEvents } from "./lib/response.ts";
 
-const IMPLEMENTATION_ATTEMPTS = 3;
-const implementationText = z.string().regex(/\S/);
 const population = z.array(z.looseObject({}));
 const colors = z.array(z.array(z.int().min(0).max(9)));
 const gridField = /[(,]\s*grid\s*[:,=)]|\b(?:this|self)\.grid\b/;
@@ -133,49 +131,17 @@ async function implementation({
     throw new Error(`Invalid input orientation for ${instance_name}`);
   }
   const expected = { id: instance_name, ...bounds, orientation };
-  const corrections: { role: "user"; content: string }[] = [];
-  let reason: string;
-  for (let attempt: number = 1; attempt <= IMPLEMENTATION_ATTEMPTS; attempt++) {
-    const result = await candidate({
-      response: request.generate(corrections),
-      attempt,
-      class_declaration: train.class_declaration,
-      input_matrix,
-      expected,
-      matrix,
-    });
-    if (result.accepted) return result.accepted;
-
-    reason = result.diagnostic
-      ? `Nucleoid ${JSON.stringify(result.diagnostic)}`
-      : result.issues
-          .map(({ code, path, expected, actual }) => {
-            if (code === "grid_mismatch") return "grid differs from input crop";
-            if (path[1]) return `${path[1]} ${actual} ≠ ${expected}`;
-            return `${code} (expected ${expected}, got ${actual})`;
-          })
-          .join(" · ");
-    modelEvents.emit(
-      "implementation_rejected",
-      instance_name,
-      attempt,
-      IMPLEMENTATION_ATTEMPTS,
-      reason
-    );
-    if (attempt === IMPLEMENTATION_ATTEMPTS) break;
-    corrections.push({
-      role: "user",
-      content: JSON.stringify({
-        error: "invalid_implementation",
-        instance_name,
+  return request.implement(
+    instance_name,
+    (implementation: string, attempt: number) =>
+      candidate({
+        implementation,
         attempt,
-        issues: result.issues,
-        diagnostic: result.diagnostic,
-      }),
-    });
-  }
-  throw new Error(
-    `Implementation for ${instance_name} failed after ${IMPLEMENTATION_ATTEMPTS} attempts: ${reason}`
+        class_declaration: train.class_declaration,
+        input_matrix,
+        expected,
+        matrix,
+      })
   );
 }
 
@@ -190,10 +156,7 @@ function issue(
 
 function observed(field: string, value: unknown) {
   if (value === undefined) return "missing";
-  if (
-    value === null ||
-    (field !== "implementation" && Number.isFinite(value))
-  ) {
+  if (value === null || Number.isFinite(value)) {
     return value;
   }
   if (
@@ -208,7 +171,7 @@ function observed(field: string, value: unknown) {
 }
 
 async function candidate({
-  response,
+  implementation,
   attempt,
   class_declaration,
   input_matrix,
@@ -217,16 +180,6 @@ async function candidate({
 }) {
   const path = ["implementation"];
   try {
-    const { implementation } = await response;
-    if (!implementationText.safeParse(implementation).success) {
-      const actual =
-        typeof implementation === "string"
-          ? "blank"
-          : observed("implementation", implementation);
-      return {
-        issues: [issue("invalid_field", path, "nonempty_string", actual)],
-      };
-    }
     modelEvents.emit("instantiating", expected.id, attempt);
     const { objects } = await execute({
       class_declaration,
@@ -258,11 +211,6 @@ async function candidate({
       ? { issues }
       : { accepted: { implementation, input_value } };
   } catch (error: unknown) {
-    if (error instanceof InvalidJSON) {
-      return {
-        issues: [issue("invalid_json", path, "json_object", error.actual)],
-      };
-    }
     if (error instanceof nucleoid.ProgramError) {
       return {
         issues: [
