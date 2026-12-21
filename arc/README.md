@@ -1,5 +1,7 @@
 # nuc-arc
 
+See the [fixed solver flow](#process-flow) and its [printable PDF](process.pdf).
+
 ## Development
 
 The application keeps `.ts` source files and runs directly on Node.js using
@@ -67,15 +69,8 @@ each puzzle it runs. Pass a puzzle ID, for example `bun run start 0d3d703e`,
 to load `data\training\0d3d703e.json`. This makes live OpenRouter calls; type
 checking, linting, and offline inspection do not require model calls.
 
-Add the `--only-puzzle-dataset` flag, before or after the puzzle ID, to limit
-the few-shot context to the genesis datasets and the puzzle's own dataset, for
-example `bun run start 0d3d703e --only-puzzle-dataset`. The
-[genesis puzzle](#genesis-puzzle), which has no dataset of its own, then
-receives only the genesis datasets. The flag is off by default, so a run
-otherwise receives all [instruction datasets](#instruction-datasets), and the
-run log records it as `only_puzzle_dataset`. When the flag is on, the
-[terminal header](#terminal-presentation) also shows `--only-puzzle-dataset`
-below the puzzle ID; a run without it does not mention the flag.
+The CLI accepts `--only-puzzle-dataset` before or after the puzzle ID for
+compatibility. It has no effect on the examples, header or log.
 `arc.ts` reads its arguments with Node.js's built-in `util.parseArgs`,
 without an additional library; an unknown option, or a value such as
 `--only-puzzle-dataset=true`, fails the run before any model call.
@@ -158,8 +153,6 @@ wordmark on the left with the title and `Inspired by Nature` on the right.
 After a blank line, the workflow, the runtime version, and grey
 `Run time (UTC) <ISO-8601 timestamp>` and `Puzzle <puzzle-id>` lines share the
 same text column. The UTC timestamp is captured when the header is rendered.
-When the run uses `--only-puzzle-dataset`, a grey line naming that
-flag follows the puzzle line; otherwise the header does not mention the flag.
 Narrow terminals use smaller artwork and stack the header when both
 columns cannot fit. Artwork is embedded, with
 no image downloads during a run. Square corners, straight grey borders, light
@@ -201,24 +194,14 @@ instance names the instance once, in a title row above the columns. Each
 before the model call: one box titled `Train <n>`, as in the puzzle preview,
 holds the pair's full `Input` and `Output` matrices side by side, such as
 `1.4.1 Input` and `1.5.1 Output` under
-`1.3.1 Segmenting training objects · Attempt 1`.
+`1.3.1 Segmenting training objects`.
 The pair's segmented objects then share one box with a row per object, its
 `Input` beside its `Output`, such as `1.6.1 Input` and `1.7.1 Output`;
 segmented-object panels use `Input` and `Output` without object-number labels.
 Each encoded instance shows its `Input crop`, `Output crop`,
 `Implementation` and `Input state` side by side, `1.10.1` through `1.13.1` for
-the first one. Each segmentation step and each state table names the attempt
-it belongs to, such as `1.14 Learning · State · Attempt 1`. When a training
-attempt fails, for example because a rule throws, a yellow
-`⚠ Training attempt <k> failed · <error> · retrying` alert follows outside any
-box, and segmentation starts again at the pair that failed under the next
-attempt, its steps continuing their numbering; a third failure stops the run
-with the error's failure box. Each failed attempt is recorded as `REJECTED`
-with its `error`, the pair's `input_matrix` and the `instances` segmentation
-returned, copied before encoding adds to them. The run log lists the records in
-`attempts`, and every later segmentation prompt, the test input's included,
-receives them as `rejected_attempts`. After
-the last `Learning · State` table, a
+the first one. A training error stops the run immediately with the failure
+box. After the last `Learning · State` table, a
 `Synthesizing training pairs` step precedes the synthesis call. A synthesized
 pair keeps one canvas: it starts at its training pair's input size and grows
 only when an object, moved one cell right and down and turned a quarter turn,
@@ -261,8 +244,7 @@ synthesis. Model token usage remains attached to its active
 milestone. Instance-specific steps, and the headers of instance panels shown
 on their own, include the instance name.
 
-In the prediction, each attempt opens with a
-`2.1 Segmenting the test input · Attempt <k>` step. The `Test input` then shows
+Prediction opens with `2.1 Segmenting the test input`. The `Test input` shows
 in its own box (`2.2 Test input`), and then one box shows the groups that
 `Matrix.separate` splits it into side by side, `2.3.1 Group`, `2.3.2 Group`, …,
 before the model segments each group. A
@@ -272,18 +254,10 @@ Each test object's `Instantiating <instance>` step, such as
 `2.8.1`, is followed by one box with its `Input crop`, `Implementation` and
 `Input state` side by side, `2.6.1`, `2.7.1` and `2.9.1`; if that
 instantiation fails, the crop and implementation still print before the error.
-When the rules then fail on the test objects, for example because one throws, a
-yellow `⚠ Test attempt <k> failed · <error> · retrying` alert follows and the
-test input is segmented again under the next attempt; its steps keep their
-numbers, repeated panels continue their occurrence numbers, and a third failure
-stops the run with the error's failure box. Test attempts count from 1 and get
-their own three tries, whatever the training needed. Each failed test attempt
-is recorded like a training one, with the test input and its segmented
-objects, after the training's records: every later test segmentation prompt
-receives them all as `rejected_attempts`, and the run log lists them in
-`attempts`. After the `Prediction · State · Attempt <k>` table,
-whose rows are the objects' output states, each object's `Rendering the output object · <instance>` step opens with the
-object it renders, before the model call: one box titled with the instance
+An error running the rules stops prediction without segmenting the input
+again. After the `Prediction · State` table, whose rows are the objects'
+output states, each `Rendering the output object · <instance>` step opens
+with the object it renders, before the model call: one box titled with it
 holds its full-size `Input` beside its `Output state`, such as `2.12.1 Input`
 and `2.13.1 Output state · ↗️ 45°` under `2.11.1`. The synthesized instances'
 rendering steps in the learning stage show no such box, because each one's own
@@ -337,12 +311,11 @@ or after the step it marks, so `src\learning.ts`, `src\augmentation.ts`,
 OpenRouter client shows each model call's usage and cache alert, and the entry
 point the failure box.
 
-`milestone.state` displays one `Learning · State · Attempt <k>` table for each
+`milestone.state` displays one `Learning · State` table for each
 training pair, once the pair's instances are encoded, and one
-`Prediction · State · Attempt <k>` table for the test objects before their
-outputs are rendered, where `<k>` is the attempt whose rules ran. The
-synthesized pairs get no state table. Each row is an object that `Object[:]`
-returns after the declarative rules run, with `id` first and then one column
+`Prediction · State` table for the test objects before their outputs are
+rendered. Synthesized pairs get no state table. Each row is an object that
+`Object[:]` returns after the rules run, with `id` first and then one column
 per property in the order first reported by the runtime. Strings stay quoted,
 and a property that an object lacks shows a grey `—`. The `grid` column shows
 each object's grid as a colored matrix with row and column coordinates, and
@@ -368,8 +341,7 @@ the working directory. Files are sorted by filename; extension matching is
 case-insensitive, and `.env` files are excluded. By default, every run
 receives all instruction datasets, including the shared genesis examples, and
 the puzzle-ID argument does not filter the files. With its second argument,
-`only_puzzle_dataset`, set to `true`, as the
-[`--only-puzzle-dataset`](#development) flag does, `document()` keeps the
+`only_puzzle_dataset`, set to `true` programmatically, `document()` keeps the
 genesis datasets and the running puzzle's own `dataset.<puzzle_id>.json`, and
 drops every other puzzle's dataset. Puzzle datasets are recognized by their
 eight-digit hexadecimal ARC IDs and matched case-insensitively; every other
@@ -609,8 +581,8 @@ its kind, so it opens with no kind guard, and it reads only input values:
 or the `@first` value of one that a rule changes, such as `$Object.color@first`
 where a rule recolors the object, because a live property that a later rule
 changes would test the output value and throw for a valid object. An object
-that breaks the rule stops the program: Nucleoid rolls back the instance, and
-the solver's attempt fails with the message, whose double braces write the grid
+that breaks the rule stops the program: Nucleoid rolls back the instance and
+reports the message, whose double braces write the grid
 as JSON, through the mustache interpolation of [NUC 187](../docs/nuc-0187.md).
 Every object of every dataset passes its validation rule, so the rules throw
 for none of them, and every snapshot is unchanged. Each rule also holds for the
@@ -3658,7 +3630,7 @@ object-oriented Nucleoid world model, training-only rule inference, and
 exact-grid evaluation without test-answer leakage.
 
 ARC LLM exchanges follow **JSON data in, JSON data out** for every message,
-including injected examples and retry feedback. Natural-language
+including injected examples. Natural-language
 prompts and prose hidden in JSON values are forbidden; executable Nucleoid code
 travels in explicit JSON string fields. Learning and prediction requests,
 injected instruction examples, and control IDs each serialize one complete
@@ -3727,12 +3699,76 @@ We've found that using an intermediate, ubiquitous language is highly effective 
 
 ### Process Flow
 
-There are 2 sections in our approach: analysis and visualization. In analysis phase, the AI system aims generalize patterns and identifies instances in order to use in actual test, and in visualization, the extracted abstraction is applied to given test input.
+`src/flow.ts` fixes the order of the steps. Each required step runs once
+per pair, group or object as shown. The first error stops the run. Only
+synthesis is optional: a failed or rejected copy is skipped, and an error
+preparing or merging a pair drops that pair. Neither case repeats a call.
 
-> :zap: Solver proposals must exchange JSON data with the LLM, carrying `nuc`
-> code in explicit string fields instead of natural-language prompts.
+```mermaid
+---
+config:
+  flowchart:
+    wrappingWidth: 300
+    rankSpacing: 32
+    nodeSpacing: 30
+    padding: 10
+---
+flowchart TD
+    CLI["arc.ts · parse arguments"] --> Run["src/flow.ts · start<br/>lib/arc_dataset.ts · load puzzle"]
+    CLI -. argument or uncaught run error .-> Fail["arc.ts · show failure<br/>Exit 1"]
+    Run -. steps and results .-> Show["lib/milestone.ts<br/>lib/terminal.ts · display groups"]
+    Run -->|training pairs| Learn["learning.ts · induce class,<br/>rules and output canvas"]
+    Run -. each generation .-> LLM["lib/llm.ts · assemble messages"]
+    LLM --> API["lib/openrouter.ts<br/>One request, JSON to caller"]
+    Learn --> Train["learning.ts · segment each pair<br/>Encode and instantiate each object"]
+    Train --> States["object.ts · run rules per pair<br/>lib/nucleoid.ts · return states"]
+    States -->|each original pair| Copy["augmentation.ts · move, turn,<br/>encode and execute copies<br/>prediction.ts · render each copy"]
+    Copy -->|drawings and states| Check{"Any valid copies?"}
+    Check -->|yes| Merge["augmentation.ts · compose<br/>only validated copies"]
+    Check -->|no| Context["flow.ts · append kept pairs"]
+    Copy -->|pair failed| Context
+    Merge --> Context
+    Context -->|training examples and test input| Test["prediction.ts · separate input<br/>Segment each group in order"]
+    Test -->|masks| Objects["Encode and instantiate each object<br/>object.ts · run rules together"]
+    Objects -->|output states| Render["prediction.ts · render and place<br/>lib/Matrix.ts · merge and frame"]
+    Render -->|final grid| Score["Matrix.difference · compare<br/>with expected grid, including shape"]
+    Score --> Log["flow.ts · show summary and write log"]
+    Log --> Exit["arc.ts · exit with difference<br/>0 for exact, capped at 255"]
+```
 
-![ARC_Flow](https://github.com/user-attachments/assets/0b5132cb-8269-461d-b27b-2b84ec1dd640)
+Dashed arrows apply throughout the run. `lib/llm.ts` serves induction,
+segmentation, the orientation and implementation calls in `object.ts`, and
+rendering. It includes `arc.ebnf` and instruction examples where requested.
+Nucleoid runs each program in a fresh process. The CLI uses the first test
+input; only the final comparison, score and log use its expected grid.
+
+`logs/<puzzle-id>.log.json` is written after scoring. It contains `puzzle_id`,
+`train` (the model and `dataset` of original then retained pairs),
+`test_instances`, `test_input_matrix`, `test_output_matrix`, `result_matrix`
+and `difference`. A failure before scoring leaves any previous log in place.
+
+#### Regenerate the control-flow PDF
+
+The Mermaid block above is the sole source for [process.pdf](process.pdf).
+Use local Mermaid CLI (`@mermaid-js/mermaid-cli` and `mermaid` 11.12.0)
+and Chromium installed outside the project. Set `PUPPETEER_EXECUTABLE_PATH`
+to use a system browser. With `mmdc` on `PATH`, run in `arc/` in PowerShell:
+
+```powershell
+$fence = '(?ms)^```mermaid[ \t]*\r?\n(.*?)^```[ \t]*\r?$'
+$chart = [regex]::Matches((Get-Content -Raw -Encoding utf8 README.md), $fence)
+if ($chart.Count -ne 1) { throw 'Expected one Mermaid chart in README.md.' }
+$source = [IO.Path]::GetTempFileName()
+try {
+    [IO.File]::WriteAllText($source, $chart[0].Groups[1].Value)
+    mmdc -i $source -o process.pdf --pdfFit --width 1240
+    if ($LASTEXITCODE -ne 0) { throw 'Mermaid rendering failed.' }
+} finally {
+    Remove-Item -LiteralPath $source
+}
+```
+
+Check the labels and arrows at fit width. Chromium's PDF bytes can vary.
 
 #### Analysis
 
@@ -3753,9 +3789,7 @@ It also infers the `output_canvas` from the training pairs.
 }
 ```
 
-##### 2. Initialize Nucleoid session
-
-Nucleoid session is initialized with the declarations in order to use for identified instances later on.
+##### 2. Set the canvas for Nucleoid
 
 Every `nucleoid.run` call in `src\learning.ts` and `src\prediction.ts` starts
 its program with two declarations of the canvas's size, ahead of the
@@ -3897,143 +3931,22 @@ its `volume`.
 }
 ```
 
-After `learning.segment` extracts a pair's instances, `analyzer.synthesize`
-creates three more training pairs from them, one per synthesis, without an LLM
-call. Each synthesis turns every instance clockwise by `+90` degrees and moves
-it by an offset:
+##### 4. Encode instances and synthesize examples
 
-1. `+90` degrees, x `+1`, y `+1`
-2. `+90` degrees, x `-1`, y `+1`
-3. `+90` degrees, x `-1`, y `-1`
+For each training pair, `learning.encode` asks for each object's orientation
+and implementation. `learning.instantiate` runs the implementation under the
+class alone. `object.execute` then runs all of the pair's implementations
+with the rules and reads `Object[:]`. `object.attach` matches each output
+state to the instance of that name.
 
-An instance whose object, its input object or its output object when the input
-is empty, is a single pixel is not synthesized, and a training pair without
-other instances gains no synthesized pairs.
-
-An instance's input and output objects turn together about its input object's
-bounding box, which keeps its top-left corner, so the input object moves to its
-position plus the offset, and the output object keeps its place relative to
-the input object, turned with it. A marker beyond a corner's vertex in
-`dataset.core.json` stays beyond the turned vertex, and a line in
-`dataset.line.json` still grows at its turned tail, so the rules of both
-datasets give each synthesized output the box it is drawn in. A rule that does
-not turn with its object disagrees with the synthesized output instead. The
-curve rim, which always grows above or below its point, is such a rule, but
-the points of `dataset.curve.json` are single pixels, so they are not
-synthesized. An instance
-whose input is empty turns about its output object, and an object without
-cells stays an all-zero grid. Turning swaps an object's row and column counts.
-
-A synthesized pair holds one instance per synthesized extracted instance, in
-the same order, each turned and moved by the pair's synthesis. `Matrix.draw`
-draws each turned object on a grid of its source matrix's size that grows left,
-up, right, or down to hold it, and every grid of the pair is then drawn on one
-frame that covers them all, so they line up. The frame starts at its top-left
-cell, so positions in a synthesized pair are never negative, and a pair whose
-objects reach past an edge of the source canvas is larger than its source pair.
-These grids are the instances' `input_instance_matrix` and
-`output_instance_matrix`. The pair's `input_matrix` merges its input grids, and
-its `output_matrix` merges its output grids under the output canvas, so `FIT`
-crops it. Turned objects that land on the same cell overlap there, and the
-later one wins in the merge, as in `Matrix.merge`. Each instance records its
-synthesis. For x `-1` and y `+1`, in a grid of 3 rows and 4 columns, a vertical
-domino at the left edge, with a marker right of its bottom cell, turns into a
-horizontal domino with the marker below its left cell, growing the frame one
-column left and one row down, and a horizontal domino in the top-right corner
-turns vertical and moves one column left and one row down:
-
-```json
-{
-  "input_matrix": [
-    [0, 0, 0, 0, 0],
-    [0, 0, 7, 0, 0],
-    [5, 5, 7, 0, 0],
-    [0, 0, 0, 0, 0]
-  ],
-  "output_matrix": [
-    [0, 0, 0, 0, 0],
-    [0, 0, 7, 0, 0],
-    [5, 5, 7, 0, 0],
-    [1, 0, 0, 0, 0]
-  ],
-  "instances": [
-    {
-      "input_instance_matrix": [
-        [0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0],
-        [5, 5, 0, 0, 0],
-        [0, 0, 0, 0, 0]
-      ],
-      "output_instance_matrix": [
-        [0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0],
-        [5, 5, 0, 0, 0],
-        [1, 0, 0, 0, 0]
-      ],
-      "synthesis": {
-        "source": "o000000000000",
-        "rotation": 90,
-        "offset": { "x": -1, "y": 1 }
-      }
-    },
-    {
-      "input_instance_matrix": [
-        [0, 0, 0, 0, 0],
-        [0, 0, 7, 0, 0],
-        [0, 0, 7, 0, 0],
-        [0, 0, 0, 0, 0]
-      ],
-      "output_instance_matrix": [
-        [0, 0, 0, 0, 0],
-        [0, 0, 7, 0, 0],
-        [0, 0, 7, 0, 0],
-        [0, 0, 0, 0, 0]
-      ],
-      "synthesis": {
-        "source": "o000000000001",
-        "rotation": 90,
-        "offset": { "x": -1, "y": 1 }
-      }
-    }
-  ]
-}
-```
-
-The synthesized pairs follow the training pairs in the training dataset, three
-for each training pair that has any, in turn, in the order above, and every
-later stage treats them as training pairs. Only the analysis synthesizes: the
-visualization adds no pairs of its own and reads the synthesized pairs from the
-training dataset as training examples, like the others. Instance names stay
-consecutive in dataset order. The extracted instances are named before the
-synthesis, so it can name each source, and the synthesized instances are named
-after every training pair's. The analysis constructs every training pair's
-instances first, and each synthesized pair joins the training dataset when its
-instances are constructed. Every pair is a Nucleoid world of its own, on its
-own canvas, so the objects of one synthesis share a world, and a rule that
-relates objects, such as
-`Object.filter(other => other.kind is l9100 and other.height > $Object.height)` in
-`dataset.9af7a82c.json`, compares them with one another and never with objects
-of another pair.
-
-A synthesized instance makes no LLM call. `analyzer.derive` writes its
-implementation from its source's: the source's implementation under the
-instance's name, with `x`, `y`, `width`, and `height` set to the instance's
-located input object and `orientation` turned with it, and every other
-argument, such as a color, unchanged. Orientation turns the way the datasets
-label it by shape: a shape that the turn leaves unchanged, such as a square,
-keeps its orientation, a shape that a half turn leaves unchanged, such
-as a bar, counts it modulo 180 degrees, and any other shape modulo 360
-degrees, so a corner at 135 turns to 225 and a bar at 90 to 0. The source's
-implementation must construct the source by its name and give each of the
-five arguments once as `name=<integer>`, or the run fails. A list argument
-carries over unchanged too, so a list of cell positions, such as `points` in
-`dataset.44f52bb0.json`, still describes the source object. Nucleoid then
-evaluates the implementation on the synthesized pair's canvas, as
-`learning.instantiate` does.
-
-##### 4. Create instances in Nucleoid session
-
-The LLM also represents identified instances in `nuc` lang. This step is crucial because this completes **knowledge packet**, which contains visual as well as logical representation of the instances.
+After all original pairs, `augmentation.synthesize` moves each input object
+one cell right and down and turns it 90° clockwise. It appends `s0` to the
+source name, asks for the new orientation and implementation, and runs the
+rules on the copies together. `prediction.render` draws each copy's output.
+`augmentation.validate` compares its placed `x`, `y`, `width`, `height` and
+`volume` with the rule-derived state. `augmentation.compose` merges the
+survivors in order and frames their combined output. A pair with no survivors
+adds nothing. The retained pairs follow the originals in `train.dataset`.
 
 ```json
 {
@@ -4103,25 +4016,27 @@ The LLM also represents identified instances in `nuc` lang. This step is crucial
 
 ##### 5. Extract instances from Test Input
 
-This step is slight different then from extracting instances in analysis because now the LLM has to use instances list from previous step as a reference.
+`prediction.separate` splits the first test input into eight-connected
+groups of nonzero cells, regardless of color. `prediction.segment` asks
+once per group, in reading order, using the training instances as reference.
 Each training instance appears as its full-size `instance_matrix` and its
 `instance_crop_matrix`, the nonzero bounding box that `Matrix.crop` cuts from
 it, beside its `implementation`, the `x`, `y`, `width`, `height`,
 `orientation`, and `volume` of its `input_value`, and the `input_value`
 itself. The LLM returns each test object's `instance_crop_matrix` and
 full-size `instance_matrix`, and that `instance_matrix` becomes the object's
-`input_instance_matrix`. Expected test grids and their dimensions are never
-part of prediction requests.
+`input_instance_matrix`. The scorer supplies no data to prediction.
 
-##### 6. Initialize Nucleoid session for test input
+##### 6. Set the test canvas
 
-In order not to mix up instances with training dataset, new Nucleoid session required, but the same declarations is applied.
-Its `canvas_width` and `canvas_height` are the test input's column and row
+The test programs use the same class. Their `canvas_width` and
+`canvas_height` are the test input's column and row
 counts.
 
-##### 7. Create test instances in Nucleoid session
+##### 7. Create test instances in Nucleoid
 
-For identified instances, the LLM represents instances in `nuc` lang, this is particularly similar to the step in analysis phase.
+`prediction.encode` and `prediction.instantiate` construct the objects in
+group order. `object.execute` runs the rules on all test objects together.
 
 ##### 8. Visualize output instance
 
@@ -4221,11 +4136,9 @@ cell. Empty and all-zero matrices return `[]`. It rejects any other
 `connectivity`, a `gap` that is not an integer of 0 or more, and ragged
 matrices, and it does not modify the input.
 
-The same prediction path replays every training pair before predicting the
-held-out input. A training mismatch stops the run. Held-out predictions are
-frozen before expected outputs are accessed for exact-grid scoring, including
-shape. Each object executes with the learned declarations in a fresh Nucleoid
-process, so no training instance state carries into prediction.
+Training runs the rules on each pair; it does not score a separate prediction
+of that pair. Scoring compares the final test prediction with the expected
+grid, including shape.
 
 The run summary displays `Difference` as keycap digit emojis after the expected
 and result matrices. Each

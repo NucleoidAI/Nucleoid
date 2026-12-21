@@ -24,12 +24,12 @@ repair.
   checks below.
 - Read `arc/logs/<puzzle-id>.log.json` from the repository root. If the ID is
   malformed or the log is missing or empty, list the logs that exist in
-  `arc/logs/`, check how the current `arc/src/reporting/journal.ts` writes
+  `arc/logs/`, check how `arc/src/flow.ts` writes
   logs, report that, and stop. Never guess another puzzle.
-- A log without `calls` is from the fixed pipeline that came before this
-  solver; such logs may be kept in `arc/logs/old-solver/`. Examine one only
-  when the request names it, with that pipeline's sources and version of this
-  profile, which `git show b0879ccd:<path>` prints.
+- The current fixed pipeline writes `train.dataset`, not `calls`. Use the
+  [fixed log map](#fixed-pipeline) below. The workbench paths and checks in
+  this profile apply only to older logs with `calls`; see the sources at
+  `a51b6d54` for those runs.
 - Record the log's size and modification time, and the Git state of what
   produced it (`git status --short` and `git log -1` for `arc/src`,
   `arc/agent`, `arc/arc.config.json`, the puzzle's dataset and the Nucleoid
@@ -80,7 +80,23 @@ repair.
 
 ## Log map
 
-Derive the exact schema from the current `arc/src/reporting/journal.ts`,
+### Fixed pipeline
+
+`arc/src/flow.ts` writes a log only after scoring. A failed run can leave an
+older log in place. Check `puzzle_id`, the class, declarations and canvas in
+`train`, then the original pairs in `train.dataset` followed by any retained
+synthesized pairs. Compare copies with `arc/src/augmentation.ts`; only
+validated copies are kept. Replay each pair and the test objects together
+per input as in `arc/src/object.ts`, using `arc/src/lib/nucleoid.ts`.
+Check `test_input_matrix` and `test_instances`, then recompute composition
+and scoring with `arc/src/lib/Matrix.ts`. `result_matrix`, `test_output_matrix`
+(scoring only) and `difference` are top-level fields. No failure history,
+agent trace or usage is recorded. Use instance names and pair indices rather
+than call numbers, and omit agent-only checks and report fields.
+
+### Archived workbench
+
+Derive the exact schema from that revision's `arc/src/reporting/journal.ts`,
 `WorkbenchRecord` in `arc/src/workbench/progress.ts` and
 `arc/src/domain/model.ts`; report any drift between that code and the log.
 The agent decides the order of the steps, so `calls` is the trace of what it

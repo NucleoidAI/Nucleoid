@@ -55,95 +55,60 @@ export async function start(puzzle_id: string = "9af7a82c") {
   train.declarations = declarations;
   train.output_canvas = output_canvas;
 
-  const train_attempts = [];
-
   for (const [index, dataset] of train.dataset.entries()) {
-    for (let success = false; !success; ) {
-      const attempt_number: number = train_attempts.length + 1;
-      const attempt = {
-        dataset: {
-          input_matrix: undefined,
-          instances: undefined,
-        },
-        status: undefined,
-        error: undefined,
-      };
+    milestone.segmenting_training_objects({
+      pair_number: index + 1,
+      input_matrix: dataset.input_matrix,
+      output_matrix: dataset.output_matrix,
+    });
 
-      try {
-        milestone.segmenting_training_objects({
-          attempt_number,
-          pair_number: index + 1,
-          input_matrix: dataset.input_matrix,
-          output_matrix: dataset.output_matrix,
-        });
+    const { instances } = await learning.segment({
+      train: { ...train, dataset: [dataset] },
+    });
 
-        const { instances } = await learning.segment({
-          attempts: train_attempts,
-          train: { ...train, dataset: [dataset] },
-        });
+    milestone.training_objects_segmented({ instances });
 
-        attempt.dataset.input_matrix = dataset.input_matrix;
-        attempt.dataset.instances = instances;
+    for (const instance of instances) {
+      const instance_name: string = next_instance_name();
 
-        milestone.training_objects_segmented({ instances });
+      milestone.encoding_instance({ instance_name });
 
-        for (const instance of instances) {
-          const instance_name: string = next_instance_name();
+      const { implementation } = await learning.encode({
+        instance_name,
+        train,
+        instance,
+      });
 
-          milestone.encoding_instance({ instance_name });
+      milestone.instantiating_instance({ instance_name });
 
-          const { implementation } = await learning.encode({
-            instance_name,
-            train,
-            instance,
-          });
+      const { input_value } = await learning.instantiate({
+        train,
+        input_matrix: dataset.input_matrix,
+        instance,
+        implementation,
+      });
 
-          milestone.instantiating_instance({ instance_name });
-
-          const { input_value } = await learning.instantiate({
-            train,
-            input_matrix: dataset.input_matrix,
-            instance,
-            implementation,
-          });
-
-          milestone.instance_encoded({
-            instance_name,
-            input_instance_matrix: instance.input_instance_matrix,
-            output_instance_matrix: instance.output_instance_matrix,
-            implementation,
-            input_value,
-          });
-        }
-
-        const { objects } = await object.execute({
-          class_declaration,
-          declarations,
-          input_matrix: dataset.input_matrix,
-          instances,
-        });
-
-        milestone.state({ phase: "learning", attempt_number, objects });
-
-        object.attach({ objects, instances });
-
-        dataset.instances = instances;
-        success = true;
-      } catch (error) {
-        if (train_attempts.length === 2) {
-          throw error;
-        }
-
-        attempt.status = "REJECTED";
-        attempt.error = error.message;
-        train_attempts.push(attempt);
-        milestone.attempt_failed({
-          phase: "learning",
-          attempt_number,
-          error: attempt.error,
-        });
-      }
+      milestone.instance_encoded({
+        instance_name,
+        input_instance_matrix: instance.input_instance_matrix,
+        output_instance_matrix: instance.output_instance_matrix,
+        implementation,
+        input_value,
+      });
     }
+
+    const { objects } = await object.execute({
+      class_declaration,
+      declarations,
+      input_matrix: dataset.input_matrix,
+      instances,
+    });
+
+    milestone.state({ phase: "learning", objects });
+
+    object.attach({ objects, instances });
+
+    dataset.instances = instances;
   }
 
   milestone.synthesizing_training_dataset();
@@ -236,100 +201,63 @@ export async function start(puzzle_id: string = "9af7a82c") {
     Array(test_input_matrix[0].length).fill(0)
   );
 
-  let test_instances = [];
-  const test_attempts = [];
+  const test_instances = [];
 
-  for (let success = false; !success; ) {
-    const attempt_number: number = test_attempts.length + 1;
-    test_instances = [];
+  milestone.segmenting_test_input();
 
-    const attempt = {
-      dataset: {
-        input_matrix: undefined,
-        instances: undefined,
-      },
-      status: undefined,
-      error: undefined,
-    };
+  const { partial_matrices } = prediction.separate({ test_input_matrix });
 
-    milestone.segmenting_test_input({ attempt_number });
+  milestone.test_input_separated({ test_input_matrix, partial_matrices });
 
-    const { partial_matrices } = prediction.separate({ test_input_matrix });
+  const { instances } = await prediction.segment({
+    train,
+    partial_matrices,
+  });
 
-    milestone.test_input_separated({ test_input_matrix, partial_matrices });
+  milestone.test_input_segmented({ instances });
 
-    const { instances } = await prediction.segment({
-      attempts: [...train_attempts, ...test_attempts],
+  for (const { input_instance_matrix } of instances) {
+    const instance_name: string = next_instance_name();
+
+    const { implementation } = await prediction.encode({
       train,
-      partial_matrices,
+      instance_name,
+      input_instance_matrix,
     });
 
-    milestone.test_input_segmented({ instances });
+    milestone.test_implementation_generated({
+      instance_name,
+      input_instance_matrix,
+      implementation,
+    });
+    milestone.instantiating_instance({ instance_name });
 
-    attempt.dataset.input_matrix = test_input_matrix;
-    attempt.dataset.instances = instances;
+    const { input_value } = await prediction.instantiate({
+      train,
+      test_input_matrix,
+      implementation,
+    });
 
-    for (const { input_instance_matrix } of instances) {
-      const instance_name: string = next_instance_name();
+    milestone.test_instance_encoded({ instance_name, input_value });
 
-      const { implementation } = await prediction.encode({
-        train,
-        instance_name,
-        input_instance_matrix,
-      });
-
-      milestone.test_implementation_generated({
-        instance_name,
-        input_instance_matrix,
-        implementation,
-      });
-      milestone.instantiating_instance({ instance_name });
-
-      const { input_value } = await prediction.instantiate({
-        train,
-        test_input_matrix,
-        implementation,
-      });
-
-      milestone.test_instance_encoded({ instance_name, input_value });
-
-      test_instances.push({
-        instance_name,
-        implementation,
-        input_value,
-        input_instance_matrix,
-      });
-    }
-
-    try {
-      const { objects } = await object.execute({
-        class_declaration,
-        declarations,
-        input_matrix: test_input_matrix,
-        instances: test_instances,
-      });
-
-      milestone.state({ phase: "prediction", attempt_number, objects });
-
-      object.attach({ objects, instances: test_instances });
-
-      success = true;
-    } catch (error) {
-      if (test_attempts.length === 2) {
-        throw error;
-      }
-      attempt.status = "REJECTED";
-      attempt.error = error.message;
-      test_attempts.push(attempt);
-      milestone.attempt_failed({
-        phase: "prediction",
-        attempt_number,
-        error: attempt.error,
-      });
-    }
+    test_instances.push({
+      instance_name,
+      implementation,
+      input_value,
+      input_instance_matrix,
+    });
   }
 
-  //
+  const { objects } = await object.execute({
+    class_declaration,
+    declarations,
+    input_matrix: test_input_matrix,
+    instances: test_instances,
+  });
+
+  milestone.state({ phase: "prediction", objects });
+
+  object.attach({ objects, instances: test_instances });
 
   for (const input_instance of test_instances) {
     milestone.rendering_output({
@@ -366,7 +294,6 @@ export async function start(puzzle_id: string = "9af7a82c") {
   const debug = {
     puzzle_id,
     train,
-    attempts: [...train_attempts, ...test_attempts],
     test_instances,
     test_input_matrix,
     test_output_matrix,

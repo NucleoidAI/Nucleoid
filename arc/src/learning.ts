@@ -35,15 +35,13 @@ export async function induce({ train }) {
   return { class_declaration, declarations, output_canvas };
 }
 
-export async function segment({ attempts, train }) {
+export async function segment({ train }) {
   const { result: instances } = await llm.generate({
     grammar: true,
     messages: [
       {
         role: "user",
         content: `
-          rejected_attempts:
-          ${JSON.stringify(attempts)}
           query:
           ${JSON.stringify({
             ...train,
