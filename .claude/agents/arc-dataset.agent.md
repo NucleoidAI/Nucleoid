@@ -170,23 +170,18 @@ their structure, key order, and formatting exactly:
   populations, such as `Object.filter`, `map`, `reduce`, `some`, `every`,
   `find`, and reasoning selections, where they express the rule. Avoid `for`
   loops, imperative steps, and manual bookkeeping.
-- The first rule after the class declaration is one validation rule, as in
-  every dataset since 2-Dec-2026: a class-level `if` whose condition states
-  how an object breaks the assumption that the rules make about it, and whose
-  body throws a message that names the grid, such as
-  `if any cell in $Object.grid.flat(): cell not in [0, $Object.color]:` with
-  `throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color}}'`.
-  Write the condition declaratively, with quantifiers, counting quantifiers,
-  membership tests, list comparisons or comparisons of the standard entries,
-  rather than a chain of calls that computes a count. Give it no kind guard,
-  and read only input values: `grid`, a property that no rule changes, or the
-  `@first` value of one that a rule changes. Choose an assumption the rules
-  depend on, such as descriptive properties agreeing with the grid, a single
-  cell, or the box that the rules move, that every object of every pair meets
-  and that still holds when an object is moved one cell right and down and
-  turned a quarter turn: the solver's agent may run the rules on such copies,
-  with the workbench's `synthesize` tool, and a copy that breaks one makes the
-  tool refuse the call.
+- Open `declarations` with one class-level validation `if`, without a kind
+  guard. State an assumption of the transformation in terms of input
+  dimensions, volume, descriptive properties, canvas bounds or relations
+  between objects. Use `@first` for any property a rule changes. For example,
+  a corner that gains one marker uses
+  `if $Object.width * $Object.height is not $Object.volume@first + 1:` with
+  `throw 'Corner {{$Object.id}} must leave exactly one space for its marker'`.
+  Identify the object and the broken assumption, not its cells. Never read,
+  construct, compare or print a pixel grid in `declarations`. Keep the
+  cropped input grid in each constructor and state. The validation must
+  also hold for correctly encoded copies moved one cell right and down
+  and turned a quarter turn.
 - A kind is `l` followed by four digits and names a geometry. It acts as a
   child class that the implementation assigns once and the rules only read.
   Each rule transforms only the kinds it is written for, in an `if` that opens
@@ -315,10 +310,10 @@ Verify with a throwaway script outside the repository; do not add tests:
   nonzero cells in the instance's input or output mask.
 - Every implementation's `grid`, and the `grid` of both its states, equals its
   input mask cropped to the nonzero bounding box.
-- No object of any pair breaks the validation rule, an object that breaks its
-  assumption throws its message, and every pair's objects, each moved one
-  cell right and down, turned a quarter turn and encoded from its own cells,
-  raise no error.
+- No object of any pair breaks the validation rule. An object that breaks its
+  assumption throws its message with its ID and no pixel data. Each pair's
+  objects, moved one cell right and down, turned a quarter turn and encoded
+  from their own cells, raise no error.
 - No code field holds a `#` comment.
 - Rerunning Nucleoid reproduces every `input_value` and `output_value`.
 

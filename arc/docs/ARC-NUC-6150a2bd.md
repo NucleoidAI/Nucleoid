@@ -440,6 +440,10 @@ spaces and braces leave no bare-word spelling, so no quote-free NUC was
 started. [`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has
 measured this version, so its difference is unknown, not zero.
 
+On 21-Dec-2026, validation changed to compare the block's original position
+and size with the canvas bounds before the half turn. It reports the block's
+ID instead of its grid.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |

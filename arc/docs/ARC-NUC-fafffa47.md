@@ -393,6 +393,10 @@ no bare-word spelling, so no quote-free NUC was started.
 [`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has measured
 this version, so its difference is unknown, not zero.
 
+On 21-Dec-2026, validation changed to require each figure to leave at
+least one hole for the intersection. The exception reports the figure's
+ID without printing or inspecting its pixels.
+
 ## Runs
 
 | Date | Command | Runtime | Exit status | Difference | Elapsed |

@@ -514,6 +514,9 @@ no bare-word spelling, so no quote-free NUC was started.
 [`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has measured
 this version, so its difference is unknown, not zero.
 
+On 21-Dec-2026, the one-marker-per-row check kept its original condition.
+Its exception now reports the marker's ID and row without printing the grid.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |

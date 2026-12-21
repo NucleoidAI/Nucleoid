@@ -516,6 +516,9 @@ dataset's only quotes; its spaces and braces leave no bare-word spelling, so no
 quote-free NUC was started. [`dataset.pdf`](../dataset.pdf) was regenerated. No
 solver run has measured this version, so its difference is unknown, not zero.
 
+On 21-Dec-2026, the square-box check kept its comparison of width and
+height. Its exception now names the mosaic by ID instead of printing its grid.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |

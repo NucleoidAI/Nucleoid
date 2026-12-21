@@ -533,6 +533,10 @@ so no quote-free NUC was started. [`dataset.pdf`](../dataset.pdf) was
 regenerated. No solver run has measured this version, so its difference is
 unknown, not zero.
 
+On 21-Dec-2026, validation changed to require a positive period no greater
+than the input height. The error names the pattern by ID, not its grid.
+Offline replay preserved the known input-volume value in all four outputs.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |

@@ -525,6 +525,10 @@ spaces and braces leave no bare-word spelling, so no quote-free NUC was
 started. [`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has
 measured this version, so its difference is unknown, not zero.
 
+On 21-Dec-2026, validation changed to require the pattern's original box
+to fit on the input canvas before the quarter turn. The exception names
+the pattern by ID without reading its grid.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |

@@ -25,6 +25,11 @@ and output grids exactly, including their colors, positions, zero padding, and
 canvas dimensions. Do not synthesize, resample, recolor, or duplicate examples
 into numbered variants.
 
+Keep pixel grids in the examples, not the rules. Validate objects
+declaratively using their input properties and relationships. An exception
+names the object by ID and describes the broken assumption without inspecting
+pixels or printing a grid.
+
 Infer one transformation, Nucleoid declaration set, and output-canvas mode
 from the training pairs, then apply them unchanged to every pair, train and
 test. If they do not reproduce a test pair, stop and report it instead of

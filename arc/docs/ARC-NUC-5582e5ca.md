@@ -470,6 +470,10 @@ no bare-word spelling, so no quote-free NUC was started.
 [`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has measured
 this version, so its difference is unknown, not zero.
 
+On 21-Dec-2026, validation changed to require a nonempty `parts` list
+matching the volume before the fill. The exception identifies the block
+by ID without inspecting its pixels.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |
