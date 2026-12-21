@@ -1,4 +1,4 @@
-import { response } from "./response.ts";
+import { modelEvents, response } from "./response.ts";
 
 async function model() {
   const selected: string =
@@ -36,12 +36,21 @@ async function model() {
   }).model(id);
 }
 
-export async function generate({ messages = [] }) {
+export async function generate({
+  operation = "Generating JSON",
+  messages = [],
+}) {
   const selected = await model();
   const { ai, Message, AIError } = await import("@opencode/ai");
   let cacheStatus = "";
-  const { message, usage, finish } = await ai
-    .generate({
+  let outcome: "completed" | "failed" = "failed";
+  modelEvents.emit(
+    "opencode_start",
+    operation,
+    `${selected.provider}/${selected.id}`
+  );
+  try {
+    const { message, usage, finish } = await ai.generate({
       model: selected,
       messages,
       http: {
@@ -61,25 +70,29 @@ export async function generate({ messages = [] }) {
           return result;
         },
       },
-    })
-    .catch((error: unknown) => {
-      if (error instanceof AIError) {
-        const status: string = error.status ? ` (${error.status})` : "";
-        throw new Error(`OpenCode request failed${status}: ${error.message}`);
-      }
-      throw error;
     });
 
-  if (finish.reason !== "stop" || Message.toolCalls(message).length) {
-    throw new Error(`OpenCode generation failed: ${finish.reason}`);
-  }
+    if (finish.reason !== "stop" || Message.toolCalls(message).length) {
+      throw new Error(`OpenCode generation failed: ${finish.reason}`);
+    }
 
-  return response({
-    name: "OpenCode",
-    cacheStatus,
-    content: Message.text(message),
-    prompt_tokens: usage?.inputTokens,
-    completion_tokens: usage?.outputTokens,
-    cached_tokens: usage?.cacheReadInputTokens,
-  });
+    const result = response({
+      name: "OpenCode",
+      cacheStatus,
+      content: Message.text(message),
+      prompt_tokens: usage?.inputTokens,
+      completion_tokens: usage?.outputTokens,
+      cached_tokens: usage?.cacheReadInputTokens,
+    });
+    outcome = "completed";
+    return result;
+  } catch (error: unknown) {
+    if (error instanceof AIError) {
+      const status: string = error.status ? ` (${error.status})` : "";
+      throw new Error(`OpenCode request failed${status}: ${error.message}`);
+    }
+    throw error;
+  } finally {
+    modelEvents.emit("opencode_finish", outcome);
+  }
 }

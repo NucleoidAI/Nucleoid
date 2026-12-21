@@ -9,6 +9,14 @@ import fs from "node:fs/promises";
 import augmentation from "./augmentation.ts";
 import object from "./object.ts";
 
+modelEvents.on("opencode_start", (operation, model) => {
+  milestone.opencode_started(operation, model);
+});
+
+modelEvents.on("opencode_finish", (outcome) => {
+  milestone.opencode_finished(outcome);
+});
+
 modelEvents.on("usage", (prompt_tokens, completion_tokens, cached_tokens) => {
   if (prompt_tokens !== undefined && completion_tokens !== undefined) {
     milestone.usage({ prompt_tokens, completion_tokens, cached_tokens });
@@ -73,6 +81,7 @@ export async function start(puzzle_id: string = "9af7a82c") {
     });
 
     const { instances } = await learning.segment({
+      pair_number: index + 1,
       train: { ...train, dataset: [dataset] },
     });
 

@@ -8,9 +8,11 @@ function oriented(title: string, orientation: unknown): string {
 }
 
 let pending: { instance_name: string; panels: terminal.Panel[] } | undefined;
+let opencode_step: number = 0;
 
 export function start({ version, puzzle_id, train, test_input_matrix }) {
   pending = undefined;
+  opencode_step = 0;
   terminal.header({ version, puzzle_id });
   terminal.puzzle({ train, testInput: test_input_matrix });
 }
@@ -422,6 +424,19 @@ export function comparison({ test_output_matrix, result_matrix }) {
 
 export function summary({ difference, duration }) {
   terminal.summary(difference, duration);
+}
+
+export function opencode_started(operation: string, model: string) {
+  opencode_step += 1;
+  const suffix: string = opencode_step === 1 ? ` · ${model}` : "";
+  terminal.modelLine(`OpenCode step ${opencode_step} · ${operation}${suffix}`);
+}
+
+export function opencode_finished(outcome: "completed" | "failed") {
+  terminal.modelLine(
+    `OpenCode step ${opencode_step} · ${outcome}`,
+    outcome === "failed"
+  );
 }
 
 export function usage({ prompt_tokens, completion_tokens, cached_tokens }) {

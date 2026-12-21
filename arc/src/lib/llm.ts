@@ -7,6 +7,7 @@ import * as dataset from "../dataset";
 const adapter = z.enum(["opencode", "openrouter"]).default("opencode");
 
 export async function generate({
+  operation,
   puzzle_id = "3aa6fb7a",
   only_puzzle_dataset = false,
   few_shot = (file) => file,
@@ -45,5 +46,5 @@ export async function generate({
     selected.data === "opencode"
       ? await import("./opencode.ts")
       : await import("./openrouter.ts");
-  return client.generate({ messages: [...context, ...messages] });
+  return client.generate({ operation, messages: [...context, ...messages] });
 }

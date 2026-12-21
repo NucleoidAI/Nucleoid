@@ -4,6 +4,8 @@ import { z } from "zod";
 const jsonObject = z.looseObject({});
 
 export const modelEvents = new EventEmitter<{
+  opencode_start: [operation: string, model: string];
+  opencode_finish: [outcome: "completed" | "failed"];
   usage: [
     prompt_tokens?: number,
     completion_tokens?: number,
@@ -39,8 +41,11 @@ export function response({
   try {
     result = JSON.parse(content);
   } catch (error) {
+    const message: string = `Failed to parse ${name} response as JSON`;
     throw new Error(
-      `Failed to parse ${name} response as JSON: ${error.message} \n\nResponse content: ${content}`
+      name === "OpenCode"
+        ? message
+        : `${message}: ${error.message} \n\nResponse content: ${content}`
     );
   }
 

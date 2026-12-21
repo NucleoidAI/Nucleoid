@@ -4,6 +4,7 @@ import * as nucleoid from "./lib/nucleoid";
 
 async function orientation({ train, instance }) {
   const { orientation } = await llm.generate({
+    operation: `Determining orientation · ${instance.instance_name}`,
     few_shot: (train) =>
       train.dataset
         .flat()
@@ -68,6 +69,7 @@ async function implementation({
     })),
   });
   const { implementation } = await llm.generate({
+    operation: `Generating implementation · ${instance.instance_name}`,
     few_shot: few_shot && few_shot_function,
     grammar: true,
     messages: [

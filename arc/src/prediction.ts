@@ -18,10 +18,11 @@ export async function segment({ train, partial_matrices }) {
     },
   ];
 
-  for (const partial_matrix of partial_matrices) {
+  for (const [index, partial_matrix] of partial_matrices.entries()) {
     let {
       result: { instances },
     } = await llm.generate({
+      operation: `Segmenting test group ${index + 1}`,
       few_shot: null,
       grammar: true,
       messages: [
@@ -136,6 +137,7 @@ export async function render({ test_input_matrix, train, instance }) {
   const { x, y } = instance.output_value;
 
   const { output_instance_matrix } = await llm.generate({
+    operation: `Rendering output · ${instance.instance_name}`,
     few_shot: null,
     messages: [
       {

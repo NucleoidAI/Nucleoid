@@ -12,6 +12,7 @@ export async function induce({ train }) {
   const {
     result: { class_declaration, declarations, output_canvas },
   } = await llm.generate({
+    operation: "Inducing declarations",
     grammar: true,
     messages: [
       {
@@ -27,7 +28,7 @@ export async function induce({ train }) {
   return { class_declaration, declarations, output_canvas };
 }
 
-export async function segment({ train }) {
+export async function segment({ train, pair_number }) {
   const result = [
     {
       input_instance_matrix: "<INPUT_INSTANCE_MATRIX>",
@@ -35,6 +36,7 @@ export async function segment({ train }) {
     },
   ];
   const { result: instances } = await llm.generate({
+    operation: `Segmenting training pair ${pair_number}`,
     grammar: true,
     messages: [
       {

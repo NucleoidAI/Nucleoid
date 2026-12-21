@@ -203,6 +203,16 @@ such as `1.3.1` and `1.3.2` for training-object segmentation. Continued grid
 panels keep the same full number. The declarations header includes the
 output canvas instead of adding a separate milestone.
 
+With the OpenCode adapter, each generation starts with an indented line
+outside the boxes. The first also names the model, for example
+`↳ OpenCode step 1 · Inducing declarations · openrouter/qwen/qwen4-35b-a3b`.
+OpenCode steps count from 1 across learning, synthesis and prediction in
+each run, independently of the ARC numbers. They identify the training pair,
+test group or instance where applicable. The same step number marks
+`completed` once the adapter accepts a JSON object, or `failed` on error.
+Direct OpenRouter shows no OpenCode steps. Both adapters show usage when
+reported, once per call.
+
 The terminal always displays by group and side by side, as the data is
 generated. Related panels share one box, one column per panel, each under its
 own numbered title, rather than following one another as separate boxes, and
@@ -329,8 +339,8 @@ only callers of the `src\lib\terminal.ts` renderer. `src\flow.ts` calls every
 milestone of the learning, augmentation, and prediction stages itself, before
 or after the step it marks, so `src\learning.ts`, `src\augmentation.ts`,
 `src\prediction.ts`, and `src\object.ts` display nothing. `src/flow.ts` also
-shows usage and prompt cache alerts as `src/lib/response.ts` reports token
-counts. The entry point shows the failure box.
+turns `modelEvents` from `src/lib/response.ts` into OpenCode progress lines,
+usage and prompt cache alerts. The entry point shows the failure box.
 
 `milestone.state` displays one `Learning · State` table for each
 training pair, once the pair's instances are encoded, and one
@@ -3726,10 +3736,10 @@ config:
 flowchart TD
     CLI["arc.ts · parse arguments"] --> Run["src/flow.ts · start<br/>lib/arc_dataset.ts · load puzzle"]
     CLI -. argument or uncaught run error .-> Fail["arc.ts · show failure<br/>Exit 1"]
-    Run -. steps and results .-> Show["lib/milestone.ts<br/>lib/terminal.ts · display groups"]
+    Run -. steps and results .-> Show["lib/milestone.ts<br/>lib/terminal.ts · steps and groups"]
     Run -->|training pairs| Learn["learning.ts · induce class,<br/>rules and output canvas"]
     Run -. each generation .-> LLM{"lib/llm.ts · JSON messages<br/>ARC_LLM_ADAPTER?"}
-    LLM -->|opencode · default| Code["lib/opencode.ts<br/>One streamed generation"]
+    LLM -->|opencode · default| Code["lib/opencode.ts · step events to flow.ts<br/>One streamed generation"]
     LLM -->|openrouter| Router["lib/openrouter.ts<br/>One direct request"]
     Code --> Reply["lib/response.ts · usage to flow.ts<br/>Return a JSON object to caller"]
     Router --> Reply
@@ -3752,9 +3762,12 @@ flowchart TD
 Dashed arrows apply throughout the run. `lib/llm.ts` serves induction,
 segmentation, the orientation and implementation calls in `object.ts`, and
 rendering. It includes `arc.ebnf` and instruction examples where requested.
-The [adapter](#model-adapter) gets the messages in order. Configuration,
-request or response errors follow the same failure path as the calling
-step; no error switches adapters.
+The [adapter](#model-adapter) gets the messages in order. Operation labels
+stay out of the messages and run log. `lib/opencode.ts` reports the start
+just before `ai.generate` and the outcome after the response checks or on
+error. An invalid OpenCode JSON answer is not echoed in the error.
+Configuration, request or response errors follow the same failure path as
+the calling step; no error switches adapters.
 Nucleoid runs each program in a fresh process. The CLI uses the first test
 input; only the final comparison, score and log use its expected grid.
 
