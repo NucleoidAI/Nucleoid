@@ -12,6 +12,7 @@ use super::indexed::Indexed;
 use super::majorities::Majorities;
 use super::members::Members;
 use super::nones::Nones;
+use super::operator_functions::OperatorFunctions;
 use super::ordinals::Ordinals;
 use super::path_groups::PathGroups;
 use super::paths::Paths;
@@ -51,6 +52,7 @@ pub(super) struct Run {
     pub(super) ordinals: Ordinals,
     pub(super) tallies: Tallies,
     pub(super) abbreviations: Abbreviations,
+    pub(super) operator_functions: OperatorFunctions,
 }
 
 impl Run {
@@ -80,6 +82,7 @@ impl Run {
         ordinals: Ordinals::Accepted,
         tallies: Tallies::Accepted,
         abbreviations: Abbreviations::Accepted,
+        operator_functions: OperatorFunctions::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -205,6 +208,16 @@ impl Run {
     pub(super) const ABBREVIATED: Self = Self {
         abbreviations: Abbreviations::Read,
         ..Self::TALLIED
+    };
+
+    pub(super) const OPERATED: Self = Self {
+        operator_functions: OperatorFunctions::Read,
+        ..Self::ABBREVIATED
+    };
+
+    pub(super) const ROWED_OPERATED: Self = Self {
+        operator_functions: OperatorFunctions::Read,
+        ..Self::ARGUMENT_ROWED
     };
 
     pub(super) fn without_members(self) -> Self {

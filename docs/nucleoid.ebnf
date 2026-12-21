@@ -1461,6 +1461,35 @@ sectionOperator
       | OR_OR
       | COALESCE
 
+/*
+ * Operator-function contract (NUC 243):
+ * - It applies only in the operator runs of the parse-pass contract,
+ *   wherever an operand begins: an LPAREN, a functionOperator and an
+ *   RPAREN as three tokens in a row, which only whitespace, comments and
+ *   line breaks may separate, since the lexer drops line breaks inside
+ *   brackets. '( - )' is one; '(+ 1)', '(- 1)', '(1 +)', '(> 4)', '(/)',
+ *   '(!)', '(and)' and '(|>)' are not, and keep their accepted readings
+ *   and errors, as do the rangeOperator and the arrows.
+ * - It builds the Expr::Function of '(a, b) ARROW a functionOperator b'
+ *   over two parameters that no source can name: NUC 79's unnamed
+ *   parameter on the left and a second hidden parameter on the right. It
+ *   renders as 'function()', reads no name of the scope it stands in, and
+ *   adds no binding that a body could read.
+ * - It is a leaf, like a name: its parentheses take no nesting level, so
+ *   grouping around it nests as deeply as around a name.
+ * - It stands in every operand position: call arguments, values, items,
+ *   object values, callees with their postfix chains, branches, bodies,
+ *   return values and the interpolations of templates and f-strings. A
+ *   mustache group never reads it.
+ */
+operatorFunction
+    ::= LPAREN functionOperator RPAREN    /* Expr::Function over two hidden parameters */
+
+functionOperator
+    ::= sectionOperator
+      | PLUS
+      | MINUS
+
 /* A label call is a call whose callee's tree is a name: a name token,
    possibly grouped or after NEW, or an atVariable; 'SUPER call' is one too.
    Its bare 'name ASSIGN expression' arguments are constructor labels. A
@@ -1485,6 +1514,7 @@ primary
       | patternArrow
       | lambdaExpression
       | parameters arrow arrowBody
+      | operatorFunction                                    /* in the operator runs (NUC 243) */
       | NUMBER
       | quotedString
       | REGEX
@@ -3164,6 +3194,35 @@ REGEX_ESCAPE
  * input that an earlier run parses keeps its parse, and so does every
  * expressionInput that one parses, while parse_expression reads
  * 'x > 0 and < 10' as 'x > 0 and x < 10'.
+ * Only when that entire sequence fails, the abbreviation run included, and
+ * the tokens hold an LPAREN, a functionOperator and an RPAREN in a row, or
+ * a template, the whole sequence runs once more from a fresh parser, with
+ * the original tokens and physical-line metadata, reading everything the
+ * abbreviation run reads and the operatorFunction of NUC 243: the operator
+ * run. It does not read the argumentRows of the argument-row run. Every
+ * restart, rewind, probe, tentative statement, range run and ISOLATED run
+ * of that run reads those twenty-five, the twenty-four of the abbreviation
+ * run and the operatorFunction; the interpolations of templates read them
+ * all but the memberCondition. Its first success is the result. When it
+ * fails too, and the tokens hold SEMI whose innermost open bracket is an
+ * LPAREN, or a template whose text holds ';', the whole sequence runs once
+ * more from a fresh parser, with the original tokens and physical-line
+ * metadata, reading everything the argument-row run reads and the
+ * operatorFunction: the rowed operator run. Every restart, rewind, probe,
+ * tentative statement, range run and ISOLATED run of that run reads those
+ * twenty-one, the twenty of the argument-row run and the operatorFunction;
+ * the interpolations of templates read them all but the memberCondition.
+ * Its first success is the result. When it fails too, the input reports
+ * the error above, unchanged, so the operator runs never change a
+ * diagnostic: 'f = (+)' followed by 'y = )' keeps the accepted
+ * "Unexpected ')'" at line 1, column 7, and 'f = (/)' keeps
+ * "Unexpected '/'". The rowed operator run, like the argument-row run,
+ * reads no pluralDescription, assignmentValues, ordinalDescription,
+ * countDescription or abbreviated comparison beside argumentRows. Every
+ * input that an earlier run parses keeps its parse, and so does every
+ * expressionInput that one parses: parse_expression returns the number 1
+ * for '1 if f((+)) else 2', its accepted reading, while it reads '(+)'
+ * alone as an operatorFunction.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -3191,8 +3250,9 @@ REGEX_ESCAPE
  * rowed run, the picked run, the most run, the throw run, the guard run,
  * the group run, the return run, the distinct run, the percentage run, the
  * conditional-member run, the path-group run, the plural run, the
- * argument-row run, the assignment run, the ordinal run, the tally run or
- * the abbreviation run, even in a program that those runs read, so a group such as
+ * argument-row run, the assignment run, the ordinal run, the tally run,
+ * the abbreviation run or the operator runs, even in a program that those
+ * runs read, so a group such as
  * '{{(none x in xs: x)}}' is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
  * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
@@ -3207,8 +3267,8 @@ REGEX_ESCAPE
  * '{{(those x in xs: x)}}' (NUC 228), '{{g(1; 2)}}' (NUC 229),
  * '{{(() -> { t = 1, 2; return t })()}}' (NUC 230),
  * '{{(first x in xs: x)}}' (NUC 232),
- * '{{(count x in xs: x)}}' (NUC 235) and '{{x > 0 and < 10}}' (NUC 241),
- * while
+ * '{{(count x in xs: x)}}' (NUC 235), '{{x > 0 and < 10}}' (NUC 241)
+ * and '{{(+)(1, x)}}' (NUC 243), while
  * '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -3265,6 +3325,9 @@ REGEX_ESCAPE
  * lambda a, b: e           -> (a, b) => e.
  * f(.a.b)                  -> f(v => v.a.b).
  * f(> a + 1)               -> f(v => v > a + 1), in the section run.
+ * (+)                      -> (a, b) => a + b over two hidden parameters,
+ *                             in the operator runs (NUC 243); also every
+ *                             other functionOperator.
  * [e for x in s]           -> s.map(x => e).
  * [e for x in s if c]      -> s.filter(x => c).map(x => e).
  * a if c else b            -> c ? a : b.
@@ -3856,4 +3919,14 @@ REGEX_ESCAPE
  * accepted error, with Run::ABBREVIATED in parser\run.rs; the unchanged
  * Expr::Binary and Expr::Logical in src\lang\ast\mod.rs, their evaluation
  * and their rendering.
+ * Parenthesized operator functions: the OperatorFunctions mode, the token
+ * and template gate mentions_operator_functions, and Operation and
+ * operator_function in parser\operator_functions.rs, consulted from
+ * primary in parser\primary.rs after the parenthesized arrow parameters;
+ * Function::operator and RIGHT_PARAMETER beside SELECTOR_PARAMETER in
+ * src\lang\ast\function.rs; the operator run and the rowed operator run in
+ * attempt_operator_runs in parser\source.rs, after the abbreviation run,
+ * whose failures report the accepted error, with Run::OPERATED and
+ * Run::ROWED_OPERATED in parser\run.rs; the unchanged Expr::Function,
+ * Expr::Binary and Expr::Logical, their evaluation and their rendering.
  */

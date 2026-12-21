@@ -1118,6 +1118,28 @@ assert(under, [1])
   exactly `(first, second) => (expression)`. `=>` stays canonical, and
   `lambda` is still an ordinary name wherever accepted syntax owns its colon.
 
+## Operator functions
+
+**Operator functions sort numbers and fold live lists**
+
+```nuc
+scores = [12, 9, 100]
+assert(scores.sort(), [100, 12, 9])
+assert(scores.sort((-)), [9, 12, 100])
+stock = [40, 5, 12]
+left = stock.reduce((-))
+stock.push(3)
+assert([stock, left], [[40, 5, 12, 3], 20])
+```
+
+- [NUC 243](docs/nuc-0243.md) writes a binary operator alone in
+  parentheses as the two-parameter function that applies it: `(-)` is
+  `(a, b) -> a - b`, so `scores.sort((-))` orders numbers rather than their
+  string forms, and `stock.reduce((-))` keeps folding the live list from
+  its first item. The operators are `+`, `-`, `*`, `%`, `**`, `==`, `!=`,
+  `===`, `!==`, `<`, `<=`, `>`, `>=`, `&&`, `||` and `??`; see the
+  [contract](nucleoid.spec.md#parenthesized-operator-functions).
+
 ## Conditional expressions
 
 **Conditional expressions pick live values in either spelling**

@@ -65,6 +65,9 @@ impl Parser {
             self.expect_arrow()?;
             return self.arrow_body(list);
         }
+        if let Some(operator) = self.operator_function() {
+            return Ok(operator);
+        }
 
         match self.advance() {
             Token::Dot if self.reads_behind() => self.receiver_read(),

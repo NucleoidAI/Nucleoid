@@ -2575,6 +2575,27 @@ labels
   See the [root contract](../nucleoid.spec.md#thin-arrows-and-python-style-lambdas)
   for every accepted position and the places where `lambda` stays a name.
 
+## Operator functions
+
+**Operator functions keep lap times in numeric order**
+
+```nuc
+laps = [12.5, 9.8, 10.2]
+best = laps[0]
+assert(laps.sort((-)), [9.8, 10.2, 12.5])
+laps.push(9.5)
+assert(laps.sort((-)), [9.5, 9.8, 10.2, 12.5])
+best
+# return: 9.5
+```
+
+- [NUC 243](nuc-0243.md) passes `(-)`, the two-parameter function
+  `(a, b) -> a - b`, as the comparator, so each in-place sort orders the
+  lap times as numbers and the standing `best = laps[0]` follows the
+  fastest lap. See the
+  [root contract](../nucleoid.spec.md#parenthesized-operator-functions)
+  for the sixteen operators and every position.
+
 ## Conditional expressions
 
 **Conditional expressions grade live class records**

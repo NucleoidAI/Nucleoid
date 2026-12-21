@@ -7540,6 +7540,115 @@ statement positions; caught values and transaction recovery are unchanged.
   `Nucleoid rolls back failed updates through sections` specify the
   executable behavior. `tests/operator_sections.rs` executes the rest.
 
+## Parenthesized operator functions
+
+- [NUC 243](docs/nuc-0243.md) lets a binary operator written alone in
+  parentheses stand for the function of two parameters that applies the
+  operator to them in order, an operator function, as Haskell, F# and OCaml
+  write `(+)`: `(+)` means `(a, b) -> a + b`, so `costs.reduce((+), 0)`
+  means `costs.reduce((total, cost) -> total + cost, 0)` and
+  `scores.sort((-))` means `scores.sort((a, b) -> a - b)`. No token,
+  keyword, syntax tree node, error type or message is added.
+- **The operators** are the sixteen binary operators `+`, `-`, `*`, `%`,
+  `**`, `==`, `!=`, `===`, `!==`, `<`, `<=`, `>`, `>=`, `&&`, `||` and
+  `??`: the fourteen [section operators](#operator-section-arguments), and
+  `+` and `-`, which an operator function reads as the binary operators.
+  Every other operator keeps its accepted reading and error between
+  parentheses: `/`, since a `/` after `(` begins a regular expression; the
+  words `is`, `is not`, `in`, `not in`, `and`, `or` and `not`, and `!in`;
+  the prefix `!`; the pipeline `|>`; the ranges `..<` and `..=`; the
+  arrows `=>` and `->`; the assignment operators; and the `?` and `:` of
+  the conditional. A later proposal may give these inputs a meaning.
+- **The form** is exactly three tokens where an operand begins: `(`, the
+  operator and `)`. Spaces, line breaks, indentation and comments between
+  them carry no tokens, so `( - )` and a `===` on a line of its own between
+  the parentheses are operator functions too. With anything else between
+  the parentheses they group as before: `(+ 1)` is the number `1`, `(- 1)`
+  is the number `-1`, and `(1 +)` and `(> 4)` keep their accepted errors.
+  The parentheses of a call are not an operand, so `f(+)` and
+  `xs.reduce(+, 0)` keep their accepted errors, while grouping parentheses
+  around an operator function group it as any operand: `((+))` is `(+)`.
+- **Positions.** An operator function is a whole operand, so it stands
+  wherever an operand does, while an
+  [operator section](#operator-section-arguments) stands only as a call
+  argument: the arguments of list queries such as `reduce`, `sort` and
+  `map`, of functions and of constructors; assignment and declaration
+  values, list items and object values; a callee, as in `(+)(2, 3)`, and
+  the start of a postfix chain; conditional branches; lambda, arrow and
+  function bodies and `return`; class-level declarations and rules; and
+  the interpolations of backtick templates, f-strings and string
+  templates.
+- **Behavior.** `(OP)` is exactly the anonymous function
+  `(a, b) -> a OP b` whose two parameters no source can name: the parser
+  builds the tree that the lambda builds, so evaluation, short circuits,
+  reads, dependencies, liveness, `.value` snapshots, class-level rules,
+  `why`, `affects`, graph and block keys, canonical rendering, error
+  messages and rollback are those of the lambda. Like every function of two
+  parameters, it reads a missing argument as `null` and evaluates and
+  ignores extra arguments: after `add = (+)`, `add(4)` is `4`, `add("x")`
+  is `"xnull"` and `add(1, 2, 3)` is `3`. `typeof` gives `"Function"`, and
+  the value displays as `[function]`.
+- **Rendering.** An operator function renders as `function()`, as every
+  anonymous lambda does, so `why` explains
+  `total = costs.reduce(function(),0)`, an operator function and its
+  lambda spelling are the same graph key, and no output names a parameter:
+  `(+)(1, x)` raises `ReferenceError("x is not defined")` while nothing
+  defines `x`, and `(+)(1, 2)(3)` raises
+  `TypeError("function()(1,2) is not a function")`, as the lambda does.
+- **The accepted reading first.** Every input first runs the parse
+  sequence of the accepted revision exactly as before: the accepted passes
+  and the runs of
+  [Abbreviated combined comparisons](#abbreviated-combined-comparisons),
+  [Semicolon-separated argument rows](#semicolon-separated-argument-rows)
+  and the runs before them, with every retry pass, probe and tentative
+  statement they hold. Only when all of them fail, and the tokens hold `(`,
+  one of the sixteen operators and `)` in a row, or a template, f-string
+  or string template, the input is read once more, in an operator run after
+  the abbreviation run, with everything that run reads and with operator
+  functions, in every pass, probe, tentative statement and interpolation.
+  When that run fails too, and the tokens also hold the `;` of
+  [argument rows](#semicolon-separated-argument-rows), or a template whose
+  text holds `;`, the input is read once more, with everything the
+  argument-row run reads and with operator functions. The first success is
+  the result. When both fail, the input reports the error of the accepted
+  sequence unchanged.
+- **Limitations.** Like the argument-row run, neither operator run reads
+  argument rows together with plural descriptions, comma-separated
+  assignment values, first and last descriptions, count descriptions or
+  abbreviated comparisons, so a program that needs both is read by no run,
+  with operator functions as with their lambda spellings. The expression of
+  a mustache group never reads an operator function, so `'{{(+)(1, x)}}'`
+  stays text, also in a program that an operator run reads. Because the
+  operator runs keep the accepted error, a program that holds an operator
+  function and fails for another reason reports the error that the accepted
+  sequence finds, which can be the `)` of an operator function written
+  before the actual mistake: with `f = (+)` on its first line and `y = )` on
+  its second, the input reports `SyntaxError("Unexpected ')'")` at line 1,
+  column 7.
+- **Compatibility.** Only programs that the accepted parser rejected
+  change: each holds `(`, one of the sixteen operators and `)` in a row
+  where an operand begins, which raised a syntax error there, such as
+  `SyntaxError("Unexpected ')'")` for `f = (+)` and
+  `SyntaxError("Unexpected '*'")` for `f = (*)`. Every program that the
+  accepted parser accepts keeps its tokens, parse and behavior, among them
+  the groupings `(+ 1)` and `(- 1)`, the string template `"$x (+)"`, which
+  interpolates `x` and keeps ` (+)` as text, mustache text, and
+  `parse_expression` inputs whose ignored tail holds an operator function:
+  `parse_expression("1 if f((+)) else 2")` stays the number `1`.
+- **Nesting.** An operator function is a leaf that takes no nesting level
+  of its own, so grouping parentheses around it reach the limit where they
+  do around a name, and one level past it raise
+  `SyntaxError("Expressions are nested too deeply")` at the position where
+  the accepted parser raises it.
+- The three appended entries beginning
+  `Nucleoid writes a binary operator in parentheses as a two-parameter function`
+  through
+  `Nucleoid rolls back operator functions assigned in a failed block`
+  specify the executable behavior, and the entries
+  `Nucleoid returns sorted copies from receivers without a list place` and
+  `Nucleoid rolls back failed in place sorts` sort with `(-)`.
+  `tests/operator_functions.rs` executes the rest.
+
 ## Implicit receiver properties
 
 - [NUC 102](docs/nuc-0102.md) lets the value of an assignment to a property
@@ -26500,6 +26609,44 @@ rate = 5
 assert(scaled, [5, 10])
 assert(charge, 50)
 ---
+# Nucleoid writes a binary operator in parentheses as a two-parameter function
+
+add = (+)
+ops = [(+), (-)]
+costs = [12, 9, 100]
+assert(add(2, 3), 5)
+assert(add("tea", "pot"), "teapot")
+assert((-)(10, 4), 6)
+assert([ops[0](1, 2), ops[1](10, 4)], [3, 6])
+assert([add(4), add(1, 2, 3)], [4, 3])
+assert(costs.sort((-)), [9, 12, 100])
+assert(costs.reduce((-)), -103)
+assert([( - )(1, 2), (- 1)], [-1, -1])
+---
+# Nucleoid folds an instance with the operator function it stores
+
+class Ledger
+$Ledger.balance = $Ledger.amounts.reduce($Ledger.settle)
+cash = Ledger(amounts=[40, 5, 12], settle=(-))
+assert(cash.balance, 23)
+cash.amounts.push(3)
+cash.settle = (+)
+assert([cash.balance, cash.settle(10, 4)], [60, 14])
+---
+# Nucleoid rolls back operator functions assigned in a failed block
+
+rules = {settle: (-)}
+stock = [40, 5]
+left = stock.reduce(rules.settle)
+try:
+    stock.push(12)
+    rules.settle = (+)
+    assert([stock.sort((-)), left], [[5, 12, 40], 57])
+    throw "UNDO"
+catch error:
+    assert(error, "UNDO")
+assert([stock, left, rules.settle(40, 5)], [[40, 5], 35, 35])
+---
 # Nucleoid sorts a list in place like JavaScript
 
 scores = [30, 10, 20]
@@ -26561,7 +26708,7 @@ assert(newer.items, [9, 8])
 # Nucleoid returns sorted copies from receivers without a list place
 
 scores = [30, 10, 20]
-ranked = scores.slice().sort((a, b) => a - b)
+ranked = scores.slice().sort((-))
 assert(ranked, [10, 20, 30])
 assert(scores, [30, 10, 20])
 assert([3, 1, 2].sort(), [1, 2, 3])
@@ -26659,7 +26806,7 @@ assert(watched, 3)
 scores = [3, 1, 2]
 failure = ""
 try:
-    scores.sort((a, b) => a - b)
+    scores.sort((-))
     throw "SORT_ROLLBACK"
 catch error:
     failure = error

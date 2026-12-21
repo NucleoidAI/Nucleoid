@@ -13,6 +13,8 @@ use crate::value::{ObjectId, Value};
 
 pub(crate) const SELECTOR_PARAMETER: &str = "";
 
+const RIGHT_PARAMETER: &str = " ";
+
 #[derive(Debug)]
 pub struct Function<'a> {
     pub node: &'a Expr,
@@ -25,17 +27,30 @@ impl FunctionDecl {
     }
 
     #[must_use]
-    fn over_unnamed_parameter(body: Expr) -> Arc<Self> {
+    pub(crate) fn right_parameter() -> Expr {
+        Expr::Identifier(RIGHT_PARAMETER.to_string())
+    }
+
+    #[must_use]
+    fn over_parameters(names: &[&str], body: Expr) -> Arc<Self> {
         Arc::new(FunctionDecl {
             name: None,
-            parameters: vec![Parameter {
-                name: SELECTOR_PARAMETER.to_string(),
-                type_name: None,
-                default: None,
-                rest: false,
-            }],
+            parameters: names
+                .iter()
+                .map(|name| Parameter {
+                    name: (*name).to_string(),
+                    type_name: None,
+                    default: None,
+                    rest: false,
+                })
+                .collect(),
             body: FunctionBody::Expression(Box::new(body)),
         })
+    }
+
+    #[must_use]
+    fn over_unnamed_parameter(body: Expr) -> Arc<Self> {
+        Self::over_parameters(&[SELECTOR_PARAMETER], body)
     }
 
     #[must_use]
@@ -56,6 +71,11 @@ impl FunctionDecl {
         let section = Self::over_unnamed_parameter(body);
         debug_assert!(section.selector_path().is_none());
         section
+    }
+
+    #[must_use]
+    pub(crate) fn operator(body: Expr) -> Arc<Self> {
+        Self::over_parameters(&[SELECTOR_PARAMETER, RIGHT_PARAMETER], body)
     }
 
     #[must_use]

@@ -428,7 +428,7 @@ fn only_the_appended_cases_call_the_aliases_and_they_run_every_assertion() {
     }
     assert_eq!(calls, 23);
     assert_eq!(assertions, 20);
-    assert_eq!(cases, 1735);
+    assert_eq!(cases, 1741);
 }
 
 #[test]
@@ -473,9 +473,9 @@ fn the_audit_finds_every_alias_call_and_no_declared_member() {
 fn the_appended_cases_stand_after_nuc_129_and_before_nuc_103() {
     let [(_, spec), (_, reference), (_, readme), (_, examples)] = documents();
     let titles: Vec<&str> = spec.iter().map(|case| case.title.as_str()).collect();
-    assert_eq!(titles[836], "Nucleoid rolls back failed zip updates");
-    assert_eq!(titles[837..841], SPEC_TITLES);
-    assert_eq!(titles[845], "Nucleoid flattens nested lists by one level");
+    assert_eq!(titles[839], "Nucleoid rolls back failed zip updates");
+    assert_eq!(titles[840..844], SPEC_TITLES);
+    assert_eq!(titles[848], "Nucleoid flattens nested lists by one level");
     for (cases, title, previous, following) in [
         (
             &reference,

@@ -3594,6 +3594,25 @@ stock.map(?? 0)
 - The parser builds the lambda's tree, so sections stay live, explain, render as `function()` and roll back exactly as the lambda does. Grouping parentheses, list items, object values, named arguments, subscripts and pipeline stage arguments keep their accepted errors, and `xs.filter(> 4 && < 9)` raises `SyntaxError("Unexpected '<'")` at its second operator.
 - Sections are read only in a run of the parse passes that starts after every accepted pass has failed, so every input the accepted grammar reads keeps its reading. See the authoritative [operator section arguments](../nucleoid.spec.md#operator-section-arguments) section.
 
+### Operator functions
+
+```
+add = (+)
+budget = [500, 120, 80]
+left = budget.reduce((-))
+prices = [12, 9, 100]
+assert(prices.sort((-)), [9, 12, 100])
+assert([add(2, 3), (-)(10, 4), left], [5, 6, 300])
+budget.push(50)
+left
+```
+
+- This is the complete `Nucleoid passes binary operators in parentheses as two-parameter functions` program in `tests/reference.md`, without its title and expected-return metadata; it returns `250`.
+- [NUC 243](nuc-0243.md) lets a binary operator alone in parentheses stand for the two-parameter function that applies it to its arguments in order: `(+)` is `(a, b) -> a + b`, so `budget.reduce((-))` folds the budget from its first item and `prices.sort((-))` sorts numbers, where `prices.sort()` compares their string forms.
+- The operators are `+`, `-`, `*`, `%`, `**`, `==`, `!=`, `===`, `!==`, `<`, `<=`, `>`, `>=`, `&&`, `||` and `??`. Spaces, line breaks and comments may stand inside the parentheses; with an operand inside, they group as before, so `(- 1)` is `-1`. `/`, the words, `!`, `|>`, the ranges, the arrows and the call parentheses of `f(+)` keep their accepted readings and errors.
+- An operator function is a whole operand: it stands in call arguments, values, list items, object values, bodies, rules and interpolations, and it can be called at once, as `(-)(10, 4)` is. The parser builds the lambda's tree, so operator functions stay live, explain, render as `function()` and roll back exactly as the lambda does; a missing argument reads `null`, and extra arguments are evaluated and ignored.
+- Operator functions are read only in two runs of the parse passes that start after every accepted pass has failed, so every input the accepted grammar reads keeps its reading, and an input that no run reads keeps its accepted error. See the authoritative [parenthesized operator functions](../nucleoid.spec.md#parenthesized-operator-functions) section.
+
 ### Named function declarations
 
 ```
@@ -5809,7 +5828,7 @@ crates.length
 
 ```
 scores = [30, 10, 20]
-ranked = scores.slice().sort((a, b) => a - b)
+ranked = scores.slice().sort((-))
 best = scores.sort((a, b) => b - a)[0]
 assert(scores, [30, 20, 10])
 assert(ranked, [10, 20, 30])
