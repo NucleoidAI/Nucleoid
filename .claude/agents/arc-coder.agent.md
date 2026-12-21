@@ -54,12 +54,15 @@ Everything in `arc/` is yours, and so is the benchmark workflow
 
 ## The code
 
+Always prefer the smallest code change that fully satisfies the task.
+Do not refactor unless the user explicitly asks for it.
+
 - **Boundaries.** Only `src/app.ts` puts a run together from its
   configuration. The workbench and the conductors report events and print
   nothing; `src/flow.ts` turns the events into milestones. `src/domain/` knows
   nothing of tools, agents or the terminal.
 - **Settings.** What may differ between runs is a setting, not a constant: an
-  entry with a comment and a default in `src/config/schema.ts`, the same
+  entry with a default in `src/config/schema.ts`, the same
   default in `arc.config.json`, and a row in the README. A component with
   alternatives is registered by name and imported in `src/builtins.ts`.
 - **Tools.** "Extend" in the README lists what a new tool needs. A call that
@@ -70,7 +73,7 @@ Everything in `arc/` is yours, and so is the benchmark workflow
 - **Style.** Strict TypeScript with exact types instead of casts, `readonly`
   for what is never reassigned, and standard decorators for what wraps a call.
   Use `private`, not `#private`, which Bun cannot always run in a decorated
-  class. A comment says what the code cannot show. Names follow the field, such
+  class. Do not add code comments. Names follow the field, such
   as learning, prediction and synthesis. A rename changes no text that the
   model or the terminal shows, and no key of a dataset.
 - **Dependencies.** Add a package only when the task needs one, with `bun.lock`

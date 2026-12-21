@@ -12,6 +12,9 @@ Follow the [arc-coder agent profile](../../agents/arc-coder.agent.md). If that
 profile is not already your system prompt, delegate this request to the
 `arc-coder` agent. Without a task, ask for one and stop.
 
+- Always prefer the smallest code change that fully satisfies the task.
+- Do not refactor unless the user explicitly asks for it.
+- Do not add code comments.
 - On ARC code changes, maintain the README's
   [control-flow diagram](../../agents/arc-coder.agent.md#control-flow-diagram).
 - Check the change offline. Make a paid solver run only when the user has asked
