@@ -54,9 +54,9 @@ function given(components: readonly Grid[] | undefined): Body {
 }
 
 /**
- * What the agent reads: the puzzle, with the components of the test input,
- * the solved examples it learns the language from, the grammar of that
- * language, and how far its own work has come. None changes the work.
+ * What the agent reads: the puzzle with test components and kept synthesis
+ * pairs, the solved examples it learns the language from, the grammar of
+ * that language, and how far its own work has come. None changes the work.
  */
 export class StudyTools extends Toolset {
   constructor(
@@ -72,13 +72,14 @@ export class StudyTools extends Toolset {
   @tool({
     name: "puzzle",
     description:
-      "Returns every training pair's input and output grids and the test input. When startup separation is enabled, only the test input includes `input_components`: its nonzero cells in connected groups, each with its place, size, volume, colors, and cells as `crop`.",
+      "Returns the original training pairs in `train`, the current kept synthesis pairs in `synthesized` (source `pair`, `variation`, input and model-produced output grids), and the test input. Read again before setting test instances for up-to-date prediction examples. When startup separation is enabled, only the test input includes `input_components`: its nonzero cells in connected groups, each with its place, size, volume, colors, and cells as `crop`.",
     input: PuzzleInput,
     reads: true,
   })
   @requires(open)
   puzzle(): Promise<Answer> {
-    const { task, train, test, separation } = this.progress;
+    const { progress } = this;
+    const { task, train, test, separation, synthesized } = progress;
     return Promise.resolve({
       result: {
         puzzle_id: task.puzzle_id,
@@ -89,6 +90,11 @@ export class StudyTools extends Toolset {
           input_matrix,
           output_matrix,
         })),
+        synthesized: synthesized.flatMap((variant) => {
+          const { kept } = progress.outcome(variant);
+          const { pair, variation } = variant;
+          return kept ? [{ pair, variation, ...kept }] : [];
+        }),
         test: { input_matrix: test.input_matrix, ...given(test.components) },
       },
       display: { kind: "puzzle_read" },

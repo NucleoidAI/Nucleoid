@@ -107,13 +107,17 @@ of writing:
    call that only reads (`puzzle`, `examples`, `grammar`, `components`,
    `status`) is marked only when it is refused. A `puzzle` result holds the run's
    `separation` and the test input's `input_components` when startup
-   separation was enabled. `components` also separates only the test input;
-   it refuses training grids and outputs with `invalid_arguments`. Logs from
-   before the test-only restriction may include training components; logs
-   from before startup separation have no `input_components` and mark only
-   refusals. `checks` lists what did not agree with the puzzle at that point,
-   and `remaining` the operations with work left. The log has neither what
-   the agent wrote besides its calls nor calls OpenCode itself turned down,
+   separation was enabled. Each current `puzzle` result also holds the
+   original `train` grids and a separate `synthesized` list: `pair`,
+   `variation`, `input_matrix` and `output_matrix` for each variation kept
+   under the model at the time of the call. Older results omit that list.
+   `components` also separates only the test input; it refuses training
+   grids and outputs with `invalid_arguments`. Logs from before the
+   test-only restriction may include training components; logs from before
+   startup separation have no `input_components` and mark only refusals.
+   `checks` lists what did not agree with the puzzle at that point, and
+   `remaining` the operations with work left. The log has neither what the
+   agent wrote besides its calls nor calls OpenCode itself turned down,
    such as one to an unknown tool; only the terminal showed those.
 3. `model`: the last world model that `define` accepted: `class_declaration`,
    `declarations` and `output_canvas`.
@@ -151,7 +155,10 @@ Run every check that applies and record each result:
   `0` to `9`.
 - **Training fidelity.** The logged training pairs equal the puzzle's `train`
   pairs, in order and count, and `test_input_matrix` equals its first test
-  input.
+  input. Check `calls[].result.train` on `puzzle` reads against those same
+  originals. For a prediction reread, check `result.synthesized` against
+  the preceding calls, not the final log state: only settled variations of
+  the current revision with validated copies belong there.
 - **Conduct.** Follow `calls` in order: the examples the agent asked for, when
   it had the tool, and whether they relate to the puzzle; whether its objects
   match the components it was given (only test components in current logs),

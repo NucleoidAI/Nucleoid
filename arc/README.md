@@ -196,7 +196,7 @@ flowchart TB
       subgraph study[" "]
         direction TB
         study_heading("STUDY<br/>Read the puzzle, the examples<br/>and the grammar"):::heading
-        puzzle_read("Reading the puzzle")
+        puzzle_read("Reading the puzzle<br/>Read again before setting test objects")
         list("Listing the examples · [count] examples")
         example("Reading example [id]<br/>or Reading the world model of example [id]")
         grammar("Reading the grammar")
@@ -324,6 +324,11 @@ flowchart TB
   drawing: after the output states if no drawing is needed, or after the
   last drawing. A rejected copy gets its own table and alert and is not
   included in the pair.
+- **Prediction handoff.** The agent reads `puzzle` again before setting
+  test objects. [`tools/study.ts`](src/workbench/tools/study.ts) returns the
+  original pairs and the current kept synthesis pairs to the agent.
+  `flow.ts` still shows the same `Reading the puzzle` step in Study without
+  printing the grids again.
 - **End of a run.** `COMPARE` and `Run complete` follow a scored
   submission. `arc.ts` can show `Run failed` even before the header or
   after `Run complete` if saving the run fails. A failed run exits with 1;
@@ -361,7 +366,7 @@ tools to the agent as `arc_<tool>`.
 
 | Tool         | Arguments                                                                                              | What it does                                                                                                                           |
 | ------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `puzzle`     | none                                                                                                   | The training pairs and the test input, with [components](#separation) only for the test input when enabled                             |
+| `puzzle`     | none                                                                                                   | Original training pairs, current kept [synthesis pairs](#synthesis), and the test input with [components](#separation) when enabled    |
 | `examples`   | `id?`, `view?` (`model` or `full`)                                                                     | Lists the solved examples and what becomes of their objects, or returns one: its world model, or all of it                             |
 | `grammar`    | none                                                                                                   | The grammar of the Nucleoid code that the examples use                                                                                 |
 | `components` | `scope` (`test`), `side?` (`input`), `connectivity?`, `same_color?`, `gap?`                            | Separates the test input into connected components and measures each                                                                   |
@@ -412,6 +417,7 @@ hints. Shortened to one training pair and one test component:
       "output_matrix": ["…"]
     }
   ],
+  "synthesized": [],
   "test": {
     "input_matrix": ["…"],
     "input_components": [
@@ -449,8 +455,8 @@ of the 183 annotated pairs of the datasets, the objects are exactly these
 components.
 
 `workbench.separation` says how cells join at startup. `null` skips startup
-separation, so `puzzle` answers with the grids alone. It does not disable
-the `components` tool.
+separation, so `puzzle` answers without component hints. It does not
+disable the `components` tool.
 
 | Setting        | Default | Meaning                                                               |
 | -------------- | ------- | --------------------------------------------------------------------- |
@@ -587,6 +593,17 @@ uses between learning and predicting:
    whose drawings agree with their output states make up a pair: their
    inputs merged, and their outputs merged and framed by the output canvas.
    The terminal shows it, and the log keeps it under `synthesized`.
+
+Before setting test objects, the agent rereads `puzzle`. Its `train` still
+holds only the original pairs, in puzzle order. Beside it, `synthesized`
+lists the kept pairs as of that read, each with its source `pair`,
+`variation`, `input_matrix` and `output_matrix`. A variation contributes
+only once settled under the current model and only if at least one copy
+validated. In a mixed result, only the validated copies make up the grids.
+Pending, wholly rejected and stale variations contribute nothing; if none
+are kept, the list is empty. The agent refreshes this reference after
+changes to the model, training objects or synthesis. These pairs do not
+enter training replay, test execution or composition.
 
 | Check                                                                                                    | Code                                                              | What follows                                 |
 | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------- |
@@ -805,7 +822,9 @@ of them:
   codes and field paths instead of explanations. Nucleoid's own diagnostics
   have a JSON field of their own.
 
-The examples are all instruction datasets, the running puzzle's own included.
+The few-shot examples are all instruction datasets, the running puzzle's
+own included. The `puzzle` answer's `synthesized` pairs are produced during
+the run and do not change that library.
 
 ## Decorators
 
@@ -906,6 +925,11 @@ no model:
   of the object it was copied from. With statements rewritten mechanically from
   the annotated ones, the rules ran over the copies of 114 of the 120 training
   pairs; the datasets' own validation rules refused the other six rewrites.
+  On an offline `3aa6fb7a` replay, `puzzle` returned a mixed and a fully
+  validated variation beside both originals, omitted both after a model
+  revision, and returned only the one revalidated before setting test
+  objects. The replay matched exactly in 40 calls, and in 13 with synthesis
+  disabled.
 - **The shape check.** The statements of all 310 objects of the 34 datasets
   passed it, and so did matching statements of a copy of each, moved and
   turned. A statement with another shape in the same box was refused for each
