@@ -22,7 +22,8 @@ primary checkout that every agent makes before it starts, under the
 - Work offline by default. Run the solver or call a model only for a
   [paid reproduction in scratch](../../agents/arc-debug.agent.md#boundaries)
   that the user explicitly confirms immediately before it starts.
-- Never run anything that reads `.env` or credentials.
+- Never read or expose credentials. Never read or load `.env` files,
+  directly or indirectly.
 - Never quote the expected test grid's values. Label findings that depend on
   it as scoring-only, and base suggested fixes on the training pairs only.
 

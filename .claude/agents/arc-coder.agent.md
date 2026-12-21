@@ -198,8 +198,15 @@ explicit confirmation.
 A skill invocation, general permission or a previous approval does not count.
 If the user declines or does not explicitly confirm, stay offline. Run only
 the confirmed plan, once. Any repeat or change requires fresh confirmation.
-Disable automatic `.env` loading. Never rerun for a better score. Use expected
-test grids only for scoring, never to change code, instructions or datasets.
+Never rerun for a better score. Use expected test grids only for scoring,
+never to change code, instructions or datasets.
+
+Only the confirmed solver run may use provider authentication already
+configured in its environment. Agents must never inspect, request or print
+credentials. Prevent all `.env` reads: disable Bun's automatic loading with
+`--no-env-file` and point `DOTENV_CONFIG_PATH` at a nonexistent scratch path
+for `dotenv/config` in `arc/arc.ts`. If the solver cannot authenticate this
+way, stop.
 
 ## Keep in step
 
