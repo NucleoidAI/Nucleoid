@@ -372,7 +372,7 @@ fn only_the_new_cases_use_the_names_and_they_run_every_assertion() {
     }
     assert_eq!(written, 8);
     assert_eq!(assertions, 28);
-    assert_eq!(cases, 1741);
+    assert_eq!(cases, 1747);
 }
 
 #[test]
@@ -506,7 +506,7 @@ fn the_capitalized_spelling_reads_as_the_keyword_in_every_value_position_of_the_
             places[2],
             places[3]
         ),
-        (413, 1616, 2, 3, 2, 0)
+        (419, 1661, 2, 3, 2, 0)
     );
 }
 

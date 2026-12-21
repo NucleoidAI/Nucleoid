@@ -24970,6 +24970,69 @@ try: c.shown = false; assert: a.largest, true; throw 1 catch: assert: error, 1
 # return: [null,true]"#);
 }
 
+/// Nucleoid states that exactly one member meets a condition with one
+#[rustfmt::skip]
+#[test]
+fn states_that_exactly_one_member_meets_a_condition_with_one() {
+    let mut run = runner();
+    run(r#"class Lamp
+xs = [1, 5, 2]
+top = one v in xs: v > 6
+lit = one l in Lamp: l.on
+assert: [top, lit], [false, false]
+xs.push(7)
+hall = Lamp(on=true)
+assert: [top, lit], [true, true]
+xs.push(9)
+Lamp(on=true)
+assert: [top, lit], [false, false]
+hall.on = false
+lit
+# return: true"#);
+}
+
+/// Nucleoid reads a function parameter in place in a one quantifier and nests one under all
+#[rustfmt::skip]
+#[test]
+fn reads_a_function_parameter_in_place_in_a_one_quantifier_and_nests_one_under_all() {
+    let mut run = runner();
+    run(r#"class Customer
+class Order
+ann = Customer()
+bob = Customer()
+Order(customer=ann, total=30)
+def sole limit => one o in Order: o.total > limit
+served = all c in Customer: one o in Order: o.customer == c
+assert: [sole(20), served], [true, false]
+b = Order(customer=bob, total=80)
+assert: [sole(50), sole(20), served], [true, false, true]
+Order(customer=ann, total=60)
+assert: [sole(50), served], [false, false]
+b.total = 40
+[sole(50), sole(90), served]
+# return: [true,false,false]"#);
+}
+
+/// Nucleoid marks objects with one in class level rules and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn marks_objects_with_one_in_class_level_rules_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Object
+a = Object(color=1)
+b = Object(color=2)
+c = Object(color=1)
+$Object.unique = one o in Object: o.color == $Object.color
+odd = one o in Object: o.unique
+assert: [a.unique, b.unique, odd], [false, true, true]
+assert: (why b.unique).map(s -> s.node), ["b.unique", "\$Object", "a.color", "b.color", "c.color"]
+try: c.color = 3; assert: [a.unique, odd], [true, false]; throw 1 catch: assert: error, 1
+assert: [a.unique, odd], [false, true]
+b.color = 1
+[a.unique, odd]
+# return: [false,false]"#);
+}
+
 /// Nucleoid transposes the rows of a grid into live columns with transpose
 #[rustfmt::skip]
 #[test]

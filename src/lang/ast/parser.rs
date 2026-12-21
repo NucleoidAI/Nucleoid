@@ -52,6 +52,7 @@ mod tallies;
 mod template;
 mod tentative;
 mod throws;
+mod uniqueness;
 
 use std::collections::{BTreeMap, HashMap};
 

@@ -8132,6 +8132,61 @@ staffed
 - The authoritative contract is the
   [none quantifiers](../nucleoid.spec.md#none-quantifiers) section.
 
+### Uniqueness quantifiers
+
+```
+class Team
+class Worker
+red = Team()
+ana = Worker(team=red)
+bo = Worker(team=Team())
+staffed = all t in Team: one w in Worker: w.team == t && w.lead
+solo = one w in Worker: w.lead
+assert: [staffed, solo], [false, false]
+ana.lead = true
+assert: [staffed, solo], [false, true]
+bo.lead = true
+assert: [staffed, solo], [true, false]
+Worker(team=red, lead=true)
+staffed
+```
+
+- This is the complete
+  `Nucleoid states that every team has exactly one lead with nested one quantifiers`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `false`.
+- [NUC 245](nuc-0245.md) adds `one NAME in COLLECTION: CONDITION`. It is
+  `true` when the condition holds for exactly one member and `false`
+  otherwise, so an empty collection is `false`: it is
+  `exactly 1 NAME in COLLECTION: CONDITION`, with the same reads,
+  dependencies, steps and errors. Every member is tested, and a null
+  collection stores `null`, as `exactly 1` does.
+- The collection and the condition read as in `all`, `any` and `none`, so
+  the condition reads enclosing binders, parameters, `this` and the
+  instance of a class-level rule, and uniqueness quantifiers nest:
+  `staffed` holds when every team has exactly one lead. A declaration with
+  a uniqueness quantifier is live, and `if`, `else if`, `while` and
+  direct-alternative headers take uniqueness conditions.
+- In interactive use, the header scan of the line REPL and the workspace
+  does not count a uniqueness quantifier. A colon-free `if` header such as
+  `if one v in xs: v > 6` that starts an input in the line REPL runs alone
+  and reports the error of the accepted revision, and neither interface
+  indents the line after such an `if` or `else if` header. Write the
+  header's colon, `if one v in xs: v > 6:`, or parenthesize the
+  quantifier, `if (one v in xs: v > 6)`: both open the block in the line
+  REPL, piped or typed, and in the workspace.
+- `one` stays an ordinary name. Only an input that the accepted parser and
+  its later runs reject is read with uniqueness quantifiers, so without the
+  quantifier's colon `one v in xs` stays two juxtaposed statements,
+  `exactly one v in xs: v` keeps counting with the variable `one`, and the
+  top level of an interpolation needs parentheses:
+  `` `${(one v in xs: v > 6)}` ``. A uniqueness quantifier takes no guard
+  and no binder groups, and mustache groups never read it, so
+  `"{{one v in xs: v}}"` stays text.
+- The authoritative contract is the
+  [uniqueness quantifiers](../nucleoid.spec.md#uniqueness-quantifiers)
+  section.
+
 ### Definite descriptions
 
 ```
@@ -9134,6 +9189,7 @@ exactly p% name in coll: cond         true when cond holds for exactly p percent
 at least p% name in coll: cond        true when cond holds for p percent of the members or more (NUC 217)
 at most p% name in coll: cond         true when cond holds for p percent of the members or fewer (NUC 217)
 none name in collection: condition    true when the condition holds for no member (NUC 189)
+one name in collection: condition     true when the condition holds for exactly one member (NUC 245)
 the name in collection: condition     the one member that meets the condition, else null (NUC 198)
 most name in collection: condition    true when the condition holds for more than half of the members (NUC 202)
 all name in coll if guard: condition  the condition holds for every member that passes the guard (NUC 206)

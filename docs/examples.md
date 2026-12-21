@@ -5362,6 +5362,31 @@ calm
   [NUC 189](nuc-0189.md) and the
   [root contract](../nucleoid.spec.md#none-quantifiers).
 
+## Uniqueness quantifiers
+
+**Uniqueness quantifiers keep exactly one goalkeeper on the pitch**
+
+```nuc
+class Player
+ana = Player(keeper=true, on=true)
+bo = Player(on=true)
+ready = one p in Player: p.keeper && p.on
+assert: ready, true
+bo.keeper = true
+assert: ready, false
+ana.on = false
+assert: ready, true
+bo.on = false
+ready
+# return: false
+```
+
+- `ready` holds while exactly one player on the pitch keeps goal: Ana at
+  first, and Bo taking the gloves too breaks the claim.
+- It follows every change: Ana leaving the pitch leaves Bo as the one
+  keeper, and Bo leaving too empties the goal. See [NUC 245](nuc-0245.md)
+  and the [root contract](../nucleoid.spec.md#uniqueness-quantifiers).
+
 ## List transposition
 
 **Transposition drops the empty columns of a sprite**

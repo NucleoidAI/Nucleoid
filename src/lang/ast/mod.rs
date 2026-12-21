@@ -415,6 +415,7 @@ pub enum Quantifier {
     First,
     Last,
     Count,
+    One,
 }
 
 impl Quantifier {
@@ -430,6 +431,7 @@ impl Quantifier {
             Quantifier::First => "first",
             Quantifier::Last => "last",
             Quantifier::Count => "count",
+            Quantifier::One => "one",
         }
     }
 

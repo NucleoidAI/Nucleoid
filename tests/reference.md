@@ -3491,6 +3491,24 @@ blue.open = true
 staffed
 # return: false
 ---
+# Nucleoid states that every team has exactly one lead with nested one quantifiers
+
+class Team
+class Worker
+red = Team()
+ana = Worker(team=red)
+bo = Worker(team=Team())
+staffed = all t in Team: one w in Worker: w.team == t && w.lead
+solo = one w in Worker: w.lead
+assert: [staffed, solo], [false, false]
+ana.lead = true
+assert: [staffed, solo], [false, true]
+bo.lead = true
+assert: [staffed, solo], [true, false]
+Worker(team=red, lead=true)
+staffed
+# return: false
+---
 # Nucleoid turns a grid a quarter clockwise with reverse and transpose
 
 grid = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]

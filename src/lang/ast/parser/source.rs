@@ -225,18 +225,43 @@ impl Parser {
         line_breaks: &[Position],
         failed: Error,
     ) -> Result<T> {
-        if !self.mentions_operator_functions() {
-            return Err(failed);
-        }
-        if let Ok(parsed) = self.attempt_run(parse, line_breaks, Run::OPERATED) {
-            return Ok(parsed);
-        }
-        if self.mentions_argument_rows() {
-            if let Ok(parsed) = self.attempt_run(parse, line_breaks, Run::ROWED_OPERATED) {
+        if self.mentions_operator_functions() {
+            if let Some(parsed) =
+                self.attempt_pair(parse, line_breaks, Run::OPERATED, Run::ROWED_OPERATED)
+            {
                 return Ok(parsed);
             }
         }
-        Err(failed)
+        self.attempt_uniqueness_runs(parse, line_breaks, failed)
+    }
+
+    fn attempt_uniqueness_runs<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+        failed: Error,
+    ) -> Result<T> {
+        if !self.mentions_uniqueness() {
+            return Err(failed);
+        }
+        self.attempt_pair(parse, line_breaks, Run::UNIQUE, Run::ROWED_UNIQUE)
+            .ok_or(failed)
+    }
+
+    fn attempt_pair<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+        run: Run,
+        rowed: Run,
+    ) -> Option<T> {
+        if let Ok(parsed) = self.attempt_run(parse, line_breaks, run) {
+            return Some(parsed);
+        }
+        if !self.mentions_argument_rows() {
+            return None;
+        }
+        self.attempt_run(parse, line_breaks, rowed).ok()
     }
 
     pub(super) fn attempt_accepted_runs<T>(

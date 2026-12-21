@@ -9867,6 +9867,165 @@ t.promote(bob)
   specify the executable behavior. `tests/none_quantifiers.rs` executes the
   rest, the native REPL's buffering included.
 
+## Uniqueness quantifiers
+
+- [NUC 245](docs/nuc-0245.md) adds the uniqueness quantifier
+  `one NAME in COLLECTION: CONDITION` beside the quantifiers of
+  [Quantifiers](#quantifiers), [Counting quantifiers](#counting-quantifiers)
+  and [None quantifiers](#none-quantifiers). It is `true` when exactly one
+  member of the collection meets the condition: with `xs = [1, 5, 2, 7]`,
+  `one v in xs: v > 6` is `true`, while `one v in xs: v > 4` and
+  `one v in xs: v > 9` are `false`. It is the counting quantifier
+  `exactly 1 NAME in COLLECTION: CONDITION` written with one word. No
+  token, keyword, error type or message is added, and `one` stays an
+  ordinary identifier.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before: the accepted passes and the
+  runs of
+  [Parenthesized operator functions](#parenthesized-operator-functions)
+  and the runs before them, with every retry pass, probe and tentative
+  statement they hold. Only when all of them fail, and the tokens hold the
+  name `one` directly followed by a name and the keyword `in`, or a
+  template, f-string or string template whose text holds `one`, the input
+  is read once more, in a uniqueness run after the operator runs, with
+  everything the first operator run reads and with uniqueness quantifiers,
+  in every pass, probe, tentative statement and interpolation. When that
+  run fails too, and the tokens also hold the `;` of
+  [argument rows](#semicolon-separated-argument-rows), or a template whose
+  text holds `;`, the input is read once more, with everything the second
+  operator run reads, argument rows among them, and with uniqueness
+  quantifiers. The first success is the result. When both fail, the input
+  reports the error of the accepted sequence unchanged. So every input that
+  the accepted parser parses keeps its parse and behavior: the juxtaposed
+  statements `one v in xs`, which read `one` and the membership test
+  `v in xs`, `r = one v in xs` and `r = one v in xs if v > 0: v`, which
+  read the variable `one`, `one = 1`, `one(2)`, `{one: 1}`, `x.one`,
+  `xs.one(f)`, `One`, `all one in xs: one > 0`, `one x in lambda: x`, and
+  `exactly one x in xs: x`, `at least one x in xs: x` and
+  `at most one x in xs: x`, counting quantifiers whose count is the
+  variable `one`. `parse_expression` keeps returning the name `one` for
+  `one x in xs: x`, its accepted result.
+- **Recognition.** In the uniqueness runs a uniqueness quantifier starts
+  where an operand begins, outside the top level of an interpolation, when
+  these follow each other: the name `one`, a binder name, the keyword `in`,
+  a complete collection and the `:` that ends it. The parser reads them
+  tentatively, and when any part is missing or does not parse it consumes
+  nothing and reads the tokens as the accepted parser does, so a
+  juxtaposition without the colon keeps its reading there too. After the
+  colon the condition is required. A counting quantifier's count that ends
+  with the name `one`, such as `one` itself or a member `a.one`, is read as
+  the accepted parser reads it, without uniqueness quantifiers.
+- **One binder and no guard.** The collection ends at the quantifier's own
+  `:` and holds no top-level `if` or `,`, so a uniqueness quantifier takes
+  neither the guard of [Guarded quantifiers](#guarded-quantifiers) nor the
+  binder groups of [Quantifier binder groups](#quantifier-binder-groups):
+  `r = one v in xs if v > 0: v` keeps reading the variable `one`, and
+  `r = one v in xs, w in ys: v < w` keeps its accepted error. Write a guard
+  into the condition, as in `one v in xs: v > 0 && v < 9`.
+- **Interpolations.** At the top level of an interpolation a uniqueness
+  quantifier is not read: `` `${one v in xs: v > 6}` ``, whose trailing
+  tokens are ignored, still renders the variable `one`, and
+  `"${one v in xs: v > 6}"` and `f"{one v in xs: v > 6}"` keep their
+  accepted errors. Parenthesize the quantifier there, as in
+  `` `${(one v in xs: v > 6)}` ``, `"${(one v in xs: v > 6)}"` and
+  `f"{(one v in xs: v > 6)}"`, which render `true`.
+- **Mustache groups never read uniqueness quantifiers,** in any pass or run
+  of their own parse sequence, so `"{{one v in xs: v}}"` and
+  `"{{(one v in xs: v)}}"` are those strings.
+- **The collection and the condition** read as in `all`, `any` and `none`.
+  The collection is a complete expression that ends at the quantifier's
+  own `:`, parsed like the source of a `for` header, and a collection that
+  ends with the name `lambda`, whose colon an accepted lambda owns, does
+  not start a uniqueness quantifier. The condition is a complete expression
+  that extends as far right as possible, so
+  `r = one v in xs: v > 6 && ready` tests `v > 6 && ready` for each
+  member; in a statement header or another clause, the clause's own `:`
+  ends it. Parenthesize a uniqueness quantifier to combine it with what
+  follows, as in `(one v in xs: v > 6) && ready`. A uniqueness quantifier
+  is one logical line; parentheses and brackets continue it across lines.
+- **Meaning.** A uniqueness quantifier is exactly
+  `exactly 1 NAME in COLLECTION: CONDITION` with the same binder,
+  collection and condition. The collection is evaluated once. A declared
+  class yields its instances in population order and depends on the
+  population. A list, including a reasoning selection such as `why c`,
+  yields its items. A null or undefined collection tests no member and
+  yields undefined, which a declaration stores as `null`. Any other value
+  raises `TypeError("<collection> is not a collection")`, naming the
+  collection's path or canonical source.
+- For each member in order, the binder is bound to it in a new innermost
+  frame and the condition is tested with the truthiness of `if`. Every
+  member is tested, and `one` is `true` when the condition is truthy for
+  exactly one member and `false` otherwise, including for an empty
+  collection. So it reads the same members, records the same dependencies,
+  spends the same steps and raises the same errors at the same positions
+  as `exactly 1`, and where `exactly 1` yields undefined, `one` yields
+  undefined too. A stored declaration whose evaluation read a null binding
+  or property settles to `null`, as with `exactly 1`.
+- The condition is evaluated in place, not as a function call: it reads
+  enclosing binders, so uniqueness quantifiers nest in either part of
+  another quantifier, function parameters and locals, `this` or `self`,
+  and the instance of a class-level rule. The binder shadows an outer name
+  only inside the condition and is not defined after the quantifier, and
+  functions called from the condition still do not see it. `.value` adds
+  no dependency: in the collection it is frozen when a declaration is
+  stored, and in the condition it is read at each test.
+- Class-level rule validation treats the binder as bound inside the
+  condition and checks every other name of the collection and the
+  condition when the rule is declared, and a `$Class` property that they
+  read takes part in `TypeError("Circular Dependency")` checks. Each
+  instance evaluates its own uniqueness quantifier. A uniqueness quantifier
+  whose collection or condition contains a reasoning operation is a
+  reasoning observer. An error raised by either part propagates through
+  the existing transaction, so a failed standing re-evaluation rolls back
+  the change that triggered it.
+- **Where it stands.** A uniqueness quantifier is an operand wherever
+  `all`, `any` and `none` are: assignments, returns, colon-led `assert:`
+  statements, call arguments, list items, object values, subscripts,
+  conditional expressions, arrow, lambda and named-function bodies,
+  class-level rules, and statement headers with or without their own
+  colon, such as `if one v in xs: v > 6:`, `while one v in xs: v > n:`,
+  the colon-free `if` of [NUC 49](docs/nuc-0049.md), `else if` and the
+  direct alternatives of [NUC 43](docs/nuc-0043.md). The direct-alternative
+  header scan of the parser counts a top-level `one`, binder name and `in`
+  as an opener whose colon is not the suite colon, as it counts `none`,
+  except where the `one` stands in the count of a counting prefix.
+- **Interactive input.** The header scan of the line REPL and the
+  workspace reads tokens alone and does not count a uniqueness quantifier,
+  so the interactive interfaces treat its colon as at the accepted
+  revision. A header whose suite colon ends the line, such as
+  `if one v in xs: v > 6:`, and a header whose quantifier is
+  parenthesized, such as `if (one v in xs: v > 6)`, open their block as
+  every header does. A colon-free `if` header with an unparenthesized
+  uniqueness quantifier, such as `if one v in xs: v > 6`, opens none: the
+  line REPL runs it alone when it starts an input, which reports the error
+  of the accepted revision, and then runs its indented body as an input of
+  its own, and neither the line REPL nor the workspace indents the line
+  after such an `if` or `else if` header. Write the suite colon or the
+  parentheses there. Files, `--stdin`, a workspace submission and the
+  lines of a block the line REPL already buffers read a colon-free header
+  over a body indented by hand as everywhere else.
+- A uniqueness quantifier renders canonically and grouped as
+  `(one NAME in COLLECTION:CONDITION)` in graph keys, the `rule` that `why`
+  and `affects` report and error messages, so used as an assignment target
+  it raises
+  `SyntaxError("Cannot assign to (one NAME in COLLECTION:CONDITION)")`
+  when the statement runs.
+- Only inputs that failed to parse at the accepted revision change. Because
+  the uniqueness runs keep the accepted error, a malformed uniqueness
+  quantifier reports the error of the accepted sequence, such as
+  `SyntaxError("Unexpected keyword 'in'")` at line 1, column 15 for
+  `ok = one v in xs:`, where a none quantifier reports where its run stops.
+  A line keeps the reading of the run that parses its program, so in a
+  program that only a uniqueness run parses, `one x in all Foo: c` is a
+  uniqueness quantifier over `$Foo`, while alone it is the accepted
+  juxtaposition that ends in the typed declaration `Foo: c`.
+- The three entries beginning
+  `Nucleoid states that exactly one member meets a condition with one`
+  through
+  `Nucleoid marks objects with one in class level rules and rolls back a failed statement`
+  specify the executable behavior. `tests/uniqueness_quantifiers.rs`
+  executes the rest, piped line REPL sessions included.
+
 ## Definite descriptions
 
 - [NUC 198](docs/nuc-0198.md) adds the definite description
@@ -37444,6 +37603,57 @@ assert: [a.largest, b.largest, c.largest, a.leftmost, b.leftmost, c.leftmost], [
 try: c.shown = false; assert: a.largest, true; throw 1 catch: assert: error, 1
 [a.largest, c.shown]
 # return: [null,true]
+---
+# Nucleoid states that exactly one member meets a condition with one
+
+class Lamp
+xs = [1, 5, 2]
+top = one v in xs: v > 6
+lit = one l in Lamp: l.on
+assert: [top, lit], [false, false]
+xs.push(7)
+hall = Lamp(on=true)
+assert: [top, lit], [true, true]
+xs.push(9)
+Lamp(on=true)
+assert: [top, lit], [false, false]
+hall.on = false
+lit
+# return: true
+---
+# Nucleoid reads a function parameter in place in a one quantifier and nests one under all
+
+class Customer
+class Order
+ann = Customer()
+bob = Customer()
+Order(customer=ann, total=30)
+def sole limit => one o in Order: o.total > limit
+served = all c in Customer: one o in Order: o.customer == c
+assert: [sole(20), served], [true, false]
+b = Order(customer=bob, total=80)
+assert: [sole(50), sole(20), served], [true, false, true]
+Order(customer=ann, total=60)
+assert: [sole(50), served], [false, false]
+b.total = 40
+[sole(50), sole(90), served]
+# return: [true,false,false]
+---
+# Nucleoid marks objects with one in class level rules and rolls back a failed statement
+
+class Object
+a = Object(color=1)
+b = Object(color=2)
+c = Object(color=1)
+$Object.unique = one o in Object: o.color == $Object.color
+odd = one o in Object: o.unique
+assert: [a.unique, b.unique, odd], [false, true, true]
+assert: (why b.unique).map(s -> s.node), ["b.unique", "\$Object", "a.color", "b.color", "c.color"]
+try: c.color = 3; assert: [a.unique, odd], [true, false]; throw 1 catch: assert: error, 1
+assert: [a.unique, odd], [false, true]
+b.color = 1
+[a.unique, odd]
+# return: [false,false]
 ---
 # Nucleoid transposes the rows of a grid into live columns with transpose
 
