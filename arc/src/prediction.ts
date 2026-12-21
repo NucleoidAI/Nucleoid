@@ -89,39 +89,37 @@ export async function segment({ train, partial_matrices }) {
   return { instances: partial_instances };
 }
 
-export async function encode({ train, instance_name, input_instance_matrix }) {
+export async function encode({
+  train,
+  instance_name,
+  input_instance_matrix,
+  test_input_matrix,
+}) {
   const instance = {
     instance_name,
     input_instance_matrix,
   };
 
-  const { x, y, width, height, volume } = Matrix.measure(input_instance_matrix);
-
   const orientation = await object.orientation({ train, instance });
 
-  const implementation = await object.implementation({
+  return object.implementation({
     few_shot: false,
     train,
     instance,
-    x,
-    y,
-    width,
-    height,
+    input_matrix: test_input_matrix,
     orientation,
-    volume,
   });
-
-  return { implementation };
 }
 
 export async function instantiate({
   train,
   test_input_matrix,
   implementation,
+  input_value,
 }) {
   const canvas_width: number = test_input_matrix[0].length;
   const canvas_height: number = test_input_matrix.length;
-  const input_value = await nucleoid.run(
+  input_value ??= await nucleoid.run(
     [
       `canvas_width = ${canvas_width}`,
       `canvas_height = ${canvas_height}`,

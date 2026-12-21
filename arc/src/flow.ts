@@ -17,6 +17,14 @@ modelEvents.on("opencode_finish", (outcome) => {
   milestone.opencode_finished(outcome);
 });
 
+modelEvents.on("instantiating", (instance_name, attempt) => {
+  milestone.instantiating_instance({ instance_name, attempt });
+});
+
+modelEvents.on("implementation_rejected", (...args) => {
+  milestone.implementation_rejected(...args);
+});
+
 modelEvents.on("usage", (prompt_tokens, completion_tokens, cached_tokens) => {
   if (prompt_tokens !== undefined && completion_tokens !== undefined) {
     milestone.usage({ prompt_tokens, completion_tokens, cached_tokens });
@@ -92,19 +100,21 @@ export async function start(puzzle_id: string = "9af7a82c") {
 
       milestone.encoding_instance({ instance_name });
 
-      const { implementation } = await learning.encode({
+      const { implementation, input_value: validated } = await learning.encode({
         instance_name,
         train,
         instance,
+        input_matrix: dataset.input_matrix,
       });
 
-      milestone.instantiating_instance({ instance_name });
+      if (!validated) milestone.instantiating_instance({ instance_name });
 
       const { input_value } = await learning.instantiate({
         train,
         input_matrix: dataset.input_matrix,
         instance,
         implementation,
+        input_value: validated,
       });
 
       milestone.instance_encoded({
@@ -238,10 +248,11 @@ export async function start(puzzle_id: string = "9af7a82c") {
   for (const { input_instance_matrix } of instances) {
     const instance_name: string = next_instance_name();
 
-    const { implementation } = await prediction.encode({
+    const { implementation, input_value: validated } = await prediction.encode({
       train,
       instance_name,
       input_instance_matrix,
+      test_input_matrix,
     });
 
     milestone.test_implementation_generated({
@@ -249,12 +260,13 @@ export async function start(puzzle_id: string = "9af7a82c") {
       input_instance_matrix,
       implementation,
     });
-    milestone.instantiating_instance({ instance_name });
+    if (!validated) milestone.instantiating_instance({ instance_name });
 
     const { input_value } = await prediction.instantiate({
       train,
       test_input_matrix,
       implementation,
+      input_value: validated,
     });
 
     milestone.test_instance_encoded({ instance_name, input_value });

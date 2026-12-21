@@ -1,6 +1,5 @@
 import * as nucleoid from "./lib/nucleoid";
 import * as llm from "./lib/llm";
-import * as Matrix from "./lib/Matrix.ts";
 import object from "./object.ts";
 
 export async function induce({ train }) {
@@ -58,27 +57,17 @@ export async function segment({ train, pair_number }) {
   return { instances };
 }
 
-export async function encode({ instance_name, train, instance }) {
+export async function encode({ instance_name, train, instance, input_matrix }) {
   instance.instance_name = instance_name;
-
-  const { x, y, width, height, volume } = Matrix.measure(
-    instance.input_instance_matrix
-  );
 
   const orientation = await object.orientation({ train, instance });
 
-  const implementation = await object.implementation({
+  return object.implementation({
     train,
     instance,
-    x,
-    y,
-    width,
-    height,
+    input_matrix,
     orientation,
-    volume,
   });
-
-  return { implementation };
 }
 
 export async function instantiate({
@@ -86,10 +75,11 @@ export async function instantiate({
   input_matrix,
   instance,
   implementation,
+  input_value,
 }) {
   const canvas_width: number = input_matrix[0].length;
   const canvas_height: number = input_matrix.length;
-  const input_value = await nucleoid.run(
+  input_value ??= await nucleoid.run(
     [
       `canvas_width = ${canvas_width}`,
       `canvas_height = ${canvas_height}`,

@@ -50,25 +50,44 @@ environment or in the CLI's local `.env` file:
 
 An unknown adapter, invalid model prefix or missing required key fails
 before a request. Each generation sends one request, with no redirect,
-retry or fallback. OpenCode uses `ai.generate` from `@opencode/ai` 2.4.5,
-the generation engine beneath `@opencode/sdk`. The SDK's higher-level
-`experimental.generate.text` can repeat a request on a 429 or 503. The
-engine needs no session, tools, model discovery or OpenCode config files.
-The adapter supplies the original messages in the HTTP body so the engine
+transport retry or fallback. OpenCode uses `ai.generate` from
+`@opencode/ai` 2.4.5, the generation engine beneath `@opencode/sdk`.
+The SDK's higher-level `experimental.generate.text` can repeat a request on
+a 429 or 503. The engine needs no session, tools, model discovery or
+OpenCode config files.
+The adapter supplies the messages in the HTTP body so the engine
 does not combine or rewrap system messages.
 
 Both adapters request `response_format: { type: "json_object" }`. Each
-message is one JSON document: a system `control_id`, optional system
-`Grammar` and `few_shot` messages, optional assistant `current` data and
-a user `query` with `json_format`. `src/lib/response.ts` accepts only a
-complete JSON object, not a fenced answer, array or scalar.
+message is one JSON document. A request starts with a system `control_id`,
+optional system `Grammar` and `few_shot` messages, optional assistant
+`current` data and a user `query` with `json_format`. `src/lib/response.ts`
+accepts only a complete JSON object, not a fenced answer, array or scalar.
+
+Only **OpenCode implementation generation** can ask for a correction, with
+either provider. For each training object, synthesized copy or test object,
+`src/object.ts` allows **three generations total**, including the first.
+Malformed JSON, a missing, non-string or blank `implementation`, a Nucleoid
+program rejection or an input state that fails the
+[instance checks](#4-encode-instances-and-synthesize-examples) can each
+cost another generation. The first valid candidate ends the loop.
+Direct OpenRouter still generates each implementation once.
+
+`src/lib/llm.ts` prepares the messages once. Each correction appends a user
+JSON document with `error`, `instance_name`, the failed `attempt` and
+`issues` (`code`, `path`, `expected`, `actual`). A Nucleoid `diagnostic`
+can include its kind, position, expected or unexpected token and duplicate
+argument, not stderr, source paths or the rejected response. The same
+messages, including the original control ID and query, go to `ai.generate`
+and `http.body.messages`. No correction repeats orientation, segmentation,
+induction, rendering or the rule run. Configuration, request, cache and
+local executable failures do not trigger another generation.
 
 Sampling defaults to `temperature: 0`, `top_k: 1`, `top_p: 1`, and `seed: 42`,
 with frequency and presence penalties set to `0`. These settings favor greedy,
 repeatable output. Parameter support and reproducibility depend on the model and
 provider; a fixed seed does not guarantee identical responses. Repeatability also
-requires identical prompts: `llm.generate` currently prepends a random
-`control_id`.
+requires identical prompts: `llm.prepare` prepends a random `control_id`.
 See [OpenRouter's sampling parameters](https://openrouter.ai/docs/api/reference/parameters).
 
 Both routes through OpenRouter use only `venice/fp8`, disable reasoning and
@@ -213,6 +232,13 @@ test group or instance where applicable. The same step number marks
 Direct OpenRouter shows no OpenCode steps. Both adapters show usage when
 reported, once per call.
 
+For OpenCode, `completed` does not yet mean the implementation passed.
+`Instantiating <instance>` prints just before Nucleoid checks each nonblank
+candidate, including synthesized copies. A red `✗` line gives the instance,
+failed attempt out of three, reason and next attempt, if any. Each correction
+gets its own OpenCode step. Only the accepted implementation and state enter
+the normal display groups.
+
 The terminal always displays by group and side by side, as the data is
 generated. Related panels share one box, one column per panel, each under its
 own numbered title, rather than following one another as separate boxes, and
@@ -252,8 +278,8 @@ shows instead, such as
 `1.20.1 Rejected <instance> · Output state ≠ Placed output · volume 5 ≠ 4`
 when the first pair's second instance is rejected, naming each disagreeing
 property with the state's value first, followed by one box titled with the
-instance that holds the same three panels. Synthesis never retries what
-fails. When rendering or validating an instance throws, a yellow
+instance that holds the same three panels. Synthesis never retries rendering
+or output validation. When rendering or validating an instance throws, a yellow
 `⚠ Synthesis of <instance> failed · <error> · continuing` alert follows its
 step, then one box titled with the instance that holds its `Input` and
 `Output state`, and its pair continues without it. When anything else in a
@@ -281,10 +307,11 @@ in its own box (`2.2 Test input`), and then one box shows the groups that
 before the model segments each group. A
 `<count> objects identified` step (`object` for one) then shows the segmented
 test objects' `Input` panels side by side in one box (`2.5.1`, `2.5.2`, …).
-Each test object's `Instantiating <instance>` step, such as
-`2.8.1`, is followed by one box with its `Input crop`, `Implementation` and
-`Input state` side by side, `2.6.1`, `2.7.1` and `2.9.1`; if that
-instantiation fails, the crop and implementation still print before the error.
+Each test object gets one box with its `Input crop`, `Implementation` and
+`Input state` side by side. With OpenCode the first `Instantiating <instance>`
+step is `2.6.1` and the first box has `2.7.1`, `2.8.1` and `2.9.1`. Direct
+OpenRouter prepares the crop and implementation before instantiation, so
+those two panels still print if that instantiation fails.
 An error running the rules stops prediction without segmenting the input
 again. After the `Prediction · State` table, whose rows are the objects'
 output states, each `Rendering the output object · <instance>` step opens
@@ -340,7 +367,8 @@ milestone of the learning, augmentation, and prediction stages itself, before
 or after the step it marks, so `src\learning.ts`, `src\augmentation.ts`,
 `src\prediction.ts`, and `src\object.ts` display nothing. `src/flow.ts` also
 turns `modelEvents` from `src/lib/response.ts` into OpenCode progress lines,
-usage and prompt cache alerts. The entry point shows the failure box.
+instantiation steps, validation failures, usage and prompt cache alerts.
+The entry point shows the failure box.
 
 `milestone.state` displays one `Learning · State` table for each
 training pair, once the pair's instances are encoded, and one
@@ -3508,10 +3536,11 @@ We've found that using an intermediate, ubiquitous language is highly effective 
 
 ### Process Flow
 
-`src/flow.ts` fixes the order of the steps. Each required step runs once
-per pair, group or object as shown. The first error stops the run. Only
-synthesis is optional: a failed or rejected copy is skipped, and an error
-preparing or merging a pair drops that pair. Neither case repeats a call.
+`src/flow.ts` fixes the order of the steps. Only the OpenCode implementation
+of the current object can be corrected. Exhausting its three attempts stops
+training or prediction with the instance name and last failure. Synthesis is
+optional: an error preparing or merging a pair drops that pair, while a
+failed rendering or rejected drawing drops just that copy.
 
 ```mermaid
 ---
@@ -3530,10 +3559,17 @@ flowchart TD
     Run -. each generation .-> LLM{"lib/llm.ts · JSON messages<br/>ARC_LLM_ADAPTER?"}
     LLM -->|opencode · default| Code["lib/opencode.ts · step events to flow.ts<br/>One streamed generation"]
     LLM -->|openrouter| Router["lib/openrouter.ts<br/>One direct request"]
-    Code --> Reply["lib/response.ts · usage to flow.ts<br/>Return a JSON object to caller"]
+    Code --> Reply["lib/response.ts · check JSON<br/>Usage to flow.ts"]
     Router --> Reply
+    Reply --> Kind{"OpenCode implementation?"}
+    Kind -->|no| Once["Return JSON or fail the step"]
+    Kind -->|yes| Input{"object.ts · nonblank code?<br/>lib/nucleoid.ts · class only<br/>One matching input state?"}
+    Input -->|yes| Keep["Reuse code and input state"]
+    Input -->|no · report to flow.ts| Budget{"Third attempt?"}
+    Budget -->|no · append JSON issues| Code
+    Budget -->|yes| Stop["Stop run or skip synthesized pair"]
     Learn --> Train["learning.ts · segment each pair<br/>Encode and instantiate each object"]
-    Train --> States["object.ts · run rules per pair<br/>lib/nucleoid.ts · return states"]
+    Train -->|all objects ready| States["object.ts · run rules per pair<br/>lib/nucleoid.ts · return states"]
     States -->|each original pair| Copy["augmentation.ts · move, turn,<br/>encode and execute copies<br/>prediction.ts · render each copy"]
     Copy -->|drawings and states| Check{"Any valid copies?"}
     Check -->|yes| Merge["augmentation.ts · compose<br/>only validated copies"]
@@ -3554,10 +3590,11 @@ rendering. It includes `arc.ebnf` and instruction examples where requested.
 The [adapter](#model-adapter) gets the messages in order. Operation labels
 stay out of the messages and run log. `lib/opencode.ts` reports the start
 just before `ai.generate` and the outcome after the response checks or on
-error. An invalid OpenCode JSON answer is not echoed in the error.
-Configuration, request or response errors follow the same failure path as
-the calling step; no error switches adapters.
-Nucleoid runs each program in a fresh process. The CLI uses the first test
+error. The correction loop applies to completed implementation answers,
+not failures to make the request or run the executable. No error switches
+adapters. `object.ts` reports each local check and rejection to `flow.ts`.
+Nucleoid runs each program in a fresh process. Only the complete set of
+objects for one input runs with `declarations`. The CLI uses the first test
 input; only the final comparison, score and log use its expected grid.
 
 `logs/<puzzle-id>.log.json` is written after scoring. It contains `puzzle_id`,
@@ -3609,9 +3646,8 @@ It also infers the `output_canvas` from the training pairs.
 
 ##### 2. Set the canvas for Nucleoid
 
-Every `nucleoid.run` call in `src\learning.ts` and `src\prediction.ts` starts
-its program with two declarations of the canvas's size, ahead of the
-declarations and implementations:
+Each `nucleoid.run` program starts with the size of the input canvas,
+ahead of the class, any rules and the implementations:
 
 ```nuc
 canvas_width = 3
@@ -3620,7 +3656,8 @@ canvas_height = 3
 ```
 
 Their values are the column and row counts of the training pair's
-`input_matrix`, or of the test input during visualization. Declarations read
+`input_matrix`, the shared enlarged canvas for synthesized copies, or the
+test input during visualization. Declarations read
 the canvas size from these variables, as
 `$Object.height is canvas_height - $Object.y@first` in `dataset.d037b0a7.json` does, so
 no class takes it as a parameter and no implementation passes it. They are
@@ -3752,15 +3789,29 @@ its `volume`.
 ##### 4. Encode instances and synthesize examples
 
 For each training pair, `learning.encode` asks for each object's orientation
-and implementation. `learning.instantiate` runs the implementation under the
-class alone. `object.execute` then runs all of the pair's implementations
-with the rules and reads `Object[:]`. `object.attach` matches each output
+once. `object.implementation` measures its full input mask with
+`Matrix.measure`. With OpenCode, each candidate runs under the class alone,
+without `declarations`. `Object[:]` must contain exactly one object. Its `id`
+must equal the solver's `instance_name`, not an example's ID. Its `x`, `y`,
+`width`, `height` and `volume` must match the measurement and its
+`orientation` must match the supplied angle. If the class or state includes
+`grid`, it must equal the input crop, including internal zeros. Older classes
+without a grid need none. Corrections keep the name and angle fixed and
+never compare against an output.
+
+`learning.instantiate` stores the accepted code and input state without
+rerunning the candidate. With direct OpenRouter it performs the original
+class-only run. Once all instances are ready, `object.execute` runs all of
+the pair's implementations with the rules and reads `Object[:]` so rules
+can refer to the whole population. `object.attach` matches each output
 state to the instance of that name.
 
 After all original pairs, `augmentation.synthesize` moves each input object
 one cell right and down and turns it 90° clockwise. It appends `s0` to the
-source name, asks for the new orientation and implementation, and runs the
-rules on the copies together. `prediction.render` draws each copy's output.
+source name and asks for the new orientation and implementation. The same
+OpenCode input check uses the moved and turned mask on the shared canvas
+and keeps the `s0` suffix. Only then do the rules run on the copies
+together. `prediction.render` draws each copy's output.
 `augmentation.validate` compares its placed `x`, `y`, `width`, `height` and
 `volume` with the rule-derived state. `augmentation.compose` merges the
 survivors in order and frames their combined output. A pair with no survivors
@@ -3854,7 +3905,8 @@ counts.
 ##### 7. Create test instances in Nucleoid
 
 `prediction.encode` and `prediction.instantiate` construct the objects in
-group order. `object.execute` runs the rules on all test objects together.
+group order, reusing the same OpenCode input check and its accepted state.
+`object.execute` runs the rules on all test objects together.
 
 ##### 8. Visualize output instance
 

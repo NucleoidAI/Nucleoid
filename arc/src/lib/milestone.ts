@@ -219,8 +219,9 @@ export function deriving_instance({ instance_name, source }) {
   });
 }
 
-export function instantiating_instance({ instance_name }) {
-  terminal.step(`Instantiating ${instance_name}`, {
+export function instantiating_instance({ instance_name, attempt = 1 }) {
+  const suffix: string = attempt > 1 ? ` · attempt ${attempt}` : "";
+  terminal.step(`Instantiating ${instance_name}${suffix}`, {
     key: "instantiating_instance",
     loop: true,
   });
@@ -436,6 +437,20 @@ export function opencode_finished(outcome: "completed" | "failed") {
   terminal.modelLine(
     `OpenCode step ${opencode_step} · ${outcome}`,
     outcome === "failed"
+  );
+}
+
+export function implementation_rejected(
+  instance_name: string,
+  attempt: number,
+  limit: number,
+  reason: string
+) {
+  const retry: string =
+    attempt < limit ? ` · retrying ${attempt + 1}/${limit}` : "";
+  terminal.modelLine(
+    `${instance_name} · attempt ${attempt}/${limit} failed validation · ${reason}${retry}`,
+    true
   );
 }
 

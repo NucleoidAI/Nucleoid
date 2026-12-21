@@ -3,6 +3,39 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+function programDiagnostic(detail: string) {
+  const kind = /^(SyntaxError|TypeError|ReferenceError):/.exec(detail)?.[1];
+  const at = /\(line (\d+), column (\d+)\)$/.exec(detail);
+  if (!kind && !at) return;
+
+  const expected = /^SyntaxError: Expected '([()[\]{},.:=])'/.exec(detail);
+  const token =
+    /(?:Unexpected|but found) (?:'([()[\]{},.:=+*-])'|(identifier|end of input))/.exec(
+      detail
+    );
+  const argument =
+    /^TypeError: Duplicate constructor argument '(grid|x|y|width|height|orientation|volume)'/.exec(
+      detail
+    );
+  return {
+    kind: kind ?? "Thrown",
+    ...(at && { line: Number(at[1]), column: Number(at[2]) }),
+    expected_token: expected?.[1],
+    unexpected_token: token?.[1] ?? token?.[2]?.replaceAll(" ", "_"),
+    duplicate_argument: argument?.[1],
+  };
+}
+
+export class ProgramError extends Error {
+  constructor(
+    message: string,
+    cause: Error,
+    readonly diagnostic: ReturnType<typeof programDiagnostic>
+  ) {
+    super(message, { cause });
+  }
+}
+
 async function execute(args) {
   const executable: string =
     process.env.NUCLEOID_EXECUTABLE ??
@@ -14,11 +47,15 @@ async function execute(args) {
       { encoding: "utf8", windowsHide: true },
       (error, stdout: string, stderr: string) => {
         if (error) {
+          const detail: string = stderr.trim();
+          const message: string = `Nucleoid execution failed: ${
+            detail || error.message
+          }`;
+          const problem = error.code === 1 && programDiagnostic(detail);
           reject(
-            new Error(
-              `Nucleoid execution failed: ${stderr.trim() || error.message}`,
-              { cause: error }
-            )
+            problem
+              ? new ProgramError(message, error, problem)
+              : new Error(message, { cause: error })
           );
         } else {
           resolve(stdout);
