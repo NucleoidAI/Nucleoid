@@ -1,84 +1,27 @@
+import "dotenv/config";
 import { parseArgs } from "node:util";
-import {
-  createFlow,
-  createReporter,
-  describeTools,
-  resolveConfig,
-} from "./src/app.ts";
-import { loadEnvironment } from "./src/config/env.ts";
-import { loadConfig, root } from "./src/config/load.ts";
-import type { Config } from "./src/config/schema.ts";
-import type { Milestones } from "./src/reporting/milestones.ts";
+import { start } from "./src/flow";
+import * as milestone from "./src/lib/milestone.ts";
 
-/**
- * Solves one ARC puzzle with an agent managing the flow:
- *
- *     arc.ts [puzzle_id] [--config <file>] [--model <provider/model>]
- *            [--agent <name>] [--only-puzzle-dataset]
- *            [--print-config] [--print-tools]
- *
- * The exit status is the number of cells in which the result differs from the
- * expected output, so `0` is an exact match, and `1` for a run that failed.
- */
-
-// The terminal shows a failure until the configuration names its reporter.
-let milestones: Milestones = createReporter();
-
-async function main(): Promise<number> {
+async function main() {
   const {
     positionals: [puzzle_id],
-    values,
+    values: { "only-puzzle-dataset": only_puzzle_dataset },
   } = parseArgs({
     args: process.argv.slice(2),
     allowPositionals: true,
-    options: {
-      config: { type: "string" },
-      model: { type: "string" },
-      agent: { type: "string" },
-      "only-puzzle-dataset": { type: "boolean", default: false },
-      "print-config": { type: "boolean", default: false },
-      "print-tools": { type: "boolean", default: false },
-    },
+    options: { "only-puzzle-dataset": { type: "boolean", default: false } },
   });
 
-  const file: Config = await loadConfig(values.config);
-  const config: Config = resolveConfig({
-    ...file,
-    puzzle_id: puzzle_id ?? file.puzzle_id,
-    few_shot: {
-      ...file.few_shot,
-      ...(values["only-puzzle-dataset"] ? { scope: "puzzle" } : {}),
-    },
-    // The model and the agent are options of the conductor that takes them.
-    conductor: {
-      ...file.conductor,
-      options: {
-        ...file.conductor.options,
-        ...(values.model === undefined ? {} : { model: values.model }),
-        ...(values.agent === undefined ? {} : { agent: values.agent }),
-      },
-    },
+  return start(puzzle_id, only_puzzle_dataset);
+}
+
+main()
+  .then((difference: number) => {
+    // Exit statuses keep eight bits, so 256 differences would read as 0.
+    process.exitCode = Math.min(difference, 255);
+  })
+  .catch((error) => {
+    milestone.failure(error);
+    process.exitCode = 1;
   });
-
-  if (values["print-config"]) {
-    console.log(JSON.stringify(config, null, 2));
-    return 0;
-  }
-  if (values["print-tools"]) {
-    console.log(JSON.stringify(describeTools(config, root), null, 2));
-    return 0;
-  }
-
-  loadEnvironment(root, config.paths.env);
-  milestones = createReporter(config.reporter);
-
-  return createFlow(config, root, milestones).run(config.puzzle_id);
-}
-
-try {
-  // Exit statuses keep eight bits, so 256 differences would read as 0.
-  process.exitCode = Math.min(await main(), 255);
-} catch (error) {
-  milestones.failure(error);
-  process.exitCode = 1;
-}

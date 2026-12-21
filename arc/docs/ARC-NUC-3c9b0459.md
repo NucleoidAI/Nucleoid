@@ -122,7 +122,7 @@ On 6-Nov-2026 the user asked `/arc-purposal` to make `orientation` consistent
 across all 29 instruction datasets, with a reference of eight directed 3-cell
 lines, each of which points toward its head. Every state now takes the
 direction its own shape points, by the convention in the
-[README](../README.md#orientation): a line toward its head or along
+[README](../README.md#3-extract-instances): a line toward its head or along
 its axis, a corner or chevron toward its vertex, and anything else 0, while a
 turn adds its angle. Every dataset's first declaration also carries one shared
 comment line, directly above its class, that states the convention for the

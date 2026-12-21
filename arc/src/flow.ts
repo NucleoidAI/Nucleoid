@@ -1,479 +1,384 @@
-import {
-  type AgentEvent,
-  type AgentUsage,
-  type Conductor,
-} from "./conductor/conductor.ts";
-import { timed } from "./core/decorators/index.ts";
-import { AgentError, messageOf } from "./core/errors.ts";
-import type { Grammar } from "./data/grammar.ts";
-import type {
-  Example,
-  ExampleLibrary,
-  FewShotSettings,
-} from "./data/library.ts";
-import type { PuzzleSource } from "./data/puzzles.ts";
-import { difference, type Grid } from "./domain/matrix.ts";
-import type { Puzzle } from "./domain/model.ts";
-import type { NucleoidRuntime } from "./nucleoid/runtime.ts";
-import type { World } from "./nucleoid/world.ts";
-import type { Journal, RunRecord } from "./reporting/journal.ts";
-import type { Milestones, Stage } from "./reporting/milestones.ts";
-import type { Display, WorkbenchEvent } from "./workbench/events.ts";
-import { fewShot } from "./workbench/few-shot.ts";
-import type { Prediction } from "./workbench/progress.ts";
-import { WorkbenchServer } from "./workbench/server.ts";
-import type { WorkbenchSettings } from "./workbench/settings.ts";
-import { Workbench } from "./workbench/workbench.ts";
+import * as learning from "./learning";
+import * as prediction from "./prediction";
+import * as Matrix from "./lib/Matrix";
+import * as nucleoid from "./lib/nucleoid";
+import * as milestone from "./lib/milestone.ts";
+import arc_dataset from "./lib/arc_dataset.ts";
+import fs from "node:fs/promises";
+import augmentation from "./augmentation.ts";
+import object from "./object.ts";
 
-/** Everything a run works with, as the composition root builds it. */
-export interface FlowServices {
-  readonly puzzles: PuzzleSource;
-  readonly runtime: NucleoidRuntime;
-  readonly world: World;
-  readonly library: ExampleLibrary;
-  readonly grammar: Grammar;
-  readonly conductor: Conductor;
-  readonly milestones: Milestones;
-  readonly journal: Journal;
-}
+// Genesis puzzle_id: 3aa6fb7a
+export async function start(puzzle_id: string = "9af7a82c") {
+  const { arc_train, test_input_matrix, test_output_matrix } =
+    await arc_dataset.load(puzzle_id);
 
-/** What a run's configuration says beside the components it selects. */
-export interface FlowSettings {
-  readonly few_shot: FewShotSettings;
-  readonly workbench: WorkbenchSettings;
-}
+  const train = {
+    dataset: arc_train.map(({ input, output }) => ({
+      input_matrix: input,
+      output_matrix: output,
+      instances: undefined,
+    })),
+    class_declaration: undefined,
+    declarations: undefined,
+    output_canvas: undefined,
+  };
 
-function sum(total: AgentUsage | undefined, usage: AgentUsage): AgentUsage {
-  return total
-    ? {
-        input: total.input + usage.input,
-        output: total.output + usage.output,
-        reasoning: total.reasoning + usage.reasoning,
-        cache_read: total.cache_read + usage.cache_read,
-        cache_write: total.cache_write + usage.cache_write,
-        cost: total.cost + usage.cost,
-      }
-    : usage;
-}
+  const startedAt: number = performance.now();
 
-/** A finished run: its record and how many cells of the result are wrong. */
-interface Solution {
-  record: RunRecord;
-  difference: number;
-}
+  milestone.start({
+    version: await nucleoid.version(),
+    puzzle_id,
+    train: arc_train,
+    test_input_matrix,
+  });
 
-/**
- * One run on a puzzle. Where a static flow fixes the order of the steps,
- * this one hands the order to an agent: it opens a workbench on the puzzle,
- * lets the conductor's agent decide which operation comes next, and scores
- * the prediction the agent freezes.
- *
- * What stays with the program is what must not depend on the agent: the
- * expected test output, read only after the prediction is frozen, and the
- * display. Every milestone is called here, as the event it marks arrives;
- * the workbench and the conductor show nothing themselves.
- *
- * A flow serves one run.
- */
-export class Flow {
-  private workbench: Workbench | undefined;
-  /** The examples the model has in its context from the start. */
-  private examples: readonly Example[] = [];
-  /** The agent harness's own names for its sessions, in order. */
-  private readonly sessions: string[] = [];
-  /** How many messages the agent has received. */
-  private turns = 0;
-  /** What the agent's harness has counted, once it has reported any. */
-  private usage: AgentUsage | undefined;
-  /** Settles when the agent has submitted its prediction. */
-  private readonly submission = Promise.withResolvers<void>();
-  /** The kind of work the agent is at, once its first call has shown it. */
-  private stage: Stage | undefined;
-  /** What stopped the run from within, if anything did. */
-  private fault: { readonly error: unknown } | undefined;
-  private readonly stop = new AbortController();
+  milestone.learning();
 
-  constructor(
-    private readonly services: FlowServices,
-    private readonly settings: FlowSettings,
-  ) {}
+  let instance_index: number = 0;
+  const next_instance_name = (): string =>
+    `o${String(instance_index++).padStart(12, "0")}`;
 
-  /** Solves the puzzle and returns how many cells of the result are wrong. */
-  async run(puzzle_id: string): Promise<number> {
-    const { puzzles, journal } = this.services;
-    const puzzle: Puzzle = await puzzles.load(puzzle_id);
+  milestone.inducing_declarations();
 
-    try {
-      const solution: Solution = await this.solve(puzzle_id, puzzle);
-      await journal.write(solution.record);
-      return solution.difference;
-    } catch (error) {
-      // The trace of a failed run is what explains it. Its record never
-      // holds the expected output, and a log that cannot be written must not
-      // hide the failure itself.
-      await journal
-        .write(
-          this.record(puzzle_id, puzzle.test.input, {
-            error: messageOf(error),
-          }),
-        )
-        .catch(() => undefined);
-      throw error;
-    }
-  }
-
-  @timed<Flow, Solution>((flow, duration, solution) => {
-    flow.services.milestones.summary({
-      difference: solution.difference,
-      duration,
-      calls: solution.record.calls.length,
-      usage: flow.usage,
-    });
-  })
-  private async solve(puzzle_id: string, puzzle: Puzzle): Promise<Solution> {
-    const { milestones, runtime, conductor, world, library, grammar } =
-      this.services;
-    const test_input_matrix: Grid = puzzle.test.input;
-
-    milestones.start({
-      ...conductor.identity,
-      version: await runtime.version(),
-      puzzle_id,
-      train: puzzle.train,
-      test_input_matrix,
+  const { class_declaration, declarations, output_canvas } =
+    await learning.induce({
+      train,
     });
 
-    // The workbench gets the training pairs and the test input, and nothing else.
-    const workbench = new Workbench(
-      { puzzle_id, train: puzzle.train, test_input_matrix },
-      { world, library, grammar },
-      this.settings.workbench,
-      (event: WorkbenchEvent) => {
-        try {
-          this.show(event);
-        } catch (error) {
-          this.fail(error);
-        }
-      },
-    );
-    this.workbench = workbench;
+  milestone.declarations_induced({
+    declarations: [class_declaration, ...declarations],
+    output_canvas,
+  });
 
-    const server = new WorkbenchServer(workbench, await this.brief());
-    try {
-      await conductor.conduct({
-        puzzle_id,
-        endpoint: await server.listen(),
-        finished: () => workbench.prediction !== undefined,
-        whenFinished: () => this.submission.promise,
-        status: () => workbench.status(),
-        observe: (event: AgentEvent) => {
-          this.follow(event);
+  train.class_declaration = class_declaration;
+  train.declarations = declarations;
+  train.output_canvas = output_canvas;
+
+  const train_attempts = [];
+
+  for (const [index, dataset] of train.dataset.entries()) {
+    for (let success = false; !success; ) {
+      const attempt_number: number = train_attempts.length + 1;
+      const attempt = {
+        dataset: {
+          input_matrix: undefined,
+          instances: undefined,
         },
-        signal: this.stop.signal,
-      });
-    } catch (error) {
-      // A run stopped from within failed for the reason it was stopped.
-      throw this.fault ? this.fault.error : error;
-    } finally {
-      await server.close();
-    }
-    if (this.fault) {
-      throw this.fault.error;
-    }
+        status: undefined,
+        error: undefined,
+      };
 
-    const prediction: Prediction | undefined = workbench.prediction;
-    if (!prediction) {
-      throw new AgentError("The agent finished without a prediction");
-    }
-
-    // The prediction is frozen; only now is the expected output read.
-    const test_output_matrix: Grid = puzzle.test.output;
-    const { result_matrix, overridden, findings } = prediction;
-
-    milestones.comparison({ test_output_matrix, result_matrix });
-
-    const cells: number = difference(result_matrix, test_output_matrix);
-    return {
-      record: this.record(puzzle_id, test_input_matrix, {
-        overridden,
-        checks: findings,
-        test_output_matrix,
-        result_matrix,
-        difference: cells,
-      }),
-      difference: cells,
-    };
-  }
-
-  /**
-   * What the model knows before the agent's first call: the examples, unless
-   * the agent is the one to ask for them.
-   */
-  private async brief(): Promise<string | undefined> {
-    const { library, milestones } = this.services;
-    if (this.settings.few_shot.delivery === "context") {
-      this.examples = await library.examples();
-    }
-    if (this.examples.length === 0) {
-      return undefined;
-    }
-    milestones.examplesGiven({ count: this.examples.length });
-    return fewShot(this.examples);
-  }
-
-  private record(
-    puzzle_id: string,
-    test_input_matrix: Grid,
-    outcome: RunRecord["outcome"],
-  ): RunRecord {
-    const { conductor } = this.services;
-    return {
-      puzzle_id,
-      agent: {
-        ...conductor.identity,
-        sessions: this.sessions,
-        turns: this.turns,
-        usage: this.usage,
-      },
-      few_shot: {
-        ...this.settings.few_shot,
-        examples: this.examples.map(({ id }: Example) => id),
-      },
-      ...(this.workbench?.record() ?? {
-        model: undefined,
-        train: [],
-        synthesized: [],
-        test_instances: undefined,
-      }),
-      calls: this.workbench?.calls ?? [],
-      test_input_matrix,
-      outcome,
-    };
-  }
-
-  /** Stops the run for a failure that is not the agent's. */
-  private fail(error: unknown): void {
-    this.fault ??= { error };
-    this.stop.abort();
-  }
-
-  /** Opens a section when the agent turns to another kind of work. */
-  private enter(stage: Stage): void {
-    if (this.stage !== stage) {
-      this.stage = stage;
-      this.services.milestones.stage(stage);
-    }
-  }
-
-  /**
-   * Shows what the workbench reports: the test input it separated as it
-   * opened, or a tool call it carried out or refused.
-   */
-  private show(event: WorkbenchEvent): void {
-    const { milestones } = this.services;
-
-    if (event.type === "fault") {
-      this.fail(event.error);
-      return;
-    }
-    if (event.type === "test_input_separated") {
-      // The workbench separates as it opens, before the agent's first call:
-      // this belongs to no kind of the agent's work.
-      milestones.testInputSeparated(event.separation);
-      return;
-    }
-    if (event.type === "refused") {
-      const { error, repeated, issues, diagnostic } = event.refusal;
-      this.enter(this.stage ?? "study");
-      milestones.callRefused({
-        tool: event.call.tool,
-        error,
-        repeated,
-        issues,
-        diagnostic,
-      });
-      return;
-    }
-
-    this.display(event.display);
-    if (event.repeated) {
-      milestones.callRepeated({ tool: event.call.tool });
-    }
-  }
-
-  /** Shows what a call that was carried out gives the run to show. */
-  private display(display: Display): void {
-    const { milestones } = this.services;
-
-    switch (display.kind) {
-      case "puzzle_read":
-        this.enter("study");
-        milestones.puzzleRead();
-        break;
-      case "examples_listed":
-        this.enter("study");
-        milestones.examplesListed({ count: display.count });
-        break;
-      case "example_read":
-        this.enter("study");
-        milestones.exampleRead({ id: display.id, view: display.view });
-        break;
-      case "grammar_read":
-        this.enter("study");
-        milestones.grammarRead();
-        break;
-      case "status_read":
-        this.enter(this.stage ?? "study");
-        milestones.statusRead();
-        break;
-      case "components_separated":
-        this.enter("prediction");
-        milestones.componentsSeparated(display.separation);
-        break;
-      case "model_defined":
-        this.enter("learning");
-        milestones.modelDefined(display);
-        break;
-      case "training_instances_set":
-        this.enter("learning");
-        milestones.trainingInstancesSet({
-          pair_number: display.pair,
-          input_matrix: display.input_matrix,
-          output_matrix: display.output_matrix,
-          instances: display.instances,
-          findings: display.findings,
+      try {
+        milestone.segmenting_training_objects({
+          attempt_number,
+          pair_number: index + 1,
+          input_matrix: dataset.input_matrix,
+          output_matrix: dataset.output_matrix,
         });
-        break;
-      case "test_instances_set":
-        this.enter("prediction");
-        milestones.testInstancesSet(display);
-        break;
-      case "executed": {
-        // One call executes the test input, or training pairs: never both.
-        const scope = display.executions.some(
-          (execution) => execution.scope === "test",
-        )
-          ? "test"
-          : "train";
-        this.enter(scope === "train" ? "learning" : "prediction");
-        milestones.executed({
-          scope,
-          pairs: display.executions.map((execution) => ({
-            pair_number:
-              execution.scope === "train" ? execution.pair : undefined,
-            objects: execution.objects,
-          })),
-          findings: display.executions.flatMap(({ findings }) => findings),
+
+        const { instances } = await learning.segment({
+          attempts: train_attempts,
+          train: { ...train, dataset: [dataset] },
         });
-        break;
+
+        attempt.dataset.input_matrix = dataset.input_matrix;
+        attempt.dataset.instances = instances;
+
+        milestone.training_objects_segmented({ instances });
+
+        for (const instance of instances) {
+          const instance_name: string = next_instance_name();
+
+          milestone.encoding_instance({ instance_name });
+
+          const { implementation } = await learning.encode({
+            instance_name,
+            train,
+            instance,
+          });
+
+          milestone.instantiating_instance({ instance_name });
+
+          const { input_value } = await learning.instantiate({
+            train,
+            input_matrix: dataset.input_matrix,
+            instance,
+            implementation,
+          });
+
+          milestone.instance_encoded({
+            instance_name,
+            input_instance_matrix: instance.input_instance_matrix,
+            output_instance_matrix: instance.output_instance_matrix,
+            implementation,
+            input_value,
+          });
+        }
+
+        const { objects } = await object.execute({
+          class_declaration,
+          declarations,
+          input_matrix: dataset.input_matrix,
+          instances,
+        });
+
+        milestone.state({ phase: "learning", attempt_number, objects });
+
+        object.attach({ objects, instances });
+
+        dataset.instances = instances;
+        success = true;
+      } catch (error) {
+        if (train_attempts.length === 2) {
+          throw error;
+        }
+
+        attempt.status = "REJECTED";
+        attempt.error = error.message;
+        train_attempts.push(attempt);
+        milestone.attempt_failed({
+          phase: "learning",
+          attempt_number,
+          error: attempt.error,
+        });
       }
-      case "copies_synthesized":
-        this.enter("learning");
-        milestones.copiesSynthesized({
-          pair_number: display.pair,
-          variation: display.variation,
-          routine: display.routine,
-          source_matrix: display.source_matrix,
-          input_matrix: display.input_matrix,
-          copies: display.copies,
-        });
-        break;
-      case "copies_executed":
-        this.enter("learning");
-        milestones.copiesExecuted({
-          pair_number: display.pair,
-          variation: display.variation,
-          instances: display.instances,
-          objects: display.objects,
-        });
-        this.settle(display);
-        break;
-      case "copy_rendered":
-        this.enter("learning");
-        milestones.copyRendered({
-          pair_number: display.pair,
-          variation: display.variation,
-          instance_name: display.instance_name,
-          input_instance_matrix: display.input_instance_matrix,
-          output_value: display.output_value,
-          output_instance_matrix: display.output_instance_matrix,
-          findings: display.findings,
-        });
-        this.settle(display);
-        break;
-      case "output_rendered":
-        this.enter("prediction");
-        milestones.outputRendered(display);
-        break;
-      case "submitted":
-        this.enter("prediction");
-        milestones.submitted(display);
-        this.submission.resolve();
-        break;
     }
   }
 
-  /**
-   * Shows the synthesized pair a variation has come to, as soon as its last
-   * copy has its drawing.
-   */
-  private settle({
-    pair,
-    variation,
-    outcome,
-  }: Extract<Display, { kind: "copies_executed" | "copy_rendered" }>): void {
-    if (outcome.undrawn.length === 0) {
-      this.services.milestones.pairSynthesized({
-        pair_number: pair,
-        variation,
-        validated: outcome.validated,
-        rejected: outcome.rejected,
-        kept: outcome.kept,
+  milestone.synthesizing_training_dataset();
+
+  const validated_dataset = [];
+
+  for (const [pair_index, dataset] of train.dataset.entries()) {
+    for (const [index, routine] of augmentation.routines.entries()) {
+      try {
+        const { instances: potential_instances } =
+          await augmentation.synthesize({
+            train,
+            dataset,
+            index,
+            routine,
+          });
+
+        const validated_instances = [];
+
+        for (const potential_instance of potential_instances) {
+          milestone.rendering_output({
+            phase: "learning",
+            instance_name: potential_instance.instance_name,
+            input_instance_matrix: potential_instance.input_instance_matrix,
+            output_value: potential_instance.output_value,
+          });
+
+          try {
+            const { output_instance_matrix } = await prediction.render({
+              test_input_matrix: potential_instance.input_instance_matrix,
+              train,
+              instance: potential_instance,
+            });
+
+            potential_instance.output_instance_matrix = output_instance_matrix;
+
+            const { validated, output_measurement } = augmentation.validate({
+              instance: potential_instance,
+            });
+
+            if (validated) {
+              validated_instances.push(potential_instance);
+              milestone.synthesized_instance_validated({
+                pair_number: validated_dataset.length + 1,
+                ...potential_instance,
+              });
+            } else {
+              milestone.synthesized_instance_rejected({
+                ...potential_instance,
+                output_measurement,
+              });
+            }
+          } catch (error) {
+            milestone.synthesized_instance_failed({
+              ...potential_instance,
+              error: error.message,
+            });
+          }
+        }
+
+        if (validated_instances.length > 0) {
+          const synthesized_dataset = augmentation.compose({
+            instances: validated_instances,
+            output_canvas,
+          });
+
+          validated_dataset.push(synthesized_dataset);
+          milestone.synthesized_dataset_validated({
+            pair_number: validated_dataset.length,
+            input_matrix: synthesized_dataset.input_matrix,
+            output_matrix: synthesized_dataset.output_matrix,
+          });
+        }
+      } catch (error) {
+        milestone.synthesis_failed({
+          pair_number: pair_index + 1,
+          error: error.message,
+        });
+      }
+    }
+  }
+
+  milestone.training_dataset_synthesized({ dataset: validated_dataset });
+
+  train.dataset.push(...validated_dataset);
+
+  milestone.prediction();
+
+  let result_matrix = Array.from({ length: test_input_matrix.length }, () =>
+    Array(test_input_matrix[0].length).fill(0)
+  );
+
+  let test_instances = [];
+  const test_attempts = [];
+
+  for (let success = false; !success; ) {
+    const attempt_number: number = test_attempts.length + 1;
+    test_instances = [];
+
+    const attempt = {
+      dataset: {
+        input_matrix: undefined,
+        instances: undefined,
+      },
+      status: undefined,
+      error: undefined,
+    };
+
+    milestone.segmenting_test_input({ attempt_number });
+
+    const { partial_matrices } = prediction.separate({ test_input_matrix });
+
+    milestone.test_input_separated({ test_input_matrix, partial_matrices });
+
+    const { instances } = await prediction.segment({
+      attempts: [...train_attempts, ...test_attempts],
+      train,
+      partial_matrices,
+    });
+
+    milestone.test_input_segmented({ instances });
+
+    attempt.dataset.input_matrix = test_input_matrix;
+    attempt.dataset.instances = instances;
+
+    for (const { input_instance_matrix } of instances) {
+      const instance_name: string = next_instance_name();
+
+      const { implementation } = await prediction.encode({
+        train,
+        instance_name,
+        input_instance_matrix,
+      });
+
+      milestone.test_implementation_generated({
+        instance_name,
+        input_instance_matrix,
+        implementation,
+      });
+      milestone.instantiating_instance({ instance_name });
+
+      const { input_value } = await prediction.instantiate({
+        train,
+        test_input_matrix,
+        implementation,
+      });
+
+      milestone.test_instance_encoded({ instance_name, input_value });
+
+      test_instances.push({
+        instance_name,
+        implementation,
+        input_value,
+        input_instance_matrix,
+      });
+    }
+
+    try {
+      const { objects } = await object.execute({
+        class_declaration,
+        declarations,
+        input_matrix: test_input_matrix,
+        instances: test_instances,
+      });
+
+      milestone.state({ phase: "prediction", attempt_number, objects });
+
+      object.attach({ objects, instances: test_instances });
+
+      success = true;
+    } catch (error) {
+      if (test_attempts.length === 2) {
+        throw error;
+      }
+      attempt.status = "REJECTED";
+      attempt.error = error.message;
+      test_attempts.push(attempt);
+      milestone.attempt_failed({
+        phase: "prediction",
+        attempt_number,
+        error: attempt.error,
       });
     }
   }
 
-  /** Shows what the agent's harness reports, and counts what the agent uses. */
-  private follow(event: AgentEvent): void {
-    const { milestones } = this.services;
+  //
 
-    switch (event.type) {
-      case "awaiting":
-        milestones.agentAwaited(event.endpoint);
-        break;
-      case "session":
-        this.sessions.push(event.session);
-        break;
-      case "turn":
-        this.turns = event.turn_number;
-        milestones.agentTurn({ turn_number: event.turn_number });
-        break;
-      case "remark":
-        milestones.agentRemark({ text: event.text });
-        break;
-      case "usage":
-        this.usage = sum(this.usage, event.usage);
-        milestones.usage(event.usage);
-        break;
-      case "tool_failed":
-        milestones.agentToolFailed({ tool: event.tool, error: event.error });
-        break;
-      case "repeated":
-        milestones.agentRepeated({
-          tool: event.tool,
-          times: event.times,
-          refused: event.refused,
-        });
-        break;
-      case "retrying":
-        milestones.agentRetrying({
-          attempt: event.attempt,
-          error: event.error,
-        });
-        break;
-      case "unfinished":
-        milestones.agentUnfinished({ turn_number: event.turn_number });
-        break;
-    }
+  for (const input_instance of test_instances) {
+    milestone.rendering_output({
+      phase: "prediction",
+      instance_name: input_instance.instance_name,
+      input_instance_matrix: input_instance.input_instance_matrix,
+      output_value: input_instance.output_value,
+    });
+
+    const { output_instance_matrix } = await prediction.render({
+      test_input_matrix,
+      train,
+      instance: input_instance,
+    });
+
+    input_instance.output_instance_matrix = output_instance_matrix;
+
+    result_matrix = Matrix.merge(result_matrix, output_instance_matrix);
   }
+
+  milestone.test_output_composed({ instances: test_instances });
+
+  result_matrix = Matrix.canvas(result_matrix, output_canvas);
+
+  milestone.comparison({ test_output_matrix, result_matrix });
+
+  const difference: number = Matrix.difference(
+    result_matrix,
+    test_output_matrix
+  );
+
+  milestone.summary({ difference, duration: performance.now() - startedAt });
+
+  const debug = {
+    puzzle_id,
+    train,
+    attempts: [...train_attempts, ...test_attempts],
+    test_instances,
+    test_input_matrix,
+    test_output_matrix,
+    result_matrix,
+    difference,
+  };
+
+  await fs.mkdir("logs", { recursive: true });
+  await fs.writeFile(
+    `logs/${puzzle_id}.log.json`,
+    JSON.stringify(debug, null, 2)
+  );
+
+  return difference;
 }

@@ -1,91 +1,89 @@
 # nuc-arc
 
-An ARC solver whose flow is managed by an agent.
+## Development
 
-The program does not decide which step comes next. The order of the steps
-belongs to an [OpenCode](https://opencode.ai) agent:
-
-- **Generalize.** The agent states a world model: the Nucleoid class `Object`
-  and declarative rules over `$Object`.
-- **Figure out instances.** It names the objects of every training pair and
-  of the test input, each with the statement that constructs it.
-- **Apply.** Nucleoid runs the rules over those objects. The agent draws the
-  test objects as their output states describe them, and the program
-  composes the prediction.
-
-Between learning and predicting, the agent can also **synthesize**: the
-workbench moves and turns the objects of a training pair, and the agent
-applies its world model to those copies as it will to the test input.
-
-The program itself calls no model. It offers a **workbench**: tools that hold
-the puzzle, run Nucleoid, measure, check, synthesize and compose. The agent
-decides which tool to use next, reads what does not agree with the puzzle yet,
-and goes back as far as it needs to. Its few-shot examples are the
-[instruction datasets](#instruction-datasets), which the model has in its
-context from the start.
-
-See [how a run goes](#how-a-run-goes) for the control-flow diagram and its
-[printable PDF](process.pdf).
-
-The solver before this one ran a fixed pipeline, which the program managed
-step by step. The Git history keeps it and its typed rewrite, `arc2`, for
-example in commit `b0879ccd`.
-
-## Run
+The application keeps `.ts` source files and runs directly on Node.js using
+`tsx`, without generating JavaScript files. Primitive values carry inline
+`string`, `number`, or `boolean` annotations on parameters, including callback
+parameters, on local variables and loop counters, and on the return types of
+synchronous functions. Everything else stays inferred: arrays, objects,
+destructured bindings, callback results, async return types, and payload
+fields whose type is checked at runtime. Runtime guards check values and
+shapes, such as non-negative offsets and rectangular rows, without repeating
+type checks like `typeof`, `Array.isArray`, or `Number.isSafeInteger`. Sources
+declare no interfaces, type aliases, or generics, and the TypeScript check uses
+non-strict inference.
+Use Bun to install dependencies from the committed lockfile:
 
 ```sh
 bun install
-cargo build                       # in the repository root: target/debug/nucleoid
-bun start 25ff71a9                # solve one puzzle
+bun run typecheck
+bun run lint
 ```
 
-A run needs Node 24.11.1 or newer and an OpenRouter key. OpenCode is a package
-of this project, `@opencode/sdk`, so no `opencode` program has to be
-installed. With it, `bun install` fills `node_modules` with about 430 MB.
-**Every run calls a paid model**, as many times as the agent takes steps.
+Do not add or retain automated ARC tests, including outside this directory.
+Use type checking, linting, builds, and manual/offline evaluation instead.
+Keep puzzle datasets, instruction examples, and training/held-out scoring intact.
 
-| Command                                                 | What it does                                                |
-| ------------------------------------------------------- | ----------------------------------------------------------- |
-| `bun start [puzzle_id] [options]`                       | Solves one puzzle; without an ID, the configured one        |
-| `bun start --print-config`                              | Prints the resolved configuration and exits                 |
-| `bun start --print-tools`                               | Prints the tools as the agent is told them, and exits       |
-| `bun run dataset:pdf [--output <file>]`                 | Writes `dataset.pdf` from the instruction datasets          |
-| `bun run typecheck` · `bun run lint` · `bun run format` | `tsc --noEmit` · ESLint and Prettier check · Prettier write |
+OpenRouter is the only LLM provider. Set `OPENROUTER_API_KEY` in `.env`.
+`src\lib\openrouter.ts` calls it through the official `@openrouter/sdk` client
+with the SDK's retries turned off, so each generation is a single request.
+It fixes the model to `qwen/qwen3.8-27b`, served only by
+the `deepinfra/bf16` provider without fallbacks, with JSON output requested
+through `response_format: { type: "json_object" }`. Every call disables
+reasoning with `reasoning: { enabled: false }`, and no setting or request
+argument changes the model or turns reasoning on. The legacy `LLM` selector is
+no longer needed.
 
-| Option                    | Meaning                                                           |
-| ------------------------- | ----------------------------------------------------------------- |
-| `--config <file>`         | Another configuration file than `arc.config.json`                 |
-| `--model <provider/name>` | Another model, as OpenCode names it                               |
-| `--agent <name>`          | Another agent file from `agent/agents/`                           |
-| `--only-puzzle-dataset`   | Takes the genesis examples and the puzzle's own, not all of them  |
+Sampling defaults to `temperature: 0`, `top_k: 1`, `top_p: 1`, and `seed: 42`,
+with frequency and presence penalties set to `0`. These settings favor greedy,
+repeatable output. Parameter support and reproducibility depend on the model and
+provider; a fixed seed does not guarantee identical responses. Repeatability also
+requires identical prompts: `llm.generate` currently prepends a random
+`control_id`.
+See [OpenRouter's sampling parameters](https://openrouter.ai/docs/api/reference/parameters).
 
-`bun start` exits with the number of cells in which the result differs from
-the expected output, at most 255, so `0` is an exact match. A run that fails
-prints a failure box and exits with `1`: the agent never submitted, ran out
-of time, or its model could not be reached.
+Requests disable OpenRouter response caching with `X-OpenRouter-Cache: false`,
+which applies even when a preset enables caching, and `src\lib\openrouter.ts`
+rejects any response whose `X-OpenRouter-Cache-Status` is `HIT`. Neither
+OpenRouter nor DeepInfra offers a switch for the provider's own automatic
+prompt/KV caching, which reuses a cached prefix only where a prompt matches it
+exactly from its first token. `llm.generate` therefore keeps the random
+`control_id` as the first message of every request, so another request's
+cached prefix can cover at most the few tokens before that identifier. Each
+response is checked for `usage.prompt_tokens_details.cached_tokens`: the model
+usage line shows the reported count as `(N cached)`, and the terminal prints a
+yellow `⚠` alert to standard error when a response reports cached tokens or
+reports no count at all, so an unverified response is never taken as uncached.
+See OpenRouter's
+[response caching](https://openrouter.ai/docs/guides/features/response-caching)
+and [prompt caching](https://openrouter.ai/docs/guides/best-practices/prompt-caching)
+documentation for the distinction, and DeepInfra's
+[prompt caching](https://docs.deepinfra.com/chat/prompt-caching).
 
-### Environment
+Run the ARC example with `bun run start`, which loads the default `puzzle_id`
+in `src\flow.ts`. [`/arc-purposal`](#arc-proposal-agent) sets that default to
+each puzzle it runs. Pass a puzzle ID, for example `bun run start 0d3d703e`,
+to load `data\training\0d3d703e.json`. This makes live OpenRouter calls; type
+checking, linting, and offline inspection do not require model calls.
 
-| Variable              | Meaning                                                          |
-| --------------------- | ---------------------------------------------------------------- |
-| `OPENROUTER_API_KEY`  | The key OpenCode sends to OpenRouter                             |
-| `NUCLEOID_EXECUTABLE` | The Nucleoid executable, instead of the configured one           |
-| `DOTENV_CONFIG_PATH`  | The one environment file to read, instead of the configured ones |
+Add the `--only-puzzle-dataset` flag, before or after the puzzle ID, to limit
+the few-shot context to the genesis datasets and the puzzle's own dataset, for
+example `bun run start 0d3d703e --only-puzzle-dataset`. The
+[genesis puzzle](#genesis-puzzle), which has no dataset of its own, then
+receives only the genesis datasets. The flag is off by default, so a run
+otherwise receives all [instruction datasets](#instruction-datasets), and the
+run log records it as `only_puzzle_dataset`. When the flag is on, the
+[terminal header](#terminal-presentation) also shows `--only-puzzle-dataset`
+below the puzzle ID; a run without it does not mention the flag.
+`arc.ts` reads its arguments with Node.js's built-in `util.parseArgs`,
+without an additional library; an unknown option, or a value such as
+`--only-puzzle-dataset=true`, fails the run before any model call.
 
-Environment files are read in the configured order, by default only `.env`
-in this directory.
+### Parallel local run
 
-### Files
-
-A run reads the puzzles (`data/training`), the
-[instruction datasets](#instruction-datasets) (`src/dataset`) and their
-grammar ([`arc.ebnf`](arc.ebnf)). It writes only `logs/<puzzle_id>.log.json`
-and OpenCode's own home, `.opencode-home/`.
-
-### Several puzzles at once
-
-`run-puzzles.ps1` solves several puzzles at the same time, with Windows
-PowerShell 5 or PowerShell 7. From the repository root:
+Run the five-puzzle batch from the repository root with Windows PowerShell 5
+or PowerShell 7:
 
 ```powershell
 powershell -NoProfile -File .\arc\run-puzzles.ps1
@@ -93,32 +91,40 @@ powershell -NoProfile -File .\arc\run-puzzles.ps1
 
 Use `pwsh` instead of `powershell` for PowerShell 7.
 
-The script starts `3aa6fb7a`, `0ca9ddb6`, `e9afcf9a`, `6fa7a44f`, `d631b094`
-and `d037b0a7` concurrently, with the same setup as `bun start`. These are
-live, paid model calls.
+The script starts `3aa6fb7a`, `0ca9ddb6`, `e9afcf9a`, `6fa7a44f`, and
+`d631b094` concurrently, using the same Bun, Nucleoid runtime, and OpenRouter
+setup as `bun run start`. These are live, paid OpenRouter calls.
 
 Each puzzle's standard output and standard error go to separate files in a
-new `logs/batch-*` directory. After all runs finish, a table shows each
-puzzle's result, exit code and elapsed seconds. `PASS` means an exact grid
-match; `FAIL` means a mismatch or an error; `NOT RUN` means the process could
-not start. A failed puzzle does not cancel the others. The script exits with
-`0` only when every puzzle passes, and otherwise with `1`.
+new `arc\logs\batch-*` directory. After all runs finish, a table shows each
+puzzle's result, exit code, and elapsed seconds. `PASS` means an exact grid
+match; `FAIL` means a mismatch or execution error; `NOT RUN` means the process
+could not start. A failed puzzle does not cancel the others. The script exits
+with `0` only when all five pass, and otherwise exits with `1`.
+
+### Genesis puzzle
+
+`3aa6fb7a` is the genesis puzzle, the training puzzle the solver was originally
+built and [benchmarked](#benchmark) on. Instead of its own
+`dataset.3aa6fb7a.json`, it learns from the four shared genesis datasets that
+every run receives, described under
+[Instruction datasets](#instruction-datasets).
 
 ### GitHub Actions reporting
 
-The **ARC Benchmark** workflow in `.github\workflows\arc.yml` runs manually
-from the repository's Actions tab. Configure the repository Actions secret
-`OPENROUTER_API_KEY` before dispatching it; do not upload an environment file.
-The workflow disables environment-file loading. Its `build` job checks the
-secret and the puzzle list, then builds the checked-out Nucleoid runtime once
-and shares it with one `puzzle` job per entry of `ARC_PUZZLES`, up to 256,
-GitHub Actions' matrix limit. Each puzzle job sets up Node.js 24, installs the
-ARC dependencies from the frozen Bun lockfile and runs its puzzle once under
-its own thirty-minute limit, within a 35-minute job timeout, with at most
-`ARC_CONCURRENCY` puzzle jobs (default `5`) running at a time. Change the
-workflow-level `env.ARC_CONCURRENCY` to adjust that limit; no timeout depends
-on how many puzzles are listed. These are live, paid OpenRouter solver
-benchmarks, not automated ARC tests.
+The **ARC Benchmark** workflow in `.github\workflows\arc.yml` runs
+manually from the repository's Actions tab. Configure the repository Actions
+secret `OPENROUTER_API_KEY` before dispatching it; do not upload an environment
+file. The workflow disables environment-file loading. Its `build` job checks
+the secret and the puzzle list, then builds the checked-out Nucleoid runtime
+once and shares it with one `puzzle` job per entry of `ARC_PUZZLES`, up to 256,
+GitHub Actions' matrix limit. Each puzzle job installs ARC dependencies from
+the frozen Bun lockfile and runs its puzzle once under its own thirty-minute
+limit, within a 35-minute job timeout, with at most `ARC_CONCURRENCY` puzzle
+jobs (default `5`) running at a time. Change the workflow-level
+`env.ARC_CONCURRENCY` to adjust that limit; no timeout depends on how many
+puzzles are listed. These are live, paid OpenRouter solver benchmarks, not
+automated ARC tests.
 
 After every puzzle job ends, the `report` job publishes a run summary with a
 table of each puzzle's result, exit code, and elapsed seconds. `PASS` means
@@ -138,884 +144,273 @@ exactly once to the workflow-level `env.ARC_PUZZLES` list. Dataset and
 agent-configuration changes alone do not dispatch the workflow. If `/arc-purposal` withdraws a candidate dataset,
 it also removes only the reporting entry that invocation added.
 
-## How a run goes
-
-[Download the terminal milestones (PDF)](process.pdf). Each card shows a
-heading or line from the terminal and what appears with it. Square brackets
-stand for values from the run; `│` separates panels in the same box or
-columns in a table. Arrows mark display order when the steps apply.
-Elsewhere the cards can appear and repeat as events arrive.
-
-```mermaid
----
-title: Nucleoid ARC · Terminal milestones
-config:
-  theme: base
-  fontFamily: Arial
-  htmlLabels: false
-  themeVariables:
-    fontSize: 19px
-    primaryColor: "#ffffff"
-    primaryTextColor: "#182b3d"
-    primaryBorderColor: "#8da3b8"
-    lineColor: "#41566a"
-    clusterBkg: "#f3f6f9"
-    clusterBorder: "#a9bacb"
-    edgeLabelBackground: "#ffffff"
-  themeCSS: |
-    .flowchartTitleText { font-size: 36px; font-weight: bold; fill: #182b3d; }
-    .node .label .text-outer-tspan:first-child .text-inner-tspan {
-      font-weight: bold;
-    }
-    .edgeLabel rect { opacity: 1; }
-  flowchart:
-    curve: linear
-    diagramPadding: 24
-    nodeSpacing: 18
-    rankSpacing: 18
-    wrappingWidth: 360
-    subGraphTitleMargin:
-      top: 8
-      bottom: 12
----
-flowchart TB
-  subgraph opening["At the start"]
-    direction LR
-    start("Nucleoid - Logic Language<br/>for World Models<br/>Inspired by Nature<br/>Generalize / Instantiate / Apply<br/>Version [version]<br/>Run time (UTC) [time]<br/>Puzzle [id]<br/>Agent [runner] · [name] · [model]<br/>Training: each Train [pair]<br/>Input │ Output<br/>Test input: its own grid")
-    separated("Separating the test input · [count] components<br/>If enabled<br/>Components box:<br/>Test input │ Component [n] │ …")
-    context("[count] examples in the model's context<br/>Only when examples are supplied in context")
-    start --> separated --> context
-  end
-
-  subgraph live["As events arrive"]
-    direction TB
-
-    %% Invisible links in this group arrange reference cards, not calls.
-    subgraph sections["Section displays"]
-      direction LR
-      subgraph study[" "]
-        direction TB
-        study_heading("STUDY<br/>Read the puzzle, the examples<br/>and the grammar"):::heading
-        puzzle_read("Reading the puzzle<br/>Read again before setting test objects")
-        list("Listing the examples · [count] examples")
-        example("Reading example [id]<br/>or Reading the world model of example [id]")
-        grammar("Reading the grammar")
-        study_heading ~~~ puzzle_read ~~~ list ~~~ example ~~~ grammar
-      end
-      subgraph learn[" "]
-        direction TB
-        learn_heading("LEARN<br/>Generalize the world model<br/>and figure out the training objects"):::heading
-        world("World model · Revision [revision]<br/>· Output canvas [canvas]<br/>Code box: class declaration, then declarations")
-        train("Figuring out Train [pair] · [count] objects<br/>Train [pair] box: Input │ Output<br/>Each [object] box:<br/>Input crop │ Output crop │<br/>Implementation │ Input state<br/>Train [pair] · Open checks, if any<br/>check │ at │ expected │ found")
-        learn_heading ~~~ world ~~~ train
-      end
-      subgraph predict[" "]
-        direction TB
-        predict_heading("PREDICT<br/>Apply the world model to the test input"):::heading
-        components("Separating the test input · [count] components<br/>On a components call<br/>Test input box:<br/>Input │ Component │ …")
-        test("Figuring out the test input · [count] objects<br/>Test input: its own grid<br/>Each [object] box:<br/>Input crop │ Implementation │ Input state<br/>Test · Open checks, if any<br/>check │ at │ expected │ found")
-        output("Rendering the output object · [object]<br/>[object] box:<br/>Input │ Output state │ Output<br/>[object] · Open checks, if any<br/>check │ at │ expected │ found")
-        predict_heading ~~~ components ~~~ test ~~~ output
-      end
-      study ~~~ learn ~~~ predict
-    end
-
-    subgraph both["In LEARN or PREDICT"]
-      direction LR
-      states("[place] · Output states<br/>[place]: Train [pair], Train, or Test<br/>One table: id │ state properties<br/>Leading pair column if several training pairs<br/>[place] · Open checks, if any<br/>check │ at │ expected │ found")
-    end
-
-    subgraph details["Conditional displays"]
-      direction LR
-      subgraph synthesis["Optional in LEARN"]
-        direction TB
-        copies("Synthesizing Train [pair] · [count] copies<br/>· moved [distance and direction],<br/>turned [degrees]° when applicable,<br/>or · unchanged<br/>Synthesized · Train [pair] box:<br/>Input │ Synthesized input<br/>Titles add · Variation [n] after the first")
-        copies_run("Figuring out Synthesized · Train [pair]<br/>· [count] copies<br/>Each [copy] box:<br/>Input crop │ Implementation │ Input state<br/>Synthesized · Train [pair] · Output states<br/>One table: id │ state properties")
-        copy("Rendering the output object · [copy]<br/>Synthesized · Train [pair] · [copy] box:<br/>Input │ Output state │ Output<br/>If rejected: [copy] · Rejected table<br/>check │ at │ expected │ found<br/>Synthesized [copy] rejected · its drawing<br/>does not match its output state · continuing")
-        pair("Synthesized · Train [pair]<br/>Box: Input │ Output<br/>Both merged from validated copies<br/>Then: [validated] of [total] copies validated<br/>If none are kept: kept no copy · continuing")
-        copies --> copies_run
-        copies_run -->|"Per drawing"| copy
-        copies_run -->|"No drawings needed"| pair
-        copy -->|"No drawings left"| pair
-      end
-      subgraph any_section["In the current section"]
-        direction TB
-        status("Reading the status")
-        refused("Refused [tool] · [error]<br/>Adds · repeated when marked as a repeat<br/>Nucleoid code box if a diagnostic exists<br/>Issues table for other issues:<br/>check │ at │ expected │ found<br/>Shapes box, one row per shape issue:<br/>Expected · [path] │ Found · [path]"):::warning
-        repeated("Repeated [tool] · nothing changed<br/>After a repeated accepted call"):::note
-        status ~~~ refused ~~~ repeated
-      end
-      synthesis ~~~ any_section
-    end
-
-    subgraph notices["Notes and alerts"]
-      direction LR
-      subgraph messages[" "]
-        direction TB
-        waiting("Waiting for an agent at [address]<br/>Authorization: Bearer [token]<br/>Only when waiting for a client"):::note
-        turn("Agent turn [turn]"):::note
-        remark("Agent [remark]<br/>Up to 12 nonblank lines<br/>If more: … [count] more lines"):::note
-        usage("Model usage<br/>[input] input / [output] output tokens<br/>After input: ([cached] cached), if any<br/>After output: / [reasoning] reasoning, if any"):::note
-        waiting ~~~ turn ~~~ remark ~~~ usage
-      end
-      subgraph alerts[" "]
-        direction TB
-        tool_failed("Tool call [tool] failed · [first error line]"):::warning
-        retrying("Model request failed · [first error line]<br/>· attempt [attempt]"):::warning
-        stuck("Tool call [tool] repeated<br/>· refused [count] times or<br/>[count] times without a change<br/>· ending the turn"):::warning
-        unfinished("Agent turn [turn] ended without<br/>a prediction · continuing"):::warning
-        tool_failed ~~~ retrying ~~~ stuck ~~~ unfinished
-      end
-      messages ~~~ alerts
-    end
-    sections ~~~ both ~~~ details ~~~ notices
-  end
-
-  subgraph finish["When scored"]
-    direction LR
-    compare("COMPARE<br/>Expected and predicted canvases<br/>One box: Expected │ Result")
-    summary("Run complete<br/>EXACT MATCH or MISMATCH<br/>Difference [cells]<br/>Elapsed [time]<br/>Tool calls [count]<br/>Tokens [input] input / [output] output, if known<br/>· $[cost], if positive and reported")
-    compare --> summary
-  end
-
-  opening --> live
-  live -->|"On accepted submission"| submitted("Composing [count] output objects<br/>Output │ Output │ …<br/>One panel per drawing in one box<br/>If open checks were allowed:<br/>Submitted with open checks<br/>Submission · Open checks table<br/>check │ at │ expected │ found")
-  submitted --> finish
-  live -->|"On failure at any point"| failed("Run failed<br/>Error details in a failure box")
-
-  classDef heading fill:#eaf4fb,stroke:#2675a5,color:#182b3d;
-  classDef note fill:#f4f7fa,stroke:#8da3b8,color:#182b3d;
-  classDef warning fill:#fff7e6,stroke:#997542,color:#182b3d;
-  classDef failure fill:#fdf0f2,stroke:#a54051,color:#632736;
-  class start,submitted,compare,summary heading;
-  class context note;
-  class failed failure;
-  style live fill:#ffffff,stroke:#a9bacb
-  style study fill:none,stroke:none
-  style learn fill:none,stroke:none
-  style predict fill:none,stroke:none
-  style messages fill:none,stroke:none
-  style alerts fill:none,stroke:none
-```
-
-- **Display and order.** The titles and contents come from
-  [`milestones.ts`](src/reporting/terminal/milestones.ts) and its
-  [`terminal.ts`](src/reporting/terminal/terminal.ts) display helpers.
-  [`flow.ts`](src/flow.ts) opens or reopens a numbered section on a change
-  of work. Status and refusals stay in the current section, or open Study
-  if there is none. The reading steps print just their lines, not the data
-  read. Listing and reading examples appear when requested. Notes and
-  alerts are unnumbered; the repeat alert follows an accepted call's display.
-- **Test input separation.** [`progress.ts`](src/workbench/progress.ts)
-  separates the test input at startup when enabled, and
-  [`workbench.ts`](src/workbench/workbench.ts) reports it to `flow.ts`.
-  [`tools/study.ts`](src/workbench/tools/study.ts) can separate that same
-  grid on a `components` call, shown in Predict. That tool refuses requests
-  for training grids or outputs.
-- **Inside a box.** Panels share a row unless the terminal is too narrow.
-  A wide `Train [pair]` preview gets its own box. State panels print the
-  object's properties, with a matrix for its grid when present; `Input
-  state`, `Output state` and composed `Output` panels can append an
-  orientation. `Open checks` is an optional table below a step, not a step
-  of its own: `check │ at │ expected │ found`. Shape rows belong to the
-  refusal; other issues go in `Issues`.
-- **Synthesized displays.** The box names add `· Variation [n]` after
-  the first variation. The pair appears as soon as no copy needs a
-  drawing: after the output states if no drawing is needed, or after the
-  last drawing. A rejected copy gets its own table and alert and is not
-  included in the pair.
-- **Prediction handoff.** The agent reads `puzzle` again before setting
-  test objects. [`tools/study.ts`](src/workbench/tools/study.ts) returns the
-  original pairs and the current kept synthesis pairs to the agent.
-  `flow.ts` still shows the same `Reading the puzzle` step in Study without
-  printing the grids again.
-- **End of a run.** `COMPARE` and `Run complete` follow a scored
-  submission. `arc.ts` can show `Run failed` even before the header or
-  after `Run complete` if saving the run fails. A failed run exits with 1;
-  otherwise the exit status is the difference capped at 255.
-
-### Regenerate the control-flow PDF
-
-Add or change milestones in the Mermaid block above, then regenerate
-`process.pdf`; there is no separate PDF source. Use local Mermaid CLI
-(`@mermaid-js/mermaid-cli` and `mermaid`, both 11.12.0) and Chromium,
-installed outside the project. To use a system browser, set
-`PUPPETEER_EXECUTABLE_PATH` to its executable. With `mmdc` on `PATH`, run
-this in `arc/` using PowerShell. It neither starts the solver nor contacts
-a model. View the long page at fit width and check the box contents and
-arrows, not byte equality: Chromium's output can vary.
-
-```powershell
-$fence = '(?ms)^```mermaid[ \t]*\r?\n(.*?)^```[ \t]*\r?$'
-$chart = [regex]::Matches((Get-Content -Raw -Encoding utf8 README.md), $fence)
-if ($chart.Count -ne 1) { throw 'Expected one Mermaid chart in README.md.' }
-$source = [IO.Path]::GetTempFileName()
-try {
-    [IO.File]::WriteAllText($source, $chart[0].Groups[1].Value)
-    mmdc -i $source -o process.pdf --pdfFit --width 1240
-    if ($LASTEXITCODE -ne 0) { throw 'Mermaid rendering failed.' }
-} finally {
-    Remove-Item -LiteralPath $source
-}
-```
-
-## The workbench
-
-Every tool takes JSON and answers with one JSON document. OpenCode shows the
-tools to the agent as `arc_<tool>`.
-
-| Tool         | Arguments                                                                                              | What it does                                                                                                                           |
-| ------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `puzzle`     | none                                                                                                   | Original training pairs, current kept [synthesis pairs](#synthesis), and the test input with [components](#separation) when enabled    |
-| `examples`   | `id?`, `view?` (`model` or `full`)                                                                     | Lists the solved examples and what becomes of their objects, or returns one: its world model, or all of it                             |
-| `grammar`    | none                                                                                                   | The grammar of the Nucleoid code that the examples use                                                                                 |
-| `components` | `scope` (`test`), `side?` (`input`), `connectivity?`, `same_color?`, `gap?`                            | Separates the test input into connected components and measures each                                                                   |
-| `define`     | `class_declaration`, `declarations`, `output_canvas`                                                   | Sets the world model, checked by a Nucleoid run without objects                                                                        |
-| `instances`  | `scope`, `pair?`, `instances[]` (`input_instance_matrix`, `output_instance_matrix?`, `implementation`) | Sets the objects of one training pair or of the test input                                                                             |
-| `execute`    | `scope`, `pair?`                                                                                       | Runs the rules over the objects and returns their output states                                                                        |
-| `synthesize` | `pair`, `variation?`, `implementations[]?`                                                             | Makes a variation of one training pair, a moved and turned copy of each object; with `implementations`, runs the rules over the copies |
-| `render`     | `instance_name`, `output_instance_matrix`, `pair?`, `variation?`                                       | Takes the agent's drawing of one test object or of one synthesized copy, crops it and places it at the output state's `x` and `y`      |
-| `submit`     | `override?`                                                                                            | Composes the prediction from the drawings and freezes it                                                                               |
-| `status`     | none                                                                                                   | The work so far, what remains and every open check                                                                                     |
-
-`examples` is offered only with the delivery `tool`, see
-[Examples](#examples).
-
-An accepted call answers `{"ok": true, …}`. Where it applies, the answer lists
-`checks`, what does not agree with the puzzle yet, and `remaining`, the
-operations that still have work. `remaining` is data, not an order: the agent
-decides. A submission does not wait for an operation marked `optional`.
-
-A refused call answers `{"ok": false, "error": …, "issues": [{"code", "path",
-"expected"?, "actual"?}]}` and changes nothing. When Nucleoid is what failed,
-the answer also carries its `diagnostic` and the `program` it ran, so the line
-and column of the diagnostic can be read.
-
-Either answer also says `"repeated": true` when the same call has come to the
-same end before: it met the same refusal while the work stood as it does now,
-or it was carried out and left the work exactly as it is now. A tool that
-only reads, `puzzle`, `examples`, `grammar`, `components` or `status`, is
-marked only when it is refused. A call that ends the same way three times in
-a row [ends the agent's turn](#conductors).
-
-### Separation
-
-The workbench separates only the test input as it opens, before the agent is
-asked anything. `puzzle` hands the components over with the test input.
-Training inputs and outputs are still returned as grids, without component
-hints. Shortened to one training pair and one test component:
-
-```json
-{
-  "ok": true,
-  "puzzle_id": "3aa6fb7a",
-  "separation": { "connectivity": 8, "same_color": false, "gap": 0 },
-  "train": [
-    {
-      "pair": 1,
-      "input_matrix": ["…"],
-      "output_matrix": ["…"]
-    }
-  ],
-  "synthesized": [],
-  "test": {
-    "input_matrix": ["…"],
-    "input_components": [
-      {
-        "component": 1,
-        "x": 5,
-        "y": 0,
-        "width": 2,
-        "height": 2,
-        "volume": 3,
-        "colors": [8],
-        "crop": [
-          [8, 8],
-          [0, 8]
-        ]
-      }
-    ]
-  }
-}
-```
-
-A component is a group of nonzero cells that touch. Its `x`, `y`, `width`,
-`height` and `volume` are the measures that an object's statement gives, and
-its `crop` is the object's `grid`: its cells, cropped to their bounding box.
-The `crop` laid at `x` and `y` on a matrix of zeros is the object's
-`input_instance_matrix`. The `components` tool returns those matrices whole
-and lets the agent separate the test input with other options. It takes
-`scope: "test"` and an optional `side: "input"`, but no `pair`. Requests for
-training grids or outputs are refused with `invalid_arguments`.
-
-The components are a first cut, not the objects. Step 7 of
-`agent/agents/solver.md` tells the agent to start from them for the test input,
-then join or split them as the objects in the training pairs suggest. In 125
-of the 183 annotated pairs of the datasets, the objects are exactly these
-components.
-
-`workbench.separation` says how cells join at startup. `null` skips startup
-separation, so `puzzle` answers without component hints. It does not
-disable the `components` tool.
-
-| Setting        | Default | Meaning                                                               |
-| -------------- | ------- | --------------------------------------------------------------------- |
-| `connectivity` | `8`     | `8` joins cells that share a side or a corner, `4` only a side        |
-| `same_color`   | `false` | Whether joined cells must have the same color                         |
-| `gap`          | `0`     | How many cells may lie between two cells that still join, `0` to `30` |
-
-### Examples
-
-The instruction datasets are the few-shot examples. Two settings decide what
-the model sees of them:
-
-- **`few_shot.scope`** picks the datasets: `all` of them, the genesis ones
-  with the `puzzle`'s own, or `none`.
-- **`few_shot.delivery`** is the way they reach the model:
-  - `context`, the default, puts them all into its context before its first
-    step. The workbench hands them over as its protocol's instructions, one
-    JSON document, and OpenCode adds that to the system prompt of every
-    request.
-  - `tool` leaves the choice to the agent. The tool `examples` lists the
-    datasets and returns the ones the agent asks for, as their world model
-    alone or in full.
-
-The document holds every dataset whole. Shortened to one:
-
-```json
-{
-  "examples": [
-    {
-      "id": "dae9d2b5",
-      "changes": { "moved": 7, "recolored": 14 },
-      "example": {
-        "class_declaration": "…",
-        "declarations": ["…"],
-        "output_canvas": "FIT",
-        "dataset": ["…"]
-      }
-    }
-  ]
-}
-```
-
-**A model fine-tuned on the datasets** needs no examples. Set
-`few_shot.scope` to `none` and name that model, which needs an entry in
-[`agent/opencode.jsonc`](#the-agent).
-
-The `changes` of an example count what becomes of its objects between the
-input and the output, over all its pairs:
-
-| Change               | The object                                  |
-| -------------------- | ------------------------------------------- |
-| `moved`              | keeps its outline in another place          |
-| `turned`, `mirrored` | is its input figure turned or mirrored      |
-| `recolored`          | keeps its outline in other colors           |
-| `grown`, `shrunk`    | has more cells, or fewer                    |
-| `reshaped`           | has as many cells in another shape          |
-| `removed`, `added`   | is only in the input, or only in the output |
-| `unchanged`          | is the same                                 |
-
-The workbench computes them from the annotated matrices, so a new dataset
-needs no description. Step 2 of `agent/agents/solver.md` tells the agent how
-to use them: choose several related examples, not only the closest one, look
-at their world models, go through the closest ones in full, and come back for
-more whenever a rule, a refused call or an open check calls for it. It also
-says which tool takes or returns each key of an example, since they have the
-same names.
-
-### Checks
-
-A **hard check** refuses the call. An **open check** lets the call through and
-stays listed until it is resolved.
-
-| Check                                                                                                            | Code                                        | Kind |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ---- |
-| An instance matrix has its grid's size                                                                           | `shape_mismatch`                            | hard |
-| Every nonzero cell of an input instance is the grid's cell                                                       | `cell_mismatch`                             | hard |
-| An input instance has at least one cell                                                                          | `empty_instance`                            | hard |
-| No input instance holds every cell of another one                                                                | `contained_instances`                       | hard |
-| Each implementation constructs an object, under a name of its own                                                | `nucleoid_error`, `duplicate_instance_name` | hard |
-| The `x`, `y`, `width`, `height`, `volume` and `grid` an implementation gives are what the object's cells measure | `state_mismatch`                            | hard |
-| The rules give every object a state, and no other object                                                         | `no_object`, `unknown_object`               | hard |
-| Every nonzero cell of an input belongs to an object                                                              | `uncovered_cells`                           | open |
-| A training pair's output objects compose to the pair's output                                                    | `output_mismatch`                           | open |
-| A training object's output state is what its output cells measure                                                | `state_mismatch`                            | open |
-| A test object's drawing is what its output state describes                                                       | `drawing_mismatch`                          | open |
-
-A `grid` is compared when the class has it and it is a list. It must be the
-object's cells, cropped to their bounding box. Only the input states are held
-to it, since the rules leave `grid` as the object came.
-
-When an object does not fit its statement, the fault may be in its matrix. If
-other objects hold some of the same cells, a `shared_cells` issue comes first
-and names those cells and objects. Shared cells alone refuse nothing: two
-lines of one color may cross.
-
-An object that holds every cell of another one is refused, and the issue
-lists the objects it holds by index. Such an object is usually the whole
-grid, or a figure that is set once whole and once in its parts. Two objects
-with the same cells hold each other.
-
-An object whose output state has `volume` `0` is not drawn: it needs no
-drawing, and only its volume is compared.
-
-`workbench.gate` says what open checks mean for `submit`:
-
-| Gate       | A submission with open checks                                 |
-| ---------- | ------------------------------------------------------------- |
-| `strict`   | is refused                                                    |
-| `override` | is refused unless the agent passes `override: true` (default) |
-| `off`      | passes                                                        |
-
-A submission is always refused while a step is missing: objects that are not
-set, rules that have not run under the current world model, or a test object
-without its drawing. Synthesis is never such a step.
-
-### Synthesis
-
-Synthesis makes more pairs from the training pairs, so that the agent can
-try its rules on objects the puzzle does not show. It is a tool the agent
-uses between learning and predicting:
-
-1. **Copies.** `synthesize` with a `pair` makes a variation of that training
-   pair: a copy of each of its objects, moved and then turned as a routine
-   says. The copies share one canvas, which starts as large as the pair's
-   input and grows to hold them all. The answer lists each copy with its
-   name, `<object>s<variation>`, its place and size, and its cells.
-2. **Statements.** `synthesize` with `implementations` takes one statement
-   for each copy, in any order: the name a statement gives its object says
-   which copy it constructs. The rules run over the copies, and the answer
-   returns each copy's output state.
-3. **Drawings.** `render` takes the drawing of a copy as it takes that of a
-   test object. A copy whose output state has `volume` `0` needs none.
-4. **The synthesized pair.** Once no copy waits for a drawing, the copies
-   whose drawings agree with their output states make up a pair: their
-   inputs merged, and their outputs merged and framed by the output canvas.
-   The terminal shows it, and the log keeps it under `synthesized`.
-
-Before setting test objects, the agent rereads `puzzle`. Its `train` still
-holds only the original pairs, in puzzle order. Beside it, `synthesized`
-lists the kept pairs as of that read, each with its source `pair`,
-`variation`, `input_matrix` and `output_matrix`. A variation contributes
-only once settled under the current model and only if at least one copy
-validated. In a mixed result, only the validated copies make up the grids.
-Pending, wholly rejected and stale variations contribute nothing; if none
-are kept, the list is empty. The agent refreshes this reference after
-changes to the model, training objects or synthesis. These pairs do not
-enter training replay, test execution or composition.
-
-| Check                                                                                                    | Code                                                              | What follows                                 |
-| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------- |
-| Each copy has one statement, under the copy's name                                                       | `unknown_instance`, `duplicate_instance_name`, `missing_instance` | The call is refused                          |
-| The `x`, `y`, `width`, `height`, `volume` and `grid` a statement gives are what the copy's cells measure | `state_mismatch`                                                  | The call is refused                          |
-| Nucleoid takes the statements and the rules, and the rules give every copy a state                       | `nucleoid_error`, `no_object`, `unknown_object`                   | The call is refused                          |
-| A copy's drawing is what its output state describes                                                      | `drawing_mismatch`                                                | The copy is left out of its synthesized pair |
-
-Synthesis stands beside the puzzle: it opens no check, and `remaining` marks
-its steps `optional`. A copy has no expected output, so what a variation
-shows is whether the rules run over objects in other places and
-orientations, what they make of them, and whether the agent's drawings fit
-the states.
-
-A new world model makes a variation's states stale until its statements are
-handed in again. New objects for a training pair forget that pair's
-variations. A name that several objects share needs `pair`, and where
-needed `variation`, to say which copy `render` draws.
-
-`workbench.synthesis.routines` lists the routines; a variation's number
-counts them from 1. The default is one routine: one cell right, one cell
-down, a quarter turn clockwise.
-
-```json
-{
-  "workbench": {
-    "synthesis": { "routines": [{ "x": 1, "y": 1, "rotation": 90 }] }
-  }
-}
-```
-
-A run without `synthesize` in `workbench.tools` offers none of this.
-
-### What stays with the program
-
-The agent manages the flow. It does not get to decide the following.
-
-- **The expected output.** It never enters the workbench. `flow.ts` reads it
-  after the prediction is frozen.
-- **The answer grid.** No tool takes one. The prediction is composed from the
-  drawings, each placed where the rules put its object.
-- **The state.** Only an accepted call changes it, a refused call changes
-  nothing, and nothing changes after `submit`.
-- **The score.** The agent is told that the prediction is frozen, never
-  whether it is right.
-
-## Layout
-
-```
-arc.ts                     Entry point: arguments, exit status, failure box
-arc.config.json            The default configuration, every setting spelled out
-agent/
-  opencode.jsonc           OpenCode: the model, the tool server, the tool policy
-  agents/solver.md         The agent: its instructions and its permissions
-src/
-  app.ts                   Composition root: builds a run from a configuration
-  flow.ts                  One run: workbench, conductor, milestones, score
-  builtins.ts              Imports every built-in implementation
-  conductor/               Who manages the flow
-    conductor.ts             The contract, the agent events, the registry
-    opencode.ts              Runs an OpenCode agent, turn by turn
-    opencode-host.ts         Starts the thread that hosts OpenCode, and talks to it
-    opencode-worker.ts       That thread: one OpenCode, one session at a time
-    opencode-events.ts       Reads OpenCode's events, counts repeated calls
-    attach.ts                Waits for an agent that is started elsewhere
-  workbench/               What the agent works with
-    workbench.ts             Dispatches calls, keeps the trace, answers refusals
-    progress.ts              The components, the world model and the objects so far
-    findings.ts              The checks
-    tool.ts                  The `@tool` decorator, `Rejection`
-    toolset.ts               The base of a tool set, `open` and `defined`
-    nucleoid.ts              Runs the rules for the tools; a Nucleoid failure becomes a refusal
-    tools/study.ts           puzzle, examples, grammar, components, status
-    tools/modeling.ts        define, instances, execute
-    tools/synthesis.ts       synthesize
-    tools/composition.ts     render, submit
-    schema.ts                The arguments of each tool
-    few-shot.ts              The examples as one JSON document
-    server.ts                The tools over HTTP, as a Model Context Protocol server
-    events.ts, settings.ts   What a call shows; the tool names and gates
-  catalog/                 Writes `dataset.pdf`, with a PDF writer of its own
-  nucleoid/                Runs Nucleoid programs; composes them from a world model
-  domain/                  Grids, the world model, object states, changes, variations, schemas
-  data/                    Puzzles, instruction datasets, the grammar
-  config/                  The configuration schema, loader and environment files
-  core/                    Registry, decorators, validation, errors
-  reporting/               Milestones, the terminal reporter, the run log
-  dataset/                 The instruction datasets, one JSON file each
-arc.ebnf                   The grammar of the code in the instruction datasets
-process.pdf                The Mermaid diagram in this README; generated
-dataset.pdf                Every instruction dataset, for reading; generated
-data/                      The ARC puzzles
-docs/                      One progress record for each puzzle worked on
-run-puzzles.ps1            Solves several puzzles at once
-```
-
-## Configuration
-
-`arc.config.json` holds every setting with its default. A setting left out
-takes its default, an unknown key is an error, and `bun start --print-config`
-prints what a run would use. Paths start from this directory.
-
-| Setting                        | Default      | Meaning                                                            |
-| ------------------------------ | ------------ | ------------------------------------------------------------------ |
-| `puzzle_id`                    | `9af7a82c`   | The puzzle a run without an ID solves                              |
-| `paths`                        | see the file | Puzzles, datasets, grammar, dataset PDF, logs, environment files   |
-| `few_shot.scope`               | `all`        | `all`, `none`, or `puzzle`: the genesis ones and the puzzle's own  |
-| `few_shot.delivery`            | `context`    | `context`: all from the start; `tool`: the ones the agent asks for |
-| `reporter`                     | `terminal`   | What shows the run                                                 |
-| `nucleoid`                     | `process`    | What runs Nucleoid: `executable`, `timeout` (seconds)              |
-| `conductor`                    | `opencode`   | Who manages the flow                                               |
-| `workbench.tools`              | all eleven   | The tools the agent is offered; `submit` must be among them        |
-| `workbench.gate`               | `override`   | What open checks mean for a submission                             |
-| `workbench.separation`         | touching     | Startup [separation](#separation) of the test input; `null` skips  |
-| `workbench.synthesis.routines` | one routine  | How each variation moves and turns the objects of a training pair  |
-
-`reporter`, `nucleoid` and `conductor` each select a registered
-implementation, by name alone or as `{"use": name, "options": {…}}`.
-
-### Conductors
-
-**`opencode`** runs the agent with OpenCode's SDK, one message a turn.
-`package.json` names the exact version of the SDK, because another one may
-tell the model something else.
-
-The turns share one session, the conversation that the model sees, unless the
-agent repeats itself. A model that finds its own calls in the conversation can
-go on making them: a refused call, or a round of accepted calls that leaves
-the same checks open each time. So the turn ends when the same call ends the
-same way for the third time in a row: refused as before, or carried out
-without a change to the work. The next turn starts a new session. A call's
-count starts over when it ends another way or the work has changed. A call
-that only reads counts only when it is refused. In the new session the model
-sees its instructions, the examples and the message with its work so far, and
-nothing of what it repeated. The terminal says when this happens, and the log
-lists the `sessions` of the run.
-
-| Option        | Default                         | Meaning                                                                           |
-| ------------- | ------------------------------- | --------------------------------------------------------------------------------- |
-| `agent`       | `solver`                        | The agent file, `<config>/agents/<agent>.md`                                      |
-| `model`       | `openrouter/qwen/qwen4-35b-a3b` | The model, as OpenCode names it                                                   |
-| `config`      | `agent`                         | The directory OpenCode reads its configuration and agents from                    |
-| `home`        | `.opencode-home`                | Where OpenCode keeps the sessions and data of these runs                          |
-| `workspace`   | `null`                          | Where each run gets its working directory; `null` picks a shared system directory |
-| `turns`       | `3`                             | How many messages the agent may get                                               |
-| `repeats`     | `3`                             | How often in a row the same call ends the same way before the turn ends           |
-| `timeout`     | `3600`                          | Seconds the agent may take over all its turns                                     |
-| `environment` | `["OPENROUTER_API_KEY"]`        | The variables OpenCode inherits besides the system's own                          |
-
-**`attach`** starts no agent. It prints where the workbench listens and the
-`Authorization` header a request must carry, and waits until some agent has
-submitted. Any client of the Model Context Protocol can attach: Streamable
-HTTP, JSON answers, no session. Its options are `agent` and `model`, the
-names the header and the log show, and `timeout`. The run cannot end the turn
-of such an agent: when it repeats a call, it only reads `"repeated": true`.
-
-Whether the examples reach the agent's model is up to its client, which may
-cut or leave out a server's instructions. With the delivery `tool`, the agent
-asks for them instead:
-
-```json
-{
-  "conductor": { "use": "attach", "options": { "timeout": 600 } },
-  "few_shot": { "delivery": "tool" }
-}
-```
-
-### The agent
-
-`agent/` is all OpenCode reads. It runs in a thread of this process, and yet
-apart from everything else on the machine:
-
-- **Its own configuration.** Only `agent/` applies. Project and global
-  OpenCode configuration, and Claude Code's files, are switched off.
-- **Its own home.** Sessions, data, cache and state go to `.opencode-home/`,
-  so a run sees no login or session of an OpenCode of your own. The key comes
-  from the environment.
-- **An empty working directory**, made for the run under a path that names
-  nothing private and removed afterwards. OpenCode tells the model this path.
-- **A short environment.** The thread sees the system's variables, the proxy
-  ones, and those named in `environment`. Nothing else of this process's
-  environment reaches it.
-- **Only the workbench's tools.** The agent's permissions and the
-  configuration's policy both deny everything but `arc_*`: no files, no
-  shell, no web. A call that a changed agent file leaves to a person is
-  refused, since nobody is there to ask.
-- **The tools first.** The model is asked nothing before OpenCode has the
-  workbench's tools. Without them after 30 seconds, the run fails.
-- **Nothing left behind.** OpenCode opens no port, and its thread ends with
-  the run.
-
-`agent/opencode.jsonc` declares the default model and pins its request
-fields: temperature `0`, `top_p` `1`, `top_k` `1`, seed `42`, no reasoning,
-and the one provider `venice/fp8` without fallbacks. Another model needs an
-entry there, then `--model`. The prices in the entry only feed the
-cost that the summary shows.
-
-`agent/agents/solver.md` holds the agent's instructions and `steps`, the
-number of model requests one message may take.
-
-### What the model reads
-
-The [ARC instructions](../.claude/rules/arc.instructions.md) ask for JSON in
-every message, with the exceptions an agent cannot work without. These are all
-of them:
-
-- **Prose that the solver writes:** the instructions in
-  `agent/agents/solver.md`, and the descriptions of the tools and their
-  arguments.
-- **Prose that OpenCode writes:** the model's name, the date, the working
-  directory, and its own answers when a call never reaches the workbench:
-  an unknown tool, arguments that do not match a tool's schema, or the step
-  limit.
-- **JSON, for everything else:** the examples, the task message, the message
-  that tells the agent to go on, and every answer of the workbench, with error
-  codes and field paths instead of explanations. Nucleoid's own diagnostics
-  have a JSON field of their own.
-
-The few-shot examples are all instruction datasets, the running puzzle's
-own included. The `puzzle` answer's `synthesized` pairs are produced during
-the run and do not change that library.
-
-## Decorators
-
-| Decorator                  | Where                           | What it does                                                  |
-| -------------------------- | ------------------------------- | ------------------------------------------------------------- |
-| `@tool(definition)`        | every tool method               | Offers the method to the agent and checks its arguments       |
-| `@requires(check)`         | every tool but `status`         | States a precondition: `open`, `defined`                      |
-| `@serialized`              | `Workbench.call`                | Runs the calls an agent sends at once one at a time, in order |
-| `@recover(handler)`        | `Workbench.dispatch`            | Turns a refused call into the answer the agent reads          |
-| `@retry(policy)`           | the OpenCode conversation       | Gives the agent another turn while it has not submitted       |
-| `@timed(report)`           | `Flow.solve`                    | Measures the run for the summary                              |
-| `@memoize`                 | the examples, the grammar       | Reads a file once                                             |
-| `@registry.register(name)` | conductors, runtimes, reporters | Makes a class selectable by name in the configuration         |
-
-They are standard (TC39) decorators, which `tsx`, `tsc` and Bun all run.
-
-## Extend
-
-**A tool.** Add a method to a tool set, or a tool set to `Workbench`:
-
-```ts
-@tool({ name: "palette", description: "…", input: PaletteInput })
-@requires(open)
-palette({ scope, pair }: PaletteInput): Promise<Answer> { … }
-```
-
-Then add its name to `TOOL_NAMES` in `workbench/settings.ts`, a `Display` kind
-in `workbench/events.ts`, and the milestone that shows it. `@tool` goes above
-a method's other decorators. A tool that changes nothing says `reads: true`
-in its definition, so that carrying it out again is not counted as a repeat.
-
-**A conductor.** Implement `Conductor`, register it, and import the module in
-`builtins.ts`:
-
-```ts
-@conductors.register("my-agent", Options)
-export class MyAgent implements Conductor { … }
-```
-
-A conductor displays nothing. It reports `AgentEvent`s, and `flow.ts` calls
-the milestones.
-
-## Limits
-
-- **The canvas.** The output is composed on a canvas that starts as large as
-  the input and grows where an object reaches past it; `FIT` crops it to
-  what is drawn. A blank row or column at the edge of an expected output is
-  out of reach either way. With their own annotations, the datasets of
-  `8be77c9e` and `fafffa47` therefore do not compose to an exact match.
-- **Lenient Nucleoid.** A rule that misspells a property often runs without
-  an error and yields a wrong state. The checks catch what the training
-  pairs can show, not more.
-- **Cost.** An agent takes many model requests for one puzzle, each with the
-  conversation so far and with the examples in its context. On 19 December
-  2026 those were 34 datasets in 267,545 characters, and a first request with
-  them took 134,747 tokens of the default model, against about 4,600 without.
-- **Loops.** The default model answers at temperature 0 and can go round in
-  circles. On 19 December 2026 a run on `3aa6fb7a` made the same two refused
-  calls 132 times each, which took $0.78 of its $0.86 and ended only when
-  OpenCode shortened the conversation. On 20 December a run on the same puzzle
-  defined the same world model, set the same object and ran the rules 15
-  times, each time with the same open check, until the step limit ended the
-  turn. That is why a call that is refused the same way, or carried out
-  without a change, for the third time in a row
-  [ends the turn](#conductors). Whether the model does better in a new
-  session is not measured yet. Calls that differ a little each time, and calls
-  that only read, go on until the limits on steps, turns and time.
-- **Components.** The separation joins cells that touch, whatever their
-  colors. Figures that touch come as one component, and a figure in several
-  parts comes as several: in 58 of the 183 annotated pairs of the datasets,
-  the objects are not the components. The agent is told to join and split
-  test components as needed. Whether a model does so is not measured: the
-  one real run with components, on `3aa6fb7a`, needed neither and also had
-  training components. Before separation was restricted to the test input,
-  components made the `puzzle` answer larger by 1,490 characters for the
-  median training puzzle and by 16,046 for the largest.
-- **Room.** The default model has 500,000 tokens of context, which about a
-  hundred datasets of that size would fill. From then on, the examples need
-  the delivery `tool`, a narrower scope or a model fine-tuned on them.
-
-## Verification
-
-The repository keeps no automated tests for the ARC project. The solver is
-checked with `bun run typecheck`, `bun run lint`, and offline runs that call
-no model:
-
-- **The workbench.** The annotations of all 30 puzzle datasets were played
-  through the tools, as an agent with their answers would. Every call was
-  accepted, and 28 predictions matched exactly; the other two are the canvas
-  limit above.
-- **Synthesis.** The copies and the synthesized pairs equal those that the
-  fixed pipeline's own functions made, on every annotated pair of the
-  datasets and every pair of its run logs: 1,508 variations under seven
-  routines, and 40 pairs. From nine of those logs, the statements and drawings
-  recorded for synthesized instances were played through the tools: all 48
-  output states equal the recorded ones, and all 48 drawings were validated.
-  One recorded variation was refused, because a statement in it gives the place
-  of the object it was copied from. With statements rewritten mechanically from
-  the annotated ones, the rules ran over the copies of 114 of the 120 training
-  pairs; the datasets' own validation rules refused the other six rewrites.
-  On an offline `3aa6fb7a` replay, `puzzle` returned a mixed and a fully
-  validated variation beside both originals, omitted both after a model
-  revision, and returned only the one revalidated before setting test
-  objects. The replay matched exactly in 40 calls, and in 13 with synthesis
-  disabled.
-- **The shape check.** The statements of all 310 objects of the 34 datasets
-  passed it, and so did matching statements of a copy of each, moved and
-  turned. A statement with another shape in the same box was refused for each
-  of the 310, and for its `grid` alone.
-- **Separation.** Before separation was restricted to the test input, the
-  5,505 components that `puzzle` returned for all 400 training puzzles,
-  1,702 inputs, matched an independent flood fill, and their crops laid at
-  their places rebuilt every input. In 16 of the 30 puzzle datasets the
-  annotated objects are the components in every pair. With each object's
-  matrix built from its component alone, every call for those 16 was accepted
-  and all 16 predictions matched exactly, and what their 92 annotated
-  statements say of place, size, volume and `grid` is what the component gives.
-  With test-only separation, the offline `3aa6fb7a` replay still matched exactly,
-  replaying both training pairs and validating both copies in one variation.
-- **Objects that hold others.** No annotated pair of the 34 datasets has one,
-  and the objects of all 183 pairs were accepted. With the first object of a
-  pair given the cells of the second one as well, the call was refused, and
-  the issue named that object, in each of the 72 pairs with two objects or
-  more.
-- **Examples.** The `changes` of all 34 datasets, 310 objects, equal those of
-  a second computation that shares no code with the first. In runs against the
-  scripted model described next, the system prompt of every request held each
-  dataset in scope exactly once, equal to its file, and no path of this
-  machine but the run's own.
-- **OpenCode.** Runs went end to end through the SDK, version 2.4.5,
-  against a scripted stand-in for the model, with every outbound connection
-  refused and recorded. They covered two puzzles solved exactly, refused
-  calls, the synthesis of every training pair, a run without the
-  `synthesize` tool, a second turn, an agent that never submits, the step
-  limit, tools outside the workbench, a call left to a person, an unknown
-  agent, an unknown model, a rejected key, a failing model, the time limit,
-  and a workbench that is slow, cannot be reached or refuses the token.
-  Nothing reached outside the machine, and no process or directory was left
-  behind. Six runs at once shared one OpenCode home and were all exact.
-- **Repeated calls.** Against the same stand-in, the calls of the run in
-  [Limits](#limits) ended their turn after eight model requests, and the calls
-  with which that run solved the puzzle then solved it in a new session. Loops
-  on an unknown tool, on malformed arguments and on arguments of the wrong type
-  ended too, as did one with accepted calls in between and one of four equal
-  calls in a single request. No request followed the last refusal. A
-  submission refused nine times while the work went on ended nothing, and
-  neither did a run whose only refusals came from the step limit. The 75 calls
-  of the run of 20 December in [Limits](#limits), made one by one, ended their
-  turn after the nineteenth, when one `define` had ended the same way three
-  times in a row, and the puzzle was then solved in a new session. Two of the
-  calls before it set an object that holds another and were refused. A round
-  of accepted calls that every session repeated ended all three turns and the
-  run. A loop of `status` calls ended only at the step limit.
-- **The dataset PDF.** `dataset:pdf` writes the same bytes as the generator of
-  the fixed pipeline did for the same datasets and text.
-- **`attach`.** A protocol client listed the tools, solved a puzzle, and was
-  refused without the token, with a browser's `Origin` header, on another
-  path and with `GET`.
-
-Only a few runs with a real model have been made, four of them on `3aa6fb7a`
-with the delivery `context`, and none used `synthesize`. Three came before the
-components: exact in 289 calls for $0.86, wrong in 4 cells in 18 calls for
-$0.04, and, with the shape check and the limit on repeated refusals, exact in
-75 calls for $0.22. The fourth, on 20 December 2026, had the components with
-the puzzle: exact in 13 calls and 64 seconds for $0.03. Every object it set
-was a component it had been given, and its one refused call held two matrices
-that each lacked a cell of their component. No object held another and no
-call was repeated, so the two newer checks had nothing to do. Four runs show
-no trend: the first two had the same code and settings. How well an agent
-solves puzzles this way is not measured.
+## Terminal presentation
+
+The terminal uses light and dark grey styling with a small bright green `nuc` wordmark
+from [Nucleoid's avatar](https://avatars.githubusercontent.com/u/87045767?s=96&v=4).
+The header title is **Nucleoid - Logic Language for World Models 🌱🐋🌍**.
+It displays the runtime version reported by the Nucleoid executable's `--version`
+option, using the same `NUCLEOID_EXECUTABLE` selection as program execution.
+Two blank rows pad the header content above and below.
+The header content is centered as one group, with its left inset set to
+50% of the unused horizontal space. Its first two rows pair the unboxed
+wordmark on the left with the title and `Inspired by Nature` on the right.
+After a blank line, the workflow, the runtime version, and grey
+`Run time (UTC) <ISO-8601 timestamp>` and `Puzzle <puzzle-id>` lines share the
+same text column. The UTC timestamp is captured when the header is rendered.
+When the run uses `--only-puzzle-dataset`, a grey line naming that
+flag follows the puzzle line; otherwise the header does not mention the flag.
+Narrow terminals use smaller artwork and stack the header when both
+columns cannot fit. Artwork is embedded, with
+no image downloads during a run. Square corners, straight grey borders, light
+grey headings, and dark grey secondary text carry the theme throughout the run.
+Warnings and errors retain their semantic colors, and ARC color IDs `0` through
+`9` keep their standard grid palette.
+Declaration/implementation code and JSON/object-state content use bright white,
+except an object state's `grid`, which shows as a colored matrix with row and
+column coordinates, as grid panels do, rather than as nested lists; panel
+frames, titles, and matrix colors retain their existing styling.
+Panels expand up to 120 terminal columns, shrinking to fit narrower windows.
+
+Immediately after the header, a puzzle preview shows the training input/output
+pairs side by side, with the test input below. Narrow windows wrap complete
+pairs onto additional rows; an oversized pair shows its `Input` and `Output`
+panels in one box titled `Train <n>`, splitting wide grids into column
+sections instead of dropping cells. The opening preview never receives or
+displays the expected test output, which appears only in the final
+Expected/Result comparison.
+
+Numbered learning/prediction stages, boxed declarations and object states,
+and color-coded ARC grids with row/column coordinates keep the run readable.
+Milestone steps and panel titles include stage-local subnumbers, such as
+`1.1 Inducing declarations`, restarting at each stage and run. Repeated
+milestones retain the same second number and add a third occurrence number,
+such as `1.3.1` and `1.3.2` for training-object segmentation. Continued grid
+panels keep the same full number. The declarations header includes the
+output canvas instead of adding a separate milestone.
+
+The terminal always displays by group and side by side, as the data is
+generated. Related panels share one box, one column per panel, each under its
+own numbered title, rather than following one another as separate boxes, and
+a result appears once, in its group, rather than on its own before a later box
+repeats it. A step that works on data its own results do not show opens with
+that data, before its model call, and every other box prints as soon as its
+last result exists, never held back for a later step or summary. A box for one
+instance names the instance once, in a title row above the columns. Each
+`Segmenting training objects` step opens with the training pair it segments,
+before the model call: one box titled `Train <n>`, as in the puzzle preview,
+holds the pair's full `Input` and `Output` matrices side by side, such as
+`1.4.1 Input` and `1.5.1 Output` under
+`1.3.1 Segmenting training objects · Attempt 1`.
+The pair's segmented objects then share one box with a row per object, its
+`Input` beside its `Output`, such as `1.6.1 Input` and `1.7.1 Output`;
+segmented-object panels use `Input` and `Output` without object-number labels.
+Each encoded instance shows its `Input crop`, `Output crop`,
+`Implementation` and `Input state` side by side, `1.10.1` through `1.13.1` for
+the first one. Each segmentation step and each state table names the attempt
+it belongs to, such as `1.14 Learning · State · Attempt 1`. When a training
+attempt fails, for example because a rule throws, a yellow
+`⚠ Training attempt <k> failed · <error> · retrying` alert follows outside any
+box, and segmentation starts again at the pair that failed under the next
+attempt, its steps continuing their numbering; a third failure stops the run
+with the error's failure box. Each failed attempt is recorded as `REJECTED`
+with its `error`, the pair's `input_matrix` and the `instances` segmentation
+returned, copied before encoding adds to them. The run log lists the records in
+`attempts`, and every later segmentation prompt, the test input's included,
+receives them as `rejected_attempts`. After
+the last `Learning · State` table, a
+`Synthesizing training pairs` step precedes the synthesis call. A synthesized
+pair keeps one canvas: it starts at its training pair's input size and grows
+only when an object, moved one cell right and down and turned a quarter turn,
+needs more room, and every synthesized `Input`, like the `canvas_width` and
+`canvas_height` of the pair's Nucleoid runs, has its size. Each synthesized
+instance's output is then rendered as a test object's is, starting at that
+canvas and growing when the object reaches past it, under
+its `Rendering the output object · <instance>` step, and the instance shows
+as soon as it is generated, before the next one is rendered. An instance that
+passes validation shows one box titled `Synthesized <n> · <instance>`, where
+`<n>` numbers its synthesized pair: its full-size `Input` and `Output`
+matrices side by side, then its `Output state`, such as `1.17.1 Input`,
+`1.18.1 Output` and `1.19.1 Output state` for the first one. When validation
+rejects the instance, because its `Output state` and the measured placed
+output disagree on `x`, `y`, `width`, `height` or `volume`, a red `✗` step
+shows instead, such as
+`1.20.1 Rejected <instance> · Output state ≠ Placed output · volume 5 ≠ 4`
+when the first pair's second instance is rejected, naming each disagreeing
+property with the state's value first, followed by one box titled with the
+instance that holds the same three panels. Synthesis never retries what
+fails. When rendering or validating an instance throws, a yellow
+`⚠ Synthesis of <instance> failed · <error> · continuing` alert follows its
+step, then one box titled with the instance that holds its `Input` and
+`Output state`, and its pair continues without it. When anything else in a
+synthesized pair throws, such as a model call that encodes a moved and turned
+copy, a rule that throws for one of them in the pair's Nucleoid run, or the
+merge, a yellow `⚠ Synthesis from Train <n> failed · <error> · continuing`
+alert shows instead of that pair, naming its training pair as the `Train <n>`
+box does, and synthesis continues with the next one. As soon as a synthesized
+pair's last instance has been validated, rejected or dropped, a pair with at
+least one validated instance shows one box titled `Synthesized <n>`: the
+pair's full `Input` and `Output` side by side, merged from its validated
+instances, such as `1.20.1 Input` and `1.21.1 Output` for the first pair when
+none of its instances is rejected. `Matrix.canvas` then frames only that
+merged `Output` with the induced `output_canvas`, as it frames the predicted
+test output: `EXACT` leaves it unchanged, and `FIT` crops it to its objects.
+After the last pair, a
+`<count> training pairs synthesized` step (`pair` for one) closes the
+synthesis. Model token usage remains attached to its active
+milestone. Instance-specific steps, and the headers of instance panels shown
+on their own, include the instance name.
+
+In the prediction, each attempt opens with a
+`2.1 Segmenting the test input · Attempt <k>` step. The `Test input` then shows
+in its own box (`2.2 Test input`), and then one box shows the groups that
+`Matrix.separate` splits it into side by side, `2.3.1 Group`, `2.3.2 Group`, …,
+before the model segments each group. A
+`<count> objects identified` step (`object` for one) then shows the segmented
+test objects' `Input` panels side by side in one box (`2.5.1`, `2.5.2`, …).
+Each test object's `Instantiating <instance>` step, such as
+`2.8.1`, is followed by one box with its `Input crop`, `Implementation` and
+`Input state` side by side, `2.6.1`, `2.7.1` and `2.9.1`; if that
+instantiation fails, the crop and implementation still print before the error.
+When the rules then fail on the test objects, for example because one throws, a
+yellow `⚠ Test attempt <k> failed · <error> · retrying` alert follows and the
+test input is segmented again under the next attempt; its steps keep their
+numbers, repeated panels continue their occurrence numbers, and a third failure
+stops the run with the error's failure box. Test attempts count from 1 and get
+their own three tries, whatever the training needed. Each failed test attempt
+is recorded like a training one, with the test input and its segmented
+objects, after the training's records: every later test segmentation prompt
+receives them all as `rejected_attempts`, and the run log lists them in
+`attempts`. After the `Prediction · State · Attempt <k>` table,
+whose rows are the objects' output states, each object's `Rendering the output object · <instance>` step opens with the
+object it renders, before the model call: one box titled with the instance
+holds its full-size `Input` beside its `Output state`, such as `2.12.1 Input`
+and `2.13.1 Output state · ↗️ 45°` under `2.11.1`. The synthesized instances'
+rendering steps in the learning stage show no such box, because each one's own
+box, `Synthesized <n>` or its rejection box, shows its input and output state
+as soon as it is rendered. Once every object is rendered, a
+`<count> output objects composed` step (`object` for one), `2.14`, shows every
+object's full-size `Output` side by side in one box, in the table's order,
+such as `2.15.1 Output · ➡️ 90°`.
+Each `Output` header there shows the object's output orientation as an arrow
+emoji and its degrees, and every input- and output-state header, in both
+stages, shows the orientation of the state it displays the same way, such as
+`2.9.1 Input state · ⬆️ 0°` under its instance's title row. An orientation
+that is not a multiple of 45 degrees shows `🧭` instead of an arrow, and an
+object without a numeric `orientation` adds nothing to the header.
+Side-by-side boxes use only the width their panels need. When a row does not
+fit the window, code and state columns wrap first, down to 40 characters,
+a state's grid keeping its full width, and then whole panels move onto further
+rows of the same box.
+Grid headers and the preview's matrix labels omit the grid's dimensions; its
+row and column coordinates show its size.
+Wide grids split into column panels rather than dropping cells; inside a
+side-by-side box, a grid wider than the window splits into column sections
+within its own column, and so does a state's grid. The final
+comparison shows **Expected** and **Result** side by side in one box, Expected
+first, followed by an
+exact-match badge in green or a mismatch badge in red, the unchanged difference
+score rendered with keycap digit emojis and padded to at least two digits
+(`0️⃣0️⃣` for zero, `0️⃣7️⃣` for seven). Larger scores retain every digit.
+Elapsed time is prefixed with `⏱️`.
+Model token usage stays visible underneath the active step, and failures go to
+standard error with a boxed stack trace.
+
+Colors follow the terminal automatically. Set `NO_COLOR=1` for uncolored output;
+redirected output is uncolored unless `FORCE_COLOR=1` is set. Styling uses
+Node.js's built-in utilities. `string-width` measures terminal display cells,
+and `wrap-ansi` wraps long output without breaking colors. In interactive
+output, summary boxes pin the right border, and side-by-side boxes every
+column rule, to a terminal column instead of relying on font-dependent emoji
+widths. Redirected output uses whitespace
+padding without cursor commands. Difference scores wrap between whole keycap
+emojis, reserving PowerShell's three buffer cells per digit on Windows.
+Formatting does not change
+prompts, programs, matrices, provider settings, or scoring.
+
+Milestone functions in `src\lib\milestone.ts` mark each point in a run that shows
+output, such as a stage, a step about to start, or a step's result, and are the
+only callers of the `src\lib\terminal.ts` renderer. `src\flow.ts` calls every
+milestone of the learning, augmentation, and prediction stages itself, before
+or after the step it marks, so `src\learning.ts`, `src\augmentation.ts`,
+`src\prediction.ts`, and `src\object.ts` display nothing. Elsewhere, only the
+OpenRouter client shows each model call's usage and cache alert, and the entry
+point the failure box.
+
+`milestone.state` displays one `Learning · State · Attempt <k>` table for each
+training pair, once the pair's instances are encoded, and one
+`Prediction · State · Attempt <k>` table for the test objects before their
+outputs are rendered, where `<k>` is the attempt whose rules ran. The
+synthesized pairs get no state table. Each row is an object that `Object[:]`
+returns after the declarative rules run, with `id` first and then one column
+per property in the order first reported by the runtime. Strings stay quoted,
+and a property that an object lacks shows a grey `—`. The `grid` column shows
+each object's grid as a colored matrix with row and column coordinates, and
+once a row spans more than one line, rules separate the rows. Numeric
+`orientation` values include the same direction emoji and degrees used by
+state headers. Present `time` values are prefixed with `⏱️`.
+
+State tables are compact and never split into continued panels. Cells omit
+horizontal padding, and column widths share the available space so all
+properties stay in one table. Headers and values wrap without truncation,
+while the `grid` column keeps its full width. Small tables use only the width
+their content and title need. When the other columns are down to their minimum
+character widths and the table still does not fit, the grid splits into column
+sections within its cell, down to one column per section. If even that cannot
+fit a narrow terminal, the single table extends beyond that width rather than
+hiding columns.
 
 ## Instruction datasets
 
-The instruction datasets in `src/dataset` are the few-shot
-[examples](#examples) of every run: the model has them all in its context from
-the start, or the agent asks for them one by one. An example has every
-property of its file and its full-canvas matrices. `DatasetDirectory` in
-`src/data/library.ts` reads every `dataset.<id>.json` file directly in that
-directory, sorted by filename, once per run, and checks it against
-`InstructionDatasetSchema` in `src/domain/schema.ts`. A file that does not
-match stops the run: before the agent starts, or, with the delivery `tool`,
-when it first asks for an example. New datasets need no import or
-registration.
-
-By default, a run takes all instruction datasets, including the shared
-genesis examples, whichever puzzle it solves. The
-[`--only-puzzle-dataset`](#run) flag, or `few_shot.scope` set to `puzzle`,
-narrows them to the genesis datasets and the running puzzle's own
-`dataset.<puzzle_id>.json`. Puzzle datasets are recognized by their
+The synchronous `document()` function in `src\dataset\dataset.ts` reads every
+regular JSON file directly in that directory on each call, independently of
+the working directory. Files are sorted by filename; extension matching is
+case-insensitive, and `.env` files are excluded. By default, every run
+receives all instruction datasets, including the shared genesis examples, and
+the puzzle-ID argument does not filter the files. With its second argument,
+`only_puzzle_dataset`, set to `true`, as the
+[`--only-puzzle-dataset`](#development) flag does, `document()` keeps the
+genesis datasets and the running puzzle's own `dataset.<puzzle_id>.json`, and
+drops every other puzzle's dataset. Puzzle datasets are recognized by their
 eight-digit hexadecimal ARC IDs and matched case-insensitively; every other
-file counts as a genesis dataset.
+file counts as a genesis dataset. The genesis puzzle has no dataset of its
+own, so it then receives only the genesis datasets. Each file
+is minified by removing whitespace between JSON tokens; string contents,
+numbers, and key order stay exactly as written. The return value is one JSON
+array, with a separate entry per file. New JSON files need no additional
+imports or registration in the loader. An unreadable directory or file fails
+explicitly. `document()` does not parse the files, so it passes malformed JSON
+through. `llm.generate` parses that array for its `few_shot_examples`
+message, so a malformed dataset fails the run at its first model call, before
+any request, with a JSON syntax error that does not name the file.
+
+Each model call can pass `llm.generate` a `few_shot` function that maps every
+instruction dataset to only the properties of that call's own prompt; a call
+without one receives every instruction dataset with all its properties. A call
+that sends `train` builds it and its few-shot examples with the same
+projection, so both carry the same properties in the same order. Every solver
+call passes its own:
+
+| Call | Few-shot properties of each instruction dataset |
+| --- | --- |
+| `learning.induce` | `class_declaration`, `declarations`, `output_canvas`, and each pair's `input_matrix` and `output_matrix` |
+| `learning.segment`, `prediction.segment` | `class_declaration`, `declarations`, and each pair's `input_matrix`, `output_matrix`, and `instances` with `input_instance_matrix` and `output_instance_matrix` |
+| `learning.encode` | `class_declaration`, and each pair's `instances` with `instance_name`, `input_instance_matrix`, and `implementation` |
+| `prediction.encode` | `class_declaration`, and the instances of every pair in one list, with `implementation`, `input_value`, and `input_instance_matrix` |
+| `prediction.render` | The instances of every pair in one list, with `input_value`, `input_instance_matrix`, `output_value`, and `output_instance_matrix` |
+
+`learning.encode` sends no `train`, so its examples carry the
+properties of the `instances` it sends, the instances of the same pair
+constructed before it. The calls that crop their own instance matrices,
+`learning.encode`, `prediction.encode`, and `prediction.render`,
+also crop their examples' instance matrices to the nonzero bounding box with
+`Matrix.crop`, or to an empty list for an all-zero mask. The orientation calls
+of `learning.encode` and `prediction.encode` then write each nonzero color of
+those crops as a letter by its count, `A` for the most frequent, through
+`Matrix.silhouette`, in their examples and their own prompts alike. None of
+these calls receives `input_x`, `output_x`, `input_y`, `output_y`,
+`input_orientation`, or `output_orientation`. The dataset files keep every
+property and their full-canvas matrices.
 
 Each non-genesis puzzle has exactly one `dataset.<puzzle_id>.json`, containing
 all its original `train` pairs from `data\training\<puzzle_id>.json` in source
@@ -1043,17 +438,15 @@ object keeps its position, box, and color but no cell, as
 `dataset.25d8a9c8.json` empties a cleared row, and its output mask and the use
 case's output are empty. The rules of every other puzzle dataset compare no
 object's color with a training color, and none of them has a use case.
-A puzzle's own dataset is among the examples of that puzzle's runs, so the
-agent of a puzzle that has a dataset can read its expected test output there.
-That is intended: the datasets are being prepared as few-shot examples, and
-these runs are not yet held-out tests.
+`document()` includes a puzzle's own dataset in that puzzle's
+runs, so a run of a puzzle that has a dataset receives its expected test
+output in the few-shot context. That is intended: the datasets are being
+prepared as few-shot examples, and these runs are not yet held-out tests.
 
 The genesis datasets are `dataset.core.json`, `dataset.extension.json`,
 `dataset.curve.json`, and `dataset.line.json`. They are the shared examples of
-the genesis puzzle `3aa6fb7a`, the training puzzle the first solver was built
-and [benchmarked](#benchmark) on, and every run with examples has them, with
-or without `--only-puzzle-dataset`. The puzzle's own pairs are in
-`dataset.3aa6fb7a.json`, like those of every other puzzle. Their pairs are
+the genesis puzzle `3aa6fb7a`, which has no `dataset.3aa6fb7a.json`, and every
+run receives them, with or without `--only-puzzle-dataset`. Their pairs are
 synthesized varieties of corners, curves, and lines rather than original
 training or test pairs, so they contain no test pair. The fourth and fifth
 pairs of each lie on the genesis puzzle's 7 by 7 canvas, annotated with that
@@ -1147,30 +540,29 @@ unchanged.
 
 Instance `implementation` snippets use named constructor arguments whose names
 match the parameters in their class declarations. The canvas size is not one
-of them: every program the solver runs starts with the declarations
-`canvas_width = <columns>` and `canvas_height = <rows>`, the size of the pair's
-`input_matrix` or of the test input (`src/nucleoid/world.ts`), so rules read it
-from those variables. They are variables, not object properties, so the input
-and output states and `Object[:]` do not include them. Native snapshots are
-captured the same way, with the pair's `input_matrix` size declared first.
+of them: the solver declares `canvas_width` and `canvas_height` at the start of
+every program it runs, as
+[Initialize Nucleoid session](#2-initialize-nucleoid-session) describes, so
+rules read it from those variables. Native snapshots are captured the same
+way, with the pair's `input_matrix` size declared first.
 
 Every class takes `grid` first, the object's input cells: its input mask
-cropped to its nonzero bounding box, as `crop` in `src/domain/matrix.ts` crops
-it, as a list of rows that holds each of the object's cells in its color and
-`0` wherever the box holds no cell of the object. Its constructor stores it
-first, with `this.grid is grid`, and every implementation passes it first as a
-list literal, such as `grid=[[3, 3, 8], [3, 7, 0], [5, 0, 0]]` for the first
+cropped to its nonzero bounding box, as `Matrix.crop` crops it, as a list of
+rows that holds each of the object's cells in its color and `0` wherever the
+box holds no cell of the object. Its constructor stores it first, with
+`this.grid is grid`, and every implementation passes it first as a list
+literal, such as `grid=[[3, 3, 8], [3, 7, 0], [5, 0, 0]]` for the first
 training input of `dataset.6150a2bd.json`, `grid=[[1, 1, 1]]` for the one-row
 bar of `dataset.25ff71a9.json`, or `grid=[[2]]` for a single point. In every
 instance of every dataset, the grid has the input state's `height` rows and
 `width` columns, starts at its `x` and `y`, and holds its `volume` nonzero
-cells. No rule assigns `grid`, so every output state keeps its object's input
-grid while the rules set its `x`, `y`, `width`, `height`, and `volume`: an
-object's output cells are in its output mask, not in its `grid`. Every
-dataset's validation rule names it in its error message, and most of them read
-it, as the paragraph on validation rules below describes. No descriptive
-property is a matrix of cells. Every class has taken `grid` since 29-Nov-2026,
-at the user's request.
+cells. No rule assigns `grid`, so every output state keeps its
+object's input grid while the rules set its `x`, `y`, `width`, `height`, and
+`volume`: an object's output cells are in its output mask, not in its `grid`.
+Every dataset's validation rule names it in its error message, and most of
+them read it, as the paragraph on validation rules below describes.
+No descriptive property is a matrix of cells. Every class has taken `grid`
+since 29-Nov-2026, at the user's request.
 
 Every class takes `kind` second, right after `grid`, as an optional parameter
 whose default, `kind: str = 'default'`, names no geometry, and its constructor
@@ -1218,15 +610,15 @@ or the `@first` value of one that a rule changes, such as `$Object.color@first`
 where a rule recolors the object, because a live property that a later rule
 changes would test the output value and throw for a valid object. An object
 that breaks the rule stops the program: Nucleoid rolls back the instance, and
-the workbench refuses the call with the message, whose double braces write the
-grid as JSON, through the mustache interpolation of
-[NUC 187](../docs/nuc-0187.md).
+the solver's attempt fails with the message, whose double braces write the grid
+as JSON, through the mustache interpolation of [NUC 187](../docs/nuc-0187.md).
 Every object of every dataset passes its validation rule, so the rules throw
 for none of them, and every snapshot is unchanged. Each rule also holds for the
-copies that [synthesis](#synthesis) makes, each object moved one cell right and
-down and turned a quarter turn, as long as a copy is encoded consistently: the
-agent may run its rules on such copies, and a rule that a copy breaks refuses
-that call. Each dataset's own
+copies that synthesis makes, each object moved one cell right and down and
+turned a quarter turn, as long as a copy is encoded consistently. The solver
+runs the induced rules on those copies too, and a rule that a copy breaks
+drops that synthesized pair, without a retry, while synthesis continues with
+the next one. Each dataset's own
 paragraph below names its rule. Every dataset has had one since 2-Dec-2026, at
 the user's request; the first, the one-color check of `dataset.9af7a82c.json`,
 dates from 29-Nov-2026 and was rewritten on 2-Dec-2026 in the same declarative
@@ -1255,7 +647,7 @@ parameter default and rejects the bare `kind: str = default` with
 `SyntaxError: Expected a scalar literal parameter default`. The other
 exception is the error message that each dataset's validation rule throws,
 whose text holds spaces and double braces that no bare word can spell.
-`src/nucleoid/process.ts` passes no syntax flag: the runtime reads `is`
+`src\lib\nucleoid.ts` passes no syntax flag: the runtime reads `is`
 assignments without one since `d945213`, which removed the opt-in syntax
 options, so the solver needs that runtime or later. An older runtime reads
 `o0c2414cf33eb is Object(grid=[[3, 3, 8], [3, 7, 0], [5, 0, 0]], kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=6)` as
@@ -1264,8 +656,53 @@ three juxtaposed statements and raises `ReferenceError`. The solver's own
 same. Every snapshot is the state that the same rules give when spelled with
 `=`.
 
-The code fields carry no `#` comments. The datasets have had none since
-24-Nov-2026, at the user's request, and [`arc.ebnf`](arc.ebnf) derives none.
+Every declaration and every implementation starts with one `#` comment line
+that describes the whole block, and the lines inside a class or `if` body
+carry no comment. The comments are written for the model that reads the
+datasets as few-shot context. The model imitates them in the declarations and
+implementations it writes, and those reach the calls that receive no
+instruction dataset, such as test segmentation and output composition. The
+comments therefore state what those calls need, what one object is and what
+happens to it, in the same words across datasets. A comment comes before the
+block it describes, so the model writes the reason first and the code after
+it:
+
+- A class's comment says what one object is, which is how the grid is
+  segmented, and then what the transformation does to the objects. It opens
+  the declarations, so it also serves as the plan for the rules.
+- A rule's comment states its visible effect on the grid and calls a value
+  read with `@first` the input value. An `if`'s comment says which objects
+  its branch selects and what happens to them.
+- An implementation's comment describes its object as the grid shows it: its
+  shape and colors, and the features its arguments or the rules depend on,
+  such as a corner's vertex, a row's head, a pattern's period, or which color
+  has the most cells.
+
+Every statement in a comment holds for the dataset's grids and snapshots.
+Comments use no quote, backslash, or second `#`, so they add no quote to
+`src\dataset`. Nucleoid skips comments: removing them leaves the code byte
+for byte, and every snapshot unchanged. [`arc.ebnf`](arc.ebnf)
+derives them as `COMMENT`:
+
+```nuc
+# Each object is all the cells of one color, touching or not. Every color except the one with the most cells turns 5
+class Object(x: int, y: int, width: int, height: int, orientation: int, volume: int, kind: str = 'l9100', color: int):
+    this.x is x
+    this.y is y
+    this.width is width
+    this.height is height
+    this.orientation is orientation
+    this.volume is volume
+    this.kind is kind
+    this.color is color
+
+# A color group that some other group outnumbers turns color 5; only the group with the most cells keeps its color
+if any other in Object: other.volume > $Object.volume:
+    $Object.color is 5
+
+# The 5 color-2 cells, forming a corner with its vertex at the top left, the most of any color
+ofd8da1fb82d2 is Object(x=0, y=0, width=3, height=3, orientation=315, volume=5, color=2)
+```
 
 Every `input_instance_matrix` has exactly its pair's `input_matrix` row and
 column counts, and every `output_instance_matrix` has exactly its pair's
@@ -1290,61 +727,12 @@ order, on its own pages, with its `class_declaration`, `declarations`, and
 instance with its `input_instance_matrix` and `output_instance_matrix` and its
 `implementation`. Small grids put the instance rows beside the pair's grids;
 larger ones stack them below. `bun run dataset:pdf` regenerates it from the
-dataset files alone, through `src/catalog` and its dependency-free PDF writer,
-without model calls. It reads the datasets as a run does, and stops with an
-error on one that is not valid JSON or lacks a field that a run or the PDF
-needs. Equal datasets give equal bytes, so an unchanged PDF
+dataset files alone, through `src\dataset\catalog.ts` and the dependency-free
+writer `src\lib\pdf.ts`, without model calls. It stops with an error on a
+dataset that is not valid JSON, or when the dataset files differ from what
+`document()` reads. Equal datasets give equal bytes, so an unchanged PDF
 shows no diff. `/arc-dataset` regenerates it whenever it writes or changes a
 dataset; never edit it by hand.
-
-### Orientation
-
-Angles run clockwise from north: `N = 0`, `NE = 45`, `E = 90`, `SE = 135`,
-`S = 180`, `SW = 225`, `W = 270`, and `NW = 315`. Every instruction dataset
-gives each input and output state the direction its own shape points, by the
-first of these rules that applies:
-
-- A straight line of two or more cells points toward its head, an end cell
-  with a color of its own, so a row of `x` cells that ends in a `y` cell on
-  the right is 90. A line without a head takes its axis: vertical is 0,
-  horizontal 90, the diagonal that rises to the right 45, and the one that
-  falls to the right 135.
-- A corner, a full edge row and a full edge column of its box, points toward
-  the box corner where they meet: 45 at the top right, 135 at the bottom
-  right, 225 at the bottom left, and 315 at the top left. A one-color corner
-  keeps that direction with a marker of another color inside its box or just
-  beyond its vertex.
-- A chevron, a vertex cell with two equal diagonal arms on one side, points
-  toward its vertex, so a V whose arms go up is 180.
-- A point, a block, a pattern, or a group of scattered cells is 0.
-
-An object that vanishes keeps its orientation, and a rule that turns an
-object adds its clockwise turn, as in `($Object.orientation@first + 180) % 360`.
-Wherever an output's shape points another way, a class-level rule sets its
-orientation, as `$Object.orientation is 90` does for the rows that
-`dataset.a85d4709.json` paints. A line in `dataset.line.json` points toward its
-color-8 endpoint, so it needs no separate endpoint property.
-Matrices already follow the canvas axes: composition does not turn them.
-
-### States
-
-Every instance has `input_value`, its state before the rules, and
-`output_value`, its state after them. The input snapshot is captured with the
-class declaration alone; the complete declaration set immediately applies the
-rules to new instances. A property that rules create, such as
-`extension_direction` in `dataset.line.json` or `rim_color` in
-`dataset.curve.json`, is absent from the input snapshot rather than filled
-with an artificial default.
-
-The input snapshot's `grid` holds the input bounding box's cells, its `x` and
-`y` give that box's origin, its `width` and `height` its column and row
-counts, and its `volume` the input shape's number of nonzero cells. The rules
-move the output snapshot's `x` and `y` to the output bounding box's origin, set
-its `width` and `height` to that box's size, and set its `volume` to the output
-shape's number of nonzero cells. These offsets are already applied in the
-output snapshot; do not apply them a second time during placement.
-
-### Each dataset
 
 `dataset.017c7c7b.json` annotates the three original training pairs from
 `data\training\017c7c7b.json`, in order, followed by its test pair, four
@@ -1480,6 +868,8 @@ The test pair follows the training pairs at the same level, and the use case
 follows the test pair, all annotated by the same rules. The guards' kind and
 the implementations' kinds are bare words, so the class default `'default'` and
 the message of the validation rule below are the dataset's only quotes.
+`document()` includes it in the shared few-shot context for every run by
+default.
 
 The declarations open with the validation rule
 `if $Object.grid is not [[$Object.vertex_color]]:`, which holds every point to
@@ -1641,7 +1031,8 @@ zero; merging them reproduces each pair's input and output. The
 `output_x`/`output_y` fields record the bar's nonzero bounding-box origin,
 equal to `output_value.x`/`output_value.y`. A cleared row has no nonzero
 output cell, so its fields record its explicit output position instead, the
-row's unchanged origin. `output_canvas` is `EXACT`
+row's unchanged origin, as an erased output object keeps one in
+[composition](#8-visualize-output-instance). `output_canvas` is `EXACT`
 because each output keeps its input's canvas, including the cleared top or
 bottom rows that `FIT` would crop from every training output. Orientation is
 the direction each row points as a straight line of 3 cells. A row of exactly
@@ -1819,21 +1210,24 @@ The default applies to no pair, and `unknown` only to the use case.
 conditional expression of [NUC 59](../docs/nuc-0059.md) whose condition uses
 the comparison `is`, counts a colored point's single cell and gives a point of
 color 0 none, as `dataset.25d8a9c8.json` empties a cleared row: such a point
-has the `volume` 0 that `measure` counts in its all-zero output mask, and it
-keeps its `x`, `y`, and 1 by 1 `width` and `height`. A point without
-`fill_color`, whose kind no case names, takes the `else` branch and counts one
-cell. The workbench asks for no drawing of an object whose `volume` is 0
-([Checks](#checks)), so a block of kind `unknown` needs none, a turned copy
-included, while a block whose kind no case names passes whenever the agent
-draws a single cell, of any color.
+has the `volume` 0 that `Matrix.measure` counts in its all-zero output mask,
+and it keeps its `x`, `y`, and 1 by 1 `width` and `height`, as an erased
+output object keeps its explicit position in
+[composition](#8-visualize-output-instance). A point without `fill_color`,
+whose kind no case names, takes the `else` branch and counts one cell.
+No mask measures 1 by 1 without a cell, so the solver's synthesis, which keeps
+a synthesized instance only when its drawn output mask measures the state's
+`x`, `y`, `width`, `height`, and `volume`, rejects every turned block of kind
+`unknown`, whatever the model draws for it, while a turned block whose kind no
+case names passes whenever the model draws a single cell, of any color, at its
+origin.
 The rules create no other properties, so each output state of the eleven
 pairs adds only `fill_color` to its input state's keys, and they leave `x` and
 `y` unchanged because the point sits at the block's origin, 0 and 0 in every
 pair. The training pairs show each shape in one orientation
-only, so they leave open whether a turn changes its code, while
-[synthesis](#synthesis) turns training blocks a quarter turn clockwise, so
-turned blocks reach the rules in every run that uses it. A kind names the
-block's geometry whatever its
+only, so they leave open whether a turn changes its code, while the solver's
+synthesis turns training blocks a quarter turn clockwise, so turned blocks
+reach the rules in every run. A kind names the block's geometry whatever its
 turn, and the orientation carries the turn, as the trominoes of
 `dataset.25ff71a9.json` share `l9100` at 135 and 45 and the genesis corners
 keep `l6747` at every orientation. A turned hollow diamond therefore stays
@@ -1858,7 +1252,7 @@ origin. The kinds of the cases and of the implementations are bare words,
 validation rule below are the dataset's only quotes.
 `output_canvas` is `FIT` because each training output is cropped to its single
 cell instead of keeping the 3 by 3 input canvas. The solver's `FIT` crop,
-`frame` in `src/domain/canvas.ts`, turns a composed grid without a nonzero cell into an empty
+`Matrix.canvas`, turns a composed grid without a nonzero cell into an empty
 grid, so for the use case it would compose `[]`, where the pair records the
 single background cell `[[0]]`. Orientation is 0 in both states of every
 pair, because each block, the use case's T included, reads 0 by the shape
@@ -2473,10 +1867,10 @@ three rules, and the second,
 three rules share one case because separate `if` cases with the same condition
 text replace each other. Both conditions read the live kind, which never
 changes, because no rule assigns `kind`, so each mosaic keeps its input kind in
-its output, and the second holds once the lookup has turned the orientation
-to 90. In the first case, `$Object.fill_color is 5` introduces `fill_color`,
-which is absent before the rules run, because the line is gray whatever the
-mosaic's colors.
+its output, and the second holds once the lookup has turned the orientation to
+90. In the first case,
+`$Object.fill_color is 5` introduces `fill_color`, which is absent before the
+rules run, because the line is gray whatever the mosaic's colors.
 `$Object.volume is max of [$Object.width, $Object.height]` counts the line's cells, one
 for each step along the longer side of its box: 3 for the top row and for
 either diagonal.
@@ -4215,9 +3609,9 @@ to take one training puzzle through the
    - It is never run against the puzzle. It is decided on its evaluation
      under the automatic acceptance rule, and it has its own
      `NUC <number> <Title>` commit.
-6. The workflow itself never changes the solver, neither its TypeScript nor its
-   agent in `agent/`. Before the run, it makes the puzzle the default
-   `puzzle_id` in `arc.config.json`. When the dataset, the candidate, or the run shows that the solver needs a
+6. The workflow itself never changes the solver's TypeScript, apart from
+   making the puzzle the default `puzzle_id` in `src\flow.ts` before the run.
+   When the dataset, the candidate, or the run shows that the solver needs a
    change, the final report suggests it for review.
 7. The workflow then creates or updates the puzzle's progress record,
    `docs\ARC-NUC-<puzzle_id>.md`, in the format of the existing records such as
@@ -4234,7 +3628,7 @@ to take one training puzzle through the
    `NUC <number> <Title>` commit, pushed when the outcome is decided.
 
 Without a puzzle ID, the workflow chooses one from `data\training`. It skips
-the [genesis puzzle](#instruction-datasets) and every puzzle that already has a
+the [genesis puzzle](#genesis-puzzle) and every puzzle that already has a
 `dataset.<puzzle_id>.json`, then takes the puzzle whose largest training
 matrix has the fewest cells, breaking ties by the fewest total training cells
 and then by the lowest ID. Only training pairs are measured.
@@ -4263,11 +3657,55 @@ into the dataset or the candidate. The
 object-oriented Nucleoid world model, training-only rule inference, and
 exact-grid evaluation without test-answer leakage.
 
-ARC LLM exchanges follow **JSON data in, JSON data out**, with the exceptions
-that [What the model reads](#what-the-model-reads) lists. Every tool call and
-every answer is one complete JSON document, and executable Nucleoid code
-travels in explicit JSON string fields. Arguments are validated before symbolic
-execution or composition.
+ARC LLM exchanges follow **JSON data in, JSON data out** for every message,
+including injected examples and retry feedback. Natural-language
+prompts and prose hidden in JSON values are forbidden; executable Nucleoid code
+travels in explicit JSON string fields. Learning and prediction requests,
+injected instruction examples, and control IDs each serialize one complete
+JSON document. Responses are validated before symbolic execution or composition.
+
+## JSONL Review Tools
+
+Run `bun run tools` and open **http://127.0.0.1:3000**. This builds the browser
+TypeScript and starts a local server; no API keys or additional dependencies are
+needed. The existing ARC example remains available through `bun run start`.
+Set `PORT` to use a different port.
+
+Choose or drop a `.jsonl` or `.ndjson` file containing one valid JSON value per
+line. Blank lines are ignored; invalid JSON reports its source line and leaves
+the current dataset intact. Every imported record starts in **Unsupervised**.
+Search or page through the list and select a record to see its formatted,
+readable JSON. Ordinary arrays containing only primitive values stay on one
+line, so ARC matrices display one row per line. String values in `code`,
+`declarations`, `implementation`, and `output_code` appear as indented, multiline
+code, including nested properties and arrays of snippets. Code arrays expand
+one entry per block in the readable view. Nucleoid's `'use declarative'` and
+`'use imperative'` directives also identify code strings in other properties.
+This is display-only: code is never executed, and the saved strings are
+unchanged. If a code snippet cannot be formatted, the view shows the original
+string with a formatting error.
+Click **Edit JSON** to edit valid JSON, or **Readable view** to preview edits
+before saving.
+
+Review or edit a record, then click **Mark supervised** (or press
+**Ctrl/Cmd + Enter**). Its saved JSON moves to the **Supervised** list, and the
+next unsupervised record is selected. Labeling is review status only: no label
+or other metadata is added to your JSON. Supervised records can be edited and
+saved or moved back to Unsupervised.
+
+Use **Download supervised** and **Download unsupervised** to export the lists
+separately as `<filename>.supervised.jsonl` and
+`<filename>.unsupervised.jsonl`. Exports retain source order, preserve duplicate
+records, and contain compact JSON with one record per line. An empty list
+downloads as an empty file. Save or reset pending edits before downloading.
+Formatting preserves number precision, duplicate object keys, and string
+escapes.
+
+Files are processed entirely in the browser, not uploaded or stored on the
+server. Review progress lasts for the current page session, so download both
+lists before closing or reloading. The app warns before discarding unsaved
+edits or unexported review changes. Reimporting an export treats its records as
+unsupervised again.
 
 ## ARC Benchmark
 
@@ -4283,9 +3721,522 @@ Nucleoid aka `nuc` approaches Neuro-Symbolic AI with introducing an intermediate
 
 > **Essential intelligence** is integration of pattern, data and logic.
 
-This concept is also introduced in _Thinking, Fast and Slow_ by Daniel Kahneman, where System 1 operates through pattern recognition, while System 2 applies logical reasoning. Data acts as the bridge, enabling collaboration between these systems to yield insights based on both probabilistic and deterministic information. However, the real challenge lies in enabling effective collaboration between the two systems so they can understand and support one another.
+This concept is also introduced in *Thinking, Fast and Slow* by Daniel Kahneman, where System 1 operates through pattern recognition, while System 2 applies logical reasoning. Data acts as the bridge, enabling collaboration between these systems to yield insights based on both probabilistic and deterministic information. However, the real challenge lies in enabling effective collaboration between the two systems so they can understand and support one another.
 
 We've found that using an intermediate, ubiquitous language is highly effective beyond NLP and CoT methods, as it allows both pattern recognition and logical reasoning to be represented through 5GL, facilitating seamless bidirectional communication between the systems.
+
+### Process Flow
+
+There are 2 sections in our approach: analysis and visualization. In analysis phase, the AI system aims generalize patterns and identifies instances in order to use in actual test, and in visualization, the extracted abstraction is applied to given test input.
+
+> :zap: Solver proposals must exchange JSON data with the LLM, carrying `nuc`
+> code in explicit string fields instead of natural-language prompts.
+
+![ARC_Flow](https://github.com/user-attachments/assets/0b5132cb-8269-461d-b27b-2b84ec1dd640)
+
+#### Analysis
+
+##### 1. Find patterns and Represent in `nuc` lang
+
+The LLM finds pattern for given training input and output data and creates declarations in `nuc` lang.
+The class declaration goes in `class_declaration`, a string, and
+`declarations` holds the declarations that follow it.
+It also infers the `output_canvas` from the training pairs.
+
+```json
+{
+  "class_declaration": "class Object(x: int, y: int, width: int, height: int, orientation: int, volume: int, kind: str = 'l6747', vertex_color: int, vertical_segment_color: int, horizontal_segment_color: int):\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.kind is kind\n    this.vertex_color is vertex_color\n    this.vertical_segment_color is vertical_segment_color\n    this.horizontal_segment_color is horizontal_segment_color",
+  "declarations": [
+    "if $Object.vertex_color is 9 and $Object.vertical_segment_color is 9 and $Object.horizontal_segment_color is 9:\n    $Object.marker_color is 4\n    $Object.x is $Object.x@first - 1 if $Object.orientation > 180 else $Object.x@first\n    $Object.y is $Object.y@first - 1 if $Object.orientation < 90 or $Object.orientation > 270 else $Object.y@first\n    $Object.width is $Object.width@first + 1\n    $Object.height is $Object.height@first + 1\n    $Object.volume is $Object.volume@first + 1"
+  ],
+  "output_canvas": "EXACT"
+}
+```
+
+##### 2. Initialize Nucleoid session
+
+Nucleoid session is initialized with the declarations in order to use for identified instances later on.
+
+Every `nucleoid.run` call in `src\learning.ts` and `src\prediction.ts` starts
+its program with two declarations of the canvas's size, ahead of the
+declarations and implementations:
+
+```nuc
+canvas_width = 3
+
+canvas_height = 3
+```
+
+Their values are the column and row counts of the training pair's
+`input_matrix`, or of the test input during visualization. Declarations read
+the canvas size from these variables, as
+`$Object.height is canvas_height - $Object.y@first` in `dataset.d037b0a7.json` does, so
+no class takes it as a parameter and no implementation passes it. They are
+variables, not object properties, so the input and output states and `Object[:]`
+do not include them. A class parameter of the same name still shadows them
+inside its constructor.
+
+##### 3. Extract instances
+
+Based on declarations in `nuc` lang, the LLM extracts instances.
+`input_matrix` and `output_matrix` remain the complete world canvases.
+Each instance matrix keeps the full canvas of its pair's input or output
+matrix: the object's cells stay at their canvas coordinates and every other
+cell is `0`, as in the [instruction datasets](#instruction-datasets). The core,
+extension, curve, and line instruction datasets expose
+`input_x`, `output_x`, `input_y`, `output_y`, `input_orientation`, and
+`output_orientation` on each instance. The x/y fields give the zero-based
+column/row of the object's nonzero bounding-box origin within its mask; the
+orientation fields give each state's numeric angle. Core, extension, and
+line keep each object's orientation, while a curve point's rim turns it
+into a V, as the convention below describes.
+Native snapshots use `grid`, `x`, `y`, `width`, `height`, `orientation`, and
+`volume`;
+`kind` replaces `shape` with shortened identifiers such as `l6747`.
+Matrices already follow the canvas axes; composition does not rotate them.
+
+Angles run clockwise from north: `N = 0`, `NE = 45`, `E = 90`, `SE = 135`,
+`S = 180`, `SW = 225`, `W = 270`, and `NW = 315`. Every instruction dataset
+gives each input and output state the direction its own shape points, by the
+first of these rules that applies:
+
+- A straight line of two or more cells points toward its head, an end cell
+  with a color of its own, so a row of `x` cells that ends in a `y` cell on
+  the right is 90. A line without a head takes its axis: vertical is 0,
+  horizontal 90, the diagonal that rises to the right 45, and the one that
+  falls to the right 135.
+- A corner, a full edge row and a full edge column of its box, points toward
+  the box corner where they meet: 45 at the top right, 135 at the bottom
+  right, 225 at the bottom left, and 315 at the top left. A one-color corner
+  keeps that direction with a marker of another color inside its box or just
+  beyond its vertex.
+- A chevron, a vertex cell with two equal diagonal arms on one side, points
+  toward its vertex, so a V whose arms go up is 180.
+- A point, a block, a pattern, or a group of scattered cells is 0.
+
+An object that vanishes keeps its orientation, and a rule that turns an
+object adds its clockwise turn, as in `($Object.orientation@first + 180) % 360`.
+Wherever an output's shape points another way, a class-level rule sets its
+orientation, as `$Object.orientation is 90` does for the rows that
+`dataset.a85d4709.json` paints. A line in `dataset.line.json` points toward its
+color-8 endpoint, so it needs no separate endpoint property. Implementation
+comments name the feature that sets each orientation, such as a corner's
+vertex, a row's head, or the side of a line's 8 end.
+
+| Dataset | Descriptive properties |
+| --- | --- |
+| Core and extension | `vertex_color`, `vertical_segment_color`, `horizontal_segment_color`, `marker_color` |
+| Line | `extension_direction` |
+| Curve | `vertex_color`, `rim_color` |
+
+Color properties are categorical grid colors, not segment lengths or coordinates.
+
+Every instance has `input_value` before the class rule and `output_value`
+after it. Obtain the input snapshot using only the class declaration; the
+complete declaration set immediately applies the rules to new instances.
+Line `extension_direction` and curve `rim_color` are created
+by those rules and are absent from their input snapshots rather than filled
+with artificial defaults.
+
+The input snapshot's `grid` holds the input bounding box's cells, its `x` and
+`y` give that box's origin, its `width` and `height` give its column and row
+counts, and its `volume` the input shape's number of nonzero cells. The rules
+move the output snapshot's `x` and `y` to the output bounding box's origin,
+recorded in `output_x` and `output_y`, set its `width` and `height` to that
+box's size, and set its `volume` to the output shape's number of nonzero
+cells; no rule changes its `grid`, which keeps the input box's cells.
+In `dataset.core.json`, adding the exterior marker grows the corner from
+2 by 2 to 3 by 3: the rule subtracts one from the x origin for orientation
+225 or 315, and from the y origin for orientation 45 or 315.
+The other origins are unchanged.
+For lines, the rules subtract one from x when `extension_direction` is `left`,
+or from y when it is `up`, and add one to `width` for a horizontal line or to
+`height` for a vertical one; extensions to the right or down keep the input
+origin. For curves, the rules subtract one from x for either vertex color, and
+from y only for a color-4 point, whose rim grows above it, and grow the point
+from 1 by 1 to 3 by 2.
+These offsets are already applied in the output snapshot and recorded in
+`output_x` and `output_y`; do not apply them a second time during placement.
+The inner markers in `dataset.extension.json` change neither the
+bounding-box origin nor the corner's 3 by 3 size, though each adds one cell to
+its `volume`.
+
+```json
+{
+  "instances": [
+    {
+      "instance_name": "obj0",
+      "input_x": 5,
+      "output_x": 5,
+      "input_y": 1,
+      "output_y": 1,
+      "input_orientation": 135,
+      "output_orientation": 135,
+      "input_instance_matrix": [
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 9, 0],
+        [0, 0, 0, 0, 0, 9, 9, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0]
+      ],
+      "output_instance_matrix": [
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 9, 0],
+        [0, 0, 0, 0, 0, 9, 9, 0],
+        [0, 0, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0]
+      ]
+    }
+  ]
+}
+```
+
+After `learning.segment` extracts a pair's instances, `analyzer.synthesize`
+creates three more training pairs from them, one per synthesis, without an LLM
+call. Each synthesis turns every instance clockwise by `+90` degrees and moves
+it by an offset:
+
+1. `+90` degrees, x `+1`, y `+1`
+2. `+90` degrees, x `-1`, y `+1`
+3. `+90` degrees, x `-1`, y `-1`
+
+An instance whose object, its input object or its output object when the input
+is empty, is a single pixel is not synthesized, and a training pair without
+other instances gains no synthesized pairs.
+
+An instance's input and output objects turn together about its input object's
+bounding box, which keeps its top-left corner, so the input object moves to its
+position plus the offset, and the output object keeps its place relative to
+the input object, turned with it. A marker beyond a corner's vertex in
+`dataset.core.json` stays beyond the turned vertex, and a line in
+`dataset.line.json` still grows at its turned tail, so the rules of both
+datasets give each synthesized output the box it is drawn in. A rule that does
+not turn with its object disagrees with the synthesized output instead. The
+curve rim, which always grows above or below its point, is such a rule, but
+the points of `dataset.curve.json` are single pixels, so they are not
+synthesized. An instance
+whose input is empty turns about its output object, and an object without
+cells stays an all-zero grid. Turning swaps an object's row and column counts.
+
+A synthesized pair holds one instance per synthesized extracted instance, in
+the same order, each turned and moved by the pair's synthesis. `Matrix.draw`
+draws each turned object on a grid of its source matrix's size that grows left,
+up, right, or down to hold it, and every grid of the pair is then drawn on one
+frame that covers them all, so they line up. The frame starts at its top-left
+cell, so positions in a synthesized pair are never negative, and a pair whose
+objects reach past an edge of the source canvas is larger than its source pair.
+These grids are the instances' `input_instance_matrix` and
+`output_instance_matrix`. The pair's `input_matrix` merges its input grids, and
+its `output_matrix` merges its output grids under the output canvas, so `FIT`
+crops it. Turned objects that land on the same cell overlap there, and the
+later one wins in the merge, as in `Matrix.merge`. Each instance records its
+synthesis. For x `-1` and y `+1`, in a grid of 3 rows and 4 columns, a vertical
+domino at the left edge, with a marker right of its bottom cell, turns into a
+horizontal domino with the marker below its left cell, growing the frame one
+column left and one row down, and a horizontal domino in the top-right corner
+turns vertical and moves one column left and one row down:
+
+```json
+{
+  "input_matrix": [
+    [0, 0, 0, 0, 0],
+    [0, 0, 7, 0, 0],
+    [5, 5, 7, 0, 0],
+    [0, 0, 0, 0, 0]
+  ],
+  "output_matrix": [
+    [0, 0, 0, 0, 0],
+    [0, 0, 7, 0, 0],
+    [5, 5, 7, 0, 0],
+    [1, 0, 0, 0, 0]
+  ],
+  "instances": [
+    {
+      "input_instance_matrix": [
+        [0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0],
+        [5, 5, 0, 0, 0],
+        [0, 0, 0, 0, 0]
+      ],
+      "output_instance_matrix": [
+        [0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0],
+        [5, 5, 0, 0, 0],
+        [1, 0, 0, 0, 0]
+      ],
+      "synthesis": {
+        "source": "o000000000000",
+        "rotation": 90,
+        "offset": { "x": -1, "y": 1 }
+      }
+    },
+    {
+      "input_instance_matrix": [
+        [0, 0, 0, 0, 0],
+        [0, 0, 7, 0, 0],
+        [0, 0, 7, 0, 0],
+        [0, 0, 0, 0, 0]
+      ],
+      "output_instance_matrix": [
+        [0, 0, 0, 0, 0],
+        [0, 0, 7, 0, 0],
+        [0, 0, 7, 0, 0],
+        [0, 0, 0, 0, 0]
+      ],
+      "synthesis": {
+        "source": "o000000000001",
+        "rotation": 90,
+        "offset": { "x": -1, "y": 1 }
+      }
+    }
+  ]
+}
+```
+
+The synthesized pairs follow the training pairs in the training dataset, three
+for each training pair that has any, in turn, in the order above, and every
+later stage treats them as training pairs. Only the analysis synthesizes: the
+visualization adds no pairs of its own and reads the synthesized pairs from the
+training dataset as training examples, like the others. Instance names stay
+consecutive in dataset order. The extracted instances are named before the
+synthesis, so it can name each source, and the synthesized instances are named
+after every training pair's. The analysis constructs every training pair's
+instances first, and each synthesized pair joins the training dataset when its
+instances are constructed. Every pair is a Nucleoid world of its own, on its
+own canvas, so the objects of one synthesis share a world, and a rule that
+relates objects, such as
+`Object.filter(other => other.kind is l9100 and other.height > $Object.height)` in
+`dataset.9af7a82c.json`, compares them with one another and never with objects
+of another pair.
+
+A synthesized instance makes no LLM call. `analyzer.derive` writes its
+implementation from its source's: the source's implementation under the
+instance's name, with `x`, `y`, `width`, and `height` set to the instance's
+located input object and `orientation` turned with it, and every other
+argument, such as a color, unchanged. Orientation turns the way the datasets
+label it by shape: a shape that the turn leaves unchanged, such as a square,
+keeps its orientation, a shape that a half turn leaves unchanged, such
+as a bar, counts it modulo 180 degrees, and any other shape modulo 360
+degrees, so a corner at 135 turns to 225 and a bar at 90 to 0. The source's
+implementation must construct the source by its name and give each of the
+five arguments once as `name=<integer>`, or the run fails. A list argument
+carries over unchanged too, so a list of cell positions, such as `points` in
+`dataset.44f52bb0.json`, still describes the source object. Nucleoid then
+evaluates the implementation on the synthesized pair's canvas, as
+`learning.instantiate` does.
+
+##### 4. Create instances in Nucleoid session
+
+The LLM also represents identified instances in `nuc` lang. This step is crucial because this completes **knowledge packet**, which contains visual as well as logical representation of the instances.
+
+```json
+{
+  "instances": [
+    {
+      "instance_name": "obj0",
+      "input_x": 5,
+      "output_x": 5,
+      "input_y": 1,
+      "output_y": 1,
+      "input_orientation": 135,
+      "output_orientation": 135,
+      "input_instance_matrix": [
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 9, 0],
+        [0, 0, 0, 0, 0, 9, 9, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0]
+      ],
+      "output_instance_matrix": [
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 9, 0],
+        [0, 0, 0, 0, 0, 9, 9, 0],
+        [0, 0, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0]
+      ],
+      "implementation": "obj0 = Object(x=5, y=1, width=2, height=2, orientation=135, volume=3, vertex_color=9, vertical_segment_color=9, horizontal_segment_color=9)",
+      "input_value": {
+        "height": 2,
+        "horizontal_segment_color": 9,
+        "id": "obj0",
+        "orientation": 135,
+        "kind": "l6747",
+        "vertex_color": 9,
+        "vertical_segment_color": 9,
+        "volume": 3,
+        "width": 2,
+        "x": 5,
+        "y": 1
+      },
+      "output_value": {
+        "height": 3,
+        "horizontal_segment_color": 9,
+        "id": "obj0",
+        "marker_color": 1,
+        "orientation": 135,
+        "kind": "l6747",
+        "vertex_color": 9,
+        "vertical_segment_color": 9,
+        "volume": 4,
+        "width": 3,
+        "x": 5,
+        "y": 1
+      }
+    }
+  ]
+}
+```
+
+#### Visualization
+
+##### 5. Extract instances from Test Input
+
+This step is slight different then from extracting instances in analysis because now the LLM has to use instances list from previous step as a reference.
+Each training instance appears as its full-size `instance_matrix` and its
+`instance_crop_matrix`, the nonzero bounding box that `Matrix.crop` cuts from
+it, beside its `implementation`, the `x`, `y`, `width`, `height`,
+`orientation`, and `volume` of its `input_value`, and the `input_value`
+itself. The LLM returns each test object's `instance_crop_matrix` and
+full-size `instance_matrix`, and that `instance_matrix` becomes the object's
+`input_instance_matrix`. Expected test grids and their dimensions are never
+part of prediction requests.
+
+##### 6. Initialize Nucleoid session for test input
+
+In order not to mix up instances with training dataset, new Nucleoid session required, but the same declarations is applied.
+Its `canvas_width` and `canvas_height` are the test input's column and row
+counts.
+
+##### 7. Create test instances in Nucleoid session
+
+For identified instances, the LLM represents instances in `nuc` lang, this is particularly similar to the step in analysis phase.
+
+##### 8. Visualize output instance
+
+For each input instance in test, the LLM generates output instance since it has all information needed from **knowledge packets**.
+
+Finally, `Matrix.pad` places each output matrix at its output position before
+`Matrix.merge` combines the masks. Padding expands the reference canvas when
+needed to retain the entire placed matrix, and merging preserves the largest
+height and width across its inputs. Zero is transparent; later nonzero cells
+win on overlap, as before. An erased output object uses `[[0]]` with an explicit
+output position.
+`Matrix.canvas` then frames the merged result with the inferred
+`output_canvas`: `EXACT` keeps the composed canvas, which starts at the test
+input's dimensions, and `FIT` crops it to its nonzero bounding box with
+`Matrix.crop`. Any other value fails explicitly.
+
+`Matrix.crop(matrix)` returns a new matrix containing the smallest rectangle
+around all nonzero cells. All-zero borders are removed from all four sides:
+top, bottom, left, and right. Internal zeros and empty rows or columns between
+occupied cells are preserved. Empty and all-zero matrices return `[]`. The input
+is not modified. Ragged matrices are rejected explicitly.
+This standalone utility does not change the full-size instance masks or return
+position metadata. Use `Matrix.measure` to retain the original position with
+the crop.
+
+`Matrix.measure(matrix)` returns `{ matrix, x, y, width, height, volume }`,
+pairing the same tight crop with its zero-based top-left position in the
+original matrix, its size, and its volume: `x` is the column, `y` is the row,
+`width` is the crop's column count, `height` is its row count, and `volume` is
+the number of its nonzero cells. Empty and all-zero matrices return
+`{ matrix: [], x: 0, y: 0, width: 0, height: 0, volume: 0 }`. It uses the same
+validation as `Matrix.crop` and does not modify the input. For a measured
+result, `Matrix.pad(result.matrix, rows, cols, result.x, result.y)` restores
+the crop to its original position on a canvas at least as large as the supplied
+dimensions.
+
+`Matrix.pad(matrix, rows, cols, left, top)` treats the requested dimensions as
+minimums, placing the input at the required zero-based column and row offsets
+and filling the remaining cells with zeros. Each dimension grows as needed to
+include the entire input and its placement offset instead of rejecting an
+undersized reference. It does not center or modify the input. Empty matrices
+can be padded to an all-zero canvas. Ragged matrices and negative dimensions or
+offsets are still rejected.
+
+`Matrix.silhouette(matrix)` returns a new matrix of the same size in which each
+nonzero color is a letter ranked by how often it occurs in that matrix: `A` for
+the most frequent color, `B` for the next, and so on, with a tie going to the
+color that comes first in reading order. Every `0` stays `0`. It rejects any
+cell that is not an integer from 0 to 9, and it does not crop or modify the
+input.
+
+`Matrix.rotate_instance(matrix, degrees)` returns a new matrix in which the
+instance inside the matrix, all of its nonzero cells, turns clockwise in place
+by `degrees`, the direction in which `orientation` counts, so the turn from an
+input orientation to an output orientation is their difference. It crops the
+matrix to the instance before turning it, so an instance matrix such as
+`input_instance_matrix` is passed as it is. The instance's bounding box keeps
+the top-left corner that `Matrix.measure` reports, so `x` and `y` stay the
+same, and a quarter turn swaps its `width` and `height`. The canvas keeps its
+size unless the turned instance needs more room to the right or below, as with
+`Matrix.move_instance`. An instance that fills its square grid turns with the
+whole grid: each `ed36ccf7` training input, at orientation 0, becomes its
+output, at 270, with `Matrix.rotate_instance(input, 270)`. `degrees` must be
+an integer multiple of 90.
+Negative turns go counterclockwise and whole turns wrap around, so `-90` and
+`270` give the same matrix. It rejects any other angle, such as the diagonal
+45, and ragged matrices, returns `[]` for an empty matrix and zeros of the
+same size for an all-zero one, and does not modify the input.
+
+`Matrix.move_instance(matrix, x, y)` returns a new matrix in which the instance
+inside the matrix, all of its nonzero cells, keeps its shape and is pushed by
+`x` columns and `y` rows, so its bounding box leaves the position
+`Matrix.measure` reports by that offset: `Matrix.move_instance(matrix, 1, 1)`
+pushes the instance one cell right and one cell down, and negative offsets push
+left or up. It crops the matrix to the instance before pushing it. The cells
+left behind become zeros, and the canvas keeps its size unless the pushed
+instance needs more room to the right or below. An all-zero matrix has no
+instance to push and gives zeros of the same size. It rejects non-integer
+offsets, offsets that would push the instance past the left or top edge, and
+ragged matrices, and it does not modify the input. Together,
+`Matrix.move_instance(Matrix.rotate_instance(matrix, turn), x, y)` turns an
+instance in place and then pushes it by an offset.
+
+`Matrix.separate(matrix, connectivity, same_color, gap)` returns one matrix per
+group of adjacent nonzero cells, in reading order of each group's first cell.
+With the default `connectivity` of `8`, cells that share a side or only a
+corner are adjacent; with `4`, only cells that share a side are. Adjacent
+nonzero cells join whatever their colors, unless `same_color` is `true`, which
+joins only cells of the same color. A `gap` above the default `0` lets cells
+join across up to that many cells between them, whatever those cells hold: two
+cells join when one is at most `gap + 1` steps from the other, along sides
+with `4` and across corners as well with `8`, so a `gap` of `1` keeps a dashed
+line in one group. Each group keeps the input's size, with its cells where they
+are and zeros everywhere else, like the full-size instance masks, so
+`Matrix.merge(...Matrix.separate(matrix))` gives back any matrix with a nonzero
+cell. Empty and all-zero matrices return `[]`. It rejects any other
+`connectivity`, a `gap` that is not an integer of 0 or more, and ragged
+matrices, and it does not modify the input.
+
+The same prediction path replays every training pair before predicting the
+held-out input. A training mismatch stops the run. Held-out predictions are
+frozen before expected outputs are accessed for exact-grid scoring, including
+shape. Each object executes with the learned declarations in a fresh Nucleoid
+process, so no training instance state carries into prediction.
+
+The run summary displays `Difference` as keycap digit emojis after the expected
+and result matrices. Each
+different, missing, or extra cell adds one to the score: `0` means an exact
+match, and higher scores are worse. An extra empty row counts as one shape
+mismatch.
+
+`bun run start` exits with the same score, so a caller can check the exit
+status: `0` means an exact match. Exit statuses keep only eight bits, so scores
+above 255 exit with `255` instead of wrapping around to `0`. A failed run
+prints its error to standard error and exits with `1`.
 
 ## Benchmark
 
@@ -4298,6 +4249,7 @@ This benchmark demonstrates how LLMs respond to different prompting methods for 
 **Nucleoid**
 
 ![3aa6fb7a_nuc](https://github.com/user-attachments/assets/98c5147e-d1b9-4a09-8c38-0c803d99ea55)
+
 
 **ChatGPT o-1**
 

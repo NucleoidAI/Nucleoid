@@ -1,28 +1,16 @@
 {
   "compilerOptions": {
-    "target": "ES2023",
-    "lib": ["ES2024"],
-    // The declarations of @opencode/sdk import each other without file
-    // extensions, which "nodenext" does not resolve.
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "types": ["node"],
-
-    "strict": true,
-    "exactOptionalPropertyTypes": true,
-    "noFallthroughCasesInSwitch": true,
-    "noImplicitOverride": true,
-    "noImplicitReturns": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-
-    "allowImportingTsExtensions": true,
-    "forceConsistentCasingInFileNames": true,
-    "isolatedModules": true,
-    "noEmit": true,
+    "target": "ES2022",
+    "module": "node20",
+    "moduleResolution": "Node16",
+    "strict": false,
+    "esModuleInterop": true,
     "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
-    "verbatimModuleSyntax": true
+    "types": ["node"]
   },
-  "include": ["arc.ts", "src/**/*.ts"]
+  "include": ["arc.ts", "src/**/*.ts", "tools/**/*.ts"]
 }

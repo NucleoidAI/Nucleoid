@@ -1,0 +1,165 @@
+import * as llm from "./lib/llm.ts";
+import * as Matrix from "./lib/Matrix.ts";
+import * as nucleoid from "./lib/nucleoid";
+
+async function orientation({ train, instance }) {
+  const { orientation } = await llm.generate({
+    few_shot: (train) =>
+      train.dataset
+        .flat()
+        .flatMap(({ instances }) => instances)
+        .map(({ input_instance_matrix, input_value }) => ({
+          matrix: Matrix.silhouette(Matrix.crop(input_instance_matrix)),
+          orientation: input_value.orientation,
+        })),
+    messages: [
+      {
+        role: "assistant",
+        content: `
+          current:
+          ${JSON.stringify(
+            train.dataset
+              .flat()
+              .filter(({ instances }) => instances)
+              .flatMap(({ instances }) => instances)
+              .filter(({ input_value }) => input_value)
+              .map(({ input_instance_matrix, input_value }) => ({
+                matrix: Matrix.silhouette(Matrix.crop(input_instance_matrix)),
+                orientation: input_value.orientation,
+              }))
+          )}
+        `,
+      },
+      {
+        role: "user",
+        content: `
+          query:
+          ${JSON.stringify({
+            matrix: Matrix.silhouette(
+              Matrix.crop(instance.input_instance_matrix)
+            ),
+            orientation: "<ORIENTATION>",
+          })}
+          json_format:
+          {
+            "orientation": <ORIENTATION>,
+          }
+        `,
+      },
+    ],
+  });
+
+  return orientation;
+}
+
+async function implementation({
+  few_shot = true,
+  train,
+  instance,
+  x,
+  y,
+  width,
+  height,
+  orientation,
+  volume,
+}) {
+  const few_shot_function = (train) => ({
+    ...train,
+    declarations: undefined,
+    dataset: train.dataset.map(({ instances }) => ({
+      instances: instances.map((instance) => ({
+        ...instance,
+        input_instance_matrix: Matrix.crop(instance.input_instance_matrix),
+        output_instance_matrix: Matrix.crop(instance.output_instance_matrix),
+      })),
+    })),
+  });
+  const { implementation } = await llm.generate({
+    few_shot: few_shot && few_shot_function,
+    grammar: true,
+    messages: [
+      {
+        role: "assistant",
+        content: `
+          current:
+          ${JSON.stringify({
+            ...train,
+            declarations: undefined,
+            dataset: train.dataset
+              .filter(({ instances }) => instances)
+              .map(({ instances }) => ({
+                instances: instances
+                  .filter(({ implementation }) => implementation)
+                  .map((instance) => ({
+                    ...instance,
+                    input_matrix: Matrix.crop(instance.input_instance_matrix),
+                    output_matrix: Matrix.crop(instance.output_instance_matrix),
+                  })),
+              })),
+          })}
+        `,
+      },
+      {
+        role: "user",
+        content: `
+          query:
+          ${JSON.stringify({
+            dataset: [
+              {
+                instances: [instance],
+                implementation: "<IMPLEMENTATION>",
+              },
+            ],
+          })}
+          input_x: ${x}
+          input_y: ${y}
+          input_width: ${width}
+          input_height: ${height}
+          orientation: ${orientation}
+          input_volume: ${volume}
+          json_format:
+          {
+            "implementation": <IMPLEMENTATION>
+          }  
+        `,
+      },
+    ],
+  });
+
+  return implementation;
+}
+
+async function execute({
+  class_declaration,
+  declarations,
+  input_matrix,
+  instances,
+}) {
+  const implementations = instances.map(({ implementation }) => implementation);
+
+  const canvas_width: number = input_matrix[0].length;
+  const canvas_height: number = input_matrix.length;
+  const objects = await nucleoid.run(
+    [
+      `canvas_width = ${canvas_width}`,
+      `canvas_height = ${canvas_height}`,
+      class_declaration,
+      ...declarations,
+      ...implementations,
+      "Object[:]",
+    ].join("\n\n")
+  );
+
+  return { objects };
+}
+
+function attach({ objects, instances }) {
+  objects.forEach((object) => {
+    const found_instance = instances.find(
+      ({ instance_name }) => object.id === instance_name
+    );
+    found_instance.output_value = object;
+  });
+}
+
+export default { orientation, implementation, execute, attach };
