@@ -21,7 +21,7 @@ expression           ::= logicalOr ( 'if' logicalOr 'else' logicalOr )?
 logicalOr            ::= logicalAnd ( 'or' logicalAnd )?
 logicalAnd           ::= equality ( 'and' equality )*
 equality             ::= relational ( 'is' 'not'? relational )?
-relational           ::= additive ( ( '<' | '>' | '>=' ) additive )?
+relational           ::= additive ( ( '<' | '>' | '>=' | 'not' 'in' ) additive )?
 additive             ::= term ( ( '+' | '-' ) term )*
 term                 ::= unary ( ( '*' | '/' | '%' ) unary )*
 unary                ::= ( noun 'of' )? postfix
@@ -44,13 +44,14 @@ primary              ::= quantified
 quantified           ::= ( 'all' | 'any' ) NAME 'in' expression ':' expression
 countingQuantifier   ::= 'exactly' INTEGER NAME 'in' expression ':' expression
 arrowFunction        ::= NAME '=>' expression
-quotedString         ::= "'" ( STRING_TEXT '{{' postfix '}}' )+ STRING_TEXT "'"
-listDisplay          ::= '[' expression ( ',' expression )+ ']'
+quotedString         ::= "'" ( STRING_TEXT '{{' postfix '}}' )+ STRING_TEXT? "'"
+listDisplay          ::= '[' expression ( comprehension | ( ',' expression )* ) ']'
+comprehension        ::= 'for' NAME 'in' expression 'if' expression
 objectDisplay        ::= '{' objectEntry ( ',' objectEntry )+ '}'
 objectEntry          ::= ( NAME | INTEGER ) ':' expression
 
 NAME                 ::= ( [A-Za-z_] [A-Za-z0-9_]* ) - RESERVED
-RESERVED             ::= 'and' | 'class' | 'else' | 'if' | 'in' | 'not' | 'of' | 'or'
+RESERVED             ::= 'and' | 'class' | 'else' | 'for' | 'if' | 'in' | 'not' | 'of' | 'or'
                        | 'this' | 'throw'
 CLASS_REF            ::= '$' NAME
 INTEGER              ::= [0-9]+

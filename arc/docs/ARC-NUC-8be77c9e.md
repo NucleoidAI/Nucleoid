@@ -446,10 +446,6 @@ spaces and braces leave no bare-word spelling, so no quote-free NUC was
 started. [`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has
 measured this version, so its difference is unknown, not zero.
 
-On 21-Dec-2026, validation changed to require the original box's bottom
-edge to lie within the input canvas. It reports the pattern's ID instead
-of reading its grid.
-
 ## Runs
 
 | Date | Command | Runtime | Exit status | Difference | Elapsed |

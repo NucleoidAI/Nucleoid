@@ -1,7 +1,5 @@
 # nuc-arc
 
-See the [fixed solver flow](#process-flow) and its [printable PDF](process.pdf).
-
 ## Development
 
 The application keeps `.ts` source files and runs directly on Node.js using
@@ -27,103 +25,64 @@ Do not add or retain automated ARC tests, including outside this directory.
 Use type checking, linting, builds, and manual/offline evaluation instead.
 Keep puzzle datasets, instruction examples, and training/held-out scoring intact.
 
-### Model adapter
-
-`learning.induce` always makes one direct OpenRouter request for
-`class_declaration`, `declarations` and `output_canvas`. This requires
-`OPENROUTER_API_KEY` even with `ARC_LLM_ADAPTER=opencode`.
-
-`ARC_LLM_ADAPTER` selects the adapter for all later calls. Set these
-variables in the environment or in the CLI's local `.env` file:
-
-| Setting              | Default                          |
-| -------------------- | -------------------------------- |
-| `ARC_LLM_ADAPTER`    | `opencode`                       |
-| `ARC_OPENCODE_MODEL` | `openrouter/qwen/qwen4-35b-a3b`  |
-
-- **OpenCode (default)** uses `src/lib/opencode.ts` for segmentation,
-  orientation, implementations (including corrections) and rendering.
-  The default model runs through OpenRouter with the same key. To use
-  OpenCode's own inference service, set `ARC_OPENCODE_MODEL=opencode/<model>`
-  and supply `OPENCODE_API_KEY` as well. Choose a Chat Completions model
-  that supports streaming, JSON objects, forced tool calls and the size
-  of the examples.
-  `openrouter/<model>` selects a model on the pinned OpenRouter provider.
-- **Direct OpenRouter**: set `ARC_LLM_ADAPTER=openrouter` to send every
-  request directly. `src/lib/openrouter.ts` uses `@openrouter/sdk` with
-  retries disabled and the fixed model `qwen/qwen4-35b-a3b`. It ignores
-  `ARC_OPENCODE_MODEL`.
-
-`src/lib/llm.ts` rejects an unknown `ARC_LLM_ADAPTER` before any request
-and loads only the adapter selected for each call. OpenCode checks its
-model prefix and key only after the billable declaration request.
-Each model turn sends one request, with no redirect, transport retry or
-fallback. OpenCode uses `@opencode/ai` 2.4.5, the generation engine beneath
-`@opencode/sdk`, without model discovery or OpenCode config files.
-
-`src/lib/llm.ts` prepares separate JSON messages: a system `control_id`,
-optional system `Grammar` and `few_shot` messages, optional assistant
-`current` data and a user `query` with `json_format`. All direct OpenRouter
-calls and OpenCode's `ai.generate` calls for segmentation, orientation and
-rendering request `response_format: { type: "json_object" }` once.
-`src/lib/response.ts` accepts only a complete JSON object, not a fenced
-answer, array or scalar.
-
-Only **OpenCode implementation generation** uses `ai.loop`, with either
-provider. Each training object, synthesized copy or test object gets one
-conversation with **three model calls at most**, including the first.
-Each turn forces one `validate_instance` call instead of a text response.
-Its only argument is a nonblank `implementation` string. The tool runs the
-[input checks](#4-encode-instances-and-synthesize-examples) locally in
-Nucleoid. The first success returns the checked code and input state
-immediately, without asking the model to acknowledge it.
-
-On rejection, the next request keeps the original JSON messages and the
-loop's history: each assistant tool call with its attempted code, followed
-by a `tool` message with the matching `tool_call_id`. Its JSON result gives
-`error`, `instance_name`, the failed `attempt` and `issues` (`code`, `path`,
-`expected`, `actual`). A Nucleoid `diagnostic` can include its kind,
-position, expected or unexpected token and duplicate argument, not stderr
-or source paths. Malformed arguments also consume an attempt. They never
-run: the history carries `{}` and a JSON issue instead of the raw input
-and SDK error. A missing, unknown or additional tool call, a request or
-cache failure, or an unavailable executable stops the loop without retry.
+OpenRouter is the only LLM provider. Set `OPENROUTER_API_KEY` in `.env`.
+`src\lib\openrouter.ts` calls it through the official `@openrouter/sdk` client
+with the SDK's retries turned off, so each generation is a single request.
+It fixes the model to `qwen/qwen3.8-27b`, served only by
+the `deepinfra/bf16` provider without fallbacks, with JSON output requested
+through `response_format: { type: "json_object" }`. Every call disables
+reasoning with `reasoning: { enabled: false }`, and no setting or request
+argument changes the model or turns reasoning on. The legacy `LLM` selector is
+no longer needed.
 
 Sampling defaults to `temperature: 0`, `top_k: 1`, `top_p: 1`, and `seed: 42`,
 with frequency and presence penalties set to `0`. These settings favor greedy,
 repeatable output. Parameter support and reproducibility depend on the model and
 provider; a fixed seed does not guarantee identical responses. Repeatability also
-requires identical prompts: `llm.prepare` prepends a random `control_id`.
+requires identical prompts: `llm.generate` currently prepends a random
+`control_id`.
 See [OpenRouter's sampling parameters](https://openrouter.ai/docs/api/reference/parameters).
 
-Both routes through OpenRouter use only `venice/fp8`, disable reasoning and
-send `X-OpenRouter-Cache: false`. A response whose `X-OpenRouter-Cache-Status`
-is `HIT` fails the call. Provider prompt caching is separate. The random
-`control_id` comes first to limit prefix reuse. With either adapter the
-usage line shows the reported count as `(N cached)`, and the terminal prints
-a yellow `⚠` alert to standard error for cached tokens or an unknown count.
+Requests disable OpenRouter response caching with `X-OpenRouter-Cache: false`,
+which applies even when a preset enables caching, and `src\lib\openrouter.ts`
+rejects any response whose `X-OpenRouter-Cache-Status` is `HIT`. Neither
+OpenRouter nor DeepInfra offers a switch for the provider's own automatic
+prompt/KV caching, which reuses a cached prefix only where a prompt matches it
+exactly from its first token. `llm.generate` therefore keeps the random
+`control_id` as the first message of every request, so another request's
+cached prefix can cover at most the few tokens before that identifier. Each
+response is checked for `usage.prompt_tokens_details.cached_tokens`: the model
+usage line shows the reported count as `(N cached)`, and the terminal prints a
+yellow `⚠` alert to standard error when a response reports cached tokens or
+reports no count at all, so an unverified response is never taken as uncached.
 See OpenRouter's
 [response caching](https://openrouter.ai/docs/guides/features/response-caching)
 and [prompt caching](https://openrouter.ai/docs/guides/best-practices/prompt-caching)
-documentation for the distinction.
-
-### Run a puzzle
+documentation for the distinction, and DeepInfra's
+[prompt caching](https://docs.deepinfra.com/chat/prompt-caching).
 
 Run the ARC example with `bun run start`, which loads the default `puzzle_id`
 in `src\flow.ts`. [`/arc-purposal`](#arc-proposal-agent) sets that default to
 each puzzle it runs. Pass a puzzle ID, for example `bun run start 0d3d703e`,
-to load `data\training\0d3d703e.json`. This makes live, paid calls; type
+to load `data\training\0d3d703e.json`. This makes live OpenRouter calls; type
 checking, linting, and offline inspection do not require model calls.
 
-The CLI accepts `--only-puzzle-dataset` before or after the puzzle ID for
-compatibility. It has no effect on the examples, header or log.
+Add the `--only-puzzle-dataset` flag, before or after the puzzle ID, to limit
+the few-shot context to the genesis datasets and the puzzle's own dataset, for
+example `bun run start 0d3d703e --only-puzzle-dataset`. The
+[genesis puzzle](#genesis-puzzle), which has no dataset of its own, then
+receives only the genesis datasets. The flag is off by default, so a run
+otherwise receives all [instruction datasets](#instruction-datasets), and the
+run log records it as `only_puzzle_dataset`. When the flag is on, the
+[terminal header](#terminal-presentation) also shows `--only-puzzle-dataset`
+below the puzzle ID; a run without it does not mention the flag.
 `arc.ts` reads its arguments with Node.js's built-in `util.parseArgs`,
 without an additional library; an unknown option, or a value such as
 `--only-puzzle-dataset=true`, fails the run before any model call.
 
 ### Parallel local run
 
-Run the puzzle batch from the repository root with Windows PowerShell 5
+Run the five-puzzle batch from the repository root with Windows PowerShell 5
 or PowerShell 7:
 
 ```powershell
@@ -132,22 +91,23 @@ powershell -NoProfile -File .\arc\run-puzzles.ps1
 
 Use `pwsh` instead of `powershell` for PowerShell 7.
 
-The script starts `3aa6fb7a`, `0ca9ddb6`, `e9afcf9a`, `6fa7a44f`,
-`d631b094` and `d037b0a7` concurrently, using the same Bun, Nucleoid runtime
-and adapter selection as `bun run start`. These are live, paid calls.
+The script starts `3aa6fb7a`, `0ca9ddb6`, `e9afcf9a`, `6fa7a44f`, and
+`d631b094` concurrently, using the same Bun, Nucleoid runtime, and OpenRouter
+setup as `bun run start`. These are live, paid OpenRouter calls.
 
 Each puzzle's standard output and standard error go to separate files in a
 new `arc\logs\batch-*` directory. After all runs finish, a table shows each
 puzzle's result, exit code, and elapsed seconds. `PASS` means an exact grid
 match; `FAIL` means a mismatch or execution error; `NOT RUN` means the process
 could not start. A failed puzzle does not cancel the others. The script exits
-with `0` only when all pass, and otherwise exits with `1`.
+with `0` only when all five pass, and otherwise exits with `1`.
 
 ### Genesis puzzle
 
 `3aa6fb7a` is the genesis puzzle, the training puzzle the solver was originally
-built and [benchmarked](#benchmark) on. Its examples include
-`dataset.3aa6fb7a.json` and the four shared genesis datasets described under
+built and [benchmarked](#benchmark) on. Instead of its own
+`dataset.3aa6fb7a.json`, it learns from the four shared genesis datasets that
+every run receives, described under
 [Instruction datasets](#instruction-datasets).
 
 ### GitHub Actions reporting
@@ -155,8 +115,7 @@ built and [benchmarked](#benchmark) on. Its examples include
 The **ARC Benchmark** workflow in `.github\workflows\arc.yml` runs
 manually from the repository's Actions tab. Configure the repository Actions
 secret `OPENROUTER_API_KEY` before dispatching it; do not upload an environment
-file. The default OpenCode model uses this same secret. The workflow
-disables environment-file loading. Its `build` job checks
+file. The workflow disables environment-file loading. Its `build` job checks
 the secret and the puzzle list, then builds the checked-out Nucleoid runtime
 once and shares it with one `puzzle` job per entry of `ARC_PUZZLES`, up to 256,
 GitHub Actions' matrix limit. Each puzzle job installs ARC dependencies from
@@ -199,6 +158,8 @@ wordmark on the left with the title and `Inspired by Nature` on the right.
 After a blank line, the workflow, the runtime version, and grey
 `Run time (UTC) <ISO-8601 timestamp>` and `Puzzle <puzzle-id>` lines share the
 same text column. The UTC timestamp is captured when the header is rendered.
+When the run uses `--only-puzzle-dataset`, a grey line naming that
+flag follows the puzzle line; otherwise the header does not mention the flag.
 Narrow terminals use smaller artwork and stack the header when both
 columns cannot fit. Artwork is embedded, with
 no image downloads during a run. Square corners, straight grey borders, light
@@ -228,24 +189,6 @@ such as `1.3.1` and `1.3.2` for training-object segmentation. Continued grid
 panels keep the same full number. The declarations header includes the
 output canvas instead of adding a separate milestone.
 
-Each OpenCode generation starts with an indented line outside the boxes.
-Step 1 is training segmentation and also names the model, for example:
-`↳ OpenCode step 1 · Segmenting training pair 1 · openrouter/qwen/qwen4-35b-a3b`
-
-OpenCode steps count from 1 across learning, synthesis and prediction in
-each run, independently of the ARC numbers. They identify the training pair,
-test group or instance where applicable. The same step number marks
-`completed` once the adapter accepts a JSON answer or the tool validates
-an implementation, and `failed` on rejection or error. Direct OpenRouter
-shows no OpenCode steps. Both adapters show usage when reported, once per
-call.
-
-`Instantiating <instance>` prints just before the tool runs Nucleoid,
-including for synthesized copies. A red `✗` line gives the instance, failed
-attempt out of three, reason and next attempt, if any. Each correction gets
-its own OpenCode step in the same conversation. Only the accepted
-implementation and state enter the normal display groups.
-
 The terminal always displays by group and side by side, as the data is
 generated. Related panels share one box, one column per panel, each under its
 own numbered title, rather than following one another as separate boxes, and
@@ -258,14 +201,24 @@ instance names the instance once, in a title row above the columns. Each
 before the model call: one box titled `Train <n>`, as in the puzzle preview,
 holds the pair's full `Input` and `Output` matrices side by side, such as
 `1.4.1 Input` and `1.5.1 Output` under
-`1.3.1 Segmenting training objects`.
+`1.3.1 Segmenting training objects · Attempt 1`.
 The pair's segmented objects then share one box with a row per object, its
 `Input` beside its `Output`, such as `1.6.1 Input` and `1.7.1 Output`;
 segmented-object panels use `Input` and `Output` without object-number labels.
 Each encoded instance shows its `Input crop`, `Output crop`,
 `Implementation` and `Input state` side by side, `1.10.1` through `1.13.1` for
-the first one. A training error stops the run immediately with the failure
-box. After the last `Learning · State` table, a
+the first one. Each segmentation step and each state table names the attempt
+it belongs to, such as `1.14 Learning · State · Attempt 1`. When a training
+attempt fails, for example because a rule throws, a yellow
+`⚠ Training attempt <k> failed · <error> · retrying` alert follows outside any
+box, and segmentation starts again at the pair that failed under the next
+attempt, its steps continuing their numbering; a third failure stops the run
+with the error's failure box. Each failed attempt is recorded as `REJECTED`
+with its `error`, the pair's `input_matrix` and the `instances` segmentation
+returned, copied before encoding adds to them. The run log lists the records in
+`attempts`, and every later segmentation prompt, the test input's included,
+receives them as `rejected_attempts`. After
+the last `Learning · State` table, a
 `Synthesizing training pairs` step precedes the synthesis call. A synthesized
 pair keeps one canvas: it starts at its training pair's input size and grows
 only when an object, moved one cell right and down and turned a quarter turn,
@@ -285,8 +238,8 @@ shows instead, such as
 `1.20.1 Rejected <instance> · Output state ≠ Placed output · volume 5 ≠ 4`
 when the first pair's second instance is rejected, naming each disagreeing
 property with the state's value first, followed by one box titled with the
-instance that holds the same three panels. Synthesis never retries rendering
-or output validation. When rendering or validating an instance throws, a yellow
+instance that holds the same three panels. Synthesis never retries what
+fails. When rendering or validating an instance throws, a yellow
 `⚠ Synthesis of <instance> failed · <error> · continuing` alert follows its
 step, then one box titled with the instance that holds its `Input` and
 `Output state`, and its pair continues without it. When anything else in a
@@ -308,21 +261,29 @@ synthesis. Model token usage remains attached to its active
 milestone. Instance-specific steps, and the headers of instance panels shown
 on their own, include the instance name.
 
-Prediction opens with `2.1 Segmenting the test input`. The `Test input` shows
+In the prediction, each attempt opens with a
+`2.1 Segmenting the test input · Attempt <k>` step. The `Test input` then shows
 in its own box (`2.2 Test input`), and then one box shows the groups that
 `Matrix.separate` splits it into side by side, `2.3.1 Group`, `2.3.2 Group`, …,
 before the model segments each group. A
 `<count> objects identified` step (`object` for one) then shows the segmented
 test objects' `Input` panels side by side in one box (`2.5.1`, `2.5.2`, …).
-Each test object gets one box with its `Input crop`, `Implementation` and
-`Input state` side by side. With OpenCode the first `Instantiating <instance>`
-step is `2.6.1` and the first box has `2.7.1`, `2.8.1` and `2.9.1`. Direct
-OpenRouter prepares the crop and implementation before instantiation, so
-those two panels still print if that instantiation fails.
-An error running the rules stops prediction without segmenting the input
-again. After the `Prediction · State` table, whose rows are the objects'
-output states, each `Rendering the output object · <instance>` step opens
-with the object it renders, before the model call: one box titled with it
+Each test object's `Instantiating <instance>` step, such as
+`2.8.1`, is followed by one box with its `Input crop`, `Implementation` and
+`Input state` side by side, `2.6.1`, `2.7.1` and `2.9.1`; if that
+instantiation fails, the crop and implementation still print before the error.
+When the rules then fail on the test objects, for example because one throws, a
+yellow `⚠ Test attempt <k> failed · <error> · retrying` alert follows and the
+test input is segmented again under the next attempt; its steps keep their
+numbers, repeated panels continue their occurrence numbers, and a third failure
+stops the run with the error's failure box. Test attempts count from 1 and get
+their own three tries, whatever the training needed. Each failed test attempt
+is recorded like a training one, with the test input and its segmented
+objects, after the training's records: every later test segmentation prompt
+receives them all as `rejected_attempts`, and the run log lists them in
+`attempts`. After the `Prediction · State · Attempt <k>` table,
+whose rows are the objects' output states, each object's `Rendering the output object · <instance>` step opens with the
+object it renders, before the model call: one box titled with the instance
 holds its full-size `Input` beside its `Output state`, such as `2.12.1 Input`
 and `2.13.1 Output state · ↗️ 45°` under `2.11.1`. The synthesized instances'
 rendering steps in the learning stage show no such box, because each one's own
@@ -372,16 +333,16 @@ output, such as a stage, a step about to start, or a step's result, and are the
 only callers of the `src\lib\terminal.ts` renderer. `src\flow.ts` calls every
 milestone of the learning, augmentation, and prediction stages itself, before
 or after the step it marks, so `src\learning.ts`, `src\augmentation.ts`,
-`src\prediction.ts`, and `src\object.ts` display nothing. `src/flow.ts` also
-turns `modelEvents` from `src/lib/response.ts` into OpenCode progress lines,
-instantiation steps, validation failures, usage and prompt cache alerts.
-The entry point shows the failure box.
+`src\prediction.ts`, and `src\object.ts` display nothing. Elsewhere, only the
+OpenRouter client shows each model call's usage and cache alert, and the entry
+point the failure box.
 
-`milestone.state` displays one `Learning · State` table for each
+`milestone.state` displays one `Learning · State · Attempt <k>` table for each
 training pair, once the pair's instances are encoded, and one
-`Prediction · State` table for the test objects before their outputs are
-rendered. Synthesized pairs get no state table. Each row is an object that
-`Object[:]` returns after the rules run, with `id` first and then one column
+`Prediction · State · Attempt <k>` table for the test objects before their
+outputs are rendered, where `<k>` is the attempt whose rules ran. The
+synthesized pairs get no state table. Each row is an object that `Object[:]`
+returns after the declarative rules run, with `id` first and then one column
 per property in the order first reported by the runtime. Strings stay quoted,
 and a property that an object lacks shows a grey `—`. The `grid` column shows
 each object's grid as a colored matrix with row and column coordinates, and
@@ -407,38 +368,49 @@ the working directory. Files are sorted by filename; extension matching is
 case-insensitive, and `.env` files are excluded. By default, every run
 receives all instruction datasets, including the shared genesis examples, and
 the puzzle-ID argument does not filter the files. With its second argument,
-`only_puzzle_dataset`, set to `true` programmatically, `document()` keeps the
+`only_puzzle_dataset`, set to `true`, as the
+[`--only-puzzle-dataset`](#development) flag does, `document()` keeps the
 genesis datasets and the running puzzle's own `dataset.<puzzle_id>.json`, and
 drops every other puzzle's dataset. Puzzle datasets are recognized by their
 eight-digit hexadecimal ARC IDs and matched case-insensitively; every other
-file counts as a genesis dataset. Each file
+file counts as a genesis dataset. The genesis puzzle has no dataset of its
+own, so it then receives only the genesis datasets. Each file
 is minified by removing whitespace between JSON tokens; string contents,
 numbers, and key order stay exactly as written. The return value is one JSON
 array, with a separate entry per file. New JSON files need no additional
 imports or registration in the loader. An unreadable directory or file fails
 explicitly. `document()` does not parse the files, so it passes malformed JSON
-through. `llm.generate` parses that array for its `few_shot`
+through. `llm.generate` parses that array for its `few_shot_examples`
 message, so a malformed dataset fails the run at its first model call, before
 any request, with a JSON syntax error that does not name the file.
 
-`llm.generate` includes whole datasets by default. A `few_shot` function
-projects each one before serialization; `false` or `null` omits the message.
-`grammar: true` adds `arc.ebnf` as a JSON string in a separate message.
+Each model call can pass `llm.generate` a `few_shot` function that maps every
+instruction dataset to only the properties of that call's own prompt; a call
+without one receives every instruction dataset with all its properties. A call
+that sends `train` builds it and its few-shot examples with the same
+projection, so both carry the same properties in the same order. Every solver
+call passes its own:
 
-| Call                                    | Grammar | Few-shot examples        |
-| --------------------------------------- | ------- | ------------------------ |
-| `learning.induce`, `learning.segment`   | Yes     | Whole datasets           |
-| `object.orientation`                    | No      | Silhouettes and angles   |
-| `object.implementation` for training    | Yes     | Cropped instances        |
-| `object.implementation` for synthesis   | Yes     | Cropped instances        |
-| `object.implementation` for prediction  | Yes     | None                     |
-| `prediction.segment`                    | Yes     | None                     |
-| `prediction.render`                     | No      | None                     |
+| Call | Few-shot properties of each instruction dataset |
+| --- | --- |
+| `learning.induce` | `class_declaration`, `declarations`, `output_canvas`, and each pair's `input_matrix` and `output_matrix` |
+| `learning.segment`, `prediction.segment` | `class_declaration`, `declarations`, and each pair's `input_matrix`, `output_matrix`, and `instances` with `input_instance_matrix` and `output_instance_matrix` |
+| `learning.encode` | `class_declaration`, and each pair's `instances` with `instance_name`, `input_instance_matrix`, and `implementation` |
+| `prediction.encode` | `class_declaration`, and the instances of every pair in one list, with `implementation`, `input_value`, and `input_instance_matrix` |
+| `prediction.render` | The instances of every pair in one list, with `input_value`, `input_instance_matrix`, `output_value`, and `output_instance_matrix` |
 
-Orientation uses `Matrix.silhouette` on each cropped input mask, with
-`input_value.orientation` as the angle. Implementation examples omit
-`declarations` and keep each pair's instances with both masks cropped.
-These projections leave the dataset files and their full-canvas masks intact.
+`learning.encode` sends no `train`, so its examples carry the
+properties of the `instances` it sends, the instances of the same pair
+constructed before it. The calls that crop their own instance matrices,
+`learning.encode`, `prediction.encode`, and `prediction.render`,
+also crop their examples' instance matrices to the nonzero bounding box with
+`Matrix.crop`, or to an empty list for an all-zero mask. The orientation calls
+of `learning.encode` and `prediction.encode` then write each nonzero color of
+those crops as a letter by its count, `A` for the most frequent, through
+`Matrix.silhouette`, in their examples and their own prompts alike. None of
+these calls receives `input_x`, `output_x`, `input_y`, `output_y`,
+`input_orientation`, or `output_orientation`. The dataset files keep every
+property and their full-canvas matrices.
 
 Each non-genesis puzzle has exactly one `dataset.<puzzle_id>.json`, containing
 all its original `train` pairs from `data\training\<puzzle_id>.json` in source
@@ -472,8 +444,9 @@ output in the few-shot context. That is intended: the datasets are being
 prepared as few-shot examples, and these runs are not yet held-out tests.
 
 The genesis datasets are `dataset.core.json`, `dataset.extension.json`,
-`dataset.curve.json`, and `dataset.line.json`. Every run receives these shared
-examples, with or without `--only-puzzle-dataset`. Their pairs are
+`dataset.curve.json`, and `dataset.line.json`. They are the shared examples of
+the genesis puzzle `3aa6fb7a`, which has no `dataset.3aa6fb7a.json`, and every
+run receives them, with or without `--only-puzzle-dataset`. Their pairs are
 synthesized varieties of corners, curves, and lines rather than original
 training or test pairs, so they contain no test pair. The fourth and fifth
 pairs of each lie on the genesis puzzle's 7 by 7 canvas, annotated with that
@@ -545,13 +518,25 @@ orientations with `is`, the spelling of `==` that
 `if $Object.kind is l8001 and $Object.orientation is 270:`, and the line rules
 assign bare words with `is`, as in `$Object.extension_direction is right`.
 
-Each genesis dataset opens its declarations with a validation rule.
-`dataset.core.json` and `dataset.extension.json` require a corner's input
-volume to equal its width plus its height minus one: the two arms share a
-vertex. `dataset.curve.json` requires an input width, height and volume of
-one. `dataset.line.json` checks that the smaller input dimension is one
-with `if min of [$Object.width@first, $Object.height@first] is not 1:`.
-These assumptions hold after a quarter turn as well.
+Each genesis dataset opens its declarations with a validation rule too, as
+every puzzle dataset does. `dataset.core.json` and `dataset.extension.json`
+hold every corner to its own colors with
+`if any cell in $Object.grid.flat(): cell not in [0, $Object.vertex_color, $Object.vertical_segment_color, $Object.horizontal_segment_color]:`,
+whose body throws
+`'Object grid {{$Object.grid}} contains a color other than its vertex and segment colors'`;
+the corner rules read those three colors, so they must be the grid's.
+`dataset.curve.json` holds every point to a single cell of its vertex color
+with `if $Object.grid is not [[$Object.vertex_color]]:`, whose body throws
+`'Object grid {{$Object.grid}} is not one cell of color {{$Object.vertex_color}}'`,
+because its rim assumes a 1 by 1 point. `dataset.line.json` holds every line to
+one cell of thickness with
+`if min of [$Object.width@first, $Object.height@first] is not 1:`, whose body
+throws `'Object grid {{$Object.grid}} is not one cell thick'`, because its
+rules extend a line along its length; it reads the input size with `@first`,
+because those rules grow it. No rule changes the colors, so the other three
+read them live. Every object of the four datasets, the use cases' included,
+passes its rule, so the rules throw for none of them, and every snapshot is
+unchanged.
 
 Instance `implementation` snippets use named constructor arguments whose names
 match the parameters in their class declarations. The canvas size is not one
@@ -574,8 +559,8 @@ instance of every dataset, the grid has the input state's `height` rows and
 cells. No rule assigns `grid`, so every output state keeps its
 object's input grid while the rules set its `x`, `y`, `width`, `height`, and
 `volume`: an object's output cells are in its output mask, not in its `grid`.
-The grid belongs to the example and its states. The declarations neither
-inspect its pixels nor include the grid in an exception.
+Every dataset's validation rule names it in its error message, and most of
+them read it, as the paragraph on validation rules below describes.
 No descriptive property is a matrix of cells. Every class has taken `grid`
 since 29-Nov-2026, at the user's request.
 
@@ -603,27 +588,41 @@ lets a default occupy any parameter slot, here between the required `grid` and
 implementation assigns once and the rules only read. The property was called
 `tag` until 24-Nov-2026.
 
-Every dataset opens `declarations` with one class-level validation rule.
-It states when an input object violates an assumption of the transformation,
-regardless of its kind. For example, a corner must leave room for one marker:
-
-```nuc
-if $Object.width * $Object.height is not $Object.volume@first + 1:
-    throw 'Corner {{$Object.id}} must leave exactly one space for its marker'
-```
-
-Use dimensions, volume, descriptive properties, canvas bounds or relations
-between objects. Check the input value with `@first` if a later rule changes
-that property. For instance, the corner's volume increases by one when it
-gains the marker. A condition on the live volume would reject the result.
-The validation checks the declared properties, not whether they match the
-individual pixels in a mask.
-
-When a rule throws, Nucleoid rolls back the instance. The message names it
-with `{{$Object.id}}` ([NUC 187](../docs/nuc-0187.md)) and describes the
-broken assumption without printing a grid. The same rules apply to copies
-moved right and down and turned a quarter turn. If a copy breaks a rule,
-the solver skips that synthesized pair without retrying it.
+Every dataset opens its `declarations` with one validation rule: a class-level
+`if` whose condition states, as a fact about one object's input, the way an
+object breaks the assumption that the dataset's rules make, and whose body
+throws a message that names the object's grid, as in
+`if any cell in $Object.grid.flat(): cell not in [0, $Object.color]:` with the
+body
+`throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color}}'`.
+The conditions are declarative: they describe the offending object rather than
+compute a count through a chain of calls, with the quantifiers
+`any NAME in COLLECTION: CONDITION` of [NUC 62](../docs/nuc-0062.md), nested
+where two cells are compared, the counting quantifier
+`exactly COUNT NAME in COLLECTION: CONDITION` of [NUC 176](../docs/nuc-0176.md)
+under `not`, the membership test `not in` of [NUC 97](../docs/nuc-0097.md),
+`is not` between two lists, which compares their contents, a list comprehension
+of [NUC 92](../docs/nuc-0092.md), and comparisons of the standard entries with
+each other and with the canvas. A validation rule holds every object, whatever
+its kind, so it opens with no kind guard, and it reads only input values:
+`grid`, which no rule assigns, a property that no rule of its dataset changes,
+or the `@first` value of one that a rule changes, such as `$Object.color@first`
+where a rule recolors the object, because a live property that a later rule
+changes would test the output value and throw for a valid object. An object
+that breaks the rule stops the program: Nucleoid rolls back the instance, and
+the solver's attempt fails with the message, whose double braces write the grid
+as JSON, through the mustache interpolation of [NUC 187](../docs/nuc-0187.md).
+Every object of every dataset passes its validation rule, so the rules throw
+for none of them, and every snapshot is unchanged. Each rule also holds for the
+copies that synthesis makes, each object moved one cell right and down and
+turned a quarter turn, as long as a copy is encoded consistently. The solver
+runs the induced rules on those copies too, and a rule that a copy breaks
+drops that synthesized pair, without a retry, while synthesis continues with
+the next one. Each dataset's own
+paragraph below names its rule. Every dataset has had one since 2-Dec-2026, at
+the user's request; the first, the one-color check of `dataset.9af7a82c.json`,
+dates from 29-Nov-2026 and was rewritten on 2-Dec-2026 in the same declarative
+style.
 
 Every dataset writes its assignments with `is`, the opt-in assignment of
 [NUC 93](../docs/nuc-0093.md), and its equality tests with `is` and `is not`,
@@ -805,9 +804,18 @@ annotated by the same rules. The guard's kind and the implementations' kinds
 are bare words, so the class default `'default'` and the message of the
 validation rule below are the dataset's only quotes.
 
-The validation rule `if $Object.period < 1 or $Object.period > $Object.height@first:`
-rejects a repeat period that cannot fit in the pattern's original rows.
-It reads the input height because the transformation extends the pattern.
+The declarations open with the validation rule
+`if any cell in $Object.grid.flat(): cell not in [0, $Object.color@first]:`,
+which holds every pattern to its own color: each cell of its grid is `0`, a
+cell of its box that the pattern does not cover, or its `color`. The rule below
+recolors the whole pattern to 2, which keeps its shape only when every cell is
+the pattern's. A pattern whose grid holds another color, because it merges two
+objects or its `color` names the wrong one, runs the body,
+`throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color@first}}'`,
+and stops the run. It reads the input color with `@first`, because that rule
+recolors the pattern to 2, and the live color would no longer match the grid.
+Every pattern of the dataset holds only its own color, so the rule throws for
+none of them, and every snapshot is unchanged.
 
 `dataset.0ca9ddb6.json` annotates the three training pairs from
 `data\training\0ca9ddb6.json`, followed by its test pair and, at the user's
@@ -863,10 +871,16 @@ the message of the validation rule below are the dataset's only quotes.
 `document()` includes it in the shared few-shot context for every run by
 default.
 
-The validation rule
-`if $Object.width@first is not 1 or ($Object.height@first is not 1 or $Object.volume@first is not 1):`
-requires a single input point, including for `unknown`. It checks the input
-dimensions and volume, not those of the cross or the empty output.
+The declarations open with the validation rule
+`if $Object.grid is not [[$Object.vertex_color]]:`, which holds every point to
+a single cell of its color: its grid must be the one-row, one-column list
+`[[vertex_color]]`, and `is not` compares the two lists by their contents. The
+markers' 3 by 3 cross assumes a 1 by 1 point. A larger object, or a point whose
+`vertex_color` names another color, runs the body,
+`throw 'Object grid {{$Object.grid}} is not one cell of color {{$Object.vertex_color}}'`,
+and stops the run. No rule changes `vertex_color`, so the condition reads it
+live. Every point of the dataset, the use case's included, is one cell of its
+color, so the rule throws for none of them, and every snapshot is unchanged.
 
 `dataset.0d3d703e.json` annotates the four original training pairs from
 `data\training\0d3d703e.json`, in order, followed by its test pair and, at the
@@ -939,9 +953,19 @@ kind and the implementations' kinds are bare words, so the class default
 `'default'` and the message of the validation rule below are the dataset's only
 quotes.
 
-The validation rule requires a solid stripe: either its width or its height
-is one, and its input volume equals the area of its box. It uses
-`$Object.volume@first` because the `unknown` rule clears the stripe.
+The declarations open with the validation rule
+`if any cell in $Object.grid.flat(): cell not in [0, $Object.color@first]:`,
+which holds every stripe to its own color: each cell of its grid is `0`, a cell
+of its box that the stripe does not cover, or its `color`. The lookup rule
+below maps one color to its partner, so a stripe needs one color. A stripe
+whose grid holds another color, because it merges two objects or its `color`
+names the wrong one, runs the body,
+`throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color@first}}'`,
+and stops the run. It reads the input color with `@first`, because that rule
+recolors each stripe to its partner color, and the live color would no longer
+match the grid. Every stripe of the dataset, the use case's included, holds
+only its own color, so the rule throws for none of them, and every snapshot is
+unchanged.
 
 `dataset.25d8a9c8.json` annotates the four original training pairs from
 `data\training\25d8a9c8.json`, in order, followed by its test pair, fifteen
@@ -1024,10 +1048,16 @@ same rules. The guard's kind and the implementations' kinds are bare words, so
 the class default `'default'` and the message of the validation rule below are
 the dataset's only quotes.
 
-The validation rule
-`if $Object.volume@first < 1 or $Object.parts.length is not $Object.volume@first:`
-requires a nonempty row with one part per input cell, even if the fill rule
-clears the row.
+The declarations open with the validation rule
+`if $Object.parts is not [cell for cell in $Object.grid.flat() if cell is not 0]:`,
+which holds every row's `parts`, the list that its fill rule reads, to the
+nonzero cells of its grid in reading order: the list comprehension of
+[NUC 92](../docs/nuc-0092.md) builds that list from the grid, and `is not` compares
+the two lists by their contents. A row whose `parts` leave out, add, or reorder
+a cell runs the body,
+`throw 'Object parts {{$Object.parts}} are not the nonzero cells of grid {{$Object.grid}}'`,
+and stops the run. Every row of the dataset lists its three cells, so the rule
+throws for none of them, and every snapshot is unchanged.
 
 `dataset.25ff71a9.json` annotates the four original training pairs from
 `data\training\25ff71a9.json`, in order, followed by its two test pairs, six
@@ -1096,8 +1126,16 @@ of the fourth's; and 0 for the test pairs' vertical 2-cell bar and single
 cell. The test pairs follow the training pairs at the same level and are
 annotated by the same rules.
 
-The validation rule requires the figure's box to fit inside the input
-canvas. It reads `$Object.y@first` because the move changes the row.
+The declarations open with the validation rule
+`if $Object.grid.length is not $Object.height or any row in $Object.grid: row.length is not $Object.width:`,
+which holds every figure's grid to its box: `height` rows of `width` cells
+each. The rule below moves the box one row down, and the figure's cells move
+with it. A grid of another size, cropped wrongly or from another object, runs
+the body,
+`throw 'Object grid {{$Object.grid}} does not have {{$Object.height}} rows of {{$Object.width}} cells'`,
+and stops the run. No rule changes `width` or `height`, so the condition reads
+them live. Every figure of the dataset fills its box, so the rule throws for
+none of them, and every snapshot is unchanged.
 
 `dataset.27a28665.json` annotates the seven original training pairs from
 `data\training\27a28665.json`, in order, followed by its three test pairs
@@ -1223,9 +1261,15 @@ and the rules leave `orientation` unchanged, so each point keeps 0. The test
 pairs follow the training pairs at the same level, and the use case follows
 the test pairs, all annotated by the same rules.
 
-The validation rule requires a square input box and a volume of five,
-including for the unknown shape. It reads all three measurements with
-`@first` because the output is a point or an empty mask.
+The declarations open with the validation rule
+`if any cell in $Object.grid.flat(): any other in $Object.grid.flat(): cell is not 0 and other is not 0 and cell is not other:`,
+which holds every block to one color: the class has no color to compare with,
+so two nested quantifiers of [NUC 62](../docs/nuc-0062.md) ask whether two of
+its nonzero cells differ. A block's shape decides its kind, and a shape is one
+color's cells. A block whose grid holds two colors runs the body,
+`throw 'Object grid {{$Object.grid}} contains more than one color'`, and stops
+the run. Every block of the dataset, the use case's included, is one color, so
+the rule throws for none of them, and every snapshot is unchanged.
 
 `dataset.28bf18c6.json` annotates the three original training pairs from
 `data\training\28bf18c6.json`, followed by its test pair, one shape instance
@@ -1277,9 +1321,17 @@ Orientation is 0 in both states because the shapes are not rotated.
 The test pair follows the training pairs at the same level and is annotated
 by the same rules.
 
-The validation rule requires positive input volume no larger than the
-shape's bounding area. It checks the original width and volume before the
-two copies double both.
+The declarations open with the validation rule
+`if any cell in $Object.grid.flat(): cell not in [0, $Object.color]:`, which
+holds every shape to its own color: each cell of its grid is `0`, a cell of its
+box that the shape does not cover, or its `color`. The rules below repeat the
+shape in its `color`, so every cell must be that color. A shape whose grid
+holds another color, because it merges two objects or its `color` names the
+wrong one, runs the body,
+`throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color}}'`,
+and stops the run. No rule changes `color`, so the condition reads it live.
+Every shape of the dataset holds only its own color, so the rule throws for
+none of them, and every snapshot is unchanged.
 
 `dataset.3aa6fb7a.json` annotates the two original training pairs from
 `data\training\3aa6fb7a.json`, in order, followed by its test pair at the same
@@ -1347,9 +1399,15 @@ implementations pass their kinds as bare words too, so the class default
 quotes. The test pair follows the training pairs at the same level and is
 annotated by the same rules.
 
-The validation rule `if $Object.width * $Object.height is not $Object.volume@first + 1:`
-requires exactly one space for the marker. Each corner occupies three of
-the four places in its box.
+The declarations open with the validation rule
+`if not exactly 1 cell in $Object.grid.flat(): cell is 0:`, which holds every
+corner's 2 by 2 box to exactly one empty cell, the cell that its color-1 marker
+fills: the counting quantifier `exactly COUNT NAME in COLLECTION: CONDITION` of
+[NUC 176](../docs/nuc-0176.md) counts the grid's `0` cells, and `not` negates
+it. A box with no empty cell, or with more than one, runs the body,
+`throw 'Object grid {{$Object.grid}} does not have exactly one empty cell for its marker'`,
+and stops the run. Every corner of the dataset is three cells of a 2 by 2 box,
+so the rule throws for none of them, and every snapshot is unchanged.
 
 `dataset.3c9b0459.json` annotates the four original training pairs from
 `data\training\3c9b0459.json`, in order, followed by its test pair, five
@@ -1419,9 +1477,15 @@ Orientation is 0 in every input state, where the mosaic is not turned, and
 180 in every output state. The test pair follows the training pairs at the
 same level and is annotated by the same rules.
 
-The validation rule `if $Object.volume is not $Object.width * $Object.height:`
-requires the mosaic to fill its box. A half turn preserves all three
-measurements.
+The declarations open with the validation rule
+`if $Object.grid.length is not $Object.height or any row in $Object.grid: row.length is not $Object.width:`,
+which holds every mosaic's grid to its box: `height` rows of `width` cells
+each. The rule below turns the mosaic half a turn inside its box. A grid of
+another size, cropped wrongly or from another object, runs the body,
+`throw 'Object grid {{$Object.grid}} does not have {{$Object.height}} rows of {{$Object.width}} cells'`,
+and stops the run. No rule changes `width` or `height`, so the condition reads
+them live. Every mosaic of the dataset fills its box, so the rule throws for
+none of them, and every snapshot is unchanged.
 
 `dataset.44f52bb0.json` annotates the six original training pairs from
 `data\training\44f52bb0.json`, in order, followed by its two test pairs,
@@ -1509,9 +1573,16 @@ whose orientation is 0, so one more rule of the case sets `orientation` to 0,
 replacing the corner's 45 in the sixth training pair. The test pairs follow
 the training pairs at the same level and are annotated by the same rules.
 
-The validation rule `if $Object.points.length is not $Object.volume@first:`
-requires one point per input cell for the symmetry rule. The output volume
-is one, so the check uses the input volume.
+The declarations open with the validation rule
+`if $Object.points.length is not $Object.volume@first:`, which holds every
+pattern's `points`, the list that the symmetry rule reads, to one point per
+cell: as many points as its input `volume`, the number of nonzero cells in its
+grid. It reads the input volume with `@first`, because the rule below sets the
+output volume to 1. A pattern whose `points` leave out or add a cell runs the
+body,
+`throw 'Object points {{$Object.points}} do not list the {{$Object.volume@first}} cells of grid {{$Object.grid}}'`,
+and stops the run. Every pattern of the dataset lists each of its cells once,
+so the rule throws for none of them, and every snapshot is unchanged.
 
 `dataset.5582e5ca.json` annotates the three original training pairs from
 `data\training\5582e5ca.json`, in order, followed by its test pair, four
@@ -1575,9 +1646,16 @@ each output keeps its input's canvas. Orientation is 0 in both states because
 no block is rotated and the fill is symmetric. The test pair follows the
 training pairs at the same level and is annotated by the same rules.
 
-The validation rule requires a nonempty `parts` list whose length equals
-`$Object.volume@first`. The mode rule needs one entry per input cell, not
-the volume of the filled box.
+The declarations open with the validation rule
+`if $Object.parts is not [cell for cell in $Object.grid.flat() if cell is not 0]:`,
+which holds every block's `parts`, the list that its mode rule reads, to the
+nonzero cells of its grid in reading order: the list comprehension of
+[NUC 92](../docs/nuc-0092.md) builds that list from the grid, and `is not` compares
+the two lists by their contents. A block whose `parts` leave out, add, or
+reorder a cell runs the body,
+`throw 'Object parts {{$Object.parts}} are not the nonzero cells of grid {{$Object.grid}}'`,
+and stops the run. Every block of the dataset lists its eight or nine nonzero
+cells, so the rule throws for none of them, and every snapshot is unchanged.
 
 `dataset.6150a2bd.json` annotates the two original training pairs from
 `data\training\6150a2bd.json`, in order, followed by its test pair, three
@@ -1639,8 +1717,15 @@ and the test block are neither lines, corners, nor chevrons, so they are 0 in
 their input states and 180 in their output states. The test pair follows the
 training pairs at the same level and is annotated by the same rules.
 
-The validation rule checks that the box at `$Object.x@first` and
-`$Object.y@first` fits on the input canvas before the half turn moves it.
+The declarations open with the validation rule
+`if $Object.grid.length is not $Object.height or any row in $Object.grid: row.length is not $Object.width:`,
+which holds every block's grid to its box: `height` rows of `width` cells each.
+The rules below turn the block half a turn and move its box across the canvas.
+A grid of another size, cropped wrongly or from another object, runs the body,
+`throw 'Object grid {{$Object.grid}} does not have {{$Object.height}} rows of {{$Object.width}} cells'`,
+and stops the run. No rule changes `width` or `height`, so the condition reads
+them live. Every block of the dataset fills its box, so the rule throws for
+none of them, and every snapshot is unchanged.
 
 `dataset.6d0aefbc.json` annotates the four original training pairs from
 `data\training\6d0aefbc.json`, in order, followed by its test pair, five
@@ -1725,7 +1810,7 @@ block to the right edge of its canvas: the rule below doubles its width, and
 the mirrored copy lies against the input's right edge only when the block
 reaches it. It reads the input width with `@first`, because that rule doubles
 it. A block that stops short of the edge runs the body,
-`throw 'Object {{$Object.id}} must reach the right edge of the canvas'`,
+`throw 'Object grid {{$Object.grid}} does not reach the right edge of the canvas'`,
 and stops the run. Every block of the dataset fills its 3 by 3 canvas, so the
 rule throws for none of them, and every snapshot is unchanged.
 
@@ -1838,9 +1923,16 @@ input state, where the mosaic is not turned, and the line's axis, 90, 135, or
 45, in every output state. The test pair follows the training pairs at the same
 level and is annotated by the same rules.
 
-The validation rule requires a nonempty `parts` list whose length equals
-`$Object.volume@first`. The color count uses the input mosaic, not the
-shorter output line.
+The declarations open with the validation rule
+`if $Object.parts is not [cell for cell in $Object.grid.flat() if cell is not 0]:`,
+which holds every mosaic's `parts`, the list that its color-count rule reads,
+to the nonzero cells of its grid in reading order: the list comprehension of
+[NUC 92](../docs/nuc-0092.md) builds that list from the grid, and `is not`
+compares the two lists by their contents. A mosaic whose `parts` leave out,
+add, or reorder a cell runs the body,
+`throw 'Object parts {{$Object.parts}} are not the nonzero cells of grid {{$Object.grid}}'`,
+and stops the run. Every mosaic of the dataset lists its nine cells, so the
+rule throws for none of them, and every snapshot is unchanged.
 
 `dataset.6fa7a44f.json` annotates the four original training pairs from
 `data\training\6fa7a44f.json`, in order, followed by its test pair, five
@@ -1931,7 +2023,7 @@ block to the bottom edge of its canvas: the rule below doubles its height, and
 the mirrored copy lies against the input's bottom edge only when the block
 reaches it. It reads the input height with `@first`, because that rule doubles
 it. A block that stops short of the edge runs the body,
-`throw 'Object {{$Object.id}} must reach the bottom edge of the canvas'`,
+`throw 'Object grid {{$Object.grid}} does not reach the bottom edge of the canvas'`,
 and stops the run. Every block of the dataset fills its 3 by 3 canvas, so the
 rule throws for none of them, and every snapshot is unchanged.
 
@@ -2024,7 +2116,7 @@ The declarations open with the validation rule
 box: its mirror axis runs from the box's top-left corner to its bottom-right
 corner, a diagonal that turns rows into columns only in a square. A box of
 other proportions runs the body,
-`throw 'Object {{$Object.id}} must have a square input box'`, and stops the run. No
+`throw 'Object grid {{$Object.grid}} is not square'`, and stops the run. No
 rule changes `width` or `height`, so the condition reads them live. Every
 mosaic of the dataset fills its 3 by 3 canvas, so the rule throws for none of
 them, and every snapshot is unchanged.
@@ -2142,7 +2234,7 @@ The declarations open with the validation rule
 one cell more than the canvas width: the rules below lay its cells out as a top
 row as wide as the canvas and then one cell below it, so a larger count has no
 place. A pattern of more cells runs the body,
-`throw 'Object {{$Object.id}} exceeds a full row by more than one cell'`,
+`throw 'Object grid {{$Object.grid}} holds more than one cell beyond a full row'`,
 and stops the run. No rule changes `volume`, so the condition reads it live.
 Every pattern of the dataset holds one to four cells on its 3 by 3 canvas, so
 the rule throws for none of them, and every snapshot is unchanged.
@@ -2247,9 +2339,17 @@ the pattern is not turned: its mirror image is part of the figure, not a
 turn. The test pair follows the training pairs at the same level and is
 annotated by the same rules.
 
-The validation rule `if $Object.y@first + $Object.height@first > canvas_height:`
-rejects a pattern that already extends below the input canvas. The mirror
-rule expands the box beyond that edge only in the output.
+The declarations open with the validation rule
+`if $Object.grid.length is not $Object.height@first or any row in $Object.grid: row.length is not $Object.width:`,
+which holds every pattern's grid to its box: `height` rows of `width` cells
+each. The rule below grows the box down over the mirrored copy, which reverses
+the grid's rows. A grid of another size, cropped wrongly or from another
+object, runs the body,
+`throw 'Object grid {{$Object.grid}} does not have {{$Object.height@first}} rows of {{$Object.width}} cells'`,
+and stops the run. It reads the input height with `@first`, because that rule
+grows it; no rule changes `width`, so the condition reads it live. Every
+pattern of the dataset fills its box, so the rule throws for none of them, and
+every snapshot is unchanged.
 
 `dataset.9565186b.json` annotates the four original training pairs from
 `data\training\9565186b.json`, in order, followed by its test pair, sixteen
@@ -2332,11 +2432,18 @@ and 0 for the vertical lines, the single cells, the T and C shapes, and the
 regions split into separate cells. The test pair follows the training pairs at
 the same level and is annotated by the same rules.
 
-The validation rule
-`if not exactly 1 region in Object: region.color@first is $Object.color@first:`
-requires one region per input color. Splitting a color across regions
-would change the volume comparison. The rule uses input colors because
-several regions may legitimately turn 5.
+The declarations open with the validation rule
+`if any cell in $Object.grid.flat(): cell not in [0, $Object.color@first]:`,
+which holds every region to its own color: each cell of its grid is `0`, a cell
+of its box that the region does not cover, or its `color`. The rule below
+recolors every region that another region outnumbers, so each region must be
+one color's cells. A region whose grid holds another color, because it merges
+two objects or its `color` names the wrong one, runs the body,
+`throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color@first}}'`,
+and stops the run. It reads the input color with `@first`, because that rule
+recolors those regions to 5, and the live color would no longer match the grid.
+Every region of the dataset holds only its own color, so the rule throws for
+none of them, and every snapshot is unchanged.
 
 `dataset.9af7a82c.json` annotates the four original training pairs from
 `data\training\9af7a82c.json`, followed by its test pair, nineteen region
@@ -2355,10 +2462,31 @@ region's bounding box, 1 to 4 each, and `volume` the region's number of cells,
 followed by `color` as a scalar. The class defaults `kind` to `default`,
 which names no geometry, but every implementation passes its region's grid
 first and its kind second, `kind=l9100`, so no instance takes the default.
-The first class-level conditional, the validation rule
-`if not exactly 1 region in Object: region.volume is $Object.volume:`,
-requires each region to have a distinct volume. Two regions of equal volume
-would have the same number of taller bars and claim the same output column.
+The first class-level conditional, its validation rule,
+`if any cell in $Object.grid.flat(): cell not in [0, $Object.color]:`,
+holds every region to its own color, whatever its kind: `flat()` lists the
+grid's cells, and the quantifier `any cell in ...: ...` of
+[NUC 62](../docs/nuc-0062.md) asks whether one of them is neither `0`, a cell
+of the box that the region does not cover, nor the region's `color`, with the
+membership test `not in` of [NUC 97](../docs/nuc-0097.md). It states the
+offending cell rather than counting the grid's colors, as its first form did
+with `$Object.grid.flat().filter(cell => cell is not 0).distinct().length > 1`,
+and it also catches a one-color region whose `color` names another color,
+which would become a bar of the wrong color. No rule changes `color`, so the
+condition reads it live. A region with such a cell runs the body, which throws
+a message that explains the error and shows the grid and the color,
+`'Object grid {{$Object.grid}} contains a color other than {{$Object.color}}'`,
+and stops the run, so a region that merges two colors never becomes one bar.
+A region of color 2 with the grid `[[2, 2], [2, 3]]` throws
+`Object grid [[2,2],[2,3]] contains a color other than 2`. Its double braces
+interpolate the grid as an f-string's braces do:
+[NUC 187](../docs/nuc-0187.md) reads `{{expression}}` in a quoted string as
+[NUC 177](../docs/nuc-0177.md)'s f-strings read `{expression}`, and
+[NUC 178](../docs/nuc-0178.md) writes an interpolated list as JSON, so each
+row keeps its brackets. A template literal or `+` would join every cell with
+a comma, as `2,2,2,3`, which loses the rows. The message is the dataset's only quote
+besides the class default `'default'`. Every region of the dataset holds only its own color, so the rule
+throws for none of them, and every snapshot is unchanged.
 The second, `if $Object.kind is l9100:`, selects every region of
 kind `l9100`, a single shape, and the five rules of its
 body resize each of them into its bar:
@@ -2384,8 +2512,8 @@ implementations together, followed by `Object[:]`, so every recorded `x` counts
 all larger regions of its pair.
 A region of a kind that the second conditional does not name, such as
 the default `default` of an implementation that leaves out `kind`, or an
-invented kind, keeps its input state. Its volume must still differ from
-every other region's volume.
+invented kind, keeps its input state, and the rules raise no error unless its
+grid holds a color other than its own.
 Kinds identify the geometry: `l9100` is a single shape, as in
 `dataset.28bf18c6.json`, which each region keeps as its bar's kind. Input
 masks retain each pair's full-size, zero-padded input canvas; output masks
@@ -2507,7 +2635,7 @@ marker to a row of its own: the counting quantifier of
 marker itself included, and `not` negates it. The rule below fills the marker's
 whole row with the color of its column, so a second marker in the same row
 would claim that row too. A marker that shares its row runs the body,
-`throw 'Object {{$Object.id}} shares row {{$Object.y}} with another object'`,
+`throw 'Object grid {{$Object.grid}} shares row {{$Object.y}} with another object'`,
 and stops the run. The condition reads the population, so it is tested again as
 each instance is added, and the instance that first shares a row throws. No
 rule changes `y`, so the condition reads it live. Every pair of the dataset
@@ -2625,9 +2753,13 @@ colors keep their places on the canvas in every pair, so `corner_colors`, not
 `orientation`, records them. The test pair follows the training pairs at the
 same level and is annotated by the same rules.
 
-The validation rule requires an input width, height and volume of one.
-The corner positions are offsets from this point, not from the expanded
-output box.
+The declarations open with the validation rule
+`if $Object.grid.flat().length is not 1:`, which holds every point to a single
+cell: the rules below place its four colored corners one cell away from a 1 by
+1 point. A grid of more cells runs the body,
+`throw 'Object grid {{$Object.grid}} is not one cell'`, and stops the run.
+Every point of the dataset is one color-2 cell, so the rule throws for none of
+them, and every snapshot is unchanged.
 
 `dataset.c8f0f002.json` annotates the three original training pairs from
 `data\training\c8f0f002.json`, in order, followed by its test pair and, at
@@ -2724,10 +2856,18 @@ both states because no region is turned. The test pair follows the training
 pairs at the same level, and the use case follows the test pair, all annotated
 by the same rules.
 
-The validation rule
-`if not exactly 1 region in Object: region.color@first is $Object.color@first:`
-requires one region per input color. It counts regions before the rule
-that recolors 7 to 5.
+The declarations open with the validation rule
+`if any cell in $Object.grid.flat(): cell not in [0, $Object.color@first]:`,
+which holds every region to its own color: each cell of its grid is `0`, a cell
+of its box that the region does not cover, or its `color`. The rule below
+recolors a color-7 region as a whole, which keeps its shape only when every
+cell is the region's. A region whose grid holds another color, because it
+merges two objects or its `color` names the wrong one, runs the body,
+`throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color@first}}'`,
+and stops the run. It reads the input color with `@first`, because that rule
+recolors color-7 regions to 5, and the live color would no longer match the
+grid. Every region of the dataset, the use case's included, holds only its own
+color, so the rule throws for none of them, and every snapshot is unchanged.
 
 `dataset.c9e6f938.json` annotates the three original training pairs from
 `data\training\c9e6f938.json`, in order, followed by its test pair, four
@@ -2838,9 +2978,17 @@ figures are neither lines, corners, nor chevrons.
 The test pair follows the training pairs at the same level and is annotated by
 the same rules.
 
-The validation rule `if $Object.x@first + $Object.width@first > canvas_width:`
-rejects a pattern that already extends past the right edge of the input
-canvas. Only the mirrored output extends beyond that edge.
+The declarations open with the validation rule
+`if $Object.grid.length is not $Object.height or any row in $Object.grid: row.length is not $Object.width@first:`,
+which holds every pattern's grid to its box: `height` rows of `width` cells
+each. The rule below grows the box right over the mirrored copy, which reverses
+the grid's columns. A grid of another size, cropped wrongly or from another
+object, runs the body,
+`throw 'Object grid {{$Object.grid}} does not have {{$Object.height}} rows of {{$Object.width@first}} cells'`,
+and stops the run. It reads the input width with `@first`, because that rule
+grows it; no rule changes `height`, so the condition reads it live. Every
+pattern of the dataset fills its box, so the rule throws for none of them, and
+every snapshot is unchanged.
 
 `dataset.d037b0a7.json` annotates the three original training pairs from
 `data\training\d037b0a7.json`, in order, followed by its test pair, eleven
@@ -2901,8 +3049,16 @@ including the empty right column of the third training output. Orientation is
 The test pair follows the training pairs at the same level and is annotated by
 the same rules.
 
-The validation rule requires an input width, height and volume of one.
-It checks the point before the rule extends it into a column.
+The declarations open with the validation rule
+`if $Object.grid is not [[$Object.color]]:`, which holds every point to a
+single cell of its color: its grid must be the one-row, one-column list
+`[[color]]`, and `is not` compares the two lists by their contents. The rule
+below extends a 1 by 1 point down to the bottom row as a column one cell wide.
+A larger object, or a point whose `color` names another color, runs the body,
+`throw 'Object grid {{$Object.grid}} is not one cell of color {{$Object.color}}'`,
+and stops the run. No rule changes `color`, so the condition reads it live.
+Every point of the dataset is one cell of its color, so the rule throws for
+none of them, and every snapshot is unchanged.
 
 `dataset.d631b094.json` annotates the four original training pairs from
 `data\training\d631b094.json`, in order, followed by its test pair, five
@@ -2963,9 +3119,17 @@ third training pair is a point, 0. The statement reads no input orientation, so 
 `orientation` without an `@first` anchor. The test pair follows the training
 pairs at the same level and is annotated by the same rules.
 
-The validation rule requires positive volume no greater than the input
-box's area. It checks `$Object.width@first * $Object.height@first` because
-the output bar has different dimensions.
+The declarations open with the validation rule
+`if any cell in $Object.grid.flat(): cell not in [0, $Object.color]:`, which
+holds every region to its own color: each cell of its grid is `0`, a cell of
+its box that the region does not cover, or its `color`. The rules below lay the
+region's cells out as a bar of its `color`, so every cell must be that color. A
+region whose grid holds another color, because it merges two objects or its
+`color` names the wrong one, runs the body,
+`throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color}}'`,
+and stops the run. No rule changes `color`, so the condition reads it live.
+Every region of the dataset holds only its own color, so the rule throws for
+none of them, and every snapshot is unchanged.
 
 `dataset.dae9d2b5.json` annotates the five exact original training pairs from
 `data\training\dae9d2b5.json`, in order, followed by its two test pairs at the
@@ -3037,7 +3201,7 @@ The declarations open with the validation rule
 width of one panel, half the canvas: the rule below moves a figure of the right
 panel onto the left one by its left edge, which keeps the figure whole only
 when it lies within a panel. A wider figure runs the body,
-`throw 'Figure {{$Object.id}} is wider than half of the canvas'`, and
+`throw 'Object grid {{$Object.grid}} is wider than half of the canvas'`, and
 stops the run. No rule changes `width`, so the condition reads it live. Every
 figure of the dataset is 2 or 3 cells wide on its 6-column canvas, so the rule
 throws for none of them, and every snapshot is unchanged.
@@ -3141,9 +3305,15 @@ stands it upright, so `parity`, not `orientation`, tells them apart. The
 test pair follows the training pairs at the same level and is annotated by the
 same rules.
 
-The validation rule requires a solid bar one cell thick in either orientation.
-It compares volume with the area of the input box before the rule extends
-the bar to the height of the canvas.
+The declarations open with the validation rule
+`if any cell in $Object.grid.flat(): any other in $Object.grid.flat(): cell is not 0 and other is not 0 and cell is not other:`,
+which holds every bar to one color: the class has no color to compare with, so
+two nested quantifiers of [NUC 62](../docs/nuc-0062.md) ask whether two of its
+nonzero cells differ. Each bar becomes one color of the checkerboard, so it
+must hold one color. A bar whose grid holds two colors runs the body,
+`throw 'Object grid {{$Object.grid}} contains more than one color'`, and stops
+the run. Every bar of the dataset is one color, so the rule throws for none of
+them, and every snapshot is unchanged.
 
 `dataset.ed36ccf7.json` annotates the four original training pairs from
 `data\training\ed36ccf7.json`, in order, followed by its test pair, five
@@ -3253,9 +3423,16 @@ vertex. Every other pattern is neither a line, a corner, nor a chevron, so it
 is 0 in its input state and 270 in its output state. The test pair follows the
 training pairs at the same level and is annotated by the same rules.
 
-The validation rule checks that the pattern's input box fits on the canvas.
-It uses `$Object.x@first` and `$Object.y@first` because the quarter turn
-changes both coordinates.
+The declarations open with the validation rule
+`if $Object.grid.length is not $Object.height or any row in $Object.grid: row.length is not $Object.width:`,
+which holds every pattern's grid to its box: `height` rows of `width` cells
+each. The rules below turn the pattern a quarter turn and move its box across
+the canvas. A grid of another size, cropped wrongly or from another object,
+runs the body,
+`throw 'Object grid {{$Object.grid}} does not have {{$Object.height}} rows of {{$Object.width}} cells'`,
+and stops the run. No rule changes `width` or `height`, so the condition reads
+them live. Every pattern of the dataset fills its box, so the rule throws for
+none of them, and every snapshot is unchanged.
 
 `dataset.fafffa47.json` annotates the five exact original training pairs from
 `data\training\fafffa47.json`, in order, followed by its test pair at the same
@@ -3379,9 +3556,16 @@ message, and the implementations pass bare kinds, so the class default
 quotes. The test pair follows the training pairs at the same level and is
 annotated by the same rules.
 
-The validation rule `if $Object.holes.length is 0:` rejects a figure with
-no holes. A panel that leaves no space cannot contribute to a nonempty
-intersection.
+The declarations open with the validation rule
+`if any cell in $Object.grid.flat(): any other in $Object.grid.flat(): cell is not 0 and other is not 0 and cell is not other:`,
+which holds every panel figure to one color: the class has no color to compare
+with, so two nested quantifiers of [NUC 62](../docs/nuc-0062.md) ask whether
+two of its nonzero cells differ. Each panel holds one figure of one color,
+whose empty cells the rules compare. A panel figure whose grid holds two colors
+runs the body,
+`throw 'Object grid {{$Object.grid}} contains more than one color'`, and stops
+the run. Every panel figure of the dataset is one color, so the rule throws for
+none of them, and every snapshot is unchanged.
 
 ## ARC proposal agent
 
@@ -3466,7 +3650,7 @@ transformation, placing `--strategy-policy` before it when supplied. Only the
 arc-dataset agent receives the hint, and it keeps only what the training pairs
 confirm.
 
-The run makes paid model calls and shows the expected test grid, so it
+The run makes paid OpenRouter calls and shows the expected test grid, so it
 runs once, is never repeated to obtain a pass, and its output never feeds back
 into the dataset or the candidate. The
 [ARC instructions](../.claude/rules/arc.instructions.md) require an
@@ -3474,12 +3658,11 @@ object-oriented Nucleoid world model, training-only rule inference, and
 exact-grid evaluation without test-answer leakage.
 
 ARC LLM exchanges follow **JSON data in, JSON data out** for every message,
-including injected examples. Tool and argument descriptions may use prose,
-but natural-language prompts and prose hidden in JSON values are forbidden.
-Executable Nucleoid code travels in explicit JSON string fields. Learning and
-prediction requests, tool arguments and results, injected instruction examples
-and control IDs each serialize one complete JSON document. Responses are
-validated before symbolic execution or composition.
+including injected examples and retry feedback. Natural-language
+prompts and prose hidden in JSON values are forbidden; executable Nucleoid code
+travels in explicit JSON string fields. Learning and prediction requests,
+injected instruction examples, and control IDs each serialize one complete
+JSON document. Responses are validated before symbolic execution or composition.
 
 ## JSONL Review Tools
 
@@ -3544,101 +3727,12 @@ We've found that using an intermediate, ubiquitous language is highly effective 
 
 ### Process Flow
 
-`src/flow.ts` fixes the order of the steps. Only the OpenCode implementation
-of the current object can be corrected. Exhausting its three attempts stops
-training or prediction with the instance name and last failure. Synthesis is
-optional: an error preparing or merging a pair drops that pair, while a
-failed rendering or rejected drawing drops just that copy.
+There are 2 sections in our approach: analysis and visualization. In analysis phase, the AI system aims generalize patterns and identifies instances in order to use in actual test, and in visualization, the extracted abstraction is applied to given test input.
 
-```mermaid
----
-config:
-  flowchart:
-    wrappingWidth: 300
-    rankSpacing: 32
-    nodeSpacing: 30
-    padding: 10
----
-flowchart TD
-    CLI["arc.ts · parse arguments"] -. argument or uncaught run error .-> Fail["arc.ts · show failure<br/>Exit 1"]
-    CLI --> Run["src/flow.ts · start<br/>lib/arc_dataset.ts · load puzzle"]
-    Run -. steps and results .-> Show["lib/milestone.ts<br/>lib/terminal.ts · steps and groups"]
-    Run -->|training pairs| Learn["learning.ts · induce class,<br/>rules and output canvas"]
-    Run -. each model task .-> LLM{"lib/llm.ts · JSON messages<br/>Induction or<br/>ARC_LLM_ADAPTER=openrouter?"}
-    LLM -->|no · opencode by default| Code{"lib/opencode.ts<br/>Implementation?"}
-    LLM -->|yes| Router["lib/openrouter.ts<br/>One direct OpenRouter request"]
-    Code -->|no| Generate["ai.generate · one streamed request"]
-    Router --> Reply["lib/response.ts · check JSON<br/>Usage to flow.ts"]
-    Generate --> Reply
-    Reply --> Once["Return JSON or fail the step"]
-    Code -->|yes| Loop["ai.loop · one conversation per object"]
-    Loop --> Turn["Force validate_instance<br/>Step and usage events to flow.ts"]
-    Turn -->|one tool call| Input{"Valid arguments?<br/>object.ts · class only<br/>lib/nucleoid.ts · input matches?"}
-    Turn -->|protocol or system failure| Stop["Stop run or skip synthesized pair"]
-    Input -->|yes| Keep["End loop · reuse code and input state"]
-    Input -->|no · report to flow.ts| Budget{"Third attempt?"}
-    Budget -->|no · call + JSON result| Turn
-    Budget -->|yes| Stop
-    Learn --> Train["learning.ts · segment each pair<br/>Encode and instantiate each object"]
-    Train -->|all objects ready| States["object.ts · run rules per pair<br/>lib/nucleoid.ts · return states"]
-    States -->|each original pair| Copy["augmentation.ts · move, turn,<br/>encode and execute copies<br/>prediction.ts · render each copy"]
-    Copy -->|drawings and states| Check{"Any valid copies?"}
-    Check -->|yes| Merge["augmentation.ts · compose<br/>only validated copies"]
-    Check -->|no| Context["flow.ts · append kept pairs"]
-    Copy -->|pair failed| Context
-    Merge --> Context
-    Context -->|training examples and test input| Test["prediction.ts · separate input<br/>Segment each group in order"]
-    Test -->|masks| Objects["Encode and instantiate each object<br/>object.ts · run rules together"]
-    Objects -->|output states| Render["prediction.ts · render and place<br/>lib/Matrix.ts · merge and frame"]
-    Render -->|final grid| Score["Matrix.difference · compare<br/>with expected grid, including shape"]
-    Score --> Log["flow.ts · show summary and write log"]
-    Log --> Exit["arc.ts · exit with difference<br/>0 for exact, capped at 255"]
-```
+> :zap: Solver proposals must exchange JSON data with the LLM, carrying `nuc`
+> code in explicit string fields instead of natural-language prompts.
 
-Dashed arrows apply throughout the run. `lib/llm.ts` validates
-`ARC_LLM_ADAPTER` even for `learning.induce`, which explicitly selects
-direct OpenRouter. Segmentation, the orientation and implementation calls
-in `object.ts`, and rendering use the configured [adapter](#model-adapter).
-The selected adapter gets the messages in order, including `arc.ebnf` and
-instruction examples where requested. Operation labels stay out of the
-messages and run log. No error switches adapters.
-
-`lib/opencode.ts` reports each model step to `flow.ts`. In `ai.loop`, it
-checks the number and name of calls at `step-finish`, before dispatch.
-`object.ts` reports each instantiation. The adapter stops on `tool-result`
-after success or the third rejection, so the third tool can still run and
-there is no fourth request. Only the implementation is retried. Nucleoid
-runs each program in a fresh process. Only the complete set of objects for
-one input runs with `declarations`. The CLI uses the first test input; only
-the final comparison, score and log use its expected grid.
-
-`logs/<puzzle-id>.log.json` is written after scoring. It contains `puzzle_id`,
-`train` (the model and `dataset` of original then retained pairs),
-`test_instances`, `test_input_matrix`, `test_output_matrix`, `result_matrix`
-and `difference`. A failure before scoring leaves any previous log in place.
-
-#### Regenerate the control-flow PDF
-
-The Mermaid block above is the sole source for [process.pdf](process.pdf).
-Use local Mermaid CLI (`@mermaid-js/mermaid-cli` and `mermaid` 11.12.0)
-and Chromium installed outside the project. Set `PUPPETEER_EXECUTABLE_PATH`
-to use a system browser. With `mmdc` on `PATH`, run in `arc/` in PowerShell:
-
-```powershell
-$fence = '(?ms)^```mermaid[ \t]*\r?\n(.*?)^```[ \t]*\r?$'
-$chart = [regex]::Matches((Get-Content -Raw -Encoding utf8 README.md), $fence)
-if ($chart.Count -ne 1) { throw 'Expected one Mermaid chart in README.md.' }
-$source = [IO.Path]::GetTempFileName()
-try {
-    [IO.File]::WriteAllText($source, $chart[0].Groups[1].Value)
-    mmdc -i $source -o process.pdf --pdfFit --width 1240
-    if ($LASTEXITCODE -ne 0) { throw 'Mermaid rendering failed.' }
-} finally {
-    Remove-Item -LiteralPath $source
-}
-```
-
-Check the labels and arrows at fit width. Chromium's PDF bytes can vary.
+![ARC_Flow](https://github.com/user-attachments/assets/0b5132cb-8269-461d-b27b-2b84ec1dd640)
 
 #### Analysis
 
@@ -3659,10 +3753,13 @@ It also infers the `output_canvas` from the training pairs.
 }
 ```
 
-##### 2. Set the canvas for Nucleoid
+##### 2. Initialize Nucleoid session
 
-Each `nucleoid.run` program starts with the size of the input canvas,
-ahead of the class, any rules and the implementations:
+Nucleoid session is initialized with the declarations in order to use for identified instances later on.
+
+Every `nucleoid.run` call in `src\learning.ts` and `src\prediction.ts` starts
+its program with two declarations of the canvas's size, ahead of the
+declarations and implementations:
 
 ```nuc
 canvas_width = 3
@@ -3671,8 +3768,7 @@ canvas_height = 3
 ```
 
 Their values are the column and row counts of the training pair's
-`input_matrix`, the shared enlarged canvas for synthesized copies, or the
-test input during visualization. Declarations read
+`input_matrix`, or of the test input during visualization. Declarations read
 the canvas size from these variables, as
 `$Object.height is canvas_height - $Object.y@first` in `dataset.d037b0a7.json` does, so
 no class takes it as a parameter and no implementation passes it. They are
@@ -3801,36 +3897,143 @@ its `volume`.
 }
 ```
 
-##### 4. Encode instances and synthesize examples
+After `learning.segment` extracts a pair's instances, `analyzer.synthesize`
+creates three more training pairs from them, one per synthesis, without an LLM
+call. Each synthesis turns every instance clockwise by `+90` degrees and moves
+it by an offset:
 
-For each training pair, `learning.encode` asks for each object's orientation
-once. `object.implementation` measures its full input mask with
-`Matrix.measure`. With OpenCode, `validate_instance` uses the solver's
-canvas and class, without `declarations`. `Object[:]` must contain exactly
-one object. Its `id` must equal the solver's `instance_name`, not an
-example's ID. Its `x`, `y`, `width`, `height` and `volume` must match the
-measurement and its `orientation` must match the supplied angle. If the
-class or state includes `grid`, it must equal the input crop, including
-internal zeros. Older classes without a grid need none. Corrections keep
-the name and angle fixed and never compare against an output.
+1. `+90` degrees, x `+1`, y `+1`
+2. `+90` degrees, x `-1`, y `+1`
+3. `+90` degrees, x `-1`, y `-1`
 
-`learning.instantiate` stores the accepted code and input state without
-rerunning the candidate. With direct OpenRouter it performs the original
-class-only run. Once all instances are ready, `object.execute` runs all of
-the pair's implementations with the rules and reads `Object[:]` so rules
-can refer to the whole population. `object.attach` matches each output
-state to the instance of that name.
+An instance whose object, its input object or its output object when the input
+is empty, is a single pixel is not synthesized, and a training pair without
+other instances gains no synthesized pairs.
 
-After all original pairs, `augmentation.synthesize` moves each input object
-one cell right and down and turns it 90° clockwise. It appends `s0` to the
-source name and asks for the new orientation and implementation. The same
-OpenCode input check uses the moved and turned mask on the shared canvas
-and keeps the `s0` suffix. Only then do the rules run on the copies
-together. `prediction.render` draws each copy's output.
-`augmentation.validate` compares its placed `x`, `y`, `width`, `height` and
-`volume` with the rule-derived state. `augmentation.compose` merges the
-survivors in order and frames their combined output. A pair with no survivors
-adds nothing. The retained pairs follow the originals in `train.dataset`.
+An instance's input and output objects turn together about its input object's
+bounding box, which keeps its top-left corner, so the input object moves to its
+position plus the offset, and the output object keeps its place relative to
+the input object, turned with it. A marker beyond a corner's vertex in
+`dataset.core.json` stays beyond the turned vertex, and a line in
+`dataset.line.json` still grows at its turned tail, so the rules of both
+datasets give each synthesized output the box it is drawn in. A rule that does
+not turn with its object disagrees with the synthesized output instead. The
+curve rim, which always grows above or below its point, is such a rule, but
+the points of `dataset.curve.json` are single pixels, so they are not
+synthesized. An instance
+whose input is empty turns about its output object, and an object without
+cells stays an all-zero grid. Turning swaps an object's row and column counts.
+
+A synthesized pair holds one instance per synthesized extracted instance, in
+the same order, each turned and moved by the pair's synthesis. `Matrix.draw`
+draws each turned object on a grid of its source matrix's size that grows left,
+up, right, or down to hold it, and every grid of the pair is then drawn on one
+frame that covers them all, so they line up. The frame starts at its top-left
+cell, so positions in a synthesized pair are never negative, and a pair whose
+objects reach past an edge of the source canvas is larger than its source pair.
+These grids are the instances' `input_instance_matrix` and
+`output_instance_matrix`. The pair's `input_matrix` merges its input grids, and
+its `output_matrix` merges its output grids under the output canvas, so `FIT`
+crops it. Turned objects that land on the same cell overlap there, and the
+later one wins in the merge, as in `Matrix.merge`. Each instance records its
+synthesis. For x `-1` and y `+1`, in a grid of 3 rows and 4 columns, a vertical
+domino at the left edge, with a marker right of its bottom cell, turns into a
+horizontal domino with the marker below its left cell, growing the frame one
+column left and one row down, and a horizontal domino in the top-right corner
+turns vertical and moves one column left and one row down:
+
+```json
+{
+  "input_matrix": [
+    [0, 0, 0, 0, 0],
+    [0, 0, 7, 0, 0],
+    [5, 5, 7, 0, 0],
+    [0, 0, 0, 0, 0]
+  ],
+  "output_matrix": [
+    [0, 0, 0, 0, 0],
+    [0, 0, 7, 0, 0],
+    [5, 5, 7, 0, 0],
+    [1, 0, 0, 0, 0]
+  ],
+  "instances": [
+    {
+      "input_instance_matrix": [
+        [0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0],
+        [5, 5, 0, 0, 0],
+        [0, 0, 0, 0, 0]
+      ],
+      "output_instance_matrix": [
+        [0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0],
+        [5, 5, 0, 0, 0],
+        [1, 0, 0, 0, 0]
+      ],
+      "synthesis": {
+        "source": "o000000000000",
+        "rotation": 90,
+        "offset": { "x": -1, "y": 1 }
+      }
+    },
+    {
+      "input_instance_matrix": [
+        [0, 0, 0, 0, 0],
+        [0, 0, 7, 0, 0],
+        [0, 0, 7, 0, 0],
+        [0, 0, 0, 0, 0]
+      ],
+      "output_instance_matrix": [
+        [0, 0, 0, 0, 0],
+        [0, 0, 7, 0, 0],
+        [0, 0, 7, 0, 0],
+        [0, 0, 0, 0, 0]
+      ],
+      "synthesis": {
+        "source": "o000000000001",
+        "rotation": 90,
+        "offset": { "x": -1, "y": 1 }
+      }
+    }
+  ]
+}
+```
+
+The synthesized pairs follow the training pairs in the training dataset, three
+for each training pair that has any, in turn, in the order above, and every
+later stage treats them as training pairs. Only the analysis synthesizes: the
+visualization adds no pairs of its own and reads the synthesized pairs from the
+training dataset as training examples, like the others. Instance names stay
+consecutive in dataset order. The extracted instances are named before the
+synthesis, so it can name each source, and the synthesized instances are named
+after every training pair's. The analysis constructs every training pair's
+instances first, and each synthesized pair joins the training dataset when its
+instances are constructed. Every pair is a Nucleoid world of its own, on its
+own canvas, so the objects of one synthesis share a world, and a rule that
+relates objects, such as
+`Object.filter(other => other.kind is l9100 and other.height > $Object.height)` in
+`dataset.9af7a82c.json`, compares them with one another and never with objects
+of another pair.
+
+A synthesized instance makes no LLM call. `analyzer.derive` writes its
+implementation from its source's: the source's implementation under the
+instance's name, with `x`, `y`, `width`, and `height` set to the instance's
+located input object and `orientation` turned with it, and every other
+argument, such as a color, unchanged. Orientation turns the way the datasets
+label it by shape: a shape that the turn leaves unchanged, such as a square,
+keeps its orientation, a shape that a half turn leaves unchanged, such
+as a bar, counts it modulo 180 degrees, and any other shape modulo 360
+degrees, so a corner at 135 turns to 225 and a bar at 90 to 0. The source's
+implementation must construct the source by its name and give each of the
+five arguments once as `name=<integer>`, or the run fails. A list argument
+carries over unchanged too, so a list of cell positions, such as `points` in
+`dataset.44f52bb0.json`, still describes the source object. Nucleoid then
+evaluates the implementation on the synthesized pair's canvas, as
+`learning.instantiate` does.
+
+##### 4. Create instances in Nucleoid session
+
+The LLM also represents identified instances in `nuc` lang. This step is crucial because this completes **knowledge packet**, which contains visual as well as logical representation of the instances.
 
 ```json
 {
@@ -3900,28 +4103,25 @@ adds nothing. The retained pairs follow the originals in `train.dataset`.
 
 ##### 5. Extract instances from Test Input
 
-`prediction.separate` splits the first test input into eight-connected
-groups of nonzero cells, regardless of color. `prediction.segment` asks
-once per group, in reading order, using the training instances as reference.
+This step is slight different then from extracting instances in analysis because now the LLM has to use instances list from previous step as a reference.
 Each training instance appears as its full-size `instance_matrix` and its
 `instance_crop_matrix`, the nonzero bounding box that `Matrix.crop` cuts from
 it, beside its `implementation`, the `x`, `y`, `width`, `height`,
 `orientation`, and `volume` of its `input_value`, and the `input_value`
 itself. The LLM returns each test object's `instance_crop_matrix` and
 full-size `instance_matrix`, and that `instance_matrix` becomes the object's
-`input_instance_matrix`. The scorer supplies no data to prediction.
+`input_instance_matrix`. Expected test grids and their dimensions are never
+part of prediction requests.
 
-##### 6. Set the test canvas
+##### 6. Initialize Nucleoid session for test input
 
-The test programs use the same class. Their `canvas_width` and
-`canvas_height` are the test input's column and row
+In order not to mix up instances with training dataset, new Nucleoid session required, but the same declarations is applied.
+Its `canvas_width` and `canvas_height` are the test input's column and row
 counts.
 
-##### 7. Create test instances in Nucleoid
+##### 7. Create test instances in Nucleoid session
 
-`prediction.encode` and `prediction.instantiate` construct the objects in
-group order, reusing the same OpenCode input check and its accepted state.
-`object.execute` runs the rules on all test objects together.
+For identified instances, the LLM represents instances in `nuc` lang, this is particularly similar to the step in analysis phase.
 
 ##### 8. Visualize output instance
 
@@ -4021,9 +4221,11 @@ cell. Empty and all-zero matrices return `[]`. It rejects any other
 `connectivity`, a `gap` that is not an integer of 0 or more, and ragged
 matrices, and it does not modify the input.
 
-Training runs the rules on each pair; it does not score a separate prediction
-of that pair. Scoring compares the final test prediction with the expected
-grid, including shape.
+The same prediction path replays every training pair before predicting the
+held-out input. A training mismatch stops the run. Held-out predictions are
+frozen before expected outputs are accessed for exact-grid scoring, including
+shape. Each object executes with the learned declarations in a fresh Nucleoid
+process, so no training instance state carries into prediction.
 
 The run summary displays `Difference` as keycap digit emojis after the expected
 and result matrices. Each

@@ -8,11 +8,9 @@ function oriented(title: string, orientation: unknown): string {
 }
 
 let pending: { instance_name: string; panels: terminal.Panel[] } | undefined;
-let opencode_step: number = 0;
 
 export function start({ version, puzzle_id, train, test_input_matrix }) {
   pending = undefined;
-  opencode_step = 0;
   terminal.header({ version, puzzle_id });
   terminal.puzzle({ train, testInput: test_input_matrix });
 }
@@ -34,11 +32,12 @@ export function declarations_induced({ declarations, output_canvas }) {
 }
 
 export function segmenting_training_objects({
+  attempt_number,
   pair_number,
   input_matrix,
   output_matrix,
 }) {
-  terminal.step("Segmenting training objects", {
+  terminal.step(`Segmenting training objects · Attempt ${attempt_number}`, {
     key: "segmenting_training_objects",
     loop: true,
   });
@@ -54,6 +53,21 @@ export function segmenting_training_objects({
       }),
     ],
   ]);
+}
+
+export function attempt_failed({
+  phase,
+  attempt_number,
+  error,
+}: {
+  phase: "learning" | "prediction";
+  attempt_number: number;
+  error: string;
+}) {
+  const attempt: string = phase === "learning" ? "Training" : "Test";
+  terminal.alert(
+    `${attempt} attempt ${attempt_number} failed · ${error} · retrying`
+  );
 }
 
 export function training_objects_segmented({ instances }) {
@@ -219,9 +233,8 @@ export function deriving_instance({ instance_name, source }) {
   });
 }
 
-export function instantiating_instance({ instance_name, attempt = 1 }) {
-  const suffix: string = attempt > 1 ? ` · attempt ${attempt}` : "";
-  terminal.step(`Instantiating ${instance_name}${suffix}`, {
+export function instantiating_instance({ instance_name }) {
+  terminal.step(`Instantiating ${instance_name}`, {
     key: "instantiating_instance",
     loop: true,
   });
@@ -259,9 +272,11 @@ export function instance_encoded({
 
 export function state({
   phase,
+  attempt_number,
   objects,
 }: {
   phase: "learning" | "prediction";
+  attempt_number: number;
   objects: Record<string, unknown>[];
 }) {
   const properties = [
@@ -269,9 +284,12 @@ export function state({
   ].filter((property: string) => property !== "id");
   const stage: string = phase === "learning" ? "Learning" : "Prediction";
 
-  terminal.table(`${stage} · State`, ["id", ...properties], objects, {
-    key: "state",
-  });
+  terminal.table(
+    `${stage} · State · Attempt ${attempt_number}`,
+    ["id", ...properties],
+    objects,
+    { key: "state" }
+  );
 }
 
 export function prediction() {
@@ -282,8 +300,8 @@ export function prediction() {
   );
 }
 
-export function segmenting_test_input() {
-  terminal.step("Segmenting the test input", {
+export function segmenting_test_input({ attempt_number }) {
+  terminal.step(`Segmenting the test input · Attempt ${attempt_number}`, {
     key: "segmenting_test_input",
   });
 }
@@ -425,33 +443,6 @@ export function comparison({ test_output_matrix, result_matrix }) {
 
 export function summary({ difference, duration }) {
   terminal.summary(difference, duration);
-}
-
-export function opencode_started(operation: string, model: string) {
-  opencode_step += 1;
-  const suffix: string = opencode_step === 1 ? ` · ${model}` : "";
-  terminal.modelLine(`OpenCode step ${opencode_step} · ${operation}${suffix}`);
-}
-
-export function opencode_finished(outcome: "completed" | "failed") {
-  terminal.modelLine(
-    `OpenCode step ${opencode_step} · ${outcome}`,
-    outcome === "failed"
-  );
-}
-
-export function implementation_rejected(
-  instance_name: string,
-  attempt: number,
-  limit: number,
-  reason: string
-) {
-  const retry: string =
-    attempt < limit ? ` · retrying ${attempt + 1}/${limit}` : "";
-  terminal.modelLine(
-    `${instance_name} · attempt ${attempt}/${limit} failed validation · ${reason}${retry}`,
-    true
-  );
 }
 
 export function usage({ prompt_tokens, completion_tokens, cached_tokens }) {

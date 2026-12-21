@@ -523,10 +523,6 @@ so no quote-free NUC was started. [`dataset.pdf`](../dataset.pdf) was
 regenerated. No solver run has measured this version, so its difference is
 unknown, not zero.
 
-On 21-Dec-2026, validation changed to require positive input volume no larger
-than the shape's bounding area before duplication. The exception names the
-shape by ID without inspecting its pixels.
-
 ## Runs
 
 | Date | Run | Commit | Exit status | Difference | Seconds |

@@ -418,10 +418,6 @@ spaces and braces leave no bare-word spelling, so no quote-free NUC was
 started. [`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has
 measured this version, so its difference is unknown, not zero.
 
-On 21-Dec-2026, validation changed to compare the mosaic's volume with
-its bounding area. An unfilled box now raises an error naming the mosaic
-by ID without inspecting its pixels.
-
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |

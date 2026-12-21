@@ -853,20 +853,13 @@ export function puzzle({ train, testInput }) {
   grid("Test input", testInput);
 }
 
-export function modelLine(message: string, failed: boolean = false) {
-  const marker: string = failed ? "✗" : "↳";
-  const text: string = `${marker} ${stripVTControlCharacters(message)}`;
-  for (const line of wrap(text, width() - 2)) {
-    console.log(`    ${styleText(failed ? "red" : "gray", line)}`);
-  }
-}
-
 export function usage({ prompt_tokens, completion_tokens, cached_tokens }) {
   const cached: string =
     typeof cached_tokens === "number" ? ` (${cached_tokens} cached)` : "";
-  modelLine(
-    `Model usage  ${prompt_tokens} input${cached} / ${completion_tokens} output tokens`
-  );
+  const message: string = `↳ Model usage  ${prompt_tokens} input${cached} / ${completion_tokens} output tokens`;
+  for (const line of wrap(message, width() - 2)) {
+    console.log(`    ${styleText("gray", line)}`);
+  }
 }
 
 export function alert(message: string) {

@@ -661,10 +661,6 @@ bare-word spelling, so no quote-free NUC was started.
 [`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has measured
 this version, so its difference is unknown, not zero.
 
-On 21-Dec-2026, validation changed to require input width, height and volume
-of one, including for `unknown`. The exception names the point by ID without
-reading its grid. All 16 stored output states replayed unchanged.
-
 ## Runs
 
 | Date | Run | Commit | Exit status | Difference | Seconds |

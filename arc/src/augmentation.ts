@@ -38,6 +38,14 @@ async function synthesize({ train, dataset, index, routine }) {
 
     const synthesized_instance_name = instance.instance_name + "s" + index;
 
+    const {
+      x: input_x,
+      y: input_y,
+      width: input_width,
+      height: input_height,
+      volume: input_volume,
+    } = Matrix.measure(input_instance_matrix);
+
     const synthesized_instance = {
       instance_name: synthesized_instance_name,
       input_value: undefined,
@@ -52,25 +60,26 @@ async function synthesize({ train, dataset, index, routine }) {
       instance: synthesized_instance,
     });
 
-    const { implementation, input_value } = await object.implementation({
+    synthesized_instance.implementation = await object.implementation({
       train,
       instance: synthesized_instance,
-      input_matrix: input_instance_matrix,
+      x: input_x,
+      y: input_y,
+      width: input_width,
+      height: input_height,
       orientation: input_orientation,
+      volume: input_volume,
     });
 
-    synthesized_instance.implementation = implementation;
-    synthesized_instance.input_value =
-      input_value ??
-      (await nucleoid.run(
-        [
-          `canvas_width = ${canvas_width}`,
-          `canvas_height = ${canvas_height}`,
-          train.class_declaration,
-          implementation,
-          `${synthesized_instance_name}`,
-        ].join("\n\n")
-      ));
+    synthesized_instance.input_value = await nucleoid.run(
+      [
+        `canvas_width = ${canvas_width}`,
+        `canvas_height = ${canvas_height}`,
+        train.class_declaration,
+        synthesized_instance.implementation,
+        `${synthesized_instance_name}`,
+      ].join("\n\n")
+    );
 
     potential_instances.push(synthesized_instance);
   }

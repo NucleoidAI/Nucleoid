@@ -1,26 +1,33 @@
 import * as nucleoid from "./lib/nucleoid";
 import * as llm from "./lib/llm";
+import * as Matrix from "./lib/Matrix.ts";
 import object from "./object.ts";
 
 export async function induce({ train }) {
-  const result = {
-    class_declaration: "<CLASS_DECLARATION>",
-    declarations: "<DECLARATIONS>",
-    output_canvas: "<OUTPUT_CANVAS>",
-  };
   const {
     result: { class_declaration, declarations, output_canvas },
   } = await llm.generate({
-    operation: "Inducing declarations",
-    direct_openrouter: true,
     grammar: true,
     messages: [
       {
         role: "user",
-        content: JSON.stringify({
-          query: { ...train, ...result },
-          json_format: { result },
-        }),
+        content: `
+          query:
+          ${JSON.stringify({
+            ...train,
+            class_declaration: "<CLASS_DECLARATION>",
+            declarations: "<DECLARATIONS>",
+            output_canvas: "<OUTPUT_CANVAS>",
+          })}
+          json_format:
+          {
+            "result": {
+              "class_declaration": <CLASS_DECLARATION>,
+              "declarations": <DECLARATIONS>,
+              "output_canvas": <OUTPUT_CANVAS>
+            }
+          }
+        `,
       },
     ],
   });
@@ -28,29 +35,36 @@ export async function induce({ train }) {
   return { class_declaration, declarations, output_canvas };
 }
 
-export async function segment({ train, pair_number }) {
-  const result = [
-    {
-      input_instance_matrix: "<INPUT_INSTANCE_MATRIX>",
-      output_instance_matrix: "<OUTPUT_INSTANCE_MATRIX>",
-    },
-  ];
+export async function segment({ attempts, train }) {
   const { result: instances } = await llm.generate({
-    operation: `Segmenting training pair ${pair_number}`,
     grammar: true,
     messages: [
       {
         role: "user",
-        content: JSON.stringify({
-          query: {
+        content: `
+          rejected_attempts:
+          ${JSON.stringify(attempts)}
+          query:
+          ${JSON.stringify({
             ...train,
             dataset: train.dataset.map((dataset) => ({
               ...dataset,
-              instances: result,
+              instances: [
+                {
+                  input_instance_matrix: "<INPUT_INSTANCE_MATRIX>",
+                  output_instance_matrix: "<OUTPUT_INSTANCE_MATRIX>",
+                },
+              ],
             })),
-          },
-          json_format: { result },
-        }),
+          })}
+          json_format:
+          {
+            "result": [{
+              "input_instance_matrix": <INPUT_INSTANCE_MATRIX>,
+              "output_instance_matrix": <OUTPUT_INSTANCE_MATRIX>
+            }]
+          }
+        `,
       },
     ],
   });
@@ -58,17 +72,27 @@ export async function segment({ train, pair_number }) {
   return { instances };
 }
 
-export async function encode({ instance_name, train, instance, input_matrix }) {
+export async function encode({ instance_name, train, instance }) {
   instance.instance_name = instance_name;
+
+  const { x, y, width, height, volume } = Matrix.measure(
+    instance.input_instance_matrix
+  );
 
   const orientation = await object.orientation({ train, instance });
 
-  return object.implementation({
+  const implementation = await object.implementation({
     train,
     instance,
-    input_matrix,
+    x,
+    y,
+    width,
+    height,
     orientation,
+    volume,
   });
+
+  return { implementation };
 }
 
 export async function instantiate({
@@ -76,11 +100,10 @@ export async function instantiate({
   input_matrix,
   instance,
   implementation,
-  input_value,
 }) {
   const canvas_width: number = input_matrix[0].length;
   const canvas_height: number = input_matrix.length;
-  input_value ??= await nucleoid.run(
+  const input_value = await nucleoid.run(
     [
       `canvas_width = ${canvas_width}`,
       `canvas_height = ${canvas_height}`,

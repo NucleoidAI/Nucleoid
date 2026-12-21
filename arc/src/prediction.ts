@@ -9,70 +9,80 @@ export function separate({ test_input_matrix }) {
   return { partial_matrices };
 }
 
-export async function segment({ train, partial_matrices }) {
+export async function segment({ attempts, train, partial_matrices }) {
   const partial_instances = [];
-  const masks = [
-    {
-      instance_crop_matrix: "<INPUT_INSTANCE_CROP_MATRIX>",
-      instance_matrix: "<INSTANCE_MATRIX>",
-    },
-  ];
 
-  for (const [index, partial_matrix] of partial_matrices.entries()) {
+  for (const partial_matrix of partial_matrices) {
     let {
       result: { instances },
     } = await llm.generate({
-      operation: `Segmenting test group ${index + 1}`,
       few_shot: null,
       grammar: true,
       messages: [
         {
           role: "assistant",
-          content: JSON.stringify({
-            current: {
-              class_declaration: train.class_declaration,
-              dataset: train.dataset.map(({ input_matrix, instances }) => ({
-                input_matrix,
-                input_silhouette_matrix: Matrix.silhouette(input_matrix),
-                instances: instances.map((instance) => ({
-                  instance_matrix: instance.input_instance_matrix,
-                  instance_crop_matrix: Matrix.crop(
-                    instance.input_instance_matrix
-                  ),
-                  instance_silhouette_matrix: Matrix.silhouette(
-                    instance.input_instance_matrix
-                  ),
-                  instance_silhouette_crop_matrix: Matrix.silhouette(
-                    Matrix.crop(instance.input_instance_matrix)
-                  ),
-                  implementation: instance.implementation,
-                  x: instance.input_value.x,
-                  y: instance.input_value.y,
-                  width: instance.input_value.width,
-                  height: instance.input_value.height,
-                  orientation: instance.input_value.orientation,
-                  volume: instance.input_value.volume,
-                  value: instance.input_value,
-                })),
+          content: `
+          current:
+          ${JSON.stringify({
+            class_declaration: train.class_declaration,
+            dataset: train.dataset.map(({ input_matrix, instances }) => ({
+              input_matrix,
+              input_silhouette_matrix: Matrix.silhouette(input_matrix),
+              instances: instances.map((instance) => ({
+                instance_matrix: instance.input_instance_matrix,
+                instance_crop_matrix: Matrix.crop(
+                  instance.input_instance_matrix
+                ),
+                instance_silhouette_matrix: Matrix.silhouette(
+                  instance.input_instance_matrix
+                ),
+                instance_silhouette_crop_matrix: Matrix.silhouette(
+                  Matrix.crop(instance.input_instance_matrix)
+                ),
+                implementation: instance.implementation,
+                x: instance.input_value.x,
+                y: instance.input_value.y,
+                width: instance.input_value.width,
+                height: instance.input_value.height,
+                orientation: instance.input_value.orientation,
+                volume: instance.input_value.volume,
+                value: instance.input_value,
               })),
-            },
-          }),
+            })),
+          })}
+        `,
         },
         {
           role: "user",
-          content: JSON.stringify({
-            query: {
-              class_declaration: train.class_declaration,
-              dataset: [
-                {
-                  input_matrix: partial_matrix,
-                  input_silhouette_matrix: Matrix.silhouette(partial_matrix),
-                  instances: masks,
-                },
-              ],
-            },
-            json_format: { result: { instances: masks } },
-          }),
+          content: `
+          rejected_attempts:
+          ${JSON.stringify(attempts)}
+          query:
+          ${JSON.stringify({
+            class_declaration: train.class_declaration,
+            dataset: [
+              {
+                input_matrix: partial_matrix,
+                input_silhouette_matrix: Matrix.silhouette(partial_matrix),
+                instances: [
+                  {
+                    instance_crop_matrix: "<INPUT_INSTANCE_CROP_MATRIX>",
+                    instance_matrix: "<INSTANCE_MATRIX>",
+                  },
+                ],
+              },
+            ],
+          })}
+          json_format:
+          {
+            "result": {
+              "instances": [{
+                "instance_crop_matrix": "<INPUT_INSTANCE_CROP_MATRIX>",
+                "instance_matrix": "<INSTANCE_MATRIX>"
+              }]
+            }
+          }
+        `,
         },
       ],
     });
@@ -89,37 +99,39 @@ export async function segment({ train, partial_matrices }) {
   return { instances: partial_instances };
 }
 
-export async function encode({
-  train,
-  instance_name,
-  input_instance_matrix,
-  test_input_matrix,
-}) {
+export async function encode({ train, instance_name, input_instance_matrix }) {
   const instance = {
     instance_name,
     input_instance_matrix,
   };
 
+  const { x, y, width, height, volume } = Matrix.measure(input_instance_matrix);
+
   const orientation = await object.orientation({ train, instance });
 
-  return object.implementation({
+  const implementation = await object.implementation({
     few_shot: false,
     train,
     instance,
-    input_matrix: test_input_matrix,
+    x,
+    y,
+    width,
+    height,
     orientation,
+    volume,
   });
+
+  return { implementation };
 }
 
 export async function instantiate({
   train,
   test_input_matrix,
   implementation,
-  input_value,
 }) {
   const canvas_width: number = test_input_matrix[0].length;
   const canvas_height: number = test_input_matrix.length;
-  input_value ??= await nucleoid.run(
+  const input_value = await nucleoid.run(
     [
       `canvas_width = ${canvas_width}`,
       `canvas_height = ${canvas_height}`,
@@ -135,13 +147,13 @@ export async function render({ test_input_matrix, train, instance }) {
   const { x, y } = instance.output_value;
 
   const { output_instance_matrix } = await llm.generate({
-    operation: `Rendering output · ${instance.instance_name}`,
     few_shot: null,
     messages: [
       {
         role: "assistant",
-        content: JSON.stringify({
-          current: {
+        content: `
+          current:
+          ${JSON.stringify({
             ...train,
             dataset: train.dataset.map(({ instances }) => ({
               instances: instances.map((instance) => ({
@@ -158,13 +170,14 @@ export async function render({ test_input_matrix, train, instance }) {
                 volume: instance.input_value.volume,
               })),
             })),
-          },
-        }),
+          })}
+        `,
       },
       {
         role: "user",
-        content: JSON.stringify({
-          query: {
+        content: `
+          query:
+          ${JSON.stringify({
             dataset: [
               {
                 instances: [
@@ -182,9 +195,12 @@ export async function render({ test_input_matrix, train, instance }) {
                 ],
               },
             ],
-          },
-          json_format: { output_instance_matrix: "<OUTPUT_INSTANCE_MATRIX>" },
-        }),
+          })}
+          json_format:
+          {
+            "output_instance_matrix": <OUTPUT_INSTANCE_MATRIX>
+          }
+        `,
       },
     ],
   });
