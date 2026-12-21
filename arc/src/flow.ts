@@ -3,10 +3,20 @@ import * as prediction from "./prediction";
 import * as Matrix from "./lib/Matrix";
 import * as nucleoid from "./lib/nucleoid";
 import * as milestone from "./lib/milestone.ts";
+import { modelEvents } from "./lib/response.ts";
 import arc_dataset from "./lib/arc_dataset.ts";
 import fs from "node:fs/promises";
 import augmentation from "./augmentation.ts";
 import object from "./object.ts";
+
+modelEvents.on("usage", (prompt_tokens, completion_tokens, cached_tokens) => {
+  if (prompt_tokens !== undefined && completion_tokens !== undefined) {
+    milestone.usage({ prompt_tokens, completion_tokens, cached_tokens });
+  }
+  if (cached_tokens !== 0) {
+    milestone.prompt_cache_alert({ cached_tokens });
+  }
+});
 
 // Genesis puzzle_id: 3aa6fb7a
 export async function start(puzzle_id: string = "9af7a82c") {

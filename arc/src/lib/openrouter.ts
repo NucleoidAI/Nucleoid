@@ -5,7 +5,7 @@ import {
   ResponseValidationError,
   SDKValidationError,
 } from "@openrouter/sdk/models/errors";
-import * as milestone from "./milestone.ts";
+import { response } from "./response.ts";
 
 export async function generate({ messages = [] }) {
   const apiKey: string = process.env.OPENROUTER_API_KEY?.trim();
@@ -14,7 +14,9 @@ export async function generate({ messages = [] }) {
   }
 
   let cacheStatus = "";
-  const httpClient = new HTTPClient().addHook("response", (response) => {
+  const httpClient = new HTTPClient({
+    fetcher: (input, init) => fetch(input, { ...init, redirect: "error" }),
+  }).addHook("response", (response) => {
     cacheStatus = response.headers.get("x-openrouter-cache-status") ?? "";
   });
 
@@ -61,42 +63,14 @@ export async function generate({ messages = [] }) {
       throw error;
     });
 
-  if (cacheStatus.toUpperCase() === "HIT") {
-    throw new Error("OpenRouter returned a cached response");
-  }
-
-  const content = data.choices[0]?.message?.content;
-  if (typeof content !== "string" || !content.trim()) {
-    throw new Error("OpenRouter returned no text content");
-  }
-
-  const cachedTokens: number = data.usage?.promptTokensDetails?.cachedTokens;
-
-  if (data.usage) {
-    const { promptTokens, completionTokens } = data.usage;
-    milestone.usage({
-      prompt_tokens: promptTokens,
-      completion_tokens: completionTokens,
-      cached_tokens: cachedTokens,
-    });
-  }
-
-  if (cachedTokens !== 0) {
-    milestone.prompt_cache_alert({ cached_tokens: cachedTokens });
-  }
-
-  let jsonContent;
-
-  try {
-    // console.debug(JSON.stringify(JSON.parse(content)));
-    jsonContent = JSON.parse(content);
-  } catch (error) {
-    throw new Error(
-      `Failed to parse OpenRouter response as JSON: ${error.message} \n\nResponse content: ${content}`
-    );
-  }
-
-  return jsonContent;
+  return response({
+    name: "OpenRouter",
+    cacheStatus,
+    content: data.choices[0]?.message?.content,
+    prompt_tokens: data.usage?.promptTokens,
+    completion_tokens: data.usage?.completionTokens,
+    cached_tokens: data.usage?.promptTokensDetails?.cachedTokens,
+  });
 }
 
 function describe(

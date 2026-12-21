@@ -4,6 +4,11 @@ import * as Matrix from "./lib/Matrix.ts";
 import object from "./object.ts";
 
 export async function induce({ train }) {
+  const result = {
+    class_declaration: "<CLASS_DECLARATION>",
+    declarations: "<DECLARATIONS>",
+    output_canvas: "<OUTPUT_CANVAS>",
+  };
   const {
     result: { class_declaration, declarations, output_canvas },
   } = await llm.generate({
@@ -11,23 +16,10 @@ export async function induce({ train }) {
     messages: [
       {
         role: "user",
-        content: `
-          query:
-          ${JSON.stringify({
-            ...train,
-            class_declaration: "<CLASS_DECLARATION>",
-            declarations: "<DECLARATIONS>",
-            output_canvas: "<OUTPUT_CANVAS>",
-          })}
-          json_format:
-          {
-            "result": {
-              "class_declaration": <CLASS_DECLARATION>,
-              "declarations": <DECLARATIONS>,
-              "output_canvas": <OUTPUT_CANVAS>
-            }
-          }
-        `,
+        content: JSON.stringify({
+          query: { ...train, ...result },
+          json_format: { result },
+        }),
       },
     ],
   });
@@ -36,33 +28,27 @@ export async function induce({ train }) {
 }
 
 export async function segment({ train }) {
+  const result = [
+    {
+      input_instance_matrix: "<INPUT_INSTANCE_MATRIX>",
+      output_instance_matrix: "<OUTPUT_INSTANCE_MATRIX>",
+    },
+  ];
   const { result: instances } = await llm.generate({
     grammar: true,
     messages: [
       {
         role: "user",
-        content: `
-          query:
-          ${JSON.stringify({
+        content: JSON.stringify({
+          query: {
             ...train,
             dataset: train.dataset.map((dataset) => ({
               ...dataset,
-              instances: [
-                {
-                  input_instance_matrix: "<INPUT_INSTANCE_MATRIX>",
-                  output_instance_matrix: "<OUTPUT_INSTANCE_MATRIX>",
-                },
-              ],
+              instances: result,
             })),
-          })}
-          json_format:
-          {
-            "result": [{
-              "input_instance_matrix": <INPUT_INSTANCE_MATRIX>,
-              "output_instance_matrix": <OUTPUT_INSTANCE_MATRIX>
-            }]
-          }
-        `,
+          },
+          json_format: { result },
+        }),
       },
     ],
   });

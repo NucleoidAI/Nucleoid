@@ -11,6 +11,12 @@ export function separate({ test_input_matrix }) {
 
 export async function segment({ train, partial_matrices }) {
   const partial_instances = [];
+  const masks = [
+    {
+      instance_crop_matrix: "<INPUT_INSTANCE_CROP_MATRIX>",
+      instance_matrix: "<INSTANCE_MATRIX>",
+    },
+  ];
 
   for (const partial_matrix of partial_matrices) {
     let {
@@ -21,66 +27,51 @@ export async function segment({ train, partial_matrices }) {
       messages: [
         {
           role: "assistant",
-          content: `
-          current:
-          ${JSON.stringify({
-            class_declaration: train.class_declaration,
-            dataset: train.dataset.map(({ input_matrix, instances }) => ({
-              input_matrix,
-              input_silhouette_matrix: Matrix.silhouette(input_matrix),
-              instances: instances.map((instance) => ({
-                instance_matrix: instance.input_instance_matrix,
-                instance_crop_matrix: Matrix.crop(
-                  instance.input_instance_matrix
-                ),
-                instance_silhouette_matrix: Matrix.silhouette(
-                  instance.input_instance_matrix
-                ),
-                instance_silhouette_crop_matrix: Matrix.silhouette(
-                  Matrix.crop(instance.input_instance_matrix)
-                ),
-                implementation: instance.implementation,
-                x: instance.input_value.x,
-                y: instance.input_value.y,
-                width: instance.input_value.width,
-                height: instance.input_value.height,
-                orientation: instance.input_value.orientation,
-                volume: instance.input_value.volume,
-                value: instance.input_value,
+          content: JSON.stringify({
+            current: {
+              class_declaration: train.class_declaration,
+              dataset: train.dataset.map(({ input_matrix, instances }) => ({
+                input_matrix,
+                input_silhouette_matrix: Matrix.silhouette(input_matrix),
+                instances: instances.map((instance) => ({
+                  instance_matrix: instance.input_instance_matrix,
+                  instance_crop_matrix: Matrix.crop(
+                    instance.input_instance_matrix
+                  ),
+                  instance_silhouette_matrix: Matrix.silhouette(
+                    instance.input_instance_matrix
+                  ),
+                  instance_silhouette_crop_matrix: Matrix.silhouette(
+                    Matrix.crop(instance.input_instance_matrix)
+                  ),
+                  implementation: instance.implementation,
+                  x: instance.input_value.x,
+                  y: instance.input_value.y,
+                  width: instance.input_value.width,
+                  height: instance.input_value.height,
+                  orientation: instance.input_value.orientation,
+                  volume: instance.input_value.volume,
+                  value: instance.input_value,
+                })),
               })),
-            })),
-          })}
-        `,
+            },
+          }),
         },
         {
           role: "user",
-          content: `
-          query:
-          ${JSON.stringify({
-            class_declaration: train.class_declaration,
-            dataset: [
-              {
-                input_matrix: partial_matrix,
-                input_silhouette_matrix: Matrix.silhouette(partial_matrix),
-                instances: [
-                  {
-                    instance_crop_matrix: "<INPUT_INSTANCE_CROP_MATRIX>",
-                    instance_matrix: "<INSTANCE_MATRIX>",
-                  },
-                ],
-              },
-            ],
-          })}
-          json_format:
-          {
-            "result": {
-              "instances": [{
-                "instance_crop_matrix": "<INPUT_INSTANCE_CROP_MATRIX>",
-                "instance_matrix": "<INSTANCE_MATRIX>"
-              }]
-            }
-          }
-        `,
+          content: JSON.stringify({
+            query: {
+              class_declaration: train.class_declaration,
+              dataset: [
+                {
+                  input_matrix: partial_matrix,
+                  input_silhouette_matrix: Matrix.silhouette(partial_matrix),
+                  instances: masks,
+                },
+              ],
+            },
+            json_format: { result: { instances: masks } },
+          }),
         },
       ],
     });
@@ -149,9 +140,8 @@ export async function render({ test_input_matrix, train, instance }) {
     messages: [
       {
         role: "assistant",
-        content: `
-          current:
-          ${JSON.stringify({
+        content: JSON.stringify({
+          current: {
             ...train,
             dataset: train.dataset.map(({ instances }) => ({
               instances: instances.map((instance) => ({
@@ -168,14 +158,13 @@ export async function render({ test_input_matrix, train, instance }) {
                 volume: instance.input_value.volume,
               })),
             })),
-          })}
-        `,
+          },
+        }),
       },
       {
         role: "user",
-        content: `
-          query:
-          ${JSON.stringify({
+        content: JSON.stringify({
+          query: {
             dataset: [
               {
                 instances: [
@@ -193,12 +182,9 @@ export async function render({ test_input_matrix, train, instance }) {
                 ],
               },
             ],
-          })}
-          json_format:
-          {
-            "output_instance_matrix": <OUTPUT_INSTANCE_MATRIX>
-          }
-        `,
+          },
+          json_format: { output_instance_matrix: "<OUTPUT_INSTANCE_MATRIX>" },
+        }),
       },
     ],
   });

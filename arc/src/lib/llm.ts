@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { v4 as uuid } from "uuid";
+import { z } from "zod";
 import * as dataset from "../dataset";
-import * as openrouter from "./openrouter";
+
+const adapter = z.enum(["opencode", "openrouter"]).default("opencode");
 
 export async function generate({
   puzzle_id = "3aa6fb7a",
@@ -11,36 +13,37 @@ export async function generate({
   messages = [],
   grammar = false,
 }) {
-  if (few_shot) {
-    messages.unshift({
-      role: "system",
-      content: `
-        few_shot:
-        ${JSON.parse(dataset.document(puzzle_id, only_puzzle_dataset))
-          .map(few_shot)
-          .map((file) => JSON.stringify(file) + "\n")}
-      `,
-    });
+  const selected = adapter.safeParse(process.env.ARC_LLM_ADAPTER);
+  if (!selected.success) {
+    throw new Error("ARC_LLM_ADAPTER must be opencode or openrouter");
   }
+
+  const context = [
+    { role: "system", content: JSON.stringify({ control_id: uuid() }) },
+  ];
 
   if (grammar) {
-    messages.unshift({
+    context.push({
       role: "system",
-      content: `
-        Grammar:
-        ${readFileSync(join(__dirname, "..", "..", "arc.ebnf"), "utf8")}
-      `,
+      content: JSON.stringify({
+        Grammar: readFileSync(join(__dirname, "..", "..", "arc.ebnf"), "utf8"),
+      }),
     });
   }
 
-  messages.unshift({
-    role: "system",
-    content: `
-      control_id: ${uuid()}
-    `,
-  });
+  if (few_shot) {
+    const examples = JSON.parse(
+      dataset.document(puzzle_id, only_puzzle_dataset)
+    );
+    context.push({
+      role: "system",
+      content: JSON.stringify({ few_shot: examples.map(few_shot) }),
+    });
+  }
 
-  return openrouter.generate({
-    messages,
-  });
+  const client =
+    selected.data === "opencode"
+      ? await import("./opencode.ts")
+      : await import("./openrouter.ts");
+  return client.generate({ messages: [...context, ...messages] });
 }

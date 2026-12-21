@@ -27,11 +27,13 @@
   },
   "dependencies": {
     "@nucleoidai/expert": "^1.0.3",
+    "@opencode/ai": "2.4.5",
     "@openrouter/sdk": "^1.5.127",
     "dotenv": "^16.4.5",
     "string-width": "^4.2.3",
     "tsx": "^4.20.0",
     "uuid": "^10.0.0",
-    "wrap-ansi": "^7.0.0"
+    "wrap-ansi": "^7.0.0",
+    "zod": "4.6.7"
   }
 }

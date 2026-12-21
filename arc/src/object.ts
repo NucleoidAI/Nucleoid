@@ -15,36 +15,29 @@ async function orientation({ train, instance }) {
     messages: [
       {
         role: "assistant",
-        content: `
-          current:
-          ${JSON.stringify(
-            train.dataset
-              .flat()
-              .filter(({ instances }) => instances)
-              .flatMap(({ instances }) => instances)
-              .filter(({ input_value }) => input_value)
-              .map(({ input_instance_matrix, input_value }) => ({
-                matrix: Matrix.silhouette(Matrix.crop(input_instance_matrix)),
-                orientation: input_value.orientation,
-              }))
-          )}
-        `,
+        content: JSON.stringify({
+          current: train.dataset
+            .flat()
+            .filter(({ instances }) => instances)
+            .flatMap(({ instances }) => instances)
+            .filter(({ input_value }) => input_value)
+            .map(({ input_instance_matrix, input_value }) => ({
+              matrix: Matrix.silhouette(Matrix.crop(input_instance_matrix)),
+              orientation: input_value.orientation,
+            })),
+        }),
       },
       {
         role: "user",
-        content: `
-          query:
-          ${JSON.stringify({
+        content: JSON.stringify({
+          query: {
             matrix: Matrix.silhouette(
               Matrix.crop(instance.input_instance_matrix)
             ),
             orientation: "<ORIENTATION>",
-          })}
-          json_format:
-          {
-            "orientation": <ORIENTATION>,
-          }
-        `,
+          },
+          json_format: { orientation: "<ORIENTATION>" },
+        }),
       },
     ],
   });
@@ -80,9 +73,8 @@ async function implementation({
     messages: [
       {
         role: "assistant",
-        content: `
-          current:
-          ${JSON.stringify({
+        content: JSON.stringify({
+          current: {
             ...train,
             declarations: undefined,
             dataset: train.dataset
@@ -96,32 +88,28 @@ async function implementation({
                     output_matrix: Matrix.crop(instance.output_instance_matrix),
                   })),
               })),
-          })}
-        `,
+          },
+        }),
       },
       {
         role: "user",
-        content: `
-          query:
-          ${JSON.stringify({
+        content: JSON.stringify({
+          query: {
             dataset: [
               {
                 instances: [instance],
                 implementation: "<IMPLEMENTATION>",
               },
             ],
-          })}
-          input_x: ${x}
-          input_y: ${y}
-          input_width: ${width}
-          input_height: ${height}
-          orientation: ${orientation}
-          input_volume: ${volume}
-          json_format:
-          {
-            "implementation": <IMPLEMENTATION>
-          }  
-        `,
+          },
+          input_x: x,
+          input_y: y,
+          input_width: width,
+          input_height: height,
+          orientation,
+          input_volume: volume,
+          json_format: { implementation: "<IMPLEMENTATION>" },
+        }),
       },
     ],
   });

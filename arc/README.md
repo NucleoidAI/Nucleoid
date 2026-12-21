@@ -27,15 +27,41 @@ Do not add or retain automated ARC tests, including outside this directory.
 Use type checking, linting, builds, and manual/offline evaluation instead.
 Keep puzzle datasets, instruction examples, and training/held-out scoring intact.
 
-OpenRouter is the only LLM provider. Set `OPENROUTER_API_KEY` in `.env`.
-`src\lib\openrouter.ts` calls it through the official `@openrouter/sdk` client
-with the SDK's retries turned off, so each generation is a single request.
-It fixes the model to `qwen/qwen3.8-27b`, served only by
-the `deepinfra/bf16` provider without fallbacks, with JSON output requested
-through `response_format: { type: "json_object" }`. Every call disables
-reasoning with `reasoning: { enabled: false }`, and no setting or request
-argument changes the model or turns reasoning on. The legacy `LLM` selector is
-no longer needed.
+### Model adapter
+
+`src/lib/llm.ts` loads only the selected adapter. Set these variables in the
+environment or in the CLI's local `.env` file:
+
+| Setting              | Default                          |
+| -------------------- | -------------------------------- |
+| `ARC_LLM_ADAPTER`    | `opencode`                       |
+| `ARC_OPENCODE_MODEL` | `openrouter/qwen/qwen4-35b-a3b`  |
+
+- **OpenCode (default)** uses `src/lib/opencode.ts`. The default model
+  runs through OpenRouter and needs only `OPENROUTER_API_KEY`. To use
+  OpenCode's own inference service, set `ARC_OPENCODE_MODEL=opencode/<model>`
+  and supply `OPENCODE_API_KEY` instead. Choose a Chat Completions model
+  that supports streaming, JSON objects and the size of the examples.
+  `openrouter/<model>` selects a model on the pinned OpenRouter provider.
+- **Direct OpenRouter**: set `ARC_LLM_ADAPTER=openrouter` and supply
+  `OPENROUTER_API_KEY`. `src/lib/openrouter.ts` uses `@openrouter/sdk` with
+  retries disabled and the fixed model `qwen/qwen4-35b-a3b`. It ignores
+  `ARC_OPENCODE_MODEL`.
+
+An unknown adapter, invalid model prefix or missing required key fails
+before a request. Each generation sends one request, with no redirect,
+retry or fallback. OpenCode uses `ai.generate` from `@opencode/ai` 2.4.5,
+the generation engine beneath `@opencode/sdk`. The SDK's higher-level
+`experimental.generate.text` can repeat a request on a 429 or 503. The
+engine needs no session, tools, model discovery or OpenCode config files.
+The adapter supplies the original messages in the HTTP body so the engine
+does not combine or rewrap system messages.
+
+Both adapters request `response_format: { type: "json_object" }`. Each
+message is one JSON document: a system `control_id`, optional system
+`Grammar` and `few_shot` messages, optional assistant `current` data and
+a user `query` with `json_format`. `src/lib/response.ts` accepts only a
+complete JSON object, not a fenced answer, array or scalar.
 
 Sampling defaults to `temperature: 0`, `top_k: 1`, `top_p: 1`, and `seed: 42`,
 with frequency and presence penalties set to `0`. These settings favor greedy,
@@ -45,28 +71,23 @@ requires identical prompts: `llm.generate` currently prepends a random
 `control_id`.
 See [OpenRouter's sampling parameters](https://openrouter.ai/docs/api/reference/parameters).
 
-Requests disable OpenRouter response caching with `X-OpenRouter-Cache: false`,
-which applies even when a preset enables caching, and `src\lib\openrouter.ts`
-rejects any response whose `X-OpenRouter-Cache-Status` is `HIT`. Neither
-OpenRouter nor DeepInfra offers a switch for the provider's own automatic
-prompt/KV caching, which reuses a cached prefix only where a prompt matches it
-exactly from its first token. `llm.generate` therefore keeps the random
-`control_id` as the first message of every request, so another request's
-cached prefix can cover at most the few tokens before that identifier. Each
-response is checked for `usage.prompt_tokens_details.cached_tokens`: the model
-usage line shows the reported count as `(N cached)`, and the terminal prints a
-yellow `⚠` alert to standard error when a response reports cached tokens or
-reports no count at all, so an unverified response is never taken as uncached.
+Both routes through OpenRouter use only `venice/fp8`, disable reasoning and
+send `X-OpenRouter-Cache: false`. A response whose `X-OpenRouter-Cache-Status`
+is `HIT` fails the call. Provider prompt caching is separate. The random
+`control_id` comes first to limit prefix reuse. With either adapter the
+usage line shows the reported count as `(N cached)`, and the terminal prints
+a yellow `⚠` alert to standard error for cached tokens or an unknown count.
 See OpenRouter's
 [response caching](https://openrouter.ai/docs/guides/features/response-caching)
 and [prompt caching](https://openrouter.ai/docs/guides/best-practices/prompt-caching)
-documentation for the distinction, and DeepInfra's
-[prompt caching](https://docs.deepinfra.com/chat/prompt-caching).
+documentation for the distinction.
+
+### Run a puzzle
 
 Run the ARC example with `bun run start`, which loads the default `puzzle_id`
 in `src\flow.ts`. [`/arc-purposal`](#arc-proposal-agent) sets that default to
 each puzzle it runs. Pass a puzzle ID, for example `bun run start 0d3d703e`,
-to load `data\training\0d3d703e.json`. This makes live OpenRouter calls; type
+to load `data\training\0d3d703e.json`. This makes live, paid calls; type
 checking, linting, and offline inspection do not require model calls.
 
 The CLI accepts `--only-puzzle-dataset` before or after the puzzle ID for
@@ -77,7 +98,7 @@ without an additional library; an unknown option, or a value such as
 
 ### Parallel local run
 
-Run the five-puzzle batch from the repository root with Windows PowerShell 5
+Run the puzzle batch from the repository root with Windows PowerShell 5
 or PowerShell 7:
 
 ```powershell
@@ -86,23 +107,22 @@ powershell -NoProfile -File .\arc\run-puzzles.ps1
 
 Use `pwsh` instead of `powershell` for PowerShell 7.
 
-The script starts `3aa6fb7a`, `0ca9ddb6`, `e9afcf9a`, `6fa7a44f`, and
-`d631b094` concurrently, using the same Bun, Nucleoid runtime, and OpenRouter
-setup as `bun run start`. These are live, paid OpenRouter calls.
+The script starts `3aa6fb7a`, `0ca9ddb6`, `e9afcf9a`, `6fa7a44f`,
+`d631b094` and `d037b0a7` concurrently, using the same Bun, Nucleoid runtime
+and model adapter as `bun run start`. These are live, paid calls.
 
 Each puzzle's standard output and standard error go to separate files in a
 new `arc\logs\batch-*` directory. After all runs finish, a table shows each
 puzzle's result, exit code, and elapsed seconds. `PASS` means an exact grid
 match; `FAIL` means a mismatch or execution error; `NOT RUN` means the process
 could not start. A failed puzzle does not cancel the others. The script exits
-with `0` only when all five pass, and otherwise exits with `1`.
+with `0` only when all pass, and otherwise exits with `1`.
 
 ### Genesis puzzle
 
 `3aa6fb7a` is the genesis puzzle, the training puzzle the solver was originally
-built and [benchmarked](#benchmark) on. Instead of its own
-`dataset.3aa6fb7a.json`, it learns from the four shared genesis datasets that
-every run receives, described under
+built and [benchmarked](#benchmark) on. Its examples include
+`dataset.3aa6fb7a.json` and the four shared genesis datasets described under
 [Instruction datasets](#instruction-datasets).
 
 ### GitHub Actions reporting
@@ -110,7 +130,8 @@ every run receives, described under
 The **ARC Benchmark** workflow in `.github\workflows\arc.yml` runs
 manually from the repository's Actions tab. Configure the repository Actions
 secret `OPENROUTER_API_KEY` before dispatching it; do not upload an environment
-file. The workflow disables environment-file loading. Its `build` job checks
+file. The default OpenCode model uses this same secret. The workflow
+disables environment-file loading. Its `build` job checks
 the secret and the puzzle list, then builds the checked-out Nucleoid runtime
 once and shares it with one `puzzle` job per entry of `ARC_PUZZLES`, up to 256,
 GitHub Actions' matrix limit. Each puzzle job installs ARC dependencies from
@@ -307,9 +328,9 @@ output, such as a stage, a step about to start, or a step's result, and are the
 only callers of the `src\lib\terminal.ts` renderer. `src\flow.ts` calls every
 milestone of the learning, augmentation, and prediction stages itself, before
 or after the step it marks, so `src\learning.ts`, `src\augmentation.ts`,
-`src\prediction.ts`, and `src\object.ts` display nothing. Elsewhere, only the
-OpenRouter client shows each model call's usage and cache alert, and the entry
-point the failure box.
+`src\prediction.ts`, and `src\object.ts` display nothing. `src/flow.ts` also
+shows usage and prompt cache alerts as `src/lib/response.ts` reports token
+counts. The entry point shows the failure box.
 
 `milestone.state` displays one `Learning · State` table for each
 training pair, once the pair's instances are encoded, and one
@@ -345,44 +366,34 @@ the puzzle-ID argument does not filter the files. With its second argument,
 genesis datasets and the running puzzle's own `dataset.<puzzle_id>.json`, and
 drops every other puzzle's dataset. Puzzle datasets are recognized by their
 eight-digit hexadecimal ARC IDs and matched case-insensitively; every other
-file counts as a genesis dataset. The genesis puzzle has no dataset of its
-own, so it then receives only the genesis datasets. Each file
+file counts as a genesis dataset. Each file
 is minified by removing whitespace between JSON tokens; string contents,
 numbers, and key order stay exactly as written. The return value is one JSON
 array, with a separate entry per file. New JSON files need no additional
 imports or registration in the loader. An unreadable directory or file fails
 explicitly. `document()` does not parse the files, so it passes malformed JSON
-through. `llm.generate` parses that array for its `few_shot_examples`
+through. `llm.generate` parses that array for its `few_shot`
 message, so a malformed dataset fails the run at its first model call, before
 any request, with a JSON syntax error that does not name the file.
 
-Each model call can pass `llm.generate` a `few_shot` function that maps every
-instruction dataset to only the properties of that call's own prompt; a call
-without one receives every instruction dataset with all its properties. A call
-that sends `train` builds it and its few-shot examples with the same
-projection, so both carry the same properties in the same order. Every solver
-call passes its own:
+`llm.generate` includes whole datasets by default. A `few_shot` function
+projects each one before serialization; `false` or `null` omits the message.
+`grammar: true` adds `arc.ebnf` as a JSON string in a separate message.
 
-| Call | Few-shot properties of each instruction dataset |
-| --- | --- |
-| `learning.induce` | `class_declaration`, `declarations`, `output_canvas`, and each pair's `input_matrix` and `output_matrix` |
-| `learning.segment`, `prediction.segment` | `class_declaration`, `declarations`, and each pair's `input_matrix`, `output_matrix`, and `instances` with `input_instance_matrix` and `output_instance_matrix` |
-| `learning.encode` | `class_declaration`, and each pair's `instances` with `instance_name`, `input_instance_matrix`, and `implementation` |
-| `prediction.encode` | `class_declaration`, and the instances of every pair in one list, with `implementation`, `input_value`, and `input_instance_matrix` |
-| `prediction.render` | The instances of every pair in one list, with `input_value`, `input_instance_matrix`, `output_value`, and `output_instance_matrix` |
+| Call                                    | Grammar | Few-shot examples        |
+| --------------------------------------- | ------- | ------------------------ |
+| `learning.induce`, `learning.segment`   | Yes     | Whole datasets           |
+| `object.orientation`                    | No      | Silhouettes and angles   |
+| `object.implementation` for training    | Yes     | Cropped instances        |
+| `object.implementation` for synthesis   | Yes     | Cropped instances        |
+| `object.implementation` for prediction  | Yes     | None                     |
+| `prediction.segment`                    | Yes     | None                     |
+| `prediction.render`                     | No      | None                     |
 
-`learning.encode` sends no `train`, so its examples carry the
-properties of the `instances` it sends, the instances of the same pair
-constructed before it. The calls that crop their own instance matrices,
-`learning.encode`, `prediction.encode`, and `prediction.render`,
-also crop their examples' instance matrices to the nonzero bounding box with
-`Matrix.crop`, or to an empty list for an all-zero mask. The orientation calls
-of `learning.encode` and `prediction.encode` then write each nonzero color of
-those crops as a letter by its count, `A` for the most frequent, through
-`Matrix.silhouette`, in their examples and their own prompts alike. None of
-these calls receives `input_x`, `output_x`, `input_y`, `output_y`,
-`input_orientation`, or `output_orientation`. The dataset files keep every
-property and their full-canvas matrices.
+Orientation uses `Matrix.silhouette` on each cropped input mask, with
+`input_value.orientation` as the angle. Implementation examples omit
+`declarations` and keep each pair's instances with both masks cropped.
+These projections leave the dataset files and their full-canvas masks intact.
 
 Each non-genesis puzzle has exactly one `dataset.<puzzle_id>.json`, containing
 all its original `train` pairs from `data\training\<puzzle_id>.json` in source
@@ -416,9 +427,8 @@ output in the few-shot context. That is intended: the datasets are being
 prepared as few-shot examples, and these runs are not yet held-out tests.
 
 The genesis datasets are `dataset.core.json`, `dataset.extension.json`,
-`dataset.curve.json`, and `dataset.line.json`. They are the shared examples of
-the genesis puzzle `3aa6fb7a`, which has no `dataset.3aa6fb7a.json`, and every
-run receives them, with or without `--only-puzzle-dataset`. Their pairs are
+`dataset.curve.json`, and `dataset.line.json`. Every run receives these shared
+examples, with or without `--only-puzzle-dataset`. Their pairs are
 synthesized varieties of corners, curves, and lines rather than original
 training or test pairs, so they contain no test pair. The fourth and fifth
 pairs of each lie on the genesis puzzle's 7 by 7 canvas, annotated with that
@@ -3622,7 +3632,7 @@ transformation, placing `--strategy-policy` before it when supplied. Only the
 arc-dataset agent receives the hint, and it keeps only what the training pairs
 confirm.
 
-The run makes paid OpenRouter calls and shows the expected test grid, so it
+The run makes paid model calls and shows the expected test grid, so it
 runs once, is never repeated to obtain a pass, and its output never feeds back
 into the dataset or the candidate. The
 [ARC instructions](../.claude/rules/arc.instructions.md) require an
@@ -3718,8 +3728,11 @@ flowchart TD
     CLI -. argument or uncaught run error .-> Fail["arc.ts · show failure<br/>Exit 1"]
     Run -. steps and results .-> Show["lib/milestone.ts<br/>lib/terminal.ts · display groups"]
     Run -->|training pairs| Learn["learning.ts · induce class,<br/>rules and output canvas"]
-    Run -. each generation .-> LLM["lib/llm.ts · assemble messages"]
-    LLM --> API["lib/openrouter.ts<br/>One request, JSON to caller"]
+    Run -. each generation .-> LLM{"lib/llm.ts · JSON messages<br/>ARC_LLM_ADAPTER?"}
+    LLM -->|opencode · default| Code["lib/opencode.ts<br/>One streamed generation"]
+    LLM -->|openrouter| Router["lib/openrouter.ts<br/>One direct request"]
+    Code --> Reply["lib/response.ts · usage to flow.ts<br/>Return a JSON object to caller"]
+    Router --> Reply
     Learn --> Train["learning.ts · segment each pair<br/>Encode and instantiate each object"]
     Train --> States["object.ts · run rules per pair<br/>lib/nucleoid.ts · return states"]
     States -->|each original pair| Copy["augmentation.ts · move, turn,<br/>encode and execute copies<br/>prediction.ts · render each copy"]
@@ -3739,6 +3752,9 @@ flowchart TD
 Dashed arrows apply throughout the run. `lib/llm.ts` serves induction,
 segmentation, the orientation and implementation calls in `object.ts`, and
 rendering. It includes `arc.ebnf` and instruction examples where requested.
+The [adapter](#model-adapter) gets the messages in order. Configuration,
+request or response errors follow the same failure path as the calling
+step; no error switches adapters.
 Nucleoid runs each program in a fresh process. The CLI uses the first test
 input; only the final comparison, score and log use its expected grid.
 
