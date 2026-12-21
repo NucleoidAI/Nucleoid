@@ -12,6 +12,7 @@ export async function induce({ train }) {
     result: { class_declaration, declarations, output_canvas },
   } = await llm.generate({
     operation: "Inducing declarations",
+    direct_openrouter: true,
     grammar: true,
     messages: [
       {

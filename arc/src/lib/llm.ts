@@ -8,6 +8,7 @@ const adapter = z.enum(["opencode", "openrouter"]).default("opencode");
 
 export async function prepare({
   operation,
+  direct_openrouter = false,
   puzzle_id = "3aa6fb7a",
   only_puzzle_dataset = false,
   few_shot = (file) => file,
@@ -42,12 +43,13 @@ export async function prepare({
     });
   }
 
+  const route = direct_openrouter ? "openrouter" : selected.data;
   const client =
-    selected.data === "opencode"
+    route === "opencode"
       ? await import("./opencode.ts")
       : await import("./openrouter.ts");
   return {
-    adapter: selected.data,
+    adapter: route,
     generate: (corrections: { role: "user"; content: string }[] = []) =>
       client.generate({
         operation,

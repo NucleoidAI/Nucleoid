@@ -29,28 +29,35 @@ Keep puzzle datasets, instruction examples, and training/held-out scoring intact
 
 ### Model adapter
 
-`src/lib/llm.ts` loads only the selected adapter. Set these variables in the
-environment or in the CLI's local `.env` file:
+`learning.induce` always makes one direct OpenRouter request for
+`class_declaration`, `declarations` and `output_canvas`. This requires
+`OPENROUTER_API_KEY` even with `ARC_LLM_ADAPTER=opencode`.
+
+`ARC_LLM_ADAPTER` selects the adapter for all later calls. Set these
+variables in the environment or in the CLI's local `.env` file:
 
 | Setting              | Default                          |
 | -------------------- | -------------------------------- |
 | `ARC_LLM_ADAPTER`    | `opencode`                       |
 | `ARC_OPENCODE_MODEL` | `openrouter/qwen/qwen4-35b-a3b`  |
 
-- **OpenCode (default)** uses `src/lib/opencode.ts`. The default model
-  runs through OpenRouter and needs only `OPENROUTER_API_KEY`. To use
+- **OpenCode (default)** uses `src/lib/opencode.ts` for segmentation,
+  orientation, implementations (including corrections) and rendering.
+  The default model runs through OpenRouter with the same key. To use
   OpenCode's own inference service, set `ARC_OPENCODE_MODEL=opencode/<model>`
-  and supply `OPENCODE_API_KEY` instead. Choose a Chat Completions model
+  and supply `OPENCODE_API_KEY` as well. Choose a Chat Completions model
   that supports streaming, JSON objects and the size of the examples.
   `openrouter/<model>` selects a model on the pinned OpenRouter provider.
-- **Direct OpenRouter**: set `ARC_LLM_ADAPTER=openrouter` and supply
-  `OPENROUTER_API_KEY`. `src/lib/openrouter.ts` uses `@openrouter/sdk` with
+- **Direct OpenRouter**: set `ARC_LLM_ADAPTER=openrouter` to send every
+  request directly. `src/lib/openrouter.ts` uses `@openrouter/sdk` with
   retries disabled and the fixed model `qwen/qwen4-35b-a3b`. It ignores
   `ARC_OPENCODE_MODEL`.
 
-An unknown adapter, invalid model prefix or missing required key fails
-before a request. Each generation sends one request, with no redirect,
-transport retry or fallback. OpenCode uses `ai.generate` from
+`src/lib/llm.ts` rejects an unknown `ARC_LLM_ADAPTER` before any request
+and loads only the adapter selected for each call. OpenCode checks its
+model prefix and key only after the billable declaration request.
+Each generation sends one request, with no redirect, transport retry or
+fallback. OpenCode uses `ai.generate` from
 `@opencode/ai` 2.4.5, the generation engine beneath `@opencode/sdk`.
 The SDK's higher-level `experimental.generate.text` can repeat a request on
 a 429 or 503. The engine needs no session, tools, model discovery or
@@ -128,7 +135,7 @@ Use `pwsh` instead of `powershell` for PowerShell 7.
 
 The script starts `3aa6fb7a`, `0ca9ddb6`, `e9afcf9a`, `6fa7a44f`,
 `d631b094` and `d037b0a7` concurrently, using the same Bun, Nucleoid runtime
-and model adapter as `bun run start`. These are live, paid calls.
+and adapter selection as `bun run start`. These are live, paid calls.
 
 Each puzzle's standard output and standard error go to separate files in a
 new `arc\logs\batch-*` directory. After all runs finish, a table shows each
@@ -222,9 +229,10 @@ such as `1.3.1` and `1.3.2` for training-object segmentation. Continued grid
 panels keep the same full number. The declarations header includes the
 output canvas instead of adding a separate milestone.
 
-With the OpenCode adapter, each generation starts with an indented line
-outside the boxes. The first also names the model, for example
-`↳ OpenCode step 1 · Inducing declarations · openrouter/qwen/qwen4-35b-a3b`.
+Each OpenCode generation starts with an indented line outside the boxes.
+Step 1 is training segmentation and also names the model, for example:
+`↳ OpenCode step 1 · Segmenting training pair 1 · openrouter/qwen/qwen4-35b-a3b`
+
 OpenCode steps count from 1 across learning, synthesis and prediction in
 each run, independently of the ARC numbers. They identify the training pair,
 test group or instance where applicable. The same step number marks
@@ -3556,9 +3564,9 @@ flowchart TD
     CLI -. argument or uncaught run error .-> Fail["arc.ts · show failure<br/>Exit 1"]
     Run -. steps and results .-> Show["lib/milestone.ts<br/>lib/terminal.ts · steps and groups"]
     Run -->|training pairs| Learn["learning.ts · induce class,<br/>rules and output canvas"]
-    Run -. each generation .-> LLM{"lib/llm.ts · JSON messages<br/>ARC_LLM_ADAPTER?"}
-    LLM -->|opencode · default| Code["lib/opencode.ts · step events to flow.ts<br/>One streamed generation"]
-    LLM -->|openrouter| Router["lib/openrouter.ts<br/>One direct request"]
+    Run -. each generation .-> LLM{"lib/llm.ts · JSON messages<br/>Induction or<br/>ARC_LLM_ADAPTER=openrouter?"}
+    LLM -->|no · opencode by default| Code["lib/opencode.ts · step events to flow.ts<br/>One streamed generation"]
+    LLM -->|yes| Router["lib/openrouter.ts<br/>One direct OpenRouter request"]
     Code --> Reply["lib/response.ts · check JSON<br/>Usage to flow.ts"]
     Router --> Reply
     Reply --> Kind{"OpenCode implementation?"}
@@ -3584,11 +3592,13 @@ flowchart TD
     Log --> Exit["arc.ts · exit with difference<br/>0 for exact, capped at 255"]
 ```
 
-Dashed arrows apply throughout the run. `lib/llm.ts` serves induction,
-segmentation, the orientation and implementation calls in `object.ts`, and
-rendering. It includes `arc.ebnf` and instruction examples where requested.
-The [adapter](#model-adapter) gets the messages in order. Operation labels
-stay out of the messages and run log. `lib/opencode.ts` reports the start
+Dashed arrows apply throughout the run. `lib/llm.ts` validates
+`ARC_LLM_ADAPTER` even for `learning.induce`, which explicitly selects
+direct OpenRouter. Segmentation, the orientation and implementation calls
+in `object.ts`, and rendering use the configured [adapter](#model-adapter).
+The selected adapter gets the messages in order, including `arc.ebnf` and
+instruction examples where requested. Operation labels stay out of the
+messages and run log. `lib/opencode.ts` reports the start
 just before `ai.generate` and the outcome after the response checks or on
 error. The correction loop applies to completed implementation answers,
 not failures to make the request or run the executable. No error switches
