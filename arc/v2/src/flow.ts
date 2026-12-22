@@ -6,7 +6,7 @@ import { exceptionOf } from "../../ref/src/lib/run-log.ts";
 import * as terminal from "../../ref/src/lib/terminal.ts";
 import * as augmentation from "./augmentation.ts";
 import * as nucleoid from "./nucleoid.ts";
-import { Queries, QueryError } from "./queries.ts";
+import { Queries, QueryError, type Operation } from "./queries.ts";
 import {
   messageOf,
   type Draft,
@@ -411,7 +411,7 @@ class Flow {
 export async function solve(
   problem: Problem,
   signal: AbortSignal,
-  generate: (prompt: string) => Promise<string>,
+  generate: (prompt: string, operation: Operation) => Promise<string>,
   log?: PipelineLog,
 ) {
   log?.checkpoint("induction");

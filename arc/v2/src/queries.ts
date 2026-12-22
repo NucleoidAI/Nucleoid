@@ -14,7 +14,7 @@ import type {
   Train,
 } from "./types.ts";
 
-type Operation =
+export type Operation =
   | "induce"
   | "segment_train"
   | "orientation"
@@ -162,7 +162,12 @@ export class Queries {
     implementations(file, "few_shot"),
   );
 
-  constructor(private readonly generate: (prompt: string) => Promise<string>) {}
+  constructor(
+    private readonly generate: (
+      prompt: string,
+      operation: Operation,
+    ) => Promise<string>,
+  ) {}
 
   private async ask<T>(
     operation: Operation,
@@ -175,7 +180,7 @@ export class Queries {
       ...context,
       json_format: z.toJSONSchema(schema),
     });
-    return parse(operation, await this.generate(prompt), schema);
+    return parse(operation, await this.generate(prompt, operation), schema);
   }
 
   async induce(dataset: Pair[]): Promise<Rules> {
