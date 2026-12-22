@@ -530,7 +530,7 @@ workflow run is recorded yet.
   unknown.
   - A run needs a runtime from `73877d08` on, which holds NUC 187, so that the
     message shows the object's ID.
-  - Since 22-Dec-2026 thirteen of the 34 datasets have a validation rule, this
+  - Since 22-Dec-2026 twelve of the 34 datasets have a validation rule, this
     one among them, and the others have none, so a run's few-shot context
     shows one only where a transformation depends on an assumption, and the
     model may write its own. The solver catches a thrown error in learning and

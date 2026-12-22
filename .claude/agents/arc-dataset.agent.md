@@ -168,20 +168,24 @@ their structure, key order, and formatting exactly:
   - a relation between objects, such as one region per color, or a row or a
     volume of its own for each object;
   - a relation between an object and its box or the canvas that the rules'
-    arithmetic needs, such as one free cell for a marker, a square box for a
-    diagonal mirror, or an object that reaches the edge it is mirrored over;
+    arithmetic needs, such as a square box for a diagonal mirror, an object
+    that reaches the edge it is mirrored over, or a figure no wider than half
+    of the canvas;
   - the length of a descriptive list that a rule reads, held against the
     measured input volume.
 - Leave a validation out when it could never fail, when it only restates the
   kind, or when no rule depends on it. The solver measures `x`, `y`, `width`,
   `height` and `volume` from each object's cells, so an object always fits on
   its canvas and its volume always fits in its box. A kind names a geometry,
-  so a point is one cell and a line is one cell thick.
+  so a point is one cell, a line is one cell thick, and the two arms of a
+  corner always leave a cell of its box free for a marker. Test a candidate
+  on an object of the transformed kind that breaks it: when the rules still
+  give that object a valid state, leave the check out.
 - A validation rule opens `declarations` as one class-level `if`, without a
   kind guard. Use `@first` for any property a rule changes. For example,
-  a corner that gains one marker uses
-  `if $Object.width * $Object.height is not $Object.volume@first + 1:` with
-  `throw 'Corner {{$Object.id}} must leave exactly one space for its marker'`.
+  a block that gains its mirror image on its right uses
+  `if $Object.x + $Object.width@first is not canvas_width:` with
+  `throw 'Object {{$Object.id}} must reach the right edge of the canvas'`.
   Identify the object and the broken assumption, not its cells. Never read,
   construct, compare or print a pixel grid in `declarations`. The validation
   must also hold for correctly encoded copies moved one cell right and down

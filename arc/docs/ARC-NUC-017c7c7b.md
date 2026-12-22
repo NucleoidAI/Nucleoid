@@ -670,7 +670,7 @@ zero.
   measured the 2-Dec-2026 version with its validation rule, and none has
   measured the 22-Dec-2026 version without it, so whether either changes
   this puzzle's result is unknown.
-  - Since 22-Dec-2026 thirteen of the 34 datasets have a validation rule, not
+  - Since 22-Dec-2026 twelve of the 34 datasets have a validation rule, not
     this one, and the others have none, so a run's few-shot context shows one
     only where a transformation depends on an assumption, and the model may
     write its own. The solver catches a thrown error in learning and

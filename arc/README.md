@@ -620,48 +620,49 @@ arguments. A kind acts as a child class that the implementation assigns once
 and the rules only read. The property was called `tag` until 24-Nov-2026.
 
 A dataset has a validation rule only when its transformation depends on an
-assumption that a correctly measured object can still break. Thirteen of the
+assumption that a correctly measured object can still break. Twelve of the
 34 datasets have one. It opens their `declarations` as a class-level `if`
 without a kind guard and throws when an input object breaks the assumption.
-For example, a corner must leave room for one marker:
+For example, a block must reach the edge that its mirror image lies against:
 
 ```nuc
-if $Object.width * $Object.height is not $Object.volume@first + 1:
-    throw 'Corner {{$Object.id}} must leave exactly one space for its marker'
+if $Object.x + $Object.width@first is not canvas_width:
+    throw 'Object {{$Object.id}} must reach the right edge of the canvas'
 ```
 
-The thirteen rules state assumptions of three sorts. The first is a relation
+The twelve rules state assumptions of three sorts. The first is a relation
 between objects: `dataset.9565186b.json` requires one region per input color,
 `dataset.9af7a82c.json` a volume of its own for each region, and
 `dataset.a85d4709.json` a row of its own for each marker. The second is a
 relation between an object and its box or the canvas that the rules'
-arithmetic needs: `dataset.3aa6fb7a.json` requires one free cell for the
-marker, `dataset.74dd1130.json` a square box for the diagonal mirror axis,
-`dataset.6d0aefbc.json` and `dataset.6fa7a44f.json` a block that reaches the
-edge its mirror image lies against, `dataset.794b24be.json` a volume of at
-most one cell more than a full row, and `dataset.dae9d2b5.json` a figure no
-wider than half of the canvas. The third is a descriptive list that a rule
-reads: `dataset.25d8a9c8.json`, `dataset.5582e5ca.json` and
-`dataset.6e02f1e3.json` require one entry of `parts` per input cell, and
-`dataset.44f52bb0.json` one entry of `points`. The solver measures `volume`
-from the object's cells but cannot measure these lists.
+arithmetic needs: `dataset.74dd1130.json` requires a square box for the
+diagonal mirror axis, `dataset.6d0aefbc.json` and `dataset.6fa7a44f.json` a
+block that reaches the edge its mirror image lies against,
+`dataset.794b24be.json` a volume of at most one cell more than a full row,
+and `dataset.dae9d2b5.json` a figure no wider than half of the canvas. The
+third is a descriptive list that a rule reads: `dataset.25d8a9c8.json`,
+`dataset.5582e5ca.json` and `dataset.6e02f1e3.json` require one entry of
+`parts` per input cell, and `dataset.44f52bb0.json` one entry of `points`.
+The solver measures `volume` from the object's cells but cannot measure these
+lists.
 
-The other twenty-one datasets, the four genesis datasets among them, have no
+The other twenty-two datasets, the four genesis datasets among them, have no
 validation rule, because a check there would state no such assumption. At the
 user's request, a dataset never gets a rule merely to have one. A check that
 could never fail is left out: the solver measures `x`, `y`, `width`, `height`
 and `volume` from each object's cells, so an object always fits on its canvas
 and its volume always fits in its box. So is a check that only restates the
 kind: a kind names a geometry, so a point is one cell, a line is one cell
-thick and a corner has two arms, and without a kind guard such a check would
-also throw for an object of another kind, which otherwise keeps its input
-state or, as `unknown`, is not drawn. So is a check that no rule depends on:
-a rule that transforms each object on its own needs no relation between
-objects, and a property that no rule reads needs no bound.
+thick and a corner has two arms, which always leave a cell of its box free
+for an inside marker, and without a kind guard such a check would also throw
+for an object of another kind, which otherwise keeps its input state or, as
+`unknown`, is not drawn. So is a check that no rule depends on: a rule that
+transforms each object on its own needs no relation between objects, and a
+property that no rule reads needs no bound.
 
 A validation rule checks the input value with `@first` if a later rule changes
-that property. For instance, the corner's volume increases by one when it
-gains the marker. A condition on the live volume would reject the result.
+that property. For instance, the block's width doubles when it gains its
+mirror image. A condition on the live width would reject the result.
 The validation checks the declared properties, not whether they match the
 individual pixels in a mask.
 
@@ -1313,15 +1314,19 @@ the top right of its box, 135 at the bottom right, 225 at the bottom left, and
 training corners point at 225 and 45, and at 45, 225, and 135, and the test
 corners at 45, 315, 225, and 135, so only the test pair has a corner at 315.
 The declarations write their assignments with `is` and their kinds as bare
-words, with no quoted string but the validation message, and the
-implementations pass their kinds as bare words too, so the class default
-`'default'` and the message of the validation rule below are the dataset's only
-quotes. The test pair follows the training pairs at the same level and is
-annotated by the same rules.
+words, with no quoted string, and the implementations pass their kinds as
+bare words too, so the class default `'default'` is the dataset's only quote.
+The test pair follows the training pairs at the same level and is annotated
+by the same rules.
 
-The validation rule `if $Object.width * $Object.height is not $Object.volume@first + 1:`
-requires exactly one space for the marker. Each corner occupies three of
-the four places in its box.
+The dataset has no validation rule. Until 22-Dec-2026 it required exactly one
+free cell in each object's box,
+`if $Object.width * $Object.height is not $Object.volume@first + 1:`. No rule
+needs that: the marker takes one cell, and a corner of any size leaves at
+least one free, as the 3 by 3 corners of `dataset.extension.json` show. Only
+a block, a line or a point has none, and that is no corner. Without a kind
+guard the check also threw for an object of another kind, which the rules
+leave as it is.
 
 `dataset.3c9b0459.json` annotates the four original training pairs from
 `data\training\3c9b0459.json`, in order, followed by its test pair, five

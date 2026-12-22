@@ -1,7 +1,6 @@
 {
   "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, color: int):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.color is color",
   "declarations": [
-    "if $Object.width * $Object.height is not $Object.volume@first + 1:\n    throw 'Corner {{$Object.id}} must leave exactly one space for its marker'",
     "if $Object.kind is l6747:\n    $Object.marker_color is 1\n    $Object.volume is $Object.volume@first + 1"
   ],
   "output_canvas": "EXACT",
