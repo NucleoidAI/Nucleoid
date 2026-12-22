@@ -1,11 +1,11 @@
-import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { OpenCode } from "@opencode/sdk";
 import * as z from "zod";
+import { PipelineLog } from "../../ref/src/lib/pipeline-log.ts";
 import config from "../opencode.json" with { type: "json" };
 import { compare, preview, usage, type Trace } from "./flow.ts";
 import { arc, arcPlugin, model } from "./plugin.ts";
-import { GridSchema, PuzzleSchema } from "./types.ts";
+import { GridSchema, PuzzleSchema, type Problem } from "./types.ts";
 import { completions } from "./usage.ts";
 
 async function ready(host: OpenCode.Interface, directory: string, id: string) {
@@ -33,18 +33,11 @@ async function ready(host: OpenCode.Interface, directory: string, id: string) {
   throw new Error(`OpenCode did not activate ${id} and ${config.model}`);
 }
 
-export async function run(
-  puzzle_id: string,
-  puzzle: unknown,
-  directory: string,
-) {
-  const problem = PuzzleSchema.parse(puzzle);
-  const start = performance.now();
-  await preview(puzzle_id, problem);
+async function predict(problem: Problem, directory: string, log?: PipelineLog) {
   let trace: Trace | undefined;
   const plugin = arcPlugin((data) => {
     trace = data;
-  });
+  }, log);
   const host = await OpenCode.create({
     plugins: [plugin],
     config: {
@@ -56,7 +49,10 @@ export async function run(
     instructions: { claude: false },
     models: { fetch: false },
     fs: { filewatcher: false },
-    fetch: completions(usage),
+    fetch: completions((tokens) => {
+      log?.event("usage", tokens ?? {});
+      usage(tokens);
+    }),
   });
   try {
     await ready(host, directory, plugin.id);
@@ -64,36 +60,59 @@ export async function run(
       location: { directory },
       signal: AbortSignal.timeout(3_600_000),
     });
+    return { solution, trace };
+  } finally {
+    await host.close();
+  }
+}
+
+export async function run(
+  puzzle_id: string,
+  puzzle: unknown,
+  directory: string,
+  log = puzzle_id === "-"
+    ? undefined
+    : new PipelineLog("v2", puzzle_id, join(import.meta.dirname, "..", "logs")),
+) {
+  try {
+    const problem = PuzzleSchema.parse(puzzle);
+    log?.puzzle(
+      {
+        dataset: problem.train.map(({ input, output }) => ({
+          input_matrix: input,
+          output_matrix: output,
+        })),
+      },
+      problem.test.map(({ input }) => input),
+    );
+    const start = performance.now();
+    await preview(puzzle_id, problem);
+    log?.checkpoint("opencode");
+    const { solution, trace } = await predict(problem, directory, log);
     const { test } = z
       .object({
         test: z.array(z.object({ output: GridSchema.optional() })),
       })
       .parse(puzzle);
     const difference = compare(solution, test, start);
-    if (puzzle_id !== "-" && trace) {
-      const logs = join(import.meta.dirname, "..", "logs");
-      await mkdir(logs, { recursive: true });
-      const { train, attempts, test_instances } = trace;
+    if (log) {
+      if (!trace) throw new Error("Missing ARC plugin trace");
+      const { train, test_instances } = trace;
       const tests = solution.test.map(({ output }, index) => ({
         test_instances: test_instances[index],
         test_input_matrix: problem.test[index].input,
         test_output_matrix: test[index].output,
         result_matrix: output,
       }));
-      const log = {
-        puzzle_id,
+      log.complete({
         train,
-        attempts,
         ...(tests.length === 1 ? tests[0] : { tests }),
         difference,
-      };
-      await writeFile(
-        join(logs, `${puzzle_id}.log.json`),
-        JSON.stringify(log, null, 2),
-      );
+      });
     }
     return { solution, difference };
-  } finally {
-    await host.close();
+  } catch (error) {
+    log?.fail(error);
+    throw error;
   }
 }

@@ -8,7 +8,7 @@ import type {
 } from "../../domain/model.ts";
 import { drawn } from "../../domain/state.ts";
 import { canvasOf, type World } from "../../nucleoid/world.ts";
-import type { Display, Execution } from "../events.ts";
+import type { Display, Execution, Observer } from "../events.ts";
 import {
   misdescribed,
   sameShape,
@@ -45,6 +45,7 @@ export class ModelingTools extends Toolset {
   constructor(
     progress: Progress,
     private readonly world: World,
+    private readonly observe: Observer,
   ) {
     super(progress);
   }
@@ -269,6 +270,13 @@ export class ModelingTools extends Toolset {
             draft.implementation,
           ),
       );
+      this.observe({
+        type: "instantiated",
+        path: [...pathOf(slot), "instances", index],
+        implementation: draft.implementation,
+        input_instance_matrix: draft.input_instance_matrix,
+        input_value: state,
+      });
       if (states.some(({ id }) => id === state.id)) {
         issues.push({
           code: "duplicate_instance_name",
@@ -317,6 +325,7 @@ export class ModelingTools extends Toolset {
       path,
     );
 
+    this.observe({ type: "states", path, objects });
     return { slot, input_values, objects };
   }
 

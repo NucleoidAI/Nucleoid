@@ -9,6 +9,7 @@ import type {
 import { drawn } from "../../domain/state.ts";
 import { movable, vary } from "../../domain/synthesis.ts";
 import { canvasOf, type World } from "../../nucleoid/world.ts";
+import type { Observer } from "../events.ts";
 import { misdescribed, type Finding } from "../findings.ts";
 import { apply, diagnosed } from "../nucleoid.ts";
 import {
@@ -37,6 +38,7 @@ export class SynthesisTools extends Toolset {
     private readonly world: World,
     /** One variation of a training pair per routine, numbered from 1. */
     private readonly routines: readonly Routine[],
+    private readonly observe: Observer,
   ) {
     super(progress);
   }
@@ -177,6 +179,7 @@ export class SynthesisTools extends Toolset {
       executedAt: undefined,
     };
     progress.synthesize(synthesized);
+    this.observe({ type: "copies", synthesized });
     return synthesized;
   }
 
@@ -196,11 +199,19 @@ export class SynthesisTools extends Toolset {
 
     const states: ObjectState[] = [];
     for (const [index, implementation] of implementations.entries()) {
-      states.push(
-        await diagnosed(["implementations", index], () =>
-          world.instantiate(canvas, model.class_declaration, implementation),
-        ),
+      const state = await diagnosed(["implementations", index], () =>
+        world.instantiate(canvas, model.class_declaration, implementation),
       );
+      states.push(state);
+      this.observe({
+        type: "instantiated",
+        path: [...pathOfSynthesized(synthesized), "implementations", index],
+        implementation,
+        input_instance_matrix: instances.find(
+          ({ instance_name }) => instance_name === state.id,
+        )?.input_instance_matrix,
+        input_value: state,
+      });
     }
 
     const names: string[] = instances.map(({ instance_name }) => instance_name);
@@ -264,13 +275,9 @@ export class SynthesisTools extends Toolset {
       throw new Rejection("instance_mismatch", stateIssues);
     }
 
-    const objects: ObjectState[] = await apply(
-      world,
-      canvas,
-      model,
-      constructed,
-      pathOfSynthesized(synthesized),
-    );
+    const path = pathOfSynthesized(synthesized);
+    const objects = await apply(world, canvas, model, constructed, path);
+    this.observe({ type: "states", path, objects });
 
     for (const [index, instance] of instances.entries()) {
       const { implementation, input_value } = constructed[index];

@@ -92,7 +92,8 @@ Relative to `arc/v1/`, the defaults are `../data/training` for puzzles,
 
 ## How a run goes
 
-1. `flow.ts` loads the puzzle and opens a workbench with the training pairs
+1. The CLI starts a [run log](../README.md#run-logs-and-retries).
+   `flow.ts` loads the puzzle and opens a workbench with the training pairs
    and the test input. The expected test output stays in the flow.
 2. The workbench is served on `127.0.0.1`, on a port the system picks, to
    requests that carry the run's random token.
@@ -104,7 +105,14 @@ Relative to `arc/v1/`, the defaults are `../data/training` for puzzles,
 5. When the agent stops without a prediction, it gets one more message:
    `{"operation":"continue","reason":"prediction_not_submitted","status":{…}}`.
 6. `submit` freezes the prediction. Only then does the flow read the expected
-   output, compare, and write the log.
+   output, compare, and finish the log with `outcome.difference`.
+
+`src/reporting/journal.ts` checkpoints `current_call` before dispatch and
+adds answered calls to `calls`, including refusals. `events` retains the
+agent's reported activity and intermediate objects, states and synthesized
+copies, even when a later object fails or the agent replaces a model.
+`train`, `synthesized` and `test_instances` show the latest workbench state.
+A failed run records `outcome.error` and the exception instead of a score.
 
 ## The workbench
 

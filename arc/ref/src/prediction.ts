@@ -2,6 +2,7 @@ import * as Matrix from "./lib/Matrix";
 import * as llm from "./lib/llm";
 import object from "./object.ts";
 import * as nucleoid from "./lib/nucleoid";
+import { currentLog } from "./lib/pipeline-log.ts";
 
 export function separate({ test_input_matrix }) {
   const partial_matrices = Matrix.separate(test_input_matrix, 8, false, 0);
@@ -94,6 +95,7 @@ export async function segment({ attempts, train, partial_matrices }) {
     }));
 
     partial_instances.push(...instances);
+    currentLog()?.event("test_group", { instances });
   }
 
   return { instances: partial_instances };

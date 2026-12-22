@@ -84,8 +84,8 @@ export class Workbench {
     const tools = new Map<string, Tool>(
       [
         new StudyTools(progress, { library, grammar }),
-        new ModelingTools(progress, world),
-        new SynthesisTools(progress, world, routines),
+        new ModelingTools(progress, world, observe),
+        new SynthesisTools(progress, world, routines, observe),
         new CompositionTools(progress, settings.gate),
       ].flatMap((toolset) => [...toolsOf(toolset)]),
     );
@@ -137,10 +137,12 @@ export class Workbench {
    */
   @serialized
   async call(name: string, args: unknown): Promise<Body> {
+    const number = this.trace.length + 1;
+    this.observe({ type: "started", number, tool: name, arguments: args });
     const startedAt: number = performance.now();
     const outcome: Outcome = await this.dispatch(name, args);
     const call: ToolCall = {
-      number: this.trace.length + 1,
+      number,
       tool: name,
       arguments: args,
       result: outcome.result,

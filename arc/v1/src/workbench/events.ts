@@ -7,8 +7,8 @@ import type {
   TestInstance,
   TrainingInstance,
 } from "../domain/model.ts";
-import type { Finding } from "./findings.ts";
-import type { SynthesisOutcome } from "./progress.ts";
+import type { Finding, Path } from "./findings.ts";
+import type { SynthesizedPair, SynthesisOutcome } from "./progress.ts";
 import type { Body } from "./tool.ts";
 
 /** One call of a workbench tool, as the run log keeps it. */
@@ -132,6 +132,16 @@ export interface Refusal {
 }
 
 export type WorkbenchEvent =
+  | { type: "started"; number: number; tool: string; arguments: unknown }
+  | { type: "copies"; synthesized: SynthesizedPair }
+  | {
+      type: "instantiated";
+      path: Path;
+      implementation: string;
+      input_instance_matrix: Grid | undefined;
+      input_value: ObjectState;
+    }
+  | { type: "states"; path: Path; objects: ObjectState[] }
   | { type: "accepted"; call: ToolCall; display: Display }
   | { type: "refused"; call: ToolCall; refusal: Refusal }
   /** The workbench itself failed; the run cannot go on. */

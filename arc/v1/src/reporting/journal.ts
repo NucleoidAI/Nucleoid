@@ -1,10 +1,10 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { exceptionOf, RunLog } from "../../../ref/src/lib/run-log.ts";
 import type { AgentIdentity, AgentUsage } from "../conductor/conductor.ts";
 import type { Grid } from "../domain/matrix.ts";
-import type { ToolCall } from "../workbench/events.ts";
+import type { ToolCall, WorkbenchEvent } from "../workbench/events.ts";
 import type { Finding } from "../workbench/findings.ts";
 import type { WorkbenchRecord } from "../workbench/progress.ts";
+import type { Workbench } from "../workbench/workbench.ts";
 
 /**
  * What a run writes to its log: who managed the flow, every tool call in
@@ -38,14 +38,43 @@ export interface RunRecord extends WorkbenchRecord {
 }
 
 /** Keeps the record of each puzzle's latest run as `<puzzle_id>.log.json`. */
-export class Journal {
-  constructor(private readonly directory: string) {}
+export class Journal extends RunLog {
+  constructor(directory: string, puzzle_id: string) {
+    super("v1", puzzle_id, directory);
+  }
 
-  async write(record: RunRecord): Promise<void> {
-    await mkdir(this.directory, { recursive: true });
-    await writeFile(
-      join(this.directory, `${record.puzzle_id}.log.json`),
-      JSON.stringify(record, null, 2),
-    );
+  observe(workbench: Workbench, event: WorkbenchEvent): void {
+    switch (event.type) {
+      case "started":
+        this.checkpoint(event.tool, { current_call: event });
+        break;
+      case "copies":
+      case "instantiated":
+      case "states":
+        this.event(event.type, {
+          ...event,
+          number: workbench.calls.length + 1,
+        });
+        break;
+      case "fault":
+        this.event("fault", { exception: exceptionOf(event.error) });
+        break;
+      case "accepted":
+      case "refused":
+        this.event(
+          event.type,
+          {
+            number: event.call.number,
+            tool: event.call.tool,
+            ...(event.type === "accepted" ? { display: event.display } : {}),
+          },
+          {
+            ...workbench.record(),
+            calls: workbench.calls,
+            current_call: undefined,
+          },
+        );
+        break;
+    }
   }
 }

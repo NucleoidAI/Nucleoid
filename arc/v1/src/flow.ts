@@ -4,7 +4,7 @@ import {
   type Conductor,
 } from "./conductor/conductor.ts";
 import { timed } from "./core/decorators/index.ts";
-import { AgentError, messageOf } from "./core/errors.ts";
+import { AgentError } from "./core/errors.ts";
 import type { Grammar } from "./data/grammar.ts";
 import type { ExampleLibrary } from "./data/library.ts";
 import type { PuzzleSource } from "./data/puzzles.ts";
@@ -88,23 +88,21 @@ export class Flow {
   /** Solves the puzzle and returns how many cells of the result are wrong. */
   async run(puzzle_id: string): Promise<number> {
     const { puzzles, journal } = this.services;
-    const puzzle: Puzzle = await puzzles.load(puzzle_id);
-
     try {
+      journal.checkpoint("load", { agent: this.agent(), calls: [] });
+      const puzzle: Puzzle = await puzzles.load(puzzle_id);
+      journal.checkpoint("preview", {
+        train: puzzle.train.map(({ input, output }) => ({
+          input_matrix: input,
+          output_matrix: output,
+        })),
+        test_input_matrix: puzzle.test.input,
+      });
       const solution: Solution = await this.solve(puzzle_id, puzzle);
-      await journal.write(solution.record);
+      journal.complete(solution.record);
       return solution.difference;
     } catch (error) {
-      // The trace of a failed run is what explains it. Its record never
-      // holds the expected output, and a log that cannot be written must not
-      // hide the failure itself.
-      await journal
-        .write(
-          this.record(puzzle_id, puzzle.test.input, {
-            error: messageOf(error),
-          }),
-        )
-        .catch(() => undefined);
+      journal.fail(error);
       throw error;
     }
   }
@@ -118,7 +116,7 @@ export class Flow {
     });
   })
   private async solve(puzzle_id: string, puzzle: Puzzle): Promise<Solution> {
-    const { milestones, runtime, conductor, world, library, grammar } =
+    const { milestones, runtime, conductor, world, library, grammar, journal } =
       this.services;
     const test_input_matrix: Grid = puzzle.test.input;
 
@@ -137,6 +135,7 @@ export class Flow {
       this.settings,
       (event: WorkbenchEvent) => {
         try {
+          journal.observe(workbench, event);
           this.show(event);
         } catch (error) {
           this.fail(error);
@@ -144,6 +143,7 @@ export class Flow {
       },
     );
     this.workbench = workbench;
+    journal.checkpoint("workbench", workbench.record());
 
     const server = new WorkbenchServer(workbench);
     try {
@@ -192,20 +192,23 @@ export class Flow {
     };
   }
 
+  private agent(): RunRecord["agent"] {
+    return {
+      ...this.services.conductor.identity,
+      session: this.session,
+      turns: this.turns,
+      usage: this.usage,
+    };
+  }
+
   private record(
     puzzle_id: string,
     test_input_matrix: Grid,
     outcome: RunRecord["outcome"],
   ): RunRecord {
-    const { conductor } = this.services;
     return {
       puzzle_id,
-      agent: {
-        ...conductor.identity,
-        session: this.session,
-        turns: this.turns,
-        usage: this.usage,
-      },
+      agent: this.agent(),
       ...(this.workbench?.record() ?? {
         model: undefined,
         train: [],
@@ -252,6 +255,7 @@ export class Flow {
       return;
     }
 
+    if (event.type !== "accepted") return;
     const display: Display = event.display;
     switch (display.kind) {
       case "puzzle_read":
@@ -422,5 +426,10 @@ export class Flow {
         milestones.agentUnfinished({ turn_number: event.turn_number });
         break;
     }
+    this.services.journal.event(
+      event.type,
+      event.type === "awaiting" ? {} : event,
+      { agent: this.agent() },
+    );
   }
 }

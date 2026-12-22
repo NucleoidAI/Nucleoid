@@ -39,6 +39,12 @@ With no argument, the runner opens `9af7a82c`. A puzzle ID reads
 `-` reads one ARC puzzle from stdin and prints the prediction as the last
 JSON line after the terminal display, without writing a log.
 
+For puzzle IDs, [checkpointing](../README.md#run-logs-and-retries) starts
+before the puzzle is read. The plugin records successful and rejected
+attempts, synthesized copies, drawings and exceptions locally, not in
+the RPC payload. If a later test input fails, `tests` still holds earlier
+predictions. `difference` is present only when every input was scored.
+
 ## Plugin boundary
 
 `src/plugin.ts` exports the OpenCode plugin `nuc.arc4` and its typed RPC
@@ -63,7 +69,7 @@ scored. Execution errors exit with 1.
 
 ```mermaid
 flowchart TD
-    A["arc.ts: read puzzle from ../data/training or stdin, load optional ../.env"] --> Key{"OPENROUTER_API_KEY nonempty?"}
+    A["arc.ts: start ID log, read puzzle or stdin, load optional ../.env"] --> Key{"OPENROUTER_API_KEY nonempty?"}
     Key -->|yes| B["src/app.ts: preview inputs, start isolated OpenCode"]
     B --> C["src/plugin.ts: one arc4.solve with train and test inputs"]
     subgraph Plugin["OpenCode plugin: src/flow.ts"]
@@ -85,9 +91,9 @@ flowchart TD
         N -->|success| P["Render each object, place, merge and apply EXACT or FIT"]
         P -->|another input| L
     end
-    P -->|predictions| Q["src/app.ts: compare if labelled, save ID run log and return"]
+    P -->|predictions| Q["src/app.ts: compare if labelled, finish ID log and return"]
     Q --> S["arc.ts: print solution for stdin, exit with capped difference or 0"]
-    Key & H & O -->|no| R["arc.ts: failure box and exit 1"]
+    Key & H & O -->|no| R["Keep partial ID log and exception, show failure and exit 1"]
     A & B & C & D & L & M & P & Q -->|failure| R
 ```
 

@@ -1,6 +1,8 @@
 import * as z from "zod";
 import * as Matrix from "../../ref/src/lib/Matrix.ts";
 import * as milestone from "../../ref/src/lib/milestone.ts";
+import type { PipelineLog } from "../../ref/src/lib/pipeline-log.ts";
+import { exceptionOf } from "../../ref/src/lib/run-log.ts";
 import * as terminal from "../../ref/src/lib/terminal.ts";
 import * as augmentation from "./augmentation.ts";
 import * as nucleoid from "./nucleoid.ts";
@@ -93,6 +95,7 @@ class Flow {
     private readonly train: Train,
     private readonly queries: Queries,
     private readonly signal: AbortSignal,
+    private readonly log?: PipelineLog,
   ) {}
 
   private name(): string {
@@ -105,9 +108,11 @@ class Flow {
     dataset: Attempt["dataset"],
     error: unknown,
   ) {
+    const rejection = feedback(error);
+    this.log?.rejected(error, rejection);
     this.signal.throwIfAborted();
     if (attempts.length >= retries) throw error;
-    attempts.push({ status: "REJECTED", dataset, error: feedback(error) });
+    attempts.push({ status: "REJECTED", dataset, error: rejection });
     milestone.attempt_failed({
       phase,
       attempt_number: attempts.length,
@@ -121,6 +126,7 @@ class Flow {
     draft: Draft,
   ): Promise<Encoded> {
     const { instance_name, input_instance_matrix } = draft;
+    if (phase === "synthesis") this.log?.event("copy", draft);
     if (phase === "train") milestone.encoding_instance({ instance_name });
     const orientation = await this.queries.orientation(
       this.train,
@@ -132,6 +138,7 @@ class Flow {
       orientation,
       phase,
     );
+    this.log?.event("implementation", { instance_name, implementation });
     if (phase === "test") {
       milestone.test_implementation_generated({
         instance_name,
@@ -150,6 +157,8 @@ class Flow {
       phase === "synthesis",
     );
     const instance = { ...draft, implementation, input_value };
+    if (phase === "synthesis") this.log?.event("copy_encoded", instance);
+    else this.log?.encoded(instance);
     if (phase === "train") {
       milestone.instance_encoded({
         ...instance,
@@ -166,6 +175,7 @@ class Flow {
     for (;;) {
       const attempt_number = this.training.length + 1;
       const dataset: Attempt["dataset"] = { input_matrix };
+      this.log?.attempt("learning", pair_number, attempt_number, input_matrix);
       milestone.segmenting_training_objects({
         attempt_number,
         pair_number,
@@ -179,6 +189,7 @@ class Flow {
           this.training,
         );
         dataset.instances = masks;
+        this.log?.segmented(masks);
         milestone.training_objects_segmented({ instances: masks });
         const encoded: Encoded[] = [];
         for (const mask of masks) {
@@ -189,13 +200,15 @@ class Flow {
             }),
           );
         }
+        this.log?.checkpoint("execute");
         const { objects, instances } = await nucleoid.execute(
           input_matrix,
           this.train,
           encoded,
         );
-        milestone.state({ phase: "learning", attempt_number, objects });
         pair.instances = instances;
+        this.log?.executed(instances);
+        milestone.state({ phase: "learning", attempt_number, objects });
         return;
       } catch (error) {
         this.reject("learning", this.training, dataset, error);
@@ -208,6 +221,7 @@ class Flow {
     canvas: Grid,
     instance: Instance,
   ): Promise<augmentation.Drawing> {
+    this.log?.event("render", { instance_name: instance.instance_name });
     milestone.rendering_output({ phase, ...instance });
     const drawing = Matrix.crop(
       await this.queries.render(this.train, instance),
@@ -236,12 +250,19 @@ class Flow {
       );
     }
     const canvas = encoded[0]?.input_instance_matrix ?? pair.input_matrix;
-    const { instances } = await nucleoid.execute(canvas, this.train, encoded);
+    this.log?.checkpoint("execute_copies");
+    const { objects, instances } = await nucleoid.execute(
+      canvas,
+      this.train,
+      encoded,
+    );
+    this.log?.event("copy_states", { objects });
     const validated: augmentation.Drawing[] = [];
     for (const instance of instances) {
       try {
         const drawing = await this.draw("learning", canvas, instance);
         const check = augmentation.validate(drawing);
+        this.log?.event("copy_validation", { ...drawing, ...check });
         if (check.validated) {
           validated.push(drawing);
           milestone.synthesized_instance_validated({ pair_number, ...drawing });
@@ -252,6 +273,10 @@ class Flow {
           });
         }
       } catch (error) {
+        this.log?.event("copy_failed", {
+          ...instance,
+          exception: exceptionOf(error),
+        });
         this.signal.throwIfAborted();
         milestone.synthesized_instance_failed({
           ...instance,
@@ -265,11 +290,13 @@ class Flow {
     return synthesized;
   }
 
-  private async testObjects(input: Grid, attempts: Attempt[]) {
+  private async testObjects(input: Grid, attempts: Attempt[], test: number) {
     for (;;) {
       const attempt_number = attempts.length + 1;
+      this.log?.attempt("prediction", test, attempt_number, input);
       milestone.segmenting_test_input({ attempt_number });
       const partial_matrices: Grid[] = Matrix.separate(input, 8, false, 0);
+      this.log?.event("test_input_separated", { partial_matrices });
       milestone.test_input_separated({
         test_input_matrix: input,
         partial_matrices,
@@ -280,10 +307,13 @@ class Flow {
           ...this.training,
           ...attempts,
         ]);
-        for (const input_instance_matrix of grids) {
-          masks.push({ input_instance_matrix });
-        }
+        const instances = grids.map((input_instance_matrix) => ({
+          input_instance_matrix,
+        }));
+        masks.push(...instances);
+        this.log?.event("test_group", { instances });
       }
+      this.log?.segmented(masks);
       milestone.test_input_segmented({ instances: masks });
       const encoded: Encoded[] = [];
       for (const mask of masks) {
@@ -295,11 +325,13 @@ class Flow {
         );
       }
       try {
+        this.log?.checkpoint("execute");
         const { objects, instances } = await nucleoid.execute(
           input,
           this.train,
           encoded,
         );
+        this.log?.executed(instances);
         milestone.state({ phase: "prediction", attempt_number, objects });
         return instances;
       } catch (error) {
@@ -319,11 +351,24 @@ class Flow {
     }
     milestone.synthesizing_training_dataset();
     const extra: Pair[] = [];
+    this.log?.checkpoint("synthesis", { synthesized: extra });
     for (const [index, pair] of this.train.dataset.entries()) {
+      const source = { pair_number: index + 1, variation: 0 };
+      this.log?.event("synthesis", source);
       try {
         const synthesized = await this.synthesize(pair, extra.length + 1);
-        if (synthesized) extra.push(synthesized);
+        if (synthesized) {
+          extra.push(synthesized);
+          this.log?.event("synthesized", {
+            ...source,
+            index: extra.length - 1,
+          });
+        }
       } catch (error) {
+        this.log?.event("synthesis_failed", {
+          ...source,
+          exception: exceptionOf(error),
+        });
         this.signal.throwIfAborted();
         milestone.synthesis_failed({
           pair_number: index + 1,
@@ -340,21 +385,22 @@ class Flow {
       test_instances: [],
     };
     const solution: Solution = { test: [] };
-    for (const { input } of inputs) {
+    for (const [index, { input }] of inputs.entries()) {
       milestone.prediction();
       const attempts: Attempt[] = [];
-      const objects = await this.testObjects(input, attempts);
+      const objects = await this.testObjects(input, attempts, index + 1);
       const instances: augmentation.Drawing[] = [];
       let result = Matrix.pad([], input.length, input[0].length, 0, 0);
       for (const object of objects) {
         const drawing = await this.draw("prediction", input, object);
         instances.push(drawing);
+        this.log?.rendered(index + 1, instances.length - 1, drawing);
         result = Matrix.merge(result, drawing.output_instance_matrix);
       }
       milestone.test_output_composed({ instances });
-      solution.test.push({
-        output: Matrix.canvas(result, this.train.output_canvas),
-      });
+      const output = Matrix.canvas(result, this.train.output_canvas);
+      solution.test.push({ output });
+      this.log?.prediction(index + 1, output);
       trace.attempts.push(...attempts);
       trace.test_instances.push(instances);
     }
@@ -366,7 +412,9 @@ export async function solve(
   problem: Problem,
   signal: AbortSignal,
   generate: (prompt: string) => Promise<string>,
+  log?: PipelineLog,
 ) {
+  log?.checkpoint("induction");
   milestone.learning();
   milestone.inducing_declarations();
   const queries = new Queries(generate);
@@ -375,9 +423,11 @@ export async function solve(
     output_matrix: output,
   }));
   const rules = await queries.induce(dataset);
+  const train = { dataset, ...rules };
+  log?.checkpoint("declarations", { train });
   milestone.declarations_induced({
     declarations: [rules.class_declaration, ...rules.declarations],
     output_canvas: rules.output_canvas,
   });
-  return new Flow({ dataset, ...rules }, queries, signal).run(problem.test);
+  return new Flow(train, queries, signal, log).run(problem.test);
 }

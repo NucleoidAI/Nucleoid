@@ -4,14 +4,29 @@ import * as Matrix from "./lib/Matrix";
 import * as nucleoid from "./lib/nucleoid";
 import * as milestone from "./lib/milestone.ts";
 import arc_dataset from "./lib/arc_dataset.ts";
-import fs from "node:fs/promises";
 import { join } from "node:path";
 import config from "../../arc.config.json";
 import augmentation from "./augmentation.ts";
 import object from "./object.ts";
+import { PipelineLog, pipeline } from "./lib/pipeline-log.ts";
+import { exceptionOf } from "./lib/run-log.ts";
 
 // Genesis puzzle_id: 3aa6fb7a
 export async function start(puzzle_id: string = config.puzzle_id) {
+  const log = new PipelineLog(
+    "ref",
+    puzzle_id,
+    join(__dirname, "..", "..", "logs")
+  );
+  try {
+    return await pipeline.run(log, solve, puzzle_id, log);
+  } catch (error) {
+    log.fail(error);
+    throw error;
+  }
+}
+
+async function solve(puzzle_id: string, log: PipelineLog) {
   const { arc_train, test_input_matrix, test_output_matrix } =
     await arc_dataset.load(puzzle_id);
 
@@ -26,6 +41,7 @@ export async function start(puzzle_id: string = config.puzzle_id) {
     output_canvas: undefined,
   };
 
+  log.puzzle(train, [test_input_matrix]);
   const startedAt: number = performance.now();
 
   milestone.start({
@@ -42,26 +58,29 @@ export async function start(puzzle_id: string = config.puzzle_id) {
     `o${String(instance_index++).padStart(12, "0")}`;
 
   milestone.inducing_declarations();
+  log.checkpoint("induction");
 
   const { class_declaration, declarations, output_canvas } =
     await learning.induce({
       train,
     });
 
+  train.class_declaration = class_declaration;
+  train.declarations = declarations;
+  train.output_canvas = output_canvas;
+  log.checkpoint("declarations");
+
   milestone.declarations_induced({
     declarations: [class_declaration, ...declarations],
     output_canvas,
   });
-
-  train.class_declaration = class_declaration;
-  train.declarations = declarations;
-  train.output_canvas = output_canvas;
 
   const train_attempts = [];
 
   for (const [index, dataset] of train.dataset.entries()) {
     for (let success = false; !success; ) {
       const attempt_number: number = train_attempts.length + 1;
+      log.attempt("learning", index + 1, attempt_number, dataset.input_matrix);
       const attempt = {
         dataset: {
           input_matrix: undefined,
@@ -86,6 +105,7 @@ export async function start(puzzle_id: string = config.puzzle_id) {
 
         attempt.dataset.input_matrix = dataset.input_matrix;
         attempt.dataset.instances = instances;
+        log.segmented(instances);
 
         milestone.training_objects_segmented({ instances });
 
@@ -100,6 +120,7 @@ export async function start(puzzle_id: string = config.puzzle_id) {
             instance,
           });
 
+          log.event("implementation", { instance_name, implementation });
           milestone.instantiating_instance({ instance_name });
 
           const { input_value } = await learning.instantiate({
@@ -109,6 +130,7 @@ export async function start(puzzle_id: string = config.puzzle_id) {
             implementation,
           });
 
+          log.encoded(instance);
           milestone.instance_encoded({
             instance_name,
             input_instance_matrix: instance.input_instance_matrix,
@@ -118,6 +140,7 @@ export async function start(puzzle_id: string = config.puzzle_id) {
           });
         }
 
+        log.checkpoint("execute");
         const { objects } = await object.execute({
           class_declaration,
           declarations,
@@ -125,13 +148,16 @@ export async function start(puzzle_id: string = config.puzzle_id) {
           instances,
         });
 
+        log.event("states", { objects });
         milestone.state({ phase: "learning", attempt_number, objects });
 
         object.attach({ objects, instances });
 
         dataset.instances = instances;
+        log.executed(instances);
         success = true;
       } catch (error) {
+        log.rejected(error);
         if (train_attempts.length === 2) {
           throw error;
         }
@@ -151,9 +177,12 @@ export async function start(puzzle_id: string = config.puzzle_id) {
   milestone.synthesizing_training_dataset();
 
   const validated_dataset = [];
+  log.checkpoint("synthesis", { synthesized: validated_dataset });
 
   for (const [pair_index, dataset] of train.dataset.entries()) {
     for (const [index, routine] of augmentation.routines.entries()) {
+      const source = { pair_number: pair_index + 1, variation: index };
+      log.event("synthesis", { ...source, routine });
       try {
         const { instances: potential_instances } =
           await augmentation.synthesize({
@@ -166,6 +195,9 @@ export async function start(puzzle_id: string = config.puzzle_id) {
         const validated_instances = [];
 
         for (const potential_instance of potential_instances) {
+          log.event("render", {
+            instance_name: potential_instance.instance_name,
+          });
           milestone.rendering_output({
             phase: "learning",
             instance_name: potential_instance.instance_name,
@@ -186,6 +218,12 @@ export async function start(puzzle_id: string = config.puzzle_id) {
               instance: potential_instance,
             });
 
+            log.event("copy_validation", {
+              ...source,
+              ...potential_instance,
+              validated,
+              output_measurement,
+            });
             if (validated) {
               validated_instances.push(potential_instance);
               milestone.synthesized_instance_validated({
@@ -199,6 +237,11 @@ export async function start(puzzle_id: string = config.puzzle_id) {
               });
             }
           } catch (error) {
+            log.event("copy_failed", {
+              ...source,
+              ...potential_instance,
+              exception: exceptionOf(error),
+            });
             milestone.synthesized_instance_failed({
               ...potential_instance,
               error: error.message,
@@ -213,6 +256,10 @@ export async function start(puzzle_id: string = config.puzzle_id) {
           });
 
           validated_dataset.push(synthesized_dataset);
+          log.event("synthesized", {
+            ...source,
+            index: validated_dataset.length - 1,
+          });
           milestone.synthesized_dataset_validated({
             pair_number: validated_dataset.length,
             input_matrix: synthesized_dataset.input_matrix,
@@ -220,6 +267,10 @@ export async function start(puzzle_id: string = config.puzzle_id) {
           });
         }
       } catch (error) {
+        log.event("synthesis_failed", {
+          ...source,
+          exception: exceptionOf(error),
+        });
         milestone.synthesis_failed({
           pair_number: pair_index + 1,
           error: error.message,
@@ -231,6 +282,7 @@ export async function start(puzzle_id: string = config.puzzle_id) {
   milestone.training_dataset_synthesized({ dataset: validated_dataset });
 
   train.dataset.push(...validated_dataset);
+  log.checkpoint("prediction");
 
   milestone.prediction();
 
@@ -244,6 +296,7 @@ export async function start(puzzle_id: string = config.puzzle_id) {
   for (let success = false; !success; ) {
     const attempt_number: number = test_attempts.length + 1;
     test_instances = [];
+    log.attempt("prediction", 1, attempt_number, test_input_matrix);
 
     const attempt = {
       dataset: {
@@ -258,6 +311,7 @@ export async function start(puzzle_id: string = config.puzzle_id) {
 
     const { partial_matrices } = prediction.separate({ test_input_matrix });
 
+    log.event("test_input_separated", { partial_matrices });
     milestone.test_input_separated({ test_input_matrix, partial_matrices });
 
     const { instances } = await prediction.segment({
@@ -266,6 +320,7 @@ export async function start(puzzle_id: string = config.puzzle_id) {
       partial_matrices,
     });
 
+    log.segmented(instances);
     milestone.test_input_segmented({ instances });
 
     attempt.dataset.input_matrix = test_input_matrix;
@@ -280,6 +335,7 @@ export async function start(puzzle_id: string = config.puzzle_id) {
         input_instance_matrix,
       });
 
+      log.event("implementation", { instance_name, implementation });
       milestone.test_implementation_generated({
         instance_name,
         input_instance_matrix,
@@ -293,17 +349,19 @@ export async function start(puzzle_id: string = config.puzzle_id) {
         implementation,
       });
 
-      milestone.test_instance_encoded({ instance_name, input_value });
-
-      test_instances.push({
+      const instance = {
         instance_name,
         implementation,
         input_value,
         input_instance_matrix,
-      });
+      };
+      test_instances.push(instance);
+      log.encoded(instance);
+      milestone.test_instance_encoded({ instance_name, input_value });
     }
 
     try {
+      log.checkpoint("execute");
       const { objects } = await object.execute({
         class_declaration,
         declarations,
@@ -311,12 +369,15 @@ export async function start(puzzle_id: string = config.puzzle_id) {
         instances: test_instances,
       });
 
+      log.event("states", { objects });
       milestone.state({ phase: "prediction", attempt_number, objects });
 
       object.attach({ objects, instances: test_instances });
 
+      log.executed(test_instances);
       success = true;
     } catch (error) {
+      log.rejected(error);
       if (test_attempts.length === 2) {
         throw error;
       }
@@ -331,9 +392,8 @@ export async function start(puzzle_id: string = config.puzzle_id) {
     }
   }
 
-  //
-
-  for (const input_instance of test_instances) {
+  for (const [index, input_instance] of test_instances.entries()) {
+    log.event("render", { instance_name: input_instance.instance_name });
     milestone.rendering_output({
       phase: "prediction",
       instance_name: input_instance.instance_name,
@@ -348,6 +408,7 @@ export async function start(puzzle_id: string = config.puzzle_id) {
     });
 
     input_instance.output_instance_matrix = output_instance_matrix;
+    log.rendered(1, index, input_instance);
 
     result_matrix = Matrix.merge(result_matrix, output_instance_matrix);
   }
@@ -355,6 +416,7 @@ export async function start(puzzle_id: string = config.puzzle_id) {
   milestone.test_output_composed({ instances: test_instances });
 
   result_matrix = Matrix.canvas(result_matrix, output_canvas);
+  log.prediction(1, result_matrix);
 
   milestone.comparison({ test_output_matrix, result_matrix });
 
@@ -365,23 +427,6 @@ export async function start(puzzle_id: string = config.puzzle_id) {
 
   milestone.summary({ difference, duration: performance.now() - startedAt });
 
-  const debug = {
-    puzzle_id,
-    train,
-    attempts: [...train_attempts, ...test_attempts],
-    test_instances,
-    test_input_matrix,
-    test_output_matrix,
-    result_matrix,
-    difference,
-  };
-
-  const logs: string = join(__dirname, "..", "..", "logs");
-  await fs.mkdir(logs, { recursive: true });
-  await fs.writeFile(
-    join(logs, `${puzzle_id}.log.json`),
-    JSON.stringify(debug, null, 2)
-  );
-
+  log.complete({ test_output_matrix, difference });
   return difference;
 }

@@ -1,10 +1,12 @@
 import * as Matrix from "./lib/Matrix";
 import object from "./object.ts";
 import * as nucleoid from "./lib/nucleoid.ts";
+import { currentLog } from "./lib/pipeline-log.ts";
 
 const SYNTHESIZING_ROUTINE = [{ x: 1, y: 1, rotation: 90 }];
 
 async function synthesize({ train, dataset, index, routine }) {
+  const log = currentLog();
   const { x, y, rotation } = routine;
 
   const copies = dataset.instances.map((instance) => ({
@@ -55,6 +57,7 @@ async function synthesize({ train, dataset, index, routine }) {
       output_instance_matrix: undefined,
     };
 
+    log?.event("copy", synthesized_instance);
     const input_orientation = await object.orientation({
       train,
       instance: synthesized_instance,
@@ -71,6 +74,10 @@ async function synthesize({ train, dataset, index, routine }) {
       volume: input_volume,
     });
 
+    log?.event("implementation", {
+      instance_name: synthesized_instance_name,
+      implementation: synthesized_instance.implementation,
+    });
     synthesized_instance.input_value = await nucleoid.run(
       [
         `canvas_width = ${canvas_width}`,
@@ -82,12 +89,14 @@ async function synthesize({ train, dataset, index, routine }) {
     );
 
     potential_instances.push(synthesized_instance);
+    log?.event("copy_encoded", synthesized_instance);
   }
 
   const implementations = potential_instances.map(
     ({ implementation }) => implementation
   );
 
+  log?.checkpoint("execute_copies");
   const potential_objects = await nucleoid.run(
     [
       `canvas_width = ${canvas_width}`,
@@ -99,6 +108,7 @@ async function synthesize({ train, dataset, index, routine }) {
     ].join("\n\n")
   );
 
+  log?.event("copy_states", { objects: potential_objects });
   potential_objects.forEach((object) => {
     const found_instance = potential_instances.find(
       ({ instance_name }) => object.id === instance_name

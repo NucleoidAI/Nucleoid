@@ -38,6 +38,14 @@ export function createReporter(
   return reporters.create(selection, undefined);
 }
 
+export function createJournal(
+  root: string,
+  puzzle_id: string,
+  logs = "logs",
+): Journal {
+  return new Journal(resolve(root, logs), puzzle_id);
+}
+
 function createWorkbenchServices(
   config: Config,
   root: string,
@@ -63,6 +71,7 @@ export function createFlow(
   config: Config,
   root: string,
   milestones: Milestones,
+  journal = createJournal(root, config.puzzle_id, config.paths.logs),
 ): Flow {
   const runtime: NucleoidRuntime = runtimes.create(config.nucleoid, { root });
 
@@ -73,7 +82,7 @@ export function createFlow(
       ...createWorkbenchServices(config, root, runtime),
       conductor: conductors.create(config.conductor, { root }),
       milestones,
-      journal: new Journal(resolve(root, config.paths.logs)),
+      journal,
     },
     config.workbench,
   );

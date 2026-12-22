@@ -1,6 +1,6 @@
 ---
 name: arc-debug
-description: Investigate one finished ARC solver run log, arc/logs/<puzzle-id>.log.json, for abnormalities and report them back without changing any repository file.
+description: Investigate one completed, failed or interrupted ARC solver run log for abnormalities without changing any repository file.
 argument-hint: <puzzle-id> [focus]
 context: fork
 agent: arc-debug
@@ -16,7 +16,10 @@ The repository is read-only, apart from the fast-forward pull of the
 primary checkout that every agent makes before it starts, under the
 [git synchronization policy](../../rules/git.instructions.md#pull-first):
 
-- Read `arc/logs/<puzzle-id>.log.json` and the solver sources that explain it.
+- Read the latest `<puzzle-id>.log.json` for the requested solver and the
+  sources that explain it. Default to `arc/logs/` (`ref`); use `arc/v1/logs/`
+  or its configured directory for v1 and `arc/v2/logs/` for v2. Follow the
+  [log map](../../agents/arc-debug.agent.md#log-map) for partial work.
 - Never edit, stage or commit a repository file, including the log, and
   never push.
 - Work offline by default. Run the solver or call a model only for a

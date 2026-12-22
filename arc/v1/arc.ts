@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import {
   createFlow,
+  createJournal,
   createReporter,
   describeTools,
   resolveConfig,
@@ -8,6 +9,7 @@ import {
 import { loadEnvironment } from "./src/config/env.ts";
 import { loadConfig, root } from "./src/config/load.ts";
 import type { Config } from "./src/config/schema.ts";
+import type { Journal } from "./src/reporting/journal.ts";
 import type { Milestones } from "./src/reporting/milestones.ts";
 
 /**
@@ -23,6 +25,8 @@ import type { Milestones } from "./src/reporting/milestones.ts";
 
 // The terminal shows a failure until the configuration names its reporter.
 let milestones: Milestones = createReporter();
+let journal: Journal | undefined;
+let requested: string | undefined;
 
 async function main(): Promise<number> {
   const {
@@ -41,7 +45,12 @@ async function main(): Promise<number> {
     },
   });
 
+  const inspect = values["print-config"] || values["print-tools"];
+  if (!inspect) requested = puzzle_id;
   const file: Config = await loadConfig(values.config);
+  if (!inspect) {
+    journal = createJournal(root, puzzle_id ?? file.puzzle_id, file.paths.logs);
+  }
   const config: Config = resolveConfig({
     ...file,
     puzzle_id: puzzle_id ?? file.puzzle_id,
@@ -71,13 +80,17 @@ async function main(): Promise<number> {
   loadEnvironment(root, config.paths.env);
   milestones = createReporter(config.reporter);
 
-  return createFlow(config, root, milestones).run(config.puzzle_id);
+  return createFlow(config, root, milestones, journal).run(config.puzzle_id);
 }
 
 try {
   // Exit statuses keep eight bits, so 256 differences would read as 0.
   process.exitCode = Math.min(await main(), 255);
 } catch (error) {
+  if (!journal && requested && /^[0-9a-f]{8}$/.test(requested)) {
+    journal = createJournal(root, requested);
+  }
+  journal?.fail(error);
   milestones.failure(error);
   process.exitCode = 1;
 }

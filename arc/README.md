@@ -21,6 +21,38 @@ The former `arc/`, `arc3/` and `arc4/` solvers now live in `ref/`, `v1/`
 and `v2/` respectively. In historical progress records, `src/dataset/`
 refers to the shared [`dataset/`](dataset/) directory.
 
+## Run logs and retries
+
+Each solver checkpoints `<id>.log.json` in its log directory as it works.
+Starting another run of the same puzzle saves the previous file under
+`history/<id>/`. Each checkpoint replaces the latest file atomically. Check
+`solver`, `puzzle_id`, `started_at`, `updated_at`, `stage` and `status`:
+
+| Status | Meaning |
+| --- | --- |
+| `running` | Work so far. A forced stop can leave this last checkpoint. |
+| `failed` | The run stopped with `error` and `exception`, not a score. |
+| `completed` | The run finished. A scored run matches only at `difference: 0` (`outcome.difference` in v1). |
+
+`ref` and `v2` keep learned objects in `train.dataset`, rejected attempts in
+`attempts` (including the last failure), and unfinished work in
+`current_attempt`. The `events` timeline records successful executions with
+their instances and states, usage, and what happened to each synthesized
+copy. `synthesized` holds the validated pairs, also appended to `train.dataset`
+for prediction. Test objects and drawings are saved as they arrive. In v2,
+multiple inputs have separate entries in `tests`; stdin runs write no log.
+In v1, see [the workbench journal](v1/README.md#how-a-run-goes).
+Treat logs and terminal captures as private: they can include scoring grids
+and annotated examples. Never use expected answers to guide a retry.
+
+`/arc-loop ref 0d3d703e`, for example, investigates a failed run and asks
+`/arc-code` for a general fix supported by training data or an operational
+error. Both the solver (`ref`, `v1` or `v2`) and the training puzzle ID are
+required. Each paid attempt needs separate confirmation. `run-attempt.ps1`
+runs once in scratch and saves `attempt.json`, stdout, stderr and any fresh
+solver log in a new `attempt-<n>` directory outside Git. The loop stops on
+a confirmed exact match or a blocker, not on exit code alone.
+
 ## Development
 
 Use Bun and Node.js 24.11.1 or newer. From the repository root:
@@ -238,10 +270,10 @@ attempt fails, for example because a rule throws, a yellow
 box, and segmentation starts again at the pair that failed under the next
 attempt, its steps continuing their numbering; a third failure stops the run
 with the error's failure box. Each failed attempt is recorded as `REJECTED`
-with its `error`, the pair's `input_matrix` and the `instances` segmentation
-returned, copied before encoding adds to them. The run log lists the records in
-`attempts`, and every later segmentation prompt, the test input's included,
-receives them as `rejected_attempts`. After
+with its `error`, the pair's `input_matrix` and any objects segmented or
+encoded before the failure. The run log lists the records in `attempts`.
+Later segmentation prompts, the test input's included, receive the solver's
+original `rejected_attempts`, not the log's extra diagnostics. After
 the last `Learning · State` table, a
 `Synthesizing training pairs` step precedes the synthesis call. A synthesized
 pair keeps one canvas: it starts at its training pair's input size and grows
@@ -3411,9 +3443,11 @@ config:
 ---
 flowchart TD
     CLI(["ARC workspace · arc/package.json"])
-    CLI -->|v1| V1["v1/arc.ts → v1/src/flow.ts<br/>Open an agent workbench"]
-    CLI -->|start or ref| Ref["ref/arc.ts → ref/src/flow.ts<br/>Call OpenRouter directly"]
-    CLI -->|v2| V2["v2/arc.ts → v2/src/app.ts<br/>Call arc4.solve in src/plugin.ts"]
+    CLI -->|puzzle ID| Log["ref/src/lib/run-log.ts<br/>Archive the previous log and<br/>checkpoint progress at each step"]
+    Log -->|v1| V1["v1/arc.ts → v1/src/flow.ts<br/>Open an agent workbench"]
+    Log -->|start or ref| Ref["ref/arc.ts → ref/src/flow.ts<br/>Call OpenRouter directly"]
+    Log -->|v2| V2["v2/arc.ts → v2/src/app.ts<br/>Call arc4.solve in src/plugin.ts"]
+    CLI -->|v2 stdin: no log| V2
     Ref & V2 -->|training pairs| Learn["Learn · Induce the class, rules<br/>and output canvas"]
     Learn --> Train["Segment each training pair<br/>Encode objects and run Nucleoid"]
     Train -->|failed pair: retry| Train
@@ -3427,25 +3461,27 @@ flowchart TD
     Agent -->|JSON arguments| Tools["v1/src/workbench/workbench.ts<br/>Run the tool and check its result"]
     Tools -->|answer or refusal| Agent
     Tools -->|accepted submit| Score
-    Draw -->|predictions| Score["Compare labelled grids<br/>Show differences and log ID runs"]
+    Draw -->|predictions| Score["Compare labelled grids<br/>Finish ID logs with the score"]
     Score --> Exit(["Exit with difference capped at 255<br/>0 for an exact match"])
     Draw -->|v2: unlabelled stdin| Output(["Print predictions as JSON · Exit 0"])
-    CLI -.->|uncaught error or retries exhausted| Error(["arc.ts · Show failure and exit 1"])
+    CLI -.->|uncaught error or retries exhausted| Error(["Keep partial ID log and exception<br/>arc.ts · Show failure and exit 1"])
     classDef entry fill:#e4f1ff,stroke:#3468a3,color:#162a42
     classDef stage fill:#f5f8fc,stroke:#70869e,color:#162a42
     classDef done fill:#def7ec,stroke:#158361,color:#10503e
     classDef failed fill:#fff0eb,stroke:#bc4933,color:#7e291b
-    class CLI,V1,Ref,V2 entry
+    class CLI,Log,V1,Ref,V2 entry
     class Learn,Train,Synth,Predict,Execute,Draw,Agent,Tools,Score stage
     class Exit,Output done
     class Error failed
 ```
 
 `ref/src/flow.ts` and `v2/src/flow.ts` use `ref/src/lib/milestone.ts`
-for the terminal display. They share two training retries across pairs
-and allow two retries of a failed rules execution per test input.
+for the terminal display and `ref/src/lib/pipeline-log.ts` for
+[run checkpoints](#run-logs-and-retries). They share two training retries
+across pairs and allow two retries of a failed rules execution per test input.
 In v1, `src/flow.ts` forwards conductor and
-workbench events to `src/reporting/terminal/milestones.ts`. See the
+workbench events to `src/reporting/journal.ts` and turns display events into
+milestones in `src/reporting/terminal/milestones.ts`. See the
 [v1 workbench](v1/README.md#the-workbench) and
 [v2 plugin flow](v2/README.md#control-flow) for the individual steps.
 

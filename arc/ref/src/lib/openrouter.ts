@@ -6,6 +6,7 @@ import {
   SDKValidationError,
 } from "@openrouter/sdk/models/errors";
 import * as milestone from "./milestone.ts";
+import { currentLog } from "./pipeline-log.ts";
 
 export async function generate({ messages = [] }) {
   const apiKey: string = process.env.OPENROUTER_API_KEY?.trim();
@@ -72,14 +73,13 @@ export async function generate({ messages = [] }) {
 
   const cachedTokens: number = data.usage?.promptTokensDetails?.cachedTokens;
 
-  if (data.usage) {
-    const { promptTokens, completionTokens } = data.usage;
-    milestone.usage({
-      prompt_tokens: promptTokens,
-      completion_tokens: completionTokens,
-      cached_tokens: cachedTokens,
-    });
-  }
+  const usage = {
+    prompt_tokens: data.usage?.promptTokens,
+    completion_tokens: data.usage?.completionTokens,
+    cached_tokens: cachedTokens,
+  };
+  currentLog()?.event("usage", usage);
+  if (data.usage) milestone.usage(usage);
 
   if (cachedTokens !== 0) {
     milestone.prompt_cache_alert({ cached_tokens: cachedTokens });

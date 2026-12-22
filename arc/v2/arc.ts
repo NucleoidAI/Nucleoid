@@ -4,13 +4,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import * as milestone from "../ref/src/lib/milestone.ts";
+import { PipelineLog } from "../ref/src/lib/pipeline-log.ts";
 import { messageOf } from "./src/types.ts";
+
+let log: PipelineLog | undefined;
 
 async function main() {
   const { positionals } = parseArgs({ allowPositionals: true });
   const [id = "9af7a82c"] = positionals;
   if (positionals.length > 1 || (id !== "-" && !/^[0-9a-f]{8}$/.test(id))) {
     throw new Error("Usage: bun --no-env-file start [puzzle-id | -]");
+  }
+  if (id !== "-") {
+    log = new PipelineLog("v2", id, join(import.meta.dirname, "logs"));
   }
   const source =
     id === "-"
@@ -54,7 +60,7 @@ async function main() {
         ),
     };
     const { run } = await import("./src/app.ts");
-    const { solution, difference } = await run(id, puzzle, directory);
+    const { solution, difference } = await run(id, puzzle, directory, log);
     if (id === "-") console.log(JSON.stringify(solution));
     process.exitCode = Math.min(difference ?? 0, 255);
   } finally {
@@ -64,6 +70,7 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
+  log?.fail(error);
   milestone.failure(messageOf(error));
   process.exitCode = 1;
 });
