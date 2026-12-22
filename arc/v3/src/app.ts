@@ -1,11 +1,11 @@
 import { Model } from "@opencode/plugin";
 import { OpenCode } from "@opencode/sdk";
 import * as z from "zod";
-import type { PipelineLog } from "../../ref/src/lib/pipeline-log.ts";
-import { compare, preview, solve, usage } from "../../v2/src/flow.ts";
-import type { Operation } from "../../v2/src/queries.ts";
-import { GridSchema, PuzzleSchema, type Problem } from "../../v2/src/types.ts";
-import { completions } from "../../v2/src/usage.ts";
+import type { PipelineLog } from "./lib/pipeline-log.ts";
+import { compare, preview, solve, usage } from "./flow.ts";
+import type { Operation } from "./queries.ts";
+import { GridSchema, PuzzleSchema, type Problem } from "./types.ts";
+import { completions } from "./usage.ts";
 import config from "../opencode.json" with { type: "json" };
 import { plugin, skills } from "./skills.ts";
 

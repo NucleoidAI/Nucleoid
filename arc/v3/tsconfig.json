@@ -17,5 +17,11 @@
     "skipLibCheck": true
   },
   "include": ["arc.ts", "src/**/*.ts"],
+  "exclude": [
+    "src/lib/Matrix.ts",
+    "src/lib/terminal.ts",
+    "src/lib/milestone.ts",
+    "src/lib/nucleoid.ts"
+  ],
   "references": [{ "path": "./tsconfig.arc.json" }]
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { Plugin, Skill } from "@opencode/plugin";
-import type { Operation } from "../../v2/src/queries.ts";
+import type { Operation } from "./queries.ts";
 
 export const skills: Record<Operation, string> = {
   induce: "learning-induce",

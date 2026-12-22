@@ -3416,9 +3416,9 @@ config:
 ---
 flowchart TD
     CLI(["ARC workspace · arc/package.json"])
-    CLI -->|puzzle ID| Log["ref/src/lib/run-log.ts<br/>v1: v1/src/reporting/run-log.ts<br/>Archive the previous log and<br/>checkpoint progress at each step"]
+    CLI -->|puzzle ID| Log["ref/src/lib/run-log.ts<br/>v1: v1/src/reporting/run-log.ts<br/>v3: v3/src/lib/run-log.ts<br/>Archive the previous log and<br/>checkpoint progress at each step"]
     Log -->|v1| V1["v1/arc.ts → v1/src/flow.ts<br/>Open an agent workbench"]
-    Log -->|v3| V3["v3/arc.ts → v3/src/app.ts<br/>Run v2/src/flow.ts in this process"]
+    Log -->|v3| V3["v3/arc.ts → v3/src/app.ts<br/>Run v3/src/flow.ts in this process"]
     Log -->|start or ref| Ref["ref/arc.ts → ref/src/flow.ts<br/>Call OpenRouter directly"]
     Log -->|v2| V2["v2/arc.ts → v2/src/app.ts<br/>Call arc4.solve in src/plugin.ts"]
     CLI -->|v2 stdin: no log| V2
@@ -3462,10 +3462,11 @@ milestones in `src/reporting/terminal/milestones.ts`. See the
 [v1 workbench](v1/README.md#the-workbench) and
 [v2 plugin flow](v2/README.md#control-flow) for the individual steps.
 
-v3 runs `v2/src/flow.ts` in its own process, with v2's retries, milestones
-and checkpoints. `v3/src/app.ts` asks each model step in a new OpenCode
+v3 runs its own copy of v2's pipeline, `v3/src/flow.ts`, in the runner's
+process, with the same retries and with the milestones and checkpoints of
+its own `v3/src/lib/`. `v3/src/app.ts` asks each model step in a new OpenCode
 session: one message with the step's JSON document and the step's skill from
-`v3/skills/` attached. `v2/src/queries.ts` validates the answer. The plugin
+`v3/skills/` attached. `v3/src/queries.ts` validates the answer. The plugin
 in `v3/src/skills.ts` refuses a second model request in a session, so a tool
 call or a cut-off answer is an error of its step. The
 [v3 pipeline](v3/README.md#pipeline) lists which function is a skill and

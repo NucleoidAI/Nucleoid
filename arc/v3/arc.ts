@@ -3,9 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import * as milestone from "../ref/src/lib/milestone.ts";
-import { PipelineLog } from "../ref/src/lib/pipeline-log.ts";
-import { messageOf } from "../v2/src/types.ts";
+import * as milestone from "./src/lib/milestone.ts";
+import { PipelineLog } from "./src/lib/pipeline-log.ts";
+import { messageOf } from "./src/types.ts";
 
 let log: PipelineLog | undefined;
 

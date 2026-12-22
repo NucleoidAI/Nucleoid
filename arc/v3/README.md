@@ -48,9 +48,9 @@ stdin.
 A skill is a folder in `skills/` with a `SKILL.md` in the format that
 OpenCode loads: front matter with the folder's `name` and a `description`,
 then the instructions for the step. The files are written and edited by
-hand. `src/skills.ts` maps each operation of `../v2/src/queries.ts` to one:
+hand. `src/skills.ts` maps each operation of `src/queries.ts` to one:
 
-| Reference function      | Operation in v2  | Skill                   |
+| Reference function      | Operation        | Skill                   |
 | ----------------------- | ---------------- | ----------------------- |
 | `learning.induce`       | `induce`         | `learning-induce`       |
 | `learning.segment`      | `segment_train`  | `learning-segment`      |
@@ -69,10 +69,14 @@ one JSON document and nothing else. No skill names a puzzle.
 
 ## Pipeline
 
-The steps run in the reference solver's order. The pipeline itself is v2's,
-by import: `../v2/src/flow.ts` with its queries, Nucleoid runner,
-augmentation and types, and the matrix, milestone, terminal and run-log
-helpers in `../ref/src/lib/`.
+The steps run in the reference solver's order. v3 holds all the code it
+runs and imports none from another solver: `src/flow.ts` with its queries,
+Nucleoid runner, augmentation and types, and the matrix, milestone,
+terminal, Nucleoid and run-log helpers in `src/lib/`. They began as copies
+of [v2](../v2/README.md#control-flow)'s pipeline and of the reference
+solver's helpers, so a change to another solver no longer reaches v3. The
+workspace still shares the puzzles, the instruction datasets with their
+loader `../dataset/dataset.ts`, the grammar and the Nucleoid executable.
 
 | Reference function                              | Runs as                                                       | Produces                                                      |
 | ----------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -98,9 +102,10 @@ Nucleoid returns, so a training pair is synthesized no further when the state
 of a copy holds, for example, a height that is not a whole number. `ref`
 draws such copies before it validates them.
 
-Retries are v2's. Training shares two retries across pairs, and each sends
-the rejected attempts along. Each test input gets two retries for a failed
-rules execution. A synthesized copy that fails is dropped without a retry.
+Retries are as in v2. Training shares two retries across pairs, and each
+sends the rejected attempts along. Each test input gets two retries for a
+failed rules execution. A synthesized copy that fails is dropped without a
+retry.
 An answer that is not JSON, or not of the shape its step asks for, fails its
 step: a training pair is tried again like any rejected attempt, a
 synthesized copy or pair is dropped, and induction or a test object ends the
@@ -110,8 +115,8 @@ run.
 
 `src/app.ts` starts one OpenCode host for the run, with a temporary home,
 the model definition in `opencode.json` and the plugin of `src/skills.ts`.
-It runs v2's `solve` in its own process and hands it `ask` for the model
-steps. For each step, `ask`
+It runs `solve` from `src/flow.ts` in its own process and hands it `ask` for
+the model steps. For each step, `ask`
 
 1. creates a session whose permissions deny every action, so that the model
    is offered no tool;
@@ -119,8 +124,9 @@ steps. For each step, `ask`
    attached;
 3. waits until the session is idle, and returns the text of the answer.
 
-No session sees another one. v2's `Queries` builds each document and
-validates each answer, so both are what v2 sends and accepts.
+No session sees another one. `Queries` in `src/queries.ts` builds each
+document and validates each answer as v2's does, so both are what v2 sends
+and accepts.
 
 The plugin `nuc.arc.v3` does three things:
 
@@ -146,9 +152,9 @@ send its ID as `prompt_cache_key`.
 The host blocks provider discovery requests before they reach the network
 and forwards only `/chat/completions` requests. Startup waits up to 30
 seconds for the plugin and the model. The solve has a one-hour timeout.
-`../v2/src/usage.ts` reads the usage from each response stream, and
-`../v2/src/flow.ts` calls the milestones in `../ref/src/lib/milestone.ts` as
-results arrive, so the terminal shows what a v2 run shows.
+`src/usage.ts` reads the usage from each response stream, and `src/flow.ts`
+calls the milestones in `src/lib/milestone.ts` as results arrive, so the
+terminal shows what a v2 run shows.
 
 A session request carries OpenCode's session headers beside v2's: the
 session's ID, the client name `sdk`, and OpenCode's `user-agent` in place of
@@ -199,7 +205,7 @@ benchmark.
 
 |                 | `ref`                                      | `v2`                                      | `v3`                                       |
 | --------------- | ------------------------------------------ | ----------------------------------------- | ------------------------------------------ |
-| Order of steps  | Fixed in `ref/src/flow.ts`                 | Fixed in `v2/src/flow.ts`                 | v2's, by import                            |
+| Order of steps  | Fixed in `ref/src/flow.ts`                 | Fixed in `v2/src/flow.ts`                 | Fixed in `v3/src/flow.ts`, as in v2        |
 | Where it runs   | The runner's process                       | Inside the plugin call `arc4.solve`       | The runner's process                       |
 | A model step    | One OpenRouter request                     | One `ctx.experimental.generate.text` call | One OpenCode session with a skill attached |
 | Instructions    | None: labelled JSON in up to five messages | None: one JSON document                   | A skill in prose, then v2's JSON document  |
@@ -226,9 +232,10 @@ provider did not run.
 
 The repository keeps no automated ARC tests. In `arc/v3/`, use
 `bun --no-env-file run typecheck` and `bun --no-env-file run lint`. The
-first checks the shared helpers and the dataset loader under the reference
-solver's TypeScript settings, then v3 and the v2 modules it imports under
-strict settings. Neither command starts OpenCode or calls a model.
+first checks the matrix, terminal, milestone and Nucleoid helpers in
+`src/lib/` and the shared dataset loader under the relaxed settings of
+`tsconfig.arc.json`, then the rest of v3 under strict settings. Neither
+command starts OpenCode or calls a model.
 
 Past offline checks called no model. Runs went end to end through the SDK,
 version 2.4.5, against a scripted stand-in for the model that answered each
@@ -258,6 +265,12 @@ refused and recorded:
   refused ended the run. After a server error the session asked again, and
   the run went on. A connection that could not be made was tried eleven
   times before the run ended.
+- **Own code.** The runs above imported v2's pipeline and the reference
+  solver's helpers. Before and after v3 took its own copies, the 30 puzzle
+  datasets ran again, with 26 runs that fail or recover: 2,126 requests,
+  the same apart from the control ID and the session and trace headers,
+  with the same terminal output apart from times, the same exit statuses
+  and the same run logs apart from times and stack traces.
 
 No run with a real model has been made. How well a model solves puzzles
 with these skills is not measured.
