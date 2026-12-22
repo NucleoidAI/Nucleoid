@@ -2076,6 +2076,19 @@ a.input = 10
 [a.output, b.output, out]
 # return: [1,-1,96]
 ---
+# Nucleoid keeps the place of every dancer in a circle live with Math.floorMod
+
+class Dancer
+round = 5
+$Dancer.spot = Math.floorMod($Dancer.start - round, Dancer.length)
+lead = Dancer(start=0)
+Dancer(start=1)
+Dancer(start=2)
+assert: lead.spot, 1
+Dancer(start=3)
+Dancer.map(d -> d.spot)
+# return: [3,0,1,2]
+---
 # Nucleoid answers what if questions with suppose
 
 class Item(price): this.price = price

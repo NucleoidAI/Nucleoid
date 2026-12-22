@@ -1432,6 +1432,30 @@ sag
   `span` grows to 120. See the
   [root contract](nucleoid.spec.md#reactive-hyperbolic-functions).
 
+## Reactive floored modulo
+
+**Math.floorMod keeps a compass course within one turn**
+
+```nuc
+heading = 88.8
+turn = -725.3
+course = Math.floorMod(heading + turn, 360)
+assert: course, 83.5
+turn = 45
+course
+# return: 133.8
+```
+
+- [NUC 246](docs/nuc-0246.md) adds `Math.floorMod(dividend, divisor)`, the
+  floored modulo, as Python's `%`, Java's `Math.floorMod` and Kotlin's
+  `mod` compute it: a nonzero result has the sign of the divisor, so
+  `Math.floorMod(-1, 3)` is `2`, while `-1 % 3` keeps the sign of the
+  dividend and is `-1`. A zero divisor gives NaN.
+- Turning 725.3 degrees to port from a heading of 88.8 passes two full
+  turns and leaves a course of 83.5, never a negative bearing; turning 45
+  degrees to starboard instead gives 133.8. See the
+  [root contract](nucleoid.spec.md#reactive-floored-modulo).
+
 ## Hypotheticals
 
 **Suppose blocks answer what-if questions without changing the model**

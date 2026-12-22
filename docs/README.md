@@ -4091,6 +4091,22 @@ Full detail: [NUC 9](nuc-0009.md), [NUC 46](nuc-0046.md), [NUC 119](nuc-0119.md)
   stay Undefined. No alias, receiver method or syntax is added. See the
   [hyperbolic functions contract](../nucleoid.spec.md#reactive-hyperbolic-functions).
 
+- [NUC 246](nuc-0246.md) adds native static
+  `Math.floorMod(dividend, divisor)`, the floored modulo, as Python's `%`,
+  Java's `Math.floorMod` and Kotlin's `mod` compute it: a nonzero result
+  has the sign of the divisor, so `Math.floorMod(-1, 3)` is `2` and
+  `Math.floorMod(7, -3)` is `-2`, while `%` keeps the sign of the
+  dividend. The arguments evaluate once, left to right, the
+  supplied-Undefined gate applies, and the first two arguments then
+  convert as those of `Math.copySign` do; the others are ignored. A zero
+  divisor, a NaN argument or an infinite dividend gives NaN, a zero result
+  has the sign of the divisor, and an infinite divisor returns a dividend
+  of its sign unchanged and gives itself for one of the opposite sign.
+  Dependencies, live-null deferral and rollback are those of every Math
+  call, and native `Math.floorMod` value reads stay Undefined. No alias,
+  receiver method or syntax is added. See the
+  [floored modulo contract](../nucleoid.spec.md#reactive-floored-modulo).
+
 ### Reactive hypotenuse
 
 ```
@@ -4152,6 +4168,28 @@ a.input = 10
   of its weighted input, between `-1` and `1`, and `out` keeps the tangent
   of the difference of the two outputs as a percentage. Raising `a`'s
   input to 10 saturates its output at `1`, which re-evaluates `out`.
+
+### Reactive floored modulo
+
+```
+class Dancer
+round = 5
+$Dancer.spot = Math.floorMod($Dancer.start - round, Dancer.length)
+lead = Dancer(start=0)
+Dancer(start=1)
+Dancer(start=2)
+assert: lead.spot, 1
+Dancer(start=3)
+Dancer.map(d -> d.spot)
+```
+
+- This is the complete `Nucleoid keeps the place of every dancer in a circle live with Math.floorMod`
+  program in `tests/reference.md`, without title or expected-return metadata;
+  its expected return is `[3,0,1,2]`.
+- Each dancer's class-level rule keeps its spot in the circle, its
+  starting place moved `round` places back, wrapped by the number of
+  dancers. Every new dancer changes `Dancer.length`, which re-evaluates
+  the spot of every dancer: the lead moves from spot 1 to spot 3.
 
 ### Reactive cubing argument dependencies
 
@@ -9041,6 +9079,7 @@ Math.tanh(value)                         static hyperbolic tangent (NUC 236)
 Math.asinh(value)                        static inverse hyperbolic sine (NUC 236)
 Math.acosh(value)                        static inverse hyperbolic cosine; NaN below 1 (NUC 236)
 Math.atanh(value)                        static inverse hyperbolic tangent; NaN outside -1 to 1 (NUC 236)
+Math.floorMod(dividend, divisor)         static floored modulo with the sign of the divisor; NaN for a zero divisor (NUC 246)
 Name[0]  Name["id"]  Name.find(...)    address an instance
 value[start:end]  value[-n:]           slice, negative counts from the end
 Name[start:end]  Name[:]  Name[-n:]    instance list range (NUC 61)

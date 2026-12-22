@@ -2911,6 +2911,31 @@ twin.impedance
   See [NUC 236](nuc-0236.md) and the
   [root contract](../nucleoid.spec.md#reactive-hyperbolic-functions).
 
+## Reactive floored modulo
+
+**Math.floorMod wraps a robot around the edges of a grid**
+
+```nuc
+grid = {width 8 height 6}
+robot = {x 3 y 2}
+dx = -13
+dy = -9
+cell = [Math.floorMod(robot.x + dx, grid.width), Math.floorMod(robot.y + dy, grid.height)]
+assert: cell, [6, 5]
+dx = 22
+cell
+# return: [1,5]
+```
+
+- On a grid whose edges wrap around, as on a torus, a robot that leaves
+  one edge comes back through the opposite one. Moving 13 cells left and
+  9 up from column 3 and row 2 of an 8 by 6 grid lands on column 6 and
+  row 5, however many times the move crosses an edge.
+- `cell` stays live: moving 22 cells right instead re-evaluates the column
+  to 1, and the row keeps its value.
+  See [NUC 246](nuc-0246.md) and the
+  [root contract](../nucleoid.spec.md#reactive-floored-modulo).
+
 ## Hypotheticals
 
 **Suppose blocks test restocking plans without committing them**

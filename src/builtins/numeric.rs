@@ -121,6 +121,7 @@ fn math_interpolation(name: &str, first: f64, arguments: &[Value]) -> Option<f64
                 first.copysign(sign)
             }
         }
+        "floorMod" => floor_mod(first, argument(1)),
         "clamp" => numeric_clamp(first, argument(1), argument(2)),
         "saturate" => numeric_clamp(first, 0.0, 1.0),
         "smoothstep" => smoothstep(first, argument(1), argument(2)),
@@ -130,6 +131,17 @@ fn math_interpolation(name: &str, first: f64, arguments: &[Value]) -> Option<f64
         "remap" => remap(first, argument(1), argument(2), argument(3), argument(4)),
         _ => return None,
     })
+}
+
+fn floor_mod(dividend: f64, divisor: f64) -> f64 {
+    let remainder = dividend % divisor;
+    if remainder == 0.0 {
+        0.0_f64.copysign(divisor)
+    } else if remainder.is_sign_negative() == divisor.is_sign_negative() {
+        remainder
+    } else {
+        remainder + divisor
+    }
 }
 
 fn smoothstep(first: f64, upper: f64, value: f64) -> f64 {

@@ -39448,6 +39448,44 @@ assert(squared, 4)
 1
 # return: 1
 ---
+# Nucleoid keeps a weekday live with Math.floorMod
+
+today = 2
+shift = -10
+day = Math.floorMod(today + shift, 7)
+assert: day, 6
+shift = 3
+[day, (why day)[0].from]
+# return: [5,["today","shift"]]
+---
+# Nucleoid gives Math.floorMod the sign of the divisor and NaN for zero divisors and infinite dividends
+
+[
+    Math.floorMod(-7, 3)
+    Math.floorMod(7, -3)
+    Math.floorMod(-7, -3)
+    Math.floorMod(-5.5, 2)
+    1 / Math.floorMod(6, -3) == -1 / 0
+    Math.floorMod(5, 1 / 0)
+    Math.floorMod(-5, 1 / 0) == 1 / 0
+    Math.floorMod(-1e-20, 1)
+    Number.isNaN(Math.floorMod(5, 0))
+    Number.isNaN(Math.floorMod(1 / 0, 3))
+]
+# return: [2,-2,-1,0.5,true,5,true,1,true,true]
+---
+# Nucleoid rolls back failed updates through Math.floorMod
+
+start = 9
+shift = 0
+hour = Math.floorMod(start + shift, 24)
+if hour < 8: throw "closed"
+try: shift = -30 catch e: assert: e, "closed"
+assert: hour, 9
+shift = -37
+hour
+# return: 20
+---
 # Nucleoid fills nullish values with one-shot assignments
 
 source = 5
@@ -40550,6 +40588,78 @@ assert(solo.map(s -> s.node), ["alone"])
   through
   `Nucleoid rolls back failed updates through Math.sinh and Math.asinh`
   specify the executable behavior. `tests/math_hyperbolic.rs` executes the
+  rest.
+
+## Reactive floored modulo
+
+- [NUC 246](docs/nuc-0246.md) adds `Math.floorMod(dividend, divisor)`, the
+  floored modulo: the remainder of `dividend` divided by `divisor` when the
+  quotient is rounded down, so a nonzero result has the sign of the
+  divisor, as Python's `%`, Java's `Math.floorMod` and Kotlin's `mod`
+  compute it. `Math.floorMod(-1, 3)` is `2`, `Math.floorMod(7, 3)` is `1`,
+  `Math.floorMod(7, -3)` is `-2`, `Math.floorMod(-7, -3)` is `-1` and
+  `Math.floorMod(5.5, 2)` is `1.5`. The `%` operator keeps the sign of the
+  dividend, as JavaScript's does, and is unchanged. No token, keyword,
+  syntax tree node, error type or message is added.
+- **Arguments.** It takes two arguments. Every supplied argument is
+  evaluated once, left to right, as for every Math call, and an argument's
+  error propagates before the call runs. Then Math's undefined gate
+  applies: any undefined argument, such as a missing property, makes the
+  call undefined, even one after the second. A declaration whose argument
+  reads a `null` binding holds `null` until the binding is defined, as for
+  every Math call. Otherwise the first two
+  arguments convert as those of `Math.atan2` and `Math.copySign` do, and
+  the others are ignored: `null` and an empty or blank string are `0`,
+  booleans `0` and `1`, a numeric string its trimmed value, an empty list
+  `0`, a one-item list its item, a date its milliseconds, and everything
+  else, such as `"x"`, a longer list, an object or a function, NaN. A
+  missing argument is NaN. The keyword `undefined` reads as `null`, so it
+  converts to `0`.
+- **Result.** The result is the remainder `dividend % divisor` when that
+  remainder is zero or has the sign of the divisor, and that remainder
+  plus the divisor otherwise. The remainder is exact, so the result is
+  exact whenever the sum is, as it is for every integer below 2^53; a
+  fractional sum rounds once, as IEEE addition does.
+- **Edges.** They are those of Python's `%` on floats, except that a zero
+  divisor gives NaN where Python raises an error:
+  - A zero divisor, a NaN argument or an infinite dividend gives NaN, as
+    `%` does.
+  - A zero result has the sign of the divisor: `1 / Math.floorMod(6, -3)`
+    is `-Infinity`, and `Math.floorMod(-6, 3)` and `Math.floorMod(-0, 3)`
+    are `0`.
+  - An infinite divisor returns a finite dividend of its sign unchanged,
+    so `Math.floorMod(5, 1 / 0)` is `5`, and gives the divisor for a
+    dividend of the opposite sign, so `Math.floorMod(-5, 1 / 0)` is
+    `Infinity`.
+  - A remainder too small to change the divisor when added to it rounds
+    to the divisor: `Math.floorMod(-1e-20, 1)` is `1`, as in Python, and
+    as `Math.fract(-1e-20)` already is. `Math.floorMod(value, 1)` is
+    `Math.fract(value)` for every value.
+- **Live.** A declaration or class-level rule that calls it depends on
+  what its arguments read, as every Math call does:
+  `day = Math.floorMod(today + shift, 7)` follows writes of `today` and
+  `shift`, and `$Dancer.spot = Math.floorMod($Dancer.start - round, Dancer.length)`
+  follows each dancer, `round` and the population. Errors roll back
+  through the existing transaction.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys
+  show the call as written, as for every Math call.
+- **Unchanged.** Only calls of `Math.floorMod` whose arguments evaluate
+  without error and are not undefined change; each raised
+  `TypeError("Math.floorMod is not a function")`.
+  - `Math.floorMod` read without a call is undefined, as the read of every
+    Math function is, and so is `Math["floorMod"]`.
+  - Object members, instance methods, functions and variables named
+    `floorMod` keep their values, and a `Math` variable, parameter or
+    object that shadows the native namespace keeps its members.
+  - Only the name `floorMod` is added. Other spellings, such as
+    `Math.floormod` or `Math.mod`, other division functions, such as
+    `Math.floorDiv`, `Math.divmod` or `Math.remainder`, and methods of
+    numbers and other receivers, such as `x.mod(n)`, are not.
+- The three entries beginning
+  `Nucleoid keeps a weekday live with Math.floorMod`
+  through
+  `Nucleoid rolls back failed updates through Math.floorMod`
+  specify the executable behavior. `tests/math_floor_mod.rs` executes the
   rest.
 
 ## Population instance removal
