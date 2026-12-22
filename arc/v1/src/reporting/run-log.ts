@@ -47,7 +47,7 @@ export class RunLog {
   private first = true;
 
   constructor(
-    private readonly solver: "ref" | "v1" | "v2" | "v3",
+    private readonly solver: "ref" | "v1",
     private readonly puzzle_id: string,
     private readonly directory: string,
   ) {
@@ -71,8 +71,7 @@ export class RunLog {
       type,
       at: new Date().toISOString(),
     });
-    const stage =
-      type === "usage" || type === "plugin_failed" ? this.stage : type;
+    const stage = type === "usage" ? this.stage : type;
     this.checkpoint(stage, fields);
   }
 

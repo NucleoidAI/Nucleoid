@@ -25,7 +25,7 @@
           // US dollars for a million tokens.
           "cost": { "input": 0.02, "output": 0.15 },
           // Sent with every request: the same answer for the same input, from
-          // the one provider the other solvers use.
+          // the one provider the other solver uses.
           "body": {
             "temperature": 0,
             "top_p": 1,

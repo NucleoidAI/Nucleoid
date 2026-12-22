@@ -8,8 +8,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if ($Version -cnotin @('ref', 'v1', 'v2') -or $PuzzleId -cnotmatch '^[0-9a-f]{8}$') {
-    throw 'Expected ref, v1 or v2 and an eight-character lowercase hexadecimal puzzle ID.'
+if ($Version -cnotin @('ref', 'v1') -or $PuzzleId -cnotmatch '^[0-9a-f]{8}$') {
+    throw 'Expected ref or v1 and an eight-character lowercase hexadecimal puzzle ID.'
 }
 
 $directory = (New-Item -ItemType Directory -Path (Join-Path $Archive "attempt-$Attempt")).FullName
@@ -41,7 +41,6 @@ try {
     $logs = switch ($Version) {
         'ref' { "$PSScriptRoot\logs" }
         'v1' { "$PSScriptRoot\v1\logs" }
-        'v2' { "$PSScriptRoot\v2\logs" }
     }
     if ($Version -ceq 'v1') {
         $config = Get-Content -Raw -Encoding utf8 -LiteralPath "$PSScriptRoot\v1\arc.config.json" | ConvertFrom-Json

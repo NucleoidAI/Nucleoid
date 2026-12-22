@@ -1,26 +1,24 @@
 # nuc-arc
 
-`arc/` is the Bun workspace for four ARC solvers. They share the puzzles in
+`arc/` is the Bun workspace for two ARC solvers. They share the puzzles in
 [`data/`](data/), progress records in [`docs/`](docs/), and one collection of
 [instruction datasets](dataset/) with its [grammar](arc.ebnf) and
 [PDF](dataset.pdf). See the [control flow](#process-flow) or its
 [printable version](process.pdf).
 
-| Command in `arc/`                      | Solver                                                             | Run logs   |
-| -------------------------------------- | ------------------------------------------------------------------ | ---------- |
-| `bun run ref <id>` or `bun start <id>` | [Reference](ref/): fixed pipeline with direct OpenRouter calls      | `logs/`    |
-| `bun run v1 <id>`                      | [v1](v1/README.md): an OpenCode agent chooses workbench tools       | `v1/logs/` |
-| `bun run v2 <id>`                      | [v2](v2/README.md): fixed pipeline inside one OpenCode plugin call | `v2/logs/` |
-| `bun run v3 <id>`                      | [v3](v3/README.md): fixed pipeline, one OpenCode skill per step    | `v3/logs/` |
+| Command in `arc/`                      | Solver                                                         | Run logs   |
+| -------------------------------------- | -------------------------------------------------------------- | ---------- |
+| `bun run ref <id>` or `bun start <id>` | [Reference](ref/): fixed pipeline with direct OpenRouter calls | `logs/`    |
+| `bun run v1 <id>`                      | [v1](v1/README.md): an OpenCode agent chooses workbench tools  | `v1/logs/` |
 
 **Solving a puzzle makes paid model requests.** Omit the ID to use the
 solver's default puzzle. Each solver also has a local `start` script.
-All four use `arc/.env` by default. Set `OPENROUTER_API_KEY` there or in
+Both use `arc/.env` by default. Set `OPENROUTER_API_KEY` there or in
 the process environment. Existing process variables take precedence.
 
-The former `arc/`, `arc3/` and `arc4/` solvers now live in `ref/`, `v1/`
-and `v2/` respectively. In historical progress records, `src/dataset/`
-refers to the shared [`dataset/`](dataset/) directory.
+The former `arc/` and `arc3/` solvers now live in `ref/` and `v1/`
+respectively. In historical progress records, `src/dataset/` refers to the
+shared [`dataset/`](dataset/) directory.
 
 ## Run logs and retries
 
@@ -35,21 +33,19 @@ Starting another run of the same puzzle saves the previous file under
 | `failed` | The run stopped with `error` and `exception`, not a score. |
 | `completed` | The run finished. A scored run matches only at `difference: 0` (`outcome.difference` in v1). |
 
-`ref`, `v2` and `v3` keep learned objects in `train.dataset`, rejected
-attempts in `attempts` (including the last failure), and unfinished work in
+`ref` keeps learned objects in `train.dataset`, rejected attempts in
+`attempts` (including the last failure), and unfinished work in
 `current_attempt`. The `events` timeline records successful executions with
 their instances and states, usage, and what happened to each synthesized
 copy. `synthesized` holds the validated pairs, also appended to `train.dataset`
-for prediction. Test objects and drawings are saved as they arrive. In v2
-and v3, multiple inputs have separate entries in `tests`; v2's stdin runs
-write no log.
+for prediction. Test objects and drawings are saved as they arrive.
 In v1, see [the workbench journal](v1/README.md#how-a-run-goes).
 Treat logs and terminal captures as private: they can include scoring grids
 and annotated examples. Never use expected answers to guide a retry.
 
 `/arc-loop ref 0d3d703e`, for example, investigates a failed run and asks
 `/arc-code` for a general fix supported by training data or an operational
-error. Both the solver (`ref`, `v1` or `v2`) and the training puzzle ID are
+error. Both the solver (`ref` or `v1`) and the training puzzle ID are
 required. The invocation authorizes its paid attempts in advance, so the loop
 runs them without asking for approval. `run-attempt.ps1` runs once in scratch
 and saves `attempt.json`, stdout, stderr and any fresh solver log in a new
@@ -68,23 +64,22 @@ bun --no-env-file run typecheck
 bun --no-env-file run lint
 ```
 
-One `bun.lock` covers all four packages. The checks run across them,
+One `bun.lock` covers both packages. The checks run across them,
 including the shared dataset loader and PDF generator. `NUCLEOID_EXECUTABLE`
 overrides the repository's `target/debug/nucleoid` executable.
 `bun --no-env-file run v1 --print-config` prints v1's resolved settings
 without solving a puzzle. `bun --no-env-file run dataset:pdf` rebuilds the
 catalog without calling a model.
 
-Each solver holds all the code it runs. No file in `ref/`, `v1/`, `v2/` or
-`v3/` imports from another solver's directory, and no TypeScript, lint or
-format setting or package script of one names a path in another. v1's
-`src/reporting/run-log.ts`, the helpers in `v2/src/lib/` and `v3/src/lib/`,
-and v3's pipeline began as copies, so a change to one solver does not reach
-the others. What the solvers share lies outside their directories: `data/`,
-`dataset/` with its loader `dataset/dataset.ts`, `arc.ebnf`, `.env` and the
-Nucleoid executable. The catalog `dataset/catalog.ts` is not a solver: it
-uses the reference solver's terminal and PDF writers and runs through
-`ref`'s `dataset:pdf` script.
+Each solver holds all the code it runs. No file in `ref/` or `v1/` imports
+from the other solver's directory, and no TypeScript, lint or format setting
+or package script of one names a path in the other. v1's
+`src/reporting/run-log.ts` began as a copy, so a change to one solver does
+not reach the other. What the solvers share lies outside their directories:
+`data/`, `dataset/` with its loader `dataset/dataset.ts`, `arc.ebnf`, `.env`
+and the Nucleoid executable. The catalog `dataset/catalog.ts` is not a
+solver: it uses the reference solver's terminal and PDF writers and runs
+through `ref`'s `dataset:pdf` script.
 
 ### Reference solver
 
@@ -147,7 +142,7 @@ sets that default to each puzzle it runs. Pass a puzzle ID, for example
 to load `data\training\0d3d703e.json`. This makes live OpenRouter calls; type
 checking, linting, and offline inspection do not require model calls.
 
-The fixed pipelines use the full [instruction library](#instruction-datasets).
+The fixed pipeline uses the full [instruction library](#instruction-datasets).
 Only v1 can limit the examples to the genesis datasets and the puzzle's own
 dataset: `bun run v1 0d3d703e --only-puzzle-dataset`. The reference CLI
 still accepts that flag for compatibility but does not filter the library.
@@ -435,8 +430,8 @@ hiding columns.
 The synchronous `document()` function in `dataset\dataset.ts` reads every
 regular JSON file directly in that directory on each call, independently of
 the working directory. Files are sorted by filename; extension matching is
-case-insensitive, and `.env` files are excluded. `ref`, `v2` and `v3` use this
-loader with all datasets. The separate v1 [example library](v1/README.md#examples)
+case-insensitive, and `.env` files are excluded. `ref` uses this loader with
+all datasets. The separate v1 [example library](v1/README.md#examples)
 reads the same files on demand. Passing `true` as the second argument to
 `document(puzzle_id, only_puzzle_dataset)` keeps the genesis datasets and
 `dataset.<puzzle_id>.json`, the same selection v1 offers with
@@ -3412,10 +3407,10 @@ We've found that using an intermediate, ubiquitous language is highly effective 
 
 ### Process Flow
 
-The reference, v2 and v3 solvers follow the same stages. In v1, an agent
-chooses the order of its workbench calls. All four use `data/training`,
-`dataset/`, `arc.ebnf` and the same Nucleoid executable. The expected test
-grid is for scoring, not an input to a solver step.
+The reference solver goes through fixed stages. In v1, an agent chooses the
+order of its workbench calls. Both use `data/training`, `dataset/`,
+`arc.ebnf` and the same Nucleoid executable. The expected test grid is for
+scoring, not an input to a solver step.
 
 ```mermaid
 ---
@@ -3427,15 +3422,10 @@ config:
 ---
 flowchart TD
     CLI(["ARC workspace · arc/package.json"])
-    CLI -->|puzzle ID| Log["The solver's own run-log.ts<br/>ref/src/lib · v1/src/reporting<br/>v2/src/lib · v3/src/lib<br/>Archive the previous log and<br/>checkpoint progress at each step"]
+    CLI -->|puzzle ID| Log["The solver's own run-log.ts<br/>ref/src/lib · v1/src/reporting<br/>Archive the previous log and<br/>checkpoint progress at each step"]
     Log -->|v1| V1["v1/arc.ts → v1/src/flow.ts<br/>Open an agent workbench"]
-    Log -->|v3| V3["v3/arc.ts → v3/src/app.ts<br/>Run v3/src/flow.ts in this process"]
     Log -->|start or ref| Ref["ref/arc.ts → ref/src/flow.ts<br/>Call OpenRouter directly"]
-    Log -->|v2| V2["v2/arc.ts → v2/src/app.ts<br/>Call arc4.solve in src/plugin.ts"]
-    CLI -->|v2 stdin: no log| V2
-    V3 & Ref & V2 -->|training pairs| Learn["Learn · Induce the class, rules<br/>and output canvas"]
-    V3 -->|each model step: JSON document| Skill["v3/src/skills.ts · v3/skills/*/SKILL.md<br/>OpenCode session with the step's skill"]
-    Skill -->|one JSON answer| V3
+    Ref -->|training pairs| Learn["Learn · Induce the class, rules<br/>and output canvas"]
     Learn --> Train["Segment each training pair<br/>Encode objects and run Nucleoid"]
     Train -->|failed pair: retry| Train
     Train -->|all pairs learned| Synth["Synthesize · Move and turn copies<br/>Keep only validated drawings"]
@@ -3443,30 +3433,28 @@ flowchart TD
     Predict --> Execute["Execute the rules with Nucleoid"]
     Execute -->|failed execution: retry| Predict
     Execute -->|output states| Draw["Render each object, merge and<br/>apply the EXACT or FIT canvas"]
-    Draw -->|v2 and v3: next input| Predict
     V1 -->|training pairs and test input| Agent["v1/src/conductor/opencode.ts<br/>Ask the agent for its next call"]
     Agent -->|JSON arguments| Tools["v1/src/workbench/workbench.ts<br/>Run the tool and check its result"]
     Tools -->|answer or refusal| Agent
     Tools -->|accepted submit| Score
-    Draw -->|predictions| Score["Compare labelled grids<br/>Finish ID logs with the score"]
+    Draw -->|prediction| Score["Compare with the expected grid<br/>Finish the log with the score"]
     Score --> Exit(["Exit with difference capped at 255<br/>0 for an exact match"])
-    Draw -->|v2: unlabelled stdin| Output(["Print predictions as JSON · Exit 0"])
-    CLI -.->|uncaught error or retries exhausted| Error(["Keep partial ID log and exception<br/>arc.ts · Show failure and exit 1"])
+    CLI -.->|uncaught error or retries exhausted| Error(["Keep the partial log and exception<br/>arc.ts · Show failure and exit 1"])
     classDef entry fill:#e4f1ff,stroke:#3468a3,color:#162a42
     classDef stage fill:#f5f8fc,stroke:#70869e,color:#162a42
     classDef done fill:#def7ec,stroke:#158361,color:#10503e
     classDef failed fill:#fff0eb,stroke:#bc4933,color:#7e291b
-    class CLI,Log,V1,Ref,V2,V3 entry
-    class Learn,Train,Synth,Predict,Execute,Draw,Agent,Tools,Skill,Score stage
-    class Exit,Output done
+    class CLI,Log,V1,Ref entry
+    class Learn,Train,Synth,Predict,Execute,Draw,Agent,Tools,Score stage
+    class Exit done
     class Error failed
 ```
 
-`ref/src/flow.ts` and `v2/src/flow.ts` each use the `milestone.ts` of
-their own `src/lib/` for the terminal display and its `pipeline-log.ts` for
-[run checkpoints](#run-logs-and-retries). They share two training retries
-across pairs and allow two retries of a failed rules execution per test input.
-In v1, `src/flow.ts` forwards conductor and
+`ref/src/flow.ts` uses `milestone.ts` in `ref/src/lib/` for the terminal
+display and `pipeline-log.ts` there for
+[run checkpoints](#run-logs-and-retries). It shares two training retries
+across pairs and allows two retries of a failed rules execution on the test
+input. In v1, `src/flow.ts` forwards conductor and
 workbench events to `src/reporting/journal.ts`, which writes them through
 v1's own `src/reporting/run-log.ts`, and turns display events into
 milestones in `src/reporting/terminal/milestones.ts`. Checking the result
@@ -3475,18 +3463,7 @@ output state disagrees with its cells, `src/workbench/findings.ts` runs the
 pair again with the object under [other kinds](v1/README.md#kinds), and the
 answer lists the kinds that explain the object or, when no kind explains any
 object of the pair, says that none does. See the
-[v1 workbench](v1/README.md#the-workbench) and
-[v2 plugin flow](v2/README.md#control-flow) for the individual steps.
-
-v3 runs its own copy of v2's pipeline, `v3/src/flow.ts`, in the runner's
-process, with the same retries and with the milestones and checkpoints of
-its own `v3/src/lib/`. `v3/src/app.ts` asks each model step in a new OpenCode
-session: one message with the step's JSON document and the step's skill from
-`v3/skills/` attached. `v3/src/queries.ts` validates the answer. The plugin
-in `v3/src/skills.ts` refuses a second model request in a session, so a tool
-call or a cut-off answer is an error of its step. The
-[v3 pipeline](v3/README.md#pipeline) lists which function is a skill and
-which is code.
+[v1 workbench](v1/README.md#the-workbench) for its individual steps.
 
 The diagram above is the source of [process.pdf](process.pdf). To regenerate
 it in `arc/` with Mermaid CLI 11.12.0 and Chromium installed locally:

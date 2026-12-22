@@ -27,9 +27,9 @@ project has no automated tests. This profile says how to work on the code.
   checkout, so changes that are already there are not yours: keep them, and
   keep them out of your commits.
 - Read [arc/README.md](../../arc/README.md) up to "Instruction datasets".
-  Read the dataset descriptions only as needed. For changes to the workbench
-  or plugin, also read [v1](../../arc/v1/README.md) or [v2](../../arc/v2/README.md)
-  respectively. Then read every module the task touches.
+  Read the dataset descriptions only as needed. For changes to the
+  workbench, also read [v1](../../arc/v1/README.md). Then read every module
+  the task touches.
 
 ## Scope
 
@@ -57,9 +57,9 @@ Everything in `arc/` is yours, and so is the benchmark workflow
 Always prefer the smallest code change that fully satisfies the task.
 Do not refactor unless the user explicitly asks for it.
 
-The workspace is `arc/`. The reference pipeline is in `ref/`, the workbench
-and its agent in `v1/`, and the plugin in `v2/`. Workbench paths below are
-relative to `arc/v1/`.
+The workspace is `arc/`. The reference pipeline is in `ref/`, and the
+workbench and its agent are in `v1/`. Workbench paths below are relative to
+`arc/v1/`.
 
 - **Boundaries.** Only `src/app.ts` puts a run together from its
   configuration. The workbench and the conductors report events and print
@@ -184,9 +184,9 @@ and the ARC Benchmark workflow call a paid model.
 
 - Follow the [confirmation rule](#confirm-each-paid-run). Without confirmation,
   name the run that would answer what your checks cannot.
-- The reference solver writes `arc/logs/<puzzle-id>.log.json`; v1 and v2
-  write `logs/` inside their package. A log may be the only record of the
-  user's last run. Copy it to `<scratch>` first and keep new logs in scratch.
+- The reference solver writes `arc/logs/<puzzle-id>.log.json`; v1 writes
+  `logs/` inside its package. A log may be the only record of the user's last
+  run. Copy it to `<scratch>` first and keep new logs in scratch.
 - Report the result, calls, refusals, time and cost from the new log. One run
   shows no trend.
 
@@ -217,9 +217,7 @@ use provider authentication already configured in its environment. Agents
 must never inspect, request or print credentials. Prevent all `.env` reads:
 disable Bun's automatic loading with `--no-env-file` and point
 `DOTENV_CONFIG_PATH` at a nonexistent scratch path for `arc/ref/arc.ts` and
-`arc/v1/arc.ts`. Use a scratch copy without any environment files for
-`arc/v2/arc.ts`, which loads the workspace file directly. If the solver
-cannot authenticate this way, stop.
+`arc/v1/arc.ts`. If the solver cannot authenticate this way, stop.
 
 ## Keep in step
 

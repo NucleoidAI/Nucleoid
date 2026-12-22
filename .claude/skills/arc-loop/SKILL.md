@@ -1,7 +1,7 @@
 ---
 name: arc-loop
-description: Diagnose and fix a failed ARC solve, then retry the same version and puzzle until it matches. Requires ref, v1 or v2 and a training puzzle ID. Its paid attempts run without asking for approval.
-argument-hint: "<ref|v1|v2> <puzzle-id>"
+description: Diagnose and fix a failed ARC solve, then retry the same version and puzzle until it matches. Requires ref or v1 and a training puzzle ID. Its paid attempts run without asking for approval.
+argument-hint: "<ref|v1> <puzzle-id>"
 ---
 
 Coordinate `/arc-loop $ARGUMENTS` in the main conversation, where you can
@@ -11,7 +11,7 @@ and the [ARC instructions](../../rules/arc.instructions.md).
 ## Select exactly one run
 
 Pull `git pull --ff-only --autostash` in the primary checkout first. Require
-exactly two arguments. The first must be one of the three names below.
+exactly two arguments. The first must be one of the two names below.
 The second must match `^[0-9a-f]{8}$` and name a regular file in
 `arc/data/training/<puzzle-id>.json`. Otherwise report the usage and stop
 before running or changing anything. For example: `/arc-loop ref 0d3d703e`.
@@ -20,7 +20,6 @@ before running or changing anything. For example: `/arc-loop ref 0d3d703e`.
 | --- | --- | --- | --- |
 | `ref` | Direct OpenRouter, `ref/src/flow.ts` | `logs/<puzzle-id>.log.json` | `difference` |
 | `v1` | OpenCode workbench, `v1/src/flow.ts` | `v1/logs/<puzzle-id>.log.json` (configured `paths.logs`) | `outcome.difference` |
-| `v2` | OpenCode plugin, `v2/src/flow.ts` | `v2/logs/<puzzle-id>.log.json` | `difference` across all inputs |
 
 Record the Git revision and working-tree status. Keep a new, unique directory
 under the session's `files/arc-loop/<version>/<puzzle-id>/` for this invocation.

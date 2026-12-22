@@ -23,11 +23,10 @@ repair.
   after it names a suspected problem to examine first; it never shortens the
   checks below.
 - Read `<puzzle-id>.log.json` in `arc/logs/` for `ref` (the default).
-  When the user names `v1`, use `arc/v1/logs/` or its configured `paths.logs`;
-  for `v2`, use `arc/v2/logs/`, and for `v3`, `arc/v3/logs/`. If the ID is
-  malformed or the log is missing or empty, list available IDs in that
-  directory, check the selected solver's writer, report that, and stop. Never
-  substitute a different puzzle, version or history entry.
+  When the user names `v1`, use `arc/v1/logs/` or its configured `paths.logs`.
+  If the ID is malformed or the log is missing or empty, list available IDs in
+  that directory, check the selected solver's writer, report that, and stop.
+  Never substitute a different puzzle, version or history entry.
 - Record the log's size and modification time, and the Git state of what
   produced it (`git status --short` and `git log -1` for the selected solver,
   its configuration, the shared dataset loader, the puzzle's dataset and the
@@ -64,10 +63,10 @@ repair.
 
 ## Honest scoring
 
-- A scored log holds `test_output_matrix` at the top level, in each scored
-  entry of `tests` in v2 and v3, or in `outcome` in v1. Read that grid only
-  after the prediction is frozen, to score it and locate its mismatches. A
-  failed run's log never holds the expected grid there.
+- A scored log holds `test_output_matrix` at the top level, or in `outcome`
+  in v1. Read that grid only after the prediction is frozen, to score it and
+  locate its mismatches. A failed run's log never holds the expected grid
+  there.
 - `calls` holds it too when the agent read the running puzzle's own dataset
   in full with `examples`: the test pairs are annotated there. A run whose
   `few_shot.examples` names that dataset had it in the model's context from
@@ -89,39 +88,28 @@ repair.
 
 Check the `solver`, `puzzle_id`, `started_at`, `updated_at`, `status` and
 last `stage` from the solver's own run log before interpreting a result:
-`src/reporting/run-log.ts` in `arc/v1/`, `src/lib/run-log.ts` in `arc/ref/`,
-`arc/v2/` and `arc/v3/`.
+`src/reporting/run-log.ts` in `arc/v1/`, `src/lib/run-log.ts` in `arc/ref/`.
 `running` is a checkpoint, possibly from a forced stop. `failed` has `error`
 and `exception`; inspect the earlier `events` too, not just the last error.
-Neither is a scored result. `completed` is not necessarily correct or even
-labelled. Skip checks for steps the run never reached and explain why.
+Neither is a scored result. `completed` is not necessarily correct. Skip
+checks for steps the run never reached and explain why.
 Logs without `status` predate checkpoints: verify freshness
 because a failed run could leave an older log in place.
 
 ### Fixed pipeline
 
-`ref`, `v2` and `v3` each use the `src/lib/pipeline-log.ts` of their own
-directory. Inspect `train` for rules, canvas and `dataset` in training order.
-Check `current_attempt` if present, rejected `attempts` (including the final
-failure), and `executed` events for successes. Match phase, pair, attempt and
-instance names. Compare copy states, validations, exceptions and the retained
-`synthesized` pairs with the selected solver's `src/augmentation.ts`. The
-retained pairs also join `train.dataset` after synthesis. Look for
-`plugin_failed` in v2 for the exception before RPC translation.
+For `ref` use `arc/ref/src/lib/pipeline-log.ts`. Inspect `train` for rules,
+canvas and `dataset` in training order. Check `current_attempt` if present,
+rejected `attempts` (including the final failure), and `executed` events for
+successes. Match phase, pair, attempt and instance names. Compare copy
+states, validations, exceptions and the retained `synthesized` pairs with
+`arc/ref/src/augmentation.ts`. The retained pairs also join `train.dataset`
+after synthesis.
 
-v3 runs its own copy of v2's pipeline: `arc/v3/src/flow.ts` with its
-`src/augmentation.ts` and `src/nucleoid.ts`. Read its log as a v2 log
-without `plugin_failed`. It asks each model step in an OpenCode session of
-its own, with the skill that `arc/v3/src/skills.ts` maps the step's
-operation to. A session that ends without a text answer, as after a tool
-call, shows as `invalid_json` for its operation.
-
-Replay each input's objects together as in `arc/ref/src/object.ts` or the
-`src/nucleoid.ts` of v2 or v3. Check `test_input_matrix`, `test_instances`
-and `result_matrix` at the top level or per entry of `tests`. Recompute
-composition and scoring with the solver's own `src/lib/Matrix.ts`. Top-level
-`difference` is the total across scored inputs when all are labelled. Omit
-agent-only checks.
+Replay each input's objects together as in `arc/ref/src/object.ts`. Check
+`test_input_matrix`, `test_instances`, `result_matrix` and `difference` at
+the top level. Recompute composition and scoring with
+`arc/ref/src/lib/Matrix.ts`. Omit agent-only checks.
 
 ### Workbench
 
@@ -252,10 +240,9 @@ Run every check that applies and record each result:
   placed the object past its edge, which grows the canvas. Recompute the merge
   and the frame (`arc/v1/src/domain/canvas.ts` for v1) and compare the result
   with the logged prediction, noting cells that a later object overwrote.
-- **Scoring (scoring-only).** Compare the shapes of each scored `result_matrix`
-  and `test_output_matrix`. Recompute the difference and compare it
-  with the logged `difference`. Count the mismatched cells and give their
-  coordinates.
+- **Scoring (scoring-only).** Compare the shapes of `result_matrix` and
+  `test_output_matrix`. Recompute the difference and compare it with the
+  logged `difference`. Count the mismatched cells and give their coordinates.
 - **Records.** If `arc/docs/ARC-NUC-<puzzle-id>.md` records this run, check
   that its exit status or difference agrees with the log.
 
