@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "node20",
+    "moduleResolution": "Node16",
+    "strict": false,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "..",
+    "outDir": "node_modules/.cache/arc",
+    "tsBuildInfoFile": "node_modules/.cache/arc.tsbuildinfo"
+  },
+  "include": [
+    "src/lib/Matrix.ts",
+    "src/lib/terminal.ts",
+    "src/lib/milestone.ts",
+    "src/lib/nucleoid.ts",
+    "../dataset/dataset.ts"
+  ]
+}

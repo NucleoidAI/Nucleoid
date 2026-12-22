@@ -24,6 +24,7 @@ repair.
   checks below.
 - Read `<puzzle-id>.log.json` in `arc/logs/` for `v0` (the default).
   When the user names `v1`, use `arc/v1/logs/` or its configured `paths.logs`.
+  When the user names `v2`, use `arc/v2/logs/`.
   If the ID is malformed or the log is missing or empty, list available IDs in
   that directory, check the selected solver's writer, report that, and stop.
   Never substitute a different puzzle, version or history entry.
@@ -64,9 +65,9 @@ repair.
 ## Honest scoring
 
 - A scored log holds `test_output_matrix` at the top level, or in `outcome`
-  in v1. Read that grid only after the prediction is frozen, to score it and
-  locate its mismatches. A failed run's log never holds the expected grid
-  there.
+  in v1, or in each entry of `tests` in a v2 log of several test inputs. Read
+  that grid only after the prediction is frozen, to score it and locate its
+  mismatches. A failed run's log never holds the expected grid there.
 - `calls` holds it too when the agent read the running puzzle's own dataset
   in full with `examples`: the test pairs are annotated there. A run whose
   `few_shot.examples` names that dataset had it in the model's context from
@@ -88,7 +89,8 @@ repair.
 
 Check the `solver`, `puzzle_id`, `started_at`, `updated_at`, `status` and
 last `stage` from the solver's own run log before interpreting a result:
-`src/reporting/run-log.ts` in `arc/v1/`, `src/lib/run-log.ts` in `arc/v0/`.
+`src/reporting/run-log.ts` in `arc/v1/`, `src/lib/run-log.ts` in `arc/v0/`
+and in `arc/v2/`.
 Logs that `v0` wrote under its former name say `"solver": "ref"`.
 `running` is a checkpoint, possibly from a forced stop. `failed` has `error`
 and `exception`; inspect the earlier `events` too, not just the last error.
@@ -152,6 +154,43 @@ components instead; use the producing revision (for example `a51b6d54`).
 7. `outcome`: `overridden`, whether the agent submitted over open checks,
    `checks`, those checks, `test_output_matrix`, `result_matrix` and
    `difference`, where `0` is an exact match. A failed run has only `error`.
+
+### Plugin
+
+For v2 use `arc/v2/src/flow.ts`, which writes the log, and `snapshot` in
+`arc/v2/src/steps.ts`, which gives the state it holds. `stage` is the skill
+of the last call. "Tool answers" in `arc/v2/README.md` lists the error
+codes, and "Bounds and failures" there the errors that end a run.
+
+1. `calls[]`: every call of a step tool, in order, with `number`, `tool`,
+   `arguments` and `outcome`. `ok` was carried out. `refused` changed
+   nothing. `failed` dropped a synthesized copy, or ended the run with
+   `execution_failed`. The last two have `error`: its code, its `issues` with
+   `code`, `path` and `expected`, and Nucleoid's `diagnostic`.
+2. `attempts[]`: the refused and the failed calls again, by `call` number,
+   each `REJECTED`, and a failed one with its `exception`.
+3. `skills[]`: the skills the agent loaded, in order. A tool that `calls`
+   shows before its skill was loaded ran without its instructions.
+4. `train`: the world model of the last accepted `learning_induce`, and
+   `dataset[]` with each pair's `instances[]` and `copies[]`, the synthesized
+   copies that were not dropped.
+5. `synthesized[]`: the pairs that validated copies made.
+6. `test_input_matrix`, `partial_matrices`, `test_instances[]` and
+   `result_matrix` at the top level for one test input, and in `tests[]` for
+   several. A completed run adds `test_output_matrix` to each, and
+   `difference` at the top level: the sum over the test inputs.
+7. `session`: OpenCode's `outcome`, the model `requests`, `open`, the work
+   that was left, by skill, and for a failed run its `error`. The top-level
+   `outcome` of a failed run holds only that run's `error`.
+8. `events`: `usage`, `skill`, `remark`, `call`, `retry`, `tool_failed` and
+   `ended`, as they arrived. `usage` at the top level sums the requests.
+
+Replay as for the fixed pipeline, with `arc/v2/src/nucleoid.ts`,
+`arc/v2/src/augmentation.ts` and `arc/v2/src/lib/Matrix.ts`. The conduct
+check applies: compare the order of `calls` and `skills` with
+`arc/v2/skills/solve/SKILL.md` and the skill of each step. v2's tools do not
+compare a state with an object's cells, and they have no `checks` and no
+`kind` findings, so the training replay below is yours to make.
 
 ## Checks
 
