@@ -15,7 +15,7 @@ ruleBody             ::= ( NEWLINE INDENT ( classRule | 'throw' expression ) )+
 classRule            ::= CLASS_REF '.' NAME assign expression
 
 labeledArgument      ::= NAME '=' literal
-literal              ::= INTEGER | NAME | '[' literal ( ',' literal )* ']'
+literal              ::= INTEGER | NAME | '[' literal ( ',' literal )+ ']'
 
 expression           ::= logicalOr ( 'if' logicalOr 'else' logicalOr )?
 logicalOr            ::= logicalAnd ( 'or' logicalAnd )?

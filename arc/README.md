@@ -131,8 +131,8 @@ with `0` only when all pass, and otherwise exits with `1`.
 ### Genesis puzzle
 
 `3aa6fb7a` is the genesis puzzle, the training puzzle the solver was originally
-built and [benchmarked](#benchmark) on. Instead of its own
-`dataset.3aa6fb7a.json`, it learns from the four shared genesis datasets that
+built and [benchmarked](#benchmark) on. It has its own
+`dataset.3aa6fb7a.json` alongside the four shared genesis datasets that
 every run receives, described under
 [Instruction datasets](#instruction-datasets).
 
@@ -190,10 +190,10 @@ no image downloads during a run. Square corners, straight grey borders, light
 grey headings, and dark grey secondary text carry the theme throughout the run.
 Warnings and errors retain their semantic colors, and ARC color IDs `0` through
 `9` keep their standard grid palette.
-Declaration/implementation code and JSON/object-state content use bright white,
-except an object state's `grid`, which shows as a colored matrix with row and
-column coordinates, as grid panels do, rather than as nested lists; panel
-frames, titles, and matrix colors retain their existing styling.
+Declaration/implementation code and JSON/object-state content use bright white.
+If an object state contains a `grid`, the terminal shows it as a colored
+matrix with row and column coordinates rather than as nested lists.
+Panel frames, titles, and matrix colors retain their existing styling.
 Panels expand up to 120 terminal columns, shrinking to fit narrower windows.
 
 Immediately after the header, a puzzle preview shows the training input/output
@@ -324,13 +324,13 @@ that is not a multiple of 45 degrees shows `🧭` instead of an arrow, and an
 object without a numeric `orientation` adds nothing to the header.
 Side-by-side boxes use only the width their panels need. When a row does not
 fit the window, code and state columns wrap first, down to 40 characters,
-a state's grid keeping its full width, and then whole panels move onto further
-rows of the same box.
+keeping any state grid at its full width, and then whole panels move onto
+further rows of the same box.
 Grid headers and the preview's matrix labels omit the grid's dimensions; its
 row and column coordinates show its size.
 Wide grids split into column panels rather than dropping cells; inside a
 side-by-side box, a grid wider than the window splits into column sections
-within its own column, and so does a state's grid. The final
+within its own column, and so does a state's grid if present. The final
 comparison shows **Expected** and **Result** side by side in one box, Expected
 first, followed by an
 exact-match badge in green or a mismatch badge in red, the unchanged difference
@@ -368,19 +368,19 @@ outputs are rendered, where `<k>` is the attempt whose rules ran. The
 synthesized pairs get no state table. Each row is an object that `Object[:]`
 returns after the declarative rules run, with `id` first and then one column
 per property in the order first reported by the runtime. Strings stay quoted,
-and a property that an object lacks shows a grey `—`. The `grid` column shows
-each object's grid as a colored matrix with row and column coordinates, and
-once a row spans more than one line, rules separate the rows. Numeric
-`orientation` values include the same direction emoji and degrees used by
-state headers. Present `time` values are prefixed with `⏱️`.
+and a property that an object lacks shows a grey `—`. A `grid` column, when
+present, shows each object's grid as a colored matrix with row and column
+coordinates. Once a row spans more than one line, rules separate the rows.
+Numeric `orientation` values include the same direction emoji and degrees
+used by state headers. Present `time` values are prefixed with `⏱️`.
 
 State tables are compact and never split into continued panels. Cells omit
 horizontal padding, and column widths share the available space so all
 properties stay in one table. Headers and values wrap without truncation,
-while the `grid` column keeps its full width. Small tables use only the width
-their content and title need. When the other columns are down to their minimum
-character widths and the table still does not fit, the grid splits into column
-sections within its cell, down to one column per section. If even that cannot
+while an optional `grid` column keeps its full width. Small tables use only
+the width their content and title need. When the other columns are down to
+their minimum widths and the table still does not fit, the grid splits into
+column sections within its cell, down to one column per section. If that cannot
 fit a narrow terminal, the single table extends beyond that width rather than
 hiding columns.
 
@@ -396,8 +396,8 @@ reads the same files on demand. Passing `true` as the second argument to
 `dataset.<puzzle_id>.json`, the same selection v1 offers with
 `--only-puzzle-dataset`. Puzzle datasets are recognized by their
 eight-digit hexadecimal ARC IDs and matched case-insensitively; every other
-file counts as a genesis dataset. The genesis puzzle has no dataset of its
-own, so it then receives only the genesis datasets. Each file
+file counts as a genesis dataset. For `3aa6fb7a` this selection includes
+its own dataset and the four shared genesis datasets. Each file
 is minified by removing whitespace between JSON tokens; string contents,
 numbers, and key order stay exactly as written. The return value is one JSON
 array, with a separate entry per file. New JSON files need no additional
@@ -435,7 +435,7 @@ these calls receives `input_x`, `output_x`, `input_y`, `output_y`,
 `input_orientation`, or `output_orientation`. The dataset files keep every
 property and their full-canvas matrices.
 
-Each non-genesis puzzle has exactly one `dataset.<puzzle_id>.json`, containing
+Each annotated puzzle has exactly one `dataset.<puzzle_id>.json`, containing
 all its original `train` pairs from `data\training\<puzzle_id>.json` in source
 order, followed by all its original `test` pairs in source order. Test pairs
 are additional entries at the same level as the training pairs, in the same
@@ -468,7 +468,7 @@ prepared as few-shot examples, and these runs are not yet held-out tests.
 
 The genesis datasets are `dataset.core.json`, `dataset.extension.json`,
 `dataset.curve.json`, and `dataset.line.json`. They are the shared examples of
-the genesis puzzle `3aa6fb7a`, which has no `dataset.3aa6fb7a.json`, and every
+the genesis puzzle `3aa6fb7a`, separate from `dataset.3aa6fb7a.json`, and every
 run receives them, with or without `--only-puzzle-dataset`. Their pairs are
 synthesized varieties of corners, curves, and lines rather than original
 training or test pairs, so they contain no test pair. The fourth and fifth
@@ -495,25 +495,20 @@ its rules with `if $Object.kind is unknown:` and the body
 `$Object.volume is 0`: the object keeps its position, box, and colors but no
 cell, and its output mask and the pair's 7 by 7 output are empty. The rules of
 `dataset.line.json` compare orientations, not colors, so it has no use case.
-Each genesis class takes `grid` first and the optional `kind` second, then the
-standard entries `x`, `y`, `width`, `height`, `orientation`, and `volume`, then
-its descriptive properties in their existing order, and every implementation
-passes its object's input cells first, as `grid`, then its kind, as a bare word, `kind=l6747` for a corner, `kind=l7544` for a point,
-`kind=l8001` for a line, or `kind=unknown` for the object of a use case, and
-then the input shape's bounding-box `width` and
-`height` and its input mask's `volume`, its number of nonzero cells. The class
-default `kind: str = 'default'` names no geometry and applies to no pair.
-Every rule transforms only the objects of one kind: each `if` opens
+Each genesis class takes the optional `kind` first, then the standard entries
+`x`, `y`, `width`, `height`, `orientation`, and `volume`, then its descriptive
+properties. Every implementation passes its object's kind first as a bare
+word: `kind=l6747` for a corner, `kind=l7544` for a point, `kind=l8001` for
+a line, or `kind=unknown` for the object of a use case. The class default
+`kind: str = 'default'` names no geometry and applies to no pair.
+Every transformation rule applies to one kind: its `if` opens
 with `$Object.kind is` and that kind, joined to its other conditions with `and`, as
 in `if $Object.kind is l7544 and $Object.vertex_color is 4:`, and the line's volume
 rule sits under `if $Object.kind is l8001:`. No rule assigns `kind`, so every
-object keeps its input kind in its output, and each guard reads the live kind,
-which never changes. No
-rule reads other objects, and an object of any other kind, such as the
-default `default` or an invented one, matches no rule and keeps its input
-state, so it needs no rule of its own. A rule
-that grows a shape computes its new size
-from its first values in its kind's branch: a core corner
+object keeps its input kind in its output. No genesis rule reads other
+objects. A valid object of any other kind, such as `default` or an invented
+one, matches no transformation and keeps its input state. A rule that grows
+a shape computes its new size from its first values: a core corner
 grows from 2 by 2 to 3 by 3 with its outside marker, and its origin moves one
 column left when it points west, at orientation 225 or 315, and one row up
 when it points north, at orientation 45 or 315; a curve point grows from
@@ -525,14 +520,14 @@ cell of its own box. The core and extension markers each add one cell with
 `$Object.volume is $Object.volume@first + 2`, in the same branches; a line, a box
 one cell thick that its cells fill, takes
 `$Object.volume is $Object.width * $Object.height` in one rule of its own, under
-`if $Object.kind is l8001:`. Every
-native output snapshot therefore carries its shape's output bounding box and
-number of nonzero cells, so `output_value.x` and `output_value.y` equal
-`output_x` and `output_y`. A line points toward its color-8 endpoint: its
-orientation is 270, 90, 0, or 180 when the endpoint is on the left, on the
-right, at the top, or at the bottom, and it keeps that orientation as it grows
-away from the endpoint. A curve point, a single cell, is at orientation 0, and
-its rim makes a V that points toward the point, its vertex: the color-4 rule
+`if $Object.kind is l8001:`. Each drawn genesis object's output state gives
+its bounding-box origin in `x` and `y`, its size in `width` and `height`,
+and its number of nonzero cells in `volume`. A line points toward its
+color-8 endpoint: its orientation is 270, 90, 0, or 180 when the endpoint
+is on the left, on the right, at the top, or at the bottom. It keeps that
+orientation as it grows away from the endpoint. A curve point starts as a
+single cell at orientation 0. Its rim makes a V that points toward the
+point, its vertex: the color-4 rule
 sets `$Object.orientation is 180`, because its color-8 arms go up and the V points
 down, while a color-9 point keeps 0, because its color-2 arms go down and the
 V points up. The genesis rules match kinds, categorical colors, and
@@ -555,49 +550,41 @@ of them: the solver declares `canvas_width` and `canvas_height` at the start of
 every program it runs, as
 [Initialize Nucleoid session](#2-initialize-nucleoid-session) describes, so
 rules read it from those variables. Native snapshots are captured the same
-way, with the pair's `input_matrix` size declared first.
+way, with the pair's `input_matrix` size declared first. For `input_value`,
+run the class and one implementation without the rules. For `output_value`,
+run the class, all declarations and all implementations of the pair, then
+read each object by its ID from `Object[:]`.
 
-Every class takes `grid` first, the object's input cells: its input mask
-cropped to its nonzero bounding box, as `Matrix.crop` crops it, as a list of
-rows that holds each of the object's cells in its color and `0` wherever the
-box holds no cell of the object. Its constructor stores it first, with
-`this.grid is grid`, and every implementation passes it first as a list
-literal, such as `grid=[[3, 3, 8], [3, 7, 0], [5, 0, 0]]` for the first
-training input of `dataset.6150a2bd.json`, `grid=[[1, 1, 1]]` for the one-row
-bar of `dataset.25ff71a9.json`, or `grid=[[2]]` for a single point. In every
-instance of every dataset, the grid has the input state's `height` rows and
-`width` columns, starts at its `x` and `y`, and holds its `volume` nonzero
-cells. No rule assigns `grid`, so every output state keeps its
-object's input grid while the rules set its `x`, `y`, `width`, `height`, and
-`volume`: an object's output cells are in its output mask, not in its `grid`.
-The grid belongs to the example and its states. The declarations neither
-inspect its pixels nor include the grid in an exception.
-No descriptive property is a matrix of cells. Every class has taken `grid`
-since 29-Nov-2026, at the user's request.
+The pair matrices and full-size instance masks hold the cells. No class,
+implementation, rule or native state carries a `grid` field or a copy of
+the pixel matrix under another name. In the input state, `x` and `y`
+locate the mask's nonzero bounding box, `width` and `height`
+give its column and row counts, and `volume` counts its nonzero cells.
+Some transformations also need a flat list of colors (`parts`) or coordinate
+pairs (`points` or `holes`). These are descriptive properties, not pixel
+matrices. In [the dataset grammar](arc.ebnf), a list literal in a constructor
+argument has at least two items, including in nested lists.
 
-Every class takes `kind` second, right after `grid`, as an optional parameter
-whose default, `kind: str = 'default'`, names no geometry, and its constructor
-stores it second, with `this.kind is kind`. Every implementation passes its
-object's kind right after its grid, such as `kind=l9100`, `kind=l4262` for a block shape of
-`dataset.27a28665.json`, or `kind=unknown` for the object of a use case, so
-no pair's object takes the default. In every dataset but
-`dataset.27a28665.json`, whose size rules shrink every block to its output
-point, each rule transforms only the kinds it is written for: it sits in an
-`if` that opens with the kind, as in `if $Object.kind is l9100:`, joined to the
-rule's own conditions with `and`. No rule assigns `kind`, and an `if` body never
+Every class takes `kind: str = 'default'` first. The constructor starts with
+`this.kind is kind`, then assigns `x`, `y`, `width`, `height`, `orientation`,
+`volume` and any descriptive properties in parameter order. The default names
+no geometry. Every implementation passes its object's kind first, such as
+`kind=l9100`, `kind=l4262` for a block shape of `dataset.27a28665.json`, or
+`kind=unknown` for the object of a use case, so no pair's object takes the
+default. Except in `dataset.27a28665.json`, whose size rules shrink every
+block to its output point, each transformation starts with a kind guard
+such as `if $Object.kind is l9100:`. Other conditions join the kind test
+with `and`. No rule assigns `kind`, and an `if` body never
 holds a `$Object.kind is ...` statement, so every object keeps its input kind in
-its output, and each guard reads the live kind, which never changes. Rules that share a guard sit
-in one `if` block,
-because a class-level `if` replaces an earlier one with the same condition
-text, and the statements of a block run in order. An object of any other
-kind, such as `default` or an invented one, matches no rule and keeps its
+its output, and each kind guard reads the live kind. Rules that share a guard
+sit in one `if` block because a class-level `if` replaces an earlier one with
+the same condition text, and the statements of a block run in order. A valid
+object of any other kind, such as `default` or an invented one, keeps its
 input state, while every dataset with a use case also has a case for the kind
-`unknown`, which leaves such an object no cell. The parameter comes after `grid` and before the standard entries and the
-descriptive parameters, in the order of the constructor's assignments: Nucleoid
-lets a default occupy any parameter slot, here between the required `grid` and
-`x`, and every implementation names its arguments. A kind acts as a child class that the
-implementation assigns once and the rules only read. The property was called
-`tag` until 24-Nov-2026.
+`unknown`, which leaves such an object no cell. Nucleoid lets a default
+precede required parameters such as `x`, and every implementation names its
+arguments. A kind acts as a child class that the implementation assigns once
+and the rules only read. The property was called `tag` until 24-Nov-2026.
 
 Every dataset opens `declarations` with one class-level validation rule.
 It states when an input object violates an assumption of the transformation,
@@ -627,7 +614,7 @@ Every dataset writes its assignments with `is`, the opt-in assignment of
 the comparisons of [NUC 86](../docs/nuc-0086.md). Constructors set
 `this.x is x`, class-level rules set `$Object.height is $Object.height@first * 2`,
 and implementations construct
-`o0c2414cf33eb is Object(grid=[[3, 3, 8], [3, 7, 0], [5, 0, 0]], kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=6)`;
+`o0c2414cf33eb is Object(kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=6)`;
 each `target is value` builds exactly the syntax tree of `target = value`. When
 a whole value, or the whole right operand of an `is` comparison, is one bare
 word, it reads the name of that spelling if one exists and otherwise its own
@@ -648,67 +635,44 @@ whose text holds spaces and double braces that no bare word can spell.
 `ref\src\lib\nucleoid.ts` passes no syntax flag: the runtime reads `is`
 assignments without one since `d945213`, which removed the opt-in syntax
 options, so the solver needs that runtime or later. An older runtime reads
-`o0c2414cf33eb is Object(grid=[[3, 3, 8], [3, 7, 0], [5, 0, 0]], kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=6)` as
+`o0c2414cf33eb is Object(kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=6)` as
 three juxtaposed statements and raises `ReferenceError`. The solver's own
 `canvas_width = 3` and `canvas_height = 3` lines keep `=`, which reads the
 same. Every snapshot is the state that the same rules give when spelled with
 `=`.
 
-Every declaration and every implementation starts with one `#` comment line
-that describes the whole block, and the lines inside a class or `if` body
-carry no comment. The comments are written for the model that reads the
-datasets as few-shot context. The model imitates them in the declarations and
-implementations it writes, and those reach the calls that receive no
-instruction dataset, such as test segmentation and output composition. The
-comments therefore state what those calls need, what one object is and what
-happens to it, in the same words across datasets. A comment comes before the
-block it describes, so the model writes the reason first and the code after
-it:
-
-- A class's comment says what one object is, which is how the grid is
-  segmented, and then what the transformation does to the objects. It opens
-  the declarations, so it also serves as the plan for the rules.
-- A rule's comment states its visible effect on the grid and calls a value
-  read with `@first` the input value. An `if`'s comment says which objects
-  its branch selects and what happens to them.
-- An implementation's comment describes its object as the grid shows it: its
-  shape and colors, and the features its arguments or the rules depend on,
-  such as a corner's vertex, a row's head, a pattern's period, or which color
-  has the most cells.
-
-Every statement in a comment holds for the dataset's grids and snapshots.
-Comments use no quote, backslash, or second `#`, so they add no quote to
-`dataset`. Nucleoid skips comments: removing them leaves the code byte
-for byte, and every snapshot unchanged. [`arc.ebnf`](arc.ebnf)
-derives them as `COMMENT`:
+The code fields contain no comments. Here are the class, declarations and
+first implementation from `dataset.9565186b.json`. An object groups all
+cells of one color. The validation rule checks that no other object has
+that input color. The transformation compares volumes, not pixels:
 
 ```nuc
-# Each object is all the cells of one color, touching or not. Every color except the one with the most cells turns 5
-class Object(x: int, y: int, width: int, height: int, orientation: int, volume: int, kind: str = 'l9100', color: int):
+class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, color: int):
+    this.kind is kind
     this.x is x
     this.y is y
     this.width is width
     this.height is height
     this.orientation is orientation
     this.volume is volume
-    this.kind is kind
     this.color is color
 
-# A color group that some other group outnumbers turns color 5; only the group with the most cells keeps its color
-if any other in Object: other.volume > $Object.volume:
+if not exactly 1 region in Object: region.color@first is $Object.color@first:
+    throw 'Region {{$Object.id}} shares its input color with another region'
+
+if $Object.kind is l9100 and any other in Object: other.volume > $Object.volume:
     $Object.color is 5
 
-# The 5 color-2 cells, forming a corner with its vertex at the top left, the most of any color
-ofd8da1fb82d2 is Object(x=0, y=0, width=3, height=3, orientation=315, volume=5, color=2)
+ofd8da1fb82d2 is Object(kind=l9100, x=0, y=0, width=3, height=3, orientation=315, volume=5, color=2)
 ```
 
 Every `input_instance_matrix` has exactly its pair's `input_matrix` row and
 column counts, and every `output_instance_matrix` has exactly its pair's
 `output_matrix` row and column counts, even when the two canvases differ.
 Both masks are rectangular, with the object's cells at their canvas coordinates
-and every other cell padded with `0`. The x/y metadata records the nonzero
-bounding-box origin within the full mask, not an offset to apply again. This
-storage framing is separate from `output_canvas`'s final composition/cropping mode.
+and every other cell padded with `0`. For a nonempty mask, the state's `x`
+and `y` record its nonzero bounding-box origin, not an offset to apply again.
+This framing is separate from `output_canvas`'s final composition mode.
 
 Each dataset also sets `output_canvas`, how its output matrices are framed.
 `EXACT` outputs keep the input matrix's dimensions, while `FIT` outputs are
@@ -748,23 +712,19 @@ place. Appending the pattern's first half, its top three rows, would
 reproduce the second and third training outputs and the test output, whose
 periods divide the height, but not the first training output: its pattern
 repeats every four rows, so the rows added below repeat its rows 2 to 4, and
-its row 7 is 0, 2, 2 rather than 2, 2, 0. The class takes the standard entries
-`x`, `y`, `width`, `height`, `orientation`, and `volume` first, in that order,
-where `width` and `height` are the column and row counts of the pattern's box,
-the nonzero bounding box of its input mask, and `volume` the number of its
-nonzero cells, and then `color` and `period`, the
-number of rows after which the pattern starts over, as scalars, with no parts
-list or canvas size. Each implementation passes `width` and
+its row 7 is 0, 2, 2 rather than 2, 2, 0. The class takes the optional `kind`
+first, then `x`, `y`, `width`, `height`, `orientation`, `volume`, `color`
+and `period`, with no parts list or canvas size. `width` and `height` are
+the column and row counts of the input mask's nonzero bounding box, `volume`
+counts its nonzero cells, and `period` is the number of rows after which the
+pattern starts over. Each implementation passes `width` and
 `height` right after `y`, such as `width=3, height=6` for the first training
 input.
 `period` is the smallest number of rows such that every row of the box equals
 the row that many rows below it, wherever that row is still inside the box;
 like `height`, it is measured on the pattern's own box rather than the canvas.
-The class, like every class, takes `grid` first and then `kind` as an
-optional parameter, here with the default `default`, which names no geometry,
-but every implementation passes its object's kind there: `kind=l9100` for
-each pattern, as in
-`grid=[[0, 1, 0], [1, 1, 0], [0, 1, 0], [0, 1, 1], [0, 1, 0], [1, 1, 0]], kind=l9100, x=0, y=0, width=3, height=6, orientation=0, volume=9, color=1, period=4`
+Every implementation passes `kind=l9100` first for its pattern, as in
+`kind=l9100, x=0, y=0, width=3, height=6, orientation=0, volume=9, color=1, period=4`
 for the first training input, so no instance takes the default.
 One class-level `if` block holds every rule and selects the patterns by their
 kind, `if $Object.kind is l9100:`, with the comparison `is` of
@@ -790,9 +750,10 @@ output snapshots are captured with the pair's implementation followed by
 repeat every `period` rows, in its input and in its output. Input masks retain
 each pair's full-size 6 by 3 input canvas, with zero cells padded `0`, and
 output masks the complete 9 by 3 output; merging them reproduces each pair's
-input and output. The `output_x`/`output_y` fields record the grown pattern's
-nonzero bounding-box origin, equal to `output_value.x`/`output_value.y`, and
-each output state's `width` and `height` are the grown pattern's bounding box.
+input and output. `output_value.x` and `output_value.y` record the grown
+pattern's nonzero bounding-box origin, and `width` and `height` give its size.
+The rules leave `volume` at its input value, so in all four pairs the native
+output state counts fewer cells than the output mask contains.
 `output_canvas` is `EXACT`: the composed canvas starts at the input's 6 by 3
 dimensions and grows only to retain the pattern placed down to row 8, giving
 the 9 by 3 outputs, while `FIT` would crop the empty right column of the third
@@ -812,14 +773,11 @@ request, one synthesized use case, with sixteen point instances in total (2,
 5, 3, 5, and 1 per pair).
 Color-1 points gain color-7 orthogonal neighbors; color-2 points gain color-4
 diagonal neighbors. Color-6 and color-8 points remain unchanged.
-The class takes the standard entries `x`, `y`, `width`, `height`,
-`orientation`, and `volume`, then `vertex_color`; every point is 1 by 1, so
+The class takes the optional `kind` first, then `x`, `y`, `width`, `height`,
+`orientation`, `volume`, and `vertex_color`. Every point is 1 by 1, so
 each implementation passes `width=1, height=1` and `volume=1`.
-The class, like every class, takes `grid` first and then `kind` as an
-optional parameter, here with the default `default`, which names no geometry,
-but every implementation passes its object's kind there: `kind=l7544` for
-each point, as in
-`grid=[[2]], kind=l7544, x=2, y=3, width=1, height=1, orientation=0, volume=1, vertex_color=2`,
+Each point of a known color takes `kind=l7544`, as in
+`kind=l7544, x=2, y=3, width=1, height=1, orientation=0, volume=1, vertex_color=2`,
 so no instance takes the default.
 The declarative rules introduce `marker_color`, which is absent before the
 rules run, and, in the same branches that shift the origin, grow each cross
@@ -840,15 +798,15 @@ input state. The branches read colors 1 and 2, and the training pairs show
 colors 1, 2, 6, and 8, so a point of any other color is unknown: the use
 case, the dataset's last pair, holds one point of color 3, which none of the
 pairs shows, at the center of an otherwise zero 9 by 9 canvas, with
-`grid=[[3]], kind=unknown, x=4, y=4, width=1, height=1, orientation=0, volume=1, vertex_color=3`.
+`kind=unknown, x=4, y=4, width=1, height=1, orientation=0, volume=1, vertex_color=3`.
 It matches neither branch. An unknown object is not drawn, so a third block,
 `if $Object.kind is unknown:` with the body `$Object.volume is 0`, leaves it no
 cell: its output state keeps its position, its 1 by 1 box, and its color with
 `volume` 0, and its output mask and the pair's output are empty.
 Kinds identify the geometry: `l7544` is a single point of a training color,
 and every point keeps that kind in its output, its cross included.
-Every instance mask retains the complete 9 by 9 canvas. The x/y metadata
-records each mask's nonzero bounding-box origin. Native output snapshots carry
+Every instance mask retains the complete 9 by 9 canvas. Each state's `x`
+and `y` locate the object on that canvas. For a cross, the output state gives
 the shifted pattern origin, derived from the original point coordinates with
 `@first` anchors, the pattern's size, equal to its output mask's bounding
 box, and its volume, the output mask's number of nonzero cells. Orientation
@@ -882,16 +840,13 @@ third, 2 turns 6 in the first, second, and fourth and 6 turns 2 in the third,
 in the second and third and 9 turns 8 in the fourth; colors 0 and 7 do not
 appear. Colors are categorical, and no arithmetic relates the partners, whose
 differences are 4, 4, 1, and 1, so the rule consults the pairs as data.
-The class takes the standard entries `x`, `y`, `width`, `height`,
-`orientation`, and `volume` first, then `color` as its only descriptive scalar,
+The class takes the optional `kind` first, then `x`, `y`, `width`, `height`,
+`orientation`, and `volume`, then `color` as its only descriptive scalar,
 with no partner color or canvas size. `width` and
 `height`, the column and row counts of the stripe's bounding box, and `volume`,
-the number of its nonzero cells, are 1, 3, and 3 for every stripe. The class,
-like every class, takes `grid` first and then `kind` as an optional parameter,
-here with the default `default`, which names no geometry, but every
-implementation passes its object's kind there: `kind=l6953` for each stripe,
-as in
-`grid=[[3], [3], [3]], kind=l6953, x=0, y=0, width=1, height=3, orientation=0, volume=3, color=3`,
+the number of its nonzero cells, are 1, 3, and 3 for every stripe.
+Each stripe of a known color takes `kind=l6953`, as in
+`kind=l6953, x=0, y=0, width=1, height=3, orientation=0, volume=3, color=3`,
 so no instance takes the default. One class-level `if` block,
 `if $Object.kind is l6953:`, selects the stripes with the comparison `is` and
 holds the one rule, which rewrites `color` as
@@ -911,7 +866,7 @@ state equals its input state. A color-7 stripe of kind `l6953` would find no
 pair and get the color null, so a stripe whose color is not one of the
 training colors is unknown: the use case, the dataset's last pair, holds one
 color-7 stripe in the middle column of an otherwise zero 3 by 3 canvas, with
-`grid=[[7], [7], [7]], kind=unknown, x=1, y=0, width=1, height=3, orientation=0, volume=3, color=7`.
+`kind=unknown, x=1, y=0, width=1, height=3, orientation=0, volume=3, color=7`.
 It does not match the stripes' guard. An unknown object is not drawn, so a
 second block, `if $Object.kind is unknown:` with the body
 `$Object.volume is 0`, leaves it no cell: its output state keeps color 7, its
@@ -926,8 +881,8 @@ The kind `l6953` is a vertical bar of a training color, in both states.
 Input masks retain each pair's
 full-size 3 by 3 input canvas and output masks the complete 3 by 3 output,
 each padded with `0` outside its object; merging them reproduces each pair's
-input and output. The `output_x`/`output_y` fields record the stripe's
-nonzero bounding-box origin, equal to `output_value.x`/`output_value.y`.
+input and output. `output_value.x` and `output_value.y` record the stripe's
+nonzero bounding-box origin.
 `output_canvas` is `EXACT` because each output keeps its input's canvas.
 Orientation is 0 in both states because the stripes are vertical and not
 turned. The test pair follows the training pairs at the same level, and the
@@ -959,18 +914,16 @@ reading each input as single-colored shapes and turning gray only the shapes
 that are one row tall and as wide as the canvas; the rules judge whole rows
 instead, the unit in which every output changes, since each output row is a
 single color, a choice fixed from the training pairs before the test pair was
-read. The class takes the standard entries `x`, `y`, `width`, `height`,
-`orientation`, and `volume` first; `width` and `height`, the column and row
+read. The class takes the optional `kind` first, then `x`, `y`, `width`,
+`height`, `orientation`, and `volume`. `width` and `height`, the column and row
 counts of the row's bounding box, and `volume`, the number of its nonzero
 cells, are 3, 1, and 3 for every row. It then
 takes `parts`, the colors of the row's cells from left to right, as
 a list, such as `[4, 4, 4]` for the top row of the first training
 input, as its only descriptive property, with no color, color count, or
-canvas size, so no input property states whether the row is uniform. The class, like every class, takes `grid` first and then `kind` as
-an optional parameter, here with the default `default`, which names no
-geometry, but every implementation passes its object's kind there:
-`kind=l3058` for each row, as in
-`grid=[[4, 4, 4]], kind=l3058, x=0, y=0, width=3, height=1, orientation=90, volume=3, parts=[4, 4, 4]`,
+canvas size, so no input property states whether the row is uniform.
+Every implementation passes `kind=l3058` first for its row, as in
+`kind=l3058, x=0, y=0, width=3, height=1, orientation=90, volume=3, parts=[4, 4, 4]`,
 so no instance takes the default. One class-level
 `if` block, `if $Object.kind is l3058:`, selects the rows with the comparison
 `is` and holds both rules. Its first rule introduces `fill_color`, which is
@@ -1000,11 +953,10 @@ together, followed by `Object[:]`. The kind `l3058` is a horizontal bar, as in
 `dataset.e9afcf9a.json`, in both states. Input masks retain each pair's
 full-size 3 by 3 input canvas and output masks the complete 3 by 3 output,
 each padded with `0` outside its object, so a cleared row's output mask is all
-zero; merging them reproduces each pair's input and output. The
-`output_x`/`output_y` fields record the bar's nonzero bounding-box origin,
-equal to `output_value.x`/`output_value.y`. A cleared row has no nonzero
-output cell, so its fields record its explicit output position instead, the
-row's unchanged origin, as an erased output object keeps one in
+zero; merging them reproduces each pair's input and output. `output_value.x`
+and `output_value.y` record the bar's nonzero bounding-box origin. A cleared
+row has no nonzero output cell, so these fields keep the row's unchanged
+origin, as an erased output object keeps one in
 [composition](#8-visualize-output-instance). `output_canvas` is `EXACT`
 because each output keeps its input's canvas, including the cleared top or
 bottom rows that `FIT` would crop from every training output. Orientation is
@@ -1043,18 +995,15 @@ bottom row, and the 2-row-tall trominoes also move one row rather than their
 height. Rolling the canvas's rows down with wraparound would also reproduce
 every training output, because every training input's bottom row is empty; the
 rules move the whole figure instead, the unit seen first, a choice fixed from
-the training pairs before the test pairs were read. The class takes `grid` first and the optional
-`kind` second, then the standard entries `x`, `y`, `width`, `height`,
+the training pairs before the test pairs were read. The class takes the
+optional `kind` first, then the standard entries `x`, `y`, `width`, `height`,
 `orientation`, and `volume`, and no descriptive property, with no color, cell
 list, or canvas size, because the rule needs none: the figure's cells travel
 unchanged in its masks. `width` and `height`, the column
 and row counts of the figure's bounding box, are 3 and 1 for the bars and 2
 and 2 for the trominoes, and `volume`, the number of its nonzero cells, is 3
-for both. Like every class, it takes `grid` first and then `kind`, here with
-the default `default`, which names no geometry, but every implementation
-passes its figure's kind there: `kind=l9100`, a single shape, for each figure,
-as in
-`grid=[[1, 1, 1]], kind=l9100, x=0, y=0, width=3, height=1, orientation=90, volume=3`
+for both. Every implementation passes `kind=l9100`, a single shape, as in
+`kind=l9100, x=0, y=0, width=3, height=1, orientation=90, volume=3`
 for the first training bar, so no instance takes the
 default. One class-level rule, `if $Object.kind is l9100:`, selects the figures
 of kind `l9100` with the comparison `is` of [NUC 86](../docs/nuc-0086.md) and
@@ -1122,18 +1071,16 @@ symmetry of the canvas yet give 2 and 6; the hollow diamond and the square
 with a tail each mirror only across one diagonal yet give 1 and 3; and their
 3, 5, 2, and 1 edge-connected pieces do not order the codes. Each block is
 therefore one instance whose kind names its shape, and the rules give each
-kind its code. The class takes the standard entries `x`, `y`, `width`,
-`height`, `orientation`, and `volume`, where `width` and `height` are the
-column and row counts of the block's bounding box and `volume` the number of
-its nonzero cells, 3, 3, and 5 in every pair, and `kind` as its only descriptive
-property, such as `kind=l4262` for the first training input, with no color,
-parts list, or canvas size. Like every class, it takes `grid`
-first and then `kind` as an optional parameter, here with the default
-`default`, which names no geometry, but every implementation passes its
-block's kind, so no instance takes the default, the input state names the
-shape, or its lack of a known one, and no input property names the code. One
-class serves every shape because the solver reads output states with
-`Object[:]`, which lists no instance of a subclass. Kinds identify the geometry:
+kind its code. The class takes the optional `kind` first, then `x`, `y`,
+`width`, `height`, `orientation`, and `volume`, with no color, parts list,
+or canvas size. `width` and `height` are the column and row counts of the
+block's bounding box and `volume` the number of its nonzero cells, 3, 3, and 5
+in every pair. Every implementation passes its block's kind, such as
+`kind=l4262` for the first training input, so no instance takes the default.
+The input state names the shape, or its lack of a known one, and no input
+property names the code. One class serves every shape because the solver
+reads output states with `Object[:]`, which lists no instance of a subclass.
+Kinds identify the geometry:
 `l4262` is the hollow diamond with a filled corner and `l3743` the square with
 a diagonal tail, while `l2404` is a diagonal cross and `l1707` an orthogonal
 cross, the two crosses that `dataset.0ca9ddb6.json` draws around its points.
@@ -1144,7 +1091,7 @@ dataset's last pair, shows one: a T of five color-5 cells, the full top row
 and the two cells below its middle, which has its center filled, no 2 by 2
 square, and only two corners, so it is none of the four shapes. Its
 implementation is
-`ocea1436b7283 is Object(grid=[[5, 5, 5], [0, 5, 0], [0, 5, 0]], kind=unknown, x=0, y=0, width=3, height=3, orientation=0, volume=5)`,
+`ocea1436b7283 is Object(kind=unknown, x=0, y=0, width=3, height=3, orientation=0, volume=5)`,
 and its output is the single background cell `[[0]]`.
 Two unconditional class-level rules shrink the block to the output point's
 size, `width` 1 and `height` 1, and no rule changes `kind`: at the user's
@@ -1231,18 +1178,13 @@ per pair, four in total. Every input retains its original 8 by 8 canvas and
 shape is left-right asymmetric, so the pairs distinguish repeating from
 mirroring. Each output places two copies of the shape's crop side by side on a
 new canvas twice as wide as the crop: the original 3 by 6 output. The class
-takes `grid` first and the optional `kind` second, then the standard entries `x`, `y`, `width`,
-`height`, `orientation`, and `volume`, in that order, where `width` and `height`
-are the column and
-row counts of the shape's box, the nonzero bounding box of its input mask, 3
-and 3 in every pair, and `volume` the number of its nonzero cells, and
-then `color`; each implementation passes `width`
-and `height` right after `y`, as `width=3, height=3` in every pair.
-Like every class, it takes `grid` first and then `kind`, here with the default
-`default`, which names no geometry, but every implementation passes its
-shape's kind there: `kind=l9100` for each shape, as in
-`grid=[[8, 8, 0], [0, 8, 0], [8, 8, 8]], kind=l9100, x=1, y=1, width=3, height=3, orientation=0, volume=6, color=8` for
-the first training input, so no instance takes the default. One
+takes the optional `kind` first, then `x`, `y`, `width`, `height`,
+`orientation`, `volume`, and `color`. `width` and `height` are the column
+and row counts of the input mask's nonzero bounding box, and `volume` is
+the number of its nonzero cells. Every implementation passes `kind=l9100`
+first and `width=3, height=3` right after `y`, as in
+`kind=l9100, x=1, y=1, width=3, height=3, orientation=0, volume=6, color=8`
+for the first training input, so no instance takes the default. One
 class-level `if` block holds every rule and selects the shapes by their kind,
 `if $Object.kind is l9100:`, with the comparison `is` of
 [NUC 86](../docs/nuc-0086.md); the condition reads the live kind, which never
@@ -1291,17 +1233,12 @@ corner, three cells of a 2 by 2 box that meet at its vertex. Each output keeps
 every corner in place and paints color 1 into the open cell of its box,
 diagonally across from its vertex, completing a 2 by 2 square, as the inside
 markers of `dataset.extension.json` do for its 3 by 3 corners. The class takes
-`grid` first and the optional `kind` second, then the standard entries `x`, `y`, `width`,
-`height`, `orientation`, and `volume`, in that order, where `width` and `height`
-are the column and row counts
-of the object's box, the nonzero bounding box of its input mask, 2 and 2 for
-every corner, and `volume` the number of its nonzero cells, 3, and then `color`,
-8 for every object; each implementation
-passes `width=2, height=2` right after `y`. Like every class, it takes `grid`
-first and then `kind`, here with the
-default `default`, which names no geometry, but every implementation passes
-its object's kind there: `kind=l6747` for the nine corners, as in
-`grid=[[8, 0], [8, 8]], kind=l6747, x=1, y=1, width=2, height=2, orientation=225, volume=3, color=8`
+the optional `kind` first, then `x`, `y`, `width`, `height`, `orientation`,
+`volume`, and `color`. For every corner, `width` and `height` are the column
+and row counts of its input mask's nonzero bounding box, 2 and 2, `volume` is
+the number of its nonzero cells, 3, and `color` is 8. Each implementation
+passes `kind=l6747` first and `width=2, height=2` right after `y`, as in
+`kind=l6747, x=1, y=1, width=2, height=2, orientation=225, volume=3, color=8`
 for the first training corner, so no instance takes the default. One
 class-level `if` block holds every rule and selects the objects by their kind,
 `if $Object.kind is l6747:`, with the comparison `is` of
@@ -1320,12 +1257,12 @@ only `volume`, keeps its input kind, and adds `marker_color` to its input
 state's keys. An object of any other kind, such as the default `default` or
 an invented kind such as `l5555`, matches no guard, so no rule changes it,
 its output state equals its input state, and the rules raise no error. The
-default applies to no pair. Native
-snapshots start with the pair's `canvas_width` and `canvas_height`; input
-states run the class alone, and output states run each pair's implementations
-together with all declarations, followed by `Object[:]`. Kinds identify the
-geometry: `l6747` is a corner, as in `dataset.core.json` and
-`dataset.extension.json`, which keeps that kind with its inside marker.
+default applies to no pair. After `canvas_width` and `canvas_height`, run
+the class and one implementation for an input snapshot. For output states,
+run the class, all declarations and the pair's implementations together,
+followed by `Object[:]`. Kinds identify the geometry: `l6747` is a corner,
+as in `dataset.core.json` and `dataset.extension.json`, which keeps that
+kind with its inside marker.
 Input masks retain each pair's full 7 by 7 input canvas and output masks its
 full 7 by 7 output, padded with `0` outside the object and its marker; merging
 them reproduces each pair's input and output. The `output_x`/`output_y` fields
@@ -1362,17 +1299,15 @@ color keeps its cell count. The half turn is the only one of the square's
 eight turns and mirrors, the identity included, that reproduces any training
 pair: no training mosaic looks the same after a quarter turn, a half turn, a
 mirror across either center line, or a flip across either diagonal. The class
-takes `grid` first and the optional `kind` second, then the standard entries `x`, `y`, `width`,
+takes the optional `kind` first, then the standard entries `x`, `y`, `width`,
 `height`, `orientation`, and `volume`, and no descriptive property, with no
 color, parts list, or canvas size, because the rule needs none: the mosaic's
 cells travel in its masks, and its turn is its orientation.
 `width` and `height`, the column and row counts of the mosaic's bounding box,
 and `volume`, the number of its nonzero cells, are 3, 3, and 9 for every
-mosaic. Like every class, it takes `grid` first and then `kind`, here with
-the default `default`, which names no geometry, but every
-implementation passes its mosaic's kind there: `kind=l9100`, a single shape,
+mosaic. Every implementation passes `kind=l9100`, a single shape,
 for the five mosaics, as in
-`grid=[[2, 2, 1], [2, 1, 2], [2, 8, 1]], kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9`
+`kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9`
 for the first training input, so no instance
 takes the default. One class-level rule, `if $Object.kind is l9100:`, selects the
 mosaics of kind `l9100` with the comparison `is` of
@@ -1445,24 +1380,20 @@ left-right mirror, and, because every symmetric training pattern spans the
 canvas's width, a left-right flip of the pattern's own box. The rules flip
 across the canvas's center line, by the convention that mirror symmetry is
 bilateral symmetry across the grid's vertical axis, a choice fixed from the
-training pairs before the test pairs were read. The class takes the standard
-entries `x`, `y`, `width`, `height`, `orientation`, and `volume`, where
-`width` and `height` are the column and row counts of the pattern's box and
-`volume` the number of its nonzero cells, followed by `points`, the
+training pairs before the test pairs were read. The class takes the optional
+`kind` first, then `x`, `y`, `width`, `height`, `orientation`, `volume` and
+`points`. `width` and `height` are the column and row counts of the pattern's
+box and `volume` the number of its nonzero cells. `points` gives the
 `[column, row]` canvas position of each of the pattern's cells in reading
 order, as a list, such as `[[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]]` for the
 first training input. It takes no color, canvas size, symmetry
 flag, or output color, so no input property states the symmetry or the
 answer; the rules read the canvas's width from the solver's
-`canvas_width`, not the pattern's own `width`. Like every class, it takes `grid`
-first and then `kind` as an optional parameter, here with the default
-`default`, which names no geometry, but every implementation passes its
-pattern's kind there, `kind=l9100` for the eight patterns, so no instance
-takes the default. One class-level `if` case,
-`if $Object.kind is l9100:`, selects the patterns of kind `l9100`, and the rules of
-its body shrink the pattern to
-the output point's size, `width` 1 and `height` 1, and introduce two
-properties, absent before the rules run.
+`canvas_width`, not the pattern's own `width`. Every implementation passes
+`kind=l9100` for its pattern, so no instance takes the default. One
+class-level `if` case, `if $Object.kind is l9100:`, selects these patterns.
+Its rules shrink each to the output point's size, `width` 1 and `height` 1,
+and introduce two properties, absent before the rules run.
 `symmetric` is
 `all point in $Object.points: $Object.points.includes([canvas_width - 1 - point[0], point[1]])`:
 the mirror image of every point, in the same row and as far from the right
@@ -1490,9 +1421,8 @@ output snapshots are captured with the pair's implementation followed by
 `dataset.28bf18c6.json` and `dataset.017c7c7b.json`, which each pattern keeps as
 its output point's kind. Input masks retain each pair's full-size, zero-padded
 3 by 3 input canvas, and output masks the complete 1 by 1 output; merging
-them reproduces each pair's
-input and output. The `output_x`/`output_y` fields record the cell's nonzero
-bounding-box origin, equal to `output_value.x`/`output_value.y`, and
+them reproduces each pair's input and output. `output_value.x` and
+`output_value.y` record the cell's nonzero bounding-box origin, and
 `output_value.width`/`output_value.height` equal its 1 by 1 size.
 `output_canvas` is `FIT` because each output is cropped to its single cell
 instead of keeping the 3 by 3 input canvas. Orientation
@@ -1523,18 +1453,17 @@ zero cell included, with the color that has the most cells in the block: three
 cells in every pair, a unique maximum, giving the colors 4, 9, 6, and 8. The
 numerically largest color, 8, 9, 9, and 9, differs from the fill in the first
 and third training pairs and the test pair, so the rules maximize a count, not
-a color. The class takes the standard entries
-`x`, `y`, `width`, `height`, `orientation`, and `volume` first; `width` and
+a color. The class takes the optional `kind` first, then the standard entries
+`x`, `y`, `width`, `height`, `orientation`, and `volume`. `width` and
 `height`, the column and row counts of the block's bounding box, are 3 and 3
 for every block, with or without zero cells, while `volume`, the number of its
 nonzero cells, is 8 with one zero cell and 9 without. It then takes `parts`, a
 flat list of the block's nonzero cell colors in reading order, such as
 `[4, 4, 8, 6, 4, 3, 6, 3]` for the first training input, as its only
 descriptive property, with no other count, histogram, fill color, or canvas
-size, so no input property names a color's count or the fill color. Like every class, it takes `grid` first and then `kind` as an
-optional parameter, here with the default `default`, which names no geometry,
-but every implementation passes its block's kind there, `kind=l9100` for the
-four blocks, so no instance takes the default. One class-level `if` case,
+size, so no input property names a color's count or the fill color.
+Every implementation passes `kind=l9100` for its block, so no instance
+takes the default. One class-level `if` case,
 `if $Object.kind is l9100:`, selects the blocks of kind `l9100`, and the rules of
 its body introduce one
 property, `fill_color`, which is absent before the rules run, as
@@ -1565,9 +1494,9 @@ by `Object[:]`. Kinds identify the geometry: `l9100` is a single shape, as in
 `dataset.28bf18c6.json`, which each block keeps as its fill's kind.
 Input masks retain each pair's full-size
 3 by 3 input canvas, with zero cells padded `0`, and output masks the complete
-3 by 3 output; merging them reproduces each pair's input and output. The
-`output_x`/`output_y` fields record the fill's nonzero bounding-box origin,
-equal to `output_value.x`/`output_value.y`. `output_canvas` is `EXACT` because
+3 by 3 output; merging them reproduces each pair's input and output.
+`output_value.x` and `output_value.y` record the fill's nonzero
+bounding-box origin. `output_canvas` is `EXACT` because
 each output keeps its input's canvas. Orientation is 0 in both states because
 no block is rotated and the fill is symmetric. The test pair follows the
 training pairs at the same level and is annotated by the same rules.
@@ -1590,18 +1519,15 @@ opposite side of the canvas. The 3 by 3 boxes span the canvas and keep their
 origin, 0 and 0, while the second training block's box moves down one row,
 from the top two rows to the bottom two. Redrawing the turned block at its
 input origin, a turn about its own center, would not reproduce that output.
-The class takes the standard entries `x`, `y`, `width`, `height`,
+The class takes the optional `kind` first, then `x`, `y`, `width`, `height`,
 `orientation`, and `volume`, in that order, where `width` and `height` are the
 column and row counts of the block's bounding box, the nonzero bounding box of
 its input mask, and `volume` the number of its nonzero cells, with no color,
 parts list, or canvas size; each implementation passes
 `width` and `height` right after `y`, such as `width=3, height=2` for the
 second training input, and the rules read the canvas's size from the solver's
-`canvas_width` and `canvas_height`. Like every class, it also takes `grid` first and then `kind`
-as an optional parameter, here with the default
-`default`, which names no geometry, but every implementation passes its
-block's kind there, `kind=l9100` for the three blocks, so no instance takes
-the default. One class-level `if` case,
+`canvas_width` and `canvas_height`. Every implementation passes `kind=l9100`
+for its block, so no instance takes the default. One class-level `if` case,
 `if $Object.kind is l9100:`, selects the blocks of kind `l9100`, and the rules of
 its body read the block's input state with `@first` anchors:
 `($Object.orientation@first + 180) % 360` gives `orientation`,
@@ -1623,8 +1549,8 @@ implementation followed by `Object[:]`. The kind `l9100` is a single shape, as i
 Input masks retain each pair's
 full-size 3 by 3 input canvas, with its zero cells padded `0`, and output masks
 the complete 3 by 3 output; merging them reproduces each pair's input and
-output. The `output_x`/`output_y` fields record the turned block's nonzero
-bounding-box origin, equal to `output_value.x`/`output_value.y`.
+output. `output_value.x` and `output_value.y` record the turned block's
+nonzero bounding-box origin.
 `output_canvas` is `EXACT` because
 each output keeps its input's canvas, including the empty top row of the
 second training output. Orientation is each block's direction, and the half
@@ -1660,17 +1586,14 @@ own width give the same 6 columns in every training pair, and the rules take
 the latter, which reads only the block. These choices were fixed from the
 training pairs before the test pair was read; the test block happens to be
 left-right symmetric, and the same rules annotate it. The class takes the
-standard entries `x`, `y`, `width`, `height`, `orientation`, and `volume`, in
-that order, where `width` and `height` are the column and row counts of the
+optional `kind` first, then `x`, `y`, `width`, `height`, `orientation`, and
+`volume`. `width` and `height` are the column and row counts of the
 block's box, the nonzero bounding box of its input mask, and `volume` the
 number of its nonzero cells, 3, 3, and 9 in every pair, with no
 color, parts list, or canvas size, because the rules need none: the block's
 cells travel in its masks. Its class declaration is that of
-`dataset.6150a2bd.json`. Like every class, it takes `grid` first and then `kind` as an optional
-parameter, here with the default `default`, which
-names no geometry, but every implementation passes its block's kind there, so
-no instance takes the default: each implementation passes its block's `grid`
-and then `kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9`.
+`dataset.6150a2bd.json`. No instance takes the default: each implementation
+passes `kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9`.
 One class-level `if` case,
 `if $Object.kind is l9100:`, selects the blocks of kind `l9100`, and the two
 rules of its body turn each such block into the figure
@@ -1753,8 +1676,8 @@ each split into three single cells. Every canvas is 3 by 3, so the training
 pairs alone also fit a line of three cells on a canvas of any size; the line
 instead crosses the whole canvas, from edge to edge or corner to corner, and
 its orientation names its axis, so the rules state no length: every line keeps
-the mosaic's `width`, which spans the canvas. The class takes `grid` first and the optional
-`kind` second, then the standard entries `x`, `y`, `width`, `height`,
+the mosaic's `width`, which spans the canvas. The class takes the optional
+`kind` first, then the standard entries `x`, `y`, `width`, `height`,
 `orientation`, and `volume`, in that order, where `width` and `height` are the
 column and row counts of the mosaic's
 box, the nonzero bounding box of its input mask, and `volume` the number of its
@@ -1763,13 +1686,9 @@ of the mosaic's nonzero cell colors in reading
 order, as in `dataset.5582e5ca.json`, such as `[2, 2, 2, 3, 2, 3, 3, 3, 3]`
 for the first training input, as its only descriptive property, with no color
 list, color count, line direction, or canvas size, so no input property names
-the count or the line. Like every class, it takes `grid`
-first and then `kind` as an optional parameter, here with the default
-`default`, which names no geometry, but every implementation passes its
-mosaic's kind, so no instance takes the default. Each implementation
-passes its mosaic's `grid` first, `kind=l9100` second, and `width=3, height=3`
-right after `y`, as in
-`of30b9a69fe75 is Object(grid=[[2, 2, 2], [3, 2, 3], [3, 3, 3]], kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9, parts=[2, 2, 2, 3, 2, 3, 3, 3, 3])`
+the count or the line. Each implementation passes `kind=l9100` first
+and `width=3, height=3` right after `y`, as in
+`of30b9a69fe75 is Object(kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9, parts=[2, 2, 2, 3, 2, 3, 3, 3, 3])`
 for the first training input. Two `if` cases turn a mosaic of kind `l9100`,
 and no other object, into the line: the first, `if $Object.kind is l9100:`, holds
 three rules, and the second,
@@ -1864,19 +1783,16 @@ its block's width. These choices were fixed from the training pairs before
 the test pair was read; the test block is neither top-bottom nor left-right
 symmetric, and the same rules annotate it. The puzzle is the top-bottom
 counterpart of `dataset.6d0aefbc.json`, which sets its block beside its
-left-right mirror image. The class takes `grid` first, the optional `kind` second, and then only
+left-right mirror image. The class takes the optional `kind` first, then only
 the standard entries `x`, `y`, `width`, `height`, `orientation`, and `volume`,
 in that order, where `width`
 and `height` are the column and row counts of the block's box, the nonzero
 bounding box of its input mask, and `volume` the number of its nonzero cells,
 3, 3, and 9 in every pair, with no color,
 parts list, or canvas size, because the rules need none: the block's cells
-travel in its masks. Like every class, it takes `grid` first and then `kind` as an
-optional parameter, here with the default `default`,
-which names no geometry, but every implementation passes its object's kind,
-so no instance takes the default. Its declaration is that of
-`dataset.6d0aefbc.json`, and each implementation passes its block's `grid`
-and then `kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9`. One `if`
+travel in its masks. Its class declaration is that of `dataset.6d0aefbc.json`.
+No instance takes the default: each implementation passes
+`kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=9`. One `if`
 case, `if $Object.kind is l9100:`, turns every block of kind `l9100`, and
 no other object, into the figure it forms with its mirror image, with two
 rules that share the case because separate `if` cases with the same condition
@@ -1949,20 +1865,16 @@ center line, or a flip across either diagonal, and the flip across the other
 diagonal, from the top-right corner to the bottom-left, reproduces none. No
 turn reproduces a training output, so `orientation`, a clockwise angle from
 north, cannot state the change: a mirror reverses the mosaic's handedness,
-which no turn does. The class takes `grid` first, the optional `kind` second, and then only the
-standard entries `x`, `y`, `width`, `height`, `orientation`, and `volume`, in
-that order, where `width`
-and `height` are the column and row counts of the mosaic's box, the nonzero
-bounding box of its input mask, and `volume` the number of its nonzero cells,
+which no turn does. The class takes the optional `kind` first, then only
+the standard entries `x`, `y`, `width`, `height`, `orientation`, and `volume`.
+`width` and `height` are the column and row counts of the input mask's
+nonzero bounding box, and `volume` the number of its nonzero cells,
 3, 3, and 9 in every pair, so each implementation passes
-`width=3, height=3` right after `y`. Like every
-class, it takes `grid` first and then `kind` as an optional parameter, here
-with the default `default`, which names no geometry, but every implementation
-passes its mosaic's grid first and its kind second, `kind=l9100`, so no
-instance takes the default. It takes no descriptive property,
-with no color, parts list, or canvas size, because the rule needs none: the
-mosaic's cells travel in its masks, and its box gives its mirror axis. One `if` case, `if $Object.kind is l9100:`, whose condition reads
-the kind without an `@first` anchor because no rule rewrites it, gives every
+`width=3, height=3` right after `y`. Every implementation passes `kind=l9100`
+first, so no instance takes the default. The class takes no color, parts
+list or canvas size: the mosaic's cells travel in its masks, and its box
+gives its mirror axis. One `if` case, `if $Object.kind is l9100:`, reads the
+kind without an `@first` anchor because no rule rewrites it. It gives every
 mosaic of kind `l9100`, and no other object, the property `mirror_axis`,
 which is absent before the rules run: the line the mosaic is mirrored across,
 read from the mosaic's input box with `@first` anchors rather than stated as a
@@ -2048,19 +1960,16 @@ at most three cells on a canvas of any width, and any placement of a fifth
 cell; the rules let the bar span the canvas's width, read from the solver's
 `canvas_width` as in `dataset.a85d4709.json`, and give every cell beyond the
 bar to the stem, choices fixed from the training pairs before the test pairs
-were read. The class takes only the standard entries `x`, `y`, `width`,
-`height`, `orientation`, and `volume`, in that order, where `width` and
+were read. The class takes the optional `kind` first, then only the standard
+entries `x`, `y`, `width`, `height`, `orientation`, and `volume`. `width` and
 `height` are the column and row counts of the pattern's box, the nonzero
 bounding box of its input mask, from 1 by 1 to 3 by 3, and `volume` the
 pattern's number of cells, which the rules of `dataset.d631b094.json` and
 `dataset.9565186b.json` also read. It takes no descriptive property, with no
 color, parts list, or canvas size: every pattern is color 1,
-which the rules never read. Like every class, it takes `grid` first and then `kind` as an
-optional parameter, here with the default `default`, which
-names no geometry, but every implementation passes its pattern's kind, so no
-instance takes the default. Each implementation passes the grid first, the
-kind second, and `width` and `height` right after `y`, such as
-`grid=[[1]], kind=l9100, x=0, y=1, width=1, height=1, orientation=0, volume=1` for the
+which the rules never read. Each implementation passes `kind=l9100` first
+and `width` and `height` right after `y`, such as
+`kind=l9100, x=0, y=1, width=1, height=1, orientation=0, volume=1` for the
 first training input. One `if` case, `if $Object.kind is l9100:`, turns a pattern
 of kind `l9100`, and no other object, into the tally with six rules,
 which share the case because separate `if` cases with the same condition text
@@ -2161,7 +2070,7 @@ reach the canvas's bottom edge. Repeating the grid below without mirroring it
 reproduces no training output, and neither does a half turn of the grid
 placed below, because no training grid is left-right symmetric. These choices
 were fixed from the training pairs before the test pair was read. The class
-takes `grid` first and the optional `kind` second, then the standard entries `x`, `y`, `width`,
+takes the optional `kind` first, then the standard entries `x`, `y`, `width`,
 `height`, `orientation`, and `volume`, in that order, where `width` and
 `height` are the column and row counts of the pattern's box, the nonzero
 bounding box of its input mask: 3 and 2 for the first and second training
@@ -2170,12 +2079,10 @@ patterns and the test pattern, and 1 and 2 for the third training pattern;
 cells. It takes no descriptive property, with
 no color, parts list, or canvas size, because the rules need none: the
 pattern's cells travel in its masks, and the rules read the canvas's height
-from the solver's `canvas_height`. Each implementation passes the pattern's
-grid first, its kind second, and `width` and `height` right after `y`, such as
-`grid=[[1, 1, 0], [1, 1, 1]], kind=l9100, x=0, y=0, width=3, height=2, orientation=0, volume=5` for the
-first training input. The class defaults `kind` to `default`, which names no
-geometry, but every implementation passes its pattern's kind, `l9100`, so no
-instance takes the default.
+from the solver's `canvas_height`. Each implementation passes `kind=l9100`
+first and `width` and `height` right after `y`, such as
+`kind=l9100, x=0, y=0, width=3, height=2, orientation=0, volume=5` for the
+first training input. No instance takes the default.
 One class-level conditional, `if $Object.kind is l9100:`, selects every pattern of
 kind `l9100`, a single shape, and the two rules of
 its body turn each of them into the figure it forms with its mirror image.
@@ -2214,11 +2121,10 @@ when it grows into its figure. Input
 masks retain each pair's full-size 3 by 3 input canvas and output masks the
 complete 6 by 3 output,
 with zero cells padded `0`; with one pattern per grid, each mask equals its
-pair's grid, and merging them reproduces each pair's input and output. The
-`output_x`/`output_y` fields
-record the figure's nonzero bounding-box origin, 0 and 0 in the first
-training pair, 2 and 1 in the third, and 0 and 1 in the second and the test
-pair, equal to `output_value.x`/`output_value.y`, and
+pair's grid, and merging them reproduces each pair's input and output.
+`output_value.x` and `output_value.y` record the figure's nonzero bounding-box
+origin, 0 and 0 in the first training pair, 2 and 1 in the third, and 0 and 1
+in the second and the test pair.
 `output_value.width`/`output_value.height` equal its size. `output_canvas` is
 `EXACT`, which keeps the input's 3 columns and grows the composed canvas down
 to retain the figure, as in `dataset.017c7c7b.json`, while `FIT` would crop
@@ -2266,13 +2172,13 @@ largest piece, because the only split color, the fourth pair's two single
 color-8 cells, turns gray either way; the rules count each color as one region
 instead, the unit in which every output changes, since all cells of a color
 share one output color, a choice fixed from the training pairs before the
-test pair was read. The class takes `grid` first and the optional `kind` second, then the standard
-entries `x`, `y`, `width`, `height`, `orientation`, and `volume`, then `color`
-as its only descriptive scalar, as in `dataset.9af7a82c.json`, with no
-parts list, histogram, rank, output color, or canvas size, so no input
+test pair was read. The class takes the optional `kind` first, then the
+standard entries `x`, `y`, `width`, `height`, `orientation`, and `volume`,
+then `color` as its only descriptive scalar, as in `dataset.9af7a82c.json`,
+with no parts list, histogram, rank, output color, or canvas size, so no input
 property names the kept color. The class defaults `kind` to
-`default`, which names no geometry, but every implementation passes its region's
-grid first and its kind second, `kind=l9100`, so no instance takes the default.
+`default`, which names no geometry, but every implementation passes
+`kind=l9100` first for its region, so no instance takes the default.
 `width` and `height` are the column
 and row counts of the region's bounding box, from a single cell to the
 whole 3 by 3 canvas, and `volume` is the region's number of cells. They do not
@@ -2307,9 +2213,9 @@ such as the default `default` of an implementation that leaves out `kind`, or
 an invented kind, keeps its color, and the rules raise no error. Input
 masks retain each pair's full-size 3 by 3 input canvas and output masks the
 complete 3 by 3 output, each padded with `0` outside its region; merging them
-reproduces each pair's input and output. The `output_x`/`output_y` fields
-record the region's nonzero bounding-box origin, unchanged from its input and
-equal to `output_value.x`/`output_value.y`. `output_canvas` is `EXACT` because
+reproduces each pair's input and output. `output_value.x` and `output_value.y`
+record the region's nonzero bounding-box origin, unchanged from its input.
+`output_canvas` is `EXACT` because
 each output keeps its input's 3 by 3 canvas; with no zero cell to crop, `FIT`
 would frame the same grids. Orientation is the direction each region points,
 the same in both states because a region keeps its cells when it turns gray:
@@ -2336,13 +2242,13 @@ distinct within each pair. Each output is a histogram: the region
 with the r-th largest cell count becomes a vertical bar of its color in
 column r, starting at the top row and as tall as the region's cell count,
 giving the original 5 by 3, 6 by 4, 5 by 4, 6 by 3, and 6 by 5 outputs. The
-class takes `grid` first and the optional `kind` second, then the standard entries `x`, `y`,
-`width`, `height`, `orientation`, and `volume`, where `width` and `height` are
+class takes the optional `kind` first, then `x`, `y`, `width`, `height`,
+`orientation`, and `volume`, where `width` and `height` are
 the column and row counts of the
 region's bounding box, 1 to 4 each, and `volume` the region's number of cells,
 followed by `color` as a scalar. The class defaults `kind` to `default`,
-which names no geometry, but every implementation passes its region's grid
-first and its kind second, `kind=l9100`, so no instance takes the default.
+which names no geometry, but every implementation passes `kind=l9100` first
+for its region, so no instance takes the default.
 The first class-level conditional, the validation rule
 `if not exactly 1 region in Object: region.volume is $Object.volume:`,
 requires each region to have a distinct volume. Two regions of equal volume
@@ -2377,9 +2283,9 @@ every other region's volume.
 Kinds identify the geometry: `l9100` is a single shape, as in
 `dataset.28bf18c6.json`, which each region keeps as its bar's kind. Input
 masks retain each pair's full-size, zero-padded input canvas; output masks
-retain each pair's full-size output canvas padded with `0` outside the bar. The
-`output_x`/`output_y` fields record the bar's nonzero bounding-box world origin,
-equal to `output_value.x`/`output_value.y`, not offsets to apply again, and
+retain each pair's full-size output canvas padded with `0` outside the bar.
+`output_value.x` and `output_value.y` record the bar's nonzero bounding-box
+origin, not offsets to apply again, and
 `output_value.width`/`output_value.height` equal that bounding box's size.
 `output_canvas` is `FIT` because each histogram fills its nonzero bounding box,
 and two outputs are wider than their inputs. Each state's orientation follows
@@ -2425,16 +2331,13 @@ colors by the canvas's edges, 2 at the left edge, 3 at the right edge, and 4
 between them, because every canvas is 3 columns wide; the rules take one
 marker per row in every pair and look the color up by column instead,
 choices fixed from the training pairs before the test pair was read. The
-class takes the standard entries `x`, `y`, `width`, `height`, `orientation`, and
-`volume`, where `width` and `height` are the column and row counts of the
-object's box and `volume` the number of its nonzero cells, each 1, and no
-descriptive property, with no color, column list, or canvas
-size: every marker is gray, which the rules never read, and the
-marker's column is its `x`. Like every class, it takes `grid` first and then `kind` as an
-optional parameter, here with the default `default`, which
-names no geometry, but every implementation passes its object's kind,
-`kind=l7544` for each marker, as in
-`oa98bf6900c1c is Object(grid=[[5]], kind=l7544, x=2, y=0, width=1, height=1, orientation=0, volume=1)`
+class takes the optional `kind` first, then `x`, `y`, `width`, `height`,
+`orientation`, and `volume`. Each marker has a `width`, `height` and
+`volume` of 1. The class takes no color, column list or canvas size:
+every marker is gray, which the rules never read, and the
+marker's column is its `x`. Every implementation passes `kind=l7544` for its
+marker, as in
+`oa98bf6900c1c is Object(kind=l7544, x=2, y=0, width=1, height=1, orientation=0, volume=1)`
 for the top marker of the first training input, so no instance takes the
 default. One class-level `if`, `if $Object.kind is l7544:`, selects the markers
 and holds all five rules, which set the
@@ -2476,9 +2379,9 @@ identify the geometry: `l7544` is a single point, as in
 its bar's kind. Input
 masks retain each pair's full-size 3 by 3 input canvas, padded with `0`
 outside the marker, and output masks the complete 3 by 3 output, padded with
-`0` outside the bar; merging them reproduces each pair's input and output. The
-`output_x`/`output_y` fields record the bar's nonzero bounding-box origin, the
-left end of its marker's row, equal to `output_value.x`/`output_value.y`, and
+`0` outside the bar; merging them reproduces each pair's input and output.
+`output_value.x` and `output_value.y` record the bar's nonzero bounding-box
+origin, the left end of its marker's row, and
 `output_value.width`/`output_value.height`, 3 and 1, equal the bar's size.
 `output_canvas` is `EXACT` because each output keeps its input's 3 by 3
 canvas; with no zero cell in any output, `FIT` would frame the same grids.
@@ -2524,17 +2427,14 @@ corner is an object of its own. The figure's box is the bounding box of the
 corners that remain, not the 3 by 3 box clamped to the canvas: the third
 training point lies on the top row, so the clamped box would start at that
 row, which holds no corner, while its corners lie only in the row below. The
-class takes the standard entries `x`, `y`, `width`, `height`, `orientation`,
-and `volume`, in that order, where `width` and `height` are the column and
+class takes the optional `kind` first, then `x`, `y`, `width`, `height`,
+`orientation`, and `volume`, where `width` and `height` are the column and
 row counts of the object's box and `volume` the number of its nonzero cells,
 each 1, and no descriptive property, with no color or canvas
 size: every object has color 2, which the rules never read.
-Like every class, it takes `grid` first and then `kind` as an optional
-parameter, here with the default `default`, which names no geometry, but
-every implementation passes its object's kind. Each implementation
-passes its object's `grid` first, `kind=l7544` second, and `width=1, height=1`
+Each implementation passes `kind=l7544` first and `width=1, height=1`
 right after `y`, such as
-`grid=[[2]], kind=l7544, x=1, y=1, width=1, height=1, orientation=0, volume=1` for the
+`kind=l7544, x=1, y=1, width=1, height=1, orientation=0, volume=1` for the
 first training input, so no instance takes the default.
 One class-level `if`, `if $Object.kind is l7544:`, selects the points
 and holds six rules that turn every point into its figure. Its condition reads
@@ -2596,10 +2496,8 @@ the four corners of a 3 by 3 box around its empty center, in the colors of
 `corner_colors`. Input masks retain each pair's full-size 3 by 5 input canvas,
 padded with `0` outside the point, and output masks the complete 3 by 5
 output, padded with `0` outside the remaining corners; merging them
-reproduces each pair's input and output. The
-`output_x`/`output_y` fields
-record the figure's nonzero bounding-box origin, equal to
-`output_value.x`/`output_value.y`, and
+reproduces each pair's input and output. `output_value.x` and `output_value.y`
+record the figure's nonzero bounding-box origin, and
 `output_value.width`/`output_value.height` equal its size, so the solver
 places each crop without a negative offset or a grown canvas.
 `output_canvas` is `EXACT` because each output keeps its input's 3 by 5
@@ -2646,20 +2544,17 @@ gray every region that is neither color 1 nor color 8; the rules take each
 color as one region, the unit in which every output changes, since all cells
 of a color share one output color, and name the one color that changes,
 choices fixed from the training pairs before the test pair was read. The class
-takes, like every class, `grid` first and the optional `kind` second, here
-with the default
-`default`, which names no geometry, then the standard entries `x`, `y`, `width`,
-`height`, `orientation`, and `volume`, and then `color` as its only
-descriptive scalar, as in
+takes the optional `kind` first, then `x`, `y`, `width`, `height`,
+`orientation`, and `volume`, then `color` as its only descriptive scalar, as in
 `dataset.0d3d703e.json`, with no parts list, output color, or canvas
 size, so no input property names the output color.
 `width` and `height` are the column and row counts of the region's bounding
 box, the nonzero bounding box of its input mask, from the single color-8 cell
 of the second training pair, 1 by 1, to 5 columns by 3 rows, and `volume` is
-the region's number of cells; each implementation passes the region's grid
-first and its kind second, `kind=l9100` for every region, and `width` and
-`height` right after `y`, such as
-`grid=[[8, 8, 0, 0, 8], [0, 0, 0, 0, 8], [0, 0, 0, 0, 8]], kind=l9100, x=1, y=0, width=5, height=3, orientation=0, volume=5, color=8`
+the region's number of cells. Each implementation passes its region's kind
+first, `kind=l9100` for a known color, and `width` and `height` right after
+`y`, such as
+`kind=l9100, x=1, y=0, width=5, height=3, orientation=0, volume=5, color=8`
 for the color-8 region of the first training input, so no instance takes the
 default. One conditional class-level rule,
 `if $Object.kind is l9100 and $Object.color@first is 7:` with the body
@@ -2683,7 +2578,7 @@ raise no error. The rule names color 7, and the training pairs show colors 1,
 7, and 8, so a region whose color is not one of those is unknown: the use
 case, the dataset's last pair, holds one color-3 region on an otherwise zero
 3 by 5 canvas, in the shape of the third training pair's color-8 region, with
-`grid=[[3, 0, 0], [3, 3, 0], [0, 3, 3]], kind=unknown, x=1, y=0, width=3, height=3, orientation=0, volume=5, color=3`.
+`kind=unknown, x=1, y=0, width=3, height=3, orientation=0, volume=5, color=3`.
 It does not match the gray rule's guard. An unknown object is not drawn, so a
 second block, `if $Object.kind is unknown:` with the body
 `$Object.volume is 0`, leaves it no cell: its output state keeps color 3, its
@@ -2700,9 +2595,8 @@ followed by `Object[:]`. The kind `l9100` is a single shape, as in
 `dataset.28bf18c6.json`, `dataset.9565186b.json`, and `dataset.d631b094.json`,
 in both states. Input masks retain each pair's full-size input canvas and
 output masks the complete output, each padded with `0` outside its region;
-merging them reproduces each pair's input and output. The
-`output_x`/`output_y` fields record the region's nonzero bounding-box origin,
-unchanged from its input and equal to `output_value.x`/`output_value.y`.
+merging them reproduces each pair's input and output. `output_value.x` and
+`output_value.y` record the region's origin, unchanged from its input.
 `output_canvas` is `EXACT` because each output keeps its input's canvas; with
 no zero cell to crop, `FIT` would frame the same grids. Orientation is 0 in
 both states because no region is turned. The test pair follows the training
@@ -2741,21 +2635,17 @@ right reproduces only the second and third, whose inputs are top-bottom
 symmetric. These choices were fixed from the training pairs before the test
 pair was read; the puzzle is the left-right counterpart of
 `dataset.8be77c9e.json`, which stacks its grid over its top-bottom mirror
-image. The class takes only the standard entries `x`, `y`, `width`,
-`height`, `orientation`, and `volume`, in that order, where `width` and
+image. The class takes the optional `kind` first, then only the standard
+entries `x`, `y`, `width`, `height`, `orientation`, and `volume`. `width` and
 `height` are the column and row counts of the pattern's box, the nonzero
 bounding box of its input mask: 2 and 3 for the first training pattern, 2 and 1
 for the second, 1 and 1 for the third, and 3 and 3 for the test pattern;
-`volume` is the number of the pattern's cells. Like
-every class, it takes `grid` first and then `kind` as an optional parameter,
-here with the default `default`, which names no geometry, but every
-implementation passes its pattern's kind, `kind=l9100` for the four patterns,
-so no instance takes the default. It takes no
-descriptive property, with no color, parts list, or canvas size, because the
-rules need none: the pattern's cells travel in its masks,
-and the rules read the canvas's width from the solver's `canvas_width`. Each
+`volume` is the number of the pattern's cells. Every implementation passes
+`kind=l9100` for its pattern, so no instance takes the default. The class
+takes no color, parts list or canvas size. The masks carry the pattern's
+cells, and the rules read the canvas's width from `canvas_width`. Each
 implementation passes `width` and `height` right after `y`, such as
-`grid=[[7, 0], [0, 7], [7, 7]], kind=l9100, x=1, y=0, width=2, height=3, orientation=0, volume=4` for the
+`kind=l9100, x=1, y=0, width=2, height=3, orientation=0, volume=4` for the
 first training input.
 One class-level `if`, `if $Object.kind is l9100:`, selects the patterns of kind
 `l9100`, a single shape, and its two statements turn
@@ -2797,11 +2687,10 @@ each pattern keeps when it grows into its figure.
 Input masks retain each pair's full-size 3 by 3
 input canvas and output masks the complete 3 by 6 output, with zero cells
 padded `0`; with one pattern per grid, each mask equals its pair's grid, and
-merging them reproduces each pair's input and output. The
-`output_x`/`output_y` fields record the figure's nonzero bounding-box origin,
+merging them reproduces each pair's input and output. `output_value.x` and
+`output_value.y` record the figure's nonzero bounding-box origin,
 1 and 0 in the first training pair, 1 and 1 in the second, 0 and 1 in the
-third, and 0 and 0 in the test pair, equal to
-`output_value.x`/`output_value.y`, and
+third, and 0 and 0 in the test pair.
 `output_value.width`/`output_value.height` equal its size, 4 and 3, 4 and 1,
 6 and 1, and 6 and 3. `output_canvas` is `EXACT`, which keeps the input's
 3 rows and grows the composed canvas right to retain the figure, as
@@ -2836,14 +2725,11 @@ listed in reading order; no two points of a pair share a column, so their bars
 never overlap. Each output extends every point downward into a vertical bar of
 its color, from the point's row to the bottom row of the canvas, so each bar is
 1 to 3 cells tall and a point on the bottom row stays a single cell. The class
-takes the standard entries `x`, `y`, `width`, `height`, `orientation`, and
-`volume`, where `width` and `height` are the column and row counts of the
-object's box and `volume` the number of its nonzero cells, each 1, and `color`
-as its only descriptive scalar, with no canvas size. Like every class, it takes `grid` first and then `kind` as an
-optional parameter, here with the default `default`, which names no geometry,
-but every implementation passes its object's kind, `kind=l7544` for the
-eleven points, as in
-`o7ed0b8b9b5eb is Object(grid=[[6]], kind=l7544, x=2, y=0, width=1, height=1, orientation=0, volume=1, color=6)`,
+takes the optional `kind` first, then `x`, `y`, `width`, `height`,
+`orientation`, `volume`, and `color` as its only descriptive scalar, with
+no canvas size. Each point has a `width`, `height` and `volume` of 1.
+Every implementation passes `kind=l7544` for its point, as in
+`o7ed0b8b9b5eb is Object(kind=l7544, x=2, y=0, width=1, height=1, orientation=0, volume=1, color=6)`,
 so no instance takes the default.
 One class-level `if`, `if $Object.kind is l7544:`, selects the points, of kind
 `l7544`, and its statements
@@ -2876,9 +2762,8 @@ identify the geometry: `l7544` is a single point, as in
 `dataset.0ca9ddb6.json`, which each point keeps as its bar's kind. Input
 masks retain each pair's full-size,
 zero-padded input canvas; output masks retain each pair's full-size output
-canvas padded with `0` outside the bar. The `output_x`/`output_y` fields
-record the bar's nonzero bounding-box origin, equal to
-`output_value.x`/`output_value.y`, and
+canvas padded with `0` outside the bar. `output_value.x` and `output_value.y`
+record the bar's nonzero bounding-box origin, and
 `output_value.width`/`output_value.height` equal the bar's size.
 `output_canvas` is `EXACT` because each output keeps its input's canvas,
 including the empty right column of the third training output. Orientation is
@@ -2897,14 +2782,12 @@ nonzero color, and all cells of that color form one region, whether or not
 they touch: 2, 3, 1, 4, and 5 cells per pair. Each output is a horizontal bar
 of the region's color, one row high and as wide as the region's cell count,
 giving the original 1 by 2, 1 by 3, 1 by 1, 1 by 4, and 1 by 5 outputs. The
-class takes the standard entries `x`, `y`, `width`, `height`, `orientation`,
-and `volume`, where `width` and `height` are the column and row counts of the
-region's bounding box, 1 to 3 each, and `volume` the region's number of cells,
-followed by `color` as a scalar. Like every
-class, it takes `grid` first and then `kind` as an optional parameter, here
-with the default `default`, which names no geometry, but every implementation
-passes its region's kind, `kind=l9100` for each region, as in
-`oe6495176f8fb is Object(grid=[[1, 0], [0, 1]], kind=l9100, x=0, y=1, width=2, height=2, orientation=135, volume=2, color=1)`,
+class takes the optional `kind` first, then `x`, `y`, `width`, `height`,
+`orientation`, `volume` and `color`. `width` and `height` are the column
+and row counts of the region's bounding box, 1 to 3 each, and `volume` the
+region's number of cells. Every implementation passes `kind=l9100`
+for its region, as in
+`oe6495176f8fb is Object(kind=l9100, x=0, y=1, width=2, height=2, orientation=135, volume=2, color=1)`,
 so no instance takes the default.
 One class-level `if`, `if $Object.kind is l9100:`, selects the regions of kind
 `l9100`, and its statements
@@ -2927,10 +2810,9 @@ identify the geometry:
 `l9100` is a single shape, as in `dataset.28bf18c6.json`, which each region
 keeps as its bar's kind. Input masks
 retain each pair's full-size, zero-padded 3 by 3
-input canvas; output masks retain each pair's full-size output canvas. The
-`output_x`/`output_y` fields record the bar's nonzero bounding-box origin,
-equal to `output_value.x`/`output_value.y`, and
-`output_value.width`/`output_value.height` equal the bar's size.
+input canvas; output masks retain each pair's full-size output canvas.
+`output_value.x` and `output_value.y` record the bar's nonzero bounding-box
+origin, and `output_value.width`/`output_value.height` equal the bar's size.
 `output_canvas` is `FIT` because each output is cropped to the bar.
 Orientation follows each state's own shape, in degrees clockwise from north.
 In the inputs, the first training region, two cells on a falling diagonal
@@ -2966,12 +2848,10 @@ zero cells are background. Each output overlays the panels at matching panel
 coordinates and paints their union color 6, retaining a cell when either or
 both figures occupy it. Registration follows the canvas, not the figures'
 tight crops: their empty rows and columns remain aligned. The class takes
-only the standard entries `x`, `y`, `width`, `height`, `orientation`, and
-`volume`, the number of the figure's cells, and `kind`, with
-no color, panel index, cell list, or canvas-size parameter. Like every class,
-it takes `grid` first and then `kind` as an optional parameter, here with the
-default `default`, which names no geometry, but every implementation passes
-its figure's kind as a bare word, `kind=l9100` for every figure, so no
+the optional `kind` first, then `x`, `y`, `width`, `height`, `orientation`,
+and `volume`, the number of the figure's cells, with no color, panel index,
+cell list, or canvas-size parameter. Every implementation passes its figure's
+kind as a bare word, `kind=l9100` for every figure, so no
 instance takes the default. The class, the rules, and the
 implementations write every assignment with `is`, as the other datasets do: a
 bare kind reads as its own text only inside the value of an `is` assignment,
@@ -2998,13 +2878,12 @@ orientation, and kind unchanged and need no population query: the canvas
 determines registration, while identically colored masks compose the union
 regardless of their order. The rules give the same states in reverse order, in
 either instance order, and when they are declared after the instances. Native
-snapshots start with the pair's input `canvas_width` and `canvas_height`;
-input states
-run the class alone, and output states run both implementations together with
-all declarations, followed by `Object[:]`. The kind `l9100` is a single shape,
-as in `dataset.28bf18c6.json`, in both states. A kind that no rule names, such
-as the default `default` of an implementation that leaves out `kind`, or an
-invented one, is left alone; the default applies to no pair.
+snapshots start with the pair's input `canvas_width` and `canvas_height`.
+For each input state, run the class and one implementation. For output states,
+run the class, all declarations and both implementations, then `Object[:]`.
+The kind `l9100` is a single shape, as in `dataset.28bf18c6.json`, in both
+states. Other kinds, including `default` when an implementation leaves out
+`kind`, are left alone. No pair uses the default.
 Both instance masks retain their respective pair's complete canvas and
 pad every other cell with `0`; merging the input masks and the overlapping
 output masks reproduces every pair. Each output state's position equals its
@@ -3048,20 +2927,16 @@ that becomes a checkerboard, and as six columns, every other one turned upside
 down; the rules take the two bars instead, the figures seen first, each of
 which keeps its color and cell count while its cells move, and the columns
 would be finer objects than the bars, choices fixed from the training pairs
-before the test pair was read. The class takes only the standard entries `x`,
-`y`, `width`, `height`, `orientation`, and `volume`, in that order, where
+before the test pair was read. The class takes the optional `kind` first, then
+`x`, `y`, `width`, `height`, `orientation`, and `volume`, in that order, where
 `width` and `height` are the column and row counts of the bar's box, the
 nonzero bounding box of its input mask, and `volume` the number of its nonzero
-cells, 6, 1, and 6 for every bar, followed by `kind`. It takes no descriptive
+cells, 6, 1, and 6 for every bar. It takes no descriptive
 property, with no color, parts list, or canvas size, because the rules need
 none: the bar's color travels in its masks, and its share of
-the checkerboard follows from its row. Like every class, it takes `grid` first and then `kind`
-as an optional parameter, here with the default `default`,
-which names no geometry, but every implementation passes its object's kind as
-a bare word, so no instance takes the default. Each implementation passes
-its bar's `grid` first, `kind=l3058` second, and `width=6, height=1` right
-after `y`, such as
-`grid=[[9, 9, 9, 9, 9, 9]], kind=l3058, x=0, y=1, width=6, height=1, orientation=90, volume=6` for the
+the checkerboard follows from its row. Each implementation passes
+`kind=l3058` first and `width=6, height=1` right after `y`, such as
+`kind=l3058, x=0, y=1, width=6, height=1, orientation=90, volume=6` for the
 bottom bar of the first training input. One class-level conditional,
 `if $Object.kind is l3058:`, selects the bars by their kind with the
 comparison `is` of [NUC 86](../docs/nuc-0086.md), so an object of any other
@@ -3147,23 +3022,20 @@ square's eight turns and mirrors, the identity included, that reproduces every
 training pair: the third training pattern, an L symmetric across its main
 diagonal, also fits a top-bottom mirror, but the other three pairs fit only
 the quarter turn. The pattern turns as one, so each grid holds one object; the
-same rules would turn each separate piece as well. The class takes only the
-standard entries `x`, `y`, `width`, `height`, `orientation`, and `volume`, in
-that order, and `kind`, with no color, parts list, canvas size, or matrix of
-cells: the
+same rules would turn each separate piece as well. The class takes the
+optional `kind` first, then `x`, `y`, `width`, `height`, `orientation`, and
+`volume`, with no color, parts list, canvas size, or matrix of cells: the
 pattern's cells travel in its masks, its turn is its orientation, and the
 rules read the canvas's width from the solver's `canvas_width`. `width` and
 `height` are the column and row counts of the pattern's box, the nonzero
 bounding box of its input mask, 3 and 3 for every training pattern and 3 and
 2 for the test pattern, and `volume` is the number of the pattern's cells; each
 implementation passes `width` and `height` right after `y`,
-such as `width=3, height=3` for the first training input. Like every class, it
-takes `grid` first and then `kind` as an optional parameter, here with the
-default `default`, which names no geometry, but every implementation passes its
-pattern's kind as a bare word, `kind=l9100` for each pattern, so no
-instance takes the default. Every training
-pattern's box spans its canvas, 3 by 3 from the origin, 0 and 0, before and
-after the turn, so the training pairs alone also fit turning the pattern in
+such as `width=3, height=3` for the first training input. Every implementation
+passes its pattern's kind as a bare word, `kind=l9100`, so no instance takes
+the default. Every training pattern's box spans its canvas, 3 by 3 from
+the origin, 0 and 0, before and after the turn, so the training pairs
+alone also fit turning the pattern in
 place, with `orientation` alone, as `dataset.3c9b0459.json` states its half
 turn. The rules turn it about the canvas center instead, as
 `dataset.6150a2bd.json` turns its block a half turn, a choice fixed from the
@@ -3262,21 +3134,19 @@ merging masks only adds nonzero cells, so no composition of the figures' masks
 gives the cells that neither covers. Each figure therefore carries the empty
 space of its panel, read as a stencil whose holes are its empty cells, and the
 output is the overlap of the two stencils' holes, the cells through which both
-panels are open. The class takes the standard entries `x`, `y`, `width`,
-`height`, `orientation`, and `volume` first, in that order, where `width` and
+panels are open. The class takes the optional `kind` first, then `x`, `y`,
+`width`, `height`, `orientation`, and `volume`, where `width` and
 `height` are the column and row counts of the figure's box, the nonzero
 bounding box of its input mask, and `volume` the number of its nonzero cells,
-then `kind`, and then `holes`, the `[column, row]` cells of its panel that
+then `holes`, the `[column, row]` cells of its panel that
 the figure leaves empty, counted from the panel's top-left corner in reading
 order, as a list, such as `[[0, 0], [0, 1]]` for the top figure of the first
 training input. It takes no color, cell list, panel index, or canvas size.
 The figure boxes are 3 by 3, rows by columns, except the
 bottom figures of the third and fifth training pairs, 2 by 3 at `y` 4, and the
 top figure of the fifth, 3 by 2 at `x` 1; each implementation passes `width`
-and `height` right after `y`. Like every class, it takes `grid` first and then `kind` as an
-optional parameter, here with the default `default`, which names
-no geometry, but every implementation passes its figure's kind as a bare word,
-`kind=l9100` for each figure, so no instance takes the
+and `height` right after `y`. Every implementation passes its figure's kind
+as a bare word, `kind=l9100`, so no instance takes the
 default. The figures' own cells would serve as well only
 if a rule could list a panel's cells, and accepted Nucleoid has no integer
 range: `range`, `Array`, and `Object` are undefined, lists have no `keys` or
@@ -3321,9 +3191,9 @@ read those properties before the body sets them, and most states would differ.
 They leave `orientation` and `holes` unchanged and create no other property, so
 each output state adds `points` and `fill_color` to its input state's
 keys. Native snapshots start with the pair's `canvas_width` and
-`canvas_height`; input states run the class alone, and output states run both
-implementations together with all declarations, followed by `Object[:]`. Kinds
-identify the geometry: `l9100` is a single shape, as in
+`canvas_height`. For each input state, run the class and one implementation.
+For output states, run the class, all declarations and both implementations,
+then `Object[:]`. Kinds identify the geometry: `l9100` is a single shape, as in
 `dataset.28bf18c6.json` and `dataset.dae9d2b5.json`, which each figure keeps
 when it becomes the empty space that every panel shares, the cells listed in
 `points`. A kind that
@@ -3596,13 +3466,16 @@ $chart[0].Groups[1].Value | mmdc -i - -o process.pdf --pdfFit --width 1240
 The LLM finds pattern for given training input and output data and creates declarations in `nuc` lang.
 The class declaration goes in `class_declaration`, a string, and
 `declarations` holds the declarations that follow it.
-It also infers the `output_canvas` from the training pairs.
+It also infers the `output_canvas` from the training pairs. This example
+and the corner below come from `dataset.core.json`:
 
 ```json
 {
-  "class_declaration": "class Object(x: int, y: int, width: int, height: int, orientation: int, volume: int, kind: str = 'l6747', vertex_color: int, vertical_segment_color: int, horizontal_segment_color: int):\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.kind is kind\n    this.vertex_color is vertex_color\n    this.vertical_segment_color is vertical_segment_color\n    this.horizontal_segment_color is horizontal_segment_color",
+  "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, vertex_color: int, vertical_segment_color: int, horizontal_segment_color: int):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.vertex_color is vertex_color\n    this.vertical_segment_color is vertical_segment_color\n    this.horizontal_segment_color is horizontal_segment_color",
   "declarations": [
-    "if $Object.vertex_color is 9 and $Object.vertical_segment_color is 9 and $Object.horizontal_segment_color is 9:\n    $Object.marker_color is 4\n    $Object.x is $Object.x@first - 1 if $Object.orientation > 180 else $Object.x@first\n    $Object.y is $Object.y@first - 1 if $Object.orientation < 90 or $Object.orientation > 270 else $Object.y@first\n    $Object.width is $Object.width@first + 1\n    $Object.height is $Object.height@first + 1\n    $Object.volume is $Object.volume@first + 1"
+    "if $Object.volume@first is not $Object.width@first + $Object.height@first - 1:\n    throw 'Corner {{$Object.id}} must have two arms sharing one vertex'",
+    "if $Object.kind is l6747 and $Object.vertex_color is 9 and $Object.vertical_segment_color is 9 and $Object.horizontal_segment_color is 9:\n    $Object.marker_color is 4\n    $Object.x is $Object.x@first - 1 if $Object.orientation > 180 else $Object.x@first\n    $Object.y is $Object.y@first - 1 if $Object.orientation < 90 or $Object.orientation > 270 else $Object.y@first\n    $Object.width is $Object.width@first + 1\n    $Object.height is $Object.height@first + 1\n    $Object.volume is $Object.volume@first + 1",
+    "if $Object.kind is unknown:\n    $Object.volume is 0"
   ],
   "output_canvas": "EXACT"
 }
@@ -3614,12 +3487,12 @@ Nucleoid session is initialized with the declarations in order to use for identi
 
 Every `nucleoid.run` call in `ref\src\learning.ts` and `ref\src\prediction.ts` starts
 its program with two declarations of the canvas's size, ahead of the
-declarations and implementations:
+declarations and implementations. For the first pair of `dataset.core.json`:
 
 ```nuc
-canvas_width = 3
+canvas_width = 8
 
-canvas_height = 3
+canvas_height = 8
 ```
 
 Their values are the column and row counts of the training pair's
@@ -3637,17 +3510,16 @@ Based on declarations in `nuc` lang, the LLM extracts instances.
 `input_matrix` and `output_matrix` remain the complete world canvases.
 Each instance matrix keeps the full canvas of its pair's input or output
 matrix: the object's cells stay at their canvas coordinates and every other
-cell is `0`, as in the [instruction datasets](#instruction-datasets). The core,
-extension, curve, and line instruction datasets expose
-`input_x`, `output_x`, `input_y`, `output_y`, `input_orientation`, and
-`output_orientation` on each instance. The x/y fields give the zero-based
-column/row of the object's nonzero bounding-box origin within its mask; the
-orientation fields give each state's numeric angle. Core, extension, and
-line keep each object's orientation, while a curve point's rim turns it
-into a V, as the convention below describes.
-Native snapshots use `grid`, `x`, `y`, `width`, `height`, `orientation`, and
-`volume`;
-`kind` replaces `shape` with shortened identifiers such as `l6747`.
+cell is `0`, as in the [instruction datasets](#instruction-datasets).
+Native snapshots record `id`, `kind`, `x`, `y`, `width`, `height`,
+`orientation`, `volume` and the object's descriptive properties. `kind`
+identifies the shape with a short name such as `l6747`.
+Only `dataset.3aa6fb7a.json`, `dataset.dae9d2b5.json` and
+`dataset.fafffa47.json` also store `input_x`, `output_x`, `input_y`,
+`output_y`, `input_orientation` and `output_orientation` on each instance.
+These repeat the zero-based position and numeric angle from each state.
+Core, extension and line keep each object's orientation, while a curve
+point's rim turns it into a V, as the convention below describes.
 Matrices already follow the canvas axes; composition does not rotate them.
 
 Angles run clockwise from north: `N = 0`, `NE = 45`, `E = 90`, `SE = 135`,
@@ -3674,9 +3546,7 @@ object adds its clockwise turn, as in `($Object.orientation@first + 180) % 360`.
 Wherever an output's shape points another way, a class-level rule sets its
 orientation, as `$Object.orientation is 90` does for the rows that
 `dataset.a85d4709.json` paints. A line in `dataset.line.json` points toward its
-color-8 endpoint, so it needs no separate endpoint property. Implementation
-comments name the feature that sets each orientation, such as a corner's
-vertex, a row's head, or the side of a line's 8 end.
+color-8 endpoint, so it needs no separate endpoint property.
 
 | Dataset | Descriptive properties |
 | --- | --- |
@@ -3686,20 +3556,20 @@ vertex, a row's head, or the side of a line's 8 end.
 
 Color properties are categorical grid colors, not segment lengths or coordinates.
 
-Every instance has `input_value` before the class rule and `output_value`
-after it. Obtain the input snapshot using only the class declaration; the
-complete declaration set immediately applies the rules to new instances.
+Every instance has `input_value` before the class rules and `output_value`
+after them. After the canvas variables, run the class and one implementation
+for the input snapshot. For the output snapshots, run the class, all rules
+and the pair's implementations together, followed by `Object[:]`.
 Line `extension_direction` and curve `rim_color` are created
 by those rules and are absent from their input snapshots rather than filled
 with artificial defaults.
 
-The input snapshot's `grid` holds the input bounding box's cells, its `x` and
-`y` give that box's origin, its `width` and `height` give its column and row
-counts, and its `volume` the input shape's number of nonzero cells. The rules
-move the output snapshot's `x` and `y` to the output bounding box's origin,
-recorded in `output_x` and `output_y`, set its `width` and `height` to that
-box's size, and set its `volume` to the output shape's number of nonzero
-cells; no rule changes its `grid`, which keeps the input box's cells.
+The input mask holds the cells. The input snapshot's `x` and `y` give the
+nonzero bounding box's origin, `width` and `height` its column and row
+counts, and `volume` the input shape's number of nonzero cells. For drawn
+objects in the shared genesis examples, the rules place the output state's
+`x` and `y` at the output bounding box's origin, set `width` and `height` to
+its size, and set `volume` to the output shape's number of nonzero cells.
 In `dataset.core.json`, adding the exterior marker grows the corner from
 2 by 2 to 3 by 3: the rule subtracts one from the x origin for orientation
 225 or 315, and from the y origin for orientation 45 or 315.
@@ -3710,8 +3580,8 @@ or from y when it is `up`, and add one to `width` for a horizontal line or to
 origin. For curves, the rules subtract one from x for either vertex color, and
 from y only for a color-4 point, whose rim grows above it, and grow the point
 from 1 by 1 to 3 by 2.
-These offsets are already applied in the output snapshot and recorded in
-`output_x` and `output_y`; do not apply them a second time during placement.
+These offsets are already applied in the output snapshot's `x` and `y`;
+do not apply them a second time during placement.
 The inner markers in `dataset.extension.json` change neither the
 bounding-box origin nor the corner's 3 by 3 size, though each adds one cell to
 its `volume`.
@@ -3720,13 +3590,7 @@ its `volume`.
 {
   "instances": [
     {
-      "instance_name": "obj0",
-      "input_x": 5,
-      "output_x": 5,
-      "input_y": 1,
-      "output_y": 1,
-      "input_orientation": 135,
-      "output_orientation": 135,
+      "instance_name": "o7e96305711c2",
       "input_instance_matrix": [
         [0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 9, 0],
@@ -3741,7 +3605,7 @@ its `volume`.
         [0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 9, 0],
         [0, 0, 0, 0, 0, 9, 9, 0],
-        [0, 0, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 0, 0, 0, 0, 4],
         [0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0],
@@ -3894,13 +3758,7 @@ The LLM also represents identified instances in `nuc` lang. This step is crucial
 {
   "instances": [
     {
-      "instance_name": "obj0",
-      "input_x": 5,
-      "output_x": 5,
-      "input_y": 1,
-      "output_y": 1,
-      "input_orientation": 135,
-      "output_orientation": 135,
+      "instance_name": "o7e96305711c2",
       "input_instance_matrix": [
         [0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 9, 0],
@@ -3915,19 +3773,19 @@ The LLM also represents identified instances in `nuc` lang. This step is crucial
         [0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 9, 0],
         [0, 0, 0, 0, 0, 9, 9, 0],
-        [0, 0, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 0, 0, 0, 0, 4],
         [0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0]
       ],
-      "implementation": "obj0 = Object(x=5, y=1, width=2, height=2, orientation=135, volume=3, vertex_color=9, vertical_segment_color=9, horizontal_segment_color=9)",
+      "implementation": "o7e96305711c2 is Object(kind=l6747, x=5, y=1, width=2, height=2, orientation=135, volume=3, vertex_color=9, vertical_segment_color=9, horizontal_segment_color=9)",
       "input_value": {
         "height": 2,
         "horizontal_segment_color": 9,
-        "id": "obj0",
-        "orientation": 135,
+        "id": "o7e96305711c2",
         "kind": "l6747",
+        "orientation": 135,
         "vertex_color": 9,
         "vertical_segment_color": 9,
         "volume": 3,
@@ -3938,10 +3796,10 @@ The LLM also represents identified instances in `nuc` lang. This step is crucial
       "output_value": {
         "height": 3,
         "horizontal_segment_color": 9,
-        "id": "obj0",
-        "marker_color": 1,
-        "orientation": 135,
+        "id": "o7e96305711c2",
         "kind": "l6747",
+        "marker_color": 4,
+        "orientation": 135,
         "vertex_color": 9,
         "vertical_segment_color": 9,
         "volume": 4,
