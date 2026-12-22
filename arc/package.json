@@ -1,37 +1,19 @@
 {
   "name": "nuc-arc",
-  "version": "0.0.0",
-  "description": "",
-  "main": "arc.ts",
+  "private": true,
+  "workspaces": ["ref", "v1", "v2"],
   "scripts": {
-    "start": "tsx arc.ts",
-    "dataset:pdf": "tsx src/dataset/catalog.ts",
-    "build:tools": "tsc --project tools/tsconfig.json",
-    "tools": "npm run build:tools && tsx tools/server.ts",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint . --ext .ts"
+    "start": "bun --no-env-file run --cwd ref start",
+    "ref": "bun --no-env-file run --cwd ref start",
+    "v1": "bun --no-env-file run --cwd v1 start",
+    "v2": "bun --no-env-file run --cwd v2 start",
+    "dataset:pdf": "bun --no-env-file run --cwd ref dataset:pdf",
+    "typecheck": "bun --no-env-file run --filter \"nuc-arc-*\" typecheck",
+    "lint": "bun --no-env-file run --filter \"nuc-arc-*\" lint"
   },
-  "author": "Can Mingir",
-  "license": "Apache-2.0",
-  "devDependencies": {
-    "@types/node": "^22.0.0",
-    "@types/uuid": "^10.0.0",
-    "@types/wrap-ansi": "^3.0.0",
-    "@typescript-eslint/eslint-plugin": "^8.0.0",
-    "@typescript-eslint/parser": "^8.0.0",
-    "eslint": "^8.13.0",
-    "eslint-config-prettier": "^8.5.0",
-    "eslint-plugin-prettier": "^4.0.0",
-    "prettier": "^2.6.2",
-    "typescript": "^5.9.3"
-  },
-  "dependencies": {
-    "@nucleoidai/expert": "^1.0.3",
-    "@openrouter/sdk": "^1.5.127",
-    "dotenv": "^16.4.5",
-    "string-width": "^4.2.3",
-    "tsx": "^4.20.0",
-    "uuid": "^10.0.0",
-    "wrap-ansi": "^7.0.0"
+  "overrides": {
+    "cross-spawn": "7.1.2",
+    "glob": "13.0.7",
+    "ws": "8.23.4"
   }
 }

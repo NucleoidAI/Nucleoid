@@ -24,15 +24,15 @@ repair.
   checks below.
 - Read `arc/logs/<puzzle-id>.log.json` from the repository root. If the ID is
   malformed or the log is missing or empty, list the logs that exist in
-  `arc/logs/`, check how `arc/src/flow.ts` writes
+  `arc/logs/`, check how `arc/ref/src/flow.ts` writes
   logs, report that, and stop. Never guess another puzzle.
 - The current fixed pipeline writes `train.dataset`, not `calls`. Use the
   [fixed log map](#fixed-pipeline) below. The workbench paths and checks in
   this profile apply only to older logs with `calls`; see the sources at
   `a51b6d54` for those runs.
 - Record the log's size and modification time, and the Git state of what
-  produced it (`git status --short` and `git log -1` for `arc/src`,
-  `arc/agent`, `arc/arc.config.json`, the puzzle's dataset and the Nucleoid
+  produced it (`git status --short` and `git log -1` for `arc/ref`,
+  `arc/arc.config.json`, the puzzle's dataset and the Nucleoid
   runtime), so the report can say whether the code or data has changed since.
 
 ## Boundaries
@@ -47,17 +47,16 @@ repair.
   before it starts under the
   [shared confirmation rule](arc-coder.agent.md#confirm-each-paid-run).
   No other solver runs (`bun start`, `arc.ts`, `src/flow.ts`) or model calls.
-- Use a fresh scratch directory outside the checkout as the reproduction's
-  working directory. The fixed solver reads data relative to its modules but
-  writes `logs/` relative to the working directory. Keep all output there,
-  separate from the original log.
+- Use a fresh scratch copy of `arc/` outside the checkout, excluding ignored
+  files. The reference solver reads data and writes `logs/` relative to the
+  workspace, not the working directory. Keep the original log separate.
 - Never start a conductor or an agent (`src/conductor/`). Never read `.env`
   files or credentials. Add no tests.
-- You may import the pure helpers in `arc/src/domain/` and the checks in
-  `arc/src/workbench/findings.ts` to recompute exactly, and run the local
+- You may import the pure helpers in `arc/v1/src/domain/` and the checks in
+  `arc/v1/src/workbench/findings.ts` to recompute exactly, and run the local
   Nucleoid binary offline on source taken from the log
-  (`nucleoid --json <file>`, as `arc/src/nucleoid/process.ts` does). Compose
-  each program as `arc/src/nucleoid/world.ts` does, starting with
+  (`nucleoid --json <file>`, as `arc/ref/src/lib/nucleoid.ts` does). Compose
+  each program as `arc/v1/src/nucleoid/world.ts` does, starting with
   `canvas_width` and `canvas_height` of the training pair's input matrix, of
   the test input, or of the canvas that a variation's copies share. Record the
   binary's path, version and modification time; it may have been rebuilt since
@@ -91,14 +90,14 @@ repair.
 
 ### Fixed pipeline
 
-`arc/src/flow.ts` writes a log only after scoring. A failed run can leave an
+`arc/ref/src/flow.ts` writes a log only after scoring. A failed run can leave an
 older log in place. Check `puzzle_id`, the class, declarations and canvas in
 `train`, then the original pairs in `train.dataset` followed by any retained
-synthesized pairs. Compare copies with `arc/src/augmentation.ts`; only
+synthesized pairs. Compare copies with `arc/ref/src/augmentation.ts`; only
 validated copies are kept. Replay each pair and the test objects together
-per input as in `arc/src/object.ts`, using `arc/src/lib/nucleoid.ts`.
+per input as in `arc/ref/src/object.ts`, using `arc/ref/src/lib/nucleoid.ts`.
 Check `test_input_matrix` and `test_instances`, then recompute composition
-and scoring with `arc/src/lib/Matrix.ts`. `result_matrix`, `test_output_matrix`
+and scoring with `arc/ref/src/lib/Matrix.ts`. `result_matrix`, `test_output_matrix`
 (scoring only) and `difference` are top-level fields. No failure history,
 agent trace or usage is recorded. Use instance names and pair indices rather
 than call numbers, and omit agent-only checks and report fields.
@@ -199,7 +198,7 @@ Run every check that applies and record each result:
   without errors, no rule names an instance or a single case, and
   `output_canvas` agrees with the training shapes: `EXACT` keeps the input's
   canvas, and `FIT` crops. Compare the model with
-  `arc/src/dataset/dataset.<puzzle-id>.json`, when it exists, and report the
+  `arc/dataset/dataset.<puzzle-id>.json`, when it exists, and report the
   differences; the agent may state another model that is just as right.
 - **Training objects.** Every training pair has at least one instance. Its
   instance matrices keep the pair's full shapes, zero-padded at their

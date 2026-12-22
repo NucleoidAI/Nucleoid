@@ -15,7 +15,7 @@ profile; if it is not already your system prompt, delegate this request to the
 
 ## One original-pairs dataset
 
-Create exactly one canonical `arc\src\dataset\dataset.<puzzle-id>.json`.
+Create exactly one canonical `arc\dataset\dataset.<puzzle-id>.json`.
 Annotate every original `train` pair from
 `arc\data\training\<puzzle-id>.json`, in its original order, then every
 original `test` pair from the same file, in its original order. Test pairs are
@@ -36,7 +36,7 @@ test. If they do not reproduce a test pair, stop and report it instead of
 revising the rules from that pair, special-casing it, or leaving it out.
 Object identifiers remain unique across datasets. Generation produces one file
 per puzzle; the loader aggregates every JSON instruction dataset in
-`arc\src\dataset` in filename order for all runs.
+`arc\dataset` in filename order for all runs.
 
 The genesis puzzle `3aa6fb7a` is an exception. Its four shared genesis
 datasets, `dataset.core.json`, `dataset.extension.json`, `dataset.curve.json`,
@@ -84,10 +84,10 @@ feature is accepted.
 
 ## Dataset PDF
 
-`arc\dataset.pdf` shows every instruction dataset in `arc\src\dataset`: its
+`arc\dataset.pdf` shows every instruction dataset in `arc\dataset`: its
 class declaration, declarations and output canvas, and each pair's grids with
 every instance's masks and implementation. Whenever this skill writes or
-changes a dataset, the agent regenerates the PDF with `bun run dataset:pdf` in
+changes a dataset, the agent regenerates the PDF with `bun --no-env-file run dataset:pdf` in
 `arc\` once its checks pass, as the profile specifies, and never edits it by
 hand. Under external staging the caller regenerates it after integrating the
 dataset, and a `blocked` or `nucleoid_enhancement_required` handoff leaves it

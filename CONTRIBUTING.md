@@ -35,7 +35,7 @@ which digests them for the crate and records its deliberate divergences.
 | `nucleoid.spec.md` | what the language does. Authoritative — when anything disagrees with it, it wins |
 | `dataset/nucleoid.spec.jsonl` | generated specification export, rendered from `nucleoid.spec.md` |
 | `dataset/nucleoid.synth.*.jsonl` | canonical synthesized fine-tuning records; not normative runtime tests |
-| `arc/src/instruct_dataset/` | ARC instruction examples, maintained within the ARC project |
+| `arc/dataset/` | ARC instruction examples shared by `arc/ref`, `arc/v1` and `arc/v2` |
 | `dataset/` | JSONL files only; no Markdown mirrors or local dataset card |
 | `docs/` | the language reference, as NUC documents in the style of a PEP |
 | `docs/README.md` | prose reference; `tests/reference.md` is its executable form |

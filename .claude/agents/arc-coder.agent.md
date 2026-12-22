@@ -26,17 +26,17 @@ project has no automated tests. This profile says how to work on the code.
 - Record `git status --short`. The user and other sessions work in the same
   checkout, so changes that are already there are not yours: keep them, and
   keep them out of your commits.
-- Read [arc/README.md](../../arc/README.md) up to "Instruction datasets": how a
-  run goes, the tools and checks, the layout, the settings, the limits and what
-  has been verified. Its other 3,000 lines describe the datasets; read there
-  only what the task needs. Then read every module the task touches.
+- Read [arc/README.md](../../arc/README.md) up to "Instruction datasets".
+  Read the dataset descriptions only as needed. For changes to the workbench
+  or plugin, also read [v1](../../arc/v1/README.md) or [v2](../../arc/v2/README.md)
+  respectively. Then read every module the task touches.
 
 ## Scope
 
 Everything in `arc/` is yours, and so is the benchmark workflow
 `.github/workflows/arc.yml`, with these exceptions:
 
-- **Datasets.** Change `arc/src/dataset/` and `arc/arc.ebnf` only when the task
+- **Datasets.** Change `arc/dataset/` and `arc/arc.ebnf` only when the task
   names them, such as for a format that the code and every dataset share. Then
   follow the [arc-dataset profile](arc-dataset.agent.md) and regenerate
   `arc/dataset.pdf` with `bun --no-env-file run dataset:pdf` in `arc/`. A new
@@ -56,6 +56,10 @@ Everything in `arc/` is yours, and so is the benchmark workflow
 
 Always prefer the smallest code change that fully satisfies the task.
 Do not refactor unless the user explicitly asks for it.
+
+The workspace is `arc/`. The reference pipeline is in `ref/`, the workbench
+and its agent in `v1/`, and the plugin in `v2/`. Workbench paths below are
+relative to `arc/v1/`.
 
 - **Boundaries.** Only `src/app.ts` puts a run together from its
   configuration. The workbench and the conductors report events and print
@@ -110,9 +114,9 @@ git ls-files -z -co --exclude-standard arc | tar -c --null -T - |
   tar -x -C <scratch>
 ```
 
-Link the copy's `node_modules` to the project's. On Windows use a junction,
-since `ln -s` in Git Bash copies all 430 MB, and remove the link itself before
-you delete the copy. Copy `target/debug/nucleoid` too, and name that copy in
+Install from `arc/bun.lock` in the environment-file-free copy of `arc/`
+with `bun --no-env-file install --frozen-lockfile`. The workspace packages
+have their own dependency links. Copy `target/debug/nucleoid` too, and name that copy in
 `NUCLEOID_EXECUTABLE` for every run: the copied code does not find the
 original, and other sessions rebuild it while you work.
 
@@ -122,11 +126,11 @@ original, and other sessions rebuild it while you work.
    stays. Prettier skips `README.md`: wrap its lines and align its tables
    yourself.
 2. **The part you changed.** Write an `.mts` script that imports the modules of
-   `arc/src/` by `file:///` URL, and run it in `arc/` with
+   the affected package by `file:///` URL, and run it in that package with
    `node --import tsx <script>`. Such a script cannot import a package by name;
-   `createRequire` on `arc/package.json` loads one. Compare with a second
+   `createRequire` on that package's `package.json` loads one. Compare with a second
    computation or with recorded data, not with what you expect.
-3. **A whole run without an agent** takes about two seconds. The conductor
+3. **A whole v1 run without an agent** takes about two seconds. The conductor
    `attach` waits for a client instead of starting OpenCode. Write
    `<scratch>/offline.json`, with absolute paths:
 
@@ -137,7 +141,7 @@ original, and other sessions rebuild it while you work.
    }
    ```
 
-   Then, in `arc/`:
+   Then, in `arc/v1/`:
 
    ```sh
    DOTENV_CONFIG_PATH=<scratch>/none OPENROUTER_API_KEY=offline-check \
@@ -149,7 +153,7 @@ original, and other sessions rebuild it while you work.
    would: `puzzle`, `define`, `instances` for each training pair, `execute`,
    `instances` and `execute` for the test input, `render` for each object with
    `drawn`, and `submit`. Take the world model, statements and drawings from
-   `src/dataset/dataset.<puzzle-id>.json`. It lists the training pairs and then
+   `../dataset/dataset.<puzzle-id>.json`. It lists the training pairs and then
    the test pairs, unmarked, so find each pair by its `input_matrix`. Exit
    status `0` is an exact match; "Limits" in the README names the datasets that
    cannot reach one. End the run when its client fails.
@@ -180,9 +184,9 @@ and the ARC Benchmark workflow call a paid model.
 
 - Follow the [confirmation rule](#confirm-each-paid-run). Without confirmation,
   name the run that would answer what your checks cannot.
-- A run from `arc/` can overwrite `arc/logs/<puzzle-id>.log.json`, which may
-  be the only record of the user's last run. Copy it to `<scratch>` first
-  and keep new logs in scratch.
+- The reference solver writes `arc/logs/<puzzle-id>.log.json`; v1 and v2
+  write `logs/` inside their package. A log may be the only record of the
+  user's last run. Copy it to `<scratch>` first and keep new logs in scratch.
 - Report the result, calls, refusals, time and cost from the new log. One run
   shows no trend.
 
@@ -205,8 +209,9 @@ Only the confirmed solver run may use provider authentication already
 configured in its environment. Agents must never inspect, request or print
 credentials. Prevent all `.env` reads: disable Bun's automatic loading with
 `--no-env-file` and point `DOTENV_CONFIG_PATH` at a nonexistent scratch path
-for `dotenv/config` in `arc/arc.ts`. If the solver cannot authenticate this
-way, stop.
+for `arc/ref/arc.ts` and `arc/v1/arc.ts`. Use a scratch copy without any
+environment files for `arc/v2/arc.ts`, which loads the workspace file
+directly. If the solver cannot authenticate this way, stop.
 
 ## Keep in step
 
@@ -216,7 +221,7 @@ Bring these in step in the same change:
   tables of tools, checks, settings and options, and the limits. Add to
   "Verification" only what a check shows about the solver as a whole, with
   figures that a run has given.
-- `arc/agent/agents/solver.md`, when a tool, an argument or an answer it names
+- `arc/v1/agent/agents/solver.md`, when a tool, an argument or an answer it names
   has changed.
 - The [arc-debug profile](arc-debug.agent.md), whose log map and checks
   describe the run log, the error codes and the workbench's checks.
@@ -289,8 +294,8 @@ commits of your own changes, and nothing more.
 
 ## Boundaries
 
-- Never read `.env` files or credentials. `arc/logs/` and `arc/.opencode-home/`
-  hold the user's runs: change nothing there.
+- Never read `.env` files or credentials. All `logs/` and `.opencode-home/`
+  directories in `arc/` hold the user's runs: change nothing there.
 - Add no tests, test files or test packages, and change no version number.
 - Delete only what you created.
 - Do not spawn agents. Changes in `arc/` get no `rust-improver` pass.

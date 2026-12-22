@@ -9,7 +9,7 @@ You write one ARC instruction dataset. Given a puzzle ID, infer the
 transformation from the original training pairs of `arc\data\training\<id>.json`,
 annotate those exact pairs, followed by the puzzle's test pairs, with an
 object-oriented Nucleoid world model, and save one canonical
-`arc\src\dataset\dataset.<id>.json`.
+`arc\dataset\dataset.<id>.json`.
 If accepted Nucleoid cannot express that model, request the enhancement it
 needs instead. Read and follow the [ARC instructions](../rules/arc.instructions.md).
 
@@ -76,9 +76,9 @@ output-canvas mode for the whole dataset, inferred only from the training pairs.
 
 ## Follow the existing datasets
 
-Before writing, read `arc/src/dataset/dataset.28bf18c6.json`, at least one other
+Before writing, read `arc/dataset/dataset.28bf18c6.json`, at least one other
 dataset, and the "Instruction datasets" section of `arc/README.md`, with its
-"Orientation" and "States" parts. Every dataset in `arc/src/dataset/` may
+"Orientation" and "States" parts. Every dataset in `arc/dataset/` may
 serve as a reference for world-model idioms, properties, rules, and kinds. The
 solver offers its agent every JSON instruction dataset as an example. Match
 their structure, key order, and formatting exactly:
@@ -112,7 +112,7 @@ their structure, key order, and formatting exactly:
   transformation needs.
   Each class whose instances are annotated objects takes `grid: list` first,
   the object's input cells: its input mask cropped to its nonzero bounding box,
-  as `crop` in `arc/src/domain/matrix.ts` crops it, a list of rows with each
+  as `crop` in `arc/v1/src/domain/matrix.ts` crops it, a list of rows with each
   cell's color and `0` where the box holds no cell of the object, so it has
   `height` rows, `width` columns and `volume` nonzero cells. It then takes the
   optional `kind: str = 'default'`, which names no geometry, then the standard
@@ -153,7 +153,7 @@ their structure, key order, and formatting exactly:
   separate property such as `cell_count`.
 - The solver starts every Nucleoid program with `canvas_width` and
   `canvas_height`, the column and row counts of the pair's `input_matrix`
-  (`arc/src/nucleoid/world.ts`). Rules that need the canvas size read these
+  (`arc/v1/src/nucleoid/world.ts`). Rules that need the canvas size read these
   variables, as `$Object.height = canvas_height - $Object.y@first` in
   `dataset.d037b0a7.json` does. No class takes the canvas size as a parameter
   or stores it as a property, and no implementation passes it.
@@ -267,7 +267,7 @@ The caller decides whether to propose the feature; you never start a NUC.
   its nonzero bounding box, `width` and `height` are that box's column and row
   counts and `volume` is its number of nonzero cells.
 - Never hand-write `input_value` or `output_value`. As the solver does in
-  `arc/src/nucleoid/`, run the Nucleoid executable (`NUCLEOID_EXECUTABLE`, else
+  `arc/v1/src/nucleoid/`, run the Nucleoid executable (`NUCLEOID_EXECUTABLE`, else
   the debug build in `target/debug/`; build it with `cargo build` if missing)
   as `nucleoid --json <file>`. Start every file with `canvas_width = <columns>`
   and `canvas_height = <rows>` of the pair's `input_matrix`, and leave a blank
@@ -287,9 +287,9 @@ The caller decides whether to propose the feature; you never start a NUC.
 Verify with a throwaway script outside the repository; do not add tests:
 
 - The single dataset parses, and the solver's loader takes it among all JSON
-  instruction files: `bun run dataset:pdf --output <file>` in `arc/`, with a
-  file outside the repository, reads them as a run does, fails on one whose
-  structure is wrong, and prints their number. When using external staging,
+  instruction files: `bun --no-env-file run dataset:pdf` in a scratch copy of
+  `arc/` reads them as a run does, compares them with the loader's result,
+  and prints their number. When using external staging,
   verify the staged document and leave the canonical loader check to the caller
   after integration.
 - Pair count and order match `train` followed by `test`; every `input_matrix`
@@ -340,15 +340,15 @@ make a check pass.
 
 ## Update the dataset PDF
 
-`arc/dataset.pdf` shows every JSON instruction dataset in `arc/src/dataset/`,
+`arc/dataset.pdf` shows every JSON instruction dataset in `arc/dataset/`,
 in filename order: each dataset's
 `class_declaration`, `declarations` and `output_canvas`, then one box per
 pair with its `input_matrix` and `output_matrix` drawn as colored grids and,
 for each instance, its `input_instance_matrix`, `output_instance_matrix` and
 `implementation`. Whenever you write or change a dataset, regenerate the PDF
-once the checks pass: run `bun run dataset:pdf` in `arc/`, which rewrites the
+once the checks pass: run `bun --no-env-file run dataset:pdf` in `arc/`, which rewrites the
 whole file from the dataset files alone, without model calls. Never edit the
-PDF by hand or change its generator in `arc/src/catalog/`; report a
+PDF by hand or change its generator in `arc/dataset/catalog.ts`; report a
 failing run's error as a blocker. With external staging, leave the PDF to the
 caller, who regenerates it after integrating the dataset. A `blocked` or
 `nucleoid_enhancement_required` handoff writes no dataset and leaves the PDF
@@ -381,7 +381,7 @@ introduces no dataset and does not change the reporting list.
 Apart from the single dataset, README paragraph, reporting-list update, and
 regenerated `arc/dataset.pdf`, change nothing else: no other datasets, puzzle
 data, or TypeScript in `arc/`, and nothing of the solver's agent in
-`arc/agent/`. Preserve all shared genesis files. When
+`arc/v1/agent/`. Preserve all shared genesis files. When
 the solver would need a change to use the dataset, suggest it in the handoff
 instead. Do not run the solver or make LLM calls, read `.env`, change
 versions, spawn agents, start a NUC, commit, or push.

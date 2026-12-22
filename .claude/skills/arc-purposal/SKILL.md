@@ -12,7 +12,7 @@ enhancement that dataset requires, one solver run, the outcome, and its
 progress record in `arc/docs/`, then [commits and pushes](#commit-and-push)
 its changes. A requested enhancement uses the existing
 [NUC strategy bandit](#learn-the-nuc-proposal-strategy). Whenever a quote is
-used in `arc/src/dataset/`, it also triggers `/nuc-proposal` to
+used in `arc/dataset/`, it also triggers `/nuc-proposal` to
 [propose a version without it](#propose-quote-free-spellings). Whenever a
 dataset introduces new syntax, it also adds that syntax to the
 [dataset grammar](#keep-the-dataset-grammar), `arc/arc.ebnf`, which it
@@ -28,8 +28,8 @@ If you cannot launch agents, stop and report `agent_launch_unavailable`.
 
 ## Keep the solver unchanged
 
-Never change the solver in `arc/`: no `.ts` file there, such as `arc.ts` or
-`src/flow.ts`, is added, edited, or removed, nothing in `agent/`, the agent's
+Never change the solvers in `arc/`: no `.ts` file there, such as `ref/arc.ts` or
+`ref/src/flow.ts`, is added, edited, or removed, nothing in `v1/agent/`, the agent's
 instructions and its model settings, changes, and neither does any setting in
 `arc.config.json` except the solver's default puzzle, which the
 [run step](#run-the-puzzle) sets. Orchestrate the approach between
@@ -65,7 +65,7 @@ puzzle ID in every later step:
 
 1. Consider each puzzle in `arc/data/training/` except the genesis puzzle
    `3aa6fb7a` and every puzzle that already has
-   `arc/src/dataset/dataset.<puzzle-id>.json`.
+   `arc/dataset/dataset.<puzzle-id>.json`.
 2. Measure each from its `train` pairs alone, never its `test` entries: the
    cell count (rows times columns) of its largest input or output matrix, and
    the total cells across all those matrices.
@@ -86,7 +86,7 @@ solver run.
 
 ## References
 
-The workflow and its workers may use every dataset in `arc/src/dataset/` as a
+The workflow and its workers may use every dataset in `arc/dataset/` as a
 reference for structure, world-model idioms, properties, rules, and kinds.
 The solver offers its agent every JSON instruction dataset as an example,
 including the running puzzle's own annotated test pairs. That is intended
@@ -146,7 +146,7 @@ requirement to every `/arc-dataset` run too. A quote is a single- or
 double-quoted string literal that the runtime lexer reads in a code field,
 `declarations` or an instance's `implementation`; the JSON file's own quotes
 and `#` comments are not quotes. The dataset writes a literal as a bare word
-wherever the run's runtime, run as `arc/src/nucleoid/process.ts` runs it, reads
+wherever the run's runtime, run as `arc/ref/src/lib/nucleoid.ts` runs it, reads
 that word as the same value, as NUC 86, NUC 93 and NUC 94 read `right` in
 `if $Object.repeat_direction is right:`, `$Object.repeat_direction is right` and
 `$Object.repeat_direction is right if $Object.wide else down`. The arc-dataset
@@ -413,11 +413,11 @@ project versions.
 
 ## Propose quote-free spellings
 
-Whenever a quote is used in `arc/src/dataset/`, trigger `/nuc-proposal` to
+Whenever a quote is used in `arc/dataset/`, trigger `/nuc-proposal` to
 propose a version without it. After the outcome is decided and recorded, list
-every [quote](#write-the-dataset) in the datasets that `arc/src/dataset/`
+every [quote](#write-the-dataset) in the datasets that `arc/dataset/`
 holds at `HEAD` and in this invocation's kept dataset. Check each one's bare
-spelling with the accepted runtime, run as `arc/src/nucleoid/process.ts` runs
+spelling with the accepted runtime, run as `arc/ref/src/lib/nucleoid.ts` runs
 it:
 
 - **Already bare:** the bare word reads the same value, so the dataset should
@@ -483,10 +483,10 @@ the invocation.
 ## Keep the dataset grammar
 
 `arc/arc.ebnf` is the minimal grammar of the Nucleoid syntax that the
-code fields in `arc/src/dataset/` use: `declaration` derives each entry of
+code fields in `arc/dataset/` use: `declaration` derives each entry of
 `declarations`, and `implementation` each instance's `implementation`. After
 the outcome is decided and recorded, and before the progress record, bring
-it up to date with every dataset that `arc/src/dataset/` holds, this
+it up to date with every dataset that `arc/dataset/` holds, this
 invocation's kept dataset among them. Write it yourself, never through a
 worker. A withdrawn dataset changes nothing, and a grammar that already fits
 stays as it is.
@@ -506,7 +506,7 @@ stays as it is.
   it, as after a dataset is replaced or respelled.
 - **Keep its style:** W3C EBNF with `::=`, syntax rules named after those of
   `docs/nucleoid.ebnf`, uppercase lexical rules, and no comments.
-- **Verify offline:** every program in `arc/src/dataset/` derives from
+- **Verify offline:** every program in `arc/dataset/` derives from
   `declaration` or `implementation`, and removing or narrowing any
   alternative, optional part or repetition rejects at least one of them.
   Check both in the session workspace, for example with a throwaway
@@ -580,14 +580,14 @@ nothing.
    A conflict on the solver's default puzzle keeps the value the working tree
    held before the pull: this invocation's puzzle ID, or a later session's.
 2. Stage, by explicit path, only what this invocation changed and kept in the
-   primary checkout: `arc/src/dataset/dataset.<puzzle-id>.json`, its
+   primary checkout: `arc/dataset/dataset.<puzzle-id>.json`, its
    paragraph in `arc/README.md`, its entry in `.github/workflows/arc.yml`,
    the default puzzle in `arc/arc.config.json` while it names this puzzle,
    `arc/arc.ebnf` when the [grammar step](#keep-the-dataset-grammar)
    changed it, `arc/dataset.pdf`, regenerated with `bun run dataset:pdf`
    right before staging, and `arc/docs/ARC-NUC-<puzzle-id>.md`. A withdrawn
    dataset, and the paragraph and entry withdrawn with it, stay out. The PDF
-   shows every dataset, so when `arc/src/dataset/` also holds dataset changes
+   shows every dataset, so when `arc/dataset/` also holds dataset changes
    this commit leaves out, such as another session's, leave the PDF out and
    report it. When a path also holds changes this invocation did not make,
    such as the pre-existing changes recorded at the start or another

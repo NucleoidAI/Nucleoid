@@ -52,7 +52,7 @@ Follow `.claude/CLAUDE.md`, the
   the declarative statements at that level. Never start from pixels; go down
   to pixel-level objects only when the big picture cannot express what the
   training pairs show, and never steer a worker finer than that.
-- Whenever a quote is used in `arc/src/dataset/`, trigger `/nuc-proposal` to
+- Whenever a quote is used in `arc/dataset/`, trigger `/nuc-proposal` to
   propose a version without it, under the skill's
   [quote step](../skills/arc-purposal/SKILL.md#propose-quote-free-spellings).
   A quote is a quoted string literal in a code field.
@@ -73,11 +73,11 @@ Follow `.claude/CLAUDE.md`, the
   `arc/arc.ebnf` yourself after the outcome, under the skill's
   [grammar step](../skills/arc-purposal/SKILL.md#keep-the-dataset-grammar),
   and keep that grammar minimal: it derives exactly the syntax the datasets
-  in `arc/src/dataset/` use, each alternative, optional part and repetition
+  in `arc/dataset/` use, each alternative, optional part and repetition
   only as wide as some program uses it, and a form leaves once no dataset
   uses it. Verify both offline, never with a repository test.
 - Never change the solver in `arc/`, neither its TypeScript nor its agent in
-  `arc/agent/`, except that before the run you make the puzzle the solver's
+  `arc/v1/agent/`, except that before the run you make the puzzle the solver's
   default puzzle in `arc/arc.config.json` under the skill's
   [run step](../skills/arc-purposal/SKILL.md#run-the-puzzle).
   Orchestrate the approach between `arc-dataset` and `nuc-proposal` alone, and

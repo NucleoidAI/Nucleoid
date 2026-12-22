@@ -1,0 +1,18 @@
+{
+  "extends": "../ref/tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "rootDir": "..",
+    "outDir": "node_modules/.cache/arc",
+    "tsBuildInfoFile": "node_modules/.cache/arc.tsbuildinfo"
+  },
+  "include": [
+    "../ref/src/lib/Matrix.ts",
+    "../ref/src/lib/terminal.ts",
+    "../ref/src/lib/milestone.ts",
+    "../ref/src/lib/nucleoid.ts",
+    "../dataset/dataset.ts"
+  ]
+}
