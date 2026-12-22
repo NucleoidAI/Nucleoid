@@ -75,6 +75,17 @@ overrides the repository's `target/debug/nucleoid` executable.
 without solving a puzzle. `bun --no-env-file run dataset:pdf` rebuilds the
 catalog without calling a model.
 
+Each solver holds all the code it runs. No file in `ref/`, `v1/`, `v2/` or
+`v3/` imports from another solver's directory, and no TypeScript, lint or
+format setting or package script of one names a path in another. v1's
+`src/reporting/run-log.ts`, the helpers in `v2/src/lib/` and `v3/src/lib/`,
+and v3's pipeline began as copies, so a change to one solver does not reach
+the others. What the solvers share lies outside their directories: `data/`,
+`dataset/` with its loader `dataset/dataset.ts`, `arc.ebnf`, `.env` and the
+Nucleoid executable. The catalog `dataset/catalog.ts` is not a solver: it
+uses the reference solver's terminal and PDF writers and runs through
+`ref`'s `dataset:pdf` script.
+
 ### Reference solver
 
 The following terminal and pipeline notes describe the reference solver.
@@ -3416,7 +3427,7 @@ config:
 ---
 flowchart TD
     CLI(["ARC workspace · arc/package.json"])
-    CLI -->|puzzle ID| Log["ref/src/lib/run-log.ts<br/>v1: v1/src/reporting/run-log.ts<br/>v3: v3/src/lib/run-log.ts<br/>Archive the previous log and<br/>checkpoint progress at each step"]
+    CLI -->|puzzle ID| Log["The solver's own run-log.ts<br/>ref/src/lib · v1/src/reporting<br/>v2/src/lib · v3/src/lib<br/>Archive the previous log and<br/>checkpoint progress at each step"]
     Log -->|v1| V1["v1/arc.ts → v1/src/flow.ts<br/>Open an agent workbench"]
     Log -->|v3| V3["v3/arc.ts → v3/src/app.ts<br/>Run v3/src/flow.ts in this process"]
     Log -->|start or ref| Ref["ref/arc.ts → ref/src/flow.ts<br/>Call OpenRouter directly"]
@@ -3451,8 +3462,8 @@ flowchart TD
     class Error failed
 ```
 
-`ref/src/flow.ts` and `v2/src/flow.ts` use `ref/src/lib/milestone.ts`
-for the terminal display and `ref/src/lib/pipeline-log.ts` for
+`ref/src/flow.ts` and `v2/src/flow.ts` each use the `milestone.ts` of
+their own `src/lib/` for the terminal display and its `pipeline-log.ts` for
 [run checkpoints](#run-logs-and-retries). They share two training retries
 across pairs and allow two retries of a failed rules execution per test input.
 In v1, `src/flow.ts` forwards conductor and

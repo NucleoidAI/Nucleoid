@@ -17,8 +17,12 @@ Set-Location .\arc
 bun --no-env-file install --frozen-lockfile
 ```
 
-Paths below are relative to `arc/v2/`. The solver uses the matrix, milestone,
-terminal and Nucleoid helpers in `../ref/src/lib/`. `NUCLEOID_EXECUTABLE`
+Paths below are relative to `arc/v2/`. v2 holds all the code it runs and
+imports none from another solver: its matrix, milestone, terminal, Nucleoid
+and run-log helpers are in `src/lib/`. They began as copies of the reference
+solver's helpers, so a change to another solver no longer reaches v2. The
+workspace still shares the puzzles, the instruction datasets with their
+loader, the grammar and the Nucleoid executable. `NUCLEOID_EXECUTABLE`
 overrides the default `../../target/debug/nucleoid` executable.
 
 Set `OPENROUTER_API_KEY` in the process environment or in the optional,
@@ -113,9 +117,9 @@ in order with zero transparent. `FIT` crops the merged grid; `EXACT` retains
 its canvas. Placements exceeding 1,000 rows or columns are refused before
 padding.
 
-`src/flow.ts` calls the milestones in `../ref/src/lib/milestone.ts` as
-results arrive, including grouped grids, implementations, states, usage,
-retries and comparisons.
+`src/flow.ts` calls the milestones in `src/lib/milestone.ts` as results
+arrive, including grouped grids, implementations, states, usage, retries and
+comparisons.
 `src/usage.ts` observes the SDK's response stream without a second request.
 `opencode.json` pins OpenRouter's `qwen/qwen4-35b-a3b` to `coreweave/bf16` with
 the same sampling and JSON output settings as `ref`. The host uses a temporary
@@ -134,7 +138,8 @@ annotated pairs. This is not a held-out benchmark.
 
 ## Offline development
 
-In `arc/v2/`, `bun --no-env-file run typecheck` checks the shared helpers and
-dataset loader under the reference solver's TypeScript settings, then v2
-under strict settings. `bun --no-env-file run lint` checks ESLint and
-Prettier. Neither command starts OpenCode or calls a model.
+In `arc/v2/`, `bun --no-env-file run typecheck` checks the matrix, terminal,
+milestone and Nucleoid helpers in `src/lib/` and the shared dataset loader
+under the relaxed settings of `tsconfig.arc.json`, then the rest of v2 under
+strict settings. `bun --no-env-file run lint` checks ESLint and Prettier.
+Neither command starts OpenCode or calls a model.

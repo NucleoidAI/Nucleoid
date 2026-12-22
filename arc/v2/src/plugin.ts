@@ -1,7 +1,7 @@
 import { Model, Plugin, Rpc } from "@opencode/plugin";
 import * as z from "zod";
-import type { PipelineLog } from "../../ref/src/lib/pipeline-log.ts";
-import { exceptionOf } from "../../ref/src/lib/run-log.ts";
+import type { PipelineLog } from "./lib/pipeline-log.ts";
+import { exceptionOf } from "./lib/run-log.ts";
 import config from "../opencode.json" with { type: "json" };
 import { solve, type Trace } from "./flow.ts";
 import { messageOf, ProblemSchema, SolutionSchema } from "./types.ts";

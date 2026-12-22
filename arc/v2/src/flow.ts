@@ -1,9 +1,9 @@
 import * as z from "zod";
-import * as Matrix from "../../ref/src/lib/Matrix.ts";
-import * as milestone from "../../ref/src/lib/milestone.ts";
-import type { PipelineLog } from "../../ref/src/lib/pipeline-log.ts";
-import { exceptionOf } from "../../ref/src/lib/run-log.ts";
-import * as terminal from "../../ref/src/lib/terminal.ts";
+import * as Matrix from "./lib/Matrix.ts";
+import * as milestone from "./lib/milestone.ts";
+import type { PipelineLog } from "./lib/pipeline-log.ts";
+import { exceptionOf } from "./lib/run-log.ts";
+import * as terminal from "./lib/terminal.ts";
 import * as augmentation from "./augmentation.ts";
 import * as nucleoid from "./nucleoid.ts";
 import { Queries, QueryError, type Operation } from "./queries.ts";

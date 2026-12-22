@@ -1,5 +1,5 @@
 import * as z from "zod";
-import * as runtime from "../../ref/src/lib/nucleoid.ts";
+import * as runtime from "./lib/nucleoid.ts";
 import {
   StateSchema,
   type Encoded,
@@ -8,7 +8,7 @@ import {
   type State,
 } from "./types.ts";
 
-export { version } from "../../ref/src/lib/nucleoid.ts";
+export { version } from "./lib/nucleoid.ts";
 
 const failure = "Nucleoid execution failed: ";
 

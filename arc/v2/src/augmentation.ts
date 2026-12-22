@@ -1,4 +1,4 @@
-import * as Matrix from "../../ref/src/lib/Matrix.ts";
+import * as Matrix from "./lib/Matrix.ts";
 import type { Draft, Grid, Instance, Pair, Rules } from "./types.ts";
 
 export function copies(pair: Pair): Draft[] {

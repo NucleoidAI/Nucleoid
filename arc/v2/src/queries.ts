@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as z from "zod";
 import { document } from "../../dataset/dataset.ts";
-import * as Matrix from "../../ref/src/lib/Matrix.ts";
+import * as Matrix from "./lib/Matrix.ts";
 import { CodeSchema, GridSchema, RulesSchema, StateSchema } from "./types.ts";
 import type {
   Draft,

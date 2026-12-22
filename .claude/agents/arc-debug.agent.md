@@ -30,8 +30,9 @@ repair.
   substitute a different puzzle, version or history entry.
 - Record the log's size and modification time, and the Git state of what
   produced it (`git status --short` and `git log -1` for the selected solver,
-  its configuration, the shared helpers, the puzzle's dataset and the Nucleoid
-  runtime), so the report can say whether the code or data has changed since.
+  its configuration, the shared dataset loader, the puzzle's dataset and the
+  Nucleoid runtime), so the report can say whether the code or data has
+  changed since.
 
 ## Boundaries
 
@@ -87,9 +88,9 @@ repair.
 ## Log map
 
 Check the `solver`, `puzzle_id`, `started_at`, `updated_at`, `status` and
-last `stage` from the solver's run log before interpreting a result:
-`arc/v1/src/reporting/run-log.ts` in v1, `arc/v3/src/lib/run-log.ts` in v3,
-`arc/ref/src/lib/run-log.ts` in `ref` and v2.
+last `stage` from the solver's own run log before interpreting a result:
+`src/reporting/run-log.ts` in `arc/v1/`, `src/lib/run-log.ts` in `arc/ref/`,
+`arc/v2/` and `arc/v3/`.
 `running` is a checkpoint, possibly from a forced stop. `failed` has `error`
 and `exception`; inspect the earlier `events` too, not just the last error.
 Neither is a scored result. `completed` is not necessarily correct or even
@@ -99,29 +100,28 @@ because a failed run could leave an older log in place.
 
 ### Fixed pipeline
 
-`ref` and `v2` use `arc/ref/src/lib/pipeline-log.ts`, and `v3` its own copy
-in `arc/v3/src/lib/`. Inspect `train`
-for rules, canvas and `dataset` in training order. Check `current_attempt` if
-present, rejected `attempts` (including the final failure), and `executed`
-events for successes. Match phase, pair, attempt and instance names. Compare
-copy states, validations, exceptions and the retained `synthesized` pairs
-with the selected solver's `src/augmentation.ts`. The retained pairs also
-join `train.dataset` after synthesis. Look for `plugin_failed` in v2 for
-the exception before RPC translation.
+`ref`, `v2` and `v3` each use the `src/lib/pipeline-log.ts` of their own
+directory. Inspect `train` for rules, canvas and `dataset` in training order.
+Check `current_attempt` if present, rejected `attempts` (including the final
+failure), and `executed` events for successes. Match phase, pair, attempt and
+instance names. Compare copy states, validations, exceptions and the retained
+`synthesized` pairs with the selected solver's `src/augmentation.ts`. The
+retained pairs also join `train.dataset` after synthesis. Look for
+`plugin_failed` in v2 for the exception before RPC translation.
 
 v3 runs its own copy of v2's pipeline: `arc/v3/src/flow.ts` with its
 `src/augmentation.ts` and `src/nucleoid.ts`. Read its log as a v2 log
-without `plugin_failed`. It
-asks each model step in an OpenCode session of its own, with the skill that
-`arc/v3/src/skills.ts` maps the step's operation to. A session that ends
-without a text answer, as after a tool call, shows as `invalid_json` for its
-operation.
+without `plugin_failed`. It asks each model step in an OpenCode session of
+its own, with the skill that `arc/v3/src/skills.ts` maps the step's
+operation to. A session that ends without a text answer, as after a tool
+call, shows as `invalid_json` for its operation.
 
 Replay each input's objects together as in `arc/ref/src/object.ts` or the
-`src/nucleoid.ts` of v2 or v3. Check `test_input_matrix`, `test_instances` and
-`result_matrix` at the top level or per entry of `tests`. Recompute composition
-and scoring with `arc/ref/src/lib/Matrix.ts`. Top-level `difference` is the
-total across scored inputs when all are labelled. Omit agent-only checks.
+`src/nucleoid.ts` of v2 or v3. Check `test_input_matrix`, `test_instances`
+and `result_matrix` at the top level or per entry of `tests`. Recompute
+composition and scoring with the solver's own `src/lib/Matrix.ts`. Top-level
+`difference` is the total across scored inputs when all are labelled. Omit
+agent-only checks.
 
 ### Workbench
 

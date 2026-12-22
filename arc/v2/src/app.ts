@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { OpenCode } from "@opencode/sdk";
 import * as z from "zod";
-import { PipelineLog } from "../../ref/src/lib/pipeline-log.ts";
+import { PipelineLog } from "./lib/pipeline-log.ts";
 import config from "../opencode.json" with { type: "json" };
 import { compare, preview, usage, type Trace } from "./flow.ts";
 import { arc, arcPlugin, model } from "./plugin.ts";
