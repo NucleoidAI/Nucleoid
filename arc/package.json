@@ -1,12 +1,13 @@
 {
   "name": "nuc-arc",
   "private": true,
-  "workspaces": ["ref", "v1", "v2"],
+  "workspaces": ["ref", "v1", "v2", "v3"],
   "scripts": {
     "start": "bun --no-env-file run --cwd ref start",
     "ref": "bun --no-env-file run --cwd ref start",
     "v1": "bun --no-env-file run --cwd v1 start",
     "v2": "bun --no-env-file run --cwd v2 start",
+    "v3": "bun --no-env-file run --cwd v3 start",
     "dataset:pdf": "bun --no-env-file run --cwd ref dataset:pdf",
     "typecheck": "bun --no-env-file run --filter \"nuc-arc-*\" typecheck",
     "lint": "bun --no-env-file run --filter \"nuc-arc-*\" lint"

@@ -1,0 +1,30 @@
+{
+  "name": "nuc-arc-v3",
+  "private": true,
+  "description": "The fixed ARC solver as one OpenCode skill for each model step",
+  "type": "module",
+  "scripts": {
+    "start": "tsx arc.ts",
+    "typecheck": "tsc --build",
+    "lint": "eslint . && prettier --check ."
+  },
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=24.11.1"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.4.5",
+    "@opencode/sdk": "2.4.5",
+    "tsx": "^4.20.0",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9",
+    "@types/node": "^22",
+    "eslint": "^9",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8"
+  }
+}

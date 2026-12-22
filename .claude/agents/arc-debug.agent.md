@@ -24,10 +24,10 @@ repair.
   checks below.
 - Read `<puzzle-id>.log.json` in `arc/logs/` for `ref` (the default).
   When the user names `v1`, use `arc/v1/logs/` or its configured `paths.logs`;
-  for `v2`, use `arc/v2/logs/`. If the ID is malformed or the log is missing
-  or empty, list available IDs in that directory, check the selected solver's
-  writer, report that, and stop. Never substitute a different puzzle, version
-  or history entry.
+  for `v2`, use `arc/v2/logs/`, and for `v3`, `arc/v3/logs/`. If the ID is
+  malformed or the log is missing or empty, list available IDs in that
+  directory, check the selected solver's writer, report that, and stop. Never
+  substitute a different puzzle, version or history entry.
 - Record the log's size and modification time, and the Git state of what
   produced it (`git status --short` and `git log -1` for the selected solver,
   its configuration, the shared helpers, the puzzle's dataset and the Nucleoid
@@ -64,9 +64,9 @@ repair.
 ## Honest scoring
 
 - A scored log holds `test_output_matrix` at the top level, in each scored
-  entry of `tests` in v2, or in `outcome` in v1. Read that grid only after
-  the prediction is frozen, to score it and locate its mismatches. A failed
-  run's log never holds the expected grid there.
+  entry of `tests` in v2 and v3, or in `outcome` in v1. Read that grid only
+  after the prediction is frozen, to score it and locate its mismatches. A
+  failed run's log never holds the expected grid there.
 - `calls` holds it too when the agent read the running puzzle's own dataset
   in full with `examples`: the test pairs are annotated there. A run whose
   `few_shot.examples` names that dataset had it in the model's context from
@@ -97,14 +97,21 @@ because a failed run could leave an older log in place.
 
 ### Fixed pipeline
 
-`ref` and `v2` use `arc/ref/src/lib/pipeline-log.ts`. Inspect `train` for
-rules, canvas and `dataset` in training order. Check `current_attempt` if
+`ref`, `v2` and `v3` use `arc/ref/src/lib/pipeline-log.ts`. Inspect `train`
+for rules, canvas and `dataset` in training order. Check `current_attempt` if
 present, rejected `attempts` (including the final failure), and `executed`
 events for successes. Match phase, pair, attempt and instance names. Compare
 copy states, validations, exceptions and the retained `synthesized` pairs
 with the selected solver's `src/augmentation.ts`. The retained pairs also
 join `train.dataset` after synthesis. Look for `plugin_failed` in v2 for
 the exception before RPC translation.
+
+v3 runs v2's pipeline: `arc/v2/src/flow.ts` with v2's `src/augmentation.ts`
+and `src/nucleoid.ts`. Read its log as a v2 log without `plugin_failed`. It
+asks each model step in an OpenCode session of its own, with the skill that
+`arc/v3/src/skills.ts` maps the step's operation to. A session that ends
+without a text answer, as after a tool call, shows as `invalid_json` for its
+operation.
 
 Replay each input's objects together as in `arc/ref/src/object.ts` or
 `arc/v2/src/nucleoid.ts`. Check `test_input_matrix`, `test_instances` and
