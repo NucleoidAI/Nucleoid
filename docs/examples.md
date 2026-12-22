@@ -6169,6 +6169,28 @@ report
   [NUC 177](nuc-0177.md) and the
   [root contract](../nucleoid.spec.md#f-strings-and-string-templates).
 
+## All-equal quantifiers
+
+**All-equal quantifiers keep the one-color rows of a grid live**
+
+```nuc
+grid = [[3, 3, 3], [3, 0, 3]]
+solid = grid.filter(row -> every equal c in row: c)
+assert: solid, [[3, 3, 3]]
+grid.push([0, 0, 0])
+assert: solid.length, 2
+grid.shift()
+solid
+# return: [[0,0,0]]
+```
+
+- `every equal c in row: c` holds for a row whose cells all show one
+  color, so the filter keeps `[3, 3, 3]` and drops `[3, 0, 3]`. `every`
+  spells `all` here, as it does in every quantifier.
+- `solid` follows the grid: a pushed row of zeros joins it, and shifting
+  the first row away leaves only the zeros. See [NUC 250](nuc-0250.md)
+  and the [root contract](../nucleoid.spec.md#all-equal-quantifiers).
+
 ## Interpolated lists and objects as JSON
 
 **JSON interpolations keep a stock report live**

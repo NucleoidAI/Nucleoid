@@ -317,6 +317,9 @@ impl Parser {
         if let Some(distinct) = self.distinct_quantified()? {
             return Ok(Some(distinct));
         }
+        if let Some(equal) = self.equal_quantified()? {
+            return Ok(Some(equal));
+        }
         if let Some(counted) = self.counted()? {
             return Ok(Some(counted));
         }

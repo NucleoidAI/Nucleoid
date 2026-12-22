@@ -26669,6 +26669,70 @@ assert(prices["\$usd"], 1)
 assert(prices["\$\{eur\}"], 2)"#);
 }
 
+/// Nucleoid keeps all equal quantifiers live over a list and a class's instances
+#[rustfmt::skip]
+#[test]
+fn keeps_all_equal_quantifiers_live_over_a_list_and_a_class_s_instances() {
+    let mut run = runner();
+    run(r#"class Item
+xs = [1, 6, 11]
+aligned = all equal v in xs: v % 5
+mono = all equal i in Item: i.currency
+assert: [aligned, mono], [true, true]
+a = Item(currency="EUR")
+Item(currency="USD")
+xs.push(3)
+assert: [aligned, mono], [false, false]
+a.currency = "USD"
+xs.pop()
+assert: [aligned, mono], [true, true]
+Item(currency="GBP")
+[aligned, mono]
+# return: [true,false]"#);
+}
+
+/// Nucleoid reads an enclosing binder in the key of an all equal quantifier
+#[rustfmt::skip]
+#[test]
+fn reads_an_enclosing_binder_in_the_key_of_an_all_equal_quantifier() {
+    let mut run = runner();
+    run(r#"class Player
+ann = Player(answers=["b", "c"])
+Player(answers=["b", "d"])
+asked = [0]
+unanimous = all q in asked: all equal p in Player: p.answers[q]
+assert: unanimous, true
+asked.push(1)
+assert: unanimous, false
+ann.answers = ["b", "d"]
+assert: unanimous, true
+Player(answers=["a", "d"])
+unanimous
+# return: false"#);
+}
+
+/// Nucleoid applies all equal quantifiers in class level rules and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn applies_all_equal_quantifiers_in_class_level_rules_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Person
+class Team
+ann = Person(zone=1)
+bo = Person(zone=1)
+red = Team(members=[ann, bo])
+$Team.local = all equal m in $Team.members: m.zone
+shared = all equal p in Person: p.zone
+assert: [red.local, shared], [true, true]
+assert: (why red.local).map(s -> s.node), ["red.local", "red.members", "ann.zone", "bo.zone"]
+try: bo.zone = 2; assert: [red.local, shared], [false, false]; throw 1 catch: assert: error, 1
+assert: [red.local, shared], [true, true]
+Person(zone=3)
+blue = Team(members=[ann])
+[red.local, blue.local, shared]
+# return: [true,true,false]"#);
+}
+
 /// Nucleoid renders interpolated lists and objects as JSON
 #[rustfmt::skip]
 #[test]

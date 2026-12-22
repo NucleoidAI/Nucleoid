@@ -10696,6 +10696,241 @@ t.promote(bob)
   specify the executable behavior. `tests/all_distinct_quantifiers.rs`
   executes the rest, the native REPL's buffering included.
 
+## All-equal quantifiers
+
+- [NUC 250](docs/nuc-0250.md) adds the all-equal quantifier
+  `all equal NAME in COLLECTION: KEY` and its `every equal` spelling
+  beside the quantifiers of [Quantifiers](#quantifiers) and
+  [All-distinct quantifiers](#all-distinct-quantifiers). It is `true` when
+  every member of the collection gives the same key and `false` otherwise:
+  with `xs = [1, 6, 11]`, `all equal v in xs: v % 5` is `true`, as every
+  item leaves `1`, while `all equal v in xs: v % 3` is `false`. Over two
+  members it is `true` exactly where `all distinct` over the same members
+  and key is `false`. No token, keyword, error type or message is added,
+  and `equal` stays an ordinary identifier.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before: the accepted passes and the
+  runs of [Uniqueness quantifiers](#uniqueness-quantifiers) and the runs
+  before them, with every retry pass, probe and tentative statement they
+  hold. Only when all of them fail, and the tokens hold the name `all` or
+  `every` directly followed by the name `equal`, a name and the keyword
+  `in`, or a template, f-string or string template whose text holds
+  `equal`, the input is read once more, in an all-equal run after the
+  uniqueness runs, with everything the first uniqueness run reads and with
+  all-equal quantifiers, in every pass, probe, tentative statement and
+  interpolation. When that run fails too, and the tokens also hold the `;`
+  of [argument rows](#semicolon-separated-argument-rows), or a template
+  whose text holds `;`, the input is read once more, with everything the
+  second uniqueness run reads, argument rows among them, and with all-equal
+  quantifiers. The first success is the result. When both fail, the input
+  reports the error of the accepted sequence unchanged. So every input that
+  the accepted parser parses keeps its parse and behavior: the keyless
+  `r = all equal v in xs` and `r = every equal v in xs`, which read the
+  class reference `all equal` of
+  [Any and all class references](#any-and-all-class-references) with the
+  membership test `v in xs` juxtaposed and raise
+  `ReferenceError("equal is not defined")` unless a class or variable
+  `equal` exists; `r = all equal v xs: v`, the guarded
+  `r = all equal v in xs if v > 0: v` and `r = all equal v in lambda: v`,
+  which read the same class reference; `all equal in xs: equal > 0`, a
+  quantifier whose binder is named `equal`; `equal` as a variable, a
+  function, a class, a property or a method; and
+  `` `${all equal v in xs: v}` ``, whose interpolation reads the variable
+  `all`. `parse_expression` keeps returning the class reference `$equal`
+  for `all equal v in xs: v`, its accepted result.
+- **Recognition.** In the all-equal runs an all-equal quantifier starts
+  where an operand begins, outside the top level of an interpolation, when
+  these follow each other: the name `all` or `every`, the name `equal`, a
+  binder name, the keyword `in`, a complete collection and the `:` that
+  ends it. The parser reads them tentatively, and when any part is missing
+  or does not parse it consumes nothing and reads the tokens as the
+  accepted parser does, so a keyless `all equal v in xs` keeps its reading
+  there too. After the colon the key is required. The binder may itself be
+  named `equal`, as in `all equal equal in xs: equal`, which keys each
+  member by itself.
+- **One binder and no guard.** The collection ends at the quantifier's own
+  `:` and holds no top-level `if` or `,`, so an all-equal quantifier takes
+  neither the guard of [Guarded quantifiers](#guarded-quantifiers) nor the
+  binder groups of [Quantifier binder groups](#quantifier-binder-groups):
+  `r = all equal v in xs if v > 0: v` keeps reading the class reference,
+  and `ok = all equal a in xs, b in xs: a` keeps its accepted error. State
+  a guard with a filtered collection, as in
+  `all equal i in Item.filter(.open): i.currency`.
+- **Interpolations.** At the top level of an interpolation of a template,
+  f-string or string template an all-equal quantifier is not read:
+  `` `${all equal v in xs: v}` ``, whose trailing tokens are ignored, still
+  renders the variable `all`, and `"${all equal v in xs: v}"` and
+  `f"{all equal v in xs: v}"` keep their accepted errors. Parenthesize the
+  quantifier there, as in `` `${(all equal v in xs: v)}` ``,
+  `"${(all equal v in xs: v)}"` and `f"{(all equal v in xs: v)}"`.
+- **Mustache groups never read all-equal quantifiers,** in any pass or run
+  of their own parse sequence, so a group whose text holds one keeps its
+  text, as a group that none of its passes reads does under
+  [Mustache string interpolation](#mustache-string-interpolation):
+  `"{{all equal v in xs: v}}"` and `"{{(all equal v in xs: v)}}"` are
+  those strings.
+- **The collection and the key** read as a quantifier's collection and
+  condition. The collection is a complete expression that ends at the
+  quantifier's own `:`, parsed like the source of a `for` header, and a
+  collection that ends with the name `lambda`, whose colon an accepted
+  lambda owns, does not start an all-equal quantifier. The key is a
+  complete expression that extends as far right as possible, so
+  `x and all equal v in xs: v.a or v.b` keys each member by `v.a or v.b`;
+  in a statement header or another clause, the clause's own `:` ends it.
+  Parenthesize an all-equal quantifier to combine it with what follows. It
+  is one logical line; parentheses and brackets continue it across lines.
+- **Meaning.** The collection is evaluated once and yields the members that
+  `all` ranges over: a declared class yields its instances in population
+  order and depends on the population, and a list, including a reasoning
+  selection such as `why c`, yields its items. A null or undefined
+  collection evaluates no key and yields undefined, which a declaration
+  stores as `null`. Any other value, a string included, raises
+  `TypeError("<collection> is not a collection")`, naming the collection's
+  path or canonical source.
+- A collection with fewer than two members gives `true` without evaluating
+  a key. Otherwise the keys are evaluated once each, in member order, with
+  the binder bound to the member in a new innermost frame, each spending
+  one step as a quantifier's test does. Each key after the first is
+  compared with the first key as soon as it is evaluated, and the
+  quantifier is `false` at the first key that does not match it; the
+  members after that key are not visited, so their keys are never
+  evaluated, make no change, add no dependency and cannot raise.
+- A key's evaluation can change an object that the first key or a key
+  that matched it holds, as the key itself or inside a list. So when the
+  quantifier has evaluated every key without finding a mismatch, it
+  compares the first key again, as they stand after the last evaluation,
+  with each later key that is an object or holds one inside at most 64
+  nested lists, and is `false` when one of them no longer matches and
+  `true` otherwise. Any other key compares the same way whatever later keys
+  change. A mismatch at which the quantifier stops therefore holds when it
+  is found, and whenever every key is evaluated, the quantifier is `true`
+  exactly when every key matches the first as they stand after the last
+  evaluation: with `o = {k: 1}`, `p = {k: 1}` and `q = {k: 1}`, keys that
+  return `o`, then `p`, and then set `p.k = 2` and return `q` give `false`.
+- Keys match as the values of
+  [List and population distinct values](#list-and-population-distinct-values)
+  match: a later key matches the first when a list of the first key
+  `includes` it, under the deep equality of `assert`, `includes` and
+  `indexOf`. So `1`, `"1"` and `true` are three keys and `"go"` and `"GO"`
+  two; `null` and undefined are one key, and so are `0` and `-0`; NaN
+  matches nothing, not even another NaN; lists match when their items
+  match in order, and objects when they hold matching values for the same
+  defined properties, in any order; an instance matches only itself;
+  functions and regular expressions match nothing, so two members whose
+  key is the same function are not all-equal. Comparing keys reads them
+  without subscribing to their properties, as `distinct` does.
+- So over a list or an instance list, with a key that reads only the binder
+  and state names, an all-equal quantifier gives what
+  `COLLECTION.distinct(NAME -> KEY).length <= 1` gives whenever it
+  evaluates every key, except that it evaluates no key after the first
+  mismatch where that spelling evaluates every key, and evaluates no key of
+  a collection with one member, whose key that spelling evaluates. A key
+  that the quantifier does not evaluate makes no change and does not
+  raise, so where such a key would change objects that the keys hold until
+  they all match, the quantifier is `false` and that spelling `true`, and
+  where it would raise, the quantifier is `false` and that spelling raises.
+  A stored declaration whose evaluation read a null binding or property,
+  the binder bound to a null member included, settles to `null`, as with
+  `all`, so with `xs = [null]` the quantifier stores `true`, and with
+  `xs = [1, 2, null]` it stores `false`, where that spelling, whose
+  callback reads the null member, stores `null`. Over exactly two members
+  an all-equal quantifier is `true` where `all distinct` over the same
+  members and key is `false`, and `false` where it is `true`.
+- The key is evaluated in place, not as a function call: it reads enclosing
+  binders, so all-equal quantifiers nest in either part of another
+  quantifier, function, lambda and callback parameters and locals, `this`
+  or `self`, and the instance of a class-level rule. So
+  `all q in asked: all equal p in Player: p.answers[q]` holds when every
+  player gave the same answer to every asked question, where
+  `all q in asked: Player.distinct(p -> p.answers[q]).length <= 1` raises
+  `ReferenceError("q is not defined")`. The binder shadows an outer name
+  only inside the key and is not defined after the quantifier, and
+  functions called from the key still do not see it. `.value` adds no
+  dependency: in the collection it is frozen when a declaration is stored,
+  and in the key it is read at each evaluation.
+- A declaration that holds an all-equal quantifier stays live: it follows
+  the collection, the population and every name and property that the
+  evaluated keys read, so a new or deleted instance, a list mutation or a
+  change to a property that an evaluated key reads re-evaluates it.
+  Class-level rule validation treats the binder as bound inside the key and
+  checks every other name of the collection and the key when the rule is
+  declared, and a `$Class` property that they read takes part in
+  `TypeError("Circular Dependency")` checks. Each instance evaluates its own
+  all-equal quantifier. One whose collection or key contains a reasoning
+  operation is a reasoning observer. An error raised by either part
+  propagates through the existing transaction, so a failed standing
+  re-evaluation rolls back the change that triggered it.
+- **Where it stands.** An all-equal quantifier is an operand wherever an
+  `all` quantifier is: assignments, returns, colon-led `assert:` statements,
+  call arguments, list items, object values, subscripts, conditional
+  expressions, arrow, lambda and named-function bodies, class-level rules,
+  other quantifiers' collections, guards and conditions, comprehension and
+  `for` guards, `while` conditions, and statement headers with or without
+  their own colon, such as `if all equal v in xs: v.zone:`, the colon-free
+  `if` of [NUC 49](docs/nuc-0049.md), `else if` and the direct alternatives
+  of [NUC 43](docs/nuc-0043.md). Inside an if statement `every equal`
+  reads the quantifier, as `every v in xs: v > 0` does there, never the
+  `every NAME` class reference that raises
+  `SyntaxError("Use all instead of every inside if")`. The
+  direct-alternative header scan of the parser counts a top-level `all` or
+  `every`, the name `equal`, a binder name and `in` as an opener whose colon
+  is not the suite colon, as it counts a top-level `all`.
+- **Interactive input.** The header scan of the line REPL and the
+  workspace reads tokens alone and does not count an all-equal quantifier,
+  so the interactive interfaces treat its colon as at the accepted
+  revision. A header whose suite colon ends the line, such as
+  `if all equal v in xs: v:`, and a header whose quantifier is
+  parenthesized, such as `if (all equal v in xs: v)`, open their block as
+  every header does. A colon-free `if` header with an unparenthesized
+  all-equal quantifier, such as `if all equal v in xs: v`, opens none: the
+  line REPL runs it alone when it starts an input, which reports the error
+  of the accepted revision, and then runs its indented body as an input of
+  its own, and neither the line REPL nor the workspace indents the line
+  after such an `if` or `else if` header. Write the suite colon or the
+  parentheses there. Files, `--stdin`, a workspace submission and the
+  lines of a block the line REPL already buffers read a colon-free header
+  over a body indented by hand as everywhere else.
+- An all-equal quantifier renders canonically and grouped as
+  `(all equal NAME in COLLECTION:KEY)`, its `every equal` spelling
+  included, in graph keys, the `rule` that `why` and `affects` report and
+  error messages, so `mono = all equal i in Item: i.currency` renders as
+  `mono = (all equal i in Item:i.currency)`. Used as an assignment target,
+  as in `(all equal x in xs: x) = 3`, it raises
+  `SyntaxError("Cannot assign to (all equal x in xs:x)")` when the
+  statement runs, and `delete all equal x in xs: x` raises
+  `SyntaxError("Cannot delete (all equal x in xs:x)")` when it runs.
+  Unparenthesized, `all equal x in xs: x = 3` keys each member by the
+  assignment `x = 3`, as the key extends as far right as possible.
+- Only inputs that failed to parse at the accepted revision change: there
+  `ok = all equal v in xs: v` and `ok = every equal v in xs: v` raised
+  `SyntaxError("Unexpected keyword 'in'")`. Because the all-equal runs keep
+  the accepted error, a malformed all-equal quantifier reports the error of
+  the accepted sequence, such as `SyntaxError("Unexpected keyword 'in'")`
+  for `ok = all equal v in xs:` and
+  `SyntaxError("Expected ':' but found identifier 'v'")` for the header
+  `if all equal v in xs:` followed by an indented suite, and so does an
+  all-equal quantifier nested more deeply than the expression nesting limit
+  allows. A line keeps the reading of the run that parses its program, so
+  in a program that only an all-equal run parses, the keyless
+  `r = all equal v in xs` is the accepted juxtaposition and raises
+  `ReferenceError("equal is not defined")` when it runs, and
+  `r = all equal x in all Foo: c` is an all-equal quantifier over `$Foo`
+  with the key `c`, while alone it keeps its accepted reading and raises
+  `ReferenceError("equal is not defined")`.
+- **Limitations.** Only `all` and `every` take `equal`, and only the word
+  `equal` does. After `any`, `none`, `the`, `most`, `one`, `first`,
+  `last`, `count`, `those` and the counting quantifiers' words the name
+  `equal` keeps its accepted reading and error, as `same` does after `all`:
+  `any equal v in xs: v` and `all same v in xs: v` keep
+  `SyntaxError("Unexpected keyword 'in'")`. Some two members differing is
+  `not all equal v in xs: v`.
+- The three entries beginning
+  `Nucleoid keeps all equal quantifiers live over a list and a class's instances`
+  through
+  `Nucleoid applies all equal quantifiers in class level rules and rolls back a failed statement`
+  specify the executable behavior. `tests/all_equal_quantifiers.rs`
+  executes the rest, piped line REPL sessions included.
+
 ## Plural descriptions
 
 - [NUC 228](docs/nuc-0228.md) adds the plural description
@@ -38840,6 +39075,58 @@ assert(sign(), "\$\{x\}")
 assert(sign("EUR"), "EUR")
 assert(prices["\$usd"], 1)
 assert(prices["\$\{eur\}"], 2)
+---
+# Nucleoid keeps all equal quantifiers live over a list and a class's instances
+
+class Item
+xs = [1, 6, 11]
+aligned = all equal v in xs: v % 5
+mono = all equal i in Item: i.currency
+assert: [aligned, mono], [true, true]
+a = Item(currency="EUR")
+Item(currency="USD")
+xs.push(3)
+assert: [aligned, mono], [false, false]
+a.currency = "USD"
+xs.pop()
+assert: [aligned, mono], [true, true]
+Item(currency="GBP")
+[aligned, mono]
+# return: [true,false]
+---
+# Nucleoid reads an enclosing binder in the key of an all equal quantifier
+
+class Player
+ann = Player(answers=["b", "c"])
+Player(answers=["b", "d"])
+asked = [0]
+unanimous = all q in asked: all equal p in Player: p.answers[q]
+assert: unanimous, true
+asked.push(1)
+assert: unanimous, false
+ann.answers = ["b", "d"]
+assert: unanimous, true
+Player(answers=["a", "d"])
+unanimous
+# return: false
+---
+# Nucleoid applies all equal quantifiers in class level rules and rolls back a failed statement
+
+class Person
+class Team
+ann = Person(zone=1)
+bo = Person(zone=1)
+red = Team(members=[ann, bo])
+$Team.local = all equal m in $Team.members: m.zone
+shared = all equal p in Person: p.zone
+assert: [red.local, shared], [true, true]
+assert: (why red.local).map(s -> s.node), ["red.local", "red.members", "ann.zone", "bo.zone"]
+try: bo.zone = 2; assert: [red.local, shared], [false, false]; throw 1 catch: assert: error, 1
+assert: [red.local, shared], [true, true]
+Person(zone=3)
+blue = Team(members=[ann])
+[red.local, blue.local, shared]
+# return: [true,true,false]
 ---
 # Nucleoid renders interpolated lists and objects as JSON
 

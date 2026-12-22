@@ -27,6 +27,7 @@ pub mod parameter;
 pub mod parser;
 mod plural;
 pub mod quantified;
+mod quantifier;
 pub mod reason;
 mod set_operation;
 mod subscript;
@@ -40,6 +41,7 @@ pub use destructured::ListPattern;
 pub use parameter::ParameterDefault;
 pub use parser::{Program, parse, parse_expression, parse_program};
 pub use plural::BinderGroup;
+pub use quantifier::Quantifier;
 pub use set_operation::SetOperation;
 pub use subscript::Axis;
 pub use transitive::Repetition;
@@ -50,7 +52,6 @@ use crate::reasoning::Stage;
 pub(crate) use analysis::{
     collect_assigned_names, collect_read_roots, find_class_reference_statement,
 };
-use lexer::{Keyword, Token};
 pub use typed::Ast;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -399,52 +400,6 @@ impl Noun {
             "max" => Some(Noun::Max),
             "min" => Some(Noun::Min),
             "mode" => Some(Noun::Mode),
-            _ => None,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Quantifier {
-    All,
-    Any,
-    None,
-    The,
-    Most,
-    Distinct,
-    First,
-    Last,
-    Count,
-    One,
-}
-
-impl Quantifier {
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Quantifier::All => "all",
-            Quantifier::Any => "any",
-            Quantifier::None => "none",
-            Quantifier::The => "the",
-            Quantifier::Most => "most",
-            Quantifier::Distinct => "all distinct",
-            Quantifier::First => "first",
-            Quantifier::Last => "last",
-            Quantifier::Count => "count",
-            Quantifier::One => "one",
-        }
-    }
-
-    #[must_use]
-    pub fn starting(word: &Token, binder: &Token, keyword: &Token) -> Option<Quantifier> {
-        match (word, binder, keyword) {
-            (Token::Identifier(word), Token::Identifier(_), Token::Keyword(Keyword::In)) => {
-                match word.as_str() {
-                    "all" | "every" => Some(Quantifier::All),
-                    "any" => Some(Quantifier::Any),
-                    _ => None,
-                }
-            }
             _ => None,
         }
     }

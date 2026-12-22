@@ -3837,6 +3837,17 @@ count = 4
 assert(greeting, "Hi Ada, you have 4 new messages")
 assert(note, "Ada has 8 points")
 ---
+# Nucleoid states that every member gives the same key with all equal
+
+words = ["prefix", "prefab", "press"]
+shared = k -> all equal w in words: w[:k]
+assert: [shared(3), shared(4)], [true, false]
+words.pop()
+assert: shared(4), true
+words.push("pretty")
+[shared(3), shared(4)]
+# return: [true,false]
+---
 # Nucleoid interpolates lists and objects as JSON
 
 scores = [[2, 2], [2, 3]]

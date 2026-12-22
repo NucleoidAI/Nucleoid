@@ -38,6 +38,7 @@ pub(super) fn guarded(quantifier: Quantifier, guard: Option<Expr>, condition: Ex
         | Quantifier::The
         | Quantifier::Most
         | Quantifier::Distinct
+        | Quantifier::Equal
         | Quantifier::First
         | Quantifier::Last
         | Quantifier::Count

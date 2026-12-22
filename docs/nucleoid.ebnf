@@ -267,7 +267,7 @@ returnValues
  *   arrow or function literal, a throwExpression, a quantified,
  *   countingQuantifier, percentageQuantifier, noneQuantifier,
  *   uniquenessQuantifier, definiteDescription, mostQuantifier,
- *   allDistinctQuantifier,
+ *   allDistinctQuantifier, allEqualQuantifier,
  *   pluralDescription, ordinalDescription or countDescription, a
  *   conditional of either spelling, or the right operand of COALESCE, OR_OR
  *   or OR. The operand a value ends with is found in the tree, following
@@ -531,9 +531,9 @@ elseClause
    header rejects top-level ';', ':=', DEDENT and EOF; ':' belonging to a
    conditional, a quantifier or, in the runs that read them, a
    countingQuantifier, a noneQuantifier, a uniquenessQuantifier, a
-   definiteDescription, a mostQuantifier, an allDistinctQuantifier, a
-   percentageQuantifier, a pluralDescription, an ordinalDescription or a
-   countDescription stays in the header. */
+   definiteDescription, a mostQuantifier, an allDistinctQuantifier, an
+   allEqualQuantifier, a percentageQuantifier, a pluralDescription, an
+   ordinalDescription or a countDescription stays in the header. */
 directCondition
     ::= clauseExpression COLON? indentedBlock elseClause?
 
@@ -1504,6 +1504,7 @@ primary
       | atVariable
       | quantified
       | allDistinctQuantifier
+      | allEqualQuantifier                                  /* in the equal runs (NUC 250) */
       | countingQuantifier
       | percentageQuantifier
       | noneQuantifier
@@ -1650,10 +1651,10 @@ quantified
  *   over Expr::Unary with UnaryOp::Not, or with LogicalOp::And. Rendering,
  *   graph keys and the 'rule' text are that tree's.
  * - noneQuantifier, uniquenessQuantifier, definiteDescription,
- *   mostQuantifier, allDistinctQuantifier, countingQuantifier,
- *   percentageQuantifier, pluralDescription, ordinalDescription and
- *   countDescription take no guard; an IF after their collection keeps its
- *   accepted reading and error.
+ *   mostQuantifier, allDistinctQuantifier, allEqualQuantifier,
+ *   countingQuantifier, percentageQuantifier, pluralDescription,
+ *   ordinalDescription and countDescription take no guard; an IF after
+ *   their collection keeps its accepted reading and error.
  */
 quantifierGuard
     ::= IF clauseExpression                    /* lowered into the condition */
@@ -1681,9 +1682,9 @@ quantifierGuard
  * - Each group after the first is read inside one level of the nesting
  *   guard, so too many groups raise "Expressions are nested too deeply".
  * - noneQuantifier, uniquenessQuantifier, definiteDescription,
- *   mostQuantifier, allDistinctQuantifier, countingQuantifier,
- *   percentageQuantifier, ordinalDescription and countDescription take no
- *   binderGroup; a COMMA
+ *   mostQuantifier, allDistinctQuantifier, allEqualQuantifier,
+ *   countingQuantifier, percentageQuantifier, ordinalDescription and
+ *   countDescription take no binderGroup; a COMMA
  *   after their collection keeps its accepted reading and error. A
  *   pluralDescription reads groups of its own, which it lists as records
  *   instead of nesting.
@@ -2146,6 +2147,64 @@ allDistinctQuantifier
     ::= (ALL | EVERY) 'distinct' name IN clauseExpression COLON expression   /* Expr::Quantified with Quantifier::Distinct */
 
 /*
+ * All-equal-quantifier contract (NUC 250):
+ * - It is read only in the equal runs of the parse-pass contract, where an
+ *   operand begins outside the top level of an interpolation, after
+ *   allDistinctQuantifier and before countingQuantifier. A mustache group
+ *   never reads it.
+ * - 'equal' is a NAME token, not a word token, and stays an ordinary name
+ *   everywhere else. Lexical prefix: ALL or EVERY, the NAME 'equal', a name
+ *   and IN, one after another, as in allDistinctQuantifier. A name, not IN,
+ *   follows the ALL or EVERY, so the prefix of quantified never matches it,
+ *   while a binder named 'equal', as in 'all equal in xs: equal > 0', is
+ *   quantified as before. The parser's recognition and the directCondition
+ *   lookahead use that prefix, and that lookahead counts it as an opener
+ *   whose COLON is not the suite colon, as it counts the prefix of
+ *   quantified.
+ * - The native REPL's colon-free header scan, which also sets the
+ *   indentation of the workspace's next line, does not check this prefix,
+ *   so the interactive interfaces treat a header that holds one as at the
+ *   accepted revision: in the line REPL, 'if all equal v in xs: v:' and
+ *   'if (all equal v in xs: v)' open a buffered block, while a colon-free
+ *   'if all equal v in xs: v' that starts an input runs alone and reports
+ *   the accepted error, and neither interface indents the line after such
+ *   a colon-free 'if' or 'else if' header.
+ * - Tentative reading: as in allDistinctQuantifier, the collection is a
+ *   clauseExpression that ends at COLON and does not end with LAMBDA. When
+ *   it is missing or does not parse, the reading consumes nothing and the
+ *   tokens keep the accepted reading, the spelledClass 'all equal' or
+ *   'every equal' with the rest juxtaposed, so 'all equal v in xs' without
+ *   COLON stays the two statements 'all equal' and 'v in xs'. An IF or a
+ *   COMMA after the collection ends it before COLON, so a guard or a
+ *   binderGroup keeps its accepted reading and error. A collection nested
+ *   beyond MAX_NESTING does not parse either, so it falls back in the same
+ *   way. Each tentative reading runs once per token position, nesting
+ *   depth and item mode, and shares its memo with noneQuantifier,
+ *   definiteDescription, mostQuantifier and allDistinctQuantifier, whose
+ *   prefixes start at other names or hold another NAME after ALL or EVERY.
+ * - Inside an ifStmt, an EVERY that starts the lexical prefix and whose
+ *   tentative reading succeeds builds the quantifier, not the misplaced
+ *   EVERY spelledClass; when the reading falls back, the spelledClass and
+ *   its "Use all instead of every inside if" are as before.
+ * - After COLON the key is required and the reading is kept; the key is an
+ *   expression in the enclosing context, as the condition of quantified is.
+ * - It builds Expr::Quantified with Quantifier::Equal and the key as its
+ *   condition, EVERY building the same node, and renders
+ *   '(all equal NAME in COLLECTION:KEY)'. It evaluates the collection once,
+ *   as quantified does; with fewer than two members it is true without
+ *   evaluating a key, and otherwise it evaluates the keys in member order,
+ *   is false at the first key that does not match the first key under the
+ *   deep equality of distinct, and never evaluates the keys after it. When
+ *   it has evaluated every key, it compares the first key again, as they
+ *   stand, with each later key that is an object or holds one, so it is
+ *   then true exactly when every key matches the first after the last
+ *   evaluation, as a distinct count of at most one finds them, and false
+ *   otherwise.
+ */
+allEqualQuantifier
+    ::= (ALL | EVERY) 'equal' name IN clauseExpression COLON expression   /* Expr::Quantified with Quantifier::Equal */
+
+/*
  * Spelled-class contract (NUC 98, NUC 104):
  * - EVERY, ANY or ALL and the name token after it, where an operand begins
  *   outside the top level of an interpolation, build Expr::ClassRef(name),
@@ -2154,6 +2213,8 @@ allDistinctQuantifier
  * - Not when IN follows the name, which is quantified and keeps its
  *   priority; not, in the distinct run, where the tentative reading of an
  *   allDistinctQuantifier succeeds, which keeps its priority there too;
+ *   not, in the equal runs, where the tentative reading of an
+ *   allEqualQuantifier succeeds, which keeps its priority there as well;
  *   not when the name is IS, so 'every is v', 'any is v' and
  *   'all is v' stay an isAssignment or comparison of the first name; and
  *   not when COLON follows the name outside a clause, so the name keeps
@@ -3299,6 +3360,34 @@ REGEX_ESCAPE
  * parse_expression returns the name 'one' for 'one x in xs: x', its
  * accepted reading, while it reads '(one x in xs: x)' as a
  * uniquenessQuantifier.
+ * Only when that entire sequence fails, the uniqueness runs included where
+ * they run, and the tokens hold ALL or EVERY directly followed by the NAME
+ * 'equal', a name and IN, or a template whose text holds 'equal', the
+ * whole sequence runs once more from a fresh parser, with the original
+ * tokens and physical-line metadata, reading everything the uniqueness run
+ * reads and the allEqualQuantifier of NUC 250: the equal run. It runs
+ * whether or not the uniqueness runs did, and it does not read the
+ * argumentRows of the argument-row run. Every restart, rewind, probe,
+ * tentative statement, range run and ISOLATED run of that run reads those
+ * twenty-seven, the twenty-six of the uniqueness run and the
+ * allEqualQuantifier; the interpolations of templates read them all but
+ * the memberCondition. Its first success is the result. When it fails too,
+ * and the tokens hold SEMI whose innermost open bracket is an LPAREN, or a
+ * template whose text holds ';', the whole sequence runs once more from a
+ * fresh parser, with the original tokens and physical-line metadata,
+ * reading everything the rowed uniqueness run reads and the
+ * allEqualQuantifier: the rowed equal run. Every restart, rewind, probe,
+ * tentative statement, range run and ISOLATED run of that run reads those
+ * twenty-three, the twenty-two of the rowed uniqueness run and the
+ * allEqualQuantifier; the interpolations of templates read them all but the
+ * memberCondition. Its first success is the result. When it fails too, the
+ * input reports the error above, unchanged, so the equal runs never change
+ * a diagnostic: 'ok = all equal v in xs:' keeps the accepted "Unexpected
+ * keyword 'in'" at line 1, column 21. Every input that an earlier run
+ * parses keeps its parse, and so does every expressionInput that one
+ * parses: parse_expression returns the spelledClass 'all equal' for
+ * 'all equal v in xs: v', its accepted reading, while it reads
+ * '(all equal v in xs: v)' as an allEqualQuantifier.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -3327,8 +3416,8 @@ REGEX_ESCAPE
  * the group run, the return run, the distinct run, the percentage run, the
  * conditional-member run, the path-group run, the plural run, the
  * argument-row run, the assignment run, the ordinal run, the tally run,
- * the abbreviation run, the operator runs or the uniqueness runs, even in
- * a program that those runs read, so a group such as
+ * the abbreviation run, the operator runs, the uniqueness runs or the
+ * equal runs, even in a program that those runs read, so a group such as
  * '{{(none x in xs: x)}}' is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
  * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
@@ -3344,8 +3433,9 @@ REGEX_ESCAPE
  * '{{(() -> { t = 1, 2; return t })()}}' (NUC 230),
  * '{{(first x in xs: x)}}' (NUC 232),
  * '{{(count x in xs: x)}}' (NUC 235), '{{x > 0 and < 10}}' (NUC 241),
- * '{{(+)(1, x)}}' (NUC 243) and '{{(one x in xs: x)}}' (NUC 245), while
- * '{{ {...o}.a }}' interpolates.
+ * '{{(+)(1, x)}}' (NUC 243), '{{(one x in xs: x)}}' (NUC 245) and
+ * '{{(all equal x in xs: x)}}' (NUC 250), while '{{ {...o}.a }}'
+ * interpolates.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -3446,6 +3536,9 @@ REGEX_ESCAPE
  * all distinct n in s: k   -> Expr::Quantified with Quantifier::Distinct and
  *                             the condition k, in the distinct run
  *                             (NUC 204); also every distinct n in s: k.
+ * all equal n in s: k      -> Expr::Quantified with Quantifier::Equal and
+ *                             the condition k, in the equal runs
+ *                             (NUC 250); also every equal n in s: k.
  * exactly p% n in s: c     -> Expr::Counted with Counting::ExactlyPercent,
  *                             in the percentage run (NUC 217); also
  *                             at least p% n in s: c and at most p% n in s: c
@@ -3621,7 +3714,7 @@ REGEX_ESCAPE
  * parser\expression.rs and parser\comprehension.rs and the 'lambda' header
  * colon in parser\statement.rs.
  * Every quantifiers, spelled class references and predicate sentences:
- * Quantifier::starting in src\lang\ast\mod.rs, spelledClass in
+ * Quantifier::starting in src\lang\ast\quantifier.rs, spelledClass in
  * parser\primary.rs and predicateSentence in parser\predicate.rs, which
  * parser\statement.rs consults after an expression statement's head.
  * Guarded for loops: the guard and its deeper suite in parser\control.rs.
@@ -3725,7 +3818,7 @@ REGEX_ESCAPE
  * parser\source.rs, with the mode carried through every restart there,
  * the range run in parser\range.rs and interpolations in
  * parser\template.rs, and the accepted runs that mustache groups keep in
- * parser\braces.rs; Quantifier::None in src\lang\ast\mod.rs and the
+ * parser\braces.rs; Quantifier::None in src\lang\ast\quantifier.rs and the
  * evaluation in src\lang\ast\quantified.rs.
  * Indexed repeat loops: the Indexed mode, the gate, the tentative header
  * and the refused names in parser\indexed.rs, which parser\statement.rs
@@ -3765,7 +3858,7 @@ REGEX_ESCAPE
  * parser\source.rs, with the run carried whole through every restart
  * there, the range run in parser\range.rs and interpolations in
  * parser\template.rs, and the accepted runs that mustache groups keep in
- * parser\braces.rs; Quantifier::The in src\lang\ast\mod.rs and the
+ * parser\braces.rs; Quantifier::The in src\lang\ast\quantifier.rs and the
  * evaluation in src\lang\ast\quantified.rs.
  * Semicolon-separated list rows: the Rows mode, the gate and the row
  * readings in parser\rows.rs, which listDisplay in parser\list.rs consults
@@ -3807,7 +3900,7 @@ REGEX_ESCAPE
  * carried whole through every restart there, the range run in
  * parser\range.rs and interpolations in parser\template.rs, and the
  * accepted runs that mustache groups keep in parser\braces.rs;
- * Quantifier::Most in src\lang\ast\mod.rs and the evaluation in
+ * Quantifier::Most in src\lang\ast\quantifier.rs and the evaluation in
  * src\lang\ast\quantified.rs, with the counting loop it shares with
  * Expr::Counted.
  * Throw expressions: the Throws mode, the gate and thrown_or, which reads
@@ -3863,11 +3956,11 @@ REGEX_ESCAPE
  * same prefix checked by the native REPL's header scan in
  * src\continuation.rs; the distinct run in parser\source.rs, after the
  * return run, carried whole like it, with Run::DISTINCT in parser\run.rs;
- * Quantifier::Distinct in src\lang\ast\mod.rs, its word in Quantifier's
- * as_str and so its rendering in generator\shown.rs, and the evaluation in
- * src\lang\ast\quantified.rs, which compares the keys with keep_distinct
- * in src\lang\ast\object\equality.rs, the comparison that distinct uses,
- * and, once every key is evaluated, compares again in
+ * Quantifier::Distinct in src\lang\ast\quantifier.rs, its word in
+ * Quantifier's as_str and so its rendering in generator\shown.rs, and the
+ * evaluation in src\lang\ast\quantified.rs, which compares the keys with
+ * keep_distinct in src\lang\ast\object\equality.rs, the comparison that
+ * distinct uses, and, once every key is evaluated, compares again in
  * distinct_as_they_stand the keys in which holds_object there finds an
  * object.
  * Percentage quantifiers: the Percentages mode, the gate and percentage_in
@@ -3972,7 +4065,7 @@ REGEX_ESCAPE
  * src\continuation.rs; the ordinal run in parser\source.rs, after the
  * assignment run, carried whole like it, with Run::ORDINAL in
  * parser\run.rs; Quantifier::First and Quantifier::Last in
- * src\lang\ast\mod.rs and the walk of found_member in
+ * src\lang\ast\quantifier.rs and the walk of found_member in
  * src\lang\ast\quantified.rs.
  * Count descriptions: the Tallies mode, the gate and the opener test in
  * parser\tallies.rs; binder_word_at, the lexical prefix, the tentative
@@ -3984,7 +4077,7 @@ REGEX_ESCAPE
  * prefix checked by the native REPL's header scan in src\continuation.rs;
  * the tally run in parser\source.rs, after the ordinal run, with
  * Run::TALLIED in parser\run.rs; Quantifier::Count in
- * src\lang\ast\mod.rs and the walk of holding, which majority and the
+ * src\lang\ast\quantifier.rs and the walk of holding, which majority and the
  * counting quantifiers share, in src\lang\ast\quantified.rs.
  * Abbreviated combined comparisons: the Abbreviations mode, the token and
  * template gate, the continued-comparison search and its qualification,
@@ -4017,11 +4110,32 @@ REGEX_ESCAPE
  * attempt_uniqueness_runs in parser\source.rs, after the operator runs,
  * whose failures report the accepted error, with Run::UNIQUE and
  * Run::ROWED_UNIQUE in parser\run.rs; attempt_pair in parser\source.rs,
- * which attempt_operator_runs and attempt_uniqueness_runs share, tries a
- * rowed run only after its plain run fails and only when the tokens
- * mention argument rows; Quantifier::One in src\lang\ast\mod.rs, the guard
- * arm it shares with the other guardless quantifiers in parser\guards.rs,
- * and the walk of holding in src\lang\ast\quantified.rs, compared with
- * UNIQUE. The native REPL's header scan in src\continuation.rs is
- * unchanged.
+ * which attempt_operator_runs, attempt_uniqueness_runs and
+ * attempt_equal_runs share, tries a rowed run only after its plain run
+ * fails and only when the tokens mention argument rows; Quantifier::One in
+ * src\lang\ast\quantifier.rs, the guard arm it shares with the other
+ * guardless quantifiers in parser\guards.rs, and the walk of holding in
+ * src\lang\ast\quantified.rs, compared with UNIQUE. The native REPL's
+ * header scan in src\continuation.rs is unchanged.
+ * All-equal quantifiers: the Equals mode, the gate mentions_equals and the
+ * opener test equal_at in parser\equals.rs, which read the lexical prefix
+ * through mentions_qualified, qualified_at and qualified_prefix, the
+ * opener test and tentative reading that parser\distincts.rs shares with
+ * all-distinct quantifiers; equal_quantified, which parser\primary.rs
+ * consults after the all-distinct quantifier and before the counting
+ * quantifier, and equal_at, which the directCondition lookahead in
+ * parser\control.rs consults for its openers; the equal run and the rowed
+ * equal run in attempt_equal_runs in parser\source.rs, after the
+ * uniqueness runs, whose failures report the accepted error, with
+ * Run::EQUAL and Run::ROWED_EQUAL in parser\run.rs and the attempt_pair
+ * that the operator and uniqueness runs share; Quantifier::Equal in
+ * src\lang\ast\quantifier.rs, its word in Quantifier's as_str and so its
+ * rendering in generator\shown.rs, the guard arm it shares with the other
+ * guardless quantifiers in parser\guards.rs, and all_equal in
+ * src\lang\ast\quantified.rs, which compares each key with the first by
+ * deep_equal in src\lang\ast\object\equality.rs, the comparison that
+ * distinct uses, and, once every key is evaluated, compares the first
+ * again in equal_as_they_stand with the keys in which holds_object finds
+ * an object.
+ * The native REPL's header scan in src\continuation.rs is unchanged.
  */

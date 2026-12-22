@@ -4520,9 +4520,33 @@ mug.tag
   literals keep their behavior.
 - Both class-level rules follow every change: a new price and a new
   currency reach the tag and the label of every item. A list or an object
-  interpolated in the new forms renders as JSON, as the next section shows,
+  interpolated in the new forms renders as JSON, as
+  [its section](#interpolated-lists-and-objects-as-json) shows,
   and `\$` writes a dollar sign. See the
   [root contract](nucleoid.spec.md#f-strings-and-string-templates).
+
+## All-equal quantifiers
+
+**All-equal quantifiers tell when every die shows the same face**
+
+```nuc
+dice = [5, 5, 5, 2]
+matched = all equal d in dice: d
+assert: matched, false
+dice.pop()
+assert: matched, true
+dice.push(1)
+matched
+# return: false
+```
+
+- [NUC 250](docs/nuc-0250.md) adds `all equal NAME in COLLECTION: KEY`,
+  which holds when every member of the collection gives the same key as
+  the first. Each die's key here is its face, so the `2` breaks it.
+- `matched` is live: popping the `2` leaves three fives, and pushing a
+  `1` breaks it again. The key is stated once, where the accepted
+  spelling counts the distinct faces with `dice.distinct().length <= 1`.
+  See the [root contract](nucleoid.spec.md#all-equal-quantifiers).
 
 ## Interpolated lists and objects as JSON
 

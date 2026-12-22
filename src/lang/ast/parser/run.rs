@@ -7,6 +7,7 @@ use super::counted::Counts;
 use super::descriptions::Descriptions;
 use super::distincts::Distincts;
 use super::double_stars::DoubleStars;
+use super::equals::Equals;
 use super::guards::Guards;
 use super::indexed::Indexed;
 use super::majorities::Majorities;
@@ -55,6 +56,7 @@ pub(super) struct Run {
     pub(super) abbreviations: Abbreviations,
     pub(super) operator_functions: OperatorFunctions,
     pub(super) uniqueness: Uniqueness,
+    pub(super) equals: Equals,
 }
 
 impl Run {
@@ -86,6 +88,7 @@ impl Run {
         abbreviations: Abbreviations::Accepted,
         operator_functions: OperatorFunctions::Accepted,
         uniqueness: Uniqueness::Accepted,
+        equals: Equals::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -231,6 +234,16 @@ impl Run {
     pub(super) const ROWED_UNIQUE: Self = Self {
         uniqueness: Uniqueness::Read,
         ..Self::ROWED_OPERATED
+    };
+
+    pub(super) const EQUAL: Self = Self {
+        equals: Equals::Read,
+        ..Self::UNIQUE
+    };
+
+    pub(super) const ROWED_EQUAL: Self = Self {
+        equals: Equals::Read,
+        ..Self::ROWED_UNIQUE
     };
 
     pub(super) fn without_members(self) -> Self {

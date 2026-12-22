@@ -241,10 +241,26 @@ impl Parser {
         line_breaks: &[Position],
         failed: Error,
     ) -> Result<T> {
-        if !self.mentions_uniqueness() {
+        if self.mentions_uniqueness() {
+            if let Some(parsed) =
+                self.attempt_pair(parse, line_breaks, Run::UNIQUE, Run::ROWED_UNIQUE)
+            {
+                return Ok(parsed);
+            }
+        }
+        self.attempt_equal_runs(parse, line_breaks, failed)
+    }
+
+    fn attempt_equal_runs<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+        failed: Error,
+    ) -> Result<T> {
+        if !self.mentions_equals() {
             return Err(failed);
         }
-        self.attempt_pair(parse, line_breaks, Run::UNIQUE, Run::ROWED_UNIQUE)
+        self.attempt_pair(parse, line_breaks, Run::EQUAL, Run::ROWED_EQUAL)
             .ok_or(failed)
     }
 

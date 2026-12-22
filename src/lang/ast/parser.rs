@@ -15,6 +15,7 @@ mod destructuring;
 mod distincts;
 mod double_stars;
 mod enumeration;
+mod equals;
 mod expression;
 mod function;
 mod guards;

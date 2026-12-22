@@ -1,3 +1,5 @@
+use std::iter;
+
 use crate::error::{Error, Result};
 use crate::lang::ast::object::{Kept, holds_object};
 use crate::lang::ast::operator::binary;
@@ -81,6 +83,7 @@ impl Runtime {
             Quantifier::The => return self.described_member(binder, members, condition, scope),
             Quantifier::Most => return self.majority(binder, members, condition, scope),
             Quantifier::Distinct => return self.all_distinct(binder, members, condition, scope),
+            Quantifier::Equal => return self.all_equal(binder, members, condition, scope),
             Quantifier::First => return self.found_member(binder, members, condition, scope),
             Quantifier::Last => {
                 return self.found_member(binder, members.into_iter().rev(), condition, scope);
@@ -172,6 +175,31 @@ impl Runtime {
         Ok(Value::Bool(self.distinct_as_they_stand(holders)))
     }
 
+    fn all_equal(
+        &mut self,
+        binder: &str,
+        members: Vec<Value>,
+        key: &Expr,
+        scope: &mut Scope,
+    ) -> Result<Value> {
+        let mut members = members.into_iter();
+        let (Some(first), Some(second)) = (members.next(), members.next()) else {
+            return Ok(Value::Bool(true));
+        };
+        let first = self.member_key(binder, first, key, scope)?;
+        let mut holders = Vec::new();
+        for member in iter::once(second).chain(members) {
+            let value = self.member_key(binder, member, key, scope)?;
+            if !self.deep_equal(&first, &value) {
+                return Ok(Value::Bool(false));
+            }
+            if holds_object(&value) {
+                holders.push(value);
+            }
+        }
+        Ok(Value::Bool(self.equal_as_they_stand(&first, &holders)))
+    }
+
     fn distinct_as_they_stand(&self, keys: Vec<Value>) -> bool {
         let mut kept = Kept::default();
         for key in keys {
@@ -180,6 +208,10 @@ impl Runtime {
             }
         }
         true
+    }
+
+    fn equal_as_they_stand(&self, first: &Value, keys: &[Value]) -> bool {
+        keys.iter().all(|key| self.deep_equal(first, key))
     }
 
     fn holding(

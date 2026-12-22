@@ -8440,6 +8440,55 @@ unique(3)
   [all-distinct quantifiers](../nucleoid.spec.md#all-distinct-quantifiers)
   section.
 
+### All-equal quantifiers
+
+```
+words = ["prefix", "prefab", "press"]
+shared = k -> all equal w in words: w[:k]
+assert: [shared(3), shared(4)], [true, false]
+words.pop()
+assert: shared(4), true
+words.push("pretty")
+[shared(3), shared(4)]
+```
+
+- This is the complete
+  `Nucleoid states that every member gives the same key with all equal`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `[true,false]`.
+- [NUC 250](nuc-0250.md) adds `all equal NAME in COLLECTION: KEY` and its
+  `every equal` spelling. It is `true` when every member gives the same key
+  and `false` otherwise: `shared(3)` finds that every word begins with
+  `pre`, `shared(4)` tells `pref` from `pres`, popping `press` leaves two
+  words that begin with `pref`, and the pushed `pretty` begins with `pret`.
+- The key is evaluated in place, so it reads the lambda's parameter `k`,
+  which a `distinct` callback cannot; it reads enclosing binders, `this`
+  and the instance of a class-level rule too. Keys are evaluated in member
+  order and compared with the first key under the deep equality of
+  `distinct`: the quantifier is `false` at the first key that does not
+  match the first, and once it has evaluated every key, it compares the
+  keys that hold objects with the first again as they stand, so it then
+  gives what `distinct(...).length <= 1` of the same keys gives. A
+  collection with fewer than two members is `true` without evaluating a
+  key. A null collection stores `null`, and a value that is not a list or a
+  class's instances raises `TypeError("<collection> is not a collection")`.
+- `equal` stays an ordinary name. Only an input that the accepted parser
+  and its later runs reject is read with all-equal quantifiers, so without
+  its colon `all equal v in xs` keeps its accepted reading,
+  `all equal in xs: equal > 0` still quantifies with a binder named
+  `equal`, and the top level of a template interpolation needs
+  parentheses: `` `${(all equal x in xs: x)}` ``. Mustache groups never
+  read them, so `"{{all equal v in xs: v}}"` stays text.
+- Only `all` and `every` take `equal`, with neither a guard nor binder
+  groups: some two members differing is `not all equal v in xs: v`, and a
+  filtered collection states a guard, as in
+  `all equal i in Item.filter(.open): i.currency`. In the line REPL and the
+  workspace, a colon-free `if` header that holds one needs its suite colon
+  or parentheses, as in `if all equal v in xs: v:`.
+- The authoritative contract is the
+  [all-equal quantifiers](../nucleoid.spec.md#all-equal-quantifiers)
+  section.
+
 ### Plural descriptions
 
 ```
@@ -8753,6 +8802,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | A `the` definite description over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | A `most` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `all distinct` or `every distinct` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
+| An `all equal` or `every equal` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | A `those` plural description over a value that is neither null nor a list or a declared class's instances, in any of its groups | `<collection> is not a collection` |
 | A `first` or `last` description over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | A `count` description over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
@@ -9239,6 +9289,8 @@ all x in xs, y in ys: condition       the condition holds for every pair of memb
 any x in xs, y in ys: condition       some pair of members meets the condition (NUC 207)
 all distinct name in coll: key        true when no two members give equal keys (NUC 204)
 every distinct name in coll: key      the same quantifier as all distinct (NUC 204)
+all equal name in coll: key           true when every member gives the same key (NUC 250)
+every equal name in coll: key         the same quantifier as all equal (NUC 250)
 those name in collection: condition   a new list of the members that meet the condition (NUC 228)
 those x in xs, y in ys: condition     one record {x, y} per pair of members that meets it (NUC 228)
 first name in collection: condition   the first member that meets the condition, else null (NUC 232)
