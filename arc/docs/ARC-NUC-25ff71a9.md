@@ -416,6 +416,10 @@ spaces and braces leave no bare-word spelling, so no quote-free NUC was
 started. [`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has
 measured this version, so its difference is unknown, not zero.
 
+On 22-Dec-2026, validation changed to check that the figure's box fits on
+the input canvas before the move. The error names the figure by ID instead
+of printing its grid.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |

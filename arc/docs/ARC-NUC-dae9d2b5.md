@@ -323,6 +323,9 @@ no bare-word spelling, so no quote-free NUC was started.
 [`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has measured
 this version, so its difference is unknown, not zero.
 
+On 22-Dec-2026, the panel-width check kept its original condition. Its
+exception now identifies the figure by ID instead of printing its grid.
+
 ## Runs
 
 ### 8-Nov-2026 -- Run not started

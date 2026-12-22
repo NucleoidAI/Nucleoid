@@ -581,6 +581,10 @@ spaces and braces leave no bare-word spelling, so no quote-free NUC was
 started. [`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has
 measured this version, so its difference is unknown, not zero.
 
+On 22-Dec-2026, the point-count check kept its comparison with the input
+volume. Its exception now identifies the pattern by ID without printing
+either the points or the grid.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |

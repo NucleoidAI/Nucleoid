@@ -541,25 +541,13 @@ orientations with `is`, the spelling of `==` that
 `if $Object.kind is l8001 and $Object.orientation is 270:`, and the line rules
 assign bare words with `is`, as in `$Object.extension_direction is right`.
 
-Each genesis dataset opens its declarations with a validation rule too, as
-every puzzle dataset does. `dataset.core.json` and `dataset.extension.json`
-hold every corner to its own colors with
-`if any cell in $Object.grid.flat(): cell not in [0, $Object.vertex_color, $Object.vertical_segment_color, $Object.horizontal_segment_color]:`,
-whose body throws
-`'Object grid {{$Object.grid}} contains a color other than its vertex and segment colors'`;
-the corner rules read those three colors, so they must be the grid's.
-`dataset.curve.json` holds every point to a single cell of its vertex color
-with `if $Object.grid is not [[$Object.vertex_color]]:`, whose body throws
-`'Object grid {{$Object.grid}} is not one cell of color {{$Object.vertex_color}}'`,
-because its rim assumes a 1 by 1 point. `dataset.line.json` holds every line to
-one cell of thickness with
-`if min of [$Object.width@first, $Object.height@first] is not 1:`, whose body
-throws `'Object grid {{$Object.grid}} is not one cell thick'`, because its
-rules extend a line along its length; it reads the input size with `@first`,
-because those rules grow it. No rule changes the colors, so the other three
-read them live. Every object of the four datasets, the use cases' included,
-passes its rule, so the rules throw for none of them, and every snapshot is
-unchanged.
+Each genesis dataset opens its declarations with a validation rule.
+`dataset.core.json` and `dataset.extension.json` require a corner's input
+volume to equal its width plus its height minus one: the two arms share a
+vertex. `dataset.curve.json` requires an input width, height and volume of
+one. `dataset.line.json` checks that the smaller input dimension is one
+with `if min of [$Object.width@first, $Object.height@first] is not 1:`.
+These assumptions hold after a quarter turn as well.
 
 Instance `implementation` snippets use named constructor arguments whose names
 match the parameters in their class declarations. The canvas size is not one
@@ -582,8 +570,8 @@ instance of every dataset, the grid has the input state's `height` rows and
 cells. No rule assigns `grid`, so every output state keeps its
 object's input grid while the rules set its `x`, `y`, `width`, `height`, and
 `volume`: an object's output cells are in its output mask, not in its `grid`.
-Every dataset's validation rule names it in its error message, and most of
-them read it, as the paragraph on validation rules below describes.
+The grid belongs to the example and its states. The declarations neither
+inspect its pixels nor include the grid in an exception.
 No descriptive property is a matrix of cells. Every class has taken `grid`
 since 29-Nov-2026, at the user's request.
 
@@ -611,41 +599,28 @@ lets a default occupy any parameter slot, here between the required `grid` and
 implementation assigns once and the rules only read. The property was called
 `tag` until 24-Nov-2026.
 
-Every dataset opens its `declarations` with one validation rule: a class-level
-`if` whose condition states, as a fact about one object's input, the way an
-object breaks the assumption that the dataset's rules make, and whose body
-throws a message that names the object's grid, as in
-`if any cell in $Object.grid.flat(): cell not in [0, $Object.color]:` with the
-body
-`throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color}}'`.
-The conditions are declarative: they describe the offending object rather than
-compute a count through a chain of calls, with the quantifiers
-`any NAME in COLLECTION: CONDITION` of [NUC 62](../docs/nuc-0062.md), nested
-where two cells are compared, the counting quantifier
-`exactly COUNT NAME in COLLECTION: CONDITION` of [NUC 176](../docs/nuc-0176.md)
-under `not`, the membership test `not in` of [NUC 97](../docs/nuc-0097.md),
-`is not` between two lists, which compares their contents, a list comprehension
-of [NUC 92](../docs/nuc-0092.md), and comparisons of the standard entries with
-each other and with the canvas. A validation rule holds every object, whatever
-its kind, so it opens with no kind guard, and it reads only input values:
-`grid`, which no rule assigns, a property that no rule of its dataset changes,
-or the `@first` value of one that a rule changes, such as `$Object.color@first`
-where a rule recolors the object, because a live property that a later rule
-changes would test the output value and throw for a valid object. An object
-that breaks the rule stops the program: Nucleoid rolls back the instance, and
-the solver's attempt fails with the message, whose double braces write the grid
-as JSON, through the mustache interpolation of [NUC 187](../docs/nuc-0187.md).
-Every object of every dataset passes its validation rule, so the rules throw
-for none of them, and every snapshot is unchanged. Each rule also holds for the
-copies that synthesis makes, each object moved one cell right and down and
-turned a quarter turn, as long as a copy is encoded consistently. The solver
-runs the induced rules on those copies too, and a rule that a copy breaks
-drops that synthesized pair, without a retry, while synthesis continues with
-the next one. Each dataset's own
-paragraph below names its rule. Every dataset has had one since 2-Dec-2026, at
-the user's request; the first, the one-color check of `dataset.9af7a82c.json`,
-dates from 29-Nov-2026 and was rewritten on 2-Dec-2026 in the same declarative
-style.
+Every dataset opens `declarations` with one class-level validation rule.
+It states when an input object violates an assumption of the transformation,
+regardless of its kind. For example, a corner must leave room for one marker:
+
+```nuc
+if $Object.width * $Object.height is not $Object.volume@first + 1:
+    throw 'Corner {{$Object.id}} must leave exactly one space for its marker'
+```
+
+Use dimensions, volume, descriptive properties, canvas bounds or relations
+between objects. Check the input value with `@first` if a later rule changes
+that property. For instance, the corner's volume increases by one when it
+gains the marker. A condition on the live volume would reject the result.
+The validation checks the declared properties, not whether they match the
+individual pixels in a mask.
+
+When a rule throws, Nucleoid rolls back the instance. The message identifies
+the object with `{{$Object.id}}` ([NUC 187](../docs/nuc-0187.md)) and describes
+the broken assumption without printing a grid. In the reference solver, this
+fails the current training or prediction attempt. The same rules apply to
+copies moved right and down and turned a quarter turn. If a copy breaks a
+rule, the solver skips that synthesized pair without retrying it.
 
 Every dataset writes its assignments with `is`, the opt-in assignment of
 [NUC 93](../docs/nuc-0093.md), and its equality tests with `is` and `is not`,
@@ -827,18 +802,9 @@ annotated by the same rules. The guard's kind and the implementations' kinds
 are bare words, so the class default `'default'` and the message of the
 validation rule below are the dataset's only quotes.
 
-The declarations open with the validation rule
-`if any cell in $Object.grid.flat(): cell not in [0, $Object.color@first]:`,
-which holds every pattern to its own color: each cell of its grid is `0`, a
-cell of its box that the pattern does not cover, or its `color`. The rule below
-recolors the whole pattern to 2, which keeps its shape only when every cell is
-the pattern's. A pattern whose grid holds another color, because it merges two
-objects or its `color` names the wrong one, runs the body,
-`throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color@first}}'`,
-and stops the run. It reads the input color with `@first`, because that rule
-recolors the pattern to 2, and the live color would no longer match the grid.
-Every pattern of the dataset holds only its own color, so the rule throws for
-none of them, and every snapshot is unchanged.
+The validation rule `if $Object.period < 1 or $Object.period > $Object.height@first:`
+rejects a repeat period that cannot fit in the pattern's original rows.
+It reads the input height because the transformation extends the pattern.
 
 `dataset.0ca9ddb6.json` annotates the three training pairs from
 `data\training\0ca9ddb6.json`, followed by its test pair and, at the user's
@@ -894,16 +860,10 @@ the message of the validation rule below are the dataset's only quotes.
 `document()` includes it in the shared few-shot context for every run by
 default.
 
-The declarations open with the validation rule
-`if $Object.grid is not [[$Object.vertex_color]]:`, which holds every point to
-a single cell of its color: its grid must be the one-row, one-column list
-`[[vertex_color]]`, and `is not` compares the two lists by their contents. The
-markers' 3 by 3 cross assumes a 1 by 1 point. A larger object, or a point whose
-`vertex_color` names another color, runs the body,
-`throw 'Object grid {{$Object.grid}} is not one cell of color {{$Object.vertex_color}}'`,
-and stops the run. No rule changes `vertex_color`, so the condition reads it
-live. Every point of the dataset, the use case's included, is one cell of its
-color, so the rule throws for none of them, and every snapshot is unchanged.
+The validation rule
+`if $Object.width@first is not 1 or ($Object.height@first is not 1 or $Object.volume@first is not 1):`
+requires a single input point, including for `unknown`. It checks the input
+dimensions and volume, not those of the cross or the empty output.
 
 `dataset.0d3d703e.json` annotates the four original training pairs from
 `data\training\0d3d703e.json`, in order, followed by its test pair and, at the
@@ -976,19 +936,9 @@ kind and the implementations' kinds are bare words, so the class default
 `'default'` and the message of the validation rule below are the dataset's only
 quotes.
 
-The declarations open with the validation rule
-`if any cell in $Object.grid.flat(): cell not in [0, $Object.color@first]:`,
-which holds every stripe to its own color: each cell of its grid is `0`, a cell
-of its box that the stripe does not cover, or its `color`. The lookup rule
-below maps one color to its partner, so a stripe needs one color. A stripe
-whose grid holds another color, because it merges two objects or its `color`
-names the wrong one, runs the body,
-`throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color@first}}'`,
-and stops the run. It reads the input color with `@first`, because that rule
-recolors each stripe to its partner color, and the live color would no longer
-match the grid. Every stripe of the dataset, the use case's included, holds
-only its own color, so the rule throws for none of them, and every snapshot is
-unchanged.
+The validation rule requires a solid stripe: either its width or its height
+is one, and its input volume equals the area of its box. It uses
+`$Object.volume@first` because the `unknown` rule clears the stripe.
 
 `dataset.25d8a9c8.json` annotates the four original training pairs from
 `data\training\25d8a9c8.json`, in order, followed by its test pair, fifteen
@@ -1071,16 +1021,10 @@ same rules. The guard's kind and the implementations' kinds are bare words, so
 the class default `'default'` and the message of the validation rule below are
 the dataset's only quotes.
 
-The declarations open with the validation rule
-`if $Object.parts is not [cell for cell in $Object.grid.flat() if cell is not 0]:`,
-which holds every row's `parts`, the list that its fill rule reads, to the
-nonzero cells of its grid in reading order: the list comprehension of
-[NUC 92](../docs/nuc-0092.md) builds that list from the grid, and `is not` compares
-the two lists by their contents. A row whose `parts` leave out, add, or reorder
-a cell runs the body,
-`throw 'Object parts {{$Object.parts}} are not the nonzero cells of grid {{$Object.grid}}'`,
-and stops the run. Every row of the dataset lists its three cells, so the rule
-throws for none of them, and every snapshot is unchanged.
+The validation rule
+`if $Object.volume@first < 1 or $Object.parts.length is not $Object.volume@first:`
+requires a nonempty row with one part per input cell, even if the fill rule
+clears the row.
 
 `dataset.25ff71a9.json` annotates the four original training pairs from
 `data\training\25ff71a9.json`, in order, followed by its two test pairs, six
@@ -1149,16 +1093,8 @@ of the fourth's; and 0 for the test pairs' vertical 2-cell bar and single
 cell. The test pairs follow the training pairs at the same level and are
 annotated by the same rules.
 
-The declarations open with the validation rule
-`if $Object.grid.length is not $Object.height or any row in $Object.grid: row.length is not $Object.width:`,
-which holds every figure's grid to its box: `height` rows of `width` cells
-each. The rule below moves the box one row down, and the figure's cells move
-with it. A grid of another size, cropped wrongly or from another object, runs
-the body,
-`throw 'Object grid {{$Object.grid}} does not have {{$Object.height}} rows of {{$Object.width}} cells'`,
-and stops the run. No rule changes `width` or `height`, so the condition reads
-them live. Every figure of the dataset fills its box, so the rule throws for
-none of them, and every snapshot is unchanged.
+The validation rule requires the figure's box to fit inside the input
+canvas. It reads `$Object.y@first` because the move changes the row.
 
 `dataset.27a28665.json` annotates the seven original training pairs from
 `data\training\27a28665.json`, in order, followed by its three test pairs
@@ -1284,15 +1220,9 @@ and the rules leave `orientation` unchanged, so each point keeps 0. The test
 pairs follow the training pairs at the same level, and the use case follows
 the test pairs, all annotated by the same rules.
 
-The declarations open with the validation rule
-`if any cell in $Object.grid.flat(): any other in $Object.grid.flat(): cell is not 0 and other is not 0 and cell is not other:`,
-which holds every block to one color: the class has no color to compare with,
-so two nested quantifiers of [NUC 62](../docs/nuc-0062.md) ask whether two of
-its nonzero cells differ. A block's shape decides its kind, and a shape is one
-color's cells. A block whose grid holds two colors runs the body,
-`throw 'Object grid {{$Object.grid}} contains more than one color'`, and stops
-the run. Every block of the dataset, the use case's included, is one color, so
-the rule throws for none of them, and every snapshot is unchanged.
+The validation rule requires a square input box and a volume of five,
+including for the unknown shape. It reads all three measurements with
+`@first` because the output is a point or an empty mask.
 
 `dataset.28bf18c6.json` annotates the three original training pairs from
 `data\training\28bf18c6.json`, followed by its test pair, one shape instance
@@ -1344,17 +1274,9 @@ Orientation is 0 in both states because the shapes are not rotated.
 The test pair follows the training pairs at the same level and is annotated
 by the same rules.
 
-The declarations open with the validation rule
-`if any cell in $Object.grid.flat(): cell not in [0, $Object.color]:`, which
-holds every shape to its own color: each cell of its grid is `0`, a cell of its
-box that the shape does not cover, or its `color`. The rules below repeat the
-shape in its `color`, so every cell must be that color. A shape whose grid
-holds another color, because it merges two objects or its `color` names the
-wrong one, runs the body,
-`throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color}}'`,
-and stops the run. No rule changes `color`, so the condition reads it live.
-Every shape of the dataset holds only its own color, so the rule throws for
-none of them, and every snapshot is unchanged.
+The validation rule requires positive input volume no larger than the
+shape's bounding area. It checks the original width and volume before the
+two copies double both.
 
 `dataset.3aa6fb7a.json` annotates the two original training pairs from
 `data\training\3aa6fb7a.json`, in order, followed by its test pair at the same
@@ -1422,15 +1344,9 @@ implementations pass their kinds as bare words too, so the class default
 quotes. The test pair follows the training pairs at the same level and is
 annotated by the same rules.
 
-The declarations open with the validation rule
-`if not exactly 1 cell in $Object.grid.flat(): cell is 0:`, which holds every
-corner's 2 by 2 box to exactly one empty cell, the cell that its color-1 marker
-fills: the counting quantifier `exactly COUNT NAME in COLLECTION: CONDITION` of
-[NUC 176](../docs/nuc-0176.md) counts the grid's `0` cells, and `not` negates
-it. A box with no empty cell, or with more than one, runs the body,
-`throw 'Object grid {{$Object.grid}} does not have exactly one empty cell for its marker'`,
-and stops the run. Every corner of the dataset is three cells of a 2 by 2 box,
-so the rule throws for none of them, and every snapshot is unchanged.
+The validation rule `if $Object.width * $Object.height is not $Object.volume@first + 1:`
+requires exactly one space for the marker. Each corner occupies three of
+the four places in its box.
 
 `dataset.3c9b0459.json` annotates the four original training pairs from
 `data\training\3c9b0459.json`, in order, followed by its test pair, five
@@ -1500,15 +1416,9 @@ Orientation is 0 in every input state, where the mosaic is not turned, and
 180 in every output state. The test pair follows the training pairs at the
 same level and is annotated by the same rules.
 
-The declarations open with the validation rule
-`if $Object.grid.length is not $Object.height or any row in $Object.grid: row.length is not $Object.width:`,
-which holds every mosaic's grid to its box: `height` rows of `width` cells
-each. The rule below turns the mosaic half a turn inside its box. A grid of
-another size, cropped wrongly or from another object, runs the body,
-`throw 'Object grid {{$Object.grid}} does not have {{$Object.height}} rows of {{$Object.width}} cells'`,
-and stops the run. No rule changes `width` or `height`, so the condition reads
-them live. Every mosaic of the dataset fills its box, so the rule throws for
-none of them, and every snapshot is unchanged.
+The validation rule `if $Object.volume is not $Object.width * $Object.height:`
+requires the mosaic to fill its box. A half turn preserves all three
+measurements.
 
 `dataset.44f52bb0.json` annotates the six original training pairs from
 `data\training\44f52bb0.json`, in order, followed by its two test pairs,
@@ -1596,16 +1506,9 @@ whose orientation is 0, so one more rule of the case sets `orientation` to 0,
 replacing the corner's 45 in the sixth training pair. The test pairs follow
 the training pairs at the same level and are annotated by the same rules.
 
-The declarations open with the validation rule
-`if $Object.points.length is not $Object.volume@first:`, which holds every
-pattern's `points`, the list that the symmetry rule reads, to one point per
-cell: as many points as its input `volume`, the number of nonzero cells in its
-grid. It reads the input volume with `@first`, because the rule below sets the
-output volume to 1. A pattern whose `points` leave out or add a cell runs the
-body,
-`throw 'Object points {{$Object.points}} do not list the {{$Object.volume@first}} cells of grid {{$Object.grid}}'`,
-and stops the run. Every pattern of the dataset lists each of its cells once,
-so the rule throws for none of them, and every snapshot is unchanged.
+The validation rule `if $Object.points.length is not $Object.volume@first:`
+requires one point per input cell for the symmetry rule. The output volume
+is one, so the check uses the input volume.
 
 `dataset.5582e5ca.json` annotates the three original training pairs from
 `data\training\5582e5ca.json`, in order, followed by its test pair, four
@@ -1669,16 +1572,9 @@ each output keeps its input's canvas. Orientation is 0 in both states because
 no block is rotated and the fill is symmetric. The test pair follows the
 training pairs at the same level and is annotated by the same rules.
 
-The declarations open with the validation rule
-`if $Object.parts is not [cell for cell in $Object.grid.flat() if cell is not 0]:`,
-which holds every block's `parts`, the list that its mode rule reads, to the
-nonzero cells of its grid in reading order: the list comprehension of
-[NUC 92](../docs/nuc-0092.md) builds that list from the grid, and `is not` compares
-the two lists by their contents. A block whose `parts` leave out, add, or
-reorder a cell runs the body,
-`throw 'Object parts {{$Object.parts}} are not the nonzero cells of grid {{$Object.grid}}'`,
-and stops the run. Every block of the dataset lists its eight or nine nonzero
-cells, so the rule throws for none of them, and every snapshot is unchanged.
+The validation rule requires a nonempty `parts` list whose length equals
+`$Object.volume@first`. The mode rule needs one entry per input cell, not
+the volume of the filled box.
 
 `dataset.6150a2bd.json` annotates the two original training pairs from
 `data\training\6150a2bd.json`, in order, followed by its test pair, three
@@ -1740,15 +1636,8 @@ and the test block are neither lines, corners, nor chevrons, so they are 0 in
 their input states and 180 in their output states. The test pair follows the
 training pairs at the same level and is annotated by the same rules.
 
-The declarations open with the validation rule
-`if $Object.grid.length is not $Object.height or any row in $Object.grid: row.length is not $Object.width:`,
-which holds every block's grid to its box: `height` rows of `width` cells each.
-The rules below turn the block half a turn and move its box across the canvas.
-A grid of another size, cropped wrongly or from another object, runs the body,
-`throw 'Object grid {{$Object.grid}} does not have {{$Object.height}} rows of {{$Object.width}} cells'`,
-and stops the run. No rule changes `width` or `height`, so the condition reads
-them live. Every block of the dataset fills its box, so the rule throws for
-none of them, and every snapshot is unchanged.
+The validation rule checks that the box at `$Object.x@first` and
+`$Object.y@first` fits on the input canvas before the half turn moves it.
 
 `dataset.6d0aefbc.json` annotates the four original training pairs from
 `data\training\6d0aefbc.json`, in order, followed by its test pair, five
@@ -1831,11 +1720,9 @@ The declarations open with the validation rule
 `if $Object.x + $Object.width@first is not canvas_width:`, which holds every
 block to the right edge of its canvas: the rule below doubles its width, and
 the mirrored copy lies against the input's right edge only when the block
-reaches it. It reads the input width with `@first`, because that rule doubles
-it. A block that stops short of the edge runs the body,
-`throw 'Object grid {{$Object.grid}} does not reach the right edge of the canvas'`,
-and stops the run. Every block of the dataset fills its 3 by 3 canvas, so the
-rule throws for none of them, and every snapshot is unchanged.
+reaches it. The check reads the original width with `@first`. A block that
+misses the edge triggers
+`throw 'Object {{$Object.id}} must reach the right edge of the canvas'`.
 
 `dataset.6e02f1e3.json` annotates the five original training pairs from
 `data\training\6e02f1e3.json`, in order, followed by its test pair, six mosaic
@@ -1946,16 +1833,9 @@ input state, where the mosaic is not turned, and the line's axis, 90, 135, or
 45, in every output state. The test pair follows the training pairs at the same
 level and is annotated by the same rules.
 
-The declarations open with the validation rule
-`if $Object.parts is not [cell for cell in $Object.grid.flat() if cell is not 0]:`,
-which holds every mosaic's `parts`, the list that its color-count rule reads,
-to the nonzero cells of its grid in reading order: the list comprehension of
-[NUC 92](../docs/nuc-0092.md) builds that list from the grid, and `is not`
-compares the two lists by their contents. A mosaic whose `parts` leave out,
-add, or reorder a cell runs the body,
-`throw 'Object parts {{$Object.parts}} are not the nonzero cells of grid {{$Object.grid}}'`,
-and stops the run. Every mosaic of the dataset lists its nine cells, so the
-rule throws for none of them, and every snapshot is unchanged.
+The validation rule requires a nonempty `parts` list whose length equals
+`$Object.volume@first`. The color count uses the input mosaic, not the
+shorter output line.
 
 `dataset.6fa7a44f.json` annotates the four original training pairs from
 `data\training\6fa7a44f.json`, in order, followed by its test pair, five
@@ -2044,11 +1924,9 @@ The declarations open with the validation rule
 `if $Object.y + $Object.height@first is not canvas_height:`, which holds every
 block to the bottom edge of its canvas: the rule below doubles its height, and
 the mirrored copy lies against the input's bottom edge only when the block
-reaches it. It reads the input height with `@first`, because that rule doubles
-it. A block that stops short of the edge runs the body,
-`throw 'Object grid {{$Object.grid}} does not reach the bottom edge of the canvas'`,
-and stops the run. Every block of the dataset fills its 3 by 3 canvas, so the
-rule throws for none of them, and every snapshot is unchanged.
+reaches it. The check reads the original height with `@first`. A block that
+misses the edge triggers
+`throw 'Object {{$Object.id}} must reach the bottom edge of the canvas'`.
 
 `dataset.74dd1130.json` annotates the four original training pairs from
 `data\training\74dd1130.json`, in order, followed by its test pair, five
@@ -2137,12 +2015,9 @@ annotated by the same rules.
 The declarations open with the validation rule
 `if $Object.width is not $Object.height:`, which holds every mosaic to a square
 box: its mirror axis runs from the box's top-left corner to its bottom-right
-corner, a diagonal that turns rows into columns only in a square. A box of
-other proportions runs the body,
-`throw 'Object grid {{$Object.grid}} is not square'`, and stops the run. No
-rule changes `width` or `height`, so the condition reads them live. Every
-mosaic of the dataset fills its 3 by 3 canvas, so the rule throws for none of
-them, and every snapshot is unchanged.
+corner, a diagonal that turns rows into columns only in a square. A nonsquare
+box triggers `throw 'Object {{$Object.id}} must have a square input box'`.
+No rule changes `width` or `height`, so the condition reads them live.
 
 `dataset.794b24be.json` annotates the ten original training pairs from
 `data\training\794b24be.json`, in order, followed by its two test pairs,
@@ -2256,11 +2131,9 @@ The declarations open with the validation rule
 `if $Object.volume > canvas_width + 1:`, which holds every pattern to at most
 one cell more than the canvas width: the rules below lay its cells out as a top
 row as wide as the canvas and then one cell below it, so a larger count has no
-place. A pattern of more cells runs the body,
-`throw 'Object grid {{$Object.grid}} holds more than one cell beyond a full row'`,
-and stops the run. No rule changes `volume`, so the condition reads it live.
-Every pattern of the dataset holds one to four cells on its 3 by 3 canvas, so
-the rule throws for none of them, and every snapshot is unchanged.
+place. A larger pattern triggers
+`throw 'Object {{$Object.id}} exceeds a full row by more than one cell'`.
+No rule changes `volume`, so the condition reads it live.
 
 `dataset.8be77c9e.json` annotates the three original training pairs from
 `data\training\8be77c9e.json`, in order, followed by its test pair, four
@@ -2362,17 +2235,9 @@ the pattern is not turned: its mirror image is part of the figure, not a
 turn. The test pair follows the training pairs at the same level and is
 annotated by the same rules.
 
-The declarations open with the validation rule
-`if $Object.grid.length is not $Object.height@first or any row in $Object.grid: row.length is not $Object.width:`,
-which holds every pattern's grid to its box: `height` rows of `width` cells
-each. The rule below grows the box down over the mirrored copy, which reverses
-the grid's rows. A grid of another size, cropped wrongly or from another
-object, runs the body,
-`throw 'Object grid {{$Object.grid}} does not have {{$Object.height@first}} rows of {{$Object.width}} cells'`,
-and stops the run. It reads the input height with `@first`, because that rule
-grows it; no rule changes `width`, so the condition reads it live. Every
-pattern of the dataset fills its box, so the rule throws for none of them, and
-every snapshot is unchanged.
+The validation rule `if $Object.y@first + $Object.height@first > canvas_height:`
+rejects a pattern that already extends below the input canvas. The mirror
+rule expands the box beyond that edge only in the output.
 
 `dataset.9565186b.json` annotates the four original training pairs from
 `data\training\9565186b.json`, in order, followed by its test pair, sixteen
@@ -2455,18 +2320,11 @@ and 0 for the vertical lines, the single cells, the T and C shapes, and the
 regions split into separate cells. The test pair follows the training pairs at
 the same level and is annotated by the same rules.
 
-The declarations open with the validation rule
-`if any cell in $Object.grid.flat(): cell not in [0, $Object.color@first]:`,
-which holds every region to its own color: each cell of its grid is `0`, a cell
-of its box that the region does not cover, or its `color`. The rule below
-recolors every region that another region outnumbers, so each region must be
-one color's cells. A region whose grid holds another color, because it merges
-two objects or its `color` names the wrong one, runs the body,
-`throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color@first}}'`,
-and stops the run. It reads the input color with `@first`, because that rule
-recolors those regions to 5, and the live color would no longer match the grid.
-Every region of the dataset holds only its own color, so the rule throws for
-none of them, and every snapshot is unchanged.
+The validation rule
+`if not exactly 1 region in Object: region.color@first is $Object.color@first:`
+requires one region per input color. Splitting a color across regions
+would change the volume comparison. The rule uses input colors because
+several regions may legitimately turn 5.
 
 `dataset.9af7a82c.json` annotates the four original training pairs from
 `data\training\9af7a82c.json`, followed by its test pair, nineteen region
@@ -2485,31 +2343,10 @@ region's bounding box, 1 to 4 each, and `volume` the region's number of cells,
 followed by `color` as a scalar. The class defaults `kind` to `default`,
 which names no geometry, but every implementation passes its region's grid
 first and its kind second, `kind=l9100`, so no instance takes the default.
-The first class-level conditional, its validation rule,
-`if any cell in $Object.grid.flat(): cell not in [0, $Object.color]:`,
-holds every region to its own color, whatever its kind: `flat()` lists the
-grid's cells, and the quantifier `any cell in ...: ...` of
-[NUC 62](../docs/nuc-0062.md) asks whether one of them is neither `0`, a cell
-of the box that the region does not cover, nor the region's `color`, with the
-membership test `not in` of [NUC 97](../docs/nuc-0097.md). It states the
-offending cell rather than counting the grid's colors, as its first form did
-with `$Object.grid.flat().filter(cell => cell is not 0).distinct().length > 1`,
-and it also catches a one-color region whose `color` names another color,
-which would become a bar of the wrong color. No rule changes `color`, so the
-condition reads it live. A region with such a cell runs the body, which throws
-a message that explains the error and shows the grid and the color,
-`'Object grid {{$Object.grid}} contains a color other than {{$Object.color}}'`,
-and stops the run, so a region that merges two colors never becomes one bar.
-A region of color 2 with the grid `[[2, 2], [2, 3]]` throws
-`Object grid [[2,2],[2,3]] contains a color other than 2`. Its double braces
-interpolate the grid as an f-string's braces do:
-[NUC 187](../docs/nuc-0187.md) reads `{{expression}}` in a quoted string as
-[NUC 177](../docs/nuc-0177.md)'s f-strings read `{expression}`, and
-[NUC 178](../docs/nuc-0178.md) writes an interpolated list as JSON, so each
-row keeps its brackets. A template literal or `+` would join every cell with
-a comma, as `2,2,2,3`, which loses the rows. The message is the dataset's only quote
-besides the class default `'default'`. Every region of the dataset holds only its own color, so the rule
-throws for none of them, and every snapshot is unchanged.
+The first class-level conditional, the validation rule
+`if not exactly 1 region in Object: region.volume is $Object.volume:`,
+requires each region to have a distinct volume. Two regions of equal volume
+would have the same number of taller bars and claim the same output column.
 The second, `if $Object.kind is l9100:`, selects every region of
 kind `l9100`, a single shape, and the five rules of its
 body resize each of them into its bar:
@@ -2535,8 +2372,8 @@ implementations together, followed by `Object[:]`, so every recorded `x` counts
 all larger regions of its pair.
 A region of a kind that the second conditional does not name, such as
 the default `default` of an implementation that leaves out `kind`, or an
-invented kind, keeps its input state, and the rules raise no error unless its
-grid holds a color other than its own.
+invented kind, keeps its input state. Its volume must still differ from
+every other region's volume.
 Kinds identify the geometry: `l9100` is a single shape, as in
 `dataset.28bf18c6.json`, which each region keeps as its bar's kind. Input
 masks retain each pair's full-size, zero-padded input canvas; output masks
@@ -2657,13 +2494,10 @@ marker to a row of its own: the counting quantifier of
 [NUC 176](../docs/nuc-0176.md) counts the pair's objects in the marker's row, the
 marker itself included, and `not` negates it. The rule below fills the marker's
 whole row with the color of its column, so a second marker in the same row
-would claim that row too. A marker that shares its row runs the body,
-`throw 'Object grid {{$Object.grid}} shares row {{$Object.y}} with another object'`,
-and stops the run. The condition reads the population, so it is tested again as
-each instance is added, and the instance that first shares a row throws. No
-rule changes `y`, so the condition reads it live. Every pair of the dataset
-holds one marker in each row, so the rule throws for none of them, and every
-snapshot is unchanged.
+would claim that row too. Nucleoid checks the population as each instance is
+added. A shared row triggers
+`throw 'Object {{$Object.id}} shares row {{$Object.y}} with another object'`.
+No rule changes `y`, so the condition reads it live.
 
 `dataset.a9f96cdd.json` annotates the four original training pairs from
 `data\training\a9f96cdd.json`, in order, followed by its test pair, five
@@ -2776,13 +2610,9 @@ colors keep their places on the canvas in every pair, so `corner_colors`, not
 `orientation`, records them. The test pair follows the training pairs at the
 same level and is annotated by the same rules.
 
-The declarations open with the validation rule
-`if $Object.grid.flat().length is not 1:`, which holds every point to a single
-cell: the rules below place its four colored corners one cell away from a 1 by
-1 point. A grid of more cells runs the body,
-`throw 'Object grid {{$Object.grid}} is not one cell'`, and stops the run.
-Every point of the dataset is one color-2 cell, so the rule throws for none of
-them, and every snapshot is unchanged.
+The validation rule requires an input width, height and volume of one.
+The corner positions are offsets from this point, not from the expanded
+output box.
 
 `dataset.c8f0f002.json` annotates the three original training pairs from
 `data\training\c8f0f002.json`, in order, followed by its test pair and, at
@@ -2879,18 +2709,10 @@ both states because no region is turned. The test pair follows the training
 pairs at the same level, and the use case follows the test pair, all annotated
 by the same rules.
 
-The declarations open with the validation rule
-`if any cell in $Object.grid.flat(): cell not in [0, $Object.color@first]:`,
-which holds every region to its own color: each cell of its grid is `0`, a cell
-of its box that the region does not cover, or its `color`. The rule below
-recolors a color-7 region as a whole, which keeps its shape only when every
-cell is the region's. A region whose grid holds another color, because it
-merges two objects or its `color` names the wrong one, runs the body,
-`throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color@first}}'`,
-and stops the run. It reads the input color with `@first`, because that rule
-recolors color-7 regions to 5, and the live color would no longer match the
-grid. Every region of the dataset, the use case's included, holds only its own
-color, so the rule throws for none of them, and every snapshot is unchanged.
+The validation rule
+`if not exactly 1 region in Object: region.color@first is $Object.color@first:`
+requires one region per input color. It counts regions before the rule
+that recolors 7 to 5.
 
 `dataset.c9e6f938.json` annotates the three original training pairs from
 `data\training\c9e6f938.json`, in order, followed by its test pair, four
@@ -3001,17 +2823,9 @@ figures are neither lines, corners, nor chevrons.
 The test pair follows the training pairs at the same level and is annotated by
 the same rules.
 
-The declarations open with the validation rule
-`if $Object.grid.length is not $Object.height or any row in $Object.grid: row.length is not $Object.width@first:`,
-which holds every pattern's grid to its box: `height` rows of `width` cells
-each. The rule below grows the box right over the mirrored copy, which reverses
-the grid's columns. A grid of another size, cropped wrongly or from another
-object, runs the body,
-`throw 'Object grid {{$Object.grid}} does not have {{$Object.height}} rows of {{$Object.width@first}} cells'`,
-and stops the run. It reads the input width with `@first`, because that rule
-grows it; no rule changes `height`, so the condition reads it live. Every
-pattern of the dataset fills its box, so the rule throws for none of them, and
-every snapshot is unchanged.
+The validation rule `if $Object.x@first + $Object.width@first > canvas_width:`
+rejects a pattern that already extends past the right edge of the input
+canvas. Only the mirrored output extends beyond that edge.
 
 `dataset.d037b0a7.json` annotates the three original training pairs from
 `data\training\d037b0a7.json`, in order, followed by its test pair, eleven
@@ -3072,16 +2886,8 @@ including the empty right column of the third training output. Orientation is
 The test pair follows the training pairs at the same level and is annotated by
 the same rules.
 
-The declarations open with the validation rule
-`if $Object.grid is not [[$Object.color]]:`, which holds every point to a
-single cell of its color: its grid must be the one-row, one-column list
-`[[color]]`, and `is not` compares the two lists by their contents. The rule
-below extends a 1 by 1 point down to the bottom row as a column one cell wide.
-A larger object, or a point whose `color` names another color, runs the body,
-`throw 'Object grid {{$Object.grid}} is not one cell of color {{$Object.color}}'`,
-and stops the run. No rule changes `color`, so the condition reads it live.
-Every point of the dataset is one cell of its color, so the rule throws for
-none of them, and every snapshot is unchanged.
+The validation rule requires an input width, height and volume of one.
+It checks the point before the rule extends it into a column.
 
 `dataset.d631b094.json` annotates the four original training pairs from
 `data\training\d631b094.json`, in order, followed by its test pair, five
@@ -3142,17 +2948,9 @@ third training pair is a point, 0. The statement reads no input orientation, so 
 `orientation` without an `@first` anchor. The test pair follows the training
 pairs at the same level and is annotated by the same rules.
 
-The declarations open with the validation rule
-`if any cell in $Object.grid.flat(): cell not in [0, $Object.color]:`, which
-holds every region to its own color: each cell of its grid is `0`, a cell of
-its box that the region does not cover, or its `color`. The rules below lay the
-region's cells out as a bar of its `color`, so every cell must be that color. A
-region whose grid holds another color, because it merges two objects or its
-`color` names the wrong one, runs the body,
-`throw 'Object grid {{$Object.grid}} contains a color other than {{$Object.color}}'`,
-and stops the run. No rule changes `color`, so the condition reads it live.
-Every region of the dataset holds only its own color, so the rule throws for
-none of them, and every snapshot is unchanged.
+The validation rule requires positive volume no greater than the input
+box's area. It checks `$Object.width@first * $Object.height@first` because
+the output bar has different dimensions.
 
 `dataset.dae9d2b5.json` annotates the five exact original training pairs from
 `data\training\dae9d2b5.json`, in order, followed by its two test pairs at the
@@ -3223,11 +3021,9 @@ The declarations open with the validation rule
 `if $Object.width > canvas_width / 2:`, which holds every panel figure to the
 width of one panel, half the canvas: the rule below moves a figure of the right
 panel onto the left one by its left edge, which keeps the figure whole only
-when it lies within a panel. A wider figure runs the body,
-`throw 'Object grid {{$Object.grid}} is wider than half of the canvas'`, and
-stops the run. No rule changes `width`, so the condition reads it live. Every
-figure of the dataset is 2 or 3 cells wide on its 6-column canvas, so the rule
-throws for none of them, and every snapshot is unchanged.
+when it lies within a panel. A wider figure triggers
+`throw 'Figure {{$Object.id}} is wider than half of the canvas'`.
+No rule changes `width`, so the condition reads it live.
 
 `dataset.e9afcf9a.json` annotates the two original training pairs from
 `data\training\e9afcf9a.json`, in order, followed by its test pair, six bar
@@ -3328,15 +3124,9 @@ stands it upright, so `parity`, not `orientation`, tells them apart. The
 test pair follows the training pairs at the same level and is annotated by the
 same rules.
 
-The declarations open with the validation rule
-`if any cell in $Object.grid.flat(): any other in $Object.grid.flat(): cell is not 0 and other is not 0 and cell is not other:`,
-which holds every bar to one color: the class has no color to compare with, so
-two nested quantifiers of [NUC 62](../docs/nuc-0062.md) ask whether two of its
-nonzero cells differ. Each bar becomes one color of the checkerboard, so it
-must hold one color. A bar whose grid holds two colors runs the body,
-`throw 'Object grid {{$Object.grid}} contains more than one color'`, and stops
-the run. Every bar of the dataset is one color, so the rule throws for none of
-them, and every snapshot is unchanged.
+The validation rule requires a solid bar one cell thick in either orientation.
+It compares volume with the area of the input box before the rule extends
+the bar to the height of the canvas.
 
 `dataset.ed36ccf7.json` annotates the four original training pairs from
 `data\training\ed36ccf7.json`, in order, followed by its test pair, five
@@ -3446,16 +3236,9 @@ vertex. Every other pattern is neither a line, a corner, nor a chevron, so it
 is 0 in its input state and 270 in its output state. The test pair follows the
 training pairs at the same level and is annotated by the same rules.
 
-The declarations open with the validation rule
-`if $Object.grid.length is not $Object.height or any row in $Object.grid: row.length is not $Object.width:`,
-which holds every pattern's grid to its box: `height` rows of `width` cells
-each. The rules below turn the pattern a quarter turn and move its box across
-the canvas. A grid of another size, cropped wrongly or from another object,
-runs the body,
-`throw 'Object grid {{$Object.grid}} does not have {{$Object.height}} rows of {{$Object.width}} cells'`,
-and stops the run. No rule changes `width` or `height`, so the condition reads
-them live. Every pattern of the dataset fills its box, so the rule throws for
-none of them, and every snapshot is unchanged.
+The validation rule checks that the pattern's input box fits on the canvas.
+It uses `$Object.x@first` and `$Object.y@first` because the quarter turn
+changes both coordinates.
 
 `dataset.fafffa47.json` annotates the five exact original training pairs from
 `data\training\fafffa47.json`, in order, followed by its test pair at the same
@@ -3579,16 +3362,9 @@ message, and the implementations pass bare kinds, so the class default
 quotes. The test pair follows the training pairs at the same level and is
 annotated by the same rules.
 
-The declarations open with the validation rule
-`if any cell in $Object.grid.flat(): any other in $Object.grid.flat(): cell is not 0 and other is not 0 and cell is not other:`,
-which holds every panel figure to one color: the class has no color to compare
-with, so two nested quantifiers of [NUC 62](../docs/nuc-0062.md) ask whether
-two of its nonzero cells differ. Each panel holds one figure of one color,
-whose empty cells the rules compare. A panel figure whose grid holds two colors
-runs the body,
-`throw 'Object grid {{$Object.grid}} contains more than one color'`, and stops
-the run. Every panel figure of the dataset is one color, so the rule throws for
-none of them, and every snapshot is unchanged.
+The validation rule `if $Object.holes.length is 0:` rejects a figure with
+no holes. A panel that leaves no space cannot contribute to a nonempty
+intersection.
 
 ## ARC proposal agent
 

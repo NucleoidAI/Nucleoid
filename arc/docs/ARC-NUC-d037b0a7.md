@@ -462,6 +462,10 @@ bare-word spelling, so no quote-free NUC was started.
 [`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has measured
 this version, so its difference is unknown, not zero.
 
+On 22-Dec-2026, validation changed to require input width, height and volume
+of one before extending a point into a column. It reports the point's ID
+instead of inspecting its pixels.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |

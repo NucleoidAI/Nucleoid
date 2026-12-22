@@ -488,6 +488,10 @@ no bare-word spelling, so no quote-free NUC was started.
 [`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has measured
 this version, so its difference is unknown, not zero.
 
+On 22-Dec-2026, validation changed to require a nonempty `parts` list with
+one entry per unit of input volume. A mismatch reports the row's ID without
+reading or printing its cells.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |

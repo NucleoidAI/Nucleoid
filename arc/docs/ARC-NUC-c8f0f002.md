@@ -525,6 +525,10 @@ so no quote-free NUC was started. [`dataset.pdf`](../dataset.pdf) was
 regenerated. No solver run has measured this version, so its difference is
 unknown, not zero.
 
+On 22-Dec-2026, validation changed to require one region per input color
+before recoloring. The exception reports the region's ID without inspecting
+or printing individual cells.
+
 ## Runs
 
 | Date | Command | Runtime | Exit status | Difference | Elapsed |
