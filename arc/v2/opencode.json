@@ -18,7 +18,7 @@
             "presence_penalty": 0,
             "reasoning": { "enabled": false },
             "response_format": { "type": "json_object" },
-            "provider": { "only": ["venice/fp8"], "allow_fallbacks": false }
+            "provider": { "only": ["coreweave/bf16"], "allow_fallbacks": false }
           }
         }
       }

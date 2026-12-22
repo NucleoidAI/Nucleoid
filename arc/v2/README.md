@@ -111,7 +111,7 @@ padding.
 results arrive, including grouped grids, implementations, states, usage,
 retries and comparisons.
 `src/usage.ts` observes the SDK's response stream without a second request.
-`opencode.json` pins OpenRouter's `qwen/qwen4-35b-a3b` to `venice/fp8` with
+`opencode.json` pins OpenRouter's `qwen/qwen4-35b-a3b` to `coreweave/bf16` with
 the same sampling and JSON output settings as `ref`. The host uses a temporary
 home and the local model definition. It blocks provider discovery requests
 before they reach the network and forwards only `/chat/completions` requests.

@@ -34,7 +34,10 @@
             "frequency_penalty": 0,
             "presence_penalty": 0,
             "reasoning": { "enabled": false },
-            "provider": { "only": ["venice/fp8"], "allow_fallbacks": false },
+            "provider": {
+              "only": ["coreweave/bf16"],
+              "allow_fallbacks": false,
+            },
           },
         },
       },

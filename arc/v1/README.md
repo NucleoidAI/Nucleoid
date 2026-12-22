@@ -389,9 +389,9 @@ apart from everything else on the machine:
 
 `agent/opencode.jsonc` declares the default model with the request fields
 `ref` pins: temperature `0`, `top_p` `1`, `top_k` `1`, seed `42`, no
-reasoning, and the one provider `venice/fp8` without fallbacks. Another model
-needs an entry there, then `--model`. The prices in the entry only feed the
-cost that the summary shows.
+reasoning, and the one provider `coreweave/bf16` without fallbacks.
+Another model needs an entry there, then `--model`. The prices in the entry
+only feed the cost that the summary shows.
 
 `agent/agents/solver.md` holds the agent's instructions and `steps`, the
 number of model requests one message may take.

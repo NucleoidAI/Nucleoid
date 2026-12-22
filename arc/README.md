@@ -62,7 +62,7 @@ Keep puzzle datasets, instruction examples, and training/held-out scoring intact
 `@openrouter/sdk` client with retries turned off, so each generation is
 a single request.
 It fixes the model to `qwen/qwen4-35b-a3b`, served only by
-the `venice/fp8` provider without fallbacks, with JSON output requested
+the `coreweave/bf16` provider without fallbacks, with JSON output requested
 through `response_format: { type: "json_object" }`. Every call disables
 reasoning with `reasoning: { enabled: false }`, and no setting or request
 argument changes the model or turns reasoning on. The legacy `LLM` selector is

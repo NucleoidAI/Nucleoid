@@ -41,7 +41,7 @@ export async function generate({ messages = [] }) {
           reasoning: { enabled: false },
           responseFormat: { type: "json_object" },
           provider: {
-            only: ["venice/fp8"],
+            only: ["coreweave/bf16"],
             allowFallbacks: false,
           },
         },
