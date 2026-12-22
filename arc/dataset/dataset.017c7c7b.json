@@ -1,7 +1,6 @@
 {
   "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, color: int, period: int):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.color is color\n    this.period is period",
   "declarations": [
-    "if $Object.period < 1 or $Object.period > $Object.height@first:\n    throw 'Pattern {{$Object.id}} must have a positive period within its input height'",
     "if $Object.kind is l9100:\n    $Object.extension_direction is down\n    $Object.height is $Object.height@first * 3 / 2\n    $Object.color is 2"
   ],
   "output_canvas": "EXACT",

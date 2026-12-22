@@ -11,7 +11,7 @@ the solver and Nucleoid changes it needed, its runs, and what is still open.
 | Nucleoid enhancements | None requested, so no proposal strategy was selected and strategy learning did not apply |
 | Solver changes | None; earlier suggested changes still await review, not applied; since 8-Nov-2026 every respelled dataset needs `is` assignments, which `src/lib/nucleoid.ts` enabled with `--is-assignment` until `d945213` made them the default; since 17-Nov-2026 `Matrix.locate` measures each object's `volume`, which `object.implementation` receives as `input_volume` |
 | Solver runs | 1 local run on 5-Nov-2026, exit 6, a difference of 6, not an exact match, with this dataset's test pair in its few-shot context; none of the current version; none of the 8-Nov-2026 `is` version |
-| Updated | 28-Nov-2026 |
+| Updated | 22-Dec-2026 |
 
 ## Puzzle
 
@@ -517,6 +517,21 @@ this version, so its difference is unknown, not zero.
 On 22-Dec-2026, the one-marker-per-row check kept its original condition.
 Its exception now reports the marker's ID and row without printing the grid.
 
+Later on 22-Dec-2026, at the user's request ("Not every dataset needs to have
+validation throws and error like throwing clean up dataset and only leave or
+impliment if validation is logical"), the validation rules of all datasets
+were reviewed, and this one stays unchanged, because it is logical: the rule
+fills a marker's whole row, so a second marker in the same row would claim
+that row too. It is a relation between objects, which no measurement of one
+object settles. The review removed the rule from twenty-one of the 34 datasets
+and trimmed three, so the few-shot context no longer shows a validation rule
+in every dataset; the [README](../README.md#instruction-datasets) says when a
+dataset has one. In an offline probe, two markers in row 1 threw the rule's
+message with the object's ID, and the rule held again for every object of
+every pair moved one cell right and down and turned a quarter turn, as
+synthesis does. The dataset itself did not change, and no solver run has
+measured the reviewed set, so its difference is unknown, not zero.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |
@@ -599,14 +614,17 @@ zero.
   measured the 28-Nov-2026 version, so whether dropping the use case changes
   this puzzle's result is unknown.
 - **The validation version is unmeasured.** No solver run has measured the
-  2-Dec-2026 version, so whether its validation rule changes this puzzle's
-  result, or ever stops one of its runs, is unknown.
+  2-Dec-2026 version or its 22-Dec-2026 revisions, so whether its validation
+  rule changes this puzzle's result, or ever stops one of its runs, is
+  unknown.
   - A run needs a runtime from `73877d08` on, which holds NUC 187, so that the
-    message shows the grid.
-  - Every run's few-shot context now shows a validation rule in every
-    dataset, and the model may write its own. The solver catches a thrown
-    error in learning and prediction, where the attempt fails and retries, and
-    in synthesis, where it does not retry: a rule that a moved and turned copy
-    breaks, for example because the model encodes the copy inconsistently,
-    drops that synthesized pair, and synthesis continues with the next one.
-    This dataset's own rule holds for every consistently encoded copy.
+    message shows the object's ID.
+  - Since 22-Dec-2026 thirteen of the 34 datasets have a validation rule, this
+    one among them, and the others have none, so a run's few-shot context
+    shows one only where a transformation depends on an assumption, and the
+    model may write its own. The solver catches a thrown error in learning and
+    prediction, where the attempt fails and retries, and in synthesis, where
+    it does not retry: a rule that a moved and turned copy breaks, for example
+    because the model encodes the copy inconsistently, drops that synthesized
+    pair, and synthesis continues with the next one. This dataset's own rule
+    holds for every consistently encoded copy.

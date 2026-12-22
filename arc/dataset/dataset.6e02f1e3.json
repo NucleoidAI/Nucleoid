@@ -1,7 +1,7 @@
 {
   "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, parts: list):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.parts is parts",
   "declarations": [
-    "if $Object.volume@first < 1 or $Object.parts.length is not $Object.volume@first:\n    throw 'Object {{$Object.id}} needs a nonempty parts list matching its input volume'",
+    "if $Object.parts.length is not $Object.volume@first:\n    throw 'Object {{$Object.id}} must have one part per input cell'",
     "if $Object.kind is l9100:\n    $Object.orientation is {1: 90, 2: 135, 3: 45}[$Object.parts.distinct().length]\n    $Object.fill_color is 5\n    $Object.volume is max of [$Object.width, $Object.height]",
     "if $Object.kind is l9100 and $Object.orientation is 90:\n    $Object.height is 1"
   ],

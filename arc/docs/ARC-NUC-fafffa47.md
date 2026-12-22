@@ -11,7 +11,7 @@ the solver and Nucleoid changes it needed, its runs, and what is still open.
 | Nucleoid enhancements | None requested; accepted Nucleoid expresses the model. A quote-free NUC for other datasets' quotes was drafted and then withdrawn before evaluation, once the accepted [NUC 95](../../docs/nuc-0095.md) made those quotes expressible |
 | Solver changes | Suggested, not applied: an output canvas mode that frames one panel, and class declarations that stay in `declarations[0]`; since 17-Nov-2026 `Matrix.locate` measures each object's `volume`, which `object.implementation` receives as `input_volume` |
 | Solver runs | 1 local run on 9-Nov-2026: exit 1, a failed run, `ReferenceError: Obj is not defined` in the analysis stage; difference unknown |
-| Updated | 28-Nov-2026 |
+| Updated | 22-Dec-2026 |
 
 ## Puzzle
 
@@ -397,6 +397,29 @@ On 22-Dec-2026, validation changed to require each figure to leave at
 least one hole for the intersection. The exception reports the figure's
 ID without printing or inspecting its pixels.
 
+Later on 22-Dec-2026, at the user's request ("Not every dataset needs to have
+validation throws and error like throwing clean up dataset and only leave or
+impliment if validation is logical"), the validation rule was removed:
+
+```nuc
+if $Object.holes.length is 0:
+    throw 'Figure {{$Object.id}} must leave at least one hole in its panel'
+```
+
+It guarded nothing the rules need. The rules intersect the two figures'
+`holes`, and a figure without a hole only empties that intersection, as two
+figures with no hole in common do, a case the rule never caught. In an offline
+probe, two figures with holes but none in common ran without an error, with
+and without the rule, and ended with `points` `[]` and `volume` 0. The
+declarations now open with the first transformation rule, and the class
+default `'default'` is the dataset's only quote. No other rule,
+implementation, mask or stored state changed: an offline replay without the
+rule reproduced the stored input and output states of all 12 instances. The
+[dataset grammar](../arc.ebnf) is unchanged, because every form in it still
+has a dataset that uses it, and [`dataset.pdf`](../dataset.pdf) was
+regenerated. No solver run has measured this version, so its difference is
+unknown, not zero.
+
 ## Runs
 
 | Date | Command | Runtime | Exit status | Difference | Elapsed |
@@ -466,15 +489,15 @@ run. The invocation authorizes one run, so none was repeated.
 - **The version without the use case is unmeasured.** No solver run has
   measured the 28-Nov-2026 version, so whether dropping the use case changes
   this puzzle's result is unknown.
-- **The validation version is unmeasured.** No solver run has measured the
-  2-Dec-2026 version, so whether its validation rule changes this puzzle's
-  result, or ever stops one of its runs, is unknown.
-  - A run needs a runtime from `73877d08` on, which holds NUC 187, so that the
-    message shows the grid.
-  - Every run's few-shot context now shows a validation rule in every
-    dataset, and the model may write its own. The solver catches a thrown
-    error in learning and prediction, where the attempt fails and retries, and
-    in synthesis, where it does not retry: a rule that a moved and turned copy
-    breaks, for example because the model encodes the copy inconsistently,
-    drops that synthesized pair, and synthesis continues with the next one.
-    This dataset's own rule holds for every consistently encoded copy.
+- **The version without a validation rule is unmeasured.** No solver run
+  measured the 2-Dec-2026 version with its validation rule, and none has
+  measured the 22-Dec-2026 version without it, so whether either changes
+  this puzzle's result is unknown.
+  - Since 22-Dec-2026 thirteen of the 34 datasets have a validation rule, not
+    this one, and the others have none, so a run's few-shot context shows one
+    only where a transformation depends on an assumption, and the model may
+    write its own. The solver catches a thrown error in learning and
+    prediction, where the attempt fails and retries, and in synthesis, where
+    it does not retry: a rule that a moved and turned copy breaks, for example
+    because the model encodes the copy inconsistently, drops that synthesized
+    pair, and synthesis continues with the next one.

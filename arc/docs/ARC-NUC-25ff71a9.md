@@ -11,7 +11,7 @@ the solver and Nucleoid changes it needed, its runs, and what is still open.
 | Nucleoid enhancements | None requested, so no proposal strategy was selected; the rule uses the class-level `@first` anchor of [NUC 55](../../docs/nuc-0055.md), built on the state versions of [NUC 53](../../docs/nuc-0053.md) |
 | Solver changes | None; suggested changes await review, not applied; since 8-Nov-2026 every respelled dataset needs `is` assignments, which `src/lib/nucleoid.ts` enabled with `--is-assignment` until `d945213` made them the default; since 17-Nov-2026 `Matrix.locate` measures each object's `volume`, which `object.implementation` receives as `input_volume` |
 | Solver runs | 1 local run on 4-Nov-2026, exit 1 before any model call (`OPENROUTER_API_KEY is required`); difference unknown; none of the current version; none of the 8-Nov-2026 `is` version |
-| Updated | 28-Nov-2026 |
+| Updated | 22-Dec-2026 |
 
 ## Puzzle
 
@@ -420,6 +420,26 @@ On 22-Dec-2026, validation changed to check that the figure's box fits on
 the input canvas before the move. The error names the figure by ID instead
 of printing its grid.
 
+Later on 22-Dec-2026, at the user's request ("Not every dataset needs to have
+validation throws and error like throwing clean up dataset and only leave or
+impliment if validation is logical"), the validation rule was removed:
+
+```nuc
+if ($Object.x < 0 or $Object.x + $Object.width > canvas_width) or ($Object.y@first < 0 or $Object.y@first + $Object.height > canvas_height):
+    throw 'Figure {{$Object.id}} must fit on the input canvas'
+```
+
+It could never fail. The solver measures a figure's position and size from its
+cells on the input canvas, so a measured figure always fits there. The
+declarations now open with the first transformation rule, and the class
+default `'default'` is the dataset's only quote. No other rule,
+implementation, mask or stored state changed: an offline replay without the
+rule reproduced the stored input and output states of all 6 instances. The
+[dataset grammar](../arc.ebnf) is unchanged, because every form in it still
+has a dataset that uses it, and [`dataset.pdf`](../dataset.pdf) was
+regenerated. No solver run has measured this version, so its difference is
+unknown, not zero.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |
@@ -498,15 +518,15 @@ zero.
 - **The version without the use case is unmeasured.** No solver run has
   measured the 28-Nov-2026 version, so whether dropping the use case changes
   this puzzle's result is unknown.
-- **The validation version is unmeasured.** No solver run has measured the
-  2-Dec-2026 version, so whether its validation rule changes this puzzle's
-  result, or ever stops one of its runs, is unknown.
-  - A run needs a runtime from `73877d08` on, which holds NUC 187, so that the
-    message shows the grid.
-  - Every run's few-shot context now shows a validation rule in every
-    dataset, and the model may write its own. The solver catches a thrown
-    error in learning and prediction, where the attempt fails and retries, and
-    in synthesis, where it does not retry: a rule that a moved and turned copy
-    breaks, for example because the model encodes the copy inconsistently,
-    drops that synthesized pair, and synthesis continues with the next one.
-    This dataset's own rule holds for every consistently encoded copy.
+- **The version without a validation rule is unmeasured.** No solver run
+  measured the 2-Dec-2026 version with its validation rule, and none has
+  measured the 22-Dec-2026 version without it, so whether either changes
+  this puzzle's result is unknown.
+  - Since 22-Dec-2026 thirteen of the 34 datasets have a validation rule, not
+    this one, and the others have none, so a run's few-shot context shows one
+    only where a transformation depends on an assumption, and the model may
+    write its own. The solver catches a thrown error in learning and
+    prediction, where the attempt fails and retries, and in synthesis, where
+    it does not retry: a rule that a moved and turned copy breaks, for example
+    because the model encodes the copy inconsistently, drops that synthesized
+    pair, and synthesis continues with the next one.

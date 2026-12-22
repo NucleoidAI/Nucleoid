@@ -11,7 +11,7 @@ the solver and Nucleoid changes it needed, its runs, and what is still open.
 | Nucleoid enhancements | None requested by `/arc-purposal`. The fifth version uses `mode()` from [NUC 75](../../docs/nuc-0075.md), which the user requested directly through `/nuc-proposal` after the fourth version; it was Accepted on the user-requested basis in `4c57af8`. The sixth version writes it `mode of $Obj.parts`, with the `of` operator that NUC 75 revision 2 added at the user's direct request, Accepted on the same basis in `4ad55da`. The fourth version used `max` from [NUC 69](../../docs/nuc-0069.md) |
 | Solver changes | None; one suggested change awaits review, not applied; since 8-Nov-2026 every respelled dataset needs `is` assignments, which `src/lib/nucleoid.ts` enabled with `--is-assignment` until `d945213` made them the default; since 17-Nov-2026 `Matrix.locate` measures each object's `volume`, which `object.implementation` receives as `input_volume` |
 | Solver runs | 5 local runs, one for each of versions 1 to 5: 4 on 2-Nov-2026 and 1 on 3-Nov-2026, all exit 0; version 6 has not been run; none of the current version; none of the 8-Nov-2026 `is` version |
-| Updated | 28-Nov-2026 |
+| Updated | 22-Dec-2026 |
 
 ## Puzzle
 
@@ -474,6 +474,31 @@ On 22-Dec-2026, validation changed to require a nonempty `parts` list
 matching the volume before the fill. The exception identifies the block
 by ID without inspecting its pixels.
 
+Later on 22-Dec-2026, at the user's request ("Not every dataset needs to have
+validation throws and error like throwing clean up dataset and only leave or
+impliment if validation is logical"), the rule kept only the half that can
+fail:
+
+```nuc
+if $Object.parts.length is not $Object.volume@first:
+    throw 'Object {{$Object.id}} must have one part per input cell'
+```
+
+The dropped half, `$Object.volume@first < 1`, could never fail: the solver
+measures an object's volume from its cells, and an object has at least one.
+The kept half is logical, because the fill color is the mode of `parts`, a
+list that the model writes and the solver cannot measure as it measures
+`volume`: a list with a part too few or too many could change the most
+frequent color without any error. The message now names what is required. No
+other rule, implementation, mask or stored state changed: an offline replay
+reproduced the stored input and output states of all 4 instances, a block of
+volume 8 with seven parts threw the new message with its ID, and the rule held
+again for every object of every pair moved one cell right and down and turned
+a quarter turn, as synthesis does. The [dataset grammar](../arc.ebnf) is
+unchanged, because every form in it still has a dataset that uses it, and
+[`dataset.pdf`](../dataset.pdf) was regenerated. No solver run has measured
+this version, so its difference is unknown, not zero.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |
@@ -554,14 +579,17 @@ zero.
   measured the 28-Nov-2026 version, so whether dropping the use case changes
   this puzzle's result is unknown.
 - **The validation version is unmeasured.** No solver run has measured the
-  2-Dec-2026 version, so whether its validation rule changes this puzzle's
-  result, or ever stops one of its runs, is unknown.
+  2-Dec-2026 version or its 22-Dec-2026 revisions, so whether its validation
+  rule changes this puzzle's result, or ever stops one of its runs, is
+  unknown.
   - A run needs a runtime from `73877d08` on, which holds NUC 187, so that the
-    message shows the grid.
-  - Every run's few-shot context now shows a validation rule in every
-    dataset, and the model may write its own. The solver catches a thrown
-    error in learning and prediction, where the attempt fails and retries, and
-    in synthesis, where it does not retry: a rule that a moved and turned copy
-    breaks, for example because the model encodes the copy inconsistently,
-    drops that synthesized pair, and synthesis continues with the next one.
-    This dataset's own rule holds for every consistently encoded copy.
+    message shows the object's ID.
+  - Since 22-Dec-2026 thirteen of the 34 datasets have a validation rule, this
+    one among them, and the others have none, so a run's few-shot context
+    shows one only where a transformation depends on an assumption, and the
+    model may write its own. The solver catches a thrown error in learning and
+    prediction, where the attempt fails and retries, and in synthesis, where
+    it does not retry: a rule that a moved and turned copy breaks, for example
+    because the model encodes the copy inconsistently, drops that synthesized
+    pair, and synthesis continues with the next one. This dataset's own rule
+    holds for every consistently encoded copy.

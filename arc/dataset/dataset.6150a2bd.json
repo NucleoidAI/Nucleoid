@@ -1,7 +1,6 @@
 {
   "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume",
   "declarations": [
-    "if ($Object.x@first < 0 or $Object.x@first + $Object.width > canvas_width) or ($Object.y@first < 0 or $Object.y@first + $Object.height > canvas_height):\n    throw 'Block {{$Object.id}} must fit on the input canvas'",
     "if $Object.kind is l9100:\n    $Object.orientation is ($Object.orientation@first + 180) % 360\n    $Object.x is canvas_width - $Object.x@first - $Object.width\n    $Object.y is canvas_height - $Object.y@first - $Object.height"
   ],
   "output_canvas": "EXACT",

@@ -1,7 +1,6 @@
 {
   "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, color: int):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.color is color",
   "declarations": [
-    "if $Object.width@first is not 1 or ($Object.height@first is not 1 or $Object.volume@first is not 1):\n    throw 'Object {{$Object.id}} must be a single point'",
     "if $Object.kind is l7544:\n    $Object.height is canvas_height - $Object.y@first\n    $Object.volume is $Object.width * $Object.height"
   ],
   "output_canvas": "EXACT",

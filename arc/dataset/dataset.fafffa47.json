@@ -1,7 +1,6 @@
 {
   "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, holes: list):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.holes is holes",
   "declarations": [
-    "if $Object.holes.length is 0:\n    throw 'Figure {{$Object.id}} must leave at least one hole in its panel'",
     "if $Object.kind is l9100:\n    $Object.points is $Object.holes.filter(hole => all figure in Object.filter(other => other.kind is l9100): figure.holes.includes(hole))\n    $Object.fill_color is 2\n    $Object.x is $Object.points.min(point => point[0])\n    $Object.y is $Object.points.min(point => point[1])\n    $Object.width is $Object.points.max(point => point[0]) - $Object.x + 1\n    $Object.height is $Object.points.max(point => point[1]) - $Object.y + 1\n    $Object.volume is $Object.points.length"
   ],
   "output_canvas": "FIT",

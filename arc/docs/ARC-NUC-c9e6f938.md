@@ -11,7 +11,7 @@ the solver and Nucleoid changes it needed, its runs, and what is still open.
 | Nucleoid enhancements | None requested, so no proposal strategy was selected and strategy learning did not apply; the rules use the class-level `@first` anchor of [NUC 55](../../docs/nuc-0055.md), built on the state versions of [NUC 53](../../docs/nuc-0053.md) |
 | Solver changes | None applied; one suggested and not applied, the output canvas framed on the world model's canvas size that [ARC-NUC-8be77c9e](ARC-NUC-8be77c9e.md) also suggests; the JSON-only message question carried over from earlier records stays open; since 8-Nov-2026 every respelled dataset needs `is` assignments, which `src/lib/nucleoid.ts` enabled with `--is-assignment` until `d945213` made them the default; since 17-Nov-2026 `Matrix.locate` measures each object's `volume`, which `object.implementation` receives as `input_volume` |
 | Solver runs | 1 local run on 6-Nov-2026: exit 0, difference 0; none of the current version; none of the 8-Nov-2026 `is` version |
-| Updated | 28-Nov-2026 |
+| Updated | 22-Dec-2026 |
 
 ## Puzzle
 
@@ -461,6 +461,28 @@ On 22-Dec-2026, validation changed to require the original box's right
 edge to lie within the input canvas. It reports the pattern's ID instead
 of reading its grid.
 
+Later on 22-Dec-2026, at the user's request ("Not every dataset needs to have
+validation throws and error like throwing clean up dataset and only leave or
+impliment if validation is logical"), the validation rule was removed:
+
+```nuc
+if $Object.x@first + $Object.width@first > canvas_width:
+    throw 'Pattern {{$Object.id}} extends past the right edge of the input canvas'
+```
+
+It could never fail. The solver measures a pattern's position and size from
+its cells on the input canvas, so a measured pattern never extends past its
+right edge. The transformation rule already reads the distance to that edge,
+`canvas_width - $Object.x@first`, so a pattern that stops short of it needs no
+check either. The declarations now open with the first transformation rule,
+and the class default `'default'` is the dataset's only quote. No other rule,
+implementation, mask or stored state changed: an offline replay without the
+rule reproduced the stored input and output states of all 4 instances. The
+[dataset grammar](../arc.ebnf) is unchanged, because every form in it still
+has a dataset that uses it, and [`dataset.pdf`](../dataset.pdf) was
+regenerated. No solver run has measured this version, so its difference is
+unknown, not zero.
+
 ## Runs
 
 | Date | Command | Runtime | Exit status | Difference | Elapsed |
@@ -550,15 +572,15 @@ zero.
 - **The version without the use case is unmeasured.** No solver run has
   measured the 28-Nov-2026 version, so whether dropping the use case changes
   this puzzle's result is unknown.
-- **The validation version is unmeasured.** No solver run has measured the
-  2-Dec-2026 version, so whether its validation rule changes this puzzle's
-  result, or ever stops one of its runs, is unknown.
-  - A run needs a runtime from `73877d08` on, which holds NUC 187, so that the
-    message shows the grid.
-  - Every run's few-shot context now shows a validation rule in every
-    dataset, and the model may write its own. The solver catches a thrown
-    error in learning and prediction, where the attempt fails and retries, and
-    in synthesis, where it does not retry: a rule that a moved and turned copy
-    breaks, for example because the model encodes the copy inconsistently,
-    drops that synthesized pair, and synthesis continues with the next one.
-    This dataset's own rule holds for every consistently encoded copy.
+- **The version without a validation rule is unmeasured.** No solver run
+  measured the 2-Dec-2026 version with its validation rule, and none has
+  measured the 22-Dec-2026 version without it, so whether either changes
+  this puzzle's result is unknown.
+  - Since 22-Dec-2026 thirteen of the 34 datasets have a validation rule, not
+    this one, and the others have none, so a run's few-shot context shows one
+    only where a transformation depends on an assumption, and the model may
+    write its own. The solver catches a thrown error in learning and
+    prediction, where the attempt fails and retries, and in synthesis, where
+    it does not retry: a rule that a moved and turned copy breaks, for example
+    because the model encodes the copy inconsistently, drops that synthesized
+    pair, and synthesis continues with the next one.

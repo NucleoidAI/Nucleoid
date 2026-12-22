@@ -11,7 +11,7 @@ the solver and Nucleoid changes it needed, its runs, and what is still open.
 | Nucleoid enhancements | None requested for any version, so no proposal strategy was selected; the `symmetric` rule of versions 3 and 4 uses the quantifiers of [NUC 62](../../docs/nuc-0062.md) and the deep-equality `includes` of [NUC 61](../../docs/nuc-0061.md) |
 | Solver changes | On 4-Nov-2026, at the user's request, every `nucleoid.run` call in `src/analyzer.ts` and `src/visualizer.ts` declares `canvas_width` and `canvas_height` at the start of its program; one suggested change awaits review, not applied; since 8-Nov-2026 every respelled dataset needs `is` assignments, which `src/lib/nucleoid.ts` enabled with `--is-assignment` until `d945213` made them the default; since 17-Nov-2026 `Matrix.locate` measures each object's `volume`, which `object.implementation` receives as `input_volume` |
 | Solver runs | 3 local runs on 4-Nov-2026: version 1 exit 1 before any model call (`OPENROUTER_API_KEY is required`); version 2 exit 0; version 3 exit 0; version 4 not run; none of the current version; none of the 8-Nov-2026 `is` version |
-| Updated | 28-Nov-2026 |
+| Updated | 22-Dec-2026 |
 
 ## Puzzle
 
@@ -585,6 +585,22 @@ On 22-Dec-2026, the point-count check kept its comparison with the input
 volume. Its exception now identifies the pattern by ID without printing
 either the points or the grid.
 
+Later on 22-Dec-2026, at the user's request ("Not every dataset needs to have
+validation throws and error like throwing clean up dataset and only leave or
+impliment if validation is logical"), the validation rules of all datasets
+were reviewed, and this one stays unchanged, because it is logical: the
+symmetry rule reads `points`, a list that the model writes and the solver
+cannot measure as it measures `volume`, so a list with a point too few or too
+many could decide the fill color wrongly without any error. The review removed
+the rule from twenty-one of the 34 datasets and trimmed three, so the few-shot
+context no longer shows a validation rule in every dataset; the
+[README](../README.md#instruction-datasets) says when a dataset has one. In an
+offline probe, a pattern of volume 5 with four points threw the rule's message
+with the object's ID, and the rule held again for every object of every pair
+moved one cell right and down and turned a quarter turn, as synthesis does.
+The dataset itself did not change, and no solver run has measured the reviewed
+set, so its difference is unknown, not zero.
+
 ## Runs
 
 | Date | Dataset version | Runtime | Exit status | Difference | Elapsed |
@@ -701,14 +717,17 @@ zero.
   measured the 28-Nov-2026 version, so whether dropping the use case changes
   this puzzle's result is unknown.
 - **The validation version is unmeasured.** No solver run has measured the
-  2-Dec-2026 version, so whether its validation rule changes this puzzle's
-  result, or ever stops one of its runs, is unknown.
+  2-Dec-2026 version or its 22-Dec-2026 revisions, so whether its validation
+  rule changes this puzzle's result, or ever stops one of its runs, is
+  unknown.
   - A run needs a runtime from `73877d08` on, which holds NUC 187, so that the
-    message shows the grid.
-  - Every run's few-shot context now shows a validation rule in every
-    dataset, and the model may write its own. The solver catches a thrown
-    error in learning and prediction, where the attempt fails and retries, and
-    in synthesis, where it does not retry: a rule that a moved and turned copy
-    breaks, for example because the model encodes the copy inconsistently,
-    drops that synthesized pair, and synthesis continues with the next one.
-    This dataset's own rule holds for every consistently encoded copy.
+    message shows the object's ID.
+  - Since 22-Dec-2026 thirteen of the 34 datasets have a validation rule, this
+    one among them, and the others have none, so a run's few-shot context
+    shows one only where a transformation depends on an assumption, and the
+    model may write its own. The solver catches a thrown error in learning and
+    prediction, where the attempt fails and retries, and in synthesis, where
+    it does not retry: a rule that a moved and turned copy breaks, for example
+    because the model encodes the copy inconsistently, drops that synthesized
+    pair, and synthesis continues with the next one. This dataset's own rule
+    holds for every consistently encoded copy.

@@ -161,10 +161,24 @@ their structure, key order, and formatting exactly:
   populations, such as `Object.filter`, `map`, `reduce`, `some`, `every`,
   `find`, and reasoning selections, where they express the rule. Avoid `for`
   loops, imperative steps, and manual bookkeeping.
-- Open `declarations` with one class-level validation `if`, without a kind
-  guard. State an assumption of the transformation in terms of input
-  dimensions, volume, descriptive properties, canvas bounds or relations
-  between objects. Use `@first` for any property a rule changes. For example,
+- Write a validation rule only when it is logical: the transformation depends
+  on an assumption that a correctly measured object can still break. Not
+  every dataset needs one, and at the user's request a dataset never gets one
+  merely to have one. A logical validation states one of these:
+  - a relation between objects, such as one region per color, or a row or a
+    volume of its own for each object;
+  - a relation between an object and its box or the canvas that the rules'
+    arithmetic needs, such as one free cell for a marker, a square box for a
+    diagonal mirror, or an object that reaches the edge it is mirrored over;
+  - the length of a descriptive list that a rule reads, held against the
+    measured input volume.
+- Leave a validation out when it could never fail, when it only restates the
+  kind, or when no rule depends on it. The solver measures `x`, `y`, `width`,
+  `height` and `volume` from each object's cells, so an object always fits on
+  its canvas and its volume always fits in its box. A kind names a geometry,
+  so a point is one cell and a line is one cell thick.
+- A validation rule opens `declarations` as one class-level `if`, without a
+  kind guard. Use `@first` for any property a rule changes. For example,
   a corner that gains one marker uses
   `if $Object.width * $Object.height is not $Object.volume@first + 1:` with
   `throw 'Corner {{$Object.id}} must leave exactly one space for its marker'`.
@@ -299,7 +313,9 @@ Verify with a throwaway script outside the repository; do not add tests:
   nonzero cells in the instance's input or output mask.
 - No class, rule, implementation or saved state contains a `grid` field or a
   pixel matrix.
-- No object of any pair breaks the validation rule. An object that breaks its
+- The dataset has a validation rule only when its rules depend on an
+  assumption that a correctly measured object can break, and otherwise none.
+  No object of any pair breaks a validation rule. An object that breaks its
   assumption throws its message with its ID and no pixel data. Each pair's
   objects, moved one cell right and down, turned a quarter turn and encoded
   from their own cells, raise no error.

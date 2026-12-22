@@ -568,13 +568,11 @@ orientations with `is`, the spelling of `==` that
 `if $Object.kind is l8001 and $Object.orientation is 270:`, and the line rules
 assign bare words with `is`, as in `$Object.extension_direction is right`.
 
-Each genesis dataset opens its declarations with a validation rule.
-`dataset.core.json` and `dataset.extension.json` require a corner's input
-volume to equal its width plus its height minus one: the two arms share a
-vertex. `dataset.curve.json` requires an input width, height and volume of
-one. `dataset.line.json` checks that the smaller input dimension is one
-with `if min of [$Object.width@first, $Object.height@first] is not 1:`.
-These assumptions hold after a quarter turn as well.
+No genesis dataset has a validation rule. Each object's kind already names
+its geometry, a corner, a point or a line, and no genesis rule assumes more
+about an object than its kind says, so a check of its width, height or
+volume would only restate the kind. The paragraphs on validation rules below
+say when a dataset has one.
 
 Instance `implementation` snippets use named constructor arguments whose names
 match the parameters in their class declarations. The canvas size is not one
@@ -618,17 +616,47 @@ precede required parameters such as `x`, and every implementation names its
 arguments. A kind acts as a child class that the implementation assigns once
 and the rules only read. The property was called `tag` until 24-Nov-2026.
 
-Every dataset opens `declarations` with one class-level validation rule.
-It states when an input object violates an assumption of the transformation,
-regardless of its kind. For example, a corner must leave room for one marker:
+A dataset has a validation rule only when its transformation depends on an
+assumption that a correctly measured object can still break. Thirteen of the
+34 datasets have one. It opens their `declarations` as a class-level `if`
+without a kind guard and throws when an input object breaks the assumption.
+For example, a corner must leave room for one marker:
 
 ```nuc
 if $Object.width * $Object.height is not $Object.volume@first + 1:
     throw 'Corner {{$Object.id}} must leave exactly one space for its marker'
 ```
 
-Use dimensions, volume, descriptive properties, canvas bounds or relations
-between objects. Check the input value with `@first` if a later rule changes
+The thirteen rules state assumptions of three sorts. The first is a relation
+between objects: `dataset.9565186b.json` requires one region per input color,
+`dataset.9af7a82c.json` a volume of its own for each region, and
+`dataset.a85d4709.json` a row of its own for each marker. The second is a
+relation between an object and its box or the canvas that the rules'
+arithmetic needs: `dataset.3aa6fb7a.json` requires one free cell for the
+marker, `dataset.74dd1130.json` a square box for the diagonal mirror axis,
+`dataset.6d0aefbc.json` and `dataset.6fa7a44f.json` a block that reaches the
+edge its mirror image lies against, `dataset.794b24be.json` a volume of at
+most one cell more than a full row, and `dataset.dae9d2b5.json` a figure no
+wider than half of the canvas. The third is a descriptive list that a rule
+reads: `dataset.25d8a9c8.json`, `dataset.5582e5ca.json` and
+`dataset.6e02f1e3.json` require one entry of `parts` per input cell, and
+`dataset.44f52bb0.json` one entry of `points`. The solver measures `volume`
+from the object's cells but cannot measure these lists.
+
+The other twenty-one datasets, the four genesis datasets among them, have no
+validation rule, because a check there would state no such assumption. At the
+user's request, a dataset never gets a rule merely to have one. A check that
+could never fail is left out: the solver measures `x`, `y`, `width`, `height`
+and `volume` from each object's cells, so an object always fits on its canvas
+and its volume always fits in its box. So is a check that only restates the
+kind: a kind names a geometry, so a point is one cell, a line is one cell
+thick and a corner has two arms, and without a kind guard such a check would
+also throw for an object of another kind, which otherwise keeps its input
+state or, as `unknown`, is not drawn. So is a check that no rule depends on:
+a rule that transforms each object on its own needs no relation between
+objects, and a property that no rule reads needs no bound.
+
+A validation rule checks the input value with `@first` if a later rule changes
 that property. For instance, the corner's volume increases by one when it
 gains the marker. A condition on the live volume would reject the result.
 The validation checks the declared properties, not whether they match the
@@ -662,8 +690,8 @@ implementation passes its kind as a bare word, as in `kind=l1707` or
 quotes, `kind: str = 'default'`: accepted Nucleoid takes only a literal as a
 parameter default and rejects the bare `kind: str = default` with
 `SyntaxError: Expected a scalar literal parameter default`. The other
-exception is the error message that each dataset's validation rule throws,
-whose text holds spaces and double braces that no bare word can spell.
+exception is the error message that a validation rule throws, whose text
+holds spaces and double braces that no bare word can spell.
 `ref\src\lib\nucleoid.ts` passes no syntax flag: the runtime reads `is`
 assignments without one since `d945213`, which removed the opt-in syntax
 options, so the solver needs that runtime or later. An older runtime reads
@@ -792,12 +820,7 @@ the 9 by 3 outputs, while `FIT` would crop the empty right column of the third
 training output. Orientation is 0 in both states because the pattern is not
 turned. The test pair follows the training pairs at the same level and is
 annotated by the same rules. The guard's kind and the implementations' kinds
-are bare words, so the class default `'default'` and the message of the
-validation rule below are the dataset's only quotes.
-
-The validation rule `if $Object.period < 1 or $Object.period > $Object.height@first:`
-rejects a repeat period that cannot fit in the pattern's original rows.
-It reads the input height because the transformation extends the pattern.
+are bare words, so the class default `'default'` is the dataset's only quote.
 
 `dataset.0ca9ddb6.json` annotates the three training pairs from
 `data\training\0ca9ddb6.json`, followed by its test pair and, at the user's
@@ -845,15 +868,10 @@ box, and its volume, the output mask's number of nonzero cells. Orientation
 is 0 in both states because the patterns are symmetric.
 The test pair follows the training pairs at the same level, and the use case
 follows the test pair, all annotated by the same rules. The guards' kind and
-the implementations' kinds are bare words, so the class default `'default'` and
-the message of the validation rule below are the dataset's only quotes.
+the implementations' kinds are bare words, so the class default `'default'` is
+the dataset's only quote.
 `document()` includes it in the shared few-shot context for every run by
 default.
-
-The validation rule
-`if $Object.width@first is not 1 or ($Object.height@first is not 1 or $Object.volume@first is not 1):`
-requires a single input point, including for `unknown`. It checks the input
-dimensions and volume, not those of the cross or the empty output.
 
 `dataset.0d3d703e.json` annotates the four original training pairs from
 `data\training\0d3d703e.json`, in order, followed by its test pair and, at the
@@ -920,12 +938,7 @@ Orientation is 0 in both states because the stripes are vertical and not
 turned. The test pair follows the training pairs at the same level, and the
 use case follows the test pair, all annotated by the same rules. The guard's
 kind and the implementations' kinds are bare words, so the class default
-`'default'` and the message of the validation rule below are the dataset's only
-quotes.
-
-The validation rule requires a solid stripe: either its width or its height
-is one, and its input volume equals the area of its box. It uses
-`$Object.volume@first` because the `unknown` rule clears the stripe.
+`'default'` is the dataset's only quote.
 
 `dataset.25d8a9c8.json` annotates the four original training pairs from
 `data\training\25d8a9c8.json`, in order, followed by its test pair, fifteen
@@ -1005,10 +1018,12 @@ same rules. The guard's kind and the implementations' kinds are bare words, so
 the class default `'default'` and the message of the validation rule below are
 the dataset's only quotes.
 
-The validation rule
-`if $Object.volume@first < 1 or $Object.parts.length is not $Object.volume@first:`
-requires a nonempty row with one part per input cell, even if the fill rule
-clears the row.
+The validation rule `if $Object.parts.length is not $Object.volume@first:`
+requires one part per input cell: the fill rule reads the row's colors from
+`parts`, a list that the solver cannot measure as it measures `volume`. The
+check reads the input volume because the fill rule clears a mixed row. A row
+with a part too few or too many triggers
+`throw 'Object {{$Object.id}} must have one part per input cell'`.
 
 `dataset.25ff71a9.json` annotates the four original training pairs from
 `data\training\25ff71a9.json`, in order, followed by its two test pairs, six
@@ -1062,8 +1077,8 @@ Each output state's `x`
 and `y` give the nonzero bounding-box origin of its figure's output mask, and
 its `width`, `height`, and `volume` that mask's box and number of nonzero
 cells. The kinds of the guard and of the implementations are bare words,
-so the class default `'default'` and the message of the validation rule below
-are the dataset's only quotes. `output_canvas` is `EXACT` because each training
+so the class default `'default'` is the dataset's only quote.
+`output_canvas` is `EXACT` because each training
 output keeps its
 input's 3 by 3 canvas, including the empty top row that `FIT` would crop from
 every one of them. Orientation is the direction each figure points, the same
@@ -1073,9 +1088,6 @@ vertex, the bottom-right cell of the third figure's box and the top-right cell
 of the fourth's; and 0 for the test pairs' vertical 2-cell bar and single
 cell. The test pairs follow the training pairs at the same level and are
 annotated by the same rules.
-
-The validation rule requires the figure's box to fit inside the input
-canvas. It reads `$Object.y@first` because the move changes the row.
 
 `dataset.27a28665.json` annotates the seven original training pairs from
 `data\training\27a28665.json`, in order, followed by its three test pairs
@@ -1186,8 +1198,8 @@ cells, 5 in the input and 1 in the output, equals its state's `volume`. The
 use case's output mask, `[[0]]`, has no nonzero cell, so its state, with
 `fill_color` 0 and `volume` 0, records the point's explicit 1 by 1 box at the
 origin. The kinds of the cases and of the implementations are bare words,
-`unknown` included, so the class default `'default'` and the message of the
-validation rule below are the dataset's only quotes.
+`unknown` included, so the class default `'default'` is the dataset's only
+quote.
 `output_canvas` is `FIT` because each training output is cropped to its single
 cell instead of keeping the 3 by 3 input canvas. The solver's `FIT` crop,
 `Matrix.canvas`, turns a composed grid without a nonzero cell into an empty
@@ -1198,10 +1210,6 @@ convention, being neither a line, a corner, nor a chevron, no block is turned,
 and the rules leave `orientation` unchanged, so each point keeps 0. The test
 pairs follow the training pairs at the same level, and the use case follows
 the test pairs, all annotated by the same rules.
-
-The validation rule requires a square input box and a volume of five,
-including for the unknown shape. It reads all three measurements with
-`@first` because the output is a point or an empty mask.
 
 `dataset.28bf18c6.json` annotates the three original training pairs from
 `data\training\28bf18c6.json`, followed by its test pair, one shape instance
@@ -1242,15 +1250,10 @@ that kind when it is repeated side by side. Input
 masks retain each pair's input canvas and output masks its output canvas, and
 each output mask's nonzero bounding box and number of nonzero cells equal its
 output state's. The kinds of the guard, the rules, and the implementations are
-bare words, so the class default `'default'` and the message of the validation
-rule below are the dataset's only quotes.
+bare words, so the class default `'default'` is the dataset's only quote.
 Orientation is 0 in both states because the shapes are not rotated.
 The test pair follows the training pairs at the same level and is annotated
 by the same rules.
-
-The validation rule requires positive input volume no larger than the
-shape's bounding area. It checks the original width and volume before the
-two copies double both.
 
 `dataset.3aa6fb7a.json` annotates the two original training pairs from
 `data\training\3aa6fb7a.json`, in order, followed by its test pair at the same
@@ -1375,17 +1378,13 @@ merging them reproduces each pair's input and output. Each output state's `x`
 and `y`, 0 and 0, give the nonzero bounding-box origin of its mosaic's output
 mask, and its `width`, `height`, and `volume` that mask's box and number of
 nonzero cells. The kinds of the guard and of the implementations are bare
-words, so the class default `'default'` and the message of the validation rule
-below are the dataset's only quotes. `output_canvas` is `EXACT` because each
+words, so the class default `'default'` is the dataset's only quote.
+`output_canvas` is `EXACT` because each
 output keeps its input's 3
 by 3 canvas; with no zero cell to crop, `FIT` would frame the same grids.
 Orientation is 0 in every input state, where the mosaic is not turned, and
 180 in every output state. The test pair follows the training pairs at the
 same level and is annotated by the same rules.
-
-The validation rule `if $Object.volume is not $Object.width * $Object.height:`
-requires the mosaic to fill its box. A half turn preserves all three
-measurements.
 
 `dataset.44f52bb0.json` annotates the six original training pairs from
 `data\training\44f52bb0.json`, in order, followed by its two test pairs,
@@ -1533,9 +1532,12 @@ each output keeps its input's canvas. Orientation is 0 in both states because
 no block is rotated and the fill is symmetric. The test pair follows the
 training pairs at the same level and is annotated by the same rules.
 
-The validation rule requires a nonempty `parts` list whose length equals
-`$Object.volume@first`. The mode rule needs one entry per input cell, not
-the volume of the filled box.
+The validation rule `if $Object.parts.length is not $Object.volume@first:`
+requires one part per input cell: the fill color is the mode of `parts`, a
+list that the solver cannot measure as it measures `volume`. The check reads
+the input volume, not the volume of the filled box. A block with a part too
+few or too many triggers
+`throw 'Object {{$Object.id}} must have one part per input cell'`.
 
 `dataset.6150a2bd.json` annotates the two original training pairs from
 `data\training\6150a2bd.json`, in order, followed by its test pair, three
@@ -1593,9 +1595,6 @@ row and right column meet at the bottom-right vertex. The first training block
 and the test block are neither lines, corners, nor chevrons, so they are 0 in
 their input states and 180 in their output states. The test pair follows the
 training pairs at the same level and is annotated by the same rules.
-
-The validation rule checks that the box at `$Object.x@first` and
-`$Object.y@first` fits on the input canvas before the half turn moves it.
 
 `dataset.6d0aefbc.json` annotates the four original training pairs from
 `data\training\6d0aefbc.json`, in order, followed by its test pair, five
@@ -1784,9 +1783,12 @@ input state, where the mosaic is not turned, and the line's axis, 90, 135, or
 45, in every output state. The test pair follows the training pairs at the same
 level and is annotated by the same rules.
 
-The validation rule requires a nonempty `parts` list whose length equals
-`$Object.volume@first`. The color count uses the input mosaic, not the
-shorter output line.
+The validation rule `if $Object.parts.length is not $Object.volume@first:`
+requires one part per input cell: the line's orientation follows the number
+of colors in `parts`, a list that the solver cannot measure as it measures
+`volume`. The check reads the input volume, not that of the shorter output
+line. A mosaic with a part too few or too many triggers
+`throw 'Object {{$Object.id}} must have one part per input cell'`.
 
 `dataset.6fa7a44f.json` annotates the four original training pairs from
 `data\training\6fa7a44f.json`, in order, followed by its test pair, five
@@ -2173,10 +2175,6 @@ the pattern is not turned: its mirror image is part of the figure, not a
 turn. The test pair follows the training pairs at the same level and is
 annotated by the same rules.
 
-The validation rule `if $Object.y@first + $Object.height@first > canvas_height:`
-rejects a pattern that already extends below the input canvas. The mirror
-rule expands the box beyond that edge only in the output.
-
 `dataset.9565186b.json` annotates the four original training pairs from
 `data\training\9565186b.json`, in order, followed by its test pair, sixteen
 region instances in total (3, 4, 2, and 4 per training pair and 3 in the test
@@ -2540,10 +2538,6 @@ colors keep their places on the canvas in every pair, so `corner_colors`, not
 `orientation`, records them. The test pair follows the training pairs at the
 same level and is annotated by the same rules.
 
-The validation rule requires an input width, height and volume of one.
-The corner positions are offsets from this point, not from the expanded
-output box.
-
 `dataset.c8f0f002.json` annotates the three original training pairs from
 `data\training\c8f0f002.json`, in order, followed by its test pair and, at
 the user's request, one synthesized use case, thirteen region instances in
@@ -2634,11 +2628,6 @@ no zero cell to crop, `FIT` would frame the same grids. Orientation is 0 in
 both states because no region is turned. The test pair follows the training
 pairs at the same level, and the use case follows the test pair, all annotated
 by the same rules.
-
-The validation rule
-`if not exactly 1 region in Object: region.color@first is $Object.color@first:`
-requires one region per input color. It counts regions before the rule
-that recolors 7 to 5.
 
 `dataset.c9e6f938.json` annotates the three original training pairs from
 `data\training\c9e6f938.json`, in order, followed by its test pair, four
@@ -2744,10 +2733,6 @@ figures are neither lines, corners, nor chevrons.
 The test pair follows the training pairs at the same level and is annotated by
 the same rules.
 
-The validation rule `if $Object.x@first + $Object.width@first > canvas_width:`
-rejects a pattern that already extends past the right edge of the input
-canvas. Only the mirrored output extends beyond that edge.
-
 `dataset.d037b0a7.json` annotates the three original training pairs from
 `data\training\d037b0a7.json`, in order, followed by its test pair, eleven
 point instances in total (3, 3, 2, and 3 per pair). Every input and output
@@ -2802,9 +2787,6 @@ including the empty right column of the third training output. Orientation is
 0 in both states because the points are symmetric and the bars are vertical.
 The test pair follows the training pairs at the same level and is annotated by
 the same rules.
-
-The validation rule requires an input width, height and volume of one.
-It checks the point before the rule extends it into a column.
 
 `dataset.d631b094.json` annotates the four original training pairs from
 `data\training\d631b094.json`, in order, followed by its test pair, five
@@ -2861,10 +2843,6 @@ statement,
 third training pair is a point, 0. The statement reads no input orientation, so it rewrites
 `orientation` without an `@first` anchor. The test pair follows the training
 pairs at the same level and is annotated by the same rules.
-
-The validation rule requires positive volume no greater than the input
-box's area. It checks `$Object.width@first * $Object.height@first` because
-the output bar has different dimensions.
 
 `dataset.dae9d2b5.json` annotates the five exact original training pairs from
 `data\training\dae9d2b5.json`, in order, followed by its two test pairs at the
@@ -3031,10 +3009,6 @@ stands it upright, so `parity`, not `orientation`, tells them apart. The
 test pair follows the training pairs at the same level and is annotated by the
 same rules.
 
-The validation rule requires a solid bar one cell thick in either orientation.
-It compares volume with the area of the input box before the rule extends
-the bar to the height of the canvas.
-
 `dataset.ed36ccf7.json` annotates the four original training pairs from
 `data\training\ed36ccf7.json`, in order, followed by its test pair, five
 pattern instances in total, one per pair. Every input and output retains its
@@ -3139,10 +3113,6 @@ its output state, where its top row and right column meet at the top-right
 vertex. Every other pattern is neither a line, a corner, nor a chevron, so it
 is 0 in its input state and 270 in its output state. The test pair follows the
 training pairs at the same level and is annotated by the same rules.
-
-The validation rule checks that the pattern's input box fits on the canvas.
-It uses `$Object.x@first` and `$Object.y@first` because the quarter turn
-changes both coordinates.
 
 `dataset.fafffa47.json` annotates the five exact original training pairs from
 `data\training\fafffa47.json`, in order, followed by its test pair at the same
@@ -3258,15 +3228,10 @@ others. No rule sets `orientation`. The test output's two cells touch only at
 a corner, a line that falls to the right, which the shape convention reads as
 135; the rules, fixed from training outputs that all read 0, do not turn it,
 so its output state keeps 0. The declarations write their assignments with `is`
-and their kinds as bare words, with no quoted string but the validation
-message, and the implementations pass bare kinds, so the class default
-`'default'` and the message of the validation rule below are the dataset's only
-quotes. The test pair follows the training pairs at the same level and is
-annotated by the same rules.
-
-The validation rule `if $Object.holes.length is 0:` rejects a figure with
-no holes. A panel that leaves no space cannot contribute to a nonempty
-intersection.
+and their kinds as bare words, with no quoted string, and the
+implementations pass bare kinds, so the class default `'default'` is the
+dataset's only quote. The test pair follows the training pairs at the same
+level and is annotated by the same rules.
 
 ## ARC proposal agent
 
@@ -3509,7 +3474,6 @@ and the corner below come from `dataset.core.json`:
 {
   "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, vertex_color: int, vertical_segment_color: int, horizontal_segment_color: int):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.vertex_color is vertex_color\n    this.vertical_segment_color is vertical_segment_color\n    this.horizontal_segment_color is horizontal_segment_color",
   "declarations": [
-    "if $Object.volume@first is not $Object.width@first + $Object.height@first - 1:\n    throw 'Corner {{$Object.id}} must have two arms sharing one vertex'",
     "if $Object.kind is l6747 and $Object.vertex_color is 9 and $Object.vertical_segment_color is 9 and $Object.horizontal_segment_color is 9:\n    $Object.marker_color is 4\n    $Object.x is $Object.x@first - 1 if $Object.orientation > 180 else $Object.x@first\n    $Object.y is $Object.y@first - 1 if $Object.orientation < 90 or $Object.orientation > 270 else $Object.y@first\n    $Object.width is $Object.width@first + 1\n    $Object.height is $Object.height@first + 1\n    $Object.volume is $Object.volume@first + 1",
     "if $Object.kind is unknown:\n    $Object.volume is 0"
   ],

@@ -11,7 +11,7 @@ the solver and Nucleoid changes it needed, its runs, and what is still open.
 | Nucleoid enhancements | None recorded |
 | Solver changes | None specific to this puzzle; since 8-Nov-2026 every respelled dataset needs `is` assignments, which `src/lib/nucleoid.ts` enabled with `--is-assignment` until `d945213` made them the default; since 17-Nov-2026 `Matrix.locate` measures each object's `volume`, which `object.implementation` receives as `input_volume` |
 | Solver runs | 5 GitHub Actions runs, 1-2 Nov 2026: differences of 10 and 5, then three exact matches; none of the current version; none of the 8-Nov-2026 `is` version |
-| Updated | 29-Nov-2026 |
+| Updated | 22-Dec-2026 |
 
 ## Puzzle
 
@@ -687,6 +687,22 @@ On 22-Dec-2026, validation changed to require distinct region volumes:
 equal counts would put two bars in the same column. The exception names
 the region by ID without inspecting or printing its grid.
 
+Later on 22-Dec-2026, at the user's request ("Not every dataset needs to have
+validation throws and error like throwing clean up dataset and only leave or
+impliment if validation is logical"), the validation rules of all datasets
+were reviewed, and this one stays unchanged, because it is logical: each
+region's column is the number of taller bars, so two regions of equal volume
+would claim the same column. It is a relation between objects, which no
+measurement of one object settles. The review removed the rule from twenty-one
+of the 34 datasets and trimmed three, so the few-shot context no longer shows
+a validation rule in every dataset; the
+[README](../README.md#instruction-datasets) says when a dataset has one. In an
+offline probe, two regions of three cells each threw the rule's message with
+the object's ID, and the rule held again for every object of every pair moved
+one cell right and down and turned a quarter turn, as synthesis does. The
+dataset itself did not change, and no solver run has measured the reviewed
+set, so its difference is unknown, not zero.
+
 ## Runs
 
 | Date | Run | Commit | Exit status | Difference | Seconds |
@@ -780,13 +796,15 @@ zero.
   - Every run's few-shot context now shows a quoted string with a mustache
     interpolation where it showed single braces.
 - **The declarative validation is unmeasured.** No solver run has measured
-  the 2-Dec-2026 version, so whether the restated rule changes this puzzle's
-  result, or ever stops one of its runs, is unknown.
+  the 2-Dec-2026 version or its 22-Dec-2026 revision, so whether the rule
+  changes this puzzle's result, or ever stops one of its runs, is unknown.
   - A run needs a runtime from `73877d08` on, which holds NUC 187.
-  - Every run's few-shot context now shows a validation rule in every
-    dataset, and the model may write its own. The solver catches a thrown
-    error in learning and prediction, where the attempt fails and retries, and
-    in synthesis, where it does not retry: a rule that a moved and turned copy
-    breaks, for example because the model encodes the copy inconsistently,
-    drops that synthesized pair, and synthesis continues with the next one.
-    This dataset's own rule holds for every consistently encoded copy.
+  - Since 22-Dec-2026 thirteen of the 34 datasets have a validation rule, this
+    one among them, and the others have none, so a run's few-shot context
+    shows one only where a transformation depends on an assumption, and the
+    model may write its own. The solver catches a thrown error in learning and
+    prediction, where the attempt fails and retries, and in synthesis, where
+    it does not retry: a rule that a moved and turned copy breaks, for example
+    because the model encodes the copy inconsistently, drops that synthesized
+    pair, and synthesis continues with the next one. This dataset's own rule
+    holds for every consistently encoded copy.

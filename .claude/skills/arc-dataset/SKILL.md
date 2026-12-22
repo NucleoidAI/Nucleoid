@@ -27,9 +27,13 @@ into numbered variants.
 
 Keep pixels only in pair matrices and full-canvas instance masks. Do not put
 a `grid` or a copy of a pixel matrix in a class, implementation, rule or state.
-Validate objects declaratively using their input properties and relationships.
-An exception names the object by ID and describes the broken assumption
-without inspecting pixels or printing a grid.
+Not every dataset needs a validation rule. Write one only when it is logical:
+the transformation depends on an assumption that a correctly measured object
+can still break, such as a relation between objects. Leave it out when it
+could never fail, only restates the object's kind, or no rule depends on it.
+A validation rule checks objects declaratively using their input properties
+and relationships. Its exception names the object by ID and describes the
+broken assumption without inspecting pixels or printing a grid.
 
 Infer one transformation, Nucleoid declaration set, and output-canvas mode
 from the training pairs, then apply them unchanged to every pair, train and
