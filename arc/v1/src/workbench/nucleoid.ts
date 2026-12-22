@@ -1,7 +1,7 @@
 import { NucleoidError } from "../core/errors.ts";
 import { InvalidDataError } from "../core/validation.ts";
 import type { ObjectState, WorldModel } from "../domain/model.ts";
-import type { Canvas, World } from "../nucleoid/world.ts";
+import type { Canvas, Label, World } from "../nucleoid/world.ts";
 import type { Finding, Path } from "./findings.ts";
 import { Rejection } from "./tool.ts";
 
@@ -82,4 +82,27 @@ export async function apply(
     throw new Rejection("invalid_object_states", issues);
   }
   return objects;
+}
+
+export async function relabelled(
+  world: World,
+  canvas: Canvas,
+  { class_declaration, declarations }: WorldModel,
+  instances: readonly Named[],
+  label?: Label,
+): Promise<ObjectState[] | undefined> {
+  try {
+    return await world.relabel(
+      canvas,
+      class_declaration,
+      declarations,
+      instances.map(({ implementation }) => implementation),
+      label,
+    );
+  } catch (error) {
+    if (error instanceof NucleoidError || error instanceof InvalidDataError) {
+      return undefined;
+    }
+    throw error;
+  }
 }

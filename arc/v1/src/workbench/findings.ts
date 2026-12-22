@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { JsonValue } from "../core/json.ts";
 import { frame } from "../domain/canvas.ts";
 import {
@@ -15,6 +16,7 @@ import type {
   TestInstance,
   TrainingInstance,
 } from "../domain/model.ts";
+import type { Label } from "../nucleoid/world.ts";
 
 export type Path = readonly (string | number)[];
 
@@ -35,6 +37,15 @@ const MEASURES = ["x", "y", "width", "height", "volume"] as const;
 
 /** How many cells one finding lists before it only counts them. */
 const cellLimit = 8;
+
+const relabelLimit = 8;
+
+const word = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+const comparedKind =
+  /\bkind(?:\s+is\b(?:\s+not\b)?|\s*[!=]=)\s*(?!not\b)(["']?)([A-Za-z_][A-Za-z0-9_]*)\1(?![\w.([])/g;
+
+type Relabel = (label?: Label) => Promise<readonly ObjectState[] | undefined>;
 
 function sizeOf(matrix: ReadonlyGrid): { width: number; height: number } {
   return { width: matrix[0]?.length ?? 0, height: matrix.length };
@@ -188,6 +199,127 @@ export function replay(
           }),
         )
       : [],
+  );
+}
+
+export function comparedKinds(declarations: readonly string[]): string[] {
+  return declarations.flatMap((declaration: string) =>
+    Array.from(declaration.matchAll(comparedKind), ([, , kind]) => kind),
+  );
+}
+
+function explained(
+  instance: TrainingInstance,
+  states: readonly ObjectState[],
+): boolean {
+  const output_value: ObjectState | undefined = states.find(
+    ({ id }) => id === instance.instance_name,
+  );
+  return (
+    output_value !== undefined &&
+    replay([{ ...instance, output_value }], []).length === 0
+  );
+}
+
+export async function relabelling(
+  instances: readonly TrainingInstance[],
+  kinds: readonly string[],
+  path: Path,
+  relabel: Relabel,
+): Promise<Finding[]> {
+  const agreed: boolean[] = instances.map(
+    (instance) => replay([instance], []).length === 0,
+  );
+  const disagreeing = instances
+    .flatMap((instance, index: number) => {
+      const { kind } = instance.input_value;
+      return !agreed[index] &&
+        typeof kind === "string" &&
+        word.test(instance.instance_name)
+        ? [{ instance, index, kind }]
+        : [];
+    })
+    .slice(0, relabelLimit);
+  if (disagreeing.length === 0) {
+    return [];
+  }
+
+  const unlabelled = await relabel();
+  if (
+    unlabelled?.length !== instances.length ||
+    !instances.every(({ instance_name, output_value }) =>
+      isDeepStrictEqual(
+        unlabelled.find(({ id }) => id === instance_name),
+        output_value,
+      ),
+    )
+  ) {
+    return [];
+  }
+
+  const candidates: string[] = [
+    ...new Set([...kinds, "unknown", "default"]),
+  ].filter((kind: string) => word.test(kind));
+  const findings: Finding[] = [];
+  for (const { instance, index, kind: own } of disagreeing) {
+    const tried: string[] = [];
+    const explaining: string[] = [];
+    for (const kind of candidates
+      .filter((candidate: string) => candidate !== own)
+      .slice(0, relabelLimit)) {
+      const states = await relabel({
+        instance_name: instance.instance_name,
+        kind,
+      });
+      if (!states) {
+        continue;
+      }
+      tried.push(kind);
+      if (
+        instances.every(
+          (other, at: number) =>
+            (at !== index && !agreed[at]) || explained(other, states),
+        )
+      ) {
+        explaining.push(kind);
+      }
+    }
+    if (explaining.length > 0) {
+      findings.push({
+        code: "kind_mismatch",
+        path: [...path, "instances", index, "input_value", "kind"],
+        expected: explaining,
+        actual: own,
+      });
+    } else if (tried.length > 0) {
+      findings.push({
+        code: "rule_mismatch",
+        path: [...path, "instances", index, "output_value"],
+        actual: { kinds: [own, ...tried] },
+      });
+    }
+  }
+  return findings;
+}
+
+export function unseen(
+  instances: readonly TestInstance[],
+  kinds: readonly string[],
+  path: Path,
+): Finding[] {
+  const expected: string[] = [...new Set([...kinds, "unknown"])];
+  return instances.flatMap(
+    ({ input_value: { kind } }, index: number): Finding[] =>
+      typeof kind === "string" && !expected.includes(kind)
+        ? [
+            {
+              code: "unseen_kind",
+              path: [...path, "instances", index, "input_value", "kind"],
+              expected,
+              actual: kind,
+            },
+          ]
+        : [],
   );
 }
 

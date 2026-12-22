@@ -189,6 +189,9 @@ stays listed until it is resolved.
 | Every nonzero cell of an input belongs to an object                                                      | `uncovered_cells`                           | open |
 | A training pair's output objects compose to the pair's output                                            | `output_mismatch`                           | open |
 | A training object's output state is what its output cells measure                                        | `state_mismatch`                            | open |
+| A training object has a `kind` under which the rules give the state its output cells measure             | `kind_mismatch`                             | open |
+| Some `kind` lets the rules give a training object the state its output cells measure                     | `rule_mismatch`                             | open |
+| A test object's `kind` is one that a training object has, or `unknown`                                   | `unseen_kind`                               | open |
 | A test object's drawing is what its output state describes                                               | `drawing_mismatch`                          | open |
 
 An object whose output state has `volume` `0` is not drawn: it needs no
@@ -205,6 +208,59 @@ drawing, and only its volume is compared.
 A submission is always refused while a step is missing: objects that are not
 set, rules that have not run under the current world model, or a test object
 without its drawing. Synthesis is never such a step.
+
+#### Kinds
+
+A rule that a kind guards, `if $Object.kind is l6747:`, skips an object that
+was given another kind. `state_mismatch` then says that the object's output
+state is wrong, but not whether its label or the rule is. So when `execute`
+has run the rules over a training pair, the workbench runs the pair again for
+each object whose output state disagrees, with that object under each other
+kind, and adds one finding for the object to the pair's checks:
+
+| Code            | When                                        | `expected`                | `actual`                                         |
+| --------------- | ------------------------------------------- | ------------------------- | ------------------------------------------------ |
+| `kind_mismatch` | At least one other kind explains the object | The kinds that explain it | The kind the object has                          |
+| `rule_mismatch` | Kinds were tried, and none explains it      | none                      | `{"kinds": […]}`: the kinds tried, its own first |
+
+`kind_mismatch` points at the object's `kind`, with the `path` `train`, the
+pair, `instances`, the object's index, `input_value`, `kind`. `rule_mismatch`
+points at its `output_value`.
+
+- **The kinds tried** are, besides the object's own, every kind that a
+  training object has in its input state, every kind that the rules compare
+  `kind` with (`is`, `is not`, `==` or `!=`, then one word), `unknown` and
+  `default`. Only plain words are tried, and each is written into the program
+  as a quoted string.
+- **A relabelled run** states the canvas, the class, every implementation of
+  the pair, `<instance_name>.kind = "<kind>"`, the rules and `Object[:]`. The
+  kind is assigned before the rules are stated, so the rules meet the object
+  under it. The pair's own run states the rules first, so the workbench runs
+  the new order once without a relabel: when that gives other states than the
+  pair's own run did, the pair gets neither finding.
+- **A kind explains the object** when its run gives the object an output
+  state that agrees with its output cells in what `state_mismatch` compares,
+  and no other object of the pair that agreed before disagrees now.
+- **A run that Nucleoid refuses**, a rule that throws included, counts as not
+  tried and never refuses the call. An object gets neither finding when its
+  input state holds no `kind` as a string, or when no kind could be tried.
+- **The bound** is the first 8 disagreeing objects of a pair and 8 kinds for
+  each: at most 65 runs after the pair's own.
+- **The findings belong to the pair's execution.** They stay with the pair's
+  other checks, in `execute`, `status` and a refused `submit`, until the pair
+  is executed again, its objects are replaced or the world model changes. New
+  objects for another pair do not compute them again.
+
+`unseen_kind` needs no run. Once every training pair has its objects, a test
+object opens it when its input state holds a `kind`, as a string, that no
+training object's input state has and that is not `unknown`. Its `path` is
+`test`, `instances`, the object's index, `input_value`, `kind`. `expected`
+lists the training objects' kinds and then `unknown`, and `actual` is the
+object's kind. `instances` and `execute` list it for the test input, and so
+do `status` and a refused `submit`. It follows the training objects as they
+change.
+
+Synthesized copies get none of the three.
 
 ### Synthesis
 
@@ -309,7 +365,7 @@ src/
     findings.ts              The checks
     tool.ts                  The `@tool` decorator, `Rejection`
     toolset.ts               The base of a tool set, `open` and `defined`
-    nucleoid.ts              Runs the rules for the tools; a Nucleoid failure becomes a refusal
+    nucleoid.ts              Runs the rules for the tools; a failure refuses a call, or drops a relabel
     tools/study.ts           puzzle, examples, grammar, components, status
     tools/modeling.ts        define, instances, execute
     tools/synthesis.ts       synthesize
@@ -491,6 +547,15 @@ The batch runner and dataset PDF belong to the workspace, not to v1.
 - **Lenient Nucleoid.** A rule that misspells a property often runs without
   an error and yields a wrong state. The checks catch what the training
   pairs can show, not more.
+- **Kinds.** A [relabelled run](#kinds) is judged by what `state_mismatch`
+  compares: place, size and count. A kind whose rules change only a color, or
+  anything else the cells are not measured for, is not told apart: such a
+  wrong label opens no check, and several kinds can explain one object. A
+  relabel changes one object, so an object that disagrees only because
+  another object of its pair has the wrong kind gets `rule_mismatch`, beside
+  that object's `kind_mismatch`. A rule that reads `kind@first` does not see
+  a relabel. A kind that the rules name only inside an expression, such as a
+  list, is tried only when a training object has it.
 - **Cost.** An agent takes many model requests for one puzzle, each with the
   conversation so far.
 

@@ -3469,7 +3469,11 @@ across pairs and allow two retries of a failed rules execution per test input.
 In v1, `src/flow.ts` forwards conductor and
 workbench events to `src/reporting/journal.ts`, which writes them through
 v1's own `src/reporting/run-log.ts`, and turns display events into
-milestones in `src/reporting/terminal/milestones.ts`. See the
+milestones in `src/reporting/terminal/milestones.ts`. Checking the result
+of `execute` can take further Nucleoid runs: for a training object whose
+output state disagrees with its cells, `src/workbench/findings.ts` runs the
+pair again with the object under [other kinds](v1/README.md#kinds), and the
+answer lists the kinds that explain the object, or says that none does. See the
 [v1 workbench](v1/README.md#the-workbench) and
 [v2 plugin flow](v2/README.md#control-flow) for the individual steps.
 

@@ -14,6 +14,11 @@ export function canvasOf(matrix: ReadonlyGrid): Canvas {
   return { width: matrix[0].length, height: matrix.length };
 }
 
+export interface Label {
+  readonly instance_name: string;
+  readonly kind: string;
+}
+
 /**
  * The symbolic side of the world model: it composes Nucleoid programs from
  * the class, its declarative rules and the instances' implementations, and
@@ -59,6 +64,31 @@ export class World {
           class_declaration,
           ...declarations,
           ...implementations,
+          "Object[:]",
+        ),
+      ),
+      "invalid_object_states",
+    );
+  }
+
+  async relabel(
+    canvas: Canvas,
+    class_declaration: string,
+    declarations: readonly string[],
+    implementations: readonly string[],
+    label?: Label,
+  ): Promise<ObjectState[]> {
+    return conform(
+      ObjectStatesSchema,
+      await this.runtime.run(
+        program(
+          canvas,
+          class_declaration,
+          ...implementations,
+          ...(label
+            ? [`${label.instance_name}.kind = ${JSON.stringify(label.kind)}`]
+            : []),
+          ...declarations,
           "Object[:]",
         ),
       ),

@@ -7,16 +7,18 @@ import type {
   WorldModel,
 } from "../../domain/model.ts";
 import { drawn } from "../../domain/state.ts";
-import { canvasOf, type World } from "../../nucleoid/world.ts";
+import { canvasOf, type Label, type World } from "../../nucleoid/world.ts";
 import type { Display, Execution, Observer } from "../events.ts";
 import {
+  comparedKinds,
   misdescribed,
+  relabelling,
   sameShape,
   unfaithful,
   type Finding,
   type Path,
 } from "../findings.ts";
-import { apply, diagnosed } from "../nucleoid.ts";
+import { apply, diagnosed, relabelled } from "../nucleoid.ts";
 import { pathOf, type Progress, type Slot } from "../progress.ts";
 import { DefineInput, ExecuteInput, InstancesInput } from "../schema.ts";
 import { Rejection, tool, type Answer } from "../tool.ts";
@@ -225,7 +227,13 @@ export class ModelingTools extends Toolset {
     for (const slot of slots) {
       runs.push(await this.run(slot));
     }
-    const executions: Execution[] = runs.map((run: Run) => this.settle(run));
+    for (const run of runs) {
+      this.settle(run);
+    }
+    const executions: Execution[] = [];
+    for (const run of runs) {
+      executions.push(await this.checked(run));
+    }
 
     return {
       result: {
@@ -330,7 +338,7 @@ export class ModelingTools extends Toolset {
   }
 
   /** Gives a slot the states its run produced. */
-  private settle({ slot, input_values, objects }: Run): Execution {
+  private settle({ slot, input_values, objects }: Run): void {
     const { progress } = this;
     const { input_matrix } = slot;
 
@@ -349,12 +357,8 @@ export class ModelingTools extends Toolset {
     slot.executedAt = progress.revision;
 
     if (slot.scope === "train") {
-      return {
-        scope: "train",
-        pair: slot.pair,
-        objects,
-        findings: progress.findingsOf(slot),
-      };
+      slot.relabelling = [];
+      return;
     }
 
     for (const instance of slot.instances ?? []) {
@@ -369,6 +373,28 @@ export class ModelingTools extends Toolset {
         );
       }
     }
-    return { scope: "test", objects, findings: progress.findingsOf(slot) };
+  }
+
+  private async checked({ slot, objects }: Run): Promise<Execution> {
+    const { progress, world } = this;
+    if (slot.scope === "test") {
+      return { scope: "test", objects, findings: progress.findingsOf(slot) };
+    }
+
+    const model: WorldModel = progress.requireModel();
+    const instances: readonly TrainingInstance[] = slot.instances ?? [];
+    slot.relabelling = await relabelling(
+      instances,
+      [...progress.kinds(), ...comparedKinds(model.declarations)],
+      pathOf(slot),
+      (label?: Label) =>
+        relabelled(world, canvasOf(slot.input_matrix), model, instances, label),
+    );
+    return {
+      scope: "train",
+      pair: slot.pair,
+      objects,
+      findings: progress.findingsOf(slot),
+    };
   }
 }

@@ -214,15 +214,26 @@ Run every check that applies and record each result:
   `arc/v1/src/domain/matrix.ts` gives them. Current datasets keep pixels in
   the matrices, not in object states. Only for a legacy model that declares
   `grid`, compare it with the input mask cropped to its nonzero bounding box.
-  The workbench does not check other properties such as color, kind and
-  orientation.
+  The workbench does not check other properties such as color and
+  orientation. Of `kind` it checks that a test object has one that a training
+  object has, or `unknown`: the open check `unseen_kind` lists them in
+  `expected`.
 - **Training replay.** Every training instance's rule-derived `output_value`
   agrees with its actual `output_instance_matrix`: the position, size, volume
   and colors. The workbench compares all but the colors, as open checks. A
   disagreement means the world model mispredicts its own training data. This is
   the strongest evidence of a root cause that needs no test answer. Re-run the
   logged class, declarations and implementations offline, one program per
-  pair, to confirm the states.
+  pair, to confirm the states. For each disagreeing object, `execute` also
+  answers with `kind_mismatch`, whose `expected` lists the other kinds under
+  which the rules give the state its cells measure, or with `rule_mismatch`,
+  whose `actual.kinds` lists the kinds it tried when none does: a wrong label,
+  or a wrong rule or object. Confirm either with the program the workbench
+  ran: the canvas lines, the class, the pair's implementations,
+  `<instance_name>.kind = "<kind>"`, the declarations and `Object[:]`. A pair
+  whose states differ in that order without the relabel gets neither, and so
+  does an object without a `kind`. "Kinds" in `arc/v1/README.md` has the
+  kinds tried and the limits.
 - **Synthesis.** In v1, `variation` numbers a routine of
   `workbench.synthesis.routines` in `arc/v1/arc.config.json`, and the copies equal
   those that `vary` in `arc/v1/src/domain/synthesis.ts` makes from the pair's

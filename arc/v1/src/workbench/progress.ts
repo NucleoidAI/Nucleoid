@@ -14,6 +14,7 @@ import {
   misdrawn,
   replay,
   uncovered,
+  unseen,
   type Finding,
   type Path,
 } from "./findings.ts";
@@ -83,6 +84,7 @@ export interface PairSlot extends Steps {
   readonly pair: number;
   readonly output_matrix: Grid;
   instances: TrainingInstance[] | undefined;
+  relabelling: readonly Finding[];
 }
 
 /** The objects of the test input. */
@@ -165,6 +167,7 @@ export class Progress {
       input_matrix: input,
       output_matrix: output,
       instances: undefined,
+      relabelling: [],
       encodedAt: undefined,
       executedAt: undefined,
     }));
@@ -352,6 +355,18 @@ export class Progress {
     };
   }
 
+  kinds(): string[] {
+    return [
+      ...new Set(
+        this.train.flatMap(({ instances }) =>
+          (instances ?? []).flatMap(({ input_value: { kind } }) =>
+            typeof kind === "string" ? [kind] : [],
+          ),
+        ),
+      ),
+    ];
+  }
+
   /** Every open check: where the work so far departs from the puzzle. */
   findings(): Finding[] {
     return this.slots().flatMap((slot: Slot) => this.findingsOf(slot));
@@ -386,11 +401,16 @@ export class Progress {
               path,
             )
           : []),
-        ...(executed ? replay(slot.instances, path) : []),
+        ...(executed
+          ? [...replay(slot.instances, path), ...slot.relabelling]
+          : []),
       ];
     }
     return [
       ...coverage,
+      ...(this.train.every(({ instances }) => instances !== undefined)
+        ? unseen(slot.instances, this.kinds(), path)
+        : []),
       ...(executed
         ? slot.instances.flatMap((instance: TestInstance) =>
             misdrawn(instance, [...path, instance.instance_name]),
