@@ -39448,6 +39448,44 @@ assert(squared, 4)
 1
 # return: 1
 ---
+# Nucleoid keeps a weekday live with Math.floorMod
+
+today = 2
+shift = -10
+day = Math.floorMod(today + shift, 7)
+assert: day, 6
+shift = 3
+[day, (why day)[0].from]
+# return: [5,["today","shift"]]
+---
+# Nucleoid gives Math.floorMod the sign of the divisor and NaN for zero divisors and infinite dividends
+
+[
+    Math.floorMod(-7, 3)
+    Math.floorMod(7, -3)
+    Math.floorMod(-7, -3)
+    Math.floorMod(-5.5, 2)
+    1 / Math.floorMod(6, -3) == -1 / 0
+    Math.floorMod(5, 1 / 0)
+    Math.floorMod(-5, 1 / 0) == 1 / 0
+    Math.floorMod(-1e-20, 1)
+    Number.isNaN(Math.floorMod(5, 0))
+    Number.isNaN(Math.floorMod(1 / 0, 3))
+]
+# return: [2,-2,-1,0.5,true,5,true,1,true,true]
+---
+# Nucleoid rolls back failed updates through Math.floorMod
+
+start = 9
+shift = 0
+hour = Math.floorMod(start + shift, 24)
+if hour < 8: throw "closed"
+try: shift = -30 catch e: assert: e, "closed"
+assert: hour, 9
+shift = -37
+hour
+# return: 20
+---
 # Nucleoid fills nullish values with one-shot assignments
 
 source = 5
@@ -40550,6 +40588,78 @@ assert(solo.map(s -> s.node), ["alone"])
   through
   `Nucleoid rolls back failed updates through Math.sinh and Math.asinh`
   specify the executable behavior. `tests/math_hyperbolic.rs` executes the
+  rest.
+
+## Reactive floored modulo
+
+- [NUC 246](docs/nuc-0246.md) adds `Math.floorMod(dividend, divisor)`, the
+  floored modulo: the remainder of `dividend` divided by `divisor` when the
+  quotient is rounded down, so a nonzero result has the sign of the
+  divisor, as Python's `%`, Java's `Math.floorMod` and Kotlin's `mod`
+  compute it. `Math.floorMod(-1, 3)` is `2`, `Math.floorMod(7, 3)` is `1`,
+  `Math.floorMod(7, -3)` is `-2`, `Math.floorMod(-7, -3)` is `-1` and
+  `Math.floorMod(5.5, 2)` is `1.5`. The `%` operator keeps the sign of the
+  dividend, as JavaScript's does, and is unchanged. No token, keyword,
+  syntax tree node, error type or message is added.
+- **Arguments.** It takes two arguments. Every supplied argument is
+  evaluated once, left to right, as for every Math call, and an argument's
+  error propagates before the call runs. Then Math's undefined gate
+  applies: any undefined argument, such as a missing property, makes the
+  call undefined, even one after the second. A declaration whose argument
+  reads a `null` binding holds `null` until the binding is defined, as for
+  every Math call. Otherwise the first two
+  arguments convert as those of `Math.atan2` and `Math.copySign` do, and
+  the others are ignored: `null` and an empty or blank string are `0`,
+  booleans `0` and `1`, a numeric string its trimmed value, an empty list
+  `0`, a one-item list its item, a date its milliseconds, and everything
+  else, such as `"x"`, a longer list, an object or a function, NaN. A
+  missing argument is NaN. The keyword `undefined` reads as `null`, so it
+  converts to `0`.
+- **Result.** The result is the remainder `dividend % divisor` when that
+  remainder is zero or has the sign of the divisor, and that remainder
+  plus the divisor otherwise. The remainder is exact, so the result is
+  exact whenever the sum is, as it is for every integer below 2^53; a
+  fractional sum rounds once, as IEEE addition does.
+- **Edges.** They are those of Python's `%` on floats, except that a zero
+  divisor gives NaN where Python raises an error:
+  - A zero divisor, a NaN argument or an infinite dividend gives NaN, as
+    `%` does.
+  - A zero result has the sign of the divisor: `1 / Math.floorMod(6, -3)`
+    is `-Infinity`, and `Math.floorMod(-6, 3)` and `Math.floorMod(-0, 3)`
+    are `0`.
+  - An infinite divisor returns a finite dividend of its sign unchanged,
+    so `Math.floorMod(5, 1 / 0)` is `5`, and gives the divisor for a
+    dividend of the opposite sign, so `Math.floorMod(-5, 1 / 0)` is
+    `Infinity`.
+  - A remainder too small to change the divisor when added to it rounds
+    to the divisor: `Math.floorMod(-1e-20, 1)` is `1`, as in Python, and
+    as `Math.fract(-1e-20)` already is. `Math.floorMod(value, 1)` is
+    `Math.fract(value)` for every value.
+- **Live.** A declaration or class-level rule that calls it depends on
+  what its arguments read, as every Math call does:
+  `day = Math.floorMod(today + shift, 7)` follows writes of `today` and
+  `shift`, and `$Dancer.spot = Math.floorMod($Dancer.start - round, Dancer.length)`
+  follows each dancer, `round` and the population. Errors roll back
+  through the existing transaction.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys
+  show the call as written, as for every Math call.
+- **Unchanged.** Only calls of `Math.floorMod` whose arguments evaluate
+  without error and are not undefined change; each raised
+  `TypeError("Math.floorMod is not a function")`.
+  - `Math.floorMod` read without a call is undefined, as the read of every
+    Math function is, and so is `Math["floorMod"]`.
+  - Object members, instance methods, functions and variables named
+    `floorMod` keep their values, and a `Math` variable, parameter or
+    object that shadows the native namespace keeps its members.
+  - Only the name `floorMod` is added. Other spellings, such as
+    `Math.floormod` or `Math.mod`, other division functions, such as
+    `Math.floorDiv`, `Math.divmod` or `Math.remainder`, and methods of
+    numbers and other receivers, such as `x.mod(n)`, are not.
+- The three entries beginning
+  `Nucleoid keeps a weekday live with Math.floorMod`
+  through
+  `Nucleoid rolls back failed updates through Math.floorMod`
+  specify the executable behavior. `tests/math_floor_mod.rs` executes the
   rest.
 
 ## Population instance removal
@@ -42342,3 +42452,108 @@ assert(solo.map(s -> s.node), ["alone"])
   standard error by the line REPL and shown as an error by the workspace.
   No syntax, keyword, lexer token, built-in, command-line option, library
   API or dependency is added.
+
+## Graphviz logic graph output
+
+- [NUC 247](docs/nuc-0247.md) prints the logic graph in Graphviz's DOT
+  language. `nucleoid --dot FILE` runs the program exactly as
+  `nucleoid FILE` runs it and, in place of the result, prints the logic
+  graph that `--graph` lists as a DOT digraph, so `dot` and the other
+  Graphviz tools draw it: `nucleoid --dot FILE | dot -Tsvg -o model.svg`.
+- **The option.** `--dot` takes no value and may stand anywhere among the
+  options, before, between or after the sources. Given twice, it is clap's
+  usage error `error: the argument '--dot' cannot be used multiple times`,
+  and `--dot=VALUE` is clap's
+  `error: unexpected value 'VALUE' for '--dot' found; no more were expected`,
+  both with exit status 2. Where `--now`, `--max-steps` or `--error-format`
+  expects its value, `--dot` is the option, so that value is missing:
+  clap's usage error
+  `error: a value is required for '--now <TIME>' but none was supplied`,
+  naming the option, with exit status 2. A file named `--dot` after `--`
+  keeps running as a file, and `-e --dot`, `--eval --dot` and
+  `--eval=--dot` keep running the inline text `--dot`.
+- **Standard output** holds the digraph alone, ending with a line feed: no
+  result line and no listing. The digraph prints exactly when `--graph`
+  prints the logic graph: once every source has run, after a run that
+  reaches its end, failed assertions included.
+  - It applies to file runs, one or several, to `--stdin` and to `-e`
+    texts. They share one runtime, so the digraph shows the graph after
+    the last source.
+  - Standard error and the exit status are those of the same command line
+    without the option, whatever the result: failed assertions still print
+    on standard error, as text or as JSON lines under
+    `--error-format json`.
+  - A run that ends in an error prints nothing on standard output, and on
+    standard error exactly what it prints without the option: a source
+    that cannot be read or does not compile, an error that a source raises
+    and nothing catches, and the step limit of `--max-steps`.
+  - With `--check` nothing runs and nothing prints, as with `--graph`.
+  - `--plain`, `--max-steps`, `--now` and `--error-format` keep their
+    meaning: the digraph shows the graph of the run that they govern.
+- **Usage errors.** `--dot` together with `--graph`, `--state`, `--json`
+  or `-i` (`--interactive`), in either order, is clap's usage error
+  `error: the argument '<first>' cannot be used with '<second>'`, naming
+  the two options in the order given, with exit status 2; when `--dot`
+  comes first and two or more of them follow, clap lists them on lines of
+  their own after `error: the argument '--dot' cannot be used with:`. Each
+  of them would add text that `dot` cannot read to standard output, shape
+  a result that is not printed, or open a session.
+  Without a program, that is without a file, `--stdin` or `-e`, the
+  option is clap's usage error
+  `error: the following required arguments were not provided:`, with
+  `<FILE>` on the next line, as `--check` and `--state` without a program
+  are, and exit status 2. Nothing is read or run.
+- **The digraph.** Its first line is `digraph "logic graph" {` and its
+  last line `}`. Each statement in between stands on a line of its own,
+  indented by two spaces, without a semicolon, in this order:
+  - a node statement for each node of the logic graph, in the order that
+    `--graph` lists them, numbered from `n0`:
+    `n<i> [label="<key> [<kind>]"]`, whose label is the node's line in the
+    `--graph` listing without its indentation;
+  - a node statement for each extra node, numbered from `x0` in the order
+    that the edges below first name them:
+    `x<j> [label="<text>", style=dashed]`;
+  - the edges: for each node, in the same order, first a dashed edge
+    `<observed> -> n<i> [style=dashed]` for each thing that it observes, in
+    the order of its `observes` line, then a solid edge `n<i> -> <target>`
+    for each node that it updates, in the order of its `updates` line.
+
+  An empty graph prints `digraph "logic graph" {` and `}` alone. The same
+  program prints the same bytes, and nothing but `style=dashed` tells the
+  observations and the extra nodes apart.
+- **Extra nodes.** `model`, the membership of the model, and
+  `{...<object id>}`, the entries of an object, are not nodes of the logic
+  graph. Each one that a node observes is one extra node, labelled as
+  `--graph` writes it, declared once whatever the number of its observers,
+  and never merged with a node of the logic graph that has the same text,
+  such as a variable named `model`. A key that a relation would name
+  without a node of its own would be an extra node too, labelled with the
+  key.
+- **Reads.** Only `updates` and `observes` relations are drawn. `reads`,
+  which `--graph` lists as the other side of `updates`, adds no edge.
+- **IDs.** `n<i>` and `x<j>` never meet DOT's keywords or each other, so a
+  variable may be named `node`, `edge`, `graph`, `digraph`, `subgraph`,
+  `strict` or `model`.
+- **Labels.** Each label is written as a DOT quoted string that holds the
+  exact text, the whole label escaped at once:
+  - `\` becomes `\\`, and `"` becomes `\"`;
+  - a line feed becomes `\n`, which Graphviz draws as a line break, as it
+    draws the line feed itself;
+  - a carriage return becomes `&#13;`, the character reference that
+    Graphviz reads back as a carriage return;
+  - an `&` that begins `&`, one or more ASCII letters, digits or `#`, and
+    then `;`, such as that of `&amp;` or `&#13;` in a key, becomes `&amp;`,
+    since Graphviz reads such text as an HTML entity; every other `&`, such
+    as each of `&&`, stays as it is;
+  - every other character, the tab, NUL and non-ASCII text included, is
+    written as it is, in UTF-8, DOT's default character set.
+- **Help.** `--help` and `-h` list the option right after `--json`:
+  `--dot            Print the logic graph as a Graphviz DOT digraph instead of the result`.
+  Every other line keeps its text and place.
+- Every command line without the option behaves exactly as before, apart
+  from the line that `--help` and `-h` gain; at the accepted revision
+  `--dot` was the usage error `error: unexpected argument '--dot' found`
+  with exit status 2. `--graph` and its listing, interactive sessions with
+  their `.graph` command, `.help`, the terminal workspace and the line REPL
+  are unchanged, and no session command, syntax, keyword, lexer token,
+  built-in, library API or dependency is added.

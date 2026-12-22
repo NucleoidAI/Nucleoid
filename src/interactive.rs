@@ -15,7 +15,7 @@ use rustyline::error::ReadlineError;
 use rustyline::{Cmd, DefaultEditor, EventHandler, KeyCode, KeyEvent, Modifiers};
 
 use super::continuation::Pending;
-use super::{INDENT, Origin, REPL_TAGLINE, REPL_TITLE, ReadError, listing, print_graph, render};
+use super::{INDENT, Origin, REPL_TAGLINE, REPL_TITLE, ReadError, listing, logic_graph, render};
 pub(super) use save::Save;
 
 pub(super) const CONTINUATION_PROMPT: &str = "..";
@@ -389,7 +389,7 @@ fn print_outcome(runtime: &mut Runtime, result: nucleoid::Result<Value>, json: b
     }
 
     if graph {
-        print_graph(runtime);
+        logic_graph::print(runtime);
     }
 
     for failure in runtime.take_assertions() {

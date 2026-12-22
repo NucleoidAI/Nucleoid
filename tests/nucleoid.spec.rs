@@ -27587,6 +27587,60 @@ fn keeps_squares_reactive() {
 # return: 1"#);
 }
 
+/// Nucleoid keeps a weekday live with Math.floorMod
+#[rustfmt::skip]
+#[test]
+fn keeps_a_weekday_live_with_math_floormod() {
+    runner()("today = 2\nshift = -10\nday = Math.floorMod(today + shift, 7)\nassert: day, 6\nshift = 3\n[day, (why day)[0].from]\n# return: [5,[\"today\",\"shift\"]]");
+    let mut run = runner();
+    run("today = 2");
+    run("shift = -10");
+    run("day = Math.floorMod(today + shift, 7)");
+    assert_eq!(run("day"), 6);
+    run("shift = 3");
+    run(r#"[day, (why day)[0].from]
+
+# return: [5,["today","shift"]]"#);
+}
+
+/// Nucleoid gives Math.floorMod the sign of the divisor and NaN for zero divisors and infinite dividends
+#[rustfmt::skip]
+#[test]
+fn gives_math_floormod_the_sign_of_the_divisor_and_nan_for_zero_divisors_and_infinite_dividends() {
+    let mut run = runner();
+    run(r#"[
+    Math.floorMod(-7, 3)
+    Math.floorMod(7, -3)
+    Math.floorMod(-7, -3)
+    Math.floorMod(-5.5, 2)
+    1 / Math.floorMod(6, -3) == -1 / 0
+    Math.floorMod(5, 1 / 0)
+    Math.floorMod(-5, 1 / 0) == 1 / 0
+    Math.floorMod(-1e-20, 1)
+    Number.isNaN(Math.floorMod(5, 0))
+    Number.isNaN(Math.floorMod(1 / 0, 3))
+]
+
+# return: [2,-2,-1,0.5,true,5,true,1,true,true]"#);
+}
+
+/// Nucleoid rolls back failed updates through Math.floorMod
+#[rustfmt::skip]
+#[test]
+fn rolls_back_failed_updates_through_math_floormod() {
+    runner()("start = 9\nshift = 0\nhour = Math.floorMod(start + shift, 24)\nif hour < 8: throw \"closed\"\ntry: shift = -30 catch e: assert: e, \"closed\"\nassert: hour, 9\nshift = -37\nhour\n# return: 20");
+    let mut run = runner();
+    run(r#"start = 9
+shift = 0
+hour = Math.floorMod(start + shift, 24)
+if hour < 8: throw "closed"
+try: shift = -30 catch e: assert: e, "closed"
+assert: hour, 9
+shift = -37
+hour
+# return: 20"#);
+}
+
 /// Nucleoid fills nullish values with one-shot assignments
 #[rustfmt::skip]
 #[test]

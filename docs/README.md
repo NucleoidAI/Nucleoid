@@ -4091,6 +4091,22 @@ Full detail: [NUC 9](nuc-0009.md), [NUC 46](nuc-0046.md), [NUC 119](nuc-0119.md)
   stay Undefined. No alias, receiver method or syntax is added. See the
   [hyperbolic functions contract](../nucleoid.spec.md#reactive-hyperbolic-functions).
 
+- [NUC 246](nuc-0246.md) adds native static
+  `Math.floorMod(dividend, divisor)`, the floored modulo, as Python's `%`,
+  Java's `Math.floorMod` and Kotlin's `mod` compute it: a nonzero result
+  has the sign of the divisor, so `Math.floorMod(-1, 3)` is `2` and
+  `Math.floorMod(7, -3)` is `-2`, while `%` keeps the sign of the
+  dividend. The arguments evaluate once, left to right, the
+  supplied-Undefined gate applies, and the first two arguments then
+  convert as those of `Math.copySign` do; the others are ignored. A zero
+  divisor, a NaN argument or an infinite dividend gives NaN, a zero result
+  has the sign of the divisor, and an infinite divisor returns a dividend
+  of its sign unchanged and gives itself for one of the opposite sign.
+  Dependencies, live-null deferral and rollback are those of every Math
+  call, and native `Math.floorMod` value reads stay Undefined. No alias,
+  receiver method or syntax is added. See the
+  [floored modulo contract](../nucleoid.spec.md#reactive-floored-modulo).
+
 ### Reactive hypotenuse
 
 ```
@@ -4152,6 +4168,28 @@ a.input = 10
   of its weighted input, between `-1` and `1`, and `out` keeps the tangent
   of the difference of the two outputs as a percentage. Raising `a`'s
   input to 10 saturates its output at `1`, which re-evaluates `out`.
+
+### Reactive floored modulo
+
+```
+class Dancer
+round = 5
+$Dancer.spot = Math.floorMod($Dancer.start - round, Dancer.length)
+lead = Dancer(start=0)
+Dancer(start=1)
+Dancer(start=2)
+assert: lead.spot, 1
+Dancer(start=3)
+Dancer.map(d -> d.spot)
+```
+
+- This is the complete `Nucleoid keeps the place of every dancer in a circle live with Math.floorMod`
+  program in `tests/reference.md`, without title or expected-return metadata;
+  its expected return is `[3,0,1,2]`.
+- Each dancer's class-level rule keeps its spot in the circle, its
+  starting place moved `round` places back, wrapped by the number of
+  dancers. Every new dancer changes `Dancer.length`, which re-evaluates
+  the spot of every dancer: the lead moves from spot 1 to spot 3.
 
 ### Reactive cubing argument dependencies
 
@@ -9041,6 +9079,7 @@ Math.tanh(value)                         static hyperbolic tangent (NUC 236)
 Math.asinh(value)                        static inverse hyperbolic sine (NUC 236)
 Math.acosh(value)                        static inverse hyperbolic cosine; NaN below 1 (NUC 236)
 Math.atanh(value)                        static inverse hyperbolic tangent; NaN outside -1 to 1 (NUC 236)
+Math.floorMod(dividend, divisor)         static floored modulo with the sign of the divisor; NaN for a zero divisor (NUC 246)
 Name[0]  Name["id"]  Name.find(...)    address an instance
 value[start:end]  value[-n:]           slice, negative counts from the end
 Name[start:end]  Name[:]  Name[-n:]    instance list range (NUC 61)
@@ -9845,3 +9884,44 @@ This document is licensed under the Apache License, Version 2.0. See
   `.st`. The
   [normative contract](../nucleoid.spec.md#interactive-state-listing)
   gives the output, the workspace entry and the spelling.
+
+## Graphviz logic graph output
+
+- [NUC 247](nuc-0247.md) draws the logic graph that `--graph` lists:
+  `nucleoid --dot model.nuc` prints it as a Graphviz DOT digraph, alone on
+  standard output and in place of the result, so
+  `nucleoid --dot model.nuc | dot -Tsvg -o model.svg` renders it. For a
+  `model.nuc` that holds `a = 1` and `b = a + 1`, it prints:
+
+  ```dot
+  digraph "logic graph" {
+    n0 [label="a [variable]"]
+    n1 [label="b [variable]"]
+    n0 -> n1
+  }
+  ```
+
+- Each node of the logic graph is a node `n0`, `n1` and so on, in the order
+  that `--graph` lists them, labelled with its key and kind as `--graph`
+  writes them. Each `updates` relation is a solid edge to the node it
+  updates, and each `observes` relation a dashed edge from what is
+  observed, so every edge points the way a change flows. `reads`, which
+  `--graph` lists as the other side of `updates`, adds no edge.
+- `model`, the membership of the model, and an object's entries, such as
+  `{...obj:0}`, are not nodes of the logic graph. Each one that a node
+  observes is one dashed node, `x0`, `x1` and so on, apart from any node
+  with the same text, such as a variable named `model`.
+- Labels show the keys exactly. `\` and `"` are escaped as DOT's quoted
+  strings need, and a line break as `\n`; a carriage return is written as
+  `&#13;`, and an `&` that would start an HTML entity, such as that of
+  `&amp;` in a key, as `&amp;`, both of which Graphviz reads back as the
+  character. Other text, `&&` included, stays as it is, in UTF-8.
+- The digraph prints when `--graph` would print the graph: after a run
+  that reaches its end, failed assertions included, for file, `--stdin`
+  and `-e` runs alike, with one digraph for all the sources. A run that
+  ends in an error, and `--check`, print nothing on standard output, and
+  standard error and exit statuses do not change. With `--graph`,
+  `--state`, `--json` or `-i`, or without a program, `--dot` is a usage
+  error with exit status 2. `--help` lists it after `--json`. The
+  [normative contract](../nucleoid.spec.md#graphviz-logic-graph-output)
+  gives the format.

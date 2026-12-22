@@ -1,3 +1,5 @@
+use std::ops::RangeInclusive;
+
 use super::*;
 
 fn bits(pair: (f64, f64)) -> (u64, u64) {
@@ -196,4 +198,94 @@ fn the_multiple_divides_before_it_multiplies_and_stops_at_infinity() {
         power(59).to_bits()
     );
     assert_eq!(gcd(&[f64::MAX, power(971)]).to_bits(), power(971).to_bits());
+}
+
+fn floored(dividend: f64, divisor: f64) -> u64 {
+    floor_mod(dividend, divisor).to_bits()
+}
+
+fn eighths(range: RangeInclusive<i32>) -> impl Iterator<Item = f64> {
+    range.map(|eighths| f64::from(eighths) / 8.0)
+}
+
+#[test]
+fn floored_remainders_take_the_divisor_sign_stay_below_it_and_leave_whole_quotients() {
+    for divisor in eighths(-64..=64).filter(|divisor| divisor.classify() != FpCategory::Zero) {
+        for dividend in eighths(-200..=200) {
+            let result = floor_mod(dividend, divisor);
+            let context = format!("{dividend} mod {divisor} = {result}");
+            assert_eq!(
+                result.is_sign_negative(),
+                divisor.is_sign_negative(),
+                "{context}"
+            );
+            assert!(result.abs() < divisor.abs(), "{context}");
+            let quotient = (dividend - result) / divisor;
+            assert_eq!(quotient.fract().abs().to_bits(), 0, "{context}");
+        }
+    }
+}
+
+#[test]
+fn integer_remainders_equal_the_accepted_spelling_bit_for_bit() {
+    for divisor in (-13..=13).filter(|divisor| *divisor != 0).map(f64::from) {
+        for dividend in (-100..=100).map(f64::from) {
+            let accepted = (dividend % divisor + divisor) % divisor;
+            assert_eq!(
+                floored(dividend, divisor),
+                accepted.to_bits(),
+                "{dividend} mod {divisor}"
+            );
+        }
+    }
+}
+
+#[test]
+fn every_finite_dividend_over_a_nonzero_divisor_gives_a_remainder_with_the_divisor_sign() {
+    let mut state = 0x5851_F42D_4C95_7F2D_u64;
+    let mut next = || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        f64::from_bits(state)
+    };
+    for _ in 0..100_000 {
+        let (dividend, divisor) = (next(), next());
+        if !dividend.is_finite() || divisor.is_nan() || divisor.classify() == FpCategory::Zero {
+            continue;
+        }
+        let result = floor_mod(dividend, divisor);
+        let truncated = dividend % divisor;
+        let context = format!("{dividend:e} mod {divisor:e} = {result:e}");
+        assert!(!result.is_nan(), "{context}");
+        assert_eq!(
+            result.is_sign_negative(),
+            divisor.is_sign_negative(),
+            "{context}"
+        );
+        assert!(result.abs() <= divisor.abs(), "{context}");
+        if truncated.is_sign_negative() == divisor.is_sign_negative()
+            && truncated.classify() != FpCategory::Zero
+        {
+            assert_eq!(result.to_bits(), truncated.to_bits(), "{context}");
+        }
+    }
+}
+
+#[test]
+fn the_floored_remainder_by_one_is_the_fractional_part() {
+    for value in eighths(-40..=40).chain([
+        -1e-20,
+        1e-20,
+        -0.0,
+        -f64::from_bits(1),
+        -2.5e-16,
+        123_456.789,
+        -123_456.789,
+        2.0_f64.powi(60) + 2048.0,
+        -f64::MAX,
+    ]) {
+        let fract = math_unary("fract", value).unwrap();
+        assert_eq!(floored(value, 1.0), fract.to_bits(), "{value:e}");
+    }
 }
