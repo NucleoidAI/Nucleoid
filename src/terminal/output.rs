@@ -130,6 +130,11 @@ impl Output {
         }
     }
 
+    #[must_use]
+    pub(super) fn digraph(runtime: &Runtime) -> Self {
+        Self::Message(visible(&crate::logic_graph::dot(runtime).to_string(), true))
+    }
+
     pub(super) fn text(&self, view: View) -> &str {
         match self {
             Self::Value {
@@ -247,16 +252,17 @@ fn cell(value: &Json) -> String {
     }
 }
 
+#[must_use]
 pub(super) fn visible(text: &str, multiline: bool) -> String {
-    text.chars()
-        .flat_map(|character| {
-            if character.is_control() && !(multiline && character == '\n') {
-                character.escape_default().collect::<Vec<_>>()
-            } else {
-                vec![character]
-            }
-        })
-        .collect()
+    let mut shown = String::with_capacity(text.len());
+    for character in text.chars() {
+        if character.is_control() && !(multiline && character == '\n') {
+            shown.extend(character.escape_default());
+        } else {
+            shown.push(character);
+        }
+    }
+    shown
 }
 
 #[cfg(test)]

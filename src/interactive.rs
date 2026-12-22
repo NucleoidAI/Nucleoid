@@ -333,6 +333,7 @@ fn repl_command(
         }
         ".undo" => println!("{}", undo.undo(runtime)),
         ".state" => println!("{}", listing::render(runtime, *json)),
+        ".dot" => logic_graph::print_dot(runtime),
         _ if command.starts_with(".json") => update_repl_setting(command, ".json", json),
         _ if command.starts_with(".graph") => update_repl_setting(command, ".graph", graph),
         _ => {
@@ -453,6 +454,7 @@ fn print_repl_help() {
 .json [on|off]   Toggle JSON result output
 .graph [on|off]  Toggle logic graph output
 .state           List the variables and instances in runtime state
+.dot             Print the logic graph as a Graphviz DOT digraph
 .save FILE       Save the inputs that changed runtime state to a file
 .load FILE       Run a file in the session as one input
 .clear           Clear runtime state and graph

@@ -2425,3 +2425,181 @@ fn a_state_line_in_an_input_of_several_lines_is_source() {
         );
     }
 }
+
+const DOT_HELP: &str = ".dot             Print the logic graph as a Graphviz DOT digraph";
+const EMPTY_DIGRAPH: &str = "digraph \"logic graph\" {\n}";
+const ONE_DIGRAPH: &str = "digraph \"logic graph\" {\n  n0 [label=\"a [variable]\"]\n}";
+const CHAIN_DIGRAPH: &str = "digraph \"logic graph\" {
+  n0 [label=\"a [variable]\"]
+  n1 [label=\"b [variable]\"]
+  n0 -> n1
+}";
+
+#[test]
+fn dot_draws_the_session_in_every_view_and_mode_without_changing_it() {
+    for mode in [Mode::Editor, Mode::Chat] {
+        let mut app = App::new(false, true);
+        let mut runtime = Runtime::new();
+        app.set_mode(mode);
+        run(&mut app, &mut runtime, "a = 1\nb = a + 1");
+        let before = world(&runtime);
+        for source in [".dot", "  .dot  ", ".dot\t"] {
+            let entries = app.entries.len();
+            run(&mut app, &mut runtime, source);
+            assert_eq!(app.entries.len(), entries + 1, "{source:?}");
+            assert_eq!(world(&runtime), before, "{source:?}");
+            let entry = app.entries.last().unwrap();
+            assert_eq!(entry.source, source.trim_end());
+            assert_eq!(entry.diagnostics, "");
+            assert!(entry.output.table().is_none());
+            for view in View::ALL {
+                assert_eq!(entry.output.text(view), CHAIN_DIGRAPH, "{}", view.label());
+                assert!(!entry.output.is_error(view), "{}", view.label());
+            }
+            assert_eq!(
+                app.history.last().map(String::as_str),
+                Some(source.trim_end())
+            );
+        }
+        let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
+        for view in View::ALL {
+            app.set_view(view);
+            terminal.draw(|frame| app.draw(frame)).unwrap();
+            let screen = (0..30)
+                .map(|row| screen_line(&terminal, row))
+                .collect::<Vec<_>>()
+                .join("\n");
+            assert!(
+                screen.contains("digraph \"logic graph\" {"),
+                "{}:\n{screen}",
+                view.label()
+            );
+        }
+    }
+}
+
+#[test]
+fn a_dot_entry_keeps_the_digraph_of_its_moment_and_is_no_undo_step() {
+    let mut app = App::new(true, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, ".dot");
+    assert_eq!(
+        app.entries.last().unwrap().output.text(app.view),
+        EMPTY_DIGRAPH
+    );
+    run(&mut app, &mut runtime, "a = 1");
+    run(&mut app, &mut runtime, "b = a + 1");
+    run(&mut app, &mut runtime, ".dot");
+    run(&mut app, &mut runtime, "c = b + 1");
+    assert_eq!(app.entries[3].output.text(View::Text), CHAIN_DIGRAPH);
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Undid 'c = b + 1'.");
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Undid 'b = a + 1'.");
+    run(&mut app, &mut runtime, ".dot");
+    assert_eq!(last_text(&app), ONE_DIGRAPH);
+    run(&mut app, &mut runtime, ".clear");
+    run(&mut app, &mut runtime, ".dot");
+    assert_eq!(last_text(&app), EMPTY_DIGRAPH);
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Undid '.clear'.");
+    run(&mut app, &mut runtime, ".dot");
+    assert_eq!(last_text(&app), ONE_DIGRAPH);
+}
+
+#[test]
+fn dot_escapes_control_characters_and_keeps_the_digraph_escapes() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(
+        &mut app,
+        &mut runtime,
+        "s = \"x\"\nif s == \"a\tb\u{7f}c\u{85}d\\\\e\\\"f\\ng&amp;h\":\n    t = 1\n",
+    );
+    run(&mut app, &mut runtime, ".dot");
+    let output = &app.entries.last().unwrap().output;
+    let text = r#"digraph "logic graph" {
+  n0 [label="s [variable]"]
+  n1 [label="if(s==\"a\tb\u{7f}c\u{85}d\\e\"f\ng&amp;amp;h\") [if]"]
+  n0 -> n1
+}"#;
+    for view in View::ALL {
+        assert_eq!(output.text(view), text, "{}", view.label());
+    }
+    assert!(
+        !output
+            .text(View::Text)
+            .chars()
+            .any(|character| character.is_control() && character != '\n')
+    );
+}
+
+#[test]
+fn dot_completes_from_its_prefixes_and_is_in_the_help_once_after_state() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    for prefix in [".d", ".do"] {
+        app.editor = editor::new(prefix);
+        key(&mut app, &mut runtime, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(app.editor.lines(), [".dot"], "{prefix}");
+    }
+    key(&mut app, &mut runtime, KeyCode::F(5), KeyModifiers::NONE);
+    assert_eq!(last_text(&app), EMPTY_DIGRAPH);
+    let commands = Completion::find(&runtime, &editor::new("."), false).unwrap();
+    assert_eq!(
+        commands
+            .candidates
+            .iter()
+            .filter(|name| *name == ".dot")
+            .count(),
+        1
+    );
+    run(&mut app, &mut runtime, ".help");
+    let help: Vec<&str> = last_text(&app).lines().collect();
+    let dot = help.iter().position(|line| *line == DOT_HELP).unwrap();
+    let state = help
+        .iter()
+        .position(|line| line.starts_with(".state "))
+        .unwrap();
+    assert!(state < dot, "{help:?}");
+    assert_eq!(
+        help.iter().filter(|line| line.starts_with(".dot")).count(),
+        1
+    );
+}
+
+#[test]
+fn other_dot_lines_hold_no_digraph_and_an_input_of_several_lines_is_source() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, "m = 1");
+    let before = world(&runtime);
+    for source in [".dot x", ".dotx", ".Dot", ".dot on"] {
+        run(&mut app, &mut runtime, source);
+        assert_eq!(world(&runtime), before, "{source}");
+        let entry = app.entries.last().unwrap();
+        assert_eq!(entry.source, source);
+        for view in View::ALL {
+            assert!(!entry.output.text(view).contains("digraph"), "{source}");
+        }
+    }
+    for (dot, undo) in [("m\n.dot", "m\n.undo"), (".dot\nm", ".undo\nm")] {
+        run(&mut app, &mut runtime, undo);
+        let entry = app.entries.last().unwrap();
+        let expected = (
+            entry.output.text(View::Text).to_owned(),
+            entry.output.is_error(View::Text),
+        );
+        run(&mut app, &mut runtime, dot);
+        let entry = app.entries.last().unwrap();
+        assert_eq!(entry.source, dot);
+        assert_eq!(
+            (
+                entry.output.text(View::Text).to_owned(),
+                entry.output.is_error(View::Text)
+            ),
+            expected,
+            "{dot}"
+        );
+    }
+}

@@ -157,7 +157,9 @@ file in the session as one input; see
 the inputs that built the session's state to a file; see
 [Interactive session saving](#interactive-session-saving). `.state` lists
 the variables and instances that the session holds; see
-[Interactive state listing](#interactive-state-listing).
+[Interactive state listing](#interactive-state-listing). `.dot` prints the
+session's logic graph as a Graphviz DOT digraph; see
+[Interactive Graphviz output](#interactive-graphviz-output).
 
 Use `--plain` for the previous line-oriented REPL. Non-terminal stdin or stdout
 automatically uses that interface, preserving piped input, blank-line/EOF
@@ -9925,3 +9927,41 @@ This document is licensed under the Apache License, Version 2.0. See
   error with exit status 2. `--help` lists it after `--json`. The
   [normative contract](../nucleoid.spec.md#graphviz-logic-graph-output)
   gives the format.
+
+## Interactive Graphviz output
+
+- [NUC 248](nuc-0248.md) adds `.dot` to the line REPL and the full-screen
+  workspace. It prints the session's logic graph as it is at that moment
+  as the Graphviz DOT digraph that
+  [`--dot`](#graphviz-logic-graph-output) prints after a run, so a world
+  model built input by input can be drawn without leaving the session.
+  After `a = 1` and `b = a + 1`, it prints:
+
+  ```dot
+  digraph "logic graph" {
+    n0 [label="a [variable]"]
+    n1 [label="b [variable]"]
+    n0 -> n1
+  }
+  ```
+
+- The line REPL prints the digraph alone on standard output, exactly as
+  `--dot` prints it, also while `.json` is on, and with `.graph on` no
+  listing follows it. As the first input of the session that
+  `nucleoid -i model.nuc` opens, it prints what `nucleoid --dot model.nuc`
+  prints, when the run reaches its end.
+- The workspace adds one transcript entry that keeps the digraph of the
+  moment `.dot` ran, the same text in its text, JSON and table views.
+  Control characters other than its line breaks show escaped, such as a
+  tab as `\t`, as the workspace's messages show them; every other
+  character is that of the digraph that `--dot` prints.
+- `.dot` only reads: it is not a step that
+  [`.undo`](#interactive-session-undo) takes back or that
+  [`.save`](#interactive-session-saving) writes, and the graph it draws
+  follows every input, `.load`, `.clear` and `.undo`. It takes no
+  argument, so `.dot x` stays an unknown command, and inside a pending
+  multi-line block a `.dot` line is block source, as every command line
+  is. `.help` lists it after `.state`, and the workspace completes it from
+  `.d`. The
+  [normative contract](../nucleoid.spec.md#interactive-graphviz-output)
+  gives the output, the workspace entry and the spelling.

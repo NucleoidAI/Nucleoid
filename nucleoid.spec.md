@@ -42551,7 +42551,88 @@ assert(solo.map(s -> s.node), ["alone"])
 - Every command line without the option behaves exactly as before, apart
   from the line that `--help` and `-h` gain; at the accepted revision
   `--dot` was the usage error `error: unexpected argument '--dot' found`
-  with exit status 2. `--graph` and its listing, interactive sessions with
-  their `.graph` command, `.help`, the terminal workspace and the line REPL
-  are unchanged, and no session command, syntax, keyword, lexer token,
-  built-in, library API or dependency is added.
+  with exit status 2. The option leaves `--graph` and its listing,
+  interactive sessions with their `.graph` command, `.help`, the terminal
+  workspace and the line REPL unchanged, and adds no session command,
+  syntax, keyword, lexer token, built-in, library API or dependency. A
+  session draws its logic graph with `.dot`, as
+  [interactive Graphviz output](#interactive-graphviz-output) specifies.
+
+## Interactive Graphviz output
+
+- [NUC 248](docs/nuc-0248.md) adds the `.dot` command to both interactive
+  front ends, the full-screen workspace and the line REPL. `.dot` prints
+  the logic graph that the session holds when it runs as the DOT digraph
+  that `--dot` prints after a run: the statements, their order, the IDs,
+  the labels and their escapes that
+  [Graphviz logic graph output](#graphviz-logic-graph-output) specifies.
+- **What it draws.** The logic graph that the session holds at that
+  moment, with the nodes and edges that a `.graph` listing of it shows, in
+  the same order. The digraph follows
+  everything the session did: the sources that `-i` ran, every input and
+  loaded file, and what `.clear` and `.undo` changed. A session without
+  inputs, or right after `.clear`, draws `digraph "logic graph" {` and `}`
+  alone.
+- **Line REPL.** The line REPL prints the digraph on standard output,
+  ending with a line feed, exactly as `--dot` prints it, control
+  characters included. No empty line comes before it, as none comes
+  before the reply of any command, and with `.graph on` no graph follows
+  it, as for `.state`. While `.json` is on, as `--json` turns it on from
+  the start, it prints the same digraph, since DOT has no JSON form.
+  Nothing is printed on standard error.
+- **Workspace.** The workspace adds one transcript entry, in either mode,
+  whose source is the `.dot` line and which has no diagnostics, also with
+  `.graph on`. The entry keeps the digraph of the moment the command ran,
+  without its final line feed: its text, JSON and table views show the
+  same text, and no view shows it as an error. Control characters, apart
+  from the digraph's line breaks, show escaped, such as a tab as `\t` and
+  DEL as `\u{7f}`, as the workspace's messages show them; every other
+  character is that of the digraph that `--dot` prints.
+- **What it changes.** Nothing. `.dot` runs no source and reads no clock.
+  It changes neither the state, nor the graph, nor the program that
+  `.save` writes, and it makes no undo step, so `.undo` after it undoes
+  the step before it. It does not change the session's exit status, and
+  the input history keeps the line, as it keeps every command.
+- **Spelling.** `.dot` takes no argument. Whitespace around it is ignored,
+  as around every command; anything after it, as in `.dot x` or `.dot on`,
+  makes the line an unknown command, as `.state x` is, which changes
+  nothing, and so do `.Dot` and `.dotx`. While a multi-line block is
+  pending in the line REPL, a `.dot` line belongs to the block, as every
+  command line does, and a workspace input of several lines is source.
+- **Equivalence.** For sources that run to their end, failed assertions
+  included, the session that `nucleoid -i <sources>` opens, given `.dot`
+  as its first input, prints on standard output what `nucleoid <sources>`
+  prints, then the banner, then what `nucleoid --dot <sources>` prints;
+  its standard error and exit status are those of `nucleoid <sources>`.
+  After sources that end in an error, which make `--dot` print nothing,
+  `.dot` draws the state that the session keeps, as
+  [interactive sessions after runs](#interactive-sessions-after-runs)
+  specifies. The digraph of a session and the one that `--dot` prints for
+  the file that `.save` writes differ where `.graph` and `--graph` do, as
+  the replay list of
+  [interactive session saving](#interactive-session-saving) gives.
+- **Examples.**
+  - After `a = 1` and `b = a + 1` in a new session, `.dot` prints
+    `digraph "logic graph" {`, `  n0 [label="a [variable]"]`,
+    `  n1 [label="b [variable]"]`, `  n0 -> n1` and `}`. After a following
+    `.undo` it prints `digraph "logic graph" {`,
+    `  n0 [label="a [variable]"]` and `}`, and after a `.load` of a file
+    that holds `a = 1` and `b = a + 1` it prints the first digraph again.
+  - After `s = "x"` and the block `if s == "a\tb":` with the body
+    `t = 1`, the label of the `if` node holds a tab: the line REPL prints
+    `  n1 [label="if(s==\"a<tab>b\") [if]"]` with the tab itself, where
+    `<tab>` stands for it, as `--dot` does, and the workspace shows
+    `  n1 [label="if(s==\"a\tb\") [if]"]`.
+- **Help and completion.** `.help` lists
+  `.dot             Print the logic graph as a Graphviz DOT digraph`
+  after the `.state` line in both front ends. The workspace completes
+  `.dot` from `.d` and `.do`, and offers it after `.clear` among the
+  commands it completes from `.`.
+- Every input and every command other than `.dot` behaves exactly as
+  before, so a session that never types `.dot` prints what it printed,
+  apart from the line `.help` gains and the workspace's completion of
+  `.dot`. At the accepted revision `.dot` was an unknown command,
+  `Unknown command '.dot'. Type .help for commands.`, printed on standard
+  error by the line REPL and shown as an error by the workspace. No
+  syntax, keyword, lexer token, built-in, command-line option, library API
+  or dependency is added, and `--dot` prints what it printed.
