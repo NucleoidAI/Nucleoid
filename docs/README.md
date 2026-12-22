@@ -522,6 +522,61 @@ assert(gate.target, 0)
   `Nucleoid keeps truthy assignment guards isolated`; see the
   [root contract](../nucleoid.spec.md#truthy-value-assignment).
 
+### Solve statements
+
+- [NUC 249](nuc-0249.md) adds `solve target in domain: goal`, which searches
+  for a fact that makes a goal hold. It gives the target the first candidate
+  of the domain for which the goal is truthy once the rules have followed
+  the change. `solve a in xs, b in ys: goal` solves for several targets
+  together, the first target varying slowest.
+- The domain is a collection as in the quantifiers: a list, a range, a
+  reasoning selection or a declared class, whose instances are the
+  candidates in population order. Null has no candidate, and any other value
+  raises `TypeError("<domain> is not a collection")`. Every domain is
+  evaluated once, before the first trial.
+- Each trial is hypothetical, as a `suppose` block is: the targets take
+  their candidates, the rules propagate, the goal is tested and everything
+  is rolled back, state versions and local bindings included. A combination
+  for which a rule or the goal throws a value is passed over. Any other
+  error ends the search and is raised.
+- The answer is assigned once, as `target := literal` assigns it: at the top
+  level it is a stated fact that does not follow later changes. The
+  statement's value is the assigned value, or a list of them.
+- When no candidate meets the goal, the statement raises
+  `TypeError("solve found no value for <target>")` and the model keeps its
+  state. One run tries at most 100,000 combinations.
+- The statement records no dependency, so it searches only when it runs. In
+  the branch of a standing `if` it runs again whenever a change makes the
+  condition true:
+
+```
+cost = 4
+price = 7
+profit = (price - cost) * (100 - price * 2)
+if profit < 700: solve price in [19, 22, 28]: profit >= 750
+cost = 10
+assert: price@previous, 19
+cost = 12
+[price, profit]
+```
+
+- This is the complete
+  `Nucleoid solves again whenever a standing condition turns true` program in
+  `tests/reference.md`, without its title and expected-return metadata; it
+  returns `[28,704]`. At a cost of 10 the price of 19 earns 558, so the rule
+  searches again: 22 earns 672, and 28 earns 792. The previous price is
+  still `19`, because the failed trials left no version. At a cost of 12 the
+  same price earns 704, so nothing is searched, although a new search would
+  ask for 750.
+- Targets are those of `:=` without parentheses: names and dotted paths
+  rooted in a name, `$Class`, `this` or `self`. In a class-level rule the
+  statement runs for one instance, which `$Class` names.
+- `solve` stays an ordinary name: without the header's colon, `solve x in xs`
+  is still two statements. A header needs its goal on the same line, and as
+  after `=`, `is` compares in a goal only inside parentheses.
+- The authoritative contract is the
+  [solve statements](../nucleoid.spec.md#solve-statements) section.
+
 ### Is assignments
 
 - `target is value` is a spelling of `target = value` for variables and
@@ -3695,6 +3750,7 @@ Full detail: [NUC 8](nuc-0008.md), [NUC 12](nuc-0012.md), [NUC 18](nuc-0018.md),
 - Propagation that does not settle raises `TypeError("Propagation did not settle")` and rolls back the transaction.
 - A caught failure restores the failing body's pending propagation and deletion tracking before the catch body runs. Work queued before the body is preserved, including across nested catches.
 - A `suppose` block runs its statements on a savepoint that always rolls back, whether it ends normally, by a failure or by `return`; see [Hypotheticals](#hypotheticals).
+- A `solve` statement tries every combination of its candidates on such a savepoint and then assigns only its answer; see [Solve statements](#solve-statements).
 - Rolling back restores the order of every object's entries as well as their values: a deleted property returns where it stood, an added one is removed, and an instance keeps `id` first, at every nested savepoint ([NUC 72](nuc-0072.md)). The order of graph nodes and edges that `model |> why` reflects is unchanged.
 
 ```
@@ -7954,8 +8010,10 @@ c = b * 2
   `edges` stage, which lists the dependency edges of a selection's steps
   and, like `nodes` and `holds`, returns a list, and the
   [NUC 139](nuc-0139.md) candidate adds a `xor(other)` stage, the symmetric
-  difference of two selections, which NUC 11 does not plan either. Other
-  NUC 11 operations remain proposals, not dependencies.
+  difference of two selections, which NUC 11 does not plan either. The
+  goal-seeking that NUC 11 deferred is the statement of
+  [Solve statements](#solve-statements), which [NUC 249](nuc-0249.md)
+  adds. Other NUC 11 operations remain proposals, not dependencies.
 
 ### Quantifiers
 
@@ -8818,6 +8876,10 @@ Messages are exact and are part of the observable behaviour of the language.
 | Assigning a `suppose` block whose last statement is not an expression | `suppose has no value` |
 | Evaluating a `diff` stage while no `suppose` block is running | `Cannot use 'diff' outside suppose` |
 | `:=` on a class-level property outside a class-level rule | `Cannot use ':=' on a class-level property` |
+| A `solve` statement with a class-level target outside a class-level rule | `Cannot use ':=' on a class-level property` |
+| A `solve` domain that is neither null nor a list or a declared class's instances | `<domain> is not a collection` |
+| A `solve` statement whose goal no candidate meets, an empty or null domain included | `solve found no value for <target>`, or `solve found no values for <target>, <target>` for several targets |
+| A `solve` statement whose first 100,000 trials do not meet the goal while combinations remain | the same message followed by ` in 100000 trials` |
 | A `:=` declaration whose value nests lists 192 levels or more | `Maximum expression depth exceeded` |
 | Explaining something that is not a reference, such as the power in `why x ** 2` | `Cannot explain <expression>`, for example `Cannot explain x**2` |
 | Repeated string output is too large to represent or allocate | `Repeated string is too large` |
@@ -8900,6 +8962,8 @@ name ??:= expression                   one-shot value assignment only for Null/U
 name.property ??:= expression          nullish value assignment to a property (NUC 144)
 name &&:= expression                   one-shot value assignment only for truthy values (NUC 151)
 name.property &&:= expression          truthy value assignment to a property (NUC 151)
+solve name in domain: goal             the first candidate for which goal holds, assigned once (NUC 249)
+solve a in xs, b in ys: goal           the first combination, the first target varying slowest (NUC 249)
 name is expression                     is assignment: name = expression (NUC 93)
 name.property is word                  a bare word reads its name, else its text "word" (NUC 93)
 name is A if c else B                  bare-word branches are words too (NUC 94)

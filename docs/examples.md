@@ -3006,6 +3006,39 @@ Deposit.map(deposit -> deposit.rate)
   leaves its declaration and history untouched. The entire check and action
   are isolated from enclosing rule dependencies.
 
+## Solve statements
+
+**Solve statements rebook a hall and a fee when demand grows**
+
+```nuc
+class Hall
+Hall(seats=100, rent=300)
+Hall(seats=250, rent=900)
+demand = 160
+event = {}
+guests = demand - event.fee * 2
+profit = guests * event.fee - event.hall.rent
+viable = guests <= event.hall.seats and profit >= 2800
+if !viable: solve event.hall in Hall, event.fee in [15, 30, 40]: viable
+assert: [event.hall.seats, event.fee], [100, 40]
+demand = 240
+[event.hall.seats, event.fee, guests, profit]
+# return: [250,30,180,4500]
+```
+
+- The rules say what a hall and a fee lead to: how many guests come, what the
+  evening earns, and whether the plan is viable. Nothing computes them
+  backwards. The solve statement finds a hall and a fee for which `viable`
+  holds, trying every fee in the first hall before it moves to the next.
+- For 160 people who would come for free, the first hall is too small at a
+  fee of 15 and earns too little at 30, so the event settles on 40.
+- The standing `if` runs the search again when the plan stops being viable.
+  Once demand grows to 240 the first hall is too small at every fee, and in
+  the second a fee of 15 earns too little, so the event moves there at 30.
+- The event starts empty, so `viable` does not hold at first and the first
+  search runs at once. See [NUC 249](nuc-0249.md) and the
+  [root contract](../nucleoid.spec.md#solve-statements).
+
 ## List and population sums
 
 **Sums keep room and building power loads live**

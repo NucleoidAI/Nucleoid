@@ -155,7 +155,7 @@ impl Parser {
     }
 
     fn interpolated_expression(
-        &self,
+        &mut self,
         source: &str,
         remainder: Remainder,
     ) -> (Result<Expr>, Option<Position>) {
@@ -183,6 +183,7 @@ impl Parser {
             Remainder::Ignored => parser.leading_expression(ExpressionContext::Interpolation),
             Remainder::Rejected(form) => parser.whole_expression(form),
         };
+        self.solve_header = self.solve_header.max(parser.solve_header);
         (expression, parser.misplaced_every)
     }
 

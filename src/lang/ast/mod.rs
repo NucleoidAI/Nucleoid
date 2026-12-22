@@ -30,11 +30,13 @@ pub mod quantified;
 mod quantifier;
 pub mod reason;
 mod set_operation;
+mod solve;
 mod subscript;
 pub mod template;
 mod transitive;
 mod typed;
 pub mod version;
+mod version_selector;
 
 pub use counting::Counting;
 pub use destructured::ListPattern;
@@ -43,8 +45,10 @@ pub use parser::{Program, parse, parse_expression, parse_program};
 pub use plural::BinderGroup;
 pub use quantifier::Quantifier;
 pub use set_operation::SetOperation;
+pub use solve::Unknown;
 pub use subscript::Axis;
 pub use transitive::Repetition;
+pub use version_selector::VersionSelector;
 
 use std::sync::Arc;
 
@@ -134,6 +138,10 @@ pub enum Stmt {
         target: Option<Expr>,
         body: Vec<Stmt>,
     },
+    Solve {
+        unknowns: Vec<Unknown>,
+        goal: Expr,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -167,30 +175,6 @@ pub struct Function {
 pub enum FunctionBody {
     Expression(Box<Expr>),
     Block(Vec<Stmt>),
-}
-
-/// Literal, oldest-first selectors for an actual storage slot's history.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum VersionSelector {
-    Index(usize),
-    First,
-    Last,
-    Previous,
-}
-
-impl VersionSelector {
-    pub(crate) fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "first" => Some(Self::First),
-            "last" => Some(Self::Last),
-            "previous" => Some(Self::Previous),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn is_fixed(self) -> bool {
-        matches!(self, Self::Index(_) | Self::First)
-    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

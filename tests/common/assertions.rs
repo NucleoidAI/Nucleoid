@@ -103,6 +103,13 @@ fn statement_assertions(statement: &Stmt, assertions: &mut Vec<String>) {
                 expression_assertions(target, assertions);
             }
         }
+        Stmt::Solve { unknowns, goal } => {
+            for unknown in unknowns {
+                expression_assertions(&unknown.target, assertions);
+                expression_assertions(&unknown.domain, assertions);
+            }
+            expression_assertions(goal, assertions);
+        }
         Stmt::Return(None) | Stmt::Declaration { .. } | Stmt::Pass => {}
     }
 }

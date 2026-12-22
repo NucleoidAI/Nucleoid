@@ -23,6 +23,7 @@ use super::picks::Picks;
 use super::plurals::Plurals;
 use super::return_values::ReturnValues;
 use super::rows::Rows;
+use super::solves::Solves;
 use super::tallies::Tallies;
 use super::throws::Throws;
 use super::uniqueness::Uniqueness;
@@ -57,6 +58,7 @@ pub(super) struct Run {
     pub(super) operator_functions: OperatorFunctions,
     pub(super) uniqueness: Uniqueness,
     pub(super) equals: Equals,
+    pub(super) solves: Solves,
 }
 
 impl Run {
@@ -89,6 +91,7 @@ impl Run {
         operator_functions: OperatorFunctions::Accepted,
         uniqueness: Uniqueness::Accepted,
         equals: Equals::Accepted,
+        solves: Solves::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -244,6 +247,16 @@ impl Run {
     pub(super) const ROWED_EQUAL: Self = Self {
         equals: Equals::Read,
         ..Self::ROWED_UNIQUE
+    };
+
+    pub(super) const SOLVED: Self = Self {
+        solves: Solves::Read,
+        ..Self::EQUAL
+    };
+
+    pub(super) const ROWED_SOLVED: Self = Self {
+        solves: Solves::Read,
+        ..Self::ROWED_EQUAL
     };
 
     pub(super) fn without_members(self) -> Self {

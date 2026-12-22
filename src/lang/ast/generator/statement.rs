@@ -1,7 +1,10 @@
 use super::{
     WordValue, enum_source, function_signature, has_binding_metadata, shows_signature, signature,
 };
-use crate::lang::ast::{ClassDecl, Expr, Function, FunctionBody, Stmt};
+use crate::lang::ast::lexer::continues_name;
+use crate::lang::ast::{ClassDecl, Expr, Function, FunctionBody, Stmt, Unknown};
+
+const LAMBDA: &str = "lambda";
 
 /// Renders a run of statements as the body of a block, which is what a block or
 /// branch is keyed by in the graph.
@@ -70,6 +73,26 @@ pub fn generate(statement: &Stmt) -> String {
                 generate_all(body)
             )
         }
+        Stmt::Solve { unknowns, goal } => solve_source(unknowns, goal),
+    }
+}
+
+fn solve_source(unknowns: &[Unknown], goal: &Expr) -> String {
+    let unknowns = unknowns
+        .iter()
+        .map(|unknown| format!("{} in {}", unknown.target, domain_source(&unknown.domain)))
+        .collect::<Vec<_>>()
+        .join(",");
+    format!("solve {unknowns}:{goal}")
+}
+
+fn domain_source(domain: &Expr) -> String {
+    let source = domain.to_string();
+    let last_word = source.rsplit(|character| !continues_name(character)).next();
+    if last_word == Some(LAMBDA) {
+        format!("({source})")
+    } else {
+        source
     }
 }
 

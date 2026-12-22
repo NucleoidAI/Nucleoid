@@ -25,6 +25,7 @@ pub mod property;
 pub mod repeat;
 pub mod repeat_as;
 pub mod repeat_until;
+pub mod solve;
 pub mod suppose;
 pub mod throw;
 pub mod r#try;
@@ -49,7 +50,7 @@ use indexmap::IndexSet;
 
 use crate::error::{Error, Result};
 use crate::graph::{NodeKey, ShapeKey};
-use crate::lang::ast::{Expr, Stmt};
+use crate::lang::ast::{Expr, Stmt, Unknown};
 use crate::lang::evaluation::{Flow, TrackingMode};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
@@ -69,6 +70,7 @@ use repeat::Repeat;
 use repeat_as::RepeatAs;
 use repeat_until::RepeatUntil;
 use r#return::Return;
+use solve::Solve;
 use suppose::Suppose;
 use throw::Throw;
 use r#try::Try;
@@ -134,6 +136,7 @@ pub enum Nuc {
     Pass,
     Suppose(Suppose),
     ValueAssign(ValueAssign),
+    Solve(Solve),
 }
 
 impl Nuc {
@@ -196,9 +199,8 @@ impl Nuc {
             } => try_finally(body, parameter, catch, finally),
             Stmt::Declaration { .. } => Nuc::Declaration,
             Stmt::Pass => Nuc::Pass,
-            Stmt::Suppose { target, body } => {
-                Nuc::Suppose(Suppose::new(target.clone(), body.clone()))
-            }
+            Stmt::Suppose { target, body } => suppose(target.as_ref(), body),
+            Stmt::Solve { unknowns, goal } => solve(unknowns, goal),
         })
     }
 
@@ -329,6 +331,7 @@ impl Nuc {
             Nuc::Pass => Ok(Outcome::null()),
             Nuc::Suppose(node) => node.run(runtime, scope),
             Nuc::ValueAssign(node) => node.run(runtime, scope),
+            Nuc::Solve(node) => node.run(runtime, scope),
         }
     }
 
@@ -401,6 +404,14 @@ fn repeat_until(body: &[Stmt], condition: &Expr) -> Nuc {
 
 fn repeat_as(count: &Expr, name: &str, body: &[Stmt]) -> Nuc {
     Nuc::RepeatAs(RepeatAs::new(count.clone(), name, body))
+}
+
+fn suppose(target: Option<&Expr>, body: &[Stmt]) -> Nuc {
+    Nuc::Suppose(Suppose::new(target.cloned(), body.to_vec()))
+}
+
+fn solve(unknowns: &[Unknown], goal: &Expr) -> Nuc {
+    Nuc::Solve(Solve::new(unknowns.to_vec(), goal.clone()))
 }
 
 fn try_finally(body: &[Stmt], parameter: &str, catch: &[Stmt], finally: &[Stmt]) -> Nuc {

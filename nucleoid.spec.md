@@ -12444,6 +12444,170 @@ t.promote(bob)
   top-level takes and snapshot-guarded `if`/`:=` for skips and the standing
   branch; those counterparts do not implement arbitrary falsy skips.
 
+## Solve statements
+
+- [NUC 249](docs/nuc-0249.md) adds the statement
+  `solve TARGET in DOMAIN: GOAL`. It gives `TARGET` the first candidate of
+  `DOMAIN` for which `GOAL` holds once the rules have followed the change:
+  with `cost = 4` and `profit = (price - cost) * (100 - price * 2)`,
+  `solve price in [9, 12, 28, 35]: profit >= 900` sets `price` to `28`.
+  `solve TARGET in DOMAIN, TARGET in DOMAIN: GOAL`, with as many pairs as
+  needed, solves for several targets together. No token, keyword or error
+  type is added, and `solve` stays an ordinary identifier.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before, through the runs of
+  [All-equal quantifiers](#all-equal-quantifiers), with every retry pass,
+  probe and tentative statement they hold. Only when all of them fail, and
+  the tokens hold the name `solve` directly followed by a name, a `$Class`,
+  `this` or `self`, or a template, f-string or string template whose text
+  holds `solve`, the input is read once more, in a solve run, with
+  everything the first all-equal run reads and with solve statements. When
+  that run fails too, and the tokens also hold the `;` of
+  [argument rows](#semicolon-separated-argument-rows), or a template whose
+  text holds `;`, the input is read once more, with everything the second
+  all-equal run reads, argument rows among them, and with solve
+  statements. The first success is the result. So every input that the
+  accepted parser parses keeps its parse and behavior: the juxtaposed
+  statements `solve x in xs`, which read `solve` and the membership test
+  `x in xs`, `solve x in xs if x > 3: y`, which adds an `if` statement, and
+  `solve for x in xs: y`, which holds a loop; `solve x in lambda: x` and
+  `solve x in all v in vs: y`, membership tests in a lambda and in a
+  quantifier; `solve: int` and `solve x: int`, typed declarations;
+  `solve = 3`, `solve(x)`, `solve.x`, `all solve in xs: solve > 0` and
+  `for solve in xs: y`; and `solve x in every Item: free`, where a class
+  reference spelled with `every`, `all` or `any` and one bare name that ends
+  the statement stay the typed declaration `Item: free`, as `ys: free` does
+  in `solve x in xs is ys: free`. Write `Item` for the class there.
+- **Recognition.** In the solve runs a solve statement begins where a
+  statement begins, juxtaposed statements included, when these follow each
+  other: the name `solve`, a target, the keyword `in`, a complete domain and
+  either `,` with another pair or the `:` of the header. The parser reads
+  the header tentatively, and when any part is missing or does not parse it
+  consumes nothing and reads the tokens as the accepted parser does. After
+  the `:` the goal is required on the same logical line, and it is one
+  complete expression. A statement can follow it, so `is` is a comparison in
+  a goal only inside parentheses, as after `=`. The statement has no
+  assigned, returned or parenthesized form, no guard and no `else`:
+  `y = solve x in xs: x > 1`, `return solve x in xs: x > 1` and
+  `(solve x in xs: x > 1)` keep their accepted errors.
+- **Errors of the parser.** When no run reads an input, it reports the error
+  of the accepted sequence, unless a solve run recognized a complete solve
+  header, through its `:`, and failed further on than that error. Then the
+  furthest such error is reported where it stands, in the goal or after the
+  statement: the line `solve x in xs:` alone reports `Unexpected end of line`,
+  or `Unexpected end of input` at the end of the source, and
+  `solve x in xs: x > 1` before the line `y = )` reports the `)`. An error
+  that carries no position, such as the one for an unknown operation of a
+  reasoning pipeline, is reported after a complete header too. An error at
+  or before the accepted one keeps the accepted error, and so does every
+  input without a complete header.
+- At the top level of an interpolation no statement is read, so
+  `` `${solve x in xs: y}` ``, whose trailing tokens are ignored, still
+  renders the variable `solve`. Mustache groups never read a solve
+  statement.
+- **Targets** are those of [Value assignment](#value-assignment) without
+  parentheses: a name, or a plain dotted path rooted in a name, `$Class`,
+  `this` or `self`. A parenthesis directly after `solve` is a call. A form
+  that `:=` rejects when it is parsed, such as `xs[0]`, `f()` or a bare
+  `this`, does not fit the header. A form that `:=` rejects when it runs
+  raises the error of `:=`: `$Class.property` outside a class-level rule
+  raises `TypeError("Cannot use ':=' on a class-level property")`, and a
+  missing owner raises `ReferenceError("<path> is not defined")`. A path
+  holds at most 127 dotted links. A target gives no receiver for
+  [leading-dot reads](#implicit-receiver-properties), so a dot that begins
+  an operand of a domain or a goal reads what it reads in an `if` condition
+  at the same place. A local name is assigned locally, a name that nothing
+  defines is declared, as with `:=`, and a solve statement in a class body
+  is a constructor statement. One statement may name a target twice, and the
+  last assignment of a combination wins.
+- **Domains** are collections as in [Quantifiers](#quantifiers). Each is
+  evaluated once, from left to right, before the first trial, in the scope
+  of the statement. A list, a range or a reasoning selection gives its
+  items, and a declared class gives its instances in population order. Null
+  or undefined gives no candidate, and any other value raises
+  `TypeError("<domain> is not a collection")`. So no domain depends on
+  another target of the same statement.
+- **Trials.** The combinations are tried in order, the first target varying
+  slowest. Each trial runs in a hypothetical world with everything that
+  [Hypotheticals](#hypotheticals) states for a `suppose` block: its own
+  propagation, no dependency for anything around it, and a rollback of
+  every write, instance, declaration, graph edge, observer, state version,
+  queued statement and local binding. In it the targets take their
+  candidates in order, each as `TARGET := LITERAL` assigns the candidate,
+  and the rules propagate after each assignment. Then the goal is evaluated
+  in the scope of the statement and tested with the truthiness of `if`. What
+  the goal assigns or calls acts in the trial and is rolled back with it.
+  Assertions that run in a trial stay counted, and their failures stay
+  recorded, as in a `suppose` block.
+- **Refused candidates.** When a value is thrown while a candidate is
+  assigned, a rule follows it or the goal is evaluated, the combination is
+  refused, and the search goes on with the next one. Every other error, such
+  as a `ReferenceError` in the goal or a propagation that does not settle,
+  ends the statement and is raised.
+- **The answer.** The first combination whose goal holds is assigned for
+  real, in the same order, each target as `TARGET := LITERAL` assigns it.
+  Wherever `=` files a declaration, the target becomes a stated fact that
+  depends on nothing, so a later change moves the conclusions and not the
+  target, and `why price` shows `price = 28` with state `stated`. Wherever
+  `=` is only carried out, the assignment is carried out once. The
+  statement's value is the assigned value, or the list of the assigned
+  values of several targets.
+- **No answer.** When no combination meets the goal, an empty domain
+  included, the statement raises
+  `TypeError("solve found no value for TARGET")`, or
+  `TypeError("solve found no values for TARGET, TARGET")` for several
+  targets, with their canonical source, and nothing it did remains.
+- **The bound.** One run of a solve statement tries at most 100,000
+  combinations. When none of them meets the goal and more remain, it raises
+  `TypeError("solve found no value for TARGET in 100000 trials")`, or
+  `solve found no values for TARGET, TARGET in 100000 trials`. Each trial
+  spends one step of `--max-steps`, as a quantifier's member does, beside
+  the steps of its assignments and of the rules that follow them.
+- **An action, not a law.** A solve statement records no dependency and no
+  structural subscription, for its targets or for anything around it. It
+  runs each time the statement that holds it runs: once at the top level, on
+  each call and each iteration, and whenever the branch of a standing `if`
+  or a block runs again. So
+  `if profit < 700: solve price in [19, 22, 28]: profit >= 750` solves
+  whenever a change makes its condition true, and a change that leaves the
+  condition false moves nothing. In a class-level `if` or block it runs for one
+  instance, and `$Class` names that instance in the targets, the domains and
+  the goal. Mentioning `$Class` in any of them makes the enclosing `if` or
+  block class-level, as in a value assignment, so the population is written
+  `Van` there: `$Van` names one van, which is not a collection.
+- **Reasoning in a goal** reads the world of the trial. `model |> diff` lists
+  what the trial added or changed since just before its first assignment, as
+  a `suppose` block that starts there would.
+- **Rendering.** Graph and block keys render the statement as
+  `solve TARGET in DOMAIN:GOAL`, with `,` between the pairs. The text reads
+  back as the same statement wherever its expressions do; a domain that ends
+  with the name `lambda` is parenthesized.
+- **Interactive input.** A solve statement on one line runs at once in the
+  line REPL and in the workspace. A line that ends with the header's `:`
+  waits for more lines, as every such line does, and then reports that the
+  goal is missing. Completion words are unchanged.
+- **Limits.** The search is exhaustive and stops at the first answer; it does
+  not look for a best one. Assignments run in order, so a rule that throws
+  while only some targets of a combination are assigned refuses the
+  combination. Standing rules run inside a trial, so standing `if`
+  statements that hold solve statements can search inside one another's
+  trials, and their trials multiply; a search there that finds no answer
+  raises its `TypeError`, which ends the outer search too. In a standing
+  rule the goal reads the model as it stands when the rule's turn in the
+  propagation queue comes, as every statement there does. A program that
+  needs both a solve statement and argument rows is read by the second solve
+  run, which reads none of the forms on the other branch of the runs, such
+  as comma-separated assignment values, abbreviated comparisons and plural
+  descriptions.
+- The three specification cases beginning
+  `Nucleoid solves for the first value that meets a goal and raises when none does`
+  through
+  `Nucleoid solves for two unknowns together with the first varying slowest`,
+  the reference case
+  `Nucleoid solves again whenever a standing condition turns true`, and one
+  example each in `FEATURES.md` and `docs/examples.md` specify the
+  executable behavior. `tests/solve_statements.rs` executes the rest.
+
 ## List and population sums
 
 - [NUC 68](docs/nuc-0068.md) adds the read-only list query `sum` to lists and
@@ -40025,6 +40189,43 @@ assert(text, "")
 assert(input, 7)
 1
 # return: 1
+---
+# Nucleoid solves for the first value that meets a goal and raises when none does
+
+deposit = 0
+months = 24
+payment = (9600 - deposit) / months + 5
+try: solve months in [12, 36, 40]: payment <= 200
+catch: assert: error, "TypeError: solve found no value for months"
+solve deposit in [2400, 6000, 7200]: payment <= 200
+[months, deposit, payment]
+# return: [24,6000,155]
+---
+# Nucleoid solves for an instance of a class and passes over the ones a rule refuses
+
+class Van
+Van(capacity=950)
+Van(capacity=540)
+Van(capacity=760)
+trip = {weight: 500}
+spare = trip.van.capacity - trip.weight
+if spare > 300: throw "too big"
+solve trip.van in Van: spare >= 100
+assert: trip.van, Van[2]
+solve trip.weight in [760, 720, 620, 500]: spare >= 100
+spare
+# return: 140
+---
+# Nucleoid solves for two unknowns together with the first varying slowest
+
+width = 10
+length = 10
+area = width * length
+fence = 2 * (width + length)
+solve width in [12, 15, 20], length in [20, 30, 36]: area >= 400 and fence <= 90
+assert: width@previous, 10
+[width, length, area, fence]
+# return: [15,30,450,90]
 ---
 # Nucleoid keeps base ten exponentiation reactive
 power = 2

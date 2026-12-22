@@ -47,6 +47,7 @@ mod rows;
 mod run;
 mod section;
 mod self_parameter;
+mod solves;
 mod source;
 mod statement;
 mod tallies;
@@ -61,7 +62,7 @@ use super::lexer::{Keyword, MustacheString, Spanned, Token};
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::{
     BinaryOp, BinderGroup, Expr, ListPattern, LogicalOp, Parameter, ParameterDefault, Quantifier,
-    Stmt,
+    Stmt, Unknown,
 };
 use crate::reasoning::Stage;
 use at_variable::Rejection;
@@ -76,6 +77,7 @@ use receiver::{Dots, Receiver};
 use run::Run;
 use section::Sections;
 use self_parameter::Selves;
+use solves::Header;
 use tentative::Prefixes;
 
 pub(crate) use class::initializer;
@@ -213,6 +215,8 @@ struct Parser {
     binder_prefixes: Prefixes<(Quantifier, String, Expr)>,
     plural_prefixes: Prefixes<Vec<BinderGroup>>,
     indexed_prefixes: Prefixes<(Expr, String)>,
+    solve_prefixes: Prefixes<Vec<Unknown>>,
+    solve_header: Header,
     if_statements: usize,
     guarded_assignment_depth: Option<usize>,
     misplaced_every: Option<Position>,
@@ -318,6 +322,8 @@ impl Parser {
             binder_prefixes: HashMap::new(),
             plural_prefixes: HashMap::new(),
             indexed_prefixes: HashMap::new(),
+            solve_prefixes: HashMap::new(),
+            solve_header: Header::Absent,
             if_statements: 0,
             guarded_assignment_depth: None,
             misplaced_every: None,

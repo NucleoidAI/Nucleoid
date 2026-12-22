@@ -1,6 +1,7 @@
 use super::braces::Origin;
 use super::primary::ObjectValues;
 use super::run::Run;
+use super::solves::Header;
 use super::{Parser, furthest};
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::lexer::Token;
@@ -257,11 +258,49 @@ impl Parser {
         line_breaks: &[Position],
         failed: Error,
     ) -> Result<T> {
-        if !self.mentions_equals() {
+        if self.mentions_equals() {
+            if let Some(parsed) =
+                self.attempt_pair(parse, line_breaks, Run::EQUAL, Run::ROWED_EQUAL)
+            {
+                return Ok(parsed);
+            }
+        }
+        self.attempt_solve_runs(parse, line_breaks, failed)
+    }
+
+    fn attempt_solve_runs<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+        failed: Error,
+    ) -> Result<T> {
+        if !self.mentions_solves() {
             return Err(failed);
         }
-        self.attempt_pair(parse, line_breaks, Run::EQUAL, Run::ROWED_EQUAL)
-            .ok_or(failed)
+        let failed = match self.attempt_solve_run(parse, line_breaks, Run::SOLVED, failed) {
+            Ok(parsed) => return Ok(parsed),
+            Err(error) => error,
+        };
+        if !self.mentions_argument_rows() {
+            return Err(failed);
+        }
+        self.attempt_solve_run(parse, line_breaks, Run::ROWED_SOLVED, failed)
+    }
+
+    fn attempt_solve_run<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+        run: Run,
+        failed: Error,
+    ) -> Result<T> {
+        self.solve_header = Header::Absent;
+        self.attempt_run(parse, line_breaks, run)
+            .map_err(|solved| match self.solve_header {
+                Header::Absent => failed,
+                Header::Complete if solved.position().is_none() => solved,
+                Header::Complete => furthest(failed, solved),
+            })
     }
 
     fn attempt_pair<T>(

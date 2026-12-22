@@ -119,6 +119,18 @@ impl Runtime {
             .map(|(value, frame)| (value, frame.keys))
     }
 
+    pub(crate) fn with_isolated_reads<T>(
+        &mut self,
+        operation: impl FnOnce(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        let null_read = std::mem::take(&mut self.null_read);
+        let undefined_read = std::mem::take(&mut self.undefined_read);
+        let result = self.with_tracking(TrackingMode::Isolated, operation);
+        self.null_read = null_read;
+        self.undefined_read = undefined_read;
+        result.map(|(value, _)| value)
+    }
+
     pub(crate) fn with_assignment_tracking<T>(
         &mut self,
         target: NodeKey,

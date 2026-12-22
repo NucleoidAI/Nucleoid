@@ -1,6 +1,5 @@
 use crate::error::Result;
 use crate::lang::ast::Expr;
-use crate::lang::evaluation::TrackingMode;
 use crate::nuc::Nuc;
 use crate::runtime::Runtime;
 use crate::scope::Scope;
@@ -31,9 +30,7 @@ pub(super) fn convert(
     value: &Expr,
     guard: Guard,
 ) -> Result<Nuc> {
-    let null_read = runtime.null_read;
-    let undefined_read = runtime.undefined_read;
-    let result = runtime.with_tracking(TrackingMode::Isolated, |runtime| {
+    runtime.with_isolated_reads(|runtime| {
         let prepared = if matches!(target, Expr::Identifier(_)) {
             None
         } else {
@@ -57,8 +54,5 @@ pub(super) fn convert(
             Some(assignment) => Ok(assignment),
             None => Nuc::value_assignment(runtime, scope, target, value.clone()),
         }
-    });
-    runtime.null_read = null_read;
-    runtime.undefined_read = undefined_read;
-    result.map(|(assignment, _)| assignment)
+    })
 }

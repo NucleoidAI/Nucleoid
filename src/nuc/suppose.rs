@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use crate::builtins;
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::{Expr, Stmt, literal};
-use crate::lang::evaluation::{Flow, TrackingMode};
+use crate::lang::evaluation::Flow;
 use crate::nuc::Outcome;
 use crate::nuc::expression::is_assertion;
 use crate::runtime::Runtime;
@@ -102,30 +102,38 @@ enum Escape {
 }
 
 impl Runtime {
-    fn suppose(&mut self, body: &[Stmt], valued: bool, scope: &mut Scope) -> Result<Flow> {
+    pub(super) fn hypothetically<T, U>(
+        &mut self,
+        scope: &mut Scope,
+        operation: impl FnOnce(&mut Self, &mut Scope) -> Result<T>,
+        leave: impl FnOnce(&Self, Result<T>) -> U,
+    ) -> U {
         let savepoint = self.hypothesis_savepoint();
         let locals = scope.clone();
-        let null_read = std::mem::take(&mut self.null_read);
-        let undefined_read = std::mem::take(&mut self.undefined_read);
         self.stack = self.stack.nested();
 
-        let result = self.with_tracking(TrackingMode::Isolated, |runtime| {
-            runtime.execute_all(body, scope)
-        });
-        let escape = match result {
-            Ok((Flow::Normal(value), _)) if valued => Escape::Normal(self.escape(&value)),
-            Ok((Flow::Normal(_), _)) => Escape::Normal(self.escape(&Value::Null)),
-            Ok((Flow::Return(value), _)) => Escape::Return(self.escape(&value)),
-            Err(error) => match error.thrown_value() {
-                Some(value) => Escape::Thrown(self.escape(value), error.position()),
-                None => Escape::Failed(error),
-            },
-        };
+        let result = self.with_isolated_reads(|runtime| operation(runtime, scope));
+        let left = leave(self, result);
 
         self.rollback_hypothesis(savepoint);
         *scope = locals;
-        self.null_read = null_read;
-        self.undefined_read = undefined_read;
+        left
+    }
+
+    fn suppose(&mut self, body: &[Stmt], valued: bool, scope: &mut Scope) -> Result<Flow> {
+        let escape = self.hypothetically(
+            scope,
+            |runtime, scope| runtime.execute_all(body, scope),
+            |runtime, result| match result {
+                Ok(Flow::Normal(value)) if valued => Escape::Normal(runtime.escape(&value)),
+                Ok(Flow::Normal(_)) => Escape::Normal(runtime.escape(&Value::Null)),
+                Ok(Flow::Return(value)) => Escape::Return(runtime.escape(&value)),
+                Err(error) => match error.thrown_value() {
+                    Some(value) => Escape::Thrown(runtime.escape(value), error.position()),
+                    None => Escape::Failed(error),
+                },
+            },
+        );
 
         match escape {
             Escape::Normal(escaped) => Ok(Flow::Normal(self.thaw(escaped))),

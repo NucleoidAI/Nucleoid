@@ -172,6 +172,7 @@ impl Parser {
             line_starts: std::mem::take(&mut self.line_starts),
             mustaches: std::mem::take(&mut self.mustaches),
             memos: std::mem::take(&mut self.memos),
+            solve_header: self.solve_header,
             if_statements: self.origin.if_statements,
             in_class: self.origin.in_class,
             dots: self.origin.dots,

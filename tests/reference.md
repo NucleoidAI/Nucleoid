@@ -2136,6 +2136,18 @@ assert: bolt.low, false
 bolt.stock
 # return: 20
 ---
+# Nucleoid solves again whenever a standing condition turns true
+
+cost = 4
+price = 7
+profit = (price - cost) * (100 - price * 2)
+if profit < 700: solve price in [19, 22, 28]: profit >= 750
+cost = 10
+assert: price@previous, 19
+cost = 12
+[price, profit]
+# return: [28,704]
+---
 # Nucleoid totals lists and populations with sum
 
 scores = [3, 4, 5]

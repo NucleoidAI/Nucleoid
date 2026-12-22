@@ -161,10 +161,10 @@ block
    expression statement reads its expression as far as it continues, so
    'xs [1]' is a subscript, never 'xs' followed by the statement '[1]'.
    At statement start, '{' is a block or pattern, never an object literal.
-   Destructuring, whileStmt, repeatStmt and the header of repeatAsStmt are
-   tentative; other recognized statement headers commit even if a later
-   token fails to match, as repeatUntilStmt commits at 'REPEAT COLON'
-   outside a typeDeclaration. */
+   Destructuring, whileStmt, repeatStmt and the headers of repeatAsStmt and
+   solveStmt are tentative; other recognized statement headers commit even
+   if a later token fails to match, as repeatUntilStmt commits at
+   'REPEAT COLON' outside a typeDeclaration. */
 statement
     ::= destructuring
       | whileStmt
@@ -186,6 +186,7 @@ statement
       | typeDeclaration
       | assertStmt
       | supposeStmt
+      | solveStmt                         /* in the solve runs (NUC 249) */
       | nullishValueAssignment
       | truthyValueAssignment
       | valueAssignment
@@ -335,6 +336,49 @@ supposeName
 
 premise
     ::= clauseExpression
+
+/*
+ * Solve-statement contract (NUC 249):
+ * - It is read only in the solve runs of the parse-pass contract, where a
+ *   statement begins, after a juxtaposed statement included. The top level
+ *   of an interpolation holds no statement, so only a body inside one reads
+ *   a solveStmt, and a mustache group never does.
+ * - 'solve' is a NAME token, not a word token. The token after it roots the
+ *   first solveTarget, so 'solve(x)' stays a call and 'solve = 3' an
+ *   assignment.
+ * - The header, through its COLON, is tentative, with a memo of its own. A
+ *   solveTarget is read as a postfix chain and holds at most 127 links. A
+ *   domain is a clauseExpression, so conditionals, quantifiers and
+ *   descriptions in it keep their own COLONs, and it ends before the COMMA
+ *   of another solveUnknown or before the header's COLON. A domain that ends
+ *   in the word 'lambda', whose COLON is the lambda's, ends no header. When
+ *   a part is missing or does not parse, the reading consumes nothing and
+ *   the tokens keep the accepted reading, so 'solve x in xs' without COLON
+ *   stays the two statements 'solve' and 'x in xs'.
+ * - After COLON the goal is required on the same logical line. It is read as
+ *   an expression statement reads its expression, so 'is' compares in it
+ *   only inside parentheses, and another statement may follow it on its
+ *   line. The solveTarget is no receiver for the dots of a domain or a goal.
+ * - It builds Stmt::Solve with one Unknown for each solveUnknown and renders
+ *   'solve TARGET in DOMAIN,TARGET in DOMAIN:GOAL', with parentheses around
+ *   a domain that ends in the word 'lambda'.
+ * - The readings that earlier runs give the same tokens stay:
+ *   'solve x in every C: p' and 'solve x in xs is ys: p', with one bare name
+ *   as p before NEWLINE, ';', DEDENT or EOF, end in the typeDeclarations
+ *   'C: p' and 'ys: p', and 'solve x in lambda: p' and
+ *   'solve x in all v in vs: p' are membership tests in a lambda and in a
+ *   quantifier.
+ */
+solveStmt
+    ::= 'solve' solveUnknown (COMMA solveUnknown)* COLON expression   /* Stmt::Solve */
+
+solveUnknown
+    ::= solveTarget IN clauseExpression                               /* Unknown */
+
+/* A path that does not begin with LPAREN. */
+solveTarget
+    ::= name (member | version)*
+      | (CLASS_REF | THIS | spelledClass) (member | version)+
 
 valueAssignment
     ::= path VALUE_ASSIGN expression      /* Stmt::ValueAssign */
@@ -811,7 +855,8 @@ receiver
  *   consequent of '?', Python-style conditions and the collections of
  *   quantifiers, counting quantifiers, none quantifiers, uniqueness
  *   quantifiers, definite descriptions, plural descriptions, first and last
- *   descriptions and count descriptions.
+ *   descriptions and count descriptions, and the domains of solve
+ *   statements.
  *   Their top-level ':' belongs to the enclosing construct; 'lambda'
  *   therefore stays an ordinary name there.
  * - Enclosed positions additionally include grouping, lists, comprehension
@@ -3388,6 +3433,40 @@ REGEX_ESCAPE
  * parses: parse_expression returns the spelledClass 'all equal' for
  * 'all equal v in xs: v', its accepted reading, while it reads
  * '(all equal v in xs: v)' as an allEqualQuantifier.
+ * Only when that entire sequence fails, the equal runs included where they
+ * run, and the tokens hold the NAME 'solve' directly followed by a name,
+ * CLASS_REF or THIS, or a template whose text holds 'solve', the whole
+ * sequence runs once more from a fresh parser, with the original tokens and
+ * physical-line metadata, reading everything the equal run reads and the
+ * solveStmt of NUC 249: the solve run. It runs whether or not the
+ * uniqueness runs and the equal runs did, and it does not read the
+ * argumentRows of the argument-row run. Every restart, rewind, probe,
+ * tentative statement, range run and ISOLATED run of that run reads those
+ * twenty-eight, the twenty-seven of the equal run and the solveStmt; the
+ * interpolations of templates read them all but the memberCondition. Its
+ * first success is the result. When it fails too, and the tokens hold SEMI
+ * whose innermost open bracket is an LPAREN, or a template whose text holds
+ * ';', the whole sequence runs once more from a fresh parser, with the
+ * original tokens and physical-line metadata, reading everything the rowed
+ * equal run reads and the solveStmt: the rowed solve run. Every restart,
+ * rewind, probe, tentative statement, range run and ISOLATED run of that
+ * run reads those twenty-four, the twenty-three of the rowed equal run and
+ * the solveStmt; the interpolations of templates read them all but the
+ * memberCondition. Its first success is the result. The error of a solve
+ * run replaces the error above only when that run read a solveStmt's header
+ * through its COLON, inside an interpolation included, and fails further
+ * into the source, by line and column, or with an error that carries no
+ * position, as that of an unknown reasoning operation does. A tie keeps the
+ * earlier error. So 'solve x in xs:' reports the solve run's "Unexpected
+ * end of input", and 'solve x in xs: x > 1' followed by 'y = )' its
+ * "Unexpected ')'", which both lie further than the accepted "Unexpected
+ * keyword 'in'", and followed by 'y = model |> z' its "z is not an
+ * operation", while 'x = )' followed by 'solve x in xs: x > 1' keeps the
+ * accepted "Unexpected ')'" and 'solve x, y in xs: x > 1', without a whole
+ * header, the accepted "Unexpected ','". Every input that an earlier run
+ * parses keeps its parse, and so does every expressionInput that one
+ * parses: parse_expression returns the name 'solve' for 'solve x in xs: x',
+ * its accepted reading.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -3416,8 +3495,9 @@ REGEX_ESCAPE
  * the group run, the return run, the distinct run, the percentage run, the
  * conditional-member run, the path-group run, the plural run, the
  * argument-row run, the assignment run, the ordinal run, the tally run,
- * the abbreviation run, the operator runs, the uniqueness runs or the
- * equal runs, even in a program that those runs read, so a group such as
+ * the abbreviation run, the operator runs, the uniqueness runs, the equal
+ * runs or the solve runs, even in a program that those runs read, so a
+ * group such as
  * '{{(none x in xs: x)}}' is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
  * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
@@ -3433,9 +3513,10 @@ REGEX_ESCAPE
  * '{{(() -> { t = 1, 2; return t })()}}' (NUC 230),
  * '{{(first x in xs: x)}}' (NUC 232),
  * '{{(count x in xs: x)}}' (NUC 235), '{{x > 0 and < 10}}' (NUC 241),
- * '{{(+)(1, x)}}' (NUC 243), '{{(one x in xs: x)}}' (NUC 245) and
- * '{{(all equal x in xs: x)}}' (NUC 250), while '{{ {...o}.a }}'
- * interpolates.
+ * '{{(+)(1, x)}}' (NUC 243), '{{(one x in xs: x)}}' (NUC 245),
+ * '{{(all equal x in xs: x)}}' (NUC 250) and
+ * '{{(() -> { solve x in xs: x > 1; return x })()}}' (NUC 249), while
+ * '{{ {...o}.a }}' interpolates.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -3533,6 +3614,10 @@ REGEX_ESCAPE
  *                             the tally run (NUC 235).
  * one n in s: c            -> Expr::Quantified with Quantifier::One, in the
  *                             uniqueness runs (NUC 245).
+ * solve t in s: g          -> Stmt::Solve with one Unknown, the target t and
+ *                             the domain s, and the goal g, in the solve
+ *                             runs (NUC 249); also solve t in s, u in r: g
+ *                             with one Unknown per pair.
  * all distinct n in s: k   -> Expr::Quantified with Quantifier::Distinct and
  *                             the condition k, in the distinct run
  *                             (NUC 204); also every distinct n in s: k.
@@ -4138,4 +4223,23 @@ REGEX_ESCAPE
  * again in equal_as_they_stand with the keys in which holds_object finds
  * an object.
  * The native REPL's header scan in src\continuation.rs is unchanged.
+ * Solve statements: the Solves mode, the gate mentions_solves, the
+ * tentative header and the Header mark of a whole one in parser\solves.rs,
+ * which expression_statement in parser\statement.rs consults before the
+ * statement's expression, with the memo, the adopted position, at variables
+ * and misplaced EVERY of parser\tentative.rs and the colon test of
+ * parser\statement.rs; the mark that renewed in parser\braces.rs carries
+ * through every restart of a run and parser\template.rs takes out of an
+ * interpolation; the solve run and the rowed solve run in
+ * attempt_solve_runs in parser\source.rs, after the equal runs, with
+ * Run::SOLVED and Run::ROWED_SOLVED in parser\run.rs, and
+ * attempt_solve_run, which clears the mark before a run and reads it when
+ * the run fails; Unknown in src\lang\ast\solve.rs and Stmt::Solve in
+ * src\lang\ast\mod.rs; the rendering in
+ * src\lang\ast\generator\statement.rs; the reads, the assigned names and
+ * the class reference in src\lang\ast\analysis.rs; the search in
+ * src\nuc\solve.rs, over the members that quantifiers read in
+ * src\lang\ast\quantified.rs and in the hypothetical world that it shares
+ * with supposeStmt in src\nuc\suppose.rs. The native REPL's header scan in
+ * src\continuation.rs is unchanged.
  */

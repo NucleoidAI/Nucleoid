@@ -48,7 +48,7 @@ impl<'a> Quantified<'a> {
 }
 
 impl Runtime {
-    pub(super) fn members(
+    pub(crate) fn members(
         &mut self,
         collection: &Expr,
         scope: &mut Scope,

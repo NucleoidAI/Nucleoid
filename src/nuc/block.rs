@@ -115,16 +115,23 @@ impl Block {
     }
 }
 
+fn names_class_property(target: &Expr) -> bool {
+    matches!(
+        target,
+        Expr::Member { object, .. } if matches!(object.as_ref(), Expr::ClassRef(_))
+    )
+}
+
 /// Whether any statement states a rule about a type, as `$Class.property = ...`.
 fn declares_class_rule(statements: &[Stmt]) -> bool {
     statements.iter().any(|statement| match statement {
         Stmt::Assign { target, .. }
         | Stmt::ValueAssign { target, .. }
         | Stmt::NullishValueAssign { target, .. }
-        | Stmt::TruthyValueAssign { target, .. } => matches!(
-            target,
-            Expr::Member { object, .. } if matches!(object.as_ref(), Expr::ClassRef(_))
-        ),
+        | Stmt::TruthyValueAssign { target, .. } => names_class_property(target),
+        Stmt::Solve { unknowns, .. } => unknowns
+            .iter()
+            .any(|unknown| names_class_property(&unknown.target)),
         Stmt::Block(nested) | Stmt::Defer(nested) => declares_class_rule(nested),
         Stmt::If {
             consequent,

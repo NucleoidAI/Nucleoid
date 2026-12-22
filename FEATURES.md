@@ -1517,6 +1517,38 @@ assert: (why paid)[0].rule, "paid = 12"
   imperative-body carry-out distinction. See
   [Truthy value assignment](nucleoid.spec.md#truthy-value-assignment).
 
+## Solve statements
+
+**Solve statements find the price that reaches a profit**
+
+```nuc
+cost = 4
+price = 7
+profit = (price - cost) * (100 - price * 2)
+solve price in [9, 12, 28, 35]: profit >= 900
+assert: price@previous, 7
+cost = 10
+[price, profit]
+# return: [28,792]
+```
+
+- [NUC 249](docs/nuc-0249.md) adds the statement
+  `solve TARGET in DOMAIN: GOAL`. The rules of a model lead from facts to
+  conclusions; a solve statement starts from a conclusion and finds the fact.
+  It tries the candidates of `DOMAIN` in order, each in a hypothetical world
+  where the rules follow it, and gives `TARGET` the first one for which
+  `GOAL` holds. A price of 9 earns 410, 12 earns 608 and 28 earns 1056, so
+  the search ends there, and 35, which would earn 930, is not tried.
+- Only the answer is assigned, so `price@previous` is still `7`: the trials
+  leave nothing behind. The answer is a stated fact. When the cost rises to
+  10, the profit falls to 792 and the price stays.
+- A domain is a list, a range or a class, whose instances are the
+  candidates. Several targets are solved together, as in
+  `solve width in [12, 15], length in [20, 30]: area >= 400`. A candidate
+  for which a rule throws is passed over, and a goal that nothing meets
+  raises a `TypeError` and leaves the model as it was. See the
+  [root contract](nucleoid.spec.md#solve-statements).
+
 ## List and population sums
 
 **Sums keep totals live as instances change**

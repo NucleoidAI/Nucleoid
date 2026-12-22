@@ -66,8 +66,10 @@ Nucleoid is not Prolog, though. Prolog answers a query by searching backwards
 from it, unifying terms and backtracking out of dead ends. Nucleoid works
 forward: facts and rules are nodes in a dependency graph, the *logic graph*, and
 a change re-evaluates whatever depends on it. Asking for a value only reads it.
-There is no unification and no search, so a rule computes in one direction and
-never solves for its inputs.
+There is no unification, and a rule computes in one direction and never solves
+for its inputs. A program searches only where it says so:
+`solve price in [9, 12, 28, 35]: profit >= 900` tries the prices in order and
+keeps the first that meets the goal.
 
 ## Quick start
 

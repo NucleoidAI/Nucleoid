@@ -28046,6 +28046,57 @@ fn writes_truthy_values_with_one_shot_assignments() {
 # return: 1"#);
 }
 
+/// Nucleoid solves for the first value that meets a goal and raises when none does
+#[rustfmt::skip]
+#[test]
+fn solves_for_the_first_value_that_meets_a_goal_and_raises_when_none_does() {
+    let mut run = runner();
+    run(r#"deposit = 0
+months = 24
+payment = (9600 - deposit) / months + 5
+try: solve months in [12, 36, 40]: payment <= 200
+catch: assert: error, "TypeError: solve found no value for months"
+solve deposit in [2400, 6000, 7200]: payment <= 200
+[months, deposit, payment]
+# return: [24,6000,155]"#);
+}
+
+/// Nucleoid solves for an instance of a class and passes over the ones a rule refuses
+#[rustfmt::skip]
+#[test]
+fn solves_for_an_instance_of_a_class_and_passes_over_the_ones_a_rule_refuses() {
+    let mut run = runner();
+    run(r#"class Van
+Van(capacity=950)
+Van(capacity=540)
+Van(capacity=760)
+trip = {weight: 500}
+spare = trip.van.capacity - trip.weight
+if spare > 300: throw "too big"
+solve trip.van in Van: spare >= 100
+assert: trip.van, Van[2]
+solve trip.weight in [760, 720, 620, 500]: spare >= 100
+spare
+# return: 140"#);
+}
+
+/// Nucleoid solves for two unknowns together with the first varying slowest
+#[rustfmt::skip]
+#[test]
+fn solves_for_two_unknowns_together_with_the_first_varying_slowest() {
+    runner()("width = 10\nlength = 10\narea = width * length\nfence = 2 * (width + length)\nsolve width in [12, 15, 20], length in [20, 30, 36]: area >= 400 and fence <= 90\nassert: width@previous, 10\n[width, length, area, fence]\n# return: [15,30,450,90]");
+    let mut run = runner();
+    run("width = 10");
+    run("length = 10");
+    run("area = width * length");
+    run("fence = 2 * (width + length)");
+    run("solve width in [12, 15, 20], length in [20, 30, 36]: area >= 400 and fence <= 90");
+    assert_eq!(run("width@previous"), 10);
+    run(r#"[width, length, area, fence]
+
+# return: [15,30,450,90]"#);
+}
+
 /// Nucleoid keeps base ten exponentiation reactive
 #[rustfmt::skip]
 #[test]

@@ -226,6 +226,9 @@ impl Parser {
     }
 
     fn expression_statement(&mut self) -> Result<Stmt> {
+        if let Some(statement) = self.solve_statement()? {
+            return Ok(statement);
+        }
         if let Some(class) = self.implicit_class() {
             return self.implicit_statement(class);
         }
