@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,6 +24,8 @@ async function main() {
           `${id}.json`,
         );
   const puzzle: unknown = JSON.parse(readFileSync(source, "utf8"));
+  const envFile = join(import.meta.dirname, ".env");
+  if (existsSync(envFile)) process.loadEnvFile(envFile);
   if (!process.env.OPENROUTER_API_KEY) {
     throw new Error("OPENROUTER_API_KEY is required");
   }

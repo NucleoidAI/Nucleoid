@@ -21,8 +21,14 @@ bun --no-env-file install --frozen-lockfile
 
 `arc` supplies the terminal and its dependencies, matrix operations, Nucleoid
 process helper, grammar, examples and puzzles. `NUCLEOID_EXECUTABLE` overrides
-the default `target\debug\nucleoid` executable. Supply `OPENROUTER_API_KEY` in
-the process environment, not a file. These commands make **paid** calls:
+the default `target\debug\nucleoid` executable.
+
+Set `OPENROUTER_API_KEY` in the process environment or in the optional,
+Git-ignored `arc4\.env` next to `arc.ts`. Existing process variables take
+precedence. `--no-env-file` disables Bun's automatic loading only. The runner
+still loads that file if present, regardless of the working directory.
+
+These commands make **paid** calls:
 
 ```powershell
 bun --no-env-file run start 0ca9ddb6
@@ -57,7 +63,8 @@ scored. Execution errors exit with 1.
 
 ```mermaid
 flowchart TD
-    A["arc.ts: puzzle ID or stdin"] --> B["src/app.ts: preview inputs, start isolated OpenCode"]
+    A["arc.ts: read puzzle by ID or stdin, load optional .env"] --> Key{"OPENROUTER_API_KEY nonempty?"}
+    Key -->|yes| B["src/app.ts: preview inputs, start isolated OpenCode"]
     B --> C["src/plugin.ts: one arc4.solve with train and test inputs"]
     subgraph Plugin["OpenCode plugin: src/flow.ts"]
         C --> D["src/queries.ts: induce class, rules and canvas once"]
@@ -79,9 +86,14 @@ flowchart TD
         P -->|another input| L
     end
     P -->|predictions| Q["src/app.ts: compare if labelled, save ID run log and return"]
-    H & O -->|no| R["arc.ts: failure box and exit 1"]
+    Key & H & O -->|no| R["arc.ts: failure box and exit 1"]
     D & L & M & P -->|failure| R
 ```
+
+After reading the puzzle, `arc.ts` calls Node's `process.loadEnvFile` if
+`arc4/.env` exists. A missing or empty key stops the run with
+`OPENROUTER_API_KEY is required`. Otherwise the runner isolates the
+environment before importing `src/app.ts`.
 
 Training shares two retries across pairs. Each test input gets two retries
 only for a failed rules execution. Synthesis moves each object one cell
