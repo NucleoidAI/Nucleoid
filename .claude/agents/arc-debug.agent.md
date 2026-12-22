@@ -87,7 +87,9 @@ repair.
 ## Log map
 
 Check the `solver`, `puzzle_id`, `started_at`, `updated_at`, `status` and
-last `stage` from `arc/ref/src/lib/run-log.ts` before interpreting a result.
+last `stage` from the solver's run log before interpreting a result:
+`arc/v1/src/reporting/run-log.ts` in v1, `arc/ref/src/lib/run-log.ts` in the
+others.
 `running` is a checkpoint, possibly from a forced stop. `failed` has `error`
 and `exception`; inspect the earlier `events` too, not just the last error.
 Neither is a scored result. `completed` is not necessarily correct or even

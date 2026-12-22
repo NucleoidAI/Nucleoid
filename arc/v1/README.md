@@ -88,7 +88,8 @@ Relative to `arc/v1/`, the defaults are `../data/training` for puzzles,
 `../dataset` for instruction datasets, `../arc.ebnf` for their grammar and
 `../../target/debug/nucleoid` for the executable. The agent configuration
 (`agent/`), OpenCode home (`.opencode-home/`) and run logs
-(`logs/<puzzle_id>.log.json`) stay in `arc/v1/`.
+(`logs/<puzzle_id>.log.json`) stay in `arc/v1/`. So does all the code v1
+runs: it imports nothing from another solver's directory.
 
 ## How a run goes
 
@@ -108,7 +109,9 @@ Relative to `arc/v1/`, the defaults are `../data/training` for puzzles,
    output, compare, and finish the log with `outcome.difference`.
 
 `src/reporting/journal.ts` checkpoints `current_call` before dispatch and
-adds answered calls to `calls`, including refusals. `events` retains the
+adds answered calls to `calls`, including refusals. It writes through
+`src/reporting/run-log.ts`, which archives the previous log and replaces the
+file at each checkpoint. `events` retains the
 agent's reported activity and intermediate objects, states and synthesized
 copies, even when a later object fails or the agent replaces a model.
 `train`, `synthesized` and `test_instances` show the latest workbench state.

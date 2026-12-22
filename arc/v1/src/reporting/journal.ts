@@ -1,4 +1,4 @@
-import { exceptionOf, RunLog } from "../../../ref/src/lib/run-log.ts";
+import { exceptionOf, RunLog } from "./run-log.ts";
 import type { AgentIdentity, AgentUsage } from "../conductor/conductor.ts";
 import type { Grid } from "../domain/matrix.ts";
 import type { ToolCall, WorkbenchEvent } from "../workbench/events.ts";

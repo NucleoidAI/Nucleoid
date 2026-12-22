@@ -3416,7 +3416,7 @@ config:
 ---
 flowchart TD
     CLI(["ARC workspace · arc/package.json"])
-    CLI -->|puzzle ID| Log["ref/src/lib/run-log.ts<br/>Archive the previous log and<br/>checkpoint progress at each step"]
+    CLI -->|puzzle ID| Log["ref/src/lib/run-log.ts<br/>v1: v1/src/reporting/run-log.ts<br/>Archive the previous log and<br/>checkpoint progress at each step"]
     Log -->|v1| V1["v1/arc.ts → v1/src/flow.ts<br/>Open an agent workbench"]
     Log -->|v3| V3["v3/arc.ts → v3/src/app.ts<br/>Run v2/src/flow.ts in this process"]
     Log -->|start or ref| Ref["ref/arc.ts → ref/src/flow.ts<br/>Call OpenRouter directly"]
@@ -3456,7 +3456,8 @@ for the terminal display and `ref/src/lib/pipeline-log.ts` for
 [run checkpoints](#run-logs-and-retries). They share two training retries
 across pairs and allow two retries of a failed rules execution per test input.
 In v1, `src/flow.ts` forwards conductor and
-workbench events to `src/reporting/journal.ts` and turns display events into
+workbench events to `src/reporting/journal.ts`, which writes them through
+v1's own `src/reporting/run-log.ts`, and turns display events into
 milestones in `src/reporting/terminal/milestones.ts`. See the
 [v1 workbench](v1/README.md#the-workbench) and
 [v2 plugin flow](v2/README.md#control-flow) for the individual steps.
