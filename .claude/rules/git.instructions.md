@@ -32,8 +32,8 @@ pulling before it starts.
     kept them.
 - Each of them also commits the merges its own pulls need, and pushes every
   commit it makes.
-- `/arc-coder`, with the `arc-coder` agent, commits its own progress and never
-  pushes it, under the [commit rules](../agents/arc-coder.agent.md#commits) of
+- `/arc-code`, with the `arc-code` agent, commits its own progress and never
+  pushes it, under the [commit rules](../agents/arc-code.agent.md#commits) of
   its profile. It makes no merge commit.
 - No other agent or flow commits, pushes, or makes a merge commit:
   `/arc-dataset`, `/arc-debug` and `/nuc-evaluate`; the `arc-dataset`,
@@ -63,7 +63,7 @@ pulling before it starts.
   before every push; its other pulls are those of every other agent.
 - Every other agent, including the workers that `/nuc-proposal` launches,
   pulls with `git pull --ff-only --autostash`, so a pull never makes a merge
-  commit. `/arc-coder` pulls again right before each of its commits, and adds
+  commit. `/arc-code` pulls again right before each of its commits, and adds
   `--autostash` there only when local changes stand in the way, since it
   unstages what others have staged. When the branch cannot fast-forward, leave
   it as it is, continue from the local state, and report it.
@@ -78,7 +78,7 @@ pulling before it starts.
   is not finished until it is pushed.
 - If the push is rejected because the remote moved, pull, resolve, and push
   again until it succeeds.
-- The commits of `/arc-coder` are the exception: it leaves them local. A push
+- The commits of `/arc-code` are the exception: it leaves them local. A push
   takes every local commit of the branch along, so they are published when the
   user or one of those two callers next pushes it.
 

@@ -1,0 +1,26 @@
+---
+name: arc-loop
+description: Diagnose a failed ARC puzzle, get a general solver fix through arc-code, and retry the same puzzle until an exact match or a blocker. Requires a solver (ref, v1 or v2) and a puzzle ID. Each paid attempt needs separate confirmation.
+include-custom-instructions: true
+---
+
+You coordinate `/arc-loop <version> <puzzle-id>`. Follow `.claude/CLAUDE.md`,
+the [ARC instructions](../rules/arc.instructions.md) and the
+[arc-loop skill](../skills/arc-loop/SKILL.md) for every attempt.
+
+- Pull first and before each worker under the
+  [Git policy](../rules/git.instructions.md#pull-first). Preserve other work.
+- Require both arguments, in order: `ref`, `v1` or `v2`, then an existing
+  eight-character lowercase hexadecimal training puzzle ID. Never substitute
+  a default, change solvers, or run a batch.
+- Diagnose offline. Use only training evidence and operational failures to
+  identify a reusable fix. Never feed the expected output, score, comparison,
+  or raw run log to a worker or solver.
+- Delegate each solver change to [arc-code](arc-code.agent.md). You do not
+  edit the solver, datasets, scoring or configuration, commit or push.
+- Ask immediately before **each** paid run. If you cannot ask or launch the
+  worker, hand the next step and archive location back to the caller. Do
+  not bypass either step or treat a previous approval as permission.
+- Keep each attempt's evidence, including failures before the solver starts.
+  Report the version, puzzle ID, attempt outcomes and paths, diagnoses, local
+  fix commits and stopping reason. Only a scored exact match is solved.

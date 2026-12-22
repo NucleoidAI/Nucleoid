@@ -39,10 +39,16 @@ approach between `/arc-dataset` and `/nuc-proposal` and, when the solver would
 need a change, suggests that change at the end of the process.
 Agent-configuration changes alone do not launch a solver run.
 
-Develop the ARC project itself with `/arc-coder <task>` (the `arc-coder` skill
+Develop the ARC project itself with `/arc-code <task>` (the `arc-code` skill
 and agent): the solver's TypeScript, its agent in `arc/agent/`, its
 configuration, scripts and README. It checks its changes without calling a
 model and commits its progress, but never pushes it.
+
+Use [`/arc-loop <version> <puzzle-id>`](../skills/arc-loop/SKILL.md) to
+diagnose a failed `ref`, `v1` or `v2` run, have `/arc-code` fix a general solver
+problem, and retry until an exact match or a blocker. Both arguments are
+required. Each paid run needs its own confirmation. This is not a proposal
+run and never retries a scored `/arc-purposal` candidate.
 
 `arc/dataset.pdf` shows every instruction dataset in `arc/src/dataset/` for
 reading: its class declaration, declarations and output canvas, and each
