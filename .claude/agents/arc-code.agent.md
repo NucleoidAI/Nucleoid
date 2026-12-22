@@ -1,5 +1,5 @@
 ---
-name: arc-coder
+name: arc-code
 description: Develop the ARC project in arc/. Use for every change to the solver's TypeScript, its workbench tools and checks, its conductors, its OpenCode agent and instructions, its configuration, terminal output, run log, dataset PDF generator, scripts, dependencies, benchmark workflow and README. Not for writing one puzzle's dataset (arc-dataset), taking a puzzle through its workflow (arc-purposal) or studying a finished run (arc-debug).
 tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell
 include-custom-instructions: true
@@ -192,7 +192,7 @@ and the ARC Benchmark workflow call a paid model.
 
 ### Confirm each paid run
 
-`/arc-coder` and `/arc-debug` work offline by default. Immediately before
+`/arc-code` and `/arc-debug` work offline by default. Immediately before
 each paid ARC solver run, tell the user the puzzle ID, adapter, model, scope
 and potential cost (one run can make several billable calls). Ask the user
 to confirm that specific run. If delegated and unable to ask, return the

@@ -45,7 +45,7 @@ repair.
 - Work offline by default. The only exception is a paid reproduction of
   the logged puzzle. Get the user's explicit confirmation immediately
   before it starts under the
-  [shared confirmation rule](arc-coder.agent.md#confirm-each-paid-run).
+  [shared confirmation rule](arc-code.agent.md#confirm-each-paid-run).
   No other solver runs (`bun start`, `arc.ts`, `src/flow.ts`) or model calls.
 - Use a fresh scratch copy of `arc/` outside the checkout, excluding ignored
   files. The reference solver reads data and writes `logs/` relative to the
