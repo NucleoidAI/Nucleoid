@@ -260,7 +260,8 @@ export async function relabelling(
   const candidates: string[] = [
     ...new Set([...kinds, "unknown", "default"]),
   ].filter((kind: string) => word.test(kind));
-  const findings: Finding[] = [];
+  const mislabelled: Finding[] = [];
+  const unexplained: Finding[] = [];
   for (const { instance, index, kind: own } of disagreeing) {
     const tried: string[] = [];
     const explaining: string[] = [];
@@ -285,21 +286,21 @@ export async function relabelling(
       }
     }
     if (explaining.length > 0) {
-      findings.push({
+      mislabelled.push({
         code: "kind_mismatch",
         path: [...path, "instances", index, "input_value", "kind"],
         expected: explaining,
         actual: own,
       });
     } else if (tried.length > 0) {
-      findings.push({
+      unexplained.push({
         code: "rule_mismatch",
         path: [...path, "instances", index, "output_value"],
         actual: { kinds: [own, ...tried] },
       });
     }
   }
-  return findings;
+  return mislabelled.length > 0 ? mislabelled : unexplained;
 }
 
 export function unseen(

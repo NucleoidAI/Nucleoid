@@ -385,7 +385,7 @@ export class ModelingTools extends Toolset {
     const instances: readonly TrainingInstance[] = slot.instances ?? [];
     slot.relabelling = await relabelling(
       instances,
-      [...progress.kinds(), ...comparedKinds(model.declarations)],
+      [...comparedKinds(model.declarations), ...progress.kinds()],
       pathOf(slot),
       (label?: Label) =>
         relabelled(world, canvasOf(slot.input_matrix), model, instances, label),

@@ -225,11 +225,14 @@ Run every check that applies and record each result:
   the strongest evidence of a root cause that needs no test answer. Re-run the
   logged class, declarations and implementations offline, one program per
   pair, to confirm the states. For each disagreeing object, `execute` also
-  answers with `kind_mismatch`, whose `expected` lists the other kinds under
-  which the rules give the state its cells measure, or with `rule_mismatch`,
-  whose `actual.kinds` lists the kinds it tried when none does: a wrong label,
-  or a wrong rule or object. Confirm either with the program the workbench
-  ran: the canvas lines, the class, the pair's implementations,
+  tries the other kinds, the rules' before the objects'. It answers with
+  `kind_mismatch`, whose `expected` lists the kinds under which the rules give
+  the state its cells measure: a wrong label. Where none does, and no object
+  of the pair has `kind_mismatch`, it answers with `rule_mismatch`, whose
+  `actual.kinds` lists the kinds it tried: a wrong rule or object. Beside a
+  `kind_mismatch`, an object without a finding may disagree only because of
+  that label. Confirm either with the program the workbench ran: the canvas
+  lines, the class, the pair's implementations,
   `<instance_name>.kind = "<kind>"`, the declarations and `Object[:]`. A pair
   whose states differ in that order without the relabel gets neither, and so
   does an object without a `kind`. "Kinds" in `arc/v1/README.md` has the

@@ -3473,7 +3473,8 @@ milestones in `src/reporting/terminal/milestones.ts`. Checking the result
 of `execute` can take further Nucleoid runs: for a training object whose
 output state disagrees with its cells, `src/workbench/findings.ts` runs the
 pair again with the object under [other kinds](v1/README.md#kinds), and the
-answer lists the kinds that explain the object, or says that none does. See the
+answer lists the kinds that explain the object or, when no kind explains any
+object of the pair, says that none does. See the
 [v1 workbench](v1/README.md#the-workbench) and
 [v2 plugin flow](v2/README.md#control-flow) for the individual steps.
 

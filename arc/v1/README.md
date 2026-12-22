@@ -216,22 +216,27 @@ was given another kind. `state_mismatch` then says that the object's output
 state is wrong, but not whether its label or the rule is. So when `execute`
 has run the rules over a training pair, the workbench runs the pair again for
 each object whose output state disagrees, with that object under each other
-kind, and adds one finding for the object to the pair's checks:
+kind, and adds at most one finding for the object to the pair's checks:
 
-| Code            | When                                        | `expected`                | `actual`                                         |
-| --------------- | ------------------------------------------- | ------------------------- | ------------------------------------------------ |
-| `kind_mismatch` | At least one other kind explains the object | The kinds that explain it | The kind the object has                          |
-| `rule_mismatch` | Kinds were tried, and none explains it      | none                      | `{"kinds": […]}`: the kinds tried, its own first |
+| Code            | When                                                                    | `expected`                | `actual`                                         |
+| --------------- | ----------------------------------------------------------------------- | ------------------------- | ------------------------------------------------ |
+| `kind_mismatch` | At least one other kind explains the object                             | The kinds that explain it | The kind the object has                          |
+| `rule_mismatch` | Kinds were tried, none explains it, and the pair has no `kind_mismatch` | none                      | `{"kinds": […]}`: the kinds tried, its own first |
 
 `kind_mismatch` points at the object's `kind`, with the `path` `train`, the
 pair, `instances`, the object's index, `input_value`, `kind`. `rule_mismatch`
-points at its `output_value`.
+points at its `output_value`. Both list the kinds in the order tried.
 
-- **The kinds tried** are, besides the object's own, every kind that a
-  training object has in its input state, every kind that the rules compare
-  `kind` with (`is`, `is not`, `==` or `!=`, then one word), `unknown` and
-  `default`. Only plain words are tried, and each is written into the program
-  as a quoted string.
+While an object of a pair has `kind_mismatch`, no object of that pair gets
+`rule_mismatch`: another object may disagree only because of that wrong kind.
+The rules run again once the kind is corrected, and the pair's findings are
+then computed anew.
+
+- **The kinds tried** are, besides the object's own and in this order, every
+  kind that the rules compare `kind` with (`is`, `is not`, `==` or `!=`, then
+  one word), every kind that a training object has in its input state,
+  `unknown` and `default`. Only plain words are tried, and each is written
+  into the program as a quoted string.
 - **A relabelled run** states the canvas, the class, every implementation of
   the pair, `<instance_name>.kind = "<kind>"`, the rules and `Object[:]`. The
   kind is assigned before the rules are stated, so the rules meet the object
@@ -245,7 +250,9 @@ points at its `output_value`.
   tried and never refuses the call. An object gets neither finding when its
   input state holds no `kind` as a string, or when no kind could be tried.
 - **The bound** is the first 8 disagreeing objects of a pair and 8 kinds for
-  each: at most 65 runs after the pair's own.
+  each: at most 65 runs after the pair's own. The rules' kinds come first, so
+  one of them is left out only when the rules name more than 8 kinds besides
+  the object's own.
 - **The findings belong to the pair's execution.** They stay with the pair's
   other checks, in `execute`, `status` and a refused `submit`, until the pair
   is executed again, its objects are replaced or the world model changes. New
@@ -551,11 +558,14 @@ The batch runner and dataset PDF belong to the workspace, not to v1.
   compares: place, size and count. A kind whose rules change only a color, or
   anything else the cells are not measured for, is not told apart: such a
   wrong label opens no check, and several kinds can explain one object. A
-  relabel changes one object, so an object that disagrees only because
-  another object of its pair has the wrong kind gets `rule_mismatch`, beside
-  that object's `kind_mismatch`. A rule that reads `kind@first` does not see
-  a relabel. A kind that the rules name only inside an expression, such as a
-  list, is tried only when a training object has it.
+  relabel changes one object, so no kind explains an object that disagrees
+  only because another object of its pair has the wrong kind. Its
+  `rule_mismatch` is withheld while the other object has `kind_mismatch`, but
+  not when the other object agrees with its own cells and is therefore never
+  relabelled. Two objects whose wrong kinds explain them only together both
+  get `rule_mismatch`. A rule that reads `kind@first` does not see a relabel.
+  A kind that the rules name only inside an expression, such as a list, is
+  tried only when a training object has it.
 - **Cost.** An agent takes many model requests for one puzzle, each with the
   conversation so far.
 
