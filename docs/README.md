@@ -9884,3 +9884,44 @@ This document is licensed under the Apache License, Version 2.0. See
   `.st`. The
   [normative contract](../nucleoid.spec.md#interactive-state-listing)
   gives the output, the workspace entry and the spelling.
+
+## Graphviz logic graph output
+
+- [NUC 247](nuc-0247.md) draws the logic graph that `--graph` lists:
+  `nucleoid --dot model.nuc` prints it as a Graphviz DOT digraph, alone on
+  standard output and in place of the result, so
+  `nucleoid --dot model.nuc | dot -Tsvg -o model.svg` renders it. For a
+  `model.nuc` that holds `a = 1` and `b = a + 1`, it prints:
+
+  ```dot
+  digraph "logic graph" {
+    n0 [label="a [variable]"]
+    n1 [label="b [variable]"]
+    n0 -> n1
+  }
+  ```
+
+- Each node of the logic graph is a node `n0`, `n1` and so on, in the order
+  that `--graph` lists them, labelled with its key and kind as `--graph`
+  writes them. Each `updates` relation is a solid edge to the node it
+  updates, and each `observes` relation a dashed edge from what is
+  observed, so every edge points the way a change flows. `reads`, which
+  `--graph` lists as the other side of `updates`, adds no edge.
+- `model`, the membership of the model, and an object's entries, such as
+  `{...obj:0}`, are not nodes of the logic graph. Each one that a node
+  observes is one dashed node, `x0`, `x1` and so on, apart from any node
+  with the same text, such as a variable named `model`.
+- Labels show the keys exactly. `\` and `"` are escaped as DOT's quoted
+  strings need, and a line break as `\n`; a carriage return is written as
+  `&#13;`, and an `&` that would start an HTML entity, such as that of
+  `&amp;` in a key, as `&amp;`, both of which Graphviz reads back as the
+  character. Other text, `&&` included, stays as it is, in UTF-8.
+- The digraph prints when `--graph` would print the graph: after a run
+  that reaches its end, failed assertions included, for file, `--stdin`
+  and `-e` runs alike, with one digraph for all the sources. A run that
+  ends in an error, and `--check`, print nothing on standard output, and
+  standard error and exit statuses do not change. With `--graph`,
+  `--state`, `--json` or `-i`, or without a program, `--dot` is a usage
+  error with exit status 2. `--help` lists it after `--json`. The
+  [normative contract](../nucleoid.spec.md#graphviz-logic-graph-output)
+  gives the format.

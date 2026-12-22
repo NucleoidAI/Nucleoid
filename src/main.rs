@@ -46,6 +46,7 @@ mod continuation;
 mod diagnostics;
 mod interactive;
 mod listing;
+mod logic_graph;
 mod terminal;
 
 use std::borrow::Cow;
@@ -59,7 +60,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use clap::{CommandFactory, Parser};
 use nucleoid::builtins::date;
-use nucleoid::graph::NodeKey;
 use nucleoid::{AssertionFailure, CompiledProgram, Runtime, Value};
 
 use diagnostics::{Diagnostics, ErrorFormat};
@@ -95,6 +95,13 @@ struct Cli {
     /// Serialize the program's result as JSON.
     #[arg(long)]
     json: bool,
+
+    #[arg(
+        long,
+        conflicts_with_all = ["graph", "state", "json", "interactive"],
+        help = "Print the logic graph as a Graphviz DOT digraph instead of the result"
+    )]
+    dot: bool,
 
     /// Use the line-oriented REPL instead of the full-screen terminal workspace.
     #[arg(long)]
@@ -150,13 +157,16 @@ struct Cli {
 impl Cli {
     fn parse_checked() -> Self {
         let cli = Self::parse();
-        if (cli.check || cli.state) && cli.origins().next().is_none() {
+        if (cli.check || cli.state || cli.dot) && cli.origins().next().is_none() {
             let mut command = Self::command();
             if cli.check {
                 command = command.mut_arg("check", |arg| arg.requires("file"));
             }
             if cli.state {
                 command = command.mut_arg("state", |arg| arg.requires("file"));
+            }
+            if cli.dot {
+                command = command.mut_arg("dot", |arg| arg.requires("file"));
             }
             if let Err(error) = command.try_get_matches() {
                 error.exit();
@@ -189,7 +199,7 @@ fn main() -> ExitCode {
 
     let origins: Vec<Origin<'_>> = cli.origins().collect();
     if origins.is_empty() {
-        debug_assert!(!cli.check && !cli.state);
+        debug_assert!(!cli.check && !cli.state && !cli.dot);
         return session(&mut runtime, &cli, Vec::new());
     }
 
@@ -394,13 +404,7 @@ fn run_all(
 
     let code = match render(runtime, &value, cli.json) {
         Ok(rendered) => {
-            println!("{rendered}");
-            if cli.graph {
-                print_graph(runtime);
-            }
-            if cli.state {
-                listing::print(runtime, cli.json);
-            }
+            print_output(runtime, &rendered, cli);
             report(runtime, &failures, diagnostics)
         }
         Err(error) => {
@@ -443,32 +447,17 @@ fn render(runtime: &Runtime, value: &Value, json: bool) -> nucleoid::Result<Stri
     }
 }
 
-/// Prints what the runtime is holding: every statement it tracks and what each
-/// one waits on.
-fn print_graph(runtime: &Runtime) {
-    let graph = &runtime.graph;
-    println!("\nlogic graph ({} nodes)", graph.len());
-
-    for node in graph.nodes() {
-        println!("  {} [{}]", node.key, node.kind);
-
-        if !node.dependencies.is_empty() {
-            let names: Vec<String> = node.dependencies.iter().map(NodeKey::to_string).collect();
-            println!("    reads    {}", names.join(", "));
-        }
-
-        let observations: Vec<String> = graph
-            .shape_dependencies(&node.key)
-            .map(ToString::to_string)
-            .collect();
-        if !observations.is_empty() {
-            println!("    observes {}", observations.join(", "));
-        }
-
-        if !node.dependents.is_empty() {
-            let names: Vec<String> = node.dependents.iter().map(NodeKey::to_string).collect();
-            println!("    updates  {}", names.join(", "));
-        }
+fn print_output(runtime: &Runtime, rendered: &str, cli: &Cli) {
+    if cli.dot {
+        logic_graph::print_dot(runtime);
+    } else {
+        println!("{rendered}");
+    }
+    if cli.graph {
+        logic_graph::print(runtime);
+    }
+    if cli.state {
+        listing::print(runtime, cli.json);
     }
 }
 
