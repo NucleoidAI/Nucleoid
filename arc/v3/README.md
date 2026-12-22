@@ -151,8 +151,10 @@ seconds for the plugin and the model. The solve has a one-hour timeout.
 results arrive, so the terminal shows what a v2 run shows.
 
 A session request carries OpenCode's session headers beside v2's: the
-session's ID, the client name `sdk`, and `x-opencode-project`, a SHA-1 hash
-that OpenCode makes of the path of the run's temporary directory.
+session's ID, the client name `sdk`, and OpenCode's `user-agent` in place of
+Node's. The plugin removes one more, `x-opencode-project`, a SHA-1 hash that
+OpenCode makes of the path of the run's temporary directory, so that no
+request carries a value derived from a path of this machine.
 
 ## What the model reads
 
@@ -246,7 +248,9 @@ refused and recorded:
 - **Requests.** Every skill run was a session with one request: no system
   prompt, no tools, and one message of the skill and the document. No
   request held a path, an account name or the key beyond its `Authorization`
-  header.
+  header. Those runs still sent `x-opencode-project`. With the plugin
+  removing it, v3 ran the 30 puzzles again: 1,356 requests without that
+  header, and the same run logs apart from times, usage and stack traces.
 - **Failures.** A tool call, prose or a cut-off answer in place of a
   training answer rejected the attempt, and the next one succeeded. A
   drawing of the wrong shape dropped a copy, and ended the run for a test

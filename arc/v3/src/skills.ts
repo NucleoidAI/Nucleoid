@@ -37,5 +37,8 @@ export const plugin = Plugin.define({
       request.system = [];
       delete request.options.maxTokens;
     });
+    await ctx.session.hook("model.request", (request) => {
+      delete request.headers["x-opencode-project"];
+    });
   },
 });
