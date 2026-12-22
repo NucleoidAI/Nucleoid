@@ -6,19 +6,19 @@
 [PDF](dataset.pdf). See the [control flow](#process-flow) or its
 [printable version](process.pdf).
 
-| Command in `arc/`                      | Solver                                                         | Run logs   |
-| -------------------------------------- | -------------------------------------------------------------- | ---------- |
-| `bun run ref <id>` or `bun start <id>` | [Reference](ref/): fixed pipeline with direct OpenRouter calls | `logs/`    |
-| `bun run v1 <id>`                      | [v1](v1/README.md): an OpenCode agent chooses workbench tools  | `v1/logs/` |
+| Command in `arc/`                     | Solver                                                                       | Run logs   |
+| ------------------------------------- | ---------------------------------------------------------------------------- | ---------- |
+| `bun run v0 <id>` or `bun start <id>` | [v0](v0/), the reference solver: fixed pipeline with direct OpenRouter calls | `logs/`    |
+| `bun run v1 <id>`                     | [v1](v1/README.md): an OpenCode agent chooses workbench tools                | `v1/logs/` |
 
 **Solving a puzzle makes paid model requests.** Omit the ID to use the
 solver's default puzzle. Each solver also has a local `start` script.
 Both use `arc/.env` by default. Set `OPENROUTER_API_KEY` there or in
 the process environment. Existing process variables take precedence.
 
-The former `arc/` and `arc3/` solvers now live in `ref/` and `v1/`
-respectively. In historical progress records, `src/dataset/` refers to the
-shared [`dataset/`](dataset/) directory.
+The former `arc/` solver, for a time `ref/`, now lives in `v0/`, and the
+former `arc3/` in `v1/`. In historical progress records, `src/dataset/`
+refers to the shared [`dataset/`](dataset/) directory.
 
 ## Run logs and retries
 
@@ -33,7 +33,7 @@ Starting another run of the same puzzle saves the previous file under
 | `failed` | The run stopped with `error` and `exception`, not a score. |
 | `completed` | The run finished. A scored run matches only at `difference: 0` (`outcome.difference` in v1). |
 
-`ref` keeps learned objects in `train.dataset`, rejected attempts in
+`v0` keeps learned objects in `train.dataset`, rejected attempts in
 `attempts` (including the last failure), and unfinished work in
 `current_attempt`. The `events` timeline records successful executions with
 their instances and states, usage, and what happened to each synthesized
@@ -43,9 +43,9 @@ In v1, see [the workbench journal](v1/README.md#how-a-run-goes).
 Treat logs and terminal captures as private: they can include scoring grids
 and annotated examples. Never use expected answers to guide a retry.
 
-`/arc-loop ref 0d3d703e`, for example, investigates a failed run and asks
+`/arc-loop v0 0d3d703e`, for example, investigates a failed run and asks
 `/arc-code` for a general fix supported by training data or an operational
-error. Both the solver (`ref` or `v1`) and the training puzzle ID are
+error. Both the solver (`v0` or `v1`) and the training puzzle ID are
 required. The invocation authorizes its paid attempts in advance, so the loop
 runs them without asking for approval. `run-attempt.ps1` runs once in scratch
 and saves `attempt.json`, stdout, stderr and any fresh solver log in a new
@@ -71,7 +71,7 @@ overrides the repository's `target/debug/nucleoid` executable.
 without solving a puzzle. `bun --no-env-file run dataset:pdf` rebuilds the
 catalog without calling a model.
 
-Each solver holds all the code it runs. No file in `ref/` or `v1/` imports
+Each solver holds all the code it runs. No file in `v0/` or `v1/` imports
 from the other solver's directory, and no TypeScript, lint or format setting
 or package script of one names a path in the other. v1's
 `src/reporting/run-log.ts` began as a copy, so a change to one solver does
@@ -79,12 +79,12 @@ not reach the other. What the solvers share lies outside their directories:
 `data/`, `dataset/` with its loader `dataset/dataset.ts`, `arc.ebnf`, `.env`
 and the Nucleoid executable. The catalog `dataset/catalog.ts` is not a
 solver: it uses the reference solver's terminal and PDF writers and runs
-through `ref`'s `dataset:pdf` script.
+through `v0`'s `dataset:pdf` script.
 
 ### Reference solver
 
 The following terminal and pipeline notes describe the reference solver.
-The implementation in `ref/` runs directly on Node.js using
+The implementation in `v0/` runs directly on Node.js using
 `tsx`, without generating JavaScript files. Primitive values carry inline
 `string`, `number`, or `boolean` annotations on parameters, including callback
 parameters, on local variables and loop counters, and on the return types of
@@ -99,7 +99,7 @@ Do not add or retain automated ARC tests, including outside this directory.
 Use type checking, linting, builds, and manual/offline evaluation instead.
 Keep puzzle datasets, instruction examples, and training/held-out scoring intact.
 
-`ref\src\lib\openrouter.ts` calls OpenRouter through the official
+`v0\src\lib\openrouter.ts` calls OpenRouter through the official
 `@openrouter/sdk` client with retries turned off, so each generation is
 a single request.
 It fixes the model to `qwen/qwen4-35b-a3b`, served only by
@@ -118,7 +118,7 @@ requires identical prompts: `llm.generate` currently prepends a random
 See [OpenRouter's sampling parameters](https://openrouter.ai/docs/api/reference/parameters).
 
 Requests disable OpenRouter response caching with `X-OpenRouter-Cache: false`,
-which applies even when a preset enables caching, and `ref\src\lib\openrouter.ts`
+which applies even when a preset enables caching, and `v0\src\lib\openrouter.ts`
 rejects any response whose `X-OpenRouter-Cache-Status` is `HIT`. This is
 separate from automatic prompt/KV caching, which reuses a cached prefix only
 where a prompt matches it exactly from its first token. `llm.generate`
@@ -134,7 +134,7 @@ See OpenRouter's
 and [prompt caching](https://openrouter.ai/docs/guides/best-practices/prompt-caching)
 documentation for the distinction.
 
-`bun start` and `bun run ref` load the default `puzzle_id` from the workspace
+`bun start` and `bun run v0` load the default `puzzle_id` from the workspace
 [`arc.config.json`](arc.config.json). This setting is independent of v1's
 [configuration](v1/arc.config.json). [`/arc-purposal`](#arc-proposal-agent)
 sets that default to each puzzle it runs. Pass a puzzle ID, for example
@@ -393,12 +393,12 @@ emojis, reserving PowerShell's three buffer cells per digit on Windows.
 Formatting does not change
 prompts, programs, matrices, provider settings, or scoring.
 
-Milestone functions in `ref\src\lib\milestone.ts` mark each point in a run that shows
+Milestone functions in `v0\src\lib\milestone.ts` mark each point in a run that shows
 output, such as a stage, a step about to start, or a step's result, and are the
-only callers of the `ref\src\lib\terminal.ts` renderer. `ref\src\flow.ts` calls every
+only callers of the `v0\src\lib\terminal.ts` renderer. `v0\src\flow.ts` calls every
 milestone of the learning, augmentation, and prediction stages itself, before
-or after the step it marks, so `ref\src\learning.ts`, `ref\src\augmentation.ts`,
-`ref\src\prediction.ts`, and `ref\src\object.ts` display nothing. Elsewhere, only the
+or after the step it marks, so `v0\src\learning.ts`, `v0\src\augmentation.ts`,
+`v0\src\prediction.ts`, and `v0\src\object.ts` display nothing. Elsewhere, only the
 OpenRouter client shows each model call's usage and cache alert, and the entry
 point the failure box.
 
@@ -430,7 +430,7 @@ hiding columns.
 The synchronous `document()` function in `dataset\dataset.ts` reads every
 regular JSON file directly in that directory on each call, independently of
 the working directory. Files are sorted by filename; extension matching is
-case-insensitive, and `.env` files are excluded. `ref` uses this loader with
+case-insensitive, and `.env` files are excluded. `v0` uses this loader with
 all datasets. The separate v1 [example library](v1/README.md#examples)
 reads the same files on demand. Passing `true` as the second argument to
 `document(puzzle_id, only_puzzle_dataset)` keeps the genesis datasets and
@@ -702,7 +702,7 @@ parameter default and rejects the bare `kind: str = default` with
 `SyntaxError: Expected a scalar literal parameter default`. The other
 exception is the error message that a validation rule throws, whose text
 holds spaces and double braces that no bare word can spell.
-`ref\src\lib\nucleoid.ts` passes no syntax flag: the runtime reads `is`
+`v0\src\lib\nucleoid.ts` passes no syntax flag: the runtime reads `is`
 assignments without one since `d945213`, which removed the opt-in syntax
 options, so the solver needs that runtime or later. An older runtime reads
 `o0c2414cf33eb is Object(kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=6)` as
@@ -760,7 +760,7 @@ instance with its `input_instance_matrix` and `output_instance_matrix` and its
 `implementation`. Small grids put the instance rows beside the pair's grids;
 larger ones stack them below. `bun run dataset:pdf` regenerates it from the
 dataset files alone, through `dataset\catalog.ts` and the dependency-free
-writer `ref\src\lib\pdf.ts`, without model calls. It stops with an error on a
+writer `v0\src\lib\pdf.ts`, without model calls. It stops with an error on a
 dataset that is not valid JSON, or when the dataset files differ from what
 `document()` reads. Equal datasets give equal bytes, so an unchanged PDF
 shows no diff. `/arc-dataset` regenerates it whenever it writes or changes a
@@ -3346,7 +3346,7 @@ JSON document. Responses are validated before symbolic execution or composition.
 
 ## JSONL Review Tools
 
-Run `bun run tools` in `ref/` and open **http://127.0.0.1:3000**. This builds the browser
+Run `bun run tools` in `v0/` and open **http://127.0.0.1:3000**. This builds the browser
 TypeScript and starts a local server; no API keys or additional dependencies are
 needed. The existing ARC example remains available through `bun run start`.
 Set `PORT` to use a different port.
@@ -3422,10 +3422,10 @@ config:
 ---
 flowchart TD
     CLI(["ARC workspace · arc/package.json"])
-    CLI -->|puzzle ID| Log["The solver's own run-log.ts<br/>ref/src/lib · v1/src/reporting<br/>Archive the previous log and<br/>checkpoint progress at each step"]
+    CLI -->|puzzle ID| Log["The solver's own run-log.ts<br/>v0/src/lib · v1/src/reporting<br/>Archive the previous log and<br/>checkpoint progress at each step"]
     Log -->|v1| V1["v1/arc.ts → v1/src/flow.ts<br/>Open an agent workbench"]
-    Log -->|start or ref| Ref["ref/arc.ts → ref/src/flow.ts<br/>Call OpenRouter directly"]
-    Ref -->|training pairs| Learn["Learn · Induce the class, rules<br/>and output canvas"]
+    Log -->|start or v0| V0["v0/arc.ts → v0/src/flow.ts<br/>Call OpenRouter directly"]
+    V0 -->|training pairs| Learn["Learn · Induce the class, rules<br/>and output canvas"]
     Learn --> Train["Segment each training pair<br/>Encode objects and run Nucleoid"]
     Train -->|failed pair: retry| Train
     Train -->|all pairs learned| Synth["Synthesize · Move and turn copies<br/>Keep only validated drawings"]
@@ -3444,13 +3444,13 @@ flowchart TD
     classDef stage fill:#f5f8fc,stroke:#70869e,color:#162a42
     classDef done fill:#def7ec,stroke:#158361,color:#10503e
     classDef failed fill:#fff0eb,stroke:#bc4933,color:#7e291b
-    class CLI,Log,V1,Ref entry
+    class CLI,Log,V1,V0 entry
     class Learn,Train,Synth,Predict,Execute,Draw,Agent,Tools,Score stage
     class Exit done
     class Error failed
 ```
 
-`ref/src/flow.ts` uses `milestone.ts` in `ref/src/lib/` for the terminal
+`v0/src/flow.ts` uses `milestone.ts` in `v0/src/lib/` for the terminal
 display and `pipeline-log.ts` there for
 [run checkpoints](#run-logs-and-retries). It shares two training retries
 across pairs and allows two retries of a failed rules execution on the test
@@ -3500,7 +3500,7 @@ and the corner below come from `dataset.core.json`:
 
 Nucleoid session is initialized with the declarations in order to use for identified instances later on.
 
-Every `nucleoid.run` call in `ref\src\learning.ts` and `ref\src\prediction.ts` starts
+Every `nucleoid.run` call in `v0\src\learning.ts` and `v0\src\prediction.ts` starts
 its program with two declarations of the canvas's size, ahead of the
 declarations and implementations. For the first pair of `dataset.core.json`:
 

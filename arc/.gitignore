@@ -1,5 +1,5 @@
 node_modules/
 /.idea
-/ref/tools/dist
+/v0/tools/dist
 .env*
 /logs

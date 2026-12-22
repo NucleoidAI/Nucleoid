@@ -22,7 +22,7 @@ repair.
 - Require an eight-character lowercase hexadecimal puzzle ID. Optional text
   after it names a suspected problem to examine first; it never shortens the
   checks below.
-- Read `<puzzle-id>.log.json` in `arc/logs/` for `ref` (the default).
+- Read `<puzzle-id>.log.json` in `arc/logs/` for `v0` (the default).
   When the user names `v1`, use `arc/v1/logs/` or its configured `paths.logs`.
   If the ID is malformed or the log is missing or empty, list available IDs in
   that directory, check the selected solver's writer, report that, and stop.
@@ -53,7 +53,7 @@ repair.
 - You may import the pure helpers in `arc/v1/src/domain/` and the checks in
   `arc/v1/src/workbench/findings.ts` to recompute exactly, and run the local
   Nucleoid binary offline on source taken from the log
-  (`nucleoid --json <file>`, as `arc/ref/src/lib/nucleoid.ts` does). Compose
+  (`nucleoid --json <file>`, as `arc/v0/src/lib/nucleoid.ts` does). Compose
   each program as `arc/v1/src/nucleoid/world.ts` does, starting with
   `canvas_width` and `canvas_height` of the training pair's input matrix, of
   the test input, or of the canvas that a variation's copies share. Record the
@@ -88,7 +88,8 @@ repair.
 
 Check the `solver`, `puzzle_id`, `started_at`, `updated_at`, `status` and
 last `stage` from the solver's own run log before interpreting a result:
-`src/reporting/run-log.ts` in `arc/v1/`, `src/lib/run-log.ts` in `arc/ref/`.
+`src/reporting/run-log.ts` in `arc/v1/`, `src/lib/run-log.ts` in `arc/v0/`.
+Logs that `v0` wrote under its former name say `"solver": "ref"`.
 `running` is a checkpoint, possibly from a forced stop. `failed` has `error`
 and `exception`; inspect the earlier `events` too, not just the last error.
 Neither is a scored result. `completed` is not necessarily correct. Skip
@@ -98,18 +99,18 @@ because a failed run could leave an older log in place.
 
 ### Fixed pipeline
 
-For `ref` use `arc/ref/src/lib/pipeline-log.ts`. Inspect `train` for rules,
+For `v0` use `arc/v0/src/lib/pipeline-log.ts`. Inspect `train` for rules,
 canvas and `dataset` in training order. Check `current_attempt` if present,
 rejected `attempts` (including the final failure), and `executed` events for
 successes. Match phase, pair, attempt and instance names. Compare copy
 states, validations, exceptions and the retained `synthesized` pairs with
-`arc/ref/src/augmentation.ts`. The retained pairs also join `train.dataset`
+`arc/v0/src/augmentation.ts`. The retained pairs also join `train.dataset`
 after synthesis.
 
-Replay each input's objects together as in `arc/ref/src/object.ts`. Check
+Replay each input's objects together as in `arc/v0/src/object.ts`. Check
 `test_input_matrix`, `test_instances`, `result_matrix` and `difference` at
 the top level. Recompute composition and scoring with
-`arc/ref/src/lib/Matrix.ts`. Omit agent-only checks.
+`arc/v0/src/lib/Matrix.ts`. Omit agent-only checks.
 
 ### Workbench
 

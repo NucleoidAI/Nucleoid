@@ -8,8 +8,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if ($Version -cnotin @('ref', 'v1') -or $PuzzleId -cnotmatch '^[0-9a-f]{8}$') {
-    throw 'Expected ref or v1 and an eight-character lowercase hexadecimal puzzle ID.'
+if ($Version -cnotin @('v0', 'v1') -or $PuzzleId -cnotmatch '^[0-9a-f]{8}$') {
+    throw 'Expected v0 or v1 and an eight-character lowercase hexadecimal puzzle ID.'
 }
 
 $directory = (New-Item -ItemType Directory -Path (Join-Path $Archive "attempt-$Attempt")).FullName
@@ -39,7 +39,7 @@ try {
         throw 'Unknown training puzzle.'
     }
     $logs = switch ($Version) {
-        'ref' { "$PSScriptRoot\logs" }
+        'v0' { "$PSScriptRoot\logs" }
         'v1' { "$PSScriptRoot\v1\logs" }
     }
     if ($Version -ceq 'v1') {

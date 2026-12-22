@@ -1,7 +1,7 @@
 ---
 name: arc-loop
-description: Diagnose and fix a failed ARC solve, then retry the same version and puzzle until it matches. Requires ref or v1 and a training puzzle ID. Its paid attempts run without asking for approval.
-argument-hint: "<ref|v1> <puzzle-id>"
+description: Diagnose and fix a failed ARC solve, then retry the same version and puzzle until it matches. Requires v0 or v1 and a training puzzle ID. Its paid attempts run without asking for approval.
+argument-hint: "<v0|v1> <puzzle-id>"
 ---
 
 Coordinate `/arc-loop $ARGUMENTS` in the main conversation, where you can
@@ -14,21 +14,22 @@ Pull `git pull --ff-only --autostash` in the primary checkout first. Require
 exactly two arguments. The first must be one of the two names below.
 The second must match `^[0-9a-f]{8}$` and name a regular file in
 `arc/data/training/<puzzle-id>.json`. Otherwise report the usage and stop
-before running or changing anything. For example: `/arc-loop ref 0d3d703e`.
+before running or changing anything. For example: `/arc-loop v0 0d3d703e`.
 
 | Version | Adapter | Latest log relative to `arc/` | Score field |
 | --- | --- | --- | --- |
-| `ref` | Direct OpenRouter, `ref/src/flow.ts` | `logs/<puzzle-id>.log.json` | `difference` |
+| `v0` | Direct OpenRouter, `v0/src/flow.ts` | `logs/<puzzle-id>.log.json` | `difference` |
 | `v1` | OpenCode workbench, `v1/src/flow.ts` | `v1/logs/<puzzle-id>.log.json` (configured `paths.logs`) | `outcome.difference` |
 
 Record the Git revision and working-tree status. Keep a new, unique directory
 under the session's `files/arc-loop/<version>/<puzzle-id>/` for this invocation.
 Copy the selected solver's existing log there as `previous.log.json`, if
 present, before any attempt. Verify its ID, solver, provenance and freshness;
-never count an older log as a new attempt. Diagnose a relevant failed run
-first. A current exact match needs no retry. Without a usable log, collect
-one baseline attempt as [One attempt](#one-attempt) describes. Never rerun a
-scored `/arc-purposal` candidate or use this loop to select NUC outcomes.
+a log that `v0` wrote under its former name says `ref`. Never count an older
+log as a new attempt. Diagnose a relevant failed run first. A current exact
+match needs no retry. Without a usable log, collect one baseline attempt as
+[One attempt](#one-attempt) describes. Never rerun a scored `/arc-purposal`
+candidate or use this loop to select NUC outcomes.
 
 ## Paid attempts need no approval
 

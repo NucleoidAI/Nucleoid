@@ -28,8 +28,8 @@ If you cannot launch agents, stop and report `agent_launch_unavailable`.
 
 ## Keep the solver unchanged
 
-Never change the solvers in `arc/`: no `.ts` file there, such as `ref/arc.ts` or
-`ref/src/flow.ts`, is added, edited, or removed, nothing in `v1/agent/`, the agent's
+Never change the solvers in `arc/`: no `.ts` file there, such as `v0/arc.ts` or
+`v0/src/flow.ts`, is added, edited, or removed, nothing in `v1/agent/`, the agent's
 instructions and its model settings, changes, and neither does any setting in
 `arc.config.json` except the solver's default puzzle, which the
 [run step](#run-the-puzzle) sets. Orchestrate the approach between
@@ -146,7 +146,7 @@ requirement to every `/arc-dataset` run too. A quote is a single- or
 double-quoted string literal that the runtime lexer reads in a code field,
 `declarations` or an instance's `implementation`; the JSON file's own quotes
 and `#` comments are not quotes. The dataset writes a literal as a bare word
-wherever the run's runtime, run as `arc/ref/src/lib/nucleoid.ts` runs it, reads
+wherever the run's runtime, run as `arc/v0/src/lib/nucleoid.ts` runs it, reads
 that word as the same value, as NUC 86, NUC 93 and NUC 94 read `right` in
 `if $Object.repeat_direction is right:`, `$Object.repeat_direction is right` and
 `$Object.repeat_direction is right if $Object.wide else down`. The arc-dataset
@@ -417,7 +417,7 @@ Whenever a quote is used in `arc/dataset/`, trigger `/nuc-proposal` to
 propose a version without it. After the outcome is decided and recorded, list
 every [quote](#write-the-dataset) in the datasets that `arc/dataset/`
 holds at `HEAD` and in this invocation's kept dataset. Check each one's bare
-spelling with the accepted runtime, run as `arc/ref/src/lib/nucleoid.ts` runs
+spelling with the accepted runtime, run as `arc/v0/src/lib/nucleoid.ts` runs
 it:
 
 - **Already bare:** the bare word reads the same value, so the dataset should

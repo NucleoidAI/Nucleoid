@@ -43,7 +43,7 @@ export class RunLog {
   private first = true;
 
   constructor(
-    private readonly solver: "ref" | "v1",
+    private readonly solver: "v0" | "v1",
     private readonly puzzle_id: string,
     private readonly directory: string
   ) {

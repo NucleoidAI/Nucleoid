@@ -57,7 +57,7 @@ Everything in `arc/` is yours, and so is the benchmark workflow
 Always prefer the smallest code change that fully satisfies the task.
 Do not refactor unless the user explicitly asks for it.
 
-The workspace is `arc/`. The reference pipeline is in `ref/`, and the
+The workspace is `arc/`. The reference pipeline is in `v0/`, and the
 workbench and its agent are in `v1/`. Workbench paths below are relative to
 `arc/v1/`.
 
@@ -216,7 +216,7 @@ Only a confirmed solver run, or an attempt that `/arc-loop` authorizes, may
 use provider authentication already configured in its environment. Agents
 must never inspect, request or print credentials. Prevent all `.env` reads:
 disable Bun's automatic loading with `--no-env-file` and point
-`DOTENV_CONFIG_PATH` at a nonexistent scratch path for `arc/ref/arc.ts` and
+`DOTENV_CONFIG_PATH` at a nonexistent scratch path for `arc/v0/arc.ts` and
 `arc/v1/arc.ts`. If the solver cannot authenticate this way, stop.
 
 ## Keep in step

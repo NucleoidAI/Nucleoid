@@ -1,6 +1,6 @@
 ---
 name: arc-loop
-description: Diagnose a failed ARC puzzle, get a general solver fix through arc-code, and retry the same puzzle until an exact match or a blocker. Requires a solver (ref or v1) and a puzzle ID. The user's invocation authorizes its paid attempts, so it asks for no approval before one.
+description: Diagnose a failed ARC puzzle, get a general solver fix through arc-code, and retry the same puzzle until an exact match or a blocker. Requires a solver (v0 or v1) and a puzzle ID. The user's invocation authorizes its paid attempts, so it asks for no approval before one.
 include-custom-instructions: true
 ---
 
@@ -10,7 +10,7 @@ the [ARC instructions](../rules/arc.instructions.md) and the
 
 - Pull first and before each worker under the
   [Git policy](../rules/git.instructions.md#pull-first). Preserve other work.
-- Require both arguments, in order: `ref` or `v1`, then an existing
+- Require both arguments, in order: `v0` or `v1`, then an existing
   eight-character lowercase hexadecimal training puzzle ID. Never substitute
   a default, change solvers, or run a batch.
 - Diagnose offline. Use only training evidence and operational failures to

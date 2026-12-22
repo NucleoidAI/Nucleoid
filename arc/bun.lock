@@ -5,8 +5,8 @@
     "": {
       "name": "nuc-arc",
     },
-    "ref": {
-      "name": "nuc-arc-ref",
+    "v0": {
+      "name": "nuc-arc-v0",
       "version": "0.0.0",
       "dependencies": {
         "@nucleoidai/expert": "^1.0.3",
@@ -1050,7 +1050,7 @@
 
     "npm-registry-fetch": ["npm-registry-fetch@19.1.1", "", { "dependencies": { "@npmcli/redact": "^4.0.0", "jsonparse": "^1.3.1", "make-fetch-happen": "^15.0.0", "minipass": "^7.0.2", "minipass-fetch": "^5.0.0", "minizlib": "^3.0.1", "npm-package-arg": "^13.0.0", "proc-log": "^6.0.0" } }, "sha512-TakBap6OM1w0H73VZVDf44iFXsOS3h+L4wVMXmbWOQroZgFhMch0juN6XSzBNlD965yIKvWg2dfu7NSiaYLxtw=="],
 
-    "nuc-arc-ref": ["nuc-arc-ref@workspace:ref"],
+    "nuc-arc-v0": ["nuc-arc-v0@workspace:v0"],
 
     "nuc-arc-v1": ["nuc-arc-v1@workspace:v1"],
 

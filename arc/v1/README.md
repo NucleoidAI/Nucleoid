@@ -1,6 +1,6 @@
 # ARC v1: agent-directed solver
 
-In the [ARC workspace](../README.md), the [reference solver](../ref/) runs a
+In the [ARC workspace](../README.md), the reference solver [v0](../v0/) runs a
 fixed pipeline: the program decides which step comes next and asks a model
 for one answer at a time. In v1 an [OpenCode](https://opencode.ai) agent
 chooses the steps:
@@ -271,7 +271,7 @@ Synthesized copies get none of the three.
 
 ### Synthesis
 
-`ref` synthesizes pairs from the training pairs and shows them to the model
+`v0` synthesizes pairs from the training pairs and shows them to the model
 before it predicts. Here that step is a tool the agent uses between learning
 and predicting:
 
@@ -310,7 +310,7 @@ variations. A name that several objects share needs `pair`, and where
 needed `variation`, to say which copy `render` draws.
 
 `workbench.synthesis.routines` lists the routines; a variation's number
-counts them from 1. The default is `ref`'s one routine: one cell right, one
+counts them from 1. The default is `v0`'s one routine: one cell right, one
 cell down, a quarter turn clockwise.
 
 ```json
@@ -323,15 +323,15 @@ cell down, a quarter turn clockwise.
 
 A run without `synthesize` in `workbench.tools` offers none of this.
 
-What differs from `ref`:
+What differs from `v0`:
 
 - The agent decides whether and when to synthesize, and it reads the
-  synthesized pairs in the tool's answers. `ref` always synthesizes, and
+  synthesized pairs in the tool's answers. `v0` always synthesizes, and
   adds the pairs to its prediction requests.
-- A copy's name counts variations from 1, `<object>s1`. `ref` counts from 0.
-- A statement must give the place and size of the copy. `ref` accepts a
+- A copy's name counts variations from 1, `<object>s1`. `v0` counts from 0.
+- A statement must give the place and size of the copy. `v0` accepts a
   statement that still gives those of the object it was copied from.
-- The agent may hand statements in again and draw again. `ref` drops what
+- The agent may hand statements in again and draw again. `v0` drops what
   fails and goes on.
 
 ### What stays with the program
@@ -395,17 +395,17 @@ takes its default, an unknown key is an error, and
 `bun --no-env-file run start --print-config` prints what a run would use.
 Paths start from `arc/v1/`.
 
-| Setting                        | Default          | Meaning                                                            |
-| ------------------------------ | ---------------- | ------------------------------------------------------------------ |
-| `puzzle_id`                    | `9af7a82c`       | The puzzle a run without an ID solves                              |
-| `paths`                        | see the file     | Puzzles, datasets, grammar, logs, environment files                |
-| `few_shot.scope`               | `all`            | `all` examples, or `puzzle`: the genesis ones and the puzzle's own |
-| `reporter`                     | `terminal`       | What shows the run                                                 |
-| `nucleoid`                     | `process`        | What runs Nucleoid: `executable`, `timeout` (seconds)              |
-| `conductor`                    | `opencode`       | Who manages the flow                                               |
-| `workbench.tools`              | all eleven       | The tools the agent is offered; `submit` must be among them        |
-| `workbench.gate`               | `override`       | What open checks mean for a submission                             |
-| `workbench.synthesis.routines` | one, as in `ref` | How each variation moves and turns the objects of a training pair  |
+| Setting                        | Default         | Meaning                                                            |
+| ------------------------------ | --------------- | ------------------------------------------------------------------ |
+| `puzzle_id`                    | `9af7a82c`      | The puzzle a run without an ID solves                              |
+| `paths`                        | see the file    | Puzzles, datasets, grammar, logs, environment files                |
+| `few_shot.scope`               | `all`           | `all` examples, or `puzzle`: the genesis ones and the puzzle's own |
+| `reporter`                     | `terminal`      | What shows the run                                                 |
+| `nucleoid`                     | `process`       | What runs Nucleoid: `executable`, `timeout` (seconds)              |
+| `conductor`                    | `opencode`      | Who manages the flow                                               |
+| `workbench.tools`              | all eleven      | The tools the agent is offered; `submit` must be among them        |
+| `workbench.gate`               | `override`      | What open checks mean for a submission                             |
+| `workbench.synthesis.routines` | one, as in `v0` | How each variation moves and turns the objects of a training pair  |
 
 `reporter`, `nucleoid` and `conductor` each select a registered
 implementation, by name alone or as `{"use": name, "options": {…}}`.
@@ -462,7 +462,7 @@ apart from everything else on the machine:
   the run.
 
 `agent/opencode.jsonc` declares the default model with the request fields
-`ref` pins: temperature `0`, `top_p` `1`, `top_k` `1`, seed `42`, no
+`v0` pins: temperature `0`, `top_p` `1`, `top_k` `1`, seed `42`, no
 reasoning, and the one provider `coreweave/bf16` without fallbacks.
 Another model needs an entry there, then `--model`. The prices in the entry
 only feed the cost that the summary shows.
@@ -484,7 +484,7 @@ The agent reads instructions and tool descriptions alongside JSON data:
   go on, and every answer of the workbench, with error codes and field
   paths instead of explanations.
 
-The examples follow `ref`'s rule for the shared few-shot context: the agent
+The examples follow `v0`'s rule for the shared few-shot context: the agent
 may read every instruction dataset, the running puzzle's own included.
 Unlike the fixed pipeline, it reads only the ones it asks for.
 
@@ -530,7 +530,7 @@ the milestones.
 
 ## Differences from the reference solver
 
-|                    | `ref`                                                          | `v1`                                                     |
+|                    | `v0`                                                           | `v1`                                                     |
 | ------------------ | -------------------------------------------------------------- | -------------------------------------------------------- |
 | Order of the steps | Fixed in `flow.ts`                                             | The agent's                                              |
 | Model calls        | The program's, one JSON answer each                            | OpenCode's; the program makes none                       |
@@ -579,10 +579,10 @@ Past offline checks called no model:
   through the tools, as an agent with their answers would. Every call was
   accepted, and 28 predictions matched exactly; the other two are the canvas
   limit above.
-- **Synthesis.** The copies and the synthesized pairs equal those of `ref`'s
+- **Synthesis.** The copies and the synthesized pairs equal those of `v0`'s
   own functions on every annotated pair of the datasets and every pair of
   its run logs: 1,508 variations under seven routines, and 40 pairs. From
-  nine of `ref`'s run logs, the statements and drawings recorded for
+  nine of `v0`'s run logs, the statements and drawings recorded for
   synthesized instances were played through the tools: all 48 output states
   equal the recorded ones, and all 48 drawings were validated. One recorded
   variation was refused, because a statement in it gives the place of the
