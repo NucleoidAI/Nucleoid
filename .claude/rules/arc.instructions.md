@@ -47,8 +47,12 @@ model and commits its progress, but never pushes it.
 Use [`/arc-loop <version> <puzzle-id>`](../skills/arc-loop/SKILL.md) to
 diagnose a failed `ref`, `v1` or `v2` run, have `/arc-code` fix a general solver
 problem, and retry until an exact match or a blocker. Both arguments are
-required. Each paid run needs its own confirmation. This is not a proposal
-run and never retries a scored `/arc-purposal` candidate.
+required. Its paid runs need no human approval: the user's invocation
+authorizes the loop's attempts in advance, under the
+[skill's authorization rule](../skills/arc-loop/SKILL.md#paid-attempts-need-no-approval),
+so neither the loop nor the `/arc-code` worker it launches asks before one.
+This is not a proposal run and never retries a scored `/arc-purposal`
+candidate.
 
 `arc/dataset.pdf` shows every instruction dataset in `arc/src/dataset/` for
 reading: its class declaration, declarations and output canvas, and each
@@ -179,7 +183,10 @@ failed hard criterion rejects it, under the
 Do not read or expose credentials, make paid LLM calls without authorization,
 or alter provider/model settings merely to manufacture a passing result. An
 `/arc-purposal` invocation authorizes its one `bun start <puzzle-id>` run and
-nothing more.
+nothing more. An `/arc-loop` invocation authorizes the paid attempts of its
+own loop, on its one solver and puzzle, without further human approval, and
+nothing more. `/arc-code` and `/arc-debug` on their own still ask the user
+right before each paid run.
 
 ## Grouped, side-by-side terminal output
 

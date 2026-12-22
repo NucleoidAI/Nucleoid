@@ -50,10 +50,11 @@ and annotated examples. Never use expected answers to guide a retry.
 `/arc-loop ref 0d3d703e`, for example, investigates a failed run and asks
 `/arc-code` for a general fix supported by training data or an operational
 error. Both the solver (`ref`, `v1` or `v2`) and the training puzzle ID are
-required. Each paid attempt needs separate confirmation. `run-attempt.ps1`
-runs once in scratch and saves `attempt.json`, stdout, stderr and any fresh
-solver log in a new `attempt-<n>` directory outside Git. The loop stops on
-a confirmed exact match or a blocker, not on exit code alone.
+required. The invocation authorizes its paid attempts in advance, so the loop
+runs them without asking for approval. `run-attempt.ps1` runs once in scratch
+and saves `attempt.json`, stdout, stderr and any fresh solver log in a new
+`attempt-<n>` directory outside Git. The loop stops on a confirmed exact
+match or a blocker, not on exit code alone.
 
 ## Development
 

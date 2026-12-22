@@ -1,13 +1,12 @@
 ---
 name: arc-loop
-description: Diagnose and fix a failed ARC solve, then retry the same version and puzzle until it matches. Requires ref, v1 or v2 and a training puzzle ID.
+description: Diagnose and fix a failed ARC solve, then retry the same version and puzzle until it matches. Requires ref, v1 or v2 and a training puzzle ID. Its paid attempts run without asking for approval.
 argument-hint: "<ref|v1|v2> <puzzle-id>"
 ---
 
 Coordinate `/arc-loop $ARGUMENTS` in the main conversation, where you can
-ask for confirmation and launch `arc-code`. Follow the
-[agent profile](../../agents/arc-loop.agent.md) and the
-[ARC instructions](../../rules/arc.instructions.md).
+launch `arc-code`. Follow the [agent profile](../../agents/arc-loop.agent.md)
+and the [ARC instructions](../../rules/arc.instructions.md).
 
 ## Select exactly one run
 
@@ -29,8 +28,31 @@ Copy the selected solver's existing log there as `previous.log.json`, if
 present, before any attempt. Verify its ID, solver, provenance and freshness;
 never count an older log as a new attempt. Diagnose a relevant failed run
 first. A current exact match needs no retry. Without a usable log, collect
-one baseline attempt under the confirmation rule below. Never rerun a scored
-`/arc-purposal` candidate or use this loop to select NUC outcomes.
+one baseline attempt as [One attempt](#one-attempt) describes. Never rerun a
+scored `/arc-purposal` candidate or use this loop to select NUC outcomes.
+
+## Paid attempts need no approval
+
+The user's `/arc-loop <version> <puzzle-id>` request authorizes this
+invocation's paid attempts in advance. Never ask for approval before one, and
+never pause to wait for it. This is the one exception to
+[Confirm each paid run](../../agents/arc-code.agent.md#confirm-each-paid-run).
+
+- **Covered:** the numbered attempts of this invocation on the selected
+  version and puzzle, each run once through `run-attempt.ps1`: a baseline
+  when no usable log exists, then one attempt after each new fix commit.
+- **The worker:** the `arc-code` worker asks nobody either and hands no
+  confirmation question back. It checks its fix offline, and the next
+  attempt is the paid run of that fix, so each solver revision runs once.
+- **Not covered:** another puzzle or version, a batch such as
+  `run-puzzles.ps1`, the ARC Benchmark workflow, a second run of an unchanged
+  solver, a scored `/arc-purposal` candidate, and any change of provider,
+  model or sampling. Those keep their own rules.
+- **Only the user gives it.** Never start a loop on your own to obtain it. A
+  user stop ends it at once, also between attempts.
+- **Keep it visible.** Right before each attempt, say in one line what is
+  about to run: the version, adapter, actual model, puzzle and attempt
+  number. Report what each attempt cost, as far as its log records it.
 
 ## Diagnose and fix
 
@@ -47,8 +69,9 @@ one baseline attempt under the confirmation rule below. Never rerun a scored
    [`/arc-code`](../arc-code/SKILL.md) worker the selected solver, the
    training evidence and the smallest general behavior to fix. Require
    offline checks and a local commit. No puzzle-specific branches, answer
-   lookups, dataset edits, model/provider switches, scoring changes, relaxed
-   checks or paid runs by the worker.
+   lookups, dataset edits, model/provider switches, scoring changes or
+   relaxed checks. The worker makes no paid run and asks for none: the next
+   attempt is the paid run of its fix.
 3. Record the cause, evidence and fix commit beside the failed attempt.
    Verify the worker's handoff and that the next run includes the change.
    Do not retry an unchanged solver for a better score. Stop on a missing
@@ -67,11 +90,11 @@ one baseline attempt under the confirmation rule below. Never rerun a scored
    If setup fails before the helper starts, keep the setup output and a
    failed `attempt.json` with the cause and a null solver exit code in that
    attempt's directory. Stop without reporting a solver result.
-2. Follow [Confirm each paid run](../../agents/arc-code.agent.md#confirm-each-paid-run)
-   immediately before launching. Name the version, adapter, actual model,
-   puzzle, attempt number, one-run scope and potential cost. One run can
-   make many billable calls. A slash command, earlier approval or general
-   permission is not confirmation. Without explicit approval, pause offline.
+2. Do not ask for approval: the invocation
+   [authorizes the attempt](#paid-attempts-need-no-approval). Right before
+   launching, say in one line what is about to run: the version, adapter,
+   actual model, puzzle and attempt number. One run can make many billable
+   calls.
 3. From the **scratch** `arc/` run exactly once:
 
    ```powershell
@@ -88,5 +111,5 @@ one baseline attempt under the confirmation rule below. Never rerun a scored
    difference of `0`. Exit `1` alone cannot distinguish one wrong cell from
    an execution error. A missing, partial or unscored log is never a match.
    Otherwise return to **Diagnose and fix**, then prepare the next numbered
-   attempt with fresh confirmation. Report each archive, result and fix,
-   and the exact match or blocker that ended the loop.
+   attempt, which needs no confirmation either. Report each archive, result,
+   cost and fix, and the exact match or blocker that ended the loop.

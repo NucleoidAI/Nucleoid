@@ -19,7 +19,8 @@ profile is not already your system prompt, delegate this request to the
   [control-flow diagram](../../agents/arc-code.agent.md#control-flow-diagram).
 - Check the change offline. The user must explicitly confirm
   [each paid solver run](../../agents/arc-code.agent.md#confirm-each-paid-run)
-  immediately before it starts.
+  immediately before it starts. When `/arc-loop` launched you, ask for no
+  confirmation: its invocation authorizes the loop's own paid attempts.
 - Add no automated tests, and never read `.env` files or credentials.
 - Commit the progress in local commits that hold only your own changes, and
   never push, under the profile's

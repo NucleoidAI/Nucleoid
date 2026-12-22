@@ -205,13 +205,21 @@ the confirmed plan, once. Any repeat or change requires fresh confirmation.
 Never rerun for a better score. Use expected test grids only for scoring,
 never to change code, instructions or datasets.
 
-Only the confirmed solver run may use provider authentication already
-configured in its environment. Agents must never inspect, request or print
-credentials. Prevent all `.env` reads: disable Bun's automatic loading with
-`--no-env-file` and point `DOTENV_CONFIG_PATH` at a nonexistent scratch path
-for `arc/ref/arc.ts` and `arc/v1/arc.ts`. Use a scratch copy without any
-environment files for `arc/v2/arc.ts`, which loads the workspace file
-directly. If the solver cannot authenticate this way, stop.
+The one exception is `/arc-loop`. The user's invocation of it authorizes the
+paid attempts of its loop in advance, under the
+[skill's rule](../skills/arc-loop/SKILL.md#paid-attempts-need-no-approval),
+and nobody asks before one. When that loop launched you, ask for no
+confirmation and hand none back. Check your change offline and make no paid
+run of your own: the loop's next attempt is the paid run of your fix.
+
+Only a confirmed solver run, or an attempt that `/arc-loop` authorizes, may
+use provider authentication already configured in its environment. Agents
+must never inspect, request or print credentials. Prevent all `.env` reads:
+disable Bun's automatic loading with `--no-env-file` and point
+`DOTENV_CONFIG_PATH` at a nonexistent scratch path for `arc/ref/arc.ts` and
+`arc/v1/arc.ts`. Use a scratch copy without any environment files for
+`arc/v2/arc.ts`, which loads the workspace file directly. If the solver
+cannot authenticate this way, stop.
 
 ## Keep in step
 
