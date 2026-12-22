@@ -46,9 +46,9 @@ const COUNTERPARTS: [Counterpart; 6] = [
     },
     Counterpart {
         title: SPEC_TITLES[2],
-        spelling: "class Board\n$Board.left = [r[0] for r in .cells]\nb = Board(cells=[[1, 2], [3, 4]])\nif 0 in b.left: throw \"blank\"\nassert: b.left, [1, 3]\ntry: b.cells = [[0, 2], [3, 4]] catch: assert: [error, b.left], [\"blank\", [1, 3]]\nc = Board(cells=[[5, 6], [7, 8]])\nc.left",
-        before: 127,
-        after: 124,
+        spelling: "class Sheet\n$Sheet.left = [r[0] for r in .rows]\nif $Sheet.left.length == 0: throw \"blank\"\nb = Sheet(rows=[[1, 2], [3, 4]])\nassert: b.left, [1, 3]\ntry: b.rows = [] catch: assert: [error, b.left], [\"blank\", [1, 3]]\nc = Sheet(rows=[[5, 6], [7, 8]])\nc.left",
+        before: 118,
+        after: 115,
     },
     Counterpart {
         title: REFERENCE_TITLE,

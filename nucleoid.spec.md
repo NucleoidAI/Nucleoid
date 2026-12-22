@@ -346,10 +346,9 @@ operator-chain diagnostics and source positions are preserved.
 
 - [NUC 178](docs/nuc-0178.md) renders a list, an object or an instance
   interpolated in an f-string or a string template as compact JSON, as
-  JavaScript's `JSON.stringify` writes it: with `grid = [[2, 2], [2, 3]]`,
-  `f'Object grid {grid} contains more than one color'` reads
-  `Object grid [[2,2],[2,3]] contains more than one color`. No token,
-  keyword, syntax tree node or error type is added.
+  JavaScript's `JSON.stringify` writes it: with `scores = [[2, 2], [2, 3]]`,
+  `f'Scores: {scores}'` reads `Scores: [[2,2],[2,3]]`. No token, keyword,
+  syntax tree node or error type is added.
 - **Where.** The value at the top of an f-string's `{...}`, a string
   template's `${...}` or a `$name` renders as JSON when it is a list or an
   object: an object literal, an instance or an enum. Every other value
@@ -418,10 +417,9 @@ operator-chain diagnostics and source positions are preserved.
   [NUC 181](docs/nuc-0181.md)'s single braces: `{{expression}}`
   interpolates as an f-string's `{expression}` does. With `name = "Ada"`,
   `'Hi {{name}}'` and `"Hi {{name}}"` read `Hi Ada`, and with
-  `grid = [[2, 2], [2, 3]]`,
-  `'Object grid {{grid}} contains more than one color'` reads
-  `Object grid [[2,2],[2,3]] contains more than one color`. No token kind,
-  keyword, syntax tree node or error type is added.
+  `scores = [[2, 2], [2, 3]]`, `'Scores: {{scores}}'` reads
+  `Scores: [[2,2],[2,3]]`. No token kind, keyword, syntax tree node or error
+  type is added.
 - **Tokens are unchanged.** Every quoted string is the STRING or
   STRING_TEMPLATE token it was, with the same text. The token source also
   keeps the raw text of each STRING that holds `{{`, and the parser reads
@@ -490,7 +488,7 @@ operator-chain diagnostics and source positions are preserved.
   interpolates both names, `'${{x}}'` interpolates the object `{x}` through
   `${...}`, and `'\${{x}}'` is a literal `$` followed by an interpolation of
   `x`. Inside a group a `$` belongs to the expression:
-  `'{{$Object.grid}}'` interpolates `$Object.grid`.
+  `'{{$Object.id}}'` interpolates `$Object.id`.
 - **Values, liveness and rendering.** An interpolated value renders as in an
   f-string, so a list, an object or an instance renders as JSON, as
   [Interpolated lists and objects as JSON](#interpolated-lists-and-objects-as-json)
@@ -13295,7 +13293,7 @@ t.promote(bob)
   `TypeError("<receiver>.transpose expects rows of equal length")`.
   `<receiver>` is the receiver as the accepted
   `TypeError("<receiver>.transpose is not a function")` wrote it, such as
-  `grid`, `Board.grid` in a class-level rule over `$Board.grid`, or
+  `grid`, `Board.rows` in a class-level rule over `$Board.rows`, or
   `[[1,2],[3]]` for the literal `[[1, 2], [3]]`. Rows are never truncated
   or padded, so a grid that lost a cell raises instead of shrinking.
 - **Items.** The columns hold the items themselves, so an instance stays the
@@ -37327,13 +37325,13 @@ cube.shift()
 ---
 # Nucleoid applies a multi-axis subscript in a class level rule and rolls back a failed statement
 
-class Board
-$Board.left = $Board.cells[:, 0]
-b = Board(cells=[[1, 2], [3, 4]])
-if 0 in b.left: throw "blank"
+class Sheet
+$Sheet.left = $Sheet.rows[:, 0]
+if $Sheet.left.length == 0: throw "blank"
+b = Sheet(rows=[[1, 2], [3, 4]])
 assert: b.left, [1, 3]
-try: b.cells = [[0, 2], [3, 4]] catch: assert: [error, b.left], ["blank", [1, 3]]
-c = Board(cells=[[5, 6], [7, 8]])
+try: b.rows = [] catch: assert: [error, b.left], ["blank", [1, 3]]
+c = Sheet(rows=[[5, 6], [7, 8]])
 c.left
 # return: [5,7]
 ---
@@ -37671,10 +37669,10 @@ cols
 # Nucleoid applies transpose in a class level rule and rolls back a grid with rows of different lengths
 
 class Board
-Board(grid=[["a", "b", "c"], ["d", "e", "f"], ["g", "h", "i"]])
-$Board.cols = $Board.grid.transpose()
-try: Board(grid=[[1, 2], [3], [4, 5]]) catch: assert: Board.length, 1
-Board(grid=[[1, 2], [3, 4], [5, 6]])
+Board(rows=[["a", "b", "c"], ["d", "e", "f"], ["g", "h", "i"]])
+$Board.cols = $Board.rows.transpose()
+try: Board(rows=[[1, 2], [3], [4, 5]]) catch: assert: Board.length, 1
+Board(rows=[[1, 2], [3, 4], [5, 6]])
 Board.map(b -> b.cols)
 # return: [[["a","d","g"],["b","e","h"],["c","f","i"]],[[1,3,5],[2,4,6]]]
 ---
@@ -38217,8 +38215,8 @@ steps.map(s -> s.length)
 
 class Tile
 $Tile.box = [$Tile.w, 0; 0, $Tile.h]
-t = Tile(w=3, h=5)
-if t.box[1][1] > 6: throw "tall"
+if $Tile.h > $Tile.max_height: throw "tall"
+t = Tile(w=3, h=5, max_height=6)
 assert: t.box, [[3, 0], [0, 5]]
 try: t.h = 7 catch: assert: [error, t.box], ["tall", [[3, 0], [0, 5]]]
 t.w = 4
@@ -38845,20 +38843,20 @@ assert(prices["\$\{eur\}"], 2)
 ---
 # Nucleoid renders interpolated lists and objects as JSON
 
-grid = [[2, 2], [2, 3]]
+scores = [[2, 2], [2, 3]]
 mixed = [1, 'a', [true, null], 2.5]
 point = {x: 1, label: "top left"}
 quote = 'say "hi"'
 note = "two\nlines\ttabbed \\ é"
-assert(f'Object grid {grid} contains more than one color', 'Object grid [[2,2],[2,3]] contains more than one color')
+assert(f'Scores: {scores}', 'Scores: [[2,2],[2,3]]')
 assert(f"{mixed}", '[1,"a",[true,null],2.5]')
 assert("point: $point", 'point: {"x":1,"label":"top left"}')
 assert(f"{[quote, note]}", '["say \\"hi\\"","two\\nlines\\ttabbed \\\\ é"]')
 assert(f"{ {} } and {[]}", "{} and []")
-assert(`Object grid ${grid}`, "Object grid 2,2,2,3")
+assert(`Scores: ${scores}`, "Scores: 2,2,2,3")
 assert(f"{quote} {note.length}", 'say "hi" 20')
-grid.push([3, 3])
-assert("${grid.length} rows: $grid", "3 rows: [[2,2],[2,3],[3,3]]")
+scores.push([3, 3])
+assert("${scores.length} games: $scores", "3 games: [[2,2],[2,3],[3,3]]")
 ---
 # Nucleoid renders instances in interpolations as JSON objects of their properties
 
@@ -38909,17 +38907,17 @@ assert(boxes, '[{"id":"box","w":5},{"id":"other","w":6}]')
 ---
 # Nucleoid leaves the declared property out of an instance's own JSON
 
-class Shape(grid):
-    this.grid = grid
+class Shape(volume):
+    this.volume = volume
 
-$Shape.message = f'Object grid {$Shape.grid} contains more than one color'
+$Shape.message = f'{$Shape.id}: volume {$Shape.volume}'
 $Shape.json = f"{$Shape}"
-shape = Shape([[2, 2], [2, 3]])
-assert(shape.message, "Object grid [[2,2],[2,3]] contains more than one color")
-assert(shape.json, '{"id":"shape","grid":[[2,2],[2,3]],"message":"Object grid [[2,2],[2,3]] contains more than one color"}')
-shape.grid = [[4]]
-assert(shape.message, "Object grid [[4]] contains more than one color")
-assert(shape.json, '{"id":"shape","grid":[[4]],"message":"Object grid [[4]] contains more than one color"}')
+shape = Shape(4)
+assert(shape.message, "shape: volume 4")
+assert(shape.json, '{"id":"shape","volume":4,"message":"shape: volume 4"}')
+shape.volume = 1
+assert(shape.message, "shape: volume 1")
+assert(shape.json, '{"id":"shape","volume":1,"message":"shape: volume 1"}')
 ---
 # Nucleoid raises TypeError for circular structures in JSON interpolations
 
@@ -38999,15 +38997,15 @@ assert(f'{{price}} {price}', "\{price\} 5")
 ---
 # Nucleoid renders mustache interpolations of quoted strings as f-strings in class-level rules
 
-class Object(grid):
-    this.grid = grid
+class Object(max_width):
+    this.max_width = max_width
 
-$Object.message = 'Object grid {{$Object.grid}} contains more than one color'
-shape = Object([[2, 2], [2, 3]])
-assert(shape.message, "Object grid [[2,2],[2,3]] contains more than one color")
-shape.grid = [[4]]
-assert(shape.message, "Object grid [[4]] contains more than one color")
-assert((why shape.message)[0].rule, `$Object.message = f"Object grid {$Object.grid} contains more than one color"`)
+$Object.message = 'Object {{$Object.id}} must fit within {{$Object.max_width}} columns'
+shape = Object(2)
+assert(shape.message, "Object shape must fit within 2 columns")
+shape.max_width = 4
+assert(shape.message, "Object shape must fit within 4 columns")
+assert((why shape.message)[0].rule, `$Object.message = f"Object {$Object.id} must fit within {$Object.max_width} columns"`)
 ---
 # Nucleoid rolls back a statement whose mustache interpolation fails
 

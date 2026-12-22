@@ -107,29 +107,20 @@ their structure, key order, and formatting exactly:
 - `class_declaration` holds the world model's class, as a string of its own,
   because the solver runs it without the rules to build input states. Existing
   datasets declare one class,
-  `Object(grid: list, kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, ...)`;
+  `Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, ...)`;
   add another class, in the same string, only for a distinct sort of object the
   transformation needs.
-  Each class whose instances are annotated objects takes `grid: list` first,
-  the object's input cells: its input mask cropped to its nonzero bounding box,
-  as `crop` in `arc/v1/src/domain/matrix.ts` crops it, a list of rows with each
-  cell's color and `0` where the box holds no cell of the object, so it has
-  `height` rows, `width` columns and `volume` nonzero cells. It then takes the
-  optional `kind: str = 'default'`, which names no geometry, then the standard
-  entries
+  Each class takes the optional `kind: str = 'default'` first, then
   `x: int, y: int, width: int, height: int, orientation: int, volume: int`, in
   that order, and its body assigns every parameter to `this` in that order,
-  starting with `this.grid is grid` and `this.kind is kind`. Every
-  implementation passes its object's grid first, as a list literal such as
-  `grid=[[0, 4, 0], [4, 4, 4]]` or `grid=[[2]]`, and its kind second, as a
-  bare word, such as `kind=l9100`, or `kind=unknown` for an object of a shape
-  that the pairs never show, so no instance takes the default. No rule assigns
-  `grid`, so every output state keeps its object's input grid; the crop lives
-  only in the implementation and the states, and the instance masks keep
-  their full canvas. The default keeps its quotes, because accepted Nucleoid
-  takes only a literal as a parameter default. Add only the descriptive
-  properties the transformation needs, such as categorical colors; no
-  descriptive property is a matrix of cells.
+  starting with `this.kind is kind`. Every implementation passes the kind as
+  a bare word, such as `kind=l9100`, or `kind=unknown` for a shape that the
+  pairs never show, so no instance takes the default. The default keeps its
+  quotes because accepted Nucleoid takes only a literal as a parameter default.
+  Add only the descriptive properties the transformation needs, such as
+  categorical colors or coordinates of points and holes. Keep pixel data in
+  the pair matrices and full-canvas instance masks. Never pass or store a
+  `grid` or a copy of the pixel matrix under another name.
 - `width` and `height` are the column and row counts of the object's own
   shape, the nonzero bounding box of its input mask. They do not change when
   only the orientation changes: a turn or mirror is the orientation's job.
@@ -178,9 +169,8 @@ their structure, key order, and formatting exactly:
   `if $Object.width * $Object.height is not $Object.volume@first + 1:` with
   `throw 'Corner {{$Object.id}} must leave exactly one space for its marker'`.
   Identify the object and the broken assumption, not its cells. Never read,
-  construct, compare or print a pixel grid in `declarations`. Keep the
-  cropped input grid in each constructor and state. The validation must
-  also hold for correctly encoded copies moved one cell right and down
+  construct, compare or print a pixel grid in `declarations`. The validation
+  must also hold for correctly encoded copies moved one cell right and down
   and turned a quarter turn.
 - A kind is `l` followed by four digits and names a geometry. It acts as a
   child class that the implementation assigns once and the rules only read.
@@ -261,11 +251,10 @@ The caller decides whether to propose the feature; you never start a NUC.
   unique across all datasets
   (`node -e "console.log(require('crypto').randomBytes(6).toString('hex'))"`).
 - `implementation` is
-  `<instance_name> is <Class>(grid=<grid>, kind=<kind>, x=<x>, y=<y>, width=<width>, height=<height>, orientation=<orientation>, volume=<volume>, ...)`,
+  `<instance_name> is <Class>(kind=<kind>, x=<x>, y=<y>, width=<width>, height=<height>, orientation=<orientation>, volume=<volume>, ...)`,
   constructing the instance's class (`Object` in existing datasets) with named
-  arguments matching its parameters, where `grid` is the input mask cropped to
-  its nonzero bounding box, `width` and `height` are that box's column and row
-  counts and `volume` is its number of nonzero cells.
+  arguments matching its parameters. `width` and `height` measure the input
+  mask's nonzero bounding box and `volume` counts its nonzero cells.
 - Never hand-write `input_value` or `output_value`. As the solver does in
   `arc/v1/src/nucleoid/`, run the Nucleoid executable (`NUCLEOID_EXECUTABLE`, else
   the debug build in `target/debug/`; build it with `cargo build` if missing)
@@ -308,8 +297,8 @@ Verify with a throwaway script outside the repository; do not add tests:
   output masks reproduces `output_matrix`, cell for cell.
 - Every `input_value.volume` and `output_value.volume` equals the number of
   nonzero cells in the instance's input or output mask.
-- Every implementation's `grid`, and the `grid` of both its states, equals its
-  input mask cropped to the nonzero bounding box.
+- No class, rule, implementation or saved state contains a `grid` field or a
+  pixel matrix.
 - No object of any pair breaks the validation rule. An object that breaks its
   assumption throws its message with its ID and no pixel data. Each pair's
   objects, moved one cell right and down, turned a quarter turn and encoded

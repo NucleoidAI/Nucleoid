@@ -24591,13 +24591,13 @@ fn reads_three_axes_of_nested_lists_with_multi_axis_subscripts() {
 #[test]
 fn applies_a_multi_axis_subscript_in_a_class_level_rule_and_rolls_back_a_failed_statement() {
     let mut run = runner();
-    run(r#"class Board
-$Board.left = $Board.cells[:, 0]
-b = Board(cells=[[1, 2], [3, 4]])
-if 0 in b.left: throw "blank"
+    run(r#"class Sheet
+$Sheet.left = $Sheet.rows[:, 0]
+if $Sheet.left.length == 0: throw "blank"
+b = Sheet(rows=[[1, 2], [3, 4]])
 assert: b.left, [1, 3]
-try: b.cells = [[0, 2], [3, 4]] catch: assert: [error, b.left], ["blank", [1, 3]]
-c = Board(cells=[[5, 6], [7, 8]])
+try: b.rows = [] catch: assert: [error, b.left], ["blank", [1, 3]]
+c = Sheet(rows=[[5, 6], [7, 8]])
 c.left
 # return: [5,7]"#);
 }
@@ -25058,10 +25058,10 @@ fn transposes_the_rows_of_a_grid_into_live_columns_with_transpose() {
 fn applies_transpose_in_a_class_level_rule_and_rolls_back_a_grid_with_rows_of_different_lengths() {
     let mut run = runner();
     run(r#"class Board
-Board(grid=[["a", "b", "c"], ["d", "e", "f"], ["g", "h", "i"]])
-$Board.cols = $Board.grid.transpose()
-try: Board(grid=[[1, 2], [3], [4, 5]]) catch: assert: Board.length, 1
-Board(grid=[[1, 2], [3, 4], [5, 6]])
+Board(rows=[["a", "b", "c"], ["d", "e", "f"], ["g", "h", "i"]])
+$Board.cols = $Board.rows.transpose()
+try: Board(rows=[[1, 2], [3], [4, 5]]) catch: assert: Board.length, 1
+Board(rows=[[1, 2], [3, 4], [5, 6]])
 Board.map(b -> b.cols)
 # return: [[["a","d","g"],["b","e","h"],["c","f","i"]],[[1,3,5],[2,4,6]]]"#);
 }
@@ -25811,8 +25811,8 @@ fn applies_semicolon_rows_in_a_class_level_rule_and_rolls_back_a_failed_statemen
     let mut run = runner();
     run(r#"class Tile
 $Tile.box = [$Tile.w, 0; 0, $Tile.h]
-t = Tile(w=3, h=5)
-if t.box[1][1] > 6: throw "tall"
+if $Tile.h > $Tile.max_height: throw "tall"
+t = Tile(w=3, h=5, max_height=6)
 assert: t.box, [[3, 0], [0, 5]]
 try: t.h = 7 catch: assert: [error, t.box], ["tall", [[3, 0], [0, 5]]]
 t.w = 4
@@ -26674,14 +26674,14 @@ assert(prices["\$\{eur\}"], 2)"#);
 #[test]
 fn renders_interpolated_lists_and_objects_as_json() {
     let mut run = runner();
-    run("grid = [[2, 2], [2, 3]]");
+    run("scores = [[2, 2], [2, 3]]");
     run("mixed = [1, 'a', [true, null], 2.5]");
     run(r#"point = {x: 1, label: "top left"}"#);
     run(r#"quote = 'say "hi"'"#);
     run(r#"note = "two\nlines\ttabbed \\ é""#);
     {
-        let actual = run("f'Object grid {grid} contains more than one color'");
-        let expected = run("('Object grid [[2,2],[2,3]] contains more than one color')");
+        let actual = run("f'Scores: {scores}'");
+        let expected = run("('Scores: [[2,2],[2,3]]')");
         assert_eq!(actual, expected);
     }
     {
@@ -26700,14 +26700,14 @@ fn renders_interpolated_lists_and_objects_as_json() {
         assert_eq!(actual, expected);
     }
     assert_eq!(run(r#"f"{ {} } and {[]}""#), "{} and []");
-    assert_eq!(run("`Object grid ${grid}`"), "Object grid 2,2,2,3");
+    assert_eq!(run("`Scores: ${scores}`"), "Scores: 2,2,2,3");
     {
         let actual = run(r#"f"{quote} {note.length}""#);
         let expected = run(r#"('say "hi" 20')"#);
         assert_eq!(actual, expected);
     }
-    run("grid.push([3, 3])");
-    assert_eq!(run(r#""${grid.length} rows: $grid""#), "3 rows: [[2,2],[2,3],[3,3]]");
+    run("scores.push([3, 3])");
+    assert_eq!(run(r#""${scores.length} games: $scores""#), "3 games: [[2,2],[2,3],[3,3]]");
 }
 
 /// Nucleoid renders instances in interpolations as JSON objects of their properties
@@ -26804,22 +26804,22 @@ fn keeps_json_interpolations_live_as_lists_objects_and_populations_change() {
 #[test]
 fn leaves_the_declared_property_out_of_an_instance_s_own_json() {
     let mut run = runner();
-    run(r#"class Shape(grid):
-    this.grid = grid"#);
-    run("$Shape.message = f'Object grid {$Shape.grid} contains more than one color'");
+    run(r#"class Shape(volume):
+    this.volume = volume"#);
+    run("$Shape.message = f'{$Shape.id}: volume {$Shape.volume}'");
     run(r#"$Shape.json = f"{$Shape}""#);
-    run("shape = Shape([[2, 2], [2, 3]])");
-    assert_eq!(run("shape.message"), "Object grid [[2,2],[2,3]] contains more than one color");
+    run("shape = Shape(4)");
+    assert_eq!(run("shape.message"), "shape: volume 4");
     {
         let actual = run("shape.json");
-        let expected = run(r#"('{"id":"shape","grid":[[2,2],[2,3]],"message":"Object grid [[2,2],[2,3]] contains more than one color"}')"#);
+        let expected = run(r#"('{"id":"shape","volume":4,"message":"shape: volume 4"}')"#);
         assert_eq!(actual, expected);
     }
-    run("shape.grid = [[4]]");
-    assert_eq!(run("shape.message"), "Object grid [[4]] contains more than one color");
+    run("shape.volume = 1");
+    assert_eq!(run("shape.message"), "shape: volume 1");
     {
         let actual = run("shape.json");
-        let expected = run(r#"('{"id":"shape","grid":[[4]],"message":"Object grid [[4]] contains more than one color"}')"#);
+        let expected = run(r#"('{"id":"shape","volume":1,"message":"shape: volume 1"}')"#);
         assert_eq!(actual, expected);
     }
 }
@@ -26993,15 +26993,15 @@ fn reads_escapes_and_dollar_templates_beside_mustache_interpolations() {
 #[test]
 fn renders_mustache_interpolations_of_quoted_strings_as_f_strings_in_class_level_rules() {
     let mut run = runner();
-    run(r#"class Object(grid):
-    this.grid = grid
+    run(r#"class Object(max_width):
+    this.max_width = max_width
 
-$Object.message = 'Object grid {{$Object.grid}} contains more than one color'
-shape = Object([[2, 2], [2, 3]])
-assert(shape.message, "Object grid [[2,2],[2,3]] contains more than one color")
-shape.grid = [[4]]
-assert(shape.message, "Object grid [[4]] contains more than one color")
-assert((why shape.message)[0].rule, `$Object.message = f"Object grid {$Object.grid} contains more than one color"`)"#);
+$Object.message = 'Object {{$Object.id}} must fit within {{$Object.max_width}} columns'
+shape = Object(2)
+assert(shape.message, "Object shape must fit within 2 columns")
+shape.max_width = 4
+assert(shape.message, "Object shape must fit within 4 columns")
+assert((why shape.message)[0].rule, `$Object.message = f"Object {$Object.id} must fit within {$Object.max_width} columns"`)"#);
 }
 
 /// Nucleoid rolls back a statement whose mustache interpolation fails

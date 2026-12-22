@@ -899,13 +899,13 @@ Full detail: [NUC 177](nuc-0177.md).
   `TypeError("Maximum expression depth exceeded")`.
 
 ```
-grid = [[2, 2], [2, 3]]
+scores = [[2, 2], [2, 3]]
 item = {name: "pen", tags: ["blue"]}
-message = f"Object grid {grid} contains more than one color"
+message = f"Scores: {scores}"
 summary = "Item: $item"
 ```
 
-- `message` is `"Object grid [[2,2],[2,3]] contains more than one color"`
+- `message` is `"Scores: [[2,2],[2,3]]"`
   and `summary` is `'Item: {"name":"pen","tags":["blue"]}'`. After
   `item.tags.push("red")`, `summary` is
   `'Item: {"name":"pen","tags":["blue","red"]}'`.
@@ -944,16 +944,16 @@ Full detail: [NUC 178](nuc-0178.md).
   `def g(x = "{{a}}")` defaults to the text `{{a}}`.
 
 ```
-grid = [[2, 2], [2, 3]]
-name = "pen"
-message = 'Object grid {{grid}} contains more than one color'
-label = "{{name}}: {{grid.length}} rows"
-json = '{"rows":2}'
+scores = [[2, 2], [2, 3]]
+name = "Lions"
+message = 'Scores: {{scores}}'
+label = "{{name}}: {{scores.length}} games"
+json = '{"games":2}'
 ```
 
-- `message` is `"Object grid [[2,2],[2,3]] contains more than one color"`,
-  `label` is `"pen: 2 rows"` and `json` keeps its text. After
-  `grid.push([3, 3])`, `label` is `"pen: 3 rows"`.
+- `message` is `"Scores: [[2,2],[2,3]]"`, `label` is `"Lions: 2 games"`
+  and `json` keeps its text. After `scores.push([3, 3])`, `label` is
+  `"Lions: 3 games"`.
 
 Full detail: [NUC 187](nuc-0187.md).
 

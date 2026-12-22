@@ -3839,12 +3839,12 @@ assert(note, "Ada has 8 points")
 ---
 # Nucleoid interpolates lists and objects as JSON
 
-grid = [[2, 2], [2, 3]]
+scores = [[2, 2], [2, 3]]
 item = {name: "pen", tags: ["blue"]}
-message = f"Object grid {grid} contains more than one color"
+message = f"Scores: {scores}"
 summary = "Item: $item"
 
-assert(message, "Object grid [[2,2],[2,3]] contains more than one color")
+assert(message, "Scores: [[2,2],[2,3]]")
 assert(summary, 'Item: {"name":"pen","tags":["blue"]}')
 
 item.tags.push("red")
@@ -3853,20 +3853,20 @@ assert(summary, 'Item: {"name":"pen","tags":["blue","red"]}')
 ---
 # Nucleoid interpolates double braces in quoted strings
 
-grid = [[2, 2], [2, 3]]
-name = "pen"
-message = 'Object grid {{grid}} contains more than one color'
-label = "{{name}}: {{grid.length}} rows"
-json = '{"rows":2}'
+scores = [[2, 2], [2, 3]]
+name = "Lions"
+message = 'Scores: {{scores}}'
+label = "{{name}}: {{scores.length}} games"
+json = '{"games":2}'
 
-assert(message, "Object grid [[2,2],[2,3]] contains more than one color")
-assert(label, "pen: 2 rows")
-assert(json, '\{"rows":2\}')
+assert(message, "Scores: [[2,2],[2,3]]")
+assert(label, "Lions: 2 games")
+assert(json, '\{"games":2\}')
 
-grid.push([3, 3])
+scores.push([3, 3])
 
-assert(label, "pen: 3 rows")
-assert(message, "Object grid [[2,2],[2,3],[3,3]] contains more than one color")
+assert(label, "Lions: 3 games")
+assert(message, "Scores: [[2,2],[2,3],[3,3]]")
 ---
 # Nucleoid pads strings with rjust, ljust, PadLeft and PadRight
 

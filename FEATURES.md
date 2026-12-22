@@ -4529,22 +4529,22 @@ mug.tag
 **JSON interpolations show a board's grid in its summary**
 
 ```nuc
-class Board(grid):
-    this.grid = grid
-$Board.summary = f"Board {$Board.grid} has {$Board.grid.length} rows"
-board = Board([[0, 1], [1, 0]])
-assert: board.summary, "Board [[0,1],[1,0]] has 2 rows"
-board.grid.push([1, 1])
+class Board
+$Board.summary = f"Scores after {$Board.scores.length} games: {$Board.scores}"
+board = Board(scores=[])
+board.scores.push([12, 9], [21, 14])
+assert: board.summary, "Scores after 2 games: [[12,9],[21,14]]"
+board.scores.push([10, 11])
 board.summary
-# return: "Board [[0,1],[1,0],[1,1]] has 3 rows"
+# return: "Scores after 3 games: [[12,9],[21,14],[10,11]]"
 ```
 
 - [NUC 178](docs/nuc-0178.md) renders a list, an object or an instance
   interpolated in an f-string or a string template as compact JSON, as
-  JavaScript's `JSON.stringify` writes it, so the rows of a grid keep their
-  brackets. Template literals keep rendering a list as `0,1,1,0`.
-- The summary follows the grid in place: pushing a row reaches it at once,
-  as any read of the grid would. See the
+  JavaScript's `JSON.stringify` writes it, so each pair of scores keeps its
+  brackets. A template literal renders the first two games as `12,9,21,14`.
+- The summary follows the scores in place: pushing another game updates both
+  the count and the list. See the
   [root contract](nucleoid.spec.md#interpolated-lists-and-objects-as-json).
 
 ## Mustache string interpolation

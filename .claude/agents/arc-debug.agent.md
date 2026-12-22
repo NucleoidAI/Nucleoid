@@ -212,10 +212,11 @@ Run every check that applies and record each result:
   and each `implementation` constructs the object of its name. Every
   `input_value` has that name as its `id` and agrees with its input instance
   matrix: `x`, `y`, `width`, `height` and `volume` as `measure` in
-  `arc/src/domain/matrix.ts` gives them, and a `grid` as the object's cells
-  cropped to their box. The workbench enforces these, the `grid` since
-  20-Dec-2026, so a mismatch there is a fault of the solver. It does not check
-  the other properties, such as color, kind and orientation.
+  `arc/v1/src/domain/matrix.ts` gives them. Current datasets keep pixels in
+  the matrices, not in object states. Only for a legacy model that declares
+  `grid`, compare it with the input mask cropped to its nonzero bounding box.
+  The workbench does not check other properties such as color, kind and
+  orientation.
 - **Training replay.** Every training instance's rule-derived `output_value`
   agrees with its actual `output_instance_matrix`: the position, size, volume
   and colors. The workbench compares all but the colors, as open checks. A

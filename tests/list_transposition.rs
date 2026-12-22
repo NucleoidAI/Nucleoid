@@ -101,8 +101,8 @@ fn spelled_case(source: &str) -> String {
             spelling(&kept),
         ),
         (
-            "$Board.grid.transpose()".to_string(),
-            spelling("$Board.grid"),
+            "$Board.rows.transpose()".to_string(),
+            spelling("$Board.rows"),
         ),
         (
             "grid.reverse().transpose()".to_string(),
