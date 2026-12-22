@@ -36,7 +36,12 @@ pub(super) fn print(runtime: &Runtime) {
 }
 
 pub(super) fn print_dot(runtime: &Runtime) {
-    println!("{}", Digraph::new(&runtime.graph));
+    println!("{}", dot(runtime));
+}
+
+#[must_use]
+pub(super) fn dot(runtime: &Runtime) -> impl Display {
+    Digraph::new(&runtime.graph)
 }
 
 #[derive(Debug)]

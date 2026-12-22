@@ -268,6 +268,7 @@ impl App {
                 Output::Message(output::visible(&self.undo.undo(runtime), false))
             }
             ".state" if words.next().is_none() => Output::listing(runtime),
+            ".dot" if words.next().is_none() => Output::digraph(runtime),
             name @ (".json" | ".table" | ".graph") => self.setting(name, command),
             _ => Output::Error(format!(
                 "Unknown command '{}'. Type .help for commands.",
