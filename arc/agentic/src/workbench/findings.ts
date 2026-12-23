@@ -1,12 +1,14 @@
 import { isDeepStrictEqual } from "node:util";
 import type { JsonValue } from "../core/json.ts";
 import { frame } from "../domain/canvas.ts";
-import { turnsOf } from "../domain/change.ts";
+import { outline, turnsOf } from "../domain/change.ts";
 import {
   blank,
+  crop,
   difference,
   measure,
   merge,
+  rotateInstance,
   type Grid,
   type Measurement,
   type ReadonlyGrid,
@@ -14,9 +16,11 @@ import {
 import type {
   ObjectState,
   OutputCanvas,
+  SynthesizedInstance,
   TestInstance,
   TrainingInstance,
 } from "../domain/model.ts";
+import { drawn } from "../domain/state.ts";
 import type { Label } from "../nucleoid/world.ts";
 
 export type Path = readonly (string | number)[];
@@ -35,6 +39,12 @@ export interface Finding {
 
 /** The properties of an object state that its cells can be measured against. */
 const MEASURES = ["x", "y", "width", "height", "volume"] as const;
+
+const SIZE = ["width", "height", "volume"] as const;
+
+const PLACE: readonly string[] = ["id", "x", "y"];
+
+const QUARTERS: readonly number[] = [90, 270];
 
 /** How many cells one finding lists before it only counts them. */
 const cellLimit = 8;
@@ -246,6 +256,40 @@ function misturned(instance: TrainingInstance, path: Path): Finding[] {
       ];
 }
 
+function kept(before: ObjectState, after: ObjectState): number | undefined {
+  const { orientation: from = 0 } = before;
+  const { orientation: to = 0 } = after;
+  if (
+    typeof from !== "number" ||
+    typeof to !== "number" ||
+    typeof after.volume !== "number" ||
+    after.volume <= 0 ||
+    !SIZE.every(
+      (property) =>
+        typeof before[property] === "number" &&
+        before[property] === after[property],
+    )
+  ) {
+    return undefined;
+  }
+  const degrees: number = (((to - from) % 360) + 360) % 360;
+  return degrees % 90 === 0 ? degrees : undefined;
+}
+
+function turnedMeasure(
+  before: ObjectState,
+  after: ObjectState,
+  matrix: ReadonlyGrid,
+): Measurement {
+  const measured: Measurement = measure(matrix);
+  const { width, height } = measured;
+  return QUARTERS.includes(kept(before, after) ?? 0) &&
+    after.width === height &&
+    after.height === width
+    ? { ...measured, width: height, height: width }
+    : measured;
+}
+
 /**
  * The output states the rules compute for a training pair against the
  * objects' cells in the pair: the training pair is the truth.
@@ -258,7 +302,11 @@ export function replay(
     instance.output_value
       ? disagreements(
           instance.output_value,
-          measure(instance.output_instance_matrix),
+          turnedMeasure(
+            instance.input_value,
+            instance.output_value,
+            instance.output_instance_matrix,
+          ),
           (property, actual, expected) => ({
             code: "state_mismatch",
             path: [...path, "instances", index, "output_value", property],
@@ -427,21 +475,118 @@ export function composition(
       ];
 }
 
+function alike(
+  first: ObjectState,
+  second: ObjectState,
+  apart: readonly string[],
+): boolean {
+  const rest = (state: ObjectState): Record<string, JsonValue | undefined> =>
+    Object.fromEntries(
+      Object.entries(state).filter(([property]) => !apart.includes(property)),
+    );
+  return isDeepStrictEqual(rest(first), rest(second));
+}
+
+function turned(matrix: ReadonlyGrid, degrees: number): Grid {
+  return crop(rotateInstance(matrix, degrees));
+}
+
+function turnRule(witnesses: readonly TrainingInstance[]): boolean {
+  const holding: boolean[] = witnesses.flatMap((witness) => {
+    const degrees: number | undefined =
+      witness.output_value && kept(witness.input_value, witness.output_value);
+    return degrees === undefined
+      ? []
+      : [
+          isDeepStrictEqual(
+            outline(crop(witness.output_instance_matrix)),
+            outline(turned(witness.input_instance_matrix, degrees)),
+          ),
+        ];
+  });
+  return holding.length > 0 && holding.every((holds: boolean) => holds);
+}
+
 /**
  * The drawing of a test object or of a synthesized copy, placed, against the
- * output state the rules computed for it: the state is the truth.
+ * output state the rules computed for it: the state is the truth. Its figure
+ * is that of the training objects with such states, or the input figure that
+ * the state keeps.
  */
 export function misdrawn(
-  instance: Pick<TestInstance, "output_value" | "output_instance_matrix">,
+  instance: Pick<
+    SynthesizedInstance,
+    | "input_instance_matrix"
+    | "input_value"
+    | "output_value"
+    | "output_instance_matrix"
+  >,
+  witnesses: readonly TrainingInstance[],
   path: Path,
 ): Finding[] {
-  const { output_value: state, output_instance_matrix: placed } = instance;
-  return state && placed
-    ? disagreements(state, measure(placed), (property, expected, actual) => ({
-        code: "drawing_mismatch",
-        path: [...path, property],
-        expected,
-        actual,
-      }))
-    : [];
+  const {
+    input_instance_matrix,
+    input_value: before,
+    output_value: state,
+    output_instance_matrix: placed,
+  } = instance;
+  if (!before || !state || !placed) {
+    return [];
+  }
+  const degrees: number | undefined = kept(before, state);
+  const turn: number | undefined =
+    degrees !== undefined && turnRule(witnesses) ? degrees : undefined;
+  const findings: Finding[] = disagreements(
+    QUARTERS.includes(turn ?? 0)
+      ? { ...state, width: state.height, height: state.width }
+      : state,
+    measure(placed),
+    (property, expected, actual) => ({
+      code: "drawing_mismatch",
+      path: [...path, property],
+      expected,
+      actual,
+    }),
+  );
+  if (!drawn(state)) {
+    return findings;
+  }
+
+  const figure: Grid = crop(input_instance_matrix);
+  const twins: Grid[] = witnesses
+    .filter(
+      ({ input_instance_matrix: cells, input_value, output_value }) =>
+        output_value !== undefined &&
+        isDeepStrictEqual(crop(cells), figure) &&
+        alike(input_value, before, PLACE) &&
+        alike(output_value, state, PLACE),
+    )
+    .map(({ output_instance_matrix }) => crop(output_instance_matrix));
+  let property = "crop";
+  let expected: Grid | undefined;
+  let actual: Grid = crop(placed);
+  if (
+    twins.length > 0 &&
+    twins.every((twin: Grid) => isDeepStrictEqual(twin, twins[0]))
+  ) {
+    [expected] = twins;
+  } else if (turn !== undefined) {
+    expected = turned(figure, turn);
+    if (!alike(before, state, [...PLACE, "orientation"])) {
+      property = "outline";
+      expected = outline(expected);
+      actual = outline(actual);
+    }
+  }
+  return expected === undefined || isDeepStrictEqual(actual, expected)
+    ? findings
+    : [
+        ...findings,
+        {
+          code: "drawing_mismatch",
+          path: [...path, property],
+          expected,
+          actual,
+        },
+      ];
 }

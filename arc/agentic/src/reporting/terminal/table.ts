@@ -7,6 +7,8 @@ import { isGrid, stateGrid } from "./value.ts";
 
 export type TableRow = Readonly<Record<string, unknown>>;
 
+const gridColumns: readonly string[] = [stateGrid, "expected", "found"];
+
 /**
  * Text that a table shows as it is. A plain string is shown as the value it
  * is, in quotes.
@@ -108,7 +110,7 @@ function tableCell(column: string, row: TableRow, colored: boolean): TableCell {
     return textCell(styleText("gray", "—"));
   }
   const value: unknown = row[column];
-  return column === stateGrid && isGrid(value)
+  return gridColumns.includes(column) && isGrid(value)
     ? gridCell(value, colored)
     : textCell(styleText("whiteBright", tableValue(column, value)));
 }

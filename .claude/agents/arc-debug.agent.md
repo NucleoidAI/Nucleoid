@@ -219,7 +219,10 @@ Run every check that applies and record each result:
   agrees with its actual `output_instance_matrix`: the position, size, volume
   and colors. Where its cells only turned, its `orientation` turns by as much.
   The workbench compares all but the colors, as open checks, but not the turn
-  of a figure with a mirror axis ("Turns" in `arc/agentic/README.md`). A
+  of a figure with a mirror axis ("Turns" in `arc/agentic/README.md`). Where
+  the states keep `width`, `height` and `volume` and `orientation` turns by a
+  quarter, it takes `width` and `height` as stated or swapped ("Figures"
+  there); older workbenches reported the swapped ones with `state_mismatch`. A
   disagreement means the world model mispredicts its own training data. This is
   the strongest evidence of a root cause that needs no test answer. Re-run the
   logged class, declarations and implementations offline, one program per
@@ -241,12 +244,24 @@ Run every check that applies and record each result:
   copies equal those that `vary` in `arc/agentic/src/domain/synthesis.ts` makes
   from the pair's input and its instances, in their order. `validated` agrees
   with the drawing and the output state, and the variation's matrices are the
-  merged inputs and the merged and framed outputs of its validated copies. A
+  merged inputs and the merged and framed outputs of its validated copies. The
+  workbench also compares a copy's figure, as it does a test object's, and
+  leaves out a copy with `drawing_mismatch` at `crop` or `outline`. A
   copy has no expected output: report a state that the transformation does not
   explain, such as one of a rule that does not turn with its object, as a
   finding about the world model, apart from the training replay.
 - **Test composition.** Every test `output_value` has in-range numeric `x` and
-  `y`, and each drawing agrees with it in position, size and volume. A
+  `y`, and each drawing agrees with it in position, size and volume. The
+  workbench also compares the drawing's figure, as the open check
+  `drawing_mismatch` at `crop` or `outline`: `expected` holds the output
+  cells of the object's training twins, or its input figure, or the outline
+  of that figure, turned by the change of `orientation`. While the training
+  objects show such turns, the drawing of a figure whose states keep `width`,
+  `height` and `volume` and turn it by a quarter is as wide as the state's
+  `height` and as high as its `width`. "Figures" in `arc/agentic/README.md`
+  says when each applies, and "Limits" what they cannot see: such a finding
+  at an overridden submission may be the checks' and not the agent's mistake.
+  Older workbenches compared position, size and volume alone, as stated. A
   drawing's matrix that is larger than the test input means that the rules
   placed the object past its edge, which grows the canvas. Recompute the merge
   and the frame (`arc/agentic/src/domain/canvas.ts` for `agentic`) and compare

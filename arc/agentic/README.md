@@ -196,6 +196,7 @@ stays listed until it is resolved.
 | Some `kind` lets the rules give a training object the state its output cells measure                     | `rule_mismatch`                             | open |
 | A test object's `kind` is one that a training object has, or `unknown`                                   | `unseen_kind`                               | open |
 | A test object's drawing is what its output state describes                                               | `drawing_mismatch`                          | open |
+| A test object's drawing shows the figure of its training twins, or the input figure that its state keeps | `drawing_mismatch`                          | open |
 
 `cell_mismatch` ends its `path` with the cell's row and column, carries the
 grid's color in `expected`, and lists at most 8 cells of an instance. On the
@@ -248,6 +249,49 @@ The turn is not compared in three cases:
   cells then do not say whether the object was turned or mirrored.
 - **There is nothing to compare.** The object has no cells in one of the
   grids, or no number as `orientation` in one of its states.
+
+#### Figures
+
+The datasets say a turn by `orientation` alone: `width` and `height` stay
+those of the unturned figure. An object is a **kept figure** when its input
+state and its output state hold the same numbers as `width`, `height` and
+`volume`, the `volume` above `0`, and their `orientation`s differ by a
+multiple of 90 degrees. That difference, modulo 360, is its **turn**. A state
+without `orientation` counts as `0`.
+
+For a training object that is a kept figure with a turn of 90 or 270,
+`state_mismatch` reads `width` and `height` as stated or swapped, whichever
+its output cells measure. When neither does, it reports them as stated.
+
+A drawing is compared with the training objects as well as with its output
+state. The **witnesses** are the training objects of the pairs whose rules
+have run under the current world model, without a `state_mismatch` of their
+own. **The turn rule holds** when at least one witness is a kept figure, and
+the output outline of every such witness is its input outline turned
+clockwise by its turn. While it holds, the drawing of a kept figure with a
+turn of 90 or 270 is turned too: it must be as wide as the state's `height`
+and as high as its `width`, which `drawing_mismatch` then carries in
+`expected`.
+
+The figure of a drawing is compared once, by the first row that applies:
+
+| When                                                                                                              | The drawing must                                         | `path` ends with |
+| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------- |
+| The object has twins, and their output cells are the same                                                         | have those cells                                         | `crop`           |
+| The turn rule holds, and the object is a kept figure with the same state but for `id`, `x`, `y` and `orientation` | be its input figure, turned by its turn                  | `crop`           |
+| The turn rule holds, and the object is a kept figure                                                              | have the outline of its input figure, turned by its turn | `outline`        |
+
+A **twin** is a witness with the object's input cells, colors included, and
+with the object's input state and output state in every property but `id`,
+`x` and `y`. All these matrices are cropped to their cells. `expected` holds
+what the drawing must be and `actual` what it is; at `outline` both are
+matrices of `0` and `1`. The finding stands beside those of the drawing's
+place, size and volume: its `path` is `test`, the object's name, and `crop`
+or `outline`. An object that is not drawn, or that no row applies to, is
+compared with its output state alone. The witnesses are those of the moment:
+a training pair that waits for `execute` lends none.
+
+[Synthesized copies](#synthesis) are compared in the same way.
 
 #### Kinds
 
@@ -338,12 +382,15 @@ and predicting:
 | A `color` that a statement gives as a number is the one color of the copy's cells                | `state_mismatch`                                                  | The call is refused                          |
 | Nucleoid takes the statements and the rules, and the rules give every copy a state               | `nucleoid_error`, `no_object`, `unknown_object`                   | The call is refused                          |
 | A copy's drawing is what its output state describes                                              | `drawing_mismatch`                                                | The copy is left out of its synthesized pair |
+| A copy's drawing shows the figure of its training twins, or the input figure its state keeps     | `drawing_mismatch`                                                | The copy is left out of its synthesized pair |
 
 Synthesis stands beside the puzzle: it opens no check, and `remaining` marks
 its steps `optional`. A copy has no expected output, so what a variation
 shows is whether the rules run over objects in other places and
 orientations, what they make of them, and whether the agent's drawings fit
-the states.
+the states and the [figures](#figures) that the training objects show. The
+`path` of a copy's `drawing_mismatch` is `synthesized`, the pair, the
+variation, the copy's name, and what differs.
 
 A new world model makes a variation's states stale until its statements are
 handed in again. New objects for a training pair forget that pair's
@@ -611,6 +658,18 @@ The batch runner and dataset PDF belong to the workspace, not to `agentic`.
   get `rule_mismatch`. A rule that reads `kind@first` does not see a relabel.
   A kind that the rules name only inside an expression, such as a list, is
   tried only when a training object has it.
+- **Figures.** The [figure checks](#figures) know a figure only from the
+  states and the witnesses. What the states leave unsaid they take as the
+  twins show it, or as kept. When every witness is symmetric, a mirror image
+  under unchanged states opens `drawing_mismatch` at `crop`, and the
+  unmirrored drawing opens nothing. A recoloring that the rules state in no
+  property does the same to an object without twins. At `outline`, colors
+  are not compared. An object without twins is compared with its output
+  state alone when it is not a kept figure, such as one that grows, or when
+  the turn rule does not hold. A drawing turned by a quarter is then
+  measured against `width` and `height` as stated, even where its twins show
+  the turn. A copy has twins only when a witness has its turned cells and
+  its states.
 - **Cost.** An agent takes many model requests for one puzzle, each with the
   conversation so far.
 
@@ -630,6 +689,16 @@ Past offline checks called no model:
   With one cell repainted, each of the 97 objects with a numeric `color` got
   `state_mismatch` at `color`; with the output cells shifted by one column,
   188 objects got `cell_mismatch`.
+- **Figures.** The findings for a turned training object and for a drawing
+  equal those of a second computation on 5,679 cases: each of the 310
+  annotated objects with its output turned and stated in nine ways, and
+  drawn in up to ten, with the training objects of its dataset's other
+  pairs as witnesses. The annotated drawings open no finding at `crop` or
+  `outline`. With one cell misplaced, 85 of 114 drawings opened one; in
+  other colors, 133 of 310; mirrored, 79 of 310. Played through the tools
+  under the default routine, 14 copies of three datasets were validated
+  when drawn as the checks ask. Drawn as another figure of the same box and
+  volume, which 13 of them have, none was.
 - **Synthesis.** The copies and the synthesized pairs equal those of `static`'s
   own functions on every annotated pair of the datasets and every pair of
   its run logs: 1,508 variations under seven routines, and 40 pairs. From

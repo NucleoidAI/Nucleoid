@@ -234,8 +234,9 @@ export class CompositionTools extends Toolset {
 
   /**
    * Draws a synthesized copy. The copy is validated when the drawing has the
-   * place and size its output state says; a drawing that has not leaves the
-   * copy out of its synthesized pair, and nothing else follows from it.
+   * place, size and figure its output state asks for; a drawing that has not
+   * leaves the copy out of its synthesized pair, and nothing else follows
+   * from it.
    */
   private renderCopy({ synthesized, instance }: Copy, drawing: Grid): Answer {
     const { progress } = this;

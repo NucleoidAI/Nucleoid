@@ -44,7 +44,7 @@ function mirror(matrix: ReadonlyGrid): Grid {
 }
 
 /** The cells an object covers, whatever their colors. */
-function outline(matrix: ReadonlyGrid): Grid {
+export function outline(matrix: ReadonlyGrid): Grid {
   return matrix.map((row) => row.map((color) => (color === 0 ? 0 : 1)));
 }
 

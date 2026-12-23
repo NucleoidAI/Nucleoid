@@ -293,15 +293,30 @@ export class Progress {
     return synthesized.executedAt === this.revisions;
   }
 
-  /** Where a copy's drawing departs from its output state: the state is the truth. */
+  /**
+   * Where a copy's drawing departs from its output state, or from the figure
+   * that the training objects show for such a state.
+   */
   mismatches(
     synthesized: SynthesizedPair,
     instance: SynthesizedInstance,
   ): Finding[] {
-    return misdrawn(instance, [
+    return misdrawn(instance, this.witnesses(), [
       ...pathOfSynthesized(synthesized),
       instance.instance_name,
     ]);
+  }
+
+  private witnesses(): TrainingInstance[] {
+    return this.train.flatMap((slot: PairSlot) =>
+      this.executed(slot)
+        ? (slot.instances ?? []).filter(
+            (instance: TrainingInstance) =>
+              instance.output_value !== undefined &&
+              replay([instance], []).length === 0,
+          )
+        : [],
+    );
   }
 
   /**
@@ -406,6 +421,7 @@ export class Progress {
           : []),
       ];
     }
+    const witnesses: TrainingInstance[] = executed ? this.witnesses() : [];
     return [
       ...coverage,
       ...(this.train.every(({ instances }) => instances !== undefined)
@@ -413,7 +429,7 @@ export class Progress {
         : []),
       ...(executed
         ? slot.instances.flatMap((instance: TestInstance) =>
-            misdrawn(instance, [...path, instance.instance_name]),
+            misdrawn(instance, witnesses, [...path, instance.instance_name]),
           )
         : []),
     ];
