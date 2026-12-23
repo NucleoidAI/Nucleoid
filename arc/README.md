@@ -201,6 +201,17 @@ jobs (default `5`) running at a time. Change the workflow-level
 puzzles are listed. These are live, paid OpenRouter solver benchmarks, not
 automated ARC tests.
 
+The `version` input picks the solver that runs the listed puzzles: `v0`, the
+default, `v1` or `v2`. The run's name and the heading of its table name the
+version. From the command line, this starts a run of v1:
+
+```powershell
+gh workflow run arc.yml -f version=v1
+```
+
+v1 and v2 each allow a run one hour, so the workflow's thirty minutes end a
+longer run of theirs first.
+
 After every puzzle job ends, the `report` job publishes a run summary with a
 table of each puzzle's result, exit code, and elapsed seconds. `PASS` means
 exact grid equality, including shape; `FAIL`

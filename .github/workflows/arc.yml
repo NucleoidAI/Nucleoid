@@ -1,12 +1,23 @@
 name: ARC Benchmark
+run-name: ARC Benchmark ${{ inputs.version }}
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Solver version
+        type: choice
+        default: v0
+        options:
+          - v0
+          - v1
+          - v2
 
 permissions:
   contents: read
 
 env:
+  ARC_VERSION: ${{ inputs.version }}
   ARC_CONCURRENCY: "5"
   ARC_PUZZLES: >-
     3aa6fb7a
@@ -153,7 +164,7 @@ jobs:
           mkdir -p reports
           started_at=$SECONDS
           exit_code=0
-          timeout --signal=TERM --kill-after=30s 30m bun --no-env-file run start "$PUZZLE_ID" \
+          timeout --signal=TERM --kill-after=30s 30m bun --no-env-file run "$ARC_VERSION" "$PUZZLE_ID" \
             > "reports/$PUZZLE_ID.log" 2>&1 || exit_code=$?
           duration=$(( SECONDS - started_at ))
           printf '%s\t%s\n' "$exit_code" "$duration" > "reports/$PUZZLE_ID.tsv"
@@ -188,7 +199,7 @@ jobs:
           fail_count=0
           not_run_count=0
           {
-            echo '## ARC Benchmark'
+            echo "## ARC Benchmark $ARC_VERSION"
             echo
             echo 'PASS means an exact grid match. FAIL means a mismatch, error, or timeout. NOT RUN means no completed solver result was recorded.'
             echo
