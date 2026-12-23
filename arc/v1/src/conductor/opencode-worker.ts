@@ -1,5 +1,5 @@
+import { registerHooks } from "node:module";
 import { parentPort, workerData } from "node:worker_threads";
-import { Model, OpenCode } from "@opencode/sdk";
 import { messageOf } from "../core/errors.ts";
 import { describe, EventReader, PROGRESS_EVENTS } from "./opencode-events.ts";
 import type { HostReport, HostRequest, HostSettings } from "./opencode-host.ts";
@@ -8,6 +8,16 @@ import type { HostReport, HostRequest, HostSettings } from "./opencode-host.ts";
  * The thread that hosts OpenCode for `OpenCodeHost`: one OpenCode, one
  * session, and one message after another.
  */
+
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === "@ff-labs/fff-node") {
+      throw new Error("The agent has no files to search");
+    }
+    return next(specifier, context);
+  },
+});
+const { Model, OpenCode } = await import("@opencode/sdk");
 
 /** The session's title; with a title given, OpenCode asks no model for one. */
 const title = "arc3";

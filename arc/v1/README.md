@@ -460,6 +460,9 @@ apart from everything else on the machine:
   workbench's tools. Without them after 30 seconds, the run fails.
 - **Nothing left behind.** OpenCode opens no port, and its thread ends with
   the run.
+- **No file finder.** The thread keeps OpenCode from loading its file finder.
+  The agent has no files to search, and on Linux the finder's native module
+  crashed the process, with exit code 139, when the thread ended.
 
 `agent/opencode.jsonc` declares the default model with the request fields
 `v0` pins: temperature `0`, `top_p` `1`, `top_k` `1`, seed `42`, no
