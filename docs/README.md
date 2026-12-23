@@ -4489,7 +4489,7 @@ assert(copied, -3)
 | `Boolean` | `Boolean(value)`; instance `toString()`, `ToString()` and `to_string()`, exactly `String(value)` ([NUC 219](nuc-0219.md)) |
 | `Number` | `Number.MAX_INTEGER`; instance `toString()`, `ToString()` and `to_string()`, exactly `String(number)` ([NUC 219](nuc-0219.md)) |
 | `Math` | `pow`, `sqrt`, `floor`, `round`, `max`, `min`, `clamp` ([NUC 21](nuc-0021.md)), `lerp` ([NUC 22](nuc-0022.md)), `saturate` ([NUC 23](nuc-0023.md)), `smoothstep(lower, upper, value)` (accepted [NUC 33](nuc-0033.md)), `smootherstep(lower, upper, value)` (accepted [NUC 35](nuc-0035.md)), `remap(start, end, targetStart, targetEnd, value)` (accepted [NUC 39](nuc-0039.md)), `copySign(value, sign)` ([NUC 142](nuc-0142.md)), `hypot(value, ...)` ([NUC 159](nuc-0159.md)) |
-| `String` | `String.fromCharCode`; instance `charAt`, `length`, `lower`, `trim` and `strip`, their C# alias `Trim()` ([NUC 160](nuc-0160.md)), `replace`, `replaceAll` (accepted [NUC 42](nuc-0042.md)), `repeat`, `split`, `padStart` and `padEnd` ([NUC 111](nuc-0111.md)), their padding aliases `rjust` and `PadLeft` of `padStart` and `ljust` and `PadRight` of `padEnd` ([NUC 157](nuc-0157.md)), Python's `startswith`, `endswith` and `join(items)`, with the separator as the receiver ([NUC 110](nuc-0110.md)), Rust's `starts_with(prefix)` and `ends_with(suffix)` ([NUC 132](nuc-0132.md)), Swift's `hasPrefix(prefix)` and `hasSuffix(suffix)` ([NUC 186](nuc-0186.md)), the size and emptiness methods `length()`, `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the case conversion aliases `uppercase()`, `to_uppercase()` and `uppercased()` of `toUpperCase()`, and `lowercase()`, `to_lowercase()` and `lowercased()` of `toLowerCase()` ([NUC 118](nuc-0118.md)), the reversals `reverse()` and `reversed()`, exactly `text[::-1]` ([NUC 131](nuc-0131.md)), the character lists `chars()`, `toCharArray()` and `ToCharArray()`, exactly `text.split("")` without an argument ([NUC 225](nuc-0225.md)), and the conversions `toString()`, `ToString()` and `to_string()`, exactly `String(text)` ([NUC 219](nuc-0219.md)) |
+| `String` | `String.fromCharCode`; instance `charAt`, `length`, `lower`, `trim` and `strip`, their C# alias `Trim()` ([NUC 160](nuc-0160.md)), the one-sided trims `trimStart()` and `trimEnd()` ([NUC 253](nuc-0253.md)), `replace`, `replaceAll` (accepted [NUC 42](nuc-0042.md)), `repeat`, `split`, `padStart` and `padEnd` ([NUC 111](nuc-0111.md)), their padding aliases `rjust` and `PadLeft` of `padStart` and `ljust` and `PadRight` of `padEnd` ([NUC 157](nuc-0157.md)), Python's `startswith`, `endswith` and `join(items)`, with the separator as the receiver ([NUC 110](nuc-0110.md)), Rust's `starts_with(prefix)` and `ends_with(suffix)` ([NUC 132](nuc-0132.md)), Swift's `hasPrefix(prefix)` and `hasSuffix(suffix)` ([NUC 186](nuc-0186.md)), the size and emptiness methods `length()`, `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the case conversion aliases `uppercase()`, `to_uppercase()` and `uppercased()` of `toUpperCase()`, and `lowercase()`, `to_lowercase()` and `lowercased()` of `toLowerCase()` ([NUC 118](nuc-0118.md)), the reversals `reverse()` and `reversed()`, exactly `text[::-1]` ([NUC 131](nuc-0131.md)), the character lists `chars()`, `toCharArray()` and `ToCharArray()`, exactly `text.split("")` without an argument ([NUC 225](nuc-0225.md)), and the conversions `toString()`, `ToString()` and `to_string()`, exactly `String(text)` ([NUC 219](nuc-0219.md)) |
 | `Date` | `Date()`, `Date(string)`, `Date(number)`, `Date.now()`, `Date.parse()`; instance `getTime`, `getYear`, `toDateString` |
 | `List` | `push`, `pop`, `filter`, `map`, their Ruby aliases `select` and `collect` ([NUC 134](nuc-0134.md)), `flatMap` (accepted [NUC 41](nuc-0041.md)), `flat` ([NUC 103](nuc-0103.md)), `reduce`, `find`, `some`, `every`, `slice`, `reverse` (a new list in reverse order), `sort` (in place, [NUC 58](nuc-0058.md)), `join`, `length`, and the queries `at`, `includes`, `indexOf`, `lastIndexOf`, `findIndex`, `findLast`, `findLastIndex` and `concat` ([NUC 61](nuc-0061.md)), `sum` ([NUC 68](nuc-0068.md)), `max` and `min` ([NUC 69](nuc-0069.md)), `distinct` ([NUC 71](nuc-0071.md)), `count(predicate)` ([NUC 73](nuc-0073.md)), `mode` ([NUC 75](nuc-0075.md)), `maxBy` and `minBy` ([NUC 77](nuc-0077.md)), `average` ([NUC 80](nuc-0080.md)), `median` ([NUC 84](nuc-0084.md)), `sortBy` ([NUC 105](nuc-0105.md)), `partition` ([NUC 108](nuc-0108.md)), `product` ([NUC 114](nuc-0114.md)), `variance` and `stdev` ([NUC 123](nuc-0123.md)), `quantile` ([NUC 124](nuc-0124.md)), `zip(other)` and `zip(other, combine)` ([NUC 129](nuc-0129.md)), `chunk(size)` ([NUC 184](nuc-0184.md)), `transpose()` ([NUC 190](nuc-0190.md)), `windows(size)` ([NUC 192](nuc-0192.md)), `repeat(count)` ([NUC 197](nuc-0197.md)), `cumsum()` and `cumsum(selector)` ([NUC 208](nuc-0208.md)), `takeWhile(predicate)` and `dropWhile(predicate)` ([NUC 209](nuc-0209.md)), `rotateLeft(count)` and `rotateRight(count)` ([NUC 211](nuc-0211.md)), the size and emptiness aliases `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the first and last element aliases `first()`, `last()`, `first(predicate)` and `last(predicate)` ([NUC 117](nuc-0117.md)), the reversal aliases `reversed()` and `toReversed()` of `reverse()` ([NUC 131](nuc-0131.md)), the Swift alias `allSatisfy(predicate)` of `every(predicate)` ([NUC 186](nuc-0186.md)), the copy aliases `copy()`, `toList()`, `to_vec()` and `clone()` of `slice()` ([NUC 193](nuc-0193.md)), the C# LINQ aliases `Where`, `Select`, `SelectMany`, `All`, `Any`, `Count`, `Sum`, `Min`, `Max`, `Average`, `First`, `Last`, `Distinct` and `Contains` of `filter`, `map`, `flatMap`, `every`, `isNotEmpty()` or `some`, `size()` or `count`, and the queries of the same lowercase names ([NUC 212](nuc-0212.md)), the C# List aliases `Find`, `FindLast`, `FindIndex` and `FindLastIndex` of the queries of the same lowercase names, `FindAll` of `filter`, `ConvertAll` of `map`, `Exists` of `some`, `TrueForAll` of `every`, and `IndexOf` and `LastIndexOf` of `indexOf` and `lastIndexOf` with one argument ([NUC 213](nuc-0213.md)), the Kotlin list aliases `indexOfFirst` and `indexOfLast` of `findIndex` and `findLastIndex`, `joinToString` of `join` with one argument and `subList` of `slice` with two arguments ([NUC 214](nuc-0214.md)), the string conversion aliases `toString()`, `ToString()` and `to_string()`, exactly `String(list)` without an argument ([NUC 219](nuc-0219.md)), the Ruby enumerable aliases `flat_map`, `max_by`, `min_by`, `sort_by`, `find_index`, `uniq` and `detect` of `flatMap`, `maxBy`, `minBy`, `sortBy`, `findIndex`, `distinct` and `find` ([NUC 220](nuc-0220.md)), the NumPy and pandas aliases `mean`, `prod` and `unique` of `average`, `product` and `distinct` ([NUC 239](nuc-0239.md)), and the Kotlin aggregate aliases `sumOf`, `maxOf` and `minOf` of `sum`, `max` and `min` ([NUC 183](nuc-0183.md)); `sum`, `max`, `min` and `mode` also read as `sum of list` ([NUC 75](nuc-0075.md) revision 2) |
 | `Class` | the global list of declared types; `Class.length` |
@@ -5191,6 +5191,44 @@ tag.length
   [root contract](../nucleoid.spec.md#c-string-trimming-method-alias)
   and `tests/csharp_string_trimming_alias.rs` define and exercise it
   without rewriting the executable reference programs.
+
+### Reactive one-sided string trimming
+
+```
+line = "  total = 0 \n"
+code = line.trimStart()
+saved = line.trimEnd()
+assert: code, "total = 0 \n"
+assert: saved, "  total = 0"
+line = "\t"
+[code, saved]
+```
+
+- [NUC 253](nuc-0253.md) adds JavaScript's and Kotlin's `trimStart` and
+  `trimEnd` to strings. `text.trimStart()` removes the whitespace at the
+  start of `text` and keeps the rest, and `text.trimEnd()` removes the
+  whitespace at its end, so `code` keeps the line break and `saved` keeps
+  the indent.
+- Each removes exactly what `trim()` removes, at one side: Unicode
+  whitespace, but not the zero-width space, the byte-order mark or the
+  information separators, so `text.trimStart().trimEnd()` is
+  `text.trim()`. Internal whitespace stays, text without whitespace at the
+  trimmed side comes back unchanged, and blank text gives `""`: once
+  `line` is a tab, `[code, saved]` is `["", ""]`.
+- Each call reads its receiver once and stays live like `trim()`: `code`
+  and `saved` follow every write of `line`, `why` names the receiver, and
+  errors roll back.
+- Only argument-free calls on strings change. Calls with arguments,
+  numbers, lists and other receivers, reads such as `text.trimStart`
+  without a call, functions, properties and methods of the same names,
+  `String.trimStart`, and the names `trimLeft`, `trimRight`, `lstrip`,
+  `rstrip`, `TrimStart` and `TrimEnd` keep their behavior.
+- This is the executable entry
+  `Nucleoid trims one side of a string with trimStart and trimEnd` in
+  `tests/reference.md`. The
+  [root section](../nucleoid.spec.md#reactive-one-sided-string-trimming)
+  and its three appended entries define the results, liveness and
+  rollback.
 
 ### Numeric clamping keeps bounds live
 
@@ -9360,6 +9398,7 @@ text.hasPrefix(p)  text.hasSuffix(s)   Swift names: the same string boundary que
 text.padStart(n, fill)  text.padEnd(n)  live text padded before or after to n characters; fill defaults to " " (NUC 111)
 text.rjust(n, fill)  text.ljust(n)     Python and Ruby spellings: exactly text.padStart(n, fill), text.padEnd(n) (NUC 157)
 text.PadLeft(n, fill)  text.PadRight(n) C# spellings: exactly text.padStart(n, fill), text.padEnd(n) (NUC 157)
+text.trimStart()  text.trimEnd()       live text without the whitespace at its start, or at its end (NUC 253)
 items.size()  items.len()  text.length() exactly items.length and text.length; Name.size() counts instances (NUC 116)
 items.isEmpty()  items.is_empty()      exactly items.length == 0, on lists, populations and strings (NUC 116)
 items.isNotEmpty()                     exactly items.length > 0, on lists, populations and strings (NUC 116)

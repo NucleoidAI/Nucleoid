@@ -3884,6 +3884,17 @@ temps.push(10)
 [steady(2), steady(3), crosses(13)]
 # return: [false,true,true]
 ---
+# Nucleoid trims one side of a string with trimStart and trimEnd
+
+line = "  total = 0 \n"
+code = line.trimStart()
+saved = line.trimEnd()
+assert: code, "total = 0 \n"
+assert: saved, "  total = 0"
+line = "\t"
+[code, saved]
+# return: ["",""]
+---
 # Nucleoid interpolates lists and objects as JSON
 
 scores = [[2, 2], [2, 3]]

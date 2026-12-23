@@ -26799,6 +26799,78 @@ express = Route(stops=[a, c], gap=60)
 # return: [true,false,false]"#);
 }
 
+/// Nucleoid trims whitespace at one side of a string with trimStart and trimEnd
+#[rustfmt::skip]
+#[test]
+fn trims_whitespace_at_one_side_of_a_string_with_trimstart_and_trimend() {
+    runner()("left = \"  7 \".trimStart()\nright = \"  7 \".trimEnd()\nassert: [left, right], [\"7 \", \"  7\"]\npair = \"  color :  red  \"\nkey = pair.split(\":\")[0].trimEnd()\nvalue = pair.split(\":\")[1].trimStart()\nassert: [key, value], [\"  color\", \"red  \"]\nline = \"\\t  red  roses \\n\"\nstart = line.trimStart()\nend = line.trimEnd()\nassert: [start, end], [\"red  roses \\n\", \"\\t  red  roses\"]\nline = \"violets  \"\nassert: [start, end], [\"violets  \", \"violets\"]\nline = \" \\t\\n \"\n[start, end]\n# return: [\"\",\"\"]");
+    let mut run = runner();
+    run(r#"left = "  7 ".trimStart()"#);
+    run(r#"right = "  7 ".trimEnd()"#);
+    assert_eq!(run("[left, right]"), serde_json::json!(["7 ", "  7"]));
+    run(r#"pair = "  color :  red  ""#);
+    run(r#"key = pair.split(":")[0].trimEnd()"#);
+    run(r#"value = pair.split(":")[1].trimStart()"#);
+    assert_eq!(run("[key, value]"), serde_json::json!(["  color", "red  "]));
+    run(r#"line = "\t  red  roses \n""#);
+    run("start = line.trimStart()");
+    run("end = line.trimEnd()");
+    assert_eq!(run("[start, end]"), serde_json::json!(["red  roses \n", "\t  red  roses"]));
+    run(r#"line = "violets  ""#);
+    assert_eq!(run("[start, end]"), serde_json::json!(["violets  ", "violets"]));
+    run(r#"line = " \t\n ""#);
+    run(r#"[start, end]
+
+# return: ["",""]"#);
+}
+
+/// Nucleoid keeps one-sided trimming live in declarations and class level rules
+#[rustfmt::skip]
+#[test]
+fn keeps_one_sided_trimming_live_in_declarations_and_class_level_rules() {
+    let mut run = runner();
+    run(r#"class Verse
+first = Verse(text="Roses are red,  ")
+second = Verse(text="    violets are blue.")
+$Verse.flush = $Verse.text.trimStart()
+$Verse.plain = $Verse.text.trimEnd()
+assert: [first.flush, second.flush], ["Roses are red,  ", "violets are blue."]
+assert: [first.plain, second.plain], ["Roses are red,", "    violets are blue."]
+second.text = "\tSugar is sweet  "
+assert: [second.flush, second.plain], ["Sugar is sweet  ", "\tSugar is sweet"]
+assert: (why second.plain)[0].from, ["second.text"]
+title = "  Roses \n"
+heading = title.trimEnd()
+assert: [heading, (why heading)[0].from], ["  Roses", ["title"]]
+title = "A Rose"
+[heading, first.flush]
+# return: ["A Rose","Roses are red,  "]"#);
+}
+
+/// Nucleoid rolls back failed updates through one-sided trimming
+#[rustfmt::skip]
+#[test]
+fn rolls_back_failed_updates_through_one_sided_trimming() {
+    runner()("lines = []\nfiles = lines.map(line -> line.trimEnd() + eol)\ntry: lines.push(\"total = 0  \")\ncatch: assert: error, ReferenceError(\"eol is not defined\")\nassert: [lines, files], [[], []]\neol = \"\\n\"\nlines.push(\"total = 0  \", \"  total += 1 \\t\")\nassert: files, [\"total = 0\\n\", \"  total += 1\\n\"]\ntry\n    lines.push(\"    print(total)  \")\n    eol = \"\\r\\n\"\n    assert: files, [\"total = 0\\r\\n\", \"  total += 1\\r\\n\", \"    print(total)\\r\\n\"]\n    throw \"UNDO\"\ncatch: assert: error, \"UNDO\"\n[files, eol]\n# return: [[\"total = 0\\n\",\"  total += 1\\n\"],\"\\n\"]");
+    let mut run = runner();
+    run(r#"lines = []
+files = lines.map(line -> line.trimEnd() + eol)
+try: lines.push("total = 0  ")
+catch: assert: error, ReferenceError("eol is not defined")
+assert: [lines, files], [[], []]
+eol = "\n"
+lines.push("total = 0  ", "  total += 1 \t")
+assert: files, ["total = 0\n", "  total += 1\n"]
+try
+    lines.push("    print(total)  ")
+    eol = "\r\n"
+    assert: files, ["total = 0\r\n", "  total += 1\r\n", "    print(total)\r\n"]
+    throw "UNDO"
+catch: assert: error, "UNDO"
+[files, eol]
+# return: [["total = 0\n","  total += 1\n"],"\n"]"#);
+}
+
 /// Nucleoid renders interpolated lists and objects as JSON
 #[rustfmt::skip]
 #[test]

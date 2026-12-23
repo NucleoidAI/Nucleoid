@@ -6286,6 +6286,29 @@ summits
   three. See [NUC 251](nuc-0251.md) and the
   [root contract](../nucleoid.spec.md#consecutive-quantifiers).
 
+## One-sided string trimming
+
+**Saving keeps every snippet's indentation and drops its trailing spaces**
+
+```nuc
+class Snippet
+hello = Snippet(lines=["def hello(name):  ", "    print(name)   "])
+$Snippet.saved = $Snippet.lines.map(line -> line.trimEnd())
+assert: hello.saved, ["def hello(name):", "    print(name)"]
+hello.lines.push("hello('Ada')  ")
+assert: hello.saved[2], "hello('Ada')"
+bye = Snippet(lines=["  print('bye') \t"])
+bye.saved
+# return: ["  print('bye')"]
+```
+
+- `line.trimEnd()` drops the spaces and tabs at the end of each line and
+  keeps its indentation, which `trim()` would also remove.
+- `saved` follows every snippet: pushing a line to `hello` adds its
+  trimmed copy, and a new snippet gets its own. See [NUC 253](nuc-0253.md)
+  and the
+  [root contract](../nucleoid.spec.md#reactive-one-sided-string-trimming).
+
 ## Interpolated lists and objects as JSON
 
 **JSON interpolations keep a stock report live**

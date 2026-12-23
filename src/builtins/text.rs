@@ -92,6 +92,8 @@ fn string_transform(
             Value::String(receiver.to_uppercase())
         }
         "trim" | "strip" | "Trim" => Value::String(receiver.trim().to_string()),
+        "trimStart" if arguments.is_empty() => Value::String(receiver.trim_start().to_string()),
+        "trimEnd" if arguments.is_empty() => Value::String(receiver.trim_end().to_string()),
         "reverse" | "reversed" => Value::String(receiver.chars().rev().collect()),
         "split" => {
             let separator = first.to_string();

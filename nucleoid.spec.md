@@ -1867,6 +1867,68 @@ operator-chain diagnostics and source positions are preserved.
   is added. `tests/csharp_string_trimming_alias.rs` exercises the alias
   without changing any existing executable specification program.
 
+## Reactive one-sided string trimming
+
+- [NUC 253](docs/nuc-0253.md) adds the one-sided trimming methods of
+  JavaScript and Kotlin to string receivers. `TEXT.trimStart()` removes the
+  whitespace at the start of `TEXT` and keeps the rest, and
+  `TEXT.trimEnd()` removes the whitespace at its end, so
+  `"  7 ".trimStart()` is `"7 "` and `"  7 ".trimEnd()` is `"  7"`. No
+  token, keyword, syntax tree node, error type or public item is added.
+- **Whitespace.** Each method removes exactly the characters that the
+  accepted `trim()` removes, at its own side: the Unicode `White_Space`
+  characters U+0009 to U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000 to
+  U+200A, U+2028, U+2029, U+202F, U+205F and U+3000. The zero-width space
+  U+200B, the byte-order mark U+FEFF, the information separators U+001C to
+  U+001F and every other character stay. So `TEXT.trimStart().trimEnd()`
+  and `TEXT.trimEnd().trimStart()` are `TEXT.trim()`.
+- **Results.** The result is new text, and the receiver keeps its value.
+  Everything from the first kept character to the last stays as it is,
+  internal whitespace included. Empty and blank text give `""`, and text
+  without whitespace at the trimmed side comes back unchanged. Characters
+  are Unicode scalar values, as `length` and `slice` count them.
+- **Arguments.** Only the call without arguments trims. A call with one or
+  more arguments keeps raising
+  `TypeError("<receiver>.trimStart is not a function")`, or the `trimEnd`
+  message, after its receiver and arguments are evaluated, so an argument's
+  own error comes first.
+- **Evaluation.** The receiver is read once. A `null` or undefined receiver
+  gives undefined without evaluating the arguments, and a declaration whose
+  receiver reads a `null` binding holds `null` until it is defined, as for
+  `trim()`.
+- **Live.** A declaration or class-level rule that calls a method depends
+  on what its receiver reads: `body = line.trimStart()` follows writes of
+  `line`, and `$Line.code = $Line.text.trimEnd()` follows each line's
+  `text`. Errors roll back through the existing transaction.
+- **Rendering.** Statements, `why` and `affects` show the call as written;
+  `--graph` and `--dot` show the dependency on what the receiver reads.
+- **Unchanged.** Only argument-free calls of `trimStart` and `trimEnd` on a
+  string receiver change; each raised
+  `TypeError("<receiver>.<name> is not a function")`. Every other form
+  keeps its result:
+  - numbers, lists, booleans, functions and dates keep their `TypeError`,
+    so `(5).trimStart()` still raises
+    `TypeError("number.trimStart is not a function")`;
+  - functions, callable object properties and instance methods named
+    `trimStart` or `trimEnd` keep running their own code;
+  - reads without a call, such as `text.trimStart`, stay undefined, and
+    `text.trimStart = 1` keeps raising
+    `TypeError("Cannot assign 'trimStart' on string")`;
+  - `String.trimStart` and `String.trimEnd` keep raising
+    `TypeError("String.<name> is not a function")`;
+  - the other spellings keep their `TypeError`: `trimLeft`, `trimRight`,
+    `lstrip`, `rstrip`, `trim_start`, `trim_end`, `stripLeading`,
+    `stripTrailing`, C#'s `TrimStart` and `TrimEnd`, and other casings.
+- **JavaScript differences.** JavaScript's methods also remove U+FEFF and
+  keep U+0085, and its legacy `trimLeft` and `trimRight` name the same
+  functions; these methods keep the set of `trim()` and add neither legacy
+  name.
+- The three entries beginning
+  `Nucleoid trims whitespace at one side of a string with trimStart and trimEnd`
+  through `Nucleoid rolls back failed updates through one-sided trimming`
+  specify the executable behavior. `tests/one_sided_string_trimming.rs`
+  executes the rest.
+
 ## Bare single-parameter named arrows
 
 A named arrow definition or method may spell `def double(amount) => amount * 2`
@@ -39715,6 +39777,63 @@ Stop(km=80)
 express = Route(stops=[a, c], gap=60)
 [line.linked, express.linked, spread]
 # return: [true,false,false]
+---
+# Nucleoid trims whitespace at one side of a string with trimStart and trimEnd
+
+left = "  7 ".trimStart()
+right = "  7 ".trimEnd()
+assert: [left, right], ["7 ", "  7"]
+pair = "  color :  red  "
+key = pair.split(":")[0].trimEnd()
+value = pair.split(":")[1].trimStart()
+assert: [key, value], ["  color", "red  "]
+line = "\t  red  roses \n"
+start = line.trimStart()
+end = line.trimEnd()
+assert: [start, end], ["red  roses \n", "\t  red  roses"]
+line = "violets  "
+assert: [start, end], ["violets  ", "violets"]
+line = " \t\n "
+[start, end]
+# return: ["",""]
+---
+# Nucleoid keeps one-sided trimming live in declarations and class level rules
+
+class Verse
+first = Verse(text="Roses are red,  ")
+second = Verse(text="    violets are blue.")
+$Verse.flush = $Verse.text.trimStart()
+$Verse.plain = $Verse.text.trimEnd()
+assert: [first.flush, second.flush], ["Roses are red,  ", "violets are blue."]
+assert: [first.plain, second.plain], ["Roses are red,", "    violets are blue."]
+second.text = "\tSugar is sweet  "
+assert: [second.flush, second.plain], ["Sugar is sweet  ", "\tSugar is sweet"]
+assert: (why second.plain)[0].from, ["second.text"]
+title = "  Roses \n"
+heading = title.trimEnd()
+assert: [heading, (why heading)[0].from], ["  Roses", ["title"]]
+title = "A Rose"
+[heading, first.flush]
+# return: ["A Rose","Roses are red,  "]
+---
+# Nucleoid rolls back failed updates through one-sided trimming
+
+lines = []
+files = lines.map(line -> line.trimEnd() + eol)
+try: lines.push("total = 0  ")
+catch: assert: error, ReferenceError("eol is not defined")
+assert: [lines, files], [[], []]
+eol = "\n"
+lines.push("total = 0  ", "  total += 1 \t")
+assert: files, ["total = 0\n", "  total += 1\n"]
+try
+    lines.push("    print(total)  ")
+    eol = "\r\n"
+    assert: files, ["total = 0\r\n", "  total += 1\r\n", "    print(total)\r\n"]
+    throw "UNDO"
+catch: assert: error, "UNDO"
+[files, eol]
+# return: [["total = 0\n","  total += 1\n"],"\n"]
 ---
 # Nucleoid renders interpolated lists and objects as JSON
 

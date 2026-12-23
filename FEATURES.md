@@ -4643,6 +4643,30 @@ alternating
   and the condition reads enclosing binders and parameters. See the
   [root contract](nucleoid.spec.md#consecutive-quantifiers).
 
+## One-sided string trimming
+
+**One-sided trimming keeps a verse's indent or its Markdown line break**
+
+```nuc
+line = "    Roses are red,  "
+flush = line.trimStart()
+indented = line.trimEnd()
+assert: flush, "Roses are red,  "
+assert: indented, "    Roses are red,"
+line = "  Violets are blue."
+assert: [flush, indented], ["Violets are blue.", "  Violets are blue."]
+```
+
+- [NUC 253](docs/nuc-0253.md) adds JavaScript's and Kotlin's `trimStart()`
+  and `trimEnd()` to strings. `trimStart()` removes the whitespace at the
+  start and keeps the two spaces that end a Markdown line break;
+  `trimEnd()` removes the whitespace at the end and keeps the indent.
+- Both remove exactly what `trim()` removes, at one side only, and keep
+  every character between, where the accepted spellings guard the kept
+  side with a sentinel, as in `(line + "x").trim()[:-1]`. `flush` and
+  `indented` are live: writing the next verse to `line` updates both. See
+  the [root contract](nucleoid.spec.md#reactive-one-sided-string-trimming).
+
 ## Interpolated lists and objects as JSON
 
 **JSON interpolations show a board's grid in its summary**
