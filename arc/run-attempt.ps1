@@ -8,8 +8,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if ($Version -cnotin @('v0', 'v1') -or $PuzzleId -cnotmatch '^[0-9a-f]{8}$') {
-    throw 'Expected v0 or v1 and an eight-character lowercase hexadecimal puzzle ID.'
+if ($Version -cnotin @('static', 'agentic') -or $PuzzleId -cnotmatch '^[0-9a-f]{8}$') {
+    throw 'Expected static or agentic and an eight-character lowercase hexadecimal puzzle ID.'
 }
 
 $directory = (New-Item -ItemType Directory -Path (Join-Path $Archive "attempt-$Attempt")).FullName
@@ -39,13 +39,13 @@ try {
         throw 'Unknown training puzzle.'
     }
     $logs = switch ($Version) {
-        'v0' { "$PSScriptRoot\logs" }
-        'v1' { "$PSScriptRoot\v1\logs" }
+        'static' { "$PSScriptRoot\logs" }
+        'agentic' { "$PSScriptRoot\agentic\logs" }
     }
-    if ($Version -ceq 'v1') {
-        $config = Get-Content -Raw -Encoding utf8 -LiteralPath "$PSScriptRoot\v1\arc.config.json" | ConvertFrom-Json
+    if ($Version -ceq 'agentic') {
+        $config = Get-Content -Raw -Encoding utf8 -LiteralPath "$PSScriptRoot\agentic\arc.config.json" | ConvertFrom-Json
         if ($config.paths.logs -ne 'logs' -or $config.conductor.use -ne 'opencode') {
-            throw 'Expected the v1 OpenCode conductor and scratch-local logs.'
+            throw 'Expected the agentic OpenCode conductor and scratch-local logs.'
         }
     }
     $log = Join-Path $logs "$PuzzleId.log.json"
@@ -79,7 +79,7 @@ try {
             $record.error = $run.error
         }
         if ($run.status -eq 'completed') {
-            $score = if ($Version -ceq 'v1') { $run.outcome.difference } else { $run.difference }
+            $score = if ($Version -ceq 'agentic') { $run.outcome.difference } else { $run.difference }
             if ($score -is [long] -or $score -is [int]) {
                 $record.difference = $score
                 if ($record.exit_code -eq [Math]::Min([long]255, [long]$score)) {

@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { document } from "./dataset";
-import { palette } from "../v0/src/lib/terminal";
-import * as pdf from "../v0/src/lib/pdf";
+import { palette } from "../static/src/lib/terminal";
+import * as pdf from "../static/src/lib/pdf";
 
 const output_path: string = join(__dirname, "..", "dataset.pdf");
 const document_title: string = "Nucleoid ARC instruction datasets";

@@ -17,8 +17,8 @@ primary checkout that every agent makes before it starts, under the
 [git synchronization policy](../../rules/git.instructions.md#pull-first):
 
 - Read the latest `<puzzle-id>.log.json` for the requested solver and the
-  sources that explain it. Default to `arc/logs/` (`v0`); use `arc/v1/logs/`
-  or its configured directory for v1. Follow the
+  sources that explain it. Default to `arc/logs/` (`static`); use
+  `arc/agentic/logs/` or its configured directory for `agentic`. Follow the
   [log map](../../agents/arc-debug.agent.md#log-map) for partial work.
 - Never edit, stage or commit a repository file, including the log, and
   never push.

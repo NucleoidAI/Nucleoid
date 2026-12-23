@@ -14,7 +14,7 @@ import { exceptionOf } from "./lib/run-log.ts";
 // Genesis puzzle_id: 3aa6fb7a
 export async function start(puzzle_id: string = config.puzzle_id) {
   const log = new PipelineLog(
-    "v0",
+    "static",
     puzzle_id,
     join(__dirname, "..", "..", "logs")
   );

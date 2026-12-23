@@ -22,8 +22,9 @@ repair.
 - Require an eight-character lowercase hexadecimal puzzle ID. Optional text
   after it names a suspected problem to examine first; it never shortens the
   checks below.
-- Read `<puzzle-id>.log.json` in `arc/logs/` for `v0` (the default).
-  When the user names `v1`, use `arc/v1/logs/` or its configured `paths.logs`.
+- Read `<puzzle-id>.log.json` in `arc/logs/` for `static` (the default).
+  When the user names `agentic`, use `arc/agentic/logs/` or its configured
+  `paths.logs`.
   If the ID is malformed or the log is missing or empty, list available IDs in
   that directory, check the selected solver's writer, report that, and stop.
   Never substitute a different puzzle, version or history entry.
@@ -50,11 +51,11 @@ repair.
   workspace, not the working directory. Keep the original log separate.
 - Never start a conductor or an agent (`src/conductor/`). Never read `.env`
   files or credentials. Add no tests.
-- You may import the pure helpers in `arc/v1/src/domain/` and the checks in
-  `arc/v1/src/workbench/findings.ts` to recompute exactly, and run the local
-  Nucleoid binary offline on source taken from the log
-  (`nucleoid --json <file>`, as `arc/v0/src/lib/nucleoid.ts` does). Compose
-  each program as `arc/v1/src/nucleoid/world.ts` does, starting with
+- You may import the pure helpers in `arc/agentic/src/domain/` and the checks
+  in `arc/agentic/src/workbench/findings.ts` to recompute exactly, and run the
+  local Nucleoid binary offline on source taken from the log
+  (`nucleoid --json <file>`, as `arc/static/src/lib/nucleoid.ts` does). Compose
+  each program as `arc/agentic/src/nucleoid/world.ts` does, starting with
   `canvas_width` and `canvas_height` of the training pair's input matrix, of
   the test input, or of the canvas that a variation's copies share. Record the
   binary's path, version and modification time; it may have been rebuilt since
@@ -64,9 +65,9 @@ repair.
 ## Honest scoring
 
 - A scored log holds `test_output_matrix` at the top level, or in `outcome`
-  in v1. Read that grid only after the prediction is frozen, to score it and
-  locate its mismatches. A failed run's log never holds the expected grid
-  there.
+  in `agentic`. Read that grid only after the prediction is frozen, to score
+  it and locate its mismatches. A failed run's log never holds the expected
+  grid there.
 - `calls` holds it too when the agent read the running puzzle's own dataset
   in full with `examples`: the test pairs are annotated there. A run whose
   `few_shot.examples` names that dataset had it in the model's context from
@@ -88,8 +89,9 @@ repair.
 
 Check the `solver`, `puzzle_id`, `started_at`, `updated_at`, `status` and
 last `stage` from the solver's own run log before interpreting a result:
-`src/reporting/run-log.ts` in `arc/v1/`, `src/lib/run-log.ts` in `arc/v0/`.
-Logs that `v0` wrote under its former name say `"solver": "ref"`.
+`src/reporting/run-log.ts` in `arc/agentic/`, `src/lib/run-log.ts` in
+`arc/static/`. A log keeps the name that its solver had when it ran: a
+`solver` of `ref` or `v0` is `static`, and `v1` is `agentic`.
 `running` is a checkpoint, possibly from a forced stop. `failed` has `error`
 and `exception`; inspect the earlier `events` too, not just the last error.
 Neither is a scored result. `completed` is not necessarily correct. Skip
@@ -99,23 +101,23 @@ because a failed run could leave an older log in place.
 
 ### Fixed pipeline
 
-For `v0` use `arc/v0/src/lib/pipeline-log.ts`. Inspect `train` for rules,
-canvas and `dataset` in training order. Check `current_attempt` if present,
-rejected `attempts` (including the final failure), and `executed` events for
-successes. Match phase, pair, attempt and instance names. Compare copy
-states, validations, exceptions and the retained `synthesized` pairs with
-`arc/v0/src/augmentation.ts`. The retained pairs also join `train.dataset`
+For `static` use `arc/static/src/lib/pipeline-log.ts`. Inspect `train` for
+rules, canvas and `dataset` in training order. Check `current_attempt` if
+present, rejected `attempts` (including the final failure), and `executed`
+events for successes. Match phase, pair, attempt and instance names. Compare
+copy states, validations, exceptions and the retained `synthesized` pairs with
+`arc/static/src/augmentation.ts`. The retained pairs also join `train.dataset`
 after synthesis.
 
-Replay each input's objects together as in `arc/v0/src/object.ts`. Check
+Replay each input's objects together as in `arc/static/src/object.ts`. Check
 `test_input_matrix`, `test_instances`, `result_matrix` and `difference` at
 the top level. Recompute composition and scoring with
-`arc/v0/src/lib/Matrix.ts`. Omit agent-only checks.
+`arc/static/src/lib/Matrix.ts`. Omit agent-only checks.
 
 ### Workbench
 
-For v1 use `arc/v1/src/reporting/journal.ts`, `WorkbenchRecord` in
-`arc/v1/src/workbench/progress.ts` and `arc/v1/src/domain/model.ts`.
+For `agentic` use `arc/agentic/src/reporting/journal.ts`, `WorkbenchRecord` in
+`arc/agentic/src/workbench/progress.ts` and `arc/agentic/src/domain/model.ts`.
 `current_call` is in flight. `events` includes conductor activity, refusals,
 `copies`, `instantiated` and `states` even for work a later refusal or
 replacement discarded. Match them to `calls` by number. Older workbench
@@ -182,7 +184,7 @@ Run every check that applies and record each result:
   objects, by new drawings. Explain more than one turn, an `outcome.error`, and
   every check that was open at an overridden submission. Explain more than one
   session by the call the agent repeated. Compare the conduct with
-  `arc/v1/agent/agents/solver.md`, which says what the agent was told.
+  `arc/agentic/agent/agents/solver.md`, which says what the agent was told.
 - **World model.** The class and the declarations run on the local binary
   without errors, no rule names an instance or a single case, and
   `output_canvas` agrees with the training shapes: `EXACT` keeps the input's
@@ -200,7 +202,7 @@ Run every check that applies and record each result:
   and each `implementation` constructs the object of its name. Every
   `input_value` has that name as its `id` and agrees with its input instance
   matrix: `x`, `y`, `width`, `height` and `volume` as `measure` in
-  `arc/v1/src/domain/matrix.ts` gives them. Current datasets keep pixels in
+  `arc/agentic/src/domain/matrix.ts` gives them. Current datasets keep pixels in
   the matrices, not in object states. Only for a legacy model that declares
   `grid`, compare it with the input mask cropped to its nonzero bounding box.
   The workbench does not check other properties such as color and
@@ -224,23 +226,24 @@ Run every check that applies and record each result:
   lines, the class, the pair's implementations,
   `<instance_name>.kind = "<kind>"`, the declarations and `Object[:]`. A pair
   whose states differ in that order without the relabel gets neither, and so
-  does an object without a `kind`. "Kinds" in `arc/v1/README.md` has the
+  does an object without a `kind`. "Kinds" in `arc/agentic/README.md` has the
   kinds tried and the limits.
-- **Synthesis.** In v1, `variation` numbers a routine of
-  `workbench.synthesis.routines` in `arc/v1/arc.config.json`, and the copies equal
-  those that `vary` in `arc/v1/src/domain/synthesis.ts` makes from the pair's
-  input and its instances, in their order. `validated` agrees with the
-  drawing and the output state, and the variation's matrices are the merged
-  inputs and the merged and framed outputs of its validated copies. A copy has
-  no expected output: report a state that the transformation does not
+- **Synthesis.** In `agentic`, `variation` numbers a routine of
+  `workbench.synthesis.routines` in `arc/agentic/arc.config.json`, and the
+  copies equal those that `vary` in `arc/agentic/src/domain/synthesis.ts` makes
+  from the pair's input and its instances, in their order. `validated` agrees
+  with the drawing and the output state, and the variation's matrices are the
+  merged inputs and the merged and framed outputs of its validated copies. A
+  copy has no expected output: report a state that the transformation does not
   explain, such as one of a rule that does not turn with its object, as a
   finding about the world model, apart from the training replay.
 - **Test composition.** Every test `output_value` has in-range numeric `x` and
   `y`, and each drawing agrees with it in position, size and volume. A
   drawing's matrix that is larger than the test input means that the rules
   placed the object past its edge, which grows the canvas. Recompute the merge
-  and the frame (`arc/v1/src/domain/canvas.ts` for v1) and compare the result
-  with the logged prediction, noting cells that a later object overwrote.
+  and the frame (`arc/agentic/src/domain/canvas.ts` for `agentic`) and compare
+  the result with the logged prediction, noting cells that a later object
+  overwrote.
 - **Scoring (scoring-only).** Compare the shapes of `result_matrix` and
   `test_output_matrix`. Recompute the difference and compare it with the
   logged `difference`. Count the mismatched cells and give their coordinates.

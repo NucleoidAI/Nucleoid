@@ -6,20 +6,20 @@
 [PDF](dataset.pdf). See the [process flow](#process-flow) of each version or
 the [printable version](process.pdf).
 
-| Command in `arc/`                     | Solver                                                                       | Run logs   |
-| ------------------------------------- | ---------------------------------------------------------------------------- | ---------- |
-| `bun run v0 <id>` or `bun start <id>` | [v0](v0/), the reference solver: fixed pipeline with direct OpenRouter calls | `logs/`    |
-| `bun run v1 <id>`                     | [v1](v1/README.md): an OpenCode agent chooses workbench tools                | `v1/logs/` |
+| Command in `arc/`                         | Solver                                                                               | Run logs        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------ | --------------- |
+| `bun run static <id>` or `bun start <id>` | [static](static/), the reference solver: fixed pipeline with direct OpenRouter calls | `logs/`         |
+| `bun run agentic <id>`                    | [agentic](agentic/README.md): an OpenCode agent chooses workbench tools              | `agentic/logs/` |
 
 **Solving a puzzle makes paid model requests.** Omit the ID to use the
 solver's default puzzle. Each solver also has a local `start` script.
 Both use `arc/.env` by default. Set `OPENROUTER_API_KEY` there or in
 the process environment. Existing process variables take precedence.
 
-The former `arc/` solver, for a time `ref/`, now lives in `v0/`, and the
-former `arc3/` in `v1/`. The `v2/` and `v3/` that earlier commits and
-records name were removed. In historical progress records, `src/dataset/`
-refers to the shared [`dataset/`](dataset/) directory.
+The former `arc/` solver, later `ref/` and then `v0/`, now lives in `static/`,
+and the former `arc3/`, later `v1/`, in `agentic/`. The `v2/` and `v3/` that
+earlier commits and records name were removed. In historical progress records,
+`src/dataset/` refers to the shared [`dataset/`](dataset/) directory.
 
 ## Run logs and retries
 
@@ -32,21 +32,21 @@ Starting another run of the same puzzle saves the previous file under
 | --- | --- |
 | `running` | Work so far. A forced stop can leave this last checkpoint. |
 | `failed` | The run stopped with `error` and `exception`, not a score. |
-| `completed` | The run finished. A scored run matches only at `difference: 0` (`outcome.difference` in v1). |
+| `completed` | The run finished. A scored run matches only at `difference: 0` (`outcome.difference` in `agentic`). |
 
-`v0` keeps learned objects in `train.dataset`, rejected attempts in
+`static` keeps learned objects in `train.dataset`, rejected attempts in
 `attempts` (including the last failure), and unfinished work in
 `current_attempt`. The `events` timeline records successful executions with
 their instances and states, usage, and what happened to each synthesized
 copy. `synthesized` holds the validated pairs, also appended to `train.dataset`
 for prediction. Test objects and drawings are saved as they arrive.
-In v1, see [the workbench journal](v1/README.md#how-a-run-goes).
+For `agentic`, see [the workbench journal](agentic/README.md#how-a-run-goes).
 Treat logs and terminal captures as private: they can include scoring grids
 and annotated examples. Never use expected answers to guide a retry.
 
-`/arc-loop v0 0d3d703e`, for example, investigates a failed run and asks
+`/arc-loop static 0d3d703e`, for example, investigates a failed run and asks
 `/arc-code` for a general fix supported by training data or an operational
-error. Both the solver (`v0` or `v1`) and the training puzzle ID are
+error. Both the solver (`static` or `agentic`) and the training puzzle ID are
 required. The invocation authorizes its paid attempts in advance, so the loop
 runs them without asking for approval. `run-attempt.ps1` runs once in scratch
 and saves `attempt.json`, stdout, stderr and any fresh solver log in a new
@@ -68,24 +68,24 @@ bun --no-env-file run lint
 One `bun.lock` covers both packages. The checks run across them,
 including the shared dataset loader and PDF generator. `NUCLEOID_EXECUTABLE`
 overrides the repository's `target/debug/nucleoid` executable.
-`bun --no-env-file run v1 --print-config` prints v1's resolved settings
-without solving a puzzle. `bun --no-env-file run dataset:pdf` rebuilds the
-catalog without calling a model.
+`bun --no-env-file run agentic --print-config` prints the agentic solver's
+resolved settings without solving a puzzle. `bun --no-env-file run dataset:pdf`
+rebuilds the catalog without calling a model.
 
-Each solver holds all the code it runs. No file in `v0/` or `v1/` imports
-from the other solver's directory, and no TypeScript, lint or format setting
-or package script of one names a path in the other. v1's
-`src/reporting/run-log.ts` began as a copy, so a change to one solver does
-not reach the other. What the solvers share lies outside their directories:
-`data/`, `dataset/` with its loader `dataset/dataset.ts`, `arc.ebnf`, `.env`
-and the Nucleoid executable. The catalog `dataset/catalog.ts` is not a
-solver: it uses the reference solver's terminal and PDF writers and runs
-through `v0`'s `dataset:pdf` script.
+Each solver holds all the code it runs. No file in `static/` or `agentic/`
+imports from the other solver's directory, and no TypeScript, lint or format
+setting or package script of one names a path in the other. The agentic
+solver's `src/reporting/run-log.ts` began as a copy, so a change to one
+solver does not reach the other. What the solvers share lies outside their
+directories: `data/`, `dataset/` with its loader `dataset/dataset.ts`,
+`arc.ebnf`, `.env` and the Nucleoid executable. The catalog
+`dataset/catalog.ts` is not a solver: it uses the reference solver's terminal
+and PDF writers and runs through `static`'s `dataset:pdf` script.
 
 ### Reference solver
 
 The following terminal and pipeline notes describe the reference solver.
-The implementation in `v0/` runs directly on Node.js using
+The implementation in `static/` runs directly on Node.js using
 `tsx`, without generating JavaScript files. Primitive values carry inline
 `string`, `number`, or `boolean` annotations on parameters, including callback
 parameters, on local variables and loop counters, and on the return types of
@@ -100,7 +100,7 @@ Do not add or retain automated ARC tests, including outside this directory.
 Use type checking, linting, builds, and manual/offline evaluation instead.
 Keep puzzle datasets, instruction examples, and training/held-out scoring intact.
 
-`v0\src\lib\openrouter.ts` calls OpenRouter through the official
+`static\src\lib\openrouter.ts` calls OpenRouter through the official
 `@openrouter/sdk` client with retries turned off, so each generation is
 a single request.
 It fixes the model to `qwen/qwen4-35b-a3b`, served only by
@@ -119,11 +119,11 @@ requires identical prompts: `llm.generate` currently prepends a random
 See [OpenRouter's sampling parameters](https://openrouter.ai/docs/api/reference/parameters).
 
 Requests disable OpenRouter response caching with `X-OpenRouter-Cache: false`,
-which applies even when a preset enables caching, and `v0\src\lib\openrouter.ts`
-rejects any response whose `X-OpenRouter-Cache-Status` is `HIT`. This is
-separate from automatic prompt/KV caching, which reuses a cached prefix only
-where a prompt matches it exactly from its first token. `llm.generate`
-therefore keeps the random
+which applies even when a preset enables caching, and
+`static\src\lib\openrouter.ts` rejects any response whose
+`X-OpenRouter-Cache-Status` is `HIT`. This is separate from automatic
+prompt/KV caching, which reuses a cached prefix only where a prompt matches
+it exactly from its first token. `llm.generate` therefore keeps the random
 `control_id` as the first message of every request, so another request's
 cached prefix can cover at most the few tokens before that identifier. Each
 response is checked for `usage.prompt_tokens_details.cached_tokens`: the model
@@ -135,18 +135,19 @@ See OpenRouter's
 and [prompt caching](https://openrouter.ai/docs/guides/best-practices/prompt-caching)
 documentation for the distinction.
 
-`bun start` and `bun run v0` load the default `puzzle_id` from the workspace
-[`arc.config.json`](arc.config.json). This setting is independent of v1's
-[configuration](v1/arc.config.json). [`/arc-purposal`](#arc-proposal-agent)
-sets that default to each puzzle it runs. Pass a puzzle ID, for example
-`bun run start 0d3d703e`,
+`bun start` and `bun run static` load the default `puzzle_id` from the
+workspace [`arc.config.json`](arc.config.json). This setting is independent of
+the agentic solver's [configuration](agentic/arc.config.json).
+[`/arc-purposal`](#arc-proposal-agent) sets that default to each puzzle it
+runs. Pass a puzzle ID, for example `bun run start 0d3d703e`,
 to load `data\training\0d3d703e.json`. This makes live OpenRouter calls; type
 checking, linting, and offline inspection do not require model calls.
 
 The fixed pipeline uses the full [instruction library](#instruction-datasets).
-Only v1 can limit the examples to the genesis datasets and the puzzle's own
-dataset: `bun run v1 0d3d703e --only-puzzle-dataset`. The reference CLI
-still accepts that flag for compatibility but does not filter the library.
+Only the agentic solver can limit the examples to the genesis datasets and the
+puzzle's own dataset: `bun run agentic 0d3d703e --only-puzzle-dataset`. The
+reference CLI still accepts that flag for compatibility but does not filter
+the library.
 
 ### Parallel local run
 
@@ -194,16 +195,16 @@ jobs (default `5`) running at a time. Change the workflow-level
 puzzles are listed. These are live, paid OpenRouter solver benchmarks, not
 automated ARC tests.
 
-The `version` input picks the solver that runs the listed puzzles: `v0`, the
-default, or `v1`. The run's name and the heading of its table name the
-version. From the command line, this starts a run of v1:
+The `version` input picks the solver that runs the listed puzzles: `static`,
+the default, or `agentic`. The run's name and the heading of its table name
+the version. From the command line, this starts a run of the agentic solver:
 
 ```powershell
-gh workflow run arc.yml -f version=v1
+gh workflow run arc.yml -f version=agentic
 ```
 
-v1 allows a run one hour, so the workflow's thirty minutes end a longer run
-of it first.
+The agentic solver allows a run one hour, so the workflow's thirty minutes end
+a longer run of it first.
 
 After every puzzle job ends, the `report` job publishes a run summary with a
 table of each puzzle's result, exit code, and elapsed seconds. `PASS` means
@@ -405,14 +406,15 @@ emojis, reserving PowerShell's three buffer cells per digit on Windows.
 Formatting does not change
 prompts, programs, matrices, provider settings, or scoring.
 
-Milestone functions in `v0\src\lib\milestone.ts` mark each point in a run that shows
-output, such as a stage, a step about to start, or a step's result, and are the
-only callers of the `v0\src\lib\terminal.ts` renderer. `v0\src\flow.ts` calls every
-milestone of the learning, augmentation, and prediction stages itself, before
-or after the step it marks, so `v0\src\learning.ts`, `v0\src\augmentation.ts`,
-`v0\src\prediction.ts`, and `v0\src\object.ts` display nothing. Elsewhere, only the
-OpenRouter client shows each model call's usage and cache alert, and the entry
-point the failure box.
+Milestone functions in `static\src\lib\milestone.ts` mark each point in a run
+that shows output, such as a stage, a step about to start, or a step's result,
+and are the only callers of the `static\src\lib\terminal.ts` renderer.
+`static\src\flow.ts` calls every milestone of the learning, augmentation, and
+prediction stages itself, before or after the step it marks, so
+`static\src\learning.ts`, `static\src\augmentation.ts`,
+`static\src\prediction.ts`, and `static\src\object.ts` display nothing.
+Elsewhere, only the OpenRouter client shows each model call's usage and cache
+alert, and the entry point the failure box.
 
 `milestone.state` displays one `Learning · State · Attempt <k>` table for each
 training pair, once the pair's instances are encoded, and one
@@ -442,11 +444,12 @@ hiding columns.
 The synchronous `document()` function in `dataset\dataset.ts` reads every
 regular JSON file directly in that directory on each call, independently of
 the working directory. Files are sorted by filename; extension matching is
-case-insensitive, and `.env` files are excluded. `v0` uses this loader with
-all datasets. The separate v1 [example library](v1/README.md#examples)
-reads the same files on demand. Passing `true` as the second argument to
+case-insensitive, and `.env` files are excluded. `static` uses this loader
+with all datasets. The agentic solver's separate
+[example library](agentic/README.md#examples) reads the same files on demand.
+Passing `true` as the second argument to
 `document(puzzle_id, only_puzzle_dataset)` keeps the genesis datasets and
-`dataset.<puzzle_id>.json`, the same selection v1 offers with
+`dataset.<puzzle_id>.json`, the same selection `agentic` offers with
 `--only-puzzle-dataset`. Puzzle datasets are recognized by their
 eight-digit hexadecimal ARC IDs and matched case-insensitively; every other
 file counts as a genesis dataset. For `3aa6fb7a` this selection includes
@@ -460,11 +463,11 @@ through. `llm.generate` parses that array for its `few_shot`
 message, so a malformed dataset fails the run at its first model call, before
 any request, with a JSON syntax error that does not name the file.
 
-The table lists the model calls of `v0` and the examples each one gets;
-[v1](v1/README.md#examples) describes its own. A call gets every instruction
-dataset whole unless it passes `llm.generate` a `few_shot` function, which
-maps each dataset to what the call shows of it, or `null` or `false`, which
-leave the examples out:
+The table lists the model calls of `static` and the examples each one gets;
+[agentic](agentic/README.md#examples) describes its own. A call gets every
+instruction dataset whole unless it passes `llm.generate` a `few_shot`
+function, which maps each dataset to what the call shows of it, or `null` or
+`false`, which leave the examples out:
 
 | Model call              | Made for                                               | Examples                                                                                                                                 |
 | ----------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -519,7 +522,7 @@ prepared as few-shot examples, and these runs are not yet held-out tests.
 The genesis datasets are `dataset.core.json`, `dataset.extension.json`,
 `dataset.curve.json`, and `dataset.line.json`. They are the shared examples of
 the genesis puzzle `3aa6fb7a`, separate from `dataset.3aa6fb7a.json`. Every run
-of `v0` sends them to the model. `v1` offers them, with or without
+of `static` sends them to the model. `agentic` offers them, with or without
 `--only-puzzle-dataset`, for its agent to read on demand. Their pairs are
 synthesized varieties of corners, curves, and lines rather than original
 training or test pairs, so they contain no test pair. The fourth and fifth
@@ -712,7 +715,7 @@ parameter default and rejects the bare `kind: str = default` with
 `SyntaxError: Expected a scalar literal parameter default`. The other
 exception is the error message that a validation rule throws, whose text
 holds spaces and double braces that no bare word can spell.
-`v0\src\lib\nucleoid.ts` passes no syntax flag: the runtime reads `is`
+`static\src\lib\nucleoid.ts` passes no syntax flag: the runtime reads `is`
 assignments without one since `d945213`, which removed the opt-in syntax
 options, so the solver needs that runtime or later. An older runtime reads
 `o0c2414cf33eb is Object(kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=6)` as
@@ -770,7 +773,7 @@ instance with its `input_instance_matrix` and `output_instance_matrix` and its
 `implementation`. Small grids put the instance rows beside the pair's grids;
 larger ones stack them below. `bun run dataset:pdf` regenerates it from the
 dataset files alone, through `dataset\catalog.ts` and the dependency-free
-writer `v0\src\lib\pdf.ts`, without model calls. It stops with an error on a
+writer `static\src\lib\pdf.ts`, without model calls. It stops with an error on a
 dataset that is not valid JSON, or when the dataset files differ from what
 `document()` reads. Equal datasets give equal bytes, so an unchanged PDF
 shows no diff. `/arc-dataset` regenerates it whenever it writes or changes a
@@ -3356,7 +3359,7 @@ JSON document. Responses are validated before symbolic execution or composition.
 
 ## JSONL Review Tools
 
-Run `bun run tools` in `v0/` and open **http://127.0.0.1:3000**. This builds the browser
+Run `bun run tools` in `static/` and open **http://127.0.0.1:3000**. This builds the browser
 TypeScript and starts a local server; no API keys or additional dependencies are
 needed. The existing ARC example remains available through `bun run start`.
 Set `PORT` to use a different port.
@@ -3417,10 +3420,10 @@ We've found that using an intermediate, ubiquitous language is highly effective 
 
 ### Process Flow
 
-The reference solver goes through fixed stages. In v1, an agent chooses the
-order of its workbench calls. Both use `data/training`, `dataset/`,
-`arc.ebnf` and the same Nucleoid executable. The expected test grid is for
-scoring, not an input to a solver step.
+The reference solver goes through fixed stages. In the agentic solver, an
+agent chooses the order of its workbench calls. Both use `data/training`,
+`dataset/`, `arc.ebnf` and the same Nucleoid executable. The expected test
+grid is for scoring, not an input to a solver step.
 
 Each version has a diagram of its own, from its command, a script in
 `arc/package.json`, to its exit status. Every step begins with who does it,
@@ -3429,19 +3432,19 @@ and its color and shape repeat that:
 - `MODEL`, purple with round corners: a request to the language model.
 - `NUCLEOID`, orange with double sides: a run of the Nucleoid executable.
 - `CODE`, gray with square corners: TypeScript. Hexagons are its decisions.
-- `MCP CLIENT` and `MCP SERVER`, teal with a thick border, only in v1: the
-  two ends of the Model Context Protocol. Thick arrows are its traffic.
+- `MCP CLIENT` and `MCP SERVER`, teal with a thick border, only in `agentic`:
+  the two ends of the Model Context Protocol. Thick arrows are its traffic.
 
 A dashed arrow is the way that an error takes. When a run fails, `arc.ts`
 shows the error, the log keeps the work so far with the exception, and the
 exit status is `1`. An error before the log opens, such as an invalid ID,
 leaves no log.
 
-#### Flow of v0
+#### Flow of the static solver
 
 ```mermaid
 ---
-title: "v0 · Fixed pipeline: the program decides every step"
+title: "static · Fixed pipeline: the program decides every step"
 config:
   flowchart:
     wrappingWidth: 200
@@ -3454,9 +3457,9 @@ config:
       bottom: 8
 ---
 flowchart LR
-    subgraph START["Start · v0/arc.ts, v0/src/flow.ts"]
+    subgraph START["Start · static/arc.ts, static/src/flow.ts"]
         direction TB
-        cmd(["In arc/: bun start &lt;id&gt;<br/>or bun run v0 &lt;id&gt;"])
+        cmd(["In arc/: bun start &lt;id&gt;<br/>or bun run static &lt;id&gt;"])
         main["CODE · <b>main</b><br/>Reads the environment file and the ID. Without one: puzzle_id of arc.config.json"]
         log["CODE · <b>start</b><br/>PipelineLog saves logs/&lt;id&gt;.log.json at every step and archives the last log in logs/history"]
         load["CODE · <b>arc_dataset.load</b><br/>data/training/&lt;id&gt;.json: all training pairs, the first test pair"]
@@ -3464,7 +3467,7 @@ flowchart LR
         cmd --> main --> log --> load --> ver
     end
 
-    subgraph LEARN["Learn · v0/src/learning.ts"]
+    subgraph LEARN["Learn · static/src/learning.ts"]
         direction TB
         induce("MODEL · <b>learning.induce</b><br/>Once: class, rules and output canvas of all pairs")
         subgraph PAIR["For each training pair"]
@@ -3503,7 +3506,7 @@ flowchart LR
         COPY --> DRAWN --> scom
     end
 
-    subgraph PREDICT["Predict · v0/src/prediction.ts"]
+    subgraph PREDICT["Predict · static/src/prediction.ts"]
         direction TB
         subgraph ONCE["For the test input"]
             direction TB
@@ -3564,10 +3567,10 @@ flowchart LR
     class START,LEGEND,LEARN,PAIR,SYNTH,COPY,DRAWN,PREDICT,ONCE,SCORE group
 ```
 
-`v0/src/flow.ts` calls every step. A name such as `learning.induce` stands
-for a function of `learning.ts`, in `v0/src/` or `v0/src/lib/`. The flow uses
-`milestone.ts` in `v0/src/lib/` for the terminal display, and
-`pipeline-log.ts` there with v0's own `run-log.ts` for
+`static/src/flow.ts` calls every step. A name such as `learning.induce` stands
+for a function of `learning.ts`, in `static/src/` or `static/src/lib/`. The
+flow uses `milestone.ts` in `static/src/lib/` for the terminal display, and
+`pipeline-log.ts` there with the static solver's own `run-log.ts` for
 [run checkpoints](#run-logs-and-retries). It shares two training retries
 across pairs and allows two retries of a failed rules execution on the test
 input, each of which separates and segments the input again. Any other error
@@ -3583,11 +3586,11 @@ An error in the synthesis never ends the run. When a copy's drawing fails or
 disagrees with the copy's output state, only that copy is dropped. Any other
 error drops every copy of the pair.
 
-#### Flow of v1
+#### Flow of the agentic solver
 
 ```mermaid
 ---
-title: "v1 · Agent at a workbench: the model picks every tool call"
+title: "agentic · Agent at a workbench: the model picks every tool call"
 config:
   flowchart:
     wrappingWidth: 214
@@ -3600,20 +3603,20 @@ config:
       bottom: 8
 ---
 flowchart LR
-    subgraph START["Start · v1/arc.ts, v1/src/flow.ts"]
+    subgraph START["Start · agentic/arc.ts, agentic/src/flow.ts"]
         direction TB
-        cmd(["In arc/: bun run v1 &lt;id&gt;"])
-        conf["CODE · <b>loadConfig</b><br/>v1/arc.config.json or<br/>--config, checked by v1/src/config/schema.ts. Without an ID: its puzzle_id"]
-        jour["CODE · <b>createJournal</b><br/>Journal saves v1/logs/&lt;id&gt;.log.json at every event and archives the last log in v1/logs/history"]
+        cmd(["In arc/: bun run agentic &lt;id&gt;"])
+        conf["CODE · <b>loadConfig</b><br/>agentic/arc.config.json or<br/>--config, checked by agentic/src/config/schema.ts. Without an ID: its puzzle_id"]
+        jour["CODE · <b>createJournal</b><br/>Journal saves agentic/logs/&lt;id&gt;.log.json at every event and archives the last log in agentic/logs/history"]
         env["CODE · <b>loadEnvironment</b><br/>Reads the environment file that the settings name"]
-        build["CODE · <b>createFlow</b><br/>v1/src/app.ts builds the parts that the settings name"]
+        build["CODE · <b>createFlow</b><br/>agentic/src/app.ts builds the parts that the settings name"]
         load["CODE · <b>puzzles.load</b><br/>data/training/&lt;id&gt;.json:<br/>all training pairs,<br/>the first test pair"]
         ver[["NUCLEOID<br/><b>runtime.version</b>"]]
         bench["CODE · <b>new Workbench</b><br/>Gets the training pairs and the test input. Its MCP server starts on a free port with a new token"]
         cmd --> conf --> jour --> env --> build --> load --> ver --> bench
     end
 
-    subgraph BENCH["Workbench · v1/src/workbench/"]
+    subgraph BENCH["Workbench · agentic/src/workbench/"]
         direction TB
         subgraph CALL["One MCP request"]
             direction LR
@@ -3635,7 +3638,7 @@ flowchart LR
         CALL --> TOOLS --> ANSWER
     end
 
-    subgraph SOLVE["Solve · v1/src/flow.ts, v1/src/conductor/"]
+    subgraph SOLVE["Solve · agentic/src/flow.ts, agentic/src/conductor/"]
         direction TB
         attach["MCP CLIENT · <b>Another agent</b><br/>With conductor <b>attach</b>: the run prints URL and token and waits up to 3600 s for submit"]
         host["CODE · <b>OpenCode.conduct</b><br/>Default: OpenCode in a worker thread, one session. Waits up to 30 s for the tools"]
@@ -3700,21 +3703,21 @@ flowchart LR
     class START,SOLVE,TURN,BENCH,CALL,TOOLS,ANSWER,LEGEND group
 ```
 
-In v1, `src/flow.ts` forwards conductor and workbench events to
-`src/reporting/journal.ts`, which writes them through v1's own
+In the agentic solver, `src/flow.ts` forwards conductor and workbench events to
+`src/reporting/journal.ts`, which writes them through the solver's own
 `src/reporting/run-log.ts`, and turns display events into milestones in
 `src/reporting/terminal/milestones.ts`. The three turns, the 3600 seconds and
-the 60 seconds of a Nucleoid run are settings in `v1/arc.config.json`, and
-the 60 requests are the `steps` in `v1/agent/agents/solver.md`.
+the 60 seconds of a Nucleoid run are settings in `agentic/arc.config.json`,
+and the 60 requests are the `steps` in `agentic/agent/agents/solver.md`.
 
 The workbench separates a grid only when the agent calls `components`, and
 `synthesize` runs Nucleoid only for a call that constructs the copies.
 Checking the result of `execute` can take further Nucleoid runs: for a
 training object whose output state disagrees with its cells,
 `src/workbench/findings.ts` runs the pair again with the object under
-[other kinds](v1/README.md#kinds), and the answer lists the kinds that
+[other kinds](agentic/README.md#kinds), and the answer lists the kinds that
 explain the object or, when no kind explains any object of the pair, says
-that none does. See the [v1 workbench](v1/README.md#the-workbench) for its
+that none does. See [the workbench](agentic/README.md#the-workbench) for its
 individual steps.
 
 `src/flow.ts` opens the MCP server, `src/workbench/server.ts`, right before
@@ -3725,11 +3728,12 @@ path (404), another method than `POST` (405) or a body that is not JSON (400).
 A tool call that the workbench refuses is still an ordinary MCP result: one
 text item, whose JSON says `ok: false`.
 
-`v1/agent/opencode.jsonc` names the server `arc`, so the model sees the tools
-as `arc_<tool>`, and takes the URL and the token from `ARC_WORKBENCH_URL` and
-`ARC_WORKBENCH_TOKEN`. With the [conductor](v1/README.md#conductors) `attach`,
-any other MCP client, such as another coding agent, does the agent's work: the
-run starts no OpenCode, sends no messages and has one turn.
+`agentic/agent/opencode.jsonc` names the server `arc`, so the model sees the
+tools as `arc_<tool>`, and takes the URL and the token from
+`ARC_WORKBENCH_URL` and `ARC_WORKBENCH_TOKEN`. With the
+[conductor](agentic/README.md#conductors) `attach`, any other MCP client, such
+as another coding agent, does the agent's work: the run starts no OpenCode,
+sends no messages and has one turn.
 
 `--print-config` and `--print-tools` print, open no log and exit with `0`.
 
@@ -3744,10 +3748,10 @@ $fence = '(?ms)^```mermaid[ \t]*\r?\n(.*?)^```[ \t]*\r?$'
 $charts = [regex]::Matches((Get-Content -Raw -Encoding utf8 README.md), $fence)
 if ($charts.Count -ne 2) { throw 'Expected two Mermaid diagrams.' }
 $pages = foreach ($index in 0..1) {
-  $page = Join-Path ([IO.Path]::GetTempPath()) "process-v$index.pdf"
+  $page = Join-Path ([IO.Path]::GetTempPath()) "process-$index.pdf"
   $charts[$index].Groups[1].Value |
     mmdc -i - -o $page --pdfFit --width 1240 | Out-Host
-  if ($LASTEXITCODE) { throw "Mermaid CLI drew no page for v$index." }
+  if ($LASTEXITCODE) { throw "Mermaid CLI drew no page for diagram $index." }
   $page
 }
 python -m pymupdf join -output process.pdf $pages
@@ -3782,9 +3786,10 @@ and the corner below come from `dataset.core.json`:
 
 Nucleoid session is initialized with the declarations in order to use for identified instances later on.
 
-Every `nucleoid.run` call in `v0\src\learning.ts` and `v0\src\prediction.ts` starts
-its program with two declarations of the canvas's size, ahead of the
-declarations and implementations. For the first pair of `dataset.core.json`:
+Every `nucleoid.run` call in `static\src\learning.ts` and
+`static\src\prediction.ts` starts its program with two declarations of the
+canvas's size, ahead of the declarations and implementations. For the first
+pair of `dataset.core.json`:
 
 ```nuc
 canvas_width = 8

@@ -28,8 +28,8 @@ project has no automated tests. This profile says how to work on the code.
   keep them out of your commits.
 - Read [arc/README.md](../../arc/README.md) up to "Instruction datasets".
   Read the dataset descriptions only as needed. For changes to the
-  workbench, also read [v1](../../arc/v1/README.md). Then read every module
-  the task touches.
+  workbench, also read [agentic](../../arc/agentic/README.md). Then read every
+  module the task touches.
 
 ## Scope
 
@@ -57,9 +57,9 @@ Everything in `arc/` is yours, and so is the benchmark workflow
 Always prefer the smallest code change that fully satisfies the task.
 Do not refactor unless the user explicitly asks for it.
 
-The workspace is `arc/`. The reference pipeline is in `v0/`, and the
-workbench and its agent are in `v1/`. Workbench paths below are relative to
-`arc/v1/`.
+The workspace is `arc/`. The reference pipeline is in `static/`, and the
+workbench and its agent are in `agentic/`. Workbench paths below are relative
+to `arc/agentic/`.
 
 - **Boundaries.** Only `src/app.ts` puts a run together from its
   configuration. The workbench and the conductors report events and print
@@ -130,8 +130,8 @@ original, and other sessions rebuild it while you work.
    `node --import tsx <script>`. Such a script cannot import a package by name;
    `createRequire` on that package's `package.json` loads one. Compare with a second
    computation or with recorded data, not with what you expect.
-3. **A whole v1 run without an agent** takes about two seconds. The conductor
-   `attach` waits for a client instead of starting OpenCode. Write
+3. **A whole run of `agentic` without an agent** takes about two seconds. The
+   conductor `attach` waits for a client instead of starting OpenCode. Write
    `<scratch>/offline.json`, with absolute paths:
 
    ```json
@@ -141,7 +141,7 @@ original, and other sessions rebuild it while you work.
    }
    ```
 
-   Then, in `arc/v1/`:
+   Then, in `arc/agentic/`:
 
    ```sh
    DOTENV_CONFIG_PATH=<scratch>/none OPENROUTER_API_KEY=offline-check \
@@ -184,9 +184,9 @@ and the ARC Benchmark workflow call a paid model.
 
 - Follow the [confirmation rule](#confirm-each-paid-run). Without confirmation,
   name the run that would answer what your checks cannot.
-- The reference solver writes `arc/logs/<puzzle-id>.log.json`; v1 writes
-  `logs/` inside its package. A log may be the only record of the user's last
-  run. Copy it to `<scratch>` first and keep new logs in scratch.
+- The reference solver writes `arc/logs/<puzzle-id>.log.json`; `agentic`
+  writes `logs/` inside its package. A log may be the only record of the
+  user's last run. Copy it to `<scratch>` first and keep new logs in scratch.
 - Report the result, calls, refusals, time and cost from the new log. One run
   shows no trend.
 
@@ -216,8 +216,8 @@ Only a confirmed solver run, or an attempt that `/arc-loop` authorizes, may
 use provider authentication already configured in its environment. Agents
 must never inspect, request or print credentials. Prevent all `.env` reads:
 disable Bun's automatic loading with `--no-env-file` and point
-`DOTENV_CONFIG_PATH` at a nonexistent scratch path for `arc/v0/arc.ts` and
-`arc/v1/arc.ts`. If the solver cannot authenticate this way, stop.
+`DOTENV_CONFIG_PATH` at a nonexistent scratch path for `arc/static/arc.ts` and
+`arc/agentic/arc.ts`. If the solver cannot authenticate this way, stop.
 
 ## Keep in step
 
@@ -227,8 +227,8 @@ Bring these in step in the same change:
   tables of tools, checks, settings and options, and the limits. Add to
   "Verification" only what a check shows about the solver as a whole, with
   figures that a run has given.
-- `arc/v1/agent/agents/solver.md`, when a tool, an argument or an answer it names
-  has changed.
+- `arc/agentic/agent/agents/solver.md`, when a tool, an argument or an answer it
+  names has changed.
 - The [arc-debug profile](arc-debug.agent.md), whose log map and checks
   describe the run log, the error codes and the workbench's checks.
 - The [arc-dataset profile](arc-dataset.agent.md), when the format of a dataset

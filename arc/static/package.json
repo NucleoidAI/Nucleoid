@@ -1,5 +1,5 @@
 {
-  "name": "nuc-arc-v0",
+  "name": "nuc-arc-static",
   "version": "0.0.0",
   "description": "",
   "main": "arc.ts",

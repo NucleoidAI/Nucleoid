@@ -40,7 +40,7 @@ export interface RunRecord extends WorkbenchRecord {
 /** Keeps the record of each puzzle's latest run as `<puzzle_id>.log.json`. */
 export class Journal extends RunLog {
   constructor(directory: string, puzzle_id: string) {
-    super("v1", puzzle_id, directory);
+    super("agentic", puzzle_id, directory);
   }
 
   observe(workbench: Workbench, event: WorkbenchEvent): void {

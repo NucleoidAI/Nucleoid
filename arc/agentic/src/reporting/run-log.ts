@@ -9,7 +9,11 @@ import {
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 
-export function exceptionOf(error: unknown) {
+export function exceptionOf(error: unknown): {
+  name?: string;
+  message: string;
+  stack?: string | undefined;
+} {
   if (error instanceof Error) {
     const { name, message, stack } = error;
     return { name, message, stack };
@@ -21,10 +25,10 @@ export function exceptionOf(error: unknown) {
   return { message };
 }
 
-function redact(key: string, value: unknown) {
+function redact(key: string, value: unknown): unknown {
   if (
     /^(authorization|api[_-]?key|access[_-]?token|openrouter_api_key|arc_workbench_token)$/i.test(
-      key
+      key,
     )
   ) {
     return "[redacted]";
@@ -43,9 +47,9 @@ export class RunLog {
   private first = true;
 
   constructor(
-    private readonly solver: "v0" | "v1",
+    private readonly solver: "static" | "agentic",
     private readonly puzzle_id: string,
-    private readonly directory: string
+    private readonly directory: string,
   ) {
     if (!/^[a-z0-9_-][a-z0-9_.-]*$/i.test(puzzle_id)) {
       throw new Error("Invalid puzzle ID");
@@ -118,7 +122,7 @@ export class RunLog {
         JSON.stringify(record, redact, status === "running" ? 0 : 2),
         {
           mode: 0o600,
-        }
+        },
       );
       renameSync(temporary, file);
     } catch (error) {
@@ -126,7 +130,7 @@ export class RunLog {
       if (status === "completed") throw error;
       if (status === "failed") {
         process.emitWarning(
-          `Could not save ARC run log: ${exceptionOf(error).message}`
+          `Could not save ARC run log: ${exceptionOf(error).message}`,
         );
       }
     }

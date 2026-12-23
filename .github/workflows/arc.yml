@@ -7,10 +7,10 @@ on:
       version:
         description: Solver version
         type: choice
-        default: v0
+        default: static
         options:
-          - v0
-          - v1
+          - static
+          - agentic
 
 permissions:
   contents: read

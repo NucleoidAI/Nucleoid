@@ -1,5 +1,5 @@
 {
-  "name": "nuc-arc-v1",
+  "name": "nuc-arc-agentic",
   "version": "0.0.0",
   "private": true,
   "description": "ARC solver on Nucleoid world models whose flow an OpenCode agent manages",

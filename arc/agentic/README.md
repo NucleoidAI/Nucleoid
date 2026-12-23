@@ -1,9 +1,9 @@
-# ARC v1: agent-directed solver
+# ARC agentic: agent-directed solver
 
-In the [ARC workspace](../README.md), the reference solver [v0](../v0/) runs a
-fixed pipeline: the program decides which step comes next and asks a model
-for one answer at a time. In v1 an [OpenCode](https://opencode.ai) agent
-chooses the steps:
+In the [ARC workspace](../README.md), the reference solver [static](../static/)
+runs a fixed pipeline: the program decides which step comes next and asks a
+model for one answer at a time. In `agentic` an
+[OpenCode](https://opencode.ai) agent chooses the steps:
 
 - **Generalize.** The agent states a world model: the Nucleoid class `Object`
   and declarative rules over `$Object`.
@@ -42,13 +42,13 @@ steps. From the repository root:
 cargo build
 cd arc
 bun --no-env-file install --frozen-lockfile
-bun --no-env-file run v1 25ff71a9
+bun --no-env-file run agentic 25ff71a9
 ```
 
-`bun --no-env-file run v1` in `arc/` takes the same arguments as the local
-`start` script in `arc/v1/`.
+`bun --no-env-file run agentic` in `arc/` takes the same arguments as the local
+`start` script in `arc/agentic/`.
 
-| Command in `arc/v1/`                                | What it does                                          |
+| Command in `arc/agentic/`                           | What it does                                          |
 | --------------------------------------------------- | ----------------------------------------------------- |
 | `bun --no-env-file run start [puzzle_id] [options]` | Solves one puzzle; without an ID, the configured one  |
 | `bun --no-env-file run start --print-config`        | Prints the resolved configuration and exits           |
@@ -77,19 +77,19 @@ of time, or its model could not be reached.
 | `NUCLEOID_EXECUTABLE` | The Nucleoid executable, instead of the configured one           |
 | `DOTENV_CONFIG_PATH`  | The one environment file to read, instead of the configured ones |
 
-Process variables take precedence. By default v1 reads only the shared
-`arc/.env` (`../.env` from `arc/v1/`). `--no-env-file` disables Bun's
+Process variables take precedence. By default `agentic` reads only the shared
+`arc/.env` (`../.env` from `arc/agentic/`). `--no-env-file` disables Bun's
 automatic loading. A custom `paths.env` lists files in the order to read
 them; `DOTENV_CONFIG_PATH` replaces that list.
 
 ### Shared data
 
-Relative to `arc/v1/`, the defaults are `../data/training` for puzzles,
+Relative to `arc/agentic/`, the defaults are `../data/training` for puzzles,
 `../dataset` for instruction datasets, `../arc.ebnf` for their grammar and
 `../../target/debug/nucleoid` for the executable. The agent configuration
 (`agent/`), OpenCode home (`.opencode-home/`) and run logs
-(`logs/<puzzle_id>.log.json`) stay in `arc/v1/`. So does all the code v1
-runs: it imports nothing from another solver's directory.
+(`logs/<puzzle_id>.log.json`) stay in `arc/agentic/`. So does all the code the
+solver runs: it imports nothing from another solver's directory.
 
 ## How a run goes
 
@@ -271,7 +271,7 @@ Synthesized copies get none of the three.
 
 ### Synthesis
 
-`v0` synthesizes pairs from the training pairs and shows them to the model
+`static` synthesizes pairs from the training pairs and shows them to the model
 before it predicts. Here that step is a tool the agent uses between learning
 and predicting:
 
@@ -310,7 +310,7 @@ variations. A name that several objects share needs `pair`, and where
 needed `variation`, to say which copy `render` draws.
 
 `workbench.synthesis.routines` lists the routines; a variation's number
-counts them from 1. The default is `v0`'s one routine: one cell right, one
+counts them from 1. The default is `static`'s one routine: one cell right, one
 cell down, a quarter turn clockwise.
 
 ```json
@@ -323,15 +323,15 @@ cell down, a quarter turn clockwise.
 
 A run without `synthesize` in `workbench.tools` offers none of this.
 
-What differs from `v0`:
+What differs from `static`:
 
 - The agent decides whether and when to synthesize, and it reads the
-  synthesized pairs in the tool's answers. `v0` always synthesizes, and
+  synthesized pairs in the tool's answers. `static` always synthesizes, and
   adds the pairs to its prediction requests.
-- A copy's name counts variations from 1, `<object>s1`. `v0` counts from 0.
-- A statement must give the place and size of the copy. `v0` accepts a
+- A copy's name counts variations from 1, `<object>s1`. `static` counts from 0.
+- A statement must give the place and size of the copy. `static` accepts a
   statement that still gives those of the object it was copied from.
-- The agent may hand statements in again and draw again. `v0` drops what
+- The agent may hand statements in again and draw again. `static` drops what
   fails and goes on.
 
 ### What stays with the program
@@ -393,19 +393,19 @@ src/
 `arc.config.json` holds every setting with its default. A setting left out
 takes its default, an unknown key is an error, and
 `bun --no-env-file run start --print-config` prints what a run would use.
-Paths start from `arc/v1/`.
+Paths start from `arc/agentic/`.
 
-| Setting                        | Default         | Meaning                                                            |
-| ------------------------------ | --------------- | ------------------------------------------------------------------ |
-| `puzzle_id`                    | `9af7a82c`      | The puzzle a run without an ID solves                              |
-| `paths`                        | see the file    | Puzzles, datasets, grammar, logs, environment files                |
-| `few_shot.scope`               | `all`           | `all` examples, or `puzzle`: the genesis ones and the puzzle's own |
-| `reporter`                     | `terminal`      | What shows the run                                                 |
-| `nucleoid`                     | `process`       | What runs Nucleoid: `executable`, `timeout` (seconds)              |
-| `conductor`                    | `opencode`      | Who manages the flow                                               |
-| `workbench.tools`              | all eleven      | The tools the agent is offered; `submit` must be among them        |
-| `workbench.gate`               | `override`      | What open checks mean for a submission                             |
-| `workbench.synthesis.routines` | one, as in `v0` | How each variation moves and turns the objects of a training pair  |
+| Setting                        | Default             | Meaning                                                            |
+| ------------------------------ | ------------------- | ------------------------------------------------------------------ |
+| `puzzle_id`                    | `9af7a82c`          | The puzzle a run without an ID solves                              |
+| `paths`                        | see the file        | Puzzles, datasets, grammar, logs, environment files                |
+| `few_shot.scope`               | `all`               | `all` examples, or `puzzle`: the genesis ones and the puzzle's own |
+| `reporter`                     | `terminal`          | What shows the run                                                 |
+| `nucleoid`                     | `process`           | What runs Nucleoid: `executable`, `timeout` (seconds)              |
+| `conductor`                    | `opencode`          | Who manages the flow                                               |
+| `workbench.tools`              | all eleven          | The tools the agent is offered; `submit` must be among them        |
+| `workbench.gate`               | `override`          | What open checks mean for a submission                             |
+| `workbench.synthesis.routines` | one, as in `static` | How each variation moves and turns the objects of a training pair  |
 
 `reporter`, `nucleoid` and `conductor` each select a registered
 implementation, by name alone or as `{"use": name, "options": {…}}`.
@@ -465,7 +465,7 @@ apart from everything else on the machine:
   crashed the process, with exit code 139, when the thread ended.
 
 `agent/opencode.jsonc` declares the default model with the request fields
-`v0` pins: temperature `0`, `top_p` `1`, `top_k` `1`, seed `42`, no
+`static` pins: temperature `0`, `top_p` `1`, `top_k` `1`, seed `42`, no
 reasoning, and the one provider `coreweave/bf16` without fallbacks.
 Another model needs an entry there, then `--model`. The prices in the entry
 only feed the cost that the summary shows.
@@ -477,8 +477,9 @@ number of model requests one message may take.
 
 The agent reads instructions and tool descriptions alongside JSON data:
 
-- **Prose that v1 writes:** the instructions in `agent/agents/solver.md`,
-  and the descriptions of the tools and their arguments.
+- **Prose that `agentic` writes:** the instructions in
+  `agent/agents/solver.md`, and the descriptions of the tools and their
+  arguments.
 - **Prose that OpenCode writes:** the model's name, the date, the working
   directory, and its own answers when a call never reaches the workbench:
   an unknown tool, arguments that do not match a tool's schema, or the step
@@ -487,7 +488,7 @@ The agent reads instructions and tool descriptions alongside JSON data:
   go on, and every answer of the workbench, with error codes and field
   paths instead of explanations.
 
-The examples follow `v0`'s rule for the shared few-shot context: the agent
+The examples follow `static`'s rule for the shared few-shot context: the agent
 may read every instruction dataset, the running puzzle's own included.
 Unlike the fixed pipeline, it reads only the ones it asks for.
 
@@ -533,7 +534,7 @@ the milestones.
 
 ## Differences from the reference solver
 
-|                    | `v0`                                                           | `v1`                                                     |
+|                    | `static`                                                       | `agentic`                                                |
 | ------------------ | -------------------------------------------------------------- | -------------------------------------------------------- |
 | Order of the steps | Fixed in `flow.ts`                                             | The agent's                                              |
 | Model calls        | The program's, one JSON answer each                            | OpenCode's; the program makes none                       |
@@ -544,7 +545,7 @@ the milestones.
 | Model input        | Messages built by the program                                  | A prose agent file and tool descriptions; JSON otherwise |
 | Log                | The pipeline's stages                                          | The tool calls in order, then the final state            |
 
-The batch runner and dataset PDF belong to the workspace, not to v1.
+The batch runner and dataset PDF belong to the workspace, not to `agentic`.
 
 ## Limits
 
@@ -574,7 +575,7 @@ The batch runner and dataset PDF belong to the workspace, not to v1.
 
 ## Verification
 
-The repository keeps no automated ARC tests. In `arc/v1/`, use
+The repository keeps no automated ARC tests. In `arc/agentic/`, use
 `bun --no-env-file run typecheck` and `bun --no-env-file run lint`.
 Past offline checks called no model:
 
@@ -582,10 +583,10 @@ Past offline checks called no model:
   through the tools, as an agent with their answers would. Every call was
   accepted, and 28 predictions matched exactly; the other two are the canvas
   limit above.
-- **Synthesis.** The copies and the synthesized pairs equal those of `v0`'s
+- **Synthesis.** The copies and the synthesized pairs equal those of `static`'s
   own functions on every annotated pair of the datasets and every pair of
   its run logs: 1,508 variations under seven routines, and 40 pairs. From
-  nine of `v0`'s run logs, the statements and drawings recorded for
+  nine of `static`'s run logs, the statements and drawings recorded for
   synthesized instances were played through the tools: all 48 output states
   equal the recorded ones, and all 48 drawings were validated. One recorded
   variation was refused, because a statement in it gives the place of the

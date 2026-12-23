@@ -144,8 +144,8 @@ their structure, key order, and formatting exactly:
   separate property such as `cell_count`.
 - The solver starts every Nucleoid program with `canvas_width` and
   `canvas_height`, the column and row counts of the pair's `input_matrix`
-  (`arc/v1/src/nucleoid/world.ts`). Rules that need the canvas size read these
-  variables, as `$Object.height = canvas_height - $Object.y@first` in
+  (`arc/agentic/src/nucleoid/world.ts`). Rules that need the canvas size read
+  these variables, as `$Object.height = canvas_height - $Object.y@first` in
   `dataset.d037b0a7.json` does. No class takes the canvas size as a parameter
   or stores it as a property, and no implementation passes it.
 - The `declarations` are declarative class-level rules, written with
@@ -274,13 +274,13 @@ The caller decides whether to propose the feature; you never start a NUC.
   arguments matching its parameters. `width` and `height` measure the input
   mask's nonzero bounding box and `volume` counts its nonzero cells.
 - Never hand-write `input_value` or `output_value`. As the solver does in
-  `arc/v1/src/nucleoid/`, run the Nucleoid executable (`NUCLEOID_EXECUTABLE`, else
-  the debug build in `target/debug/`; build it with `cargo build` if missing)
-  as `nucleoid --json <file>`. Start every file with `canvas_width = <columns>`
-  and `canvas_height = <rows>` of the pair's `input_matrix`, and leave a blank
-  line between its parts. For `input_value` the file then holds
-  `class_declaration` and the implementation. For output states, run
-  `class_declaration`, all declarations and all of the same pair's
+  `arc/agentic/src/nucleoid/`, run the Nucleoid executable
+  (`NUCLEOID_EXECUTABLE`, else the debug build in `target/debug/`; build it
+  with `cargo build` if missing) as `nucleoid --json <file>`. Start every file
+  with `canvas_width = <columns>` and `canvas_height = <rows>` of the pair's
+  `input_matrix`, and leave a blank line between its parts. For `input_value`
+  the file then holds `class_declaration` and the implementation. For output
+  states, run `class_declaration`, all declarations and all of the same pair's
   implementations together, followed by `Object[:]`, and copy each object's
   result by its ID.
   Population-dependent rules must see the entire world, not an isolated
@@ -390,7 +390,7 @@ introduces no dataset and does not change the reporting list.
 Apart from the single dataset, README paragraph, reporting-list update, and
 regenerated `arc/dataset.pdf`, change nothing else: no other datasets, puzzle
 data, or TypeScript in `arc/`, and nothing of the solver's agent in
-`arc/v1/agent/`. Preserve all shared genesis files. When
+`arc/agentic/agent/`. Preserve all shared genesis files. When
 the solver would need a change to use the dataset, suggest it in the handoff
 instead. Do not run the solver or make LLM calls, read `.env`, change
 versions, spawn agents, start a NUC, commit, or push.
