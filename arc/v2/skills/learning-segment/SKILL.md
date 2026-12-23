@@ -22,11 +22,13 @@ Cells keep their colors and their places. Every nonzero cell of the input belong
 
 ## The tool
 
-Call `learning_segment` with the pair's number as `pair` and the entries as `instances`. The tool checks the sizes, names each object and measures it. Its answer lists the objects in your order, each with:
+Call `learning_segment` with the pair's number as `pair` and the entries as `instances`. The tool checks the sizes, refuses a cell that the input does not have there, names each object and measures it. Its answer lists the objects in your order, each with:
 
 - `instance_name`, the name the object has from now on;
 - `input_measurement`: `x` and `y`, the column and row of the top-left cell of the object's bounding box in the input, counted from 0; `width` and `height`, the size of that box; and `volume`, the number of its cells;
 - `input_crop_matrix`, its cells cropped to that box;
 - `input_silhouette_matrix`, the cropped cells with a letter for each color, `A` for the color with the most cells.
+
+An `uncovered_cells` in `checks` says that nonzero cells of the input are in no object: `actual` has their `count` and the first of them in `cells`, each as `[x, y]`. Segment the pair again with those cells in its objects.
 
 Segmenting a pair again replaces its objects, under new names.

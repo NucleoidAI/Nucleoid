@@ -32,6 +32,13 @@ export function validate(output_instance_matrix: Grid, output_value: State) {
   return { validated: mismatches.length === 0, output_measurement, mismatches };
 }
 
+export function disagreements(matrix: Grid, state: State) {
+  const { mismatches, output_measurement } = validate(matrix, state);
+  return output_measurement.volume === 0
+    ? mismatches.filter(({ property }) => property === "volume")
+    : mismatches;
+}
+
 export function compose(
   instances: readonly (Draft & { output_instance_matrix: Grid })[],
   rules: Rules,

@@ -19,6 +19,8 @@ Draw the object as its `output_value` describes it, the way training objects wit
 
 Call `prediction_render` with `instance_name` and the drawing as `output_instance_matrix`, a matrix of any size. The answer has `output_measurement`: where the placed drawing lies, how large it is and how many cells it has.
 
-For a synthesized copy the tool also compares that measurement with the copy's output state, in `x`, `y`, `width`, `height` and `volume`, and `validated` says whether they agree. A copy has one drawing: one that does not agree is dropped. With the last drawing of a pair's copies, the answer has `synthesized`, the pair that the validated copies make.
+The tool compares that measurement with the object's output state, in `x`, `y`, `width`, `height` and `volume`.
 
-Drawing a test object again replaces its drawing.
+For a synthesized copy, `validated` says whether they agree. A copy has one drawing: one that does not agree is dropped. With the last drawing of a pair's copies, the answer has `synthesized`, the pair that the validated copies make.
+
+For a test object, `checks` lists what differs. A `drawing_mismatch` has the value of the output state as `expected` and that of the drawing as `actual`: the drawing or the state is not right yet. Drawing a test object again replaces its drawing.

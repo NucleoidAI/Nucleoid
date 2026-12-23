@@ -446,6 +446,21 @@ export function test_output_composed({ instances, output_matrix }) {
   ]);
 }
 
+export function open_checks({ checks }) {
+  const label = (text: string) => ({ [inspect.custom]: () => text });
+  terminal.table(
+    "Open checks",
+    ["check", "at", "expected", "found"],
+    checks.map(({ code, path, expected, actual }) => ({
+      check: label(code),
+      at: label(path.join(" › ")),
+      expected,
+      ...(actual === undefined ? {} : { found: actual }),
+    })),
+    { key: "open_checks", loop: true },
+  );
+}
+
 export function skill_loaded({ skill }: { skill: string }) {
   terminal.step(`Loading the skill · ${skill}`, {
     key: "skill_loaded",

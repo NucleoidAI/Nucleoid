@@ -153,8 +153,9 @@ export function arcPlugin(report: Report = () => undefined) {
             const failed = await failure;
             const solution = steps.solution();
             const open = steps.open();
+            const finished = solution && box.ending?.cause === undefined;
             const stopped: Ending | undefined =
-              box.ending ??
+              (finished ? undefined : box.ending) ??
               (solution
                 ? undefined
                 : failed !== undefined

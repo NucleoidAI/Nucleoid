@@ -44,17 +44,19 @@ Work through three stages.
 
 Calls you make together are carried out one at a time, in the order you write them, so one step's calls for several objects can go together.
 
-You are done when every test input has a prediction. Say so in one sentence and stop.
+You are done when every test input has a prediction: the predictions are frozen then, and no step changes them. Say so in one sentence and stop.
 
 ## Answers
 
 Every tool answers with one JSON document.
 
 - `{"ok": true, ...}` carries the step's result. Its `open` lists what still has work, by skill: the world model (`world_model`), the training pairs (`pairs`), the objects (`instances`), the training pairs whose copies wait (`synthesized`), the test inputs (`tests`) and the groups (`groups`) that the skill's step has no result for yet. Every test input has a prediction once `open` has no `prediction-compose`.
-- `{"ok": false, "error": ..., "issues": [...]}` refuses the call and changes nothing. Each issue has a `code` and the `path` of the argument it is about, and sometimes `expected`: what would be accepted, or the skill and the targets that must come first. A `nucleoid_error` carries Nucleoid's `diagnostic`.
+- Some of these answers have `checks`: what does not agree with the puzzle yet. Each check has a `code` and the `path` of what it is about, with `expected` and `actual`.
+- `{"ok": false, "error": ..., "issues": [...]}` refuses the call and changes nothing. Each issue has a `code` and the `path` of the argument it is about, and sometimes `expected`: what would be accepted, or the skill and the targets that must come first. `actual` is what was found instead. A `nucleoid_error` carries Nucleoid's `diagnostic`.
 
 ## When a step fails
 
 - Correct what the issues of a refused call name, and call again. The same call gets the same refusal, and the third same refusal in a row ends the run.
+- An open check refuses nothing until `prediction_compose`, but it says that the objects, the rules or the drawing are not right yet: correct them before you go on. When a check cannot be closed and you hold the world model to be right, leave it open: `prediction_compose` has an `override`.
 - When the cause lies in an earlier step, run that step again: the object's implementation, the objects of the pair or of the group, or the world model. A step run again replaces its earlier result and clears what was built on it, so follow `open` afterwards.
 - Synthesis has one try. A copy that fails is dropped, and the answer says so under `dropped`: leave it, repeat nothing for it, and go on. A pair is copied once. A dropped copy never stands in the way of a prediction.

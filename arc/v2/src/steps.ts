@@ -22,6 +22,7 @@ import {
 } from "./types.ts";
 
 const maxCanvasSide = 1_000;
+const cellLimit = 8;
 
 interface Entry extends Draft {
   implementation?: string;
@@ -67,6 +68,7 @@ type Located =
 export interface Carried {
   result: Record<string, unknown>;
   display: Display[];
+  checks?: Issue[];
   scope: Scope;
   failed?: Fault;
   cause?: unknown;
@@ -148,6 +150,81 @@ function sized(matrix: Grid, canvas: Grid, path: Issue["path"]): Issue[] {
   return matrix.length === height && (matrix[0]?.length ?? 0) === width
     ? []
     : [{ code: "size_mismatch", path, expected: { width, height } }];
+}
+
+function foreign(
+  instances: readonly { input_instance_matrix: Grid }[],
+  grid: Grid,
+): Issue[] {
+  return instances.flatMap(({ input_instance_matrix }, index) =>
+    input_instance_matrix
+      .flatMap((row, y) =>
+        row.map((actual, x) => ({
+          code: "cell_mismatch",
+          path: ["instances", index, "input_instance_matrix", y, x],
+          expected: grid[y][x],
+          actual,
+        })),
+      )
+      .filter(({ expected, actual }) => actual !== 0 && actual !== expected)
+      .slice(0, cellLimit),
+  );
+}
+
+function uncovered(
+  grid: Grid,
+  objects: readonly Entry[],
+  path: Issue["path"],
+): Issue[] {
+  const cells = grid.flatMap((row, y) =>
+    row.flatMap((cell, x) =>
+      cell === 0 ||
+      objects.some((entry) => entry.input_instance_matrix[y][x] !== 0)
+        ? []
+        : [[x, y]],
+    ),
+  );
+  const actual = { count: cells.length, cells: cells.slice(0, cellLimit) };
+  return cells.length > 0
+    ? [{ code: "uncovered_cells", path, expected: 0, actual }]
+    : [];
+}
+
+function replayed(
+  { input_matrix, objects = [] }: TrainingPair,
+  number: number,
+): Issue[] {
+  const path = ["train", number];
+  return [
+    ...uncovered(input_matrix, objects, [...path, "input_matrix"]),
+    ...objects.flatMap(
+      ({ instance_name, output_instance_matrix, output_value }) => {
+        if (!output_value) return [];
+        return augmentation
+          .disagreements(output_instance_matrix, output_value)
+          .map(({ property, measured }) => ({
+            code: "state_mismatch",
+            path: [...path, instance_name, "output_value", property],
+            expected: measured,
+            actual: output_value[property],
+          }));
+      },
+    ),
+  ];
+}
+
+function misdrawn(
+  { instance_name, output_instance_matrix, output_value }: Drawn,
+  number: number,
+): Issue[] {
+  return augmentation
+    .disagreements(output_instance_matrix, output_value)
+    .map(({ property, measured }) => ({
+      code: "drawing_mismatch",
+      path: ["test", number, instance_name, "output_measurement", property],
+      expected: output_value[property],
+      actual: measured,
+    }));
 }
 
 function described({ instance_name, input_instance_matrix }: Draft) {
@@ -476,6 +553,10 @@ export class Steps {
     if (issues.length > 0) {
       throw new Refusal({ error: "size_mismatch", issues }, scope);
     }
+    const cells = foreign(input.instances, input_matrix);
+    if (cells.length > 0) {
+      throw new Refusal({ error: "cell_mismatch", issues: cells }, scope);
+    }
     const objects = input.instances.map((mask) => ({
       instance_name: this.name(),
       ...mask,
@@ -494,6 +575,7 @@ export class Steps {
           instances: objects,
         },
       ],
+      checks: replayed(pair, input.pair),
       scope,
     };
   }
@@ -621,6 +703,7 @@ export class Steps {
           objects: states,
         },
       ],
+      checks: replayed(pair, number),
       scope,
     };
   }
@@ -749,17 +832,14 @@ export class Steps {
       }
       entry.output_instance_matrix = output_instance_matrix;
       test.prediction = undefined;
+      const instance = { ...entry, output_instance_matrix, output_value };
       return {
         result: {
           instance_name,
           output_measurement: augmentation.measure(output_instance_matrix),
         },
-        display: [
-          {
-            kind: "drawing",
-            instance: { ...entry, output_instance_matrix, output_value },
-          },
-        ],
+        display: [{ kind: "drawing", instance }],
+        checks: misdrawn(instance, number),
         scope,
       };
     }
@@ -877,6 +957,10 @@ export class Steps {
     if (issues.length > 0) {
       throw new Refusal({ error: "size_mismatch", issues }, scope);
     }
+    const cells = foreign(input.instances, test.input_matrix);
+    if (cells.length > 0) {
+      throw new Refusal({ error: "cell_mismatch", issues: cells }, scope);
+    }
     const objects = input.instances.map((mask) => ({
       instance_name: this.name(),
       ...mask,
@@ -898,11 +982,17 @@ export class Steps {
           instances: objects,
         },
       ],
+      checks: uncovered(group.input_matrix, this.objects(test), [
+        "test",
+        input.test,
+        "group",
+        input.group,
+      ]),
       scope,
     };
   }
 
-  compose(input: { test: number }): Carried {
+  compose(input: { test: number; override?: boolean }): Carried {
     const scope: Scope = { stage: "prediction", test_number: input.test };
     const test = this.test(input.test, scope);
     const rules = this.model(scope);
@@ -917,6 +1007,32 @@ export class Steps {
       const expected = { skill: "prediction-render", instances: undrawn };
       throw refuse("missing_drawing", ["test"], scope, expected);
     }
+    const checks: Issue[] = [
+      ...this.pairs.flatMap((pair, index) => {
+        const number = index + 1;
+        if (pair.objects?.every((entry) => entry.output_value)) {
+          return replayed(pair, number);
+        }
+        const code = "missing_output_state";
+        const expected = { skill: "object-execute", pairs: [number] };
+        return [{ code, path: ["train", number], expected }];
+      }),
+      ...(test.groups ?? []).flatMap((group, index) =>
+        uncovered(group.input_matrix, objects, [
+          "test",
+          input.test,
+          "group",
+          index + 1,
+        ]),
+      ),
+      ...instances.flatMap((instance) => misdrawn(instance, input.test)),
+    ];
+    if (checks.length > 0 && !input.override) {
+      throw new Refusal(
+        { error: "checks_open", issues: checks, override: "available" },
+        scope,
+      );
+    }
     const { input_matrix } = test;
     let result: Grid = Matrix.pad(
       [],
@@ -930,9 +1046,11 @@ export class Steps {
     }
     const output_matrix: Grid = Matrix.canvas(result, rules.output_canvas);
     test.prediction = output_matrix;
+    const frozen = this.solution() !== undefined;
     return {
-      result: { test: input.test, output_matrix },
+      result: { test: input.test, output_matrix, frozen },
       display: [{ kind: "prediction", instances, output_matrix }],
+      checks,
       scope,
     };
   }
@@ -945,6 +1063,7 @@ export class Steps {
   }
 
   open(): Record<string, unknown> {
+    if (this.solution()) return {};
     const train = this.pairs.map((pair, index) => ({
       pair,
       number: index + 1,

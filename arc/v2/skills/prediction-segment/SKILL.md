@@ -21,6 +21,6 @@ Cells keep their colors, and every nonzero cell of the group belongs to exactly 
 
 ## The tool
 
-Call `prediction_segment` with the test input's number as `test`, the group's number as `group` and the entries as `instances`. The tool checks the sizes, names each object and measures it. Its answer lists the objects as `learning_segment` does: `instance_name`, `input_measurement`, `input_crop_matrix` and `input_silhouette_matrix`.
+Call `prediction_segment` with the test input's number as `test`, the group's number as `group` and the entries as `instances`. The tool checks the sizes, refuses a cell that the input does not have there, names each object and measures it. Its answer lists the objects as `learning_segment` does: `instance_name`, `input_measurement`, `input_crop_matrix` and `input_silhouette_matrix`. An `uncovered_cells` in `checks` says that nonzero cells of the group are in no object: segment the group again with those cells in its objects.
 
 Segmenting a group again replaces its objects, under new names, and clears the output states and the drawings of the test input.

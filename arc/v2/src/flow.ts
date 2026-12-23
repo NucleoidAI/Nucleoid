@@ -143,6 +143,7 @@ export class Flow {
       arguments: call.arguments,
       outcome,
       error: fault,
+      checks: call.checks,
     });
     if (fault) {
       this.attempts.push({
@@ -161,6 +162,9 @@ export class Flow {
       this.enter(call.scope);
       for (const display of call.display) {
         this.show(display);
+      }
+      if (call.checks?.length) {
+        milestone.open_checks({ checks: call.checks });
       }
     }
     const detail = { number, tool, outcome, error: fault?.error };

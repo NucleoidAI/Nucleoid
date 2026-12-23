@@ -3760,8 +3760,8 @@ flowchart LR
         end
         subgraph ANSWER["One JSON answer"]
             direction TB
-            yes["CODE · <b>ok: true</b><br/>Result, open work. A failed copy is dropped"]
-            no["CODE · <b>ok: false</b><br/>Refused: error, issues. Nothing changes. Third time in a row for a call: repeated_refusal"]
+            yes["CODE · <b>ok: true</b><br/>Result, open checks, open work. A failed copy is dropped. The last prediction freezes the answer"]
+            no["CODE · <b>ok: false</b><br/>Refused: error, issues. Nothing changes. Third time in a row for a call: repeated_refusal. checks_open: the agent corrects a step or passes override"]
         end
         carry --> TOOLS --> ANSWER
     end
@@ -3784,10 +3784,10 @@ flowchart LR
         dif["CODE · <b>Flow.compare</b><br/>First use of the expected grids: the wrong cells. log.complete saves them"]
         ok(["Exit status: wrong cells, at<br/>most 255. 0: exact match"])
         ses --> LOOP
-        LOOP -->|idle| every
-        LOOP -.->|"interrupted:<br/>timeout after one hour,<br/>repeated_refusal,<br/>execution_failed,<br/>report_failed"| pfail
+        LOOP -->|"idle, or interrupted:<br/>a step after the freeze,<br/>timeout after one hour,<br/>repeated_refusal"| every
+        LOOP -.->|"interrupted:<br/>execution_failed,<br/>report_failed"| pfail
         every -->|yes| dif
-        every -.->|"no: incomplete,<br/>step_limit or<br/>session_failed"| pfail
+        every -.->|"no: incomplete,<br/>step_limit, timeout,<br/>repeated_refusal or<br/>session_failed"| pfail
         dif --> ok
     end
 
@@ -3830,19 +3830,24 @@ In v2, `src/plugin.ts` registers the skills and the tools and answers the
 one call, `arc.solve`. OpenCode decides the order: it asks the model, loads
 the instructions in `skills/*/SKILL.md` when the model calls `skill`, and
 hands each step call to `src/tools.ts`, which carries the calls out one at a
-time through `src/steps.ts`. An answer lists the work that is still open,
-and a refusal changes nothing. The plugin reports each call as an event, and
-`src/flow.ts` turns it into milestones in `src/lib/milestone.ts` and into
-entries of v2's own `src/lib/run-log.ts`.
+time through `src/steps.ts`. An answer lists the work and the checks that
+are still open, and a refusal changes nothing. `prediction_compose` refuses
+while a check is open, unless the agent passes `override`. The plugin
+reports each call as an event, and `src/flow.ts` turns it into milestones in
+`src/lib/milestone.ts` and into entries of v2's own `src/lib/run-log.ts`.
 
 The session goes idle when the model answers without a call, at the agent's
 step limit, or when OpenCode cannot reach the model. `solve` then returns a
 grid for every test input, or fails and names the work that was left. The
 plugin interrupts the session at the third refusal in a row of the same
 call, when a step fails for a reason outside its call, when the terminal or
-the log cannot take an event, and after one hour. The runner waits one
-minute longer for the plugin's answer. See [v2's steps](v2/README.md#steps)
-and its [bounds](v2/README.md#bounds-and-failures).
+the log cannot take an event, and after one hour. The last prediction
+freezes the answer: no step changes it, the plugin interrupts the session
+when the agent goes on with another step, and `solve` returns the grids even
+when the steps or the hour run out. The runner waits one minute longer for
+the plugin's answer. See [v2's steps](v2/README.md#steps), its
+[checks](v2/README.md#checks) and its
+[bounds](v2/README.md#bounds-and-failures).
 
 #### Printable version
 

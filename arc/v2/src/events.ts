@@ -4,12 +4,14 @@ export interface Issue {
   code: string;
   path: (string | number)[];
   expected?: unknown;
+  actual?: unknown;
 }
 
 export interface Fault {
   error: string;
   issues: Issue[];
   diagnostic?: string;
+  override?: "available";
 }
 
 export type Stage = "learning" | "synthesis" | "prediction";
@@ -120,6 +122,7 @@ export interface Call {
   exception?: unknown;
   scope?: Scope;
   display: Display[];
+  checks?: Issue[];
   snapshot: Snapshot;
 }
 

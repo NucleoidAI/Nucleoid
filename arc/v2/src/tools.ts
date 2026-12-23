@@ -119,7 +119,13 @@ const GroupInput = z.strictObject({
     .describe("Every object of the group."),
 });
 
-const ComposeInput = z.strictObject({ test: Test });
+const ComposeInput = z.strictObject({
+  test: Test,
+  override: z
+    .boolean()
+    .optional()
+    .describe("`true` composes the prediction although checks are open."),
+});
 
 interface Definition {
   readonly name: string;
@@ -171,7 +177,7 @@ const definitions: readonly Definition[] = [
     name: "learning_segment",
     skill: "learning-segment",
     description:
-      "Sets the objects of one training pair: each object's cells in the input and in the output, as matrices of the grids' sizes. Names and measures each object. Replaces the objects that pair had.",
+      "Sets the objects of one training pair: each object's cells in the input and in the output, as matrices of the grids' sizes. Refuses a cell that the input does not have there. Names and measures each object, and `checks` names the nonzero input cells that no object has. Replaces the objects that pair had.",
     input: SegmentInput,
     carry: (steps, input) => steps.segment(input),
   }),
@@ -187,7 +193,7 @@ const definitions: readonly Definition[] = [
     name: "object_execute",
     skill: "object-execute",
     description:
-      "Runs the rules of the world model over the objects of one training pair, over the synthesized copies of one training pair, or over the objects of one test input. Answers with each object's output state.",
+      "Runs the rules of the world model over the objects of one training pair, over the synthesized copies of one training pair, or over the objects of one test input. Answers with each object's output state. For the objects of a training pair, `checks` compares it with their cells in the training output.",
     input: ExecuteInput,
     carry: (steps, input) => steps.execute(input),
   }),
@@ -203,7 +209,7 @@ const definitions: readonly Definition[] = [
     name: "prediction_render",
     skill: "prediction-render",
     description:
-      "Sets the output drawing of one test object or of one synthesized copy. The drawing is cropped and placed at the `x` and `y` of the object's output state. A copy's drawing is checked against its output state.",
+      "Sets the output drawing of one test object or of one synthesized copy. The drawing is cropped and placed at the `x` and `y` of the object's output state. The placed drawing is checked against that state.",
     input: RenderInput,
     carry: (steps, input) => steps.render(input),
   }),
@@ -219,7 +225,7 @@ const definitions: readonly Definition[] = [
     name: "prediction_segment",
     skill: "prediction-segment",
     description:
-      "Sets the objects of one group of a test input: each object's cells, as a matrix of the input's size. Names and measures each object. Replaces the objects that group had.",
+      "Sets the objects of one group of a test input: each object's cells, as a matrix of the input's size. Refuses a cell that the input does not have there. Names and measures each object, and `checks` names the nonzero cells of the group that no object has. Replaces the objects that group had.",
     input: GroupInput,
     carry: (steps, input) => steps.segmentGroup(input),
   }),
@@ -227,7 +233,7 @@ const definitions: readonly Definition[] = [
     name: "prediction_compose",
     skill: "prediction-compose",
     description:
-      "Merges the drawings of one test input's objects in order, frames the result as the world model says, and keeps it as the prediction of that test input.",
+      "Merges the drawings of one test input's objects in order, frames the result as the world model says, and keeps it as the prediction of that test input. Refused while checks are open, unless `override` is `true`. Once every test input has a prediction, all of them are frozen.",
     input: ComposeInput,
     carry: (steps, input) => steps.compose(input),
   }),
@@ -284,6 +290,13 @@ export class Toolbox {
     } catch (error) {
       this.end({ error: "report_failed", cause: error });
     }
+    const further =
+      event.type === "skill" ||
+      event.type === "tool_failed" ||
+      (event.type === "call" && event.outcome === "refused");
+    if (further && this.steps.solution()) {
+      this.end({ error: "prediction_frozen" });
+    }
   }
 
   call(definition: Definition, input: unknown): Promise<string> {
@@ -307,21 +320,24 @@ export class Toolbox {
     let answer: Answer;
     let result: Pick<
       Call,
-      "outcome" | "fault" | "exception" | "scope" | "display"
+      "outcome" | "fault" | "exception" | "scope" | "display" | "checks"
     >;
     try {
       if (this.ending) throw new Refusal({ error: "run_ended", issues: [] });
-      const { failed, cause, scope, display, ...carried } = await carry(
+      if (steps.solution())
+        throw new Refusal({ error: "prediction_frozen", issues: [] });
+      const { failed, cause, scope, display, checks, ...carried } = await carry(
         steps,
         input,
       );
-      answer = { ok: true, ...carried.result, open: steps.open() };
+      answer = { ok: true, ...carried.result, checks, open: steps.open() };
       result = {
         outcome: failed ? "failed" : "ok",
         fault: failed,
         exception: cause,
         scope,
         display,
+        checks,
       };
       this.refused = "";
     } catch (error) {

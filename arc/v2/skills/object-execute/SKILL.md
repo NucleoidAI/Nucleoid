@@ -19,4 +19,6 @@ Call `object_execute` with one of:
 
 The answer lists each object's `instance_name` with its `output_value`: the object's state after the rules, with the `x` and `y` where its output is drawn. A diagnostic refuses the call: correct the object or the rule that it names, and run the rules again.
 
+For the objects of a training pair, `checks` compares each output state with the object's cells in the training output, in `x`, `y`, `width`, `height` and `volume`, or in `volume` alone when the object leaves the output. A `state_mismatch` has what the cells measure as `expected` and what the rules gave as `actual`: the rules or the objects are not right yet. Correct the world model, the pair's objects or their implementations, and run the rules again before you go on.
+
 The copies of a pair have one run: a diagnostic drops them.

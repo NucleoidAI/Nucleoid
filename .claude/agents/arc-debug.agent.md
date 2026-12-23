@@ -166,7 +166,9 @@ codes, and "Bounds and failures" there the errors that end a run.
    `arguments` and `outcome`. `ok` was carried out. `refused` changed
    nothing. `failed` dropped a synthesized copy, or ended the run with
    `execution_failed`. The last two have `error`: its code, its `issues` with
-   `code`, `path` and `expected`, and Nucleoid's `diagnostic`.
+   `code`, `path`, `expected` and `actual`, and Nucleoid's `diagnostic`.
+   `checks` lists what did not agree with the puzzle at that point. A
+   `prediction_compose` that went through with some was overridden.
 2. `attempts[]`: the refused and the failed calls again, by `call` number,
    each `REJECTED`, and a failed one with its `exception`.
 3. `skills[]`: the skills the agent loaded, in order. A tool that `calls`
@@ -180,17 +182,21 @@ codes, and "Bounds and failures" there the errors that end a run.
    several. A completed run adds `test_output_matrix` to each, and
    `difference` at the top level: the sum over the test inputs.
 7. `session`: OpenCode's `outcome`, the model `requests`, `open`, the work
-   that was left, by skill, and for a failed run its `error`. The top-level
-   `outcome` of a failed run holds only that run's `error`.
+   that was left, by skill, and for a failed run its `error`. A completed
+   run can be `interrupted`: its agent went on after the last prediction,
+   which freezes the answer. The top-level `outcome` of a failed run holds
+   only that run's `error`.
 8. `events`: `usage`, `skill`, `remark`, `call`, `retry`, `tool_failed` and
    `ended`, as they arrived. `usage` at the top level sums the requests.
 
 Replay as for the fixed pipeline, with `arc/v2/src/nucleoid.ts`,
 `arc/v2/src/augmentation.ts` and `arc/v2/src/lib/Matrix.ts`. The conduct
 check applies: compare the order of `calls` and `skills` with
-`arc/v2/skills/solve/SKILL.md` and the skill of each step. v2's tools do not
-compare a state with an object's cells, and they have no `checks` and no
-`kind` findings, so the training replay below is yours to make.
+`arc/v2/skills/solve/SKILL.md` and the skill of each step. "Checks" in
+`arc/v2/README.md` says what v2's `checks` compare; when no call has the
+field, the log is older than they are. v2 has no `kind` findings and does
+not compare the merged output objects with the pair's output, so those parts
+of the checks below are yours to make.
 
 ## Checks
 

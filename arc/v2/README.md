@@ -69,9 +69,10 @@ exits with 1.
    answers without a tool call or a [bound](#bounds-and-failures) ends the
    session. The agent loads skills with OpenCode's own `skill` tool and
    calls the plugin's step tools.
-6. **The result.** When the session goes idle, `solve` returns one output
-   grid for each test input. When a test input has no prediction, it fails
-   with an error code and with what was still open.
+6. **The result.** When the session goes idle, or when the agent goes on
+   after its last prediction, `solve` returns one output grid for each test
+   input. When a test input has no prediction, it fails with an error code
+   and with what was still open.
 7. **The score.** Only now does the runner read the expected test outputs.
    `src/flow.ts` compares them with the predictions and finishes the log.
 
@@ -85,18 +86,18 @@ OpenCode lists it for the model with its description. One more skill,
 `solve`, comes with the message: it gives the order of the steps below and
 tells the agent to load a step's skill when it first reaches the step.
 
-| Reference function, in flow order                                                    | Skill                     | Tool                      | The agent gives                                               | The tool does                                                                                                                                                                 |
-| ------------------------------------------------------------------------------------ | ------------------------- | ------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `learning.induce`                                                                    | `learning-induce`         | `learning_induce`         | The class declaration, the declarations and the output canvas | Runs the class and the rules in Nucleoid without objects, so that a diagnostic refuses the call, and keeps the world model                                                    |
-| `learning.segment`                                                                   | `learning-segment`        | `learning_segment`        | A training pair and its objects, as full-size masks           | Checks the sizes, names each object, measures it with `Matrix.measure`, and answers with its name, measurements, crop and silhouette                                          |
-| `object.orientation`                                                                 | `object-orientation`      | none                      | Nothing                                                       | The agent decides the orientation that the object's implementation passes                                                                                                     |
-| `object.implementation`, `learning.instantiate`, `prediction.instantiate`            | `object-implementation`   | `object_implementation`   | An instance name and its implementation                       | Runs the class and the implementation in Nucleoid and answers with the input state                                                                                            |
-| `object.execute`, `object.attach`                                                    | `object-execute`          | `object_execute`          | A training pair, the copies of a pair, or a test input        | Runs the rules over those objects with `Object[:]` and answers with their output states                                                                                       |
-| `augmentation.synthesize`                                                            | `augmentation-synthesize` | `augmentation_synthesize` | A training pair                                               | Copies each object of the pair, moved one cell right and one down and turned 90°, onto one shared canvas, names each copy `<name>s0`, measures it and answers with the copies |
-| `prediction.render`, `augmentation.validate`, `augmentation.compose`, `Matrix.merge` | `prediction-render`       | `prediction_render`       | An instance name and its output drawing                       | Crops the drawing and places it at the `x` and `y` of the output state. A copy is validated against its output state, and the pair's last copy composes the synthesized pair  |
-| `prediction.separate`                                                                | `prediction-separate`     | `prediction_separate`     | A test input                                                  | `Matrix.separate(input, 8, false, 0)`, and answers with the groups                                                                                                            |
-| `prediction.segment`                                                                 | `prediction-segment`      | `prediction_segment`      | A test input, a group and its objects, as full-size masks     | Checks, names and measures them as for training                                                                                                                               |
-| `Matrix.merge`, `Matrix.canvas`                                                      | `prediction-compose`      | `prediction_compose`      | A test input                                                  | Merges the drawings in the order of the objects, applies `EXACT` or `FIT`, and keeps the result as the prediction of that input                                               |
+| Reference function, in flow order                                                    | Skill                     | Tool                      | The agent gives                                               | The tool does                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------ | ------------------------- | ------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `learning.induce`                                                                    | `learning-induce`         | `learning_induce`         | The class declaration, the declarations and the output canvas | Runs the class and the rules in Nucleoid without objects, so that a diagnostic refuses the call, and keeps the world model                                                                                        |
+| `learning.segment`                                                                   | `learning-segment`        | `learning_segment`        | A training pair and its objects, as full-size masks           | Checks the sizes and the cells, names each object, measures it with `Matrix.measure`, and answers with its name, measurements, crop and silhouette                                                                |
+| `object.orientation`                                                                 | `object-orientation`      | none                      | Nothing                                                       | The agent decides the orientation that the object's implementation passes                                                                                                                                         |
+| `object.implementation`, `learning.instantiate`, `prediction.instantiate`            | `object-implementation`   | `object_implementation`   | An instance name and its implementation                       | Runs the class and the implementation in Nucleoid and answers with the input state                                                                                                                                |
+| `object.execute`, `object.attach`                                                    | `object-execute`          | `object_execute`          | A training pair, the copies of a pair, or a test input        | Runs the rules over those objects with `Object[:]` and answers with their output states, those of a training pair compared with the objects' output cells                                                         |
+| `augmentation.synthesize`                                                            | `augmentation-synthesize` | `augmentation_synthesize` | A training pair                                               | Copies each object of the pair, moved one cell right and one down and turned 90°, onto one shared canvas, names each copy `<name>s0`, measures it and answers with the copies                                     |
+| `prediction.render`, `augmentation.validate`, `augmentation.compose`, `Matrix.merge` | `prediction-render`       | `prediction_render`       | An instance name and its output drawing                       | Crops the drawing, places it at the `x` and `y` of the output state and compares it with that state. A copy that differs is dropped, and the pair's last copy composes the synthesized pair                       |
+| `prediction.separate`                                                                | `prediction-separate`     | `prediction_separate`     | A test input                                                  | `Matrix.separate(input, 8, false, 0)`, and answers with the groups                                                                                                                                                |
+| `prediction.segment`                                                                 | `prediction-segment`      | `prediction_segment`      | A test input, a group and its objects, as full-size masks     | Checks, names and measures them as for training                                                                                                                                                                   |
+| `Matrix.merge`, `Matrix.canvas`                                                      | `prediction-compose`      | `prediction_compose`      | A test input and, to pass over open checks, `override`        | Merges the drawings in the order of the objects, applies `EXACT` or `FIT`, and keeps the result as the prediction of that input. Refused while a [check](#checks) is open. The last prediction freezes the answer |
 
 - Copies and test objects go through `object-orientation`,
   `object-implementation`, `object-execute` and `prediction-render` like
@@ -104,7 +105,8 @@ tells the agent to load a step's skill when it first reaches the step.
 - Every test input is solved. The reference solver solves the first.
 - An object is named `o` and twelve digits, from one counter for the run.
 - The order is the agent's. A tool refuses only what it cannot carry out,
-  such as rules run before a world model exists.
+  such as rules run before a world model exists, and a prediction while a
+  [check](#checks) is open.
 - Calls that the model makes together are carried out one at a time, in the
   order it wrote them.
 
@@ -119,8 +121,8 @@ Every request of the session carries these parts. The sizes are those of
 | Part           | Content                                                                                             | Characters        |
 | -------------- | --------------------------------------------------------------------------------------------------- | ----------------- |
 | System message | The agent's `system` text from `opencode.json`, then what OpenCode adds                             | 4,562             |
-| User message   | The skill `solve` in OpenCode's frame, then the JSON document                                       | 5,380 and 240,267 |
-| Tools          | The nine step tools and OpenCode's `skill`, each with a description and the schema of its arguments | 8,666             |
+| User message   | The skill `solve` in OpenCode's frame, then the JSON document                                       | 5,937 and 240,267 |
+| Tools          | The nine step tools and OpenCode's `skill`, each with a description and the schema of its arguments | 9,227             |
 | Conversation   | What the model wrote and called before, and an answer for each call                                 | grows             |
 
 The JSON document, here shortened:
@@ -158,13 +160,13 @@ document is the same, character for character.
 A step tool answers with one JSON document and no prose:
 
 ```text
-{"ok":true,"pair":1,"instances":[{"instance_name":"o000000000000","input_measurement":{"x":1,"y":1,"width":2,"height":2,"volume":3},"input_crop_matrix":[[8,0],[8,8]],"input_silhouette_matrix":[["A",0],["A","A"]]}],"open":{"learning-segment":{"pairs":[2]},"object-implementation":{"instances":["o000000000000"]}}}
+{"ok":true,"pair":1,"instances":[{"instance_name":"o000000000000","input_measurement":{"x":1,"y":1,"width":2,"height":2,"volume":3},"input_crop_matrix":[[8,0],[8,8]],"input_silhouette_matrix":[["A",0],["A","A"]]}],"checks":[],"open":{"learning-segment":{"pairs":[2]},"object-implementation":{"instances":["o000000000000"]}}}
 {"ok":false,"error":"missing_world_model","issues":[{"code":"missing_world_model","path":[],"expected":{"skill":"learning-induce"}}]}
 {"ok":false,"error":"nucleoid_error","issues":[{"code":"nucleoid_error","path":[]}],"diagnostic":"SyntaxError: Unexpected ':' (line 19, column 20)"}
 ```
 
-`{"ok": true}` carries the step's result and `open`: what still has work, by
-skill.
+`{"ok": true}` carries the step's result, for some steps their
+[`checks`](#checks), and `open`: what still has work, by skill.
 
 | Skill in `open`           | Targets                         | Listed while                                                                                                                                     |
 | ------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -180,21 +182,51 @@ skill.
 
 `{"ok": false}` refuses the call and changes nothing. Each issue has a
 `code`, the `path` of the argument it is about and, where it helps,
-`expected`. Nucleoid's diagnostic has a field of its own.
+`expected` and `actual`. Nucleoid's diagnostic has a field of its own.
 
-| Error                                                                                                                                             | Refuses                                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `invalid_arguments`                                                                                                                               | Arguments that do not match the tool's schema                                           |
-| `unknown_pair`, `unknown_test`, `unknown_group`, `unknown_instance`                                                                               | A number or a name that the run does not have                                           |
-| `missing_world_model`, `missing_objects`, `missing_groups`, `missing_implementation`, `missing_output_state`, `missing_drawing`, `missing_copies` | A step before the step it builds on; `expected` names that step's skill and its targets |
-| `size_mismatch`                                                                                                                                   | An instance matrix of another size than its grid                                        |
-| `nucleoid_error`                                                                                                                                  | Code that Nucleoid refuses, with its `diagnostic`                                       |
-| `invalid_state`, `unexpected_instance_id`, `invalid_object_count`                                                                                 | States that Nucleoid returns in another shape, under another name or in another number  |
-| `negative_output_position`, `output_canvas_too_large`                                                                                             | A drawing placed left of or above the canvas, or on one of more than 1,000 cells a side |
-| `training_instance`                                                                                                                               | A drawing for a training object, whose output cells are given                           |
-| `already_synthesized`, `already_implemented`, `already_executed`, `already_rendered`, `dropped_copies`, `dropped_instance`                        | A second try at a step of synthesis, or a step for a copy that was dropped              |
-| `run_ended`, `not_running`                                                                                                                        | A call after the run has ended, or while no run is going on                             |
-| `execution_failed`                                                                                                                                | A step that failed for a reason outside the call; it ends the run                       |
+| Error                                                                                                                                             | Refuses                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_arguments`                                                                                                                               | Arguments that do not match the tool's schema                                                                                 |
+| `unknown_pair`, `unknown_test`, `unknown_group`, `unknown_instance`                                                                               | A number or a name that the run does not have                                                                                 |
+| `missing_world_model`, `missing_objects`, `missing_groups`, `missing_implementation`, `missing_output_state`, `missing_drawing`, `missing_copies` | A step before the step it builds on; `expected` names that step's skill and its targets                                       |
+| `size_mismatch`                                                                                                                                   | An instance matrix of another size than its grid                                                                              |
+| `cell_mismatch`                                                                                                                                   | An input instance matrix with a nonzero cell that its grid does not have there; at most eight cells of an instance are listed |
+| `checks_open`                                                                                                                                     | A prediction while a [check](#checks) is open, without `override`; `issues` lists the checks                                  |
+| `nucleoid_error`                                                                                                                                  | Code that Nucleoid refuses, with its `diagnostic`                                                                             |
+| `invalid_state`, `unexpected_instance_id`, `invalid_object_count`                                                                                 | States that Nucleoid returns in another shape, under another name or in another number                                        |
+| `negative_output_position`, `output_canvas_too_large`                                                                                             | A drawing placed left of or above the canvas, or on one of more than 1,000 cells a side                                       |
+| `training_instance`                                                                                                                               | A drawing for a training object, whose output cells are given                                                                 |
+| `already_synthesized`, `already_implemented`, `already_executed`, `already_rendered`, `dropped_copies`, `dropped_instance`                        | A second try at a step of synthesis, or a step for a copy that was dropped                                                    |
+| `run_ended`, `not_running`                                                                                                                        | A call after the run has ended, or while no run is going on                                                                   |
+| `prediction_frozen`                                                                                                                               | A call after every test input has its prediction; it [ends the run](#bounds-and-failures)                                     |
+| `execution_failed`                                                                                                                                | A step that failed for a reason outside the call; it ends the run                                                             |
+
+### Checks
+
+The answers of `learning_segment`, `prediction_segment`, `prediction_compose`,
+`object_execute` for a training pair and `prediction_render` for a test
+object have `checks`: what does not agree with the puzzle yet. As in
+[v1](../v1/README.md#checks), an open check refuses nothing at first:
+
+```text
+{"ok":true,"pair":1,"instances":[{"instance_name":"o000000000000","output_value":{…}}],"checks":[{"code":"state_mismatch","path":["train",1,"o000000000000","output_value","x"],"expected":0,"actual":1}],"open":{…}}
+{"ok":false,"error":"checks_open","issues":[{"code":"state_mismatch","path":["train",1,"o000000000000","output_value","x"],"expected":0,"actual":1}],"override":"available"}
+```
+
+| Check                  | Open while                                                                                                       | `expected`             | `actual`                                                                 |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------ |
+| `uncovered_cells`      | A nonzero cell of a training input or of a test input's group is in no object                                    | `0`                    | The `count` of those cells and the first eight as `cells`, each `[x, y]` |
+| `state_mismatch`       | A training object's output state differs in `x`, `y`, `width`, `height` or `volume` from its cells in the output | What the cells measure | The state's value                                                        |
+| `drawing_mismatch`     | A test object's placed drawing differs in one of them from its output state                                      | The state's value      | What the drawing measures                                                |
+| `missing_output_state` | A training pair has not run under the present rules; only `prediction_compose` lists it                          | The skill and the pair | none                                                                     |
+
+An object without a cell in the output, or in its drawing, is compared in
+`volume` alone. `prediction_compose` takes the checks of every training pair,
+of the test input's groups and of its drawings together and refuses with
+`checks_open` while there is one. A world model can be right all the same,
+for example when it leaves `volume` as it was on purpose. So
+`override: true` composes the prediction anyway, and the answer lists the
+checks that it passed over.
 
 ### Nothing of this machine
 
@@ -221,8 +253,14 @@ and a tool answer reaches the model whole.
 - **Steps.** `steps` of the agent in `opencode.json`, 300, bounds the model
   requests of a run. At the limit OpenCode offers no tools, and a run that
   still lacks a prediction fails with `step_limit`.
-- **Time.** A run has one hour. Then the plugin interrupts the session and
-  the run fails with `timeout`.
+- **Time.** A run has one hour. Then the plugin interrupts the session, and
+  a run that still lacks a prediction fails with `timeout`.
+- **The frozen answer.** Once every test input has a prediction, all of them
+  are final. The last `prediction_compose` answers with `"frozen": true`,
+  and the agent may still say that it is done. When it goes on instead, with
+  a step tool, a skill or a tool that is not on offer, the plugin interrupts
+  the session. The run is completed all the same, and the limits on steps,
+  time and repeated refusals no longer fail it.
 - **No extra requests.** The session has a title from the start, so
   OpenCode asks the model for none.
 - **Repeated refusals.** The third refusal in a row of the same call, with
@@ -230,10 +268,10 @@ and a tool answer reaches the model whole.
 - **An early stop.** A session that goes idle before every test input has a
   prediction fails the run with `incomplete`, or with `session_failed` and
   OpenCode's reason when the model could not be reached.
-- **A step again.** A step that runs again replaces its earlier result and
-  clears what was built on it. A new world model keeps the segmented objects
-  and clears their implementations, states and drawings. Objects segmented
-  again get new names.
+- **A step again.** Until the answer is frozen, a step that runs again
+  replaces its earlier result and clears what was built on it. A new world
+  model keeps the segmented objects and clears their implementations, states
+  and drawings. Objects segmented again get new names.
 - **Synthesis** is the exception. A pair is copied once, and each copy has
   one implementation, one run of the rules with the pair's other copies and
   one drawing. A copy that fails is dropped and never tried again, and a
@@ -254,7 +292,7 @@ step_limit · still open: learning-segment {"pairs":[2]}, object-execute {"pairs
 | ------------------ | --------------------------------------------------------------------------------------- |
 | `incomplete`       | The session went idle with a test input that has no prediction                          |
 | `step_limit`       | The session reached the agent's `steps` with a test input that has no prediction        |
-| `timeout`          | The hour was over                                                                       |
+| `timeout`          | The hour was over with a test input that has no prediction                              |
 | `repeated_refusal` | The same call was refused three times in a row                                          |
 | `session_failed`   | OpenCode could not go on, for example because the key was refused                       |
 | `execution_failed` | A step failed for a reason outside its call, such as a Nucleoid executable that is gone |
@@ -274,9 +312,10 @@ pair with its objects, each object's input, output, implementation and
 state, the states of one execution in one table, each copy and each
 synthesized pair, the groups of a test input, each group with its objects,
 each test object, each drawing beside its input and output state, and the
-composed drawings beside the result. One-line steps outside the groups show
-each skill that the agent loads, what the agent writes, each refused call
-with its error, and the model usage of each request.
+composed drawings beside the result. The checks that a call leaves open
+follow its groups in one table. One-line steps outside the groups show each
+skill that the agent loads, what the agent writes, each refused call with its
+error, and the model usage of each request.
 
 The number in `Attempt <n>` counts the refused calls so far, in learning or
 for that test input, and adds one. With several test inputs, each has a
@@ -287,19 +326,19 @@ for that test input, and adds one. With several test inputs, each has a
 read. Another run of the same puzzle saves the earlier file under
 `logs/history/<id>/`.
 
-| Field                                                                                            | Content                                                                                                                             |
-| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `solver`, `puzzle_id`, `started_at`, `updated_at`, `status`, `stage`                             | As in every solver's log; `stage` is the skill of the last call, and `startup`, `preview`, `opencode` or `session` before the first |
-| `train`                                                                                          | The world model, and each training pair with its `instances` and its `copies`                                                       |
-| `synthesized`                                                                                    | The synthesized pairs                                                                                                               |
-| `calls`                                                                                          | Every call of a step tool: `number`, `tool`, `arguments`, `outcome` and, when it did not go through, `error`                        |
-| `attempts`                                                                                       | The refused and the failed calls, each `REJECTED` with its `error` and, for a failure, its `exception`                              |
-| `skills`                                                                                         | The skills in the order the agent loaded them                                                                                       |
-| `usage`                                                                                          | Requests, prompt, completion and cached tokens, and the session's cost as OpenCode reports it                                       |
-| `test_input_matrix`, `partial_matrices`, `test_instances`, `result_matrix`, `test_output_matrix` | The test input, its groups, objects, prediction and expected output; in `tests` when there are several                              |
-| `session`                                                                                        | How the session ended: OpenCode's `outcome`, the `requests`, the work still `open` and, for a failure, its `error`                  |
-| `events`                                                                                         | The timeline: `usage`, `skill`, `remark`, `call`, `retry`, `tool_failed`, `ended`                                                   |
-| `difference`                                                                                     | The score of a completed run                                                                                                        |
+| Field                                                                                            | Content                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `solver`, `puzzle_id`, `started_at`, `updated_at`, `status`, `stage`                             | As in every solver's log; `stage` is the skill of the last call, and `startup`, `preview`, `opencode` or `session` before the first                                                           |
+| `train`                                                                                          | The world model, and each training pair with its `instances` and its `copies`                                                                                                                 |
+| `synthesized`                                                                                    | The synthesized pairs                                                                                                                                                                         |
+| `calls`                                                                                          | Every call of a step tool: `number`, `tool`, `arguments`, `outcome`, the `checks` of its answer and, when it did not go through, `error`                                                      |
+| `attempts`                                                                                       | The refused and the failed calls, each `REJECTED` with its `error` and, for a failure, its `exception`                                                                                        |
+| `skills`                                                                                         | The skills in the order the agent loaded them                                                                                                                                                 |
+| `usage`                                                                                          | Requests, prompt, completion and cached tokens, and the session's cost as OpenCode reports it                                                                                                 |
+| `test_input_matrix`, `partial_matrices`, `test_instances`, `result_matrix`, `test_output_matrix` | The test input, its groups, objects, prediction and expected output; in `tests` when there are several                                                                                        |
+| `session`                                                                                        | How the session ended: OpenCode's `outcome`, which is `interrupted` for a run that went on after its answer was frozen, the `requests`, the work still `open` and, for a failure, its `error` |
+| `events`                                                                                         | The timeline: `usage`, `skill`, `remark`, `call`, `retry`, `tool_failed`, `ended`                                                                                                             |
+| `difference`                                                                                     | The score of a completed run                                                                                                                                                                  |
 
 A failed run has `error`, `exception` and `outcome.error` instead of a
 score. Treat logs as private: they hold the expected grids.
@@ -333,17 +372,18 @@ instruction datasets with their loader `../dataset/dataset.ts`, the grammar,
 
 ## Differences from the reference solver
 
-|                    | `v0`                                                      | `v2`                                                          |
-| ------------------ | --------------------------------------------------------- | ------------------------------------------------------------- |
-| Order of the steps | Fixed in `v0/src/flow.ts`                                 | The agent's, from the skill `solve`                           |
-| A model step       | One OpenRouter request with labelled JSON messages        | Tool calls in one conversation                                |
-| Instructions       | None                                                      | A skill in prose for each step                                |
-| Examples           | Chosen and projected for each step                        | Every dataset, whole, in the one message                      |
-| Orientation        | A request of its own                                      | Decided by the agent and passed in the implementation         |
-| A failed step      | The pair or the test input starts again, two retries each | The agent corrects the call or runs an earlier step again     |
-| A failed copy      | An implementation or execution gives up the whole pair    | Only that copy is dropped, or all copies when their run fails |
-| Test inputs        | The first                                                 | All                                                           |
-| Model settings     | `v0/src/lib/openrouter.ts`, with JSON output              | `opencode.json`, with tool calls                              |
+|                    | `v0`                                                      | `v2`                                                                                    |
+| ------------------ | --------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Order of the steps | Fixed in `v0/src/flow.ts`                                 | The agent's, from the skill `solve`                                                     |
+| A model step       | One OpenRouter request with labelled JSON messages        | Tool calls in one conversation                                                          |
+| Instructions       | None                                                      | A skill in prose for each step                                                          |
+| Examples           | Chosen and projected for each step                        | Every dataset, whole, in the one message                                                |
+| Orientation        | A request of its own                                      | Decided by the agent and passed in the implementation                                   |
+| A failed step      | The pair or the test input starts again, two retries each | The agent corrects the call or runs an earlier step again                               |
+| A failed copy      | An implementation or execution gives up the whole pair    | Only that copy is dropped, or all copies when their run fails                           |
+| Checks             | A copy's drawing                                          | Also the training states, the objects' cells and the test drawings, before a prediction |
+| Test inputs        | The first                                                 | All                                                                                     |
+| Model settings     | `v0/src/lib/openrouter.ts`, with JSON output              | `opencode.json`, with tool calls                                                        |
 
 ## Limits
 
@@ -353,8 +393,10 @@ instruction datasets with their loader `../dataset/dataset.ts`, the grammar,
   skip synthesis, and it can stop early, which fails the run.
 - **Trust.** As in the reference solver, a tool does not compare an
   implementation with the object's cells: a statement with another place or
-  size than the measurements is accepted. Only a copy's drawing is checked
-  against its state.
+  size than the measurements is accepted, and shows only in an output state
+  that it makes wrong. The checks compare place, size and count. They do not
+  see a wrong color, `kind` or `orientation` that leaves those right, objects
+  that overlap, or output cells that no object has.
 - **The canvas.** The output is composed on a canvas that starts as large as
   the input and grows where an object reaches past it; `FIT` crops it to
   what is drawn. With their own annotations, the datasets of `8be77c9e` and
@@ -387,6 +429,16 @@ Past offline checks called no model:
   other two are the canvas limit above. The four genesis datasets, which
   have no puzzle, ran with their last pair as the test and matched it. With
   the placement of a drawing shifted by one column, the same check failed.
+  Played through again once the tools had checks, the same calls had the
+  same results. Two predictions needed `override`: the rules of `017c7c7b`
+  leave `volume` as it was, and those of `ed36ccf7` keep `width` and
+  `height` through a quarter turn.
+- **The checks.** 89 wrong attempts were made from the annotations of the 30
+  puzzle datasets and played through the training steps: 39 with a rule left
+  out, 43 with an object left out and 7 with an object under another kind.
+  71 opened a check, as many as in v1. Before v2 had checks, it noticed
+  none. The other 18 leave every place, size and count in the training pairs
+  right. Of the 30 unchanged annotations, 29 opened no check there.
 - **OpenCode.** Runs went end to end through the SDK, version 2.4.5,
   against a scripted stand-in for the model that made the calls of the
   puzzle's own dataset, with every outbound connection refused and
@@ -406,8 +458,14 @@ Past offline checks called no model:
   OpenCode asked eleven times, and a key that was refused. Each ended as
   described under [Bounds and failures](#bounds-and-failures). A run without
   a Nucleoid executable failed before it asked the model.
+- **The frozen answer.** Through the same stand-in, agents that went on
+  after their last prediction: with a step at every turn, several calls at
+  once, one skill after another, a tool that is not on offer, and until the
+  time ran out. Every run was completed with an exact match, at most two
+  requests after that prediction. Without the freeze, three of these five
+  runs used up all 300 requests, and three failed.
 - **Terminal.** The output of those runs was read at 120 columns and, with a
   terminal's cursor movements applied, at 80.
 
-No run with a real model has been made. How well a model solves puzzles
-with these skills is not measured.
+No run with a real model has used the checks or the freeze yet. How well a
+model solves puzzles with these skills is not measured.
