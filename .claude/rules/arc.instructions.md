@@ -5,10 +5,11 @@ applyTo: "**"
 # ARC project and solver proposals
 
 These rules apply when working on `arc/`, its LLM exchanges, or its associated
-ARC records. The solver in `arc/v1/` lets an agent manage its flow:
-`arc/v1/src/flow.ts` opens a workbench of tools on the puzzle, and an OpenCode
-agent, whose instructions are `arc/v1/agent/agents/solver.md`, decides which
-tool comes next. [arc/README.md](../../arc/README.md) describes it.
+ARC records. The solver in `arc/agentic/` lets an agent manage its flow:
+`arc/agentic/src/flow.ts` opens a workbench of tools on the puzzle, and an
+OpenCode agent, whose instructions are `arc/agentic/agent/agents/solver.md`,
+decides which tool comes next. [arc/README.md](../../arc/README.md) describes
+it.
 
 Run an ARC proposal with `/arc-purposal [<puzzle-id>]` (the
 `arc-purposal` skill and agent), which selects a default puzzle when the ID is
@@ -32,21 +33,21 @@ documents the puzzle's progress in `arc/docs/ARC-NUC-<puzzle-id>.md`. When it
 is done, it commits and pushes its own changes under the
 [git synchronization policy](git.instructions.md).
 `/arc-purposal` never changes the solver in `arc/`, neither its TypeScript nor
-its agent in `arc/v1/agent/`, except that it sets the default `puzzle_id` in
-`arc/arc.config.json` to the puzzle it runs; that default only selects the
+its agent in `arc/agentic/agent/`, except that it sets the default `puzzle_id`
+in `arc/arc.config.json` to the puzzle it runs; that default only selects the
 puzzle for a bare `bun start` and is not solver logic. It orchestrates its
 approach between `/arc-dataset` and `/nuc-proposal` and, when the solver would
 need a change, suggests that change at the end of the process.
 Agent-configuration changes alone do not launch a solver run.
 
 Develop the ARC project itself with `/arc-code <task>` (the `arc-code` skill
-and agent): the solver's TypeScript, its agent in `arc/v1/agent/`, its
+and agent): the solver's TypeScript, its agent in `arc/agentic/agent/`, its
 configuration, scripts and README. It checks its changes without calling a
 model and commits its progress, but never pushes it.
 
 Use [`/arc-loop <version> <puzzle-id>`](../skills/arc-loop/SKILL.md) to
-diagnose a failed `v0` or `v1` run, have `/arc-code` fix a general solver
-problem, and retry until an exact match or a blocker. Both arguments are
+diagnose a failed `static` or `agentic` run, have `/arc-code` fix a general
+solver problem, and retry until an exact match or a blocker. Both arguments are
 required. Its paid runs need no human approval: the user's invocation
 authorizes the loop's attempts in advance, under the
 [skill's authorization rule](../skills/arc-loop/SKILL.md#paid-attempts-need-no-approval),
@@ -91,7 +92,7 @@ evaluation intact; these are solver data and benchmarking, not automated tests.
   concatenate labels, raw source, Markdown, or pseudo-JSON around them.
 - An agent cannot work from JSON alone. These exceptions, and no others, are
   prose:
-  - the agent's instructions, `arc/v1/agent/agents/solver.md`;
+  - the agent's instructions, `arc/agentic/agent/agents/solver.md`;
   - the descriptions of the workbench's tools and of their arguments;
   - what OpenCode writes itself: the model's name, the date, the working
     directory, and its own answers when a call never reaches the workbench.
@@ -155,12 +156,11 @@ alternatives against the expected grid.
 
 The few-shot examples are the one exception. By default, every solver offers its
 model every instruction dataset as an example, including the running puzzle's
-own annotated test pairs. `v2` puts all of them into the context from the start,
-`v0` sends them with the calls listed under
+own annotated test pairs. `static` sends them with the calls listed under
 [Instruction datasets](../../arc/README.md#instruction-datasets), and the agent
-of `v1` reads the ones it asks for with the workbench's `examples` tool. That is
-intended: the datasets are being prepared as few-shot examples, later to be
-replaced by a model fine-tuned on them, and runs at this stage are not yet
+of `agentic` reads the ones it asks for with the workbench's `examples` tool.
+That is intended: the datasets are being prepared as few-shot examples, later
+to be replaced by a model fine-tuned on them, and runs at this stage are not yet
 held-out tests. Do not report it as a leak or suggest excluding those pairs.
 Every other rule here still holds, and rules are still inferred from the
 training pairs alone.
@@ -199,8 +199,8 @@ is generated:
   under its own numbered title: one object's input, output, implementation and
   state, every object that one step separates or composes, or the expected and
   predicted grids. The output states of one `execute` call share one table.
-  Milestones in `arc/v1/src/reporting/terminal/milestones.ts` build these boxes
-  with `terminal.panels`, which moves panels onto further rows of the same
+  Milestones in `arc/agentic/src/reporting/terminal/milestones.ts` build these
+  boxes with `terminal.panels`, which moves panels onto further rows of the same
   box only when the window is too narrow.
 - Never print related results as a run of separate boxes, one after another,
   and never print a result on its own before a later group shows it: it
@@ -221,10 +221,10 @@ is generated:
 
 ## Milestones at the flow level
 
-All milestones, the interface in `arc/v1/src/reporting/milestones.ts`, are
-called at the flow level, by `arc/v1/src/flow.ts`, as the event they mark
-arrives. The only exception is the entry point, `arc/v1/arc.ts`, which prints
-the failure box, also for errors raised before the flow starts. No other
+All milestones, the interface in `arc/agentic/src/reporting/milestones.ts`, are
+called at the flow level, by `arc/agentic/src/flow.ts`, as the event they mark
+arrives. The only exception is the entry point, `arc/agentic/arc.ts`, which
+prints the failure box, also for errors raised before the flow starts. No other
 module calls a milestone.
 
 - The workbench and the conductors display nothing. The workbench reports each
@@ -232,8 +232,8 @@ module calls a milestone.
   inputs into as it opens, as a `WorkbenchEvent`, and a conductor reports what
   its agent does as an `AgentEvent`. An event holds the data its milestone
   shows.
-- A new tool brings a `Display` kind in `arc/v1/src/workbench/events.ts`, and
-  anything else a conductor reports an `AgentEvent`, each with the milestone
+- A new tool brings a `Display` kind in `arc/agentic/src/workbench/events.ts`,
+  and anything else a conductor reports an `AgentEvent`, each with the milestone
   that `flow.ts` calls for it.
 - Each event is reported as soon as its data exists, so its milestone prints
   at once.
