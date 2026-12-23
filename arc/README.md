@@ -3439,6 +3439,8 @@ and its color and shape repeat that:
 - `MODEL`, purple with round corners: a request to the language model.
 - `NUCLEOID`, orange with double sides: a run of the Nucleoid executable.
 - `CODE`, gray with square corners: TypeScript. Hexagons are its decisions.
+- `MCP CLIENT` and `MCP SERVER`, teal with a thick border, only in v1: the
+  two ends of the Model Context Protocol. Thick arrows are its traffic.
 
 A dashed arrow is the way that an error takes. When a run fails, `arc.ts`
 shows the error, the log keeps the work so far with the exception, and the
@@ -3617,13 +3619,18 @@ flowchart LR
         build["CODE · <b>createFlow</b><br/>v1/src/app.ts builds the parts that the settings name"]
         load["CODE · <b>puzzles.load</b><br/>data/training/&lt;id&gt;.json:<br/>all training pairs,<br/>the first test pair"]
         ver[["NUCLEOID<br/><b>runtime.version</b>"]]
-        bench["CODE · <b>new Workbench</b><br/>Gets the training pairs and the test input. WorkbenchServer offers its tools on 127.0.0.1"]
+        bench["CODE · <b>new Workbench</b><br/>Gets the training pairs and the test input. Its MCP server starts on a free port with a new token"]
         cmd --> conf --> jour --> env --> build --> load --> ver --> bench
     end
 
     subgraph BENCH["Workbench · v1/src/workbench/"]
         direction TB
-        disp["CODE · <b>Workbench.call</b><br/>One call at a time. Checks the tool's name, its JSON arguments and whether its step is possible now"]
+        subgraph CALL["One MCP request"]
+            direction LR
+            srv["MCP SERVER<br/><b>WorkbenchServer</b><br/>127.0.0.1, path /mcp, only<br/>with the token. tools/list:<br/>the tools and their schemas"]
+            disp["CODE · <b>Workbench.call</b><br/>One call at a time. Checks the tool's name, its JSON arguments and whether its step is possible now"]
+            srv --> disp
+        end
         subgraph TOOLS["The tool runs"]
             direction TB
             tcode["CODE<br/><b>puzzle</b><br/><b>examples</b><br/><b>grammar</b><br/><b>status</b><br/><b>components</b><br/>of a grid"]
@@ -3635,17 +3642,18 @@ flowchart LR
             yes["CODE · <b>ok: true</b><br/>Result, open checks, remaining steps"]
             no["CODE · <b>ok: false</b><br/>Refused: error, issues. Nothing changes"]
         end
-        disp --> TOOLS --> ANSWER
+        CALL --> TOOLS --> ANSWER
     end
 
-    subgraph SOLVE["Solve · v1/src/flow.ts, v1/src/conductor/opencode.ts"]
+    subgraph SOLVE["Solve · v1/src/flow.ts, v1/src/conductor/"]
         direction TB
-        host["CODE · <b>OpenCode.conduct</b><br/>OpenCode in a worker thread, one session. Waits up to 30 s for the tools"]
+        attach["MCP CLIENT · <b>Another agent</b><br/>With conductor <b>attach</b>: the run prints URL and token and waits up to 3600 s for submit"]
+        host["CODE · <b>OpenCode.conduct</b><br/>Default: OpenCode in a worker thread, one session. Waits up to 30 s for the tools"]
         subgraph TURN["One turn, at most 60 requests"]
             direction TB
             msg["CODE · <b>Conversation.solve</b><br/>First: operation solve, puzzle_id. Later: operation continue, reason, status"]
             ask("MODEL · <b>One request</b><br/>The agent solver calls tools, or stops")
-            tool["CODE · <b>arc_&lt;tool&gt;</b><br/>The calls, one by one"]
+            tool["MCP CLIENT · <b>OpenCode</b><br/>arc_&lt;tool&gt; calls, one by one"]
             msg --> ask
             ask -->|calls| tool
             tool -->|answers| ask
@@ -3656,6 +3664,7 @@ flowchart LR
         dif["CODE · <b>difference</b><br/>First use of the expected grid: the wrong cells. journal.complete saves them"]
         ok(["Exit status: wrong cells, at<br/>most 255. 0: exact match"])
         host --> TURN
+        attach --->|submit| frozen
         TURN -->|"no call"| frozen
         frozen -->|no| turns
         frozen -->|yes| dif
@@ -3668,32 +3677,37 @@ flowchart LR
     subgraph LEGEND["Who does a step"]
         direction TB
         kmodel("MODEL · One request,<br/>which OpenCode repeats<br/>when it fails")
-        knuc[["NUCLEOID · One run of the executable, at most 60 s"]]
-        kcode["CODE · Plain TypeScript"]
+        knuc[["NUCLEOID · One run<br/>of the executable,<br/>at most 60 s"]]
+        kcode["CODE · Plain<br/>TypeScript"]
+        kmcp["MCP · Model Context<br/>Protocol over HTTP,<br/>also the thick arrows"]
         kfail(["RUN FAILS<br/>An error without an arrow leads here too. The partial log stays. Exit status 1"])
-        kmodel ~~~ kcode
+        kmodel ~~~ kmcp
         knuc ~~~ kfail
+        kcode ~~~ kfail
     end
 
     START ---> SOLVE
-    SOLVE --->|calls| BENCH
-    BENCH --->|answers| SOLVE
-    SOLVE ~~~~ LEGEND
+    SOLVE ====>|tools/list| BENCH
+    SOLVE ====>|tools/call| BENCH
+    BENCH ====>|answers| SOLVE
+    SOLVE ~~~~~ LEGEND
 
     classDef start fill:#e4f1ff,stroke:#3468a3,color:#162a42
     classDef model fill:#d9c8f5,stroke:#6a3fb0,color:#2a1650
     classDef nucleoid fill:#ffe7b8,stroke:#b57700,color:#4a3000
     classDef code fill:#f5f8fc,stroke:#70869e,color:#162a42
+    classDef mcp fill:#cdeef2,stroke:#0b7285,color:#083d47,stroke-width:3px
     classDef done fill:#def7ec,stroke:#158361,color:#10503e
     classDef failed fill:#fff0eb,stroke:#bc4933,color:#7e291b
     classDef group fill:none,stroke:#70869e
     class cmd start
     class ask,kmodel model
     class ver,tnuc,knuc nucleoid
-    class conf,jour,env,build,load,bench,host,msg,tool,frozen,turns,dif,disp,tcode,tsub,yes,no,kcode code
+    class conf,jour,env,build,load,bench,host,msg,frozen,turns,dif,disp,tcode,tsub,yes,no,kcode code
+    class srv,attach,tool,kmcp mcp
     class ok done
     class cfail,kfail failed
-    class START,SOLVE,TURN,BENCH,TOOLS,ANSWER,LEGEND group
+    class START,SOLVE,TURN,BENCH,CALL,TOOLS,ANSWER,LEGEND group
 ```
 
 In v1, `src/flow.ts` forwards conductor and workbench events to
@@ -3713,10 +3727,21 @@ explain the object or, when no kind explains any object of the pair, says
 that none does. See the [v1 workbench](v1/README.md#the-workbench) for its
 individual steps.
 
-With the [conductor](v1/README.md#conductors) `attach` instead of `opencode`,
-an agent that is started elsewhere calls the tools, and the run waits for its
-`submit`. `--print-config` and `--print-tools` print, open no log and exit
-with `0`.
+`src/flow.ts` opens the MCP server, `src/workbench/server.ts`, right before
+the conductor starts and closes it when the conductor is done, also after a
+failure. The server keeps no session, so every request stands alone. It
+refuses a request with an `Origin` header (403), a wrong token (401), another
+path (404), another method than `POST` (405) or a body that is not JSON (400).
+A tool call that the workbench refuses is still an ordinary MCP result: one
+text item, whose JSON says `ok: false`.
+
+`v1/agent/opencode.jsonc` names the server `arc`, so the model sees the tools
+as `arc_<tool>`, and takes the URL and the token from `ARC_WORKBENCH_URL` and
+`ARC_WORKBENCH_TOKEN`. With the [conductor](v1/README.md#conductors) `attach`,
+any other MCP client, such as another coding agent, does the agent's work: the
+run starts no OpenCode, sends no messages and has one turn.
+
+`--print-config` and `--print-tools` print, open no log and exit with `0`.
 
 #### Flow of v2
 
@@ -3830,11 +3855,12 @@ In v2, `src/plugin.ts` registers the skills and the tools and answers the
 one call, `arc.solve`. OpenCode decides the order: it asks the model, loads
 the instructions in `skills/*/SKILL.md` when the model calls `skill`, and
 hands each step call to `src/tools.ts`, which carries the calls out one at a
-time through `src/steps.ts`. An answer lists the work and the checks that
-are still open, and a refusal changes nothing. `prediction_compose` refuses
-while a check is open, unless the agent passes `override`. The plugin
-reports each call as an event, and `src/flow.ts` turns it into milestones in
-`src/lib/milestone.ts` and into entries of v2's own `src/lib/run-log.ts`.
+time through `src/steps.ts`. The tools run in the runner's own process, so v2
+uses no MCP. An answer lists the work and the checks that are still open, and
+a refusal changes nothing. `prediction_compose` refuses while a check is
+open, unless the agent passes `override`. The plugin reports each call as an
+event, and `src/flow.ts` turns it into milestones in `src/lib/milestone.ts`
+and into entries of v2's own `src/lib/run-log.ts`.
 
 The session goes idle when the model answers without a call, at the agent's
 step limit, or when OpenCode cannot reach the model. `solve` then returns a
