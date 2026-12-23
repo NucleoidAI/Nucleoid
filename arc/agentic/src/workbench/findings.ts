@@ -110,6 +110,36 @@ export function unfaithful(
   return cells === 0 ? [{ code: "empty_instance", path }] : findings;
 }
 
+export function foreign(
+  grid: ReadonlyGrid,
+  instance_matrix: ReadonlyGrid,
+  later: readonly ReadonlyGrid[],
+  path: Path,
+): Finding[] {
+  const shape: Finding[] = sameShape(grid, instance_matrix, path);
+  if (shape.length > 0) {
+    return shape;
+  }
+  return instance_matrix
+    .flatMap((row, y: number) =>
+      row.flatMap((value: number, x: number): Finding[] =>
+        value === 0 ||
+        value === grid[y][x] ||
+        later.some((matrix) => (matrix.at(y)?.at(x) ?? 0) !== 0)
+          ? []
+          : [
+              {
+                code: "cell_mismatch",
+                path: [...path, y, x],
+                expected: grid[y][x],
+                actual: value,
+              },
+            ],
+      ),
+    )
+    .slice(0, cellLimit);
+}
+
 /** The cells of a grid that none of its instances holds. */
 export function uncovered(
   grid: ReadonlyGrid,
@@ -167,6 +197,10 @@ export function misdescribed(
   input_instance_matrix: ReadonlyGrid,
   path: Path,
 ): Finding[] {
+  const { color } = state;
+  const colors: number[] = [...new Set(input_instance_matrix.flat())]
+    .filter((cell: number) => cell !== 0)
+    .sort((first: number, second: number) => first - second);
   return disagreements(
     state,
     measure(input_instance_matrix),
@@ -176,6 +210,17 @@ export function misdescribed(
       expected,
       actual,
     }),
+  ).concat(
+    typeof color !== "number" || colors.every((cell: number) => cell === color)
+      ? []
+      : [
+          {
+            code: "state_mismatch",
+            path: [...path, "color"],
+            expected: colors.length === 1 ? colors[0] : colors,
+            actual: color,
+          },
+        ],
   );
 }
 

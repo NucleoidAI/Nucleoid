@@ -197,7 +197,10 @@ Run every check that applies and record each result:
   merged and framed output instances reproduce its output, without conflicting
   overlaps. The test input instances reproduce `test_input_matrix`. Flag an
   input instance holding every cell of another one; some older workbenches
-  refused such an object with `contained_instances`.
+  refused such an object with `contained_instances`. The workbench refuses,
+  with `cell_mismatch`, an output instance with a cell that differs from the
+  pair's output, unless a later instance of the same call has a cell there;
+  older workbenches left that to `output_mismatch`.
 - **Instances.** Names are unique within each pair and within the test input,
   and each `implementation` constructs the object of its name. Every
   `input_value` has that name as its `id` and agrees with its input instance
@@ -205,10 +208,13 @@ Run every check that applies and record each result:
   `arc/agentic/src/domain/matrix.ts` gives them. Current datasets keep pixels in
   the matrices, not in object states. Only for a legacy model that declares
   `grid`, compare it with the input mask cropped to its nonzero bounding box.
-  The workbench does not check other properties such as color, and of
-  `orientation` it checks only the change, in the training replay. Of `kind`
-  it checks that a test object has one that a training object has, or
-  `unknown`: the open check `unseen_kind` lists them in `expected`.
+  Of the other properties, the workbench checks a `color` that is a number:
+  it must be the one color of the object's cells, or the call is refused with
+  `state_mismatch` at `color`, whose `expected` is that color, or the list of
+  the cells' colors when they have several. Of `orientation` it checks only
+  the change, in the training replay. Of `kind` it checks that a test object
+  has one that a training object has, or `unknown`: the open check
+  `unseen_kind` lists them in `expected`.
 - **Training replay.** Every training instance's rule-derived `output_value`
   agrees with its actual `output_instance_matrix`: the position, size, volume
   and colors. Where its cells only turned, its `orientation` turns by as much.

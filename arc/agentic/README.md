@@ -182,9 +182,11 @@ stays listed until it is resolved.
 | -------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ---- |
 | An instance matrix has its grid's size                                                                   | `shape_mismatch`                            | hard |
 | Every nonzero cell of an input instance is the grid's cell                                               | `cell_mismatch`                             | hard |
+| Every nonzero cell of an output instance is the output's cell, unless a later object covers it           | `cell_mismatch`                             | hard |
 | An input instance has at least one cell                                                                  | `empty_instance`                            | hard |
 | Each implementation constructs an object, under a name of its own                                        | `nucleoid_error`, `duplicate_instance_name` | hard |
 | The `x`, `y`, `width`, `height` and `volume` an implementation gives are what the object's cells measure | `state_mismatch`                            | hard |
+| A `color` that an implementation gives as a number is the one color of the object's cells                | `state_mismatch`                            | hard |
 | The rules give every object a state, and no other object                                                 | `no_object`, `unknown_object`               | hard |
 | Every nonzero cell of an input belongs to an object                                                      | `uncovered_cells`                           | open |
 | A training pair's output objects compose to the pair's output                                            | `output_mismatch`                           | open |
@@ -194,6 +196,17 @@ stays listed until it is resolved.
 | Some `kind` lets the rules give a training object the state its output cells measure                     | `rule_mismatch`                             | open |
 | A test object's `kind` is one that a training object has, or `unknown`                                   | `unseen_kind`                               | open |
 | A test object's drawing is what its output state describes                                               | `drawing_mismatch`                          | open |
+
+`cell_mismatch` ends its `path` with the cell's row and column, carries the
+grid's color in `expected`, and lists at most 8 cells of an instance. On the
+output side, the objects are compared in the order of the call: a later
+object covers what earlier ones put under it, as in the composed output, so
+a cell under a later object's cell may differ from the output's. An output
+instance may be empty, for an object that leaves the output.
+
+`state_mismatch` at `color` carries in `expected` the one color of the
+object's cells, or the list of their colors when they have several. Only a
+property named `color` that holds a number is compared.
 
 An object whose output state has `volume` `0` is not drawn: it needs no
 drawing, and only its volume is compared.
@@ -322,6 +335,7 @@ and predicting:
 | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | -------------------------------------------- |
 | Each copy has one statement, under the copy's name                                               | `unknown_instance`, `duplicate_instance_name`, `missing_instance` | The call is refused                          |
 | The `x`, `y`, `width`, `height` and `volume` a statement gives are what the copy's cells measure | `state_mismatch`                                                  | The call is refused                          |
+| A `color` that a statement gives as a number is the one color of the copy's cells                | `state_mismatch`                                                  | The call is refused                          |
 | Nucleoid takes the statements and the rules, and the rules give every copy a state               | `nucleoid_error`, `no_object`, `unknown_object`                   | The call is refused                          |
 | A copy's drawing is what its output state describes                                              | `drawing_mismatch`                                                | The copy is left out of its synthesized pair |
 
@@ -610,6 +624,12 @@ Past offline checks called no model:
   through the tools, as an agent with their answers would. Every call was
   accepted, and 28 predictions matched exactly; the other two are the canvas
   limit above.
+- **Checks.** The findings for a numeric `color` and for the output cells
+  equal those of a second computation that shares no code with the first, on
+  all 310 annotated objects of the 34 datasets. The annotations open none.
+  With one cell repainted, each of the 97 objects with a numeric `color` got
+  `state_mismatch` at `color`; with the output cells shifted by one column,
+  188 objects got `cell_mismatch`.
 - **Synthesis.** The copies and the synthesized pairs equal those of `static`'s
   own functions on every annotated pair of the datasets and every pair of
   its run logs: 1,508 variations under seven routines, and 40 pairs. From

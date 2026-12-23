@@ -11,9 +11,9 @@ import { canvasOf, type Label, type World } from "../../nucleoid/world.ts";
 import type { Display, Execution, Observer } from "../events.ts";
 import {
   comparedKinds,
+  foreign,
   misdescribed,
   relabelling,
-  sameShape,
   unfaithful,
   type Finding,
   type Path,
@@ -128,9 +128,14 @@ export class ModelingTools extends Toolset {
       } else if (slot.scope === "train") {
         outputs.push(draft.output_instance_matrix);
         findings.push(
-          ...sameShape(
+          ...foreign(
             slot.output_matrix,
             draft.output_instance_matrix,
+            drafts
+              .slice(index + 1)
+              .flatMap(({ output_instance_matrix }) =>
+                output_instance_matrix ? [output_instance_matrix] : [],
+              ),
             output,
           ),
         );
@@ -255,8 +260,8 @@ export class ModelingTools extends Toolset {
   /**
    * Constructs each object on its own under the current class and returns
    * the states the implementations give them. Each object needs a name of
-   * its own, and what its implementation says of its place and size must be
-   * what its cells measure.
+   * its own, and what its implementation says of its place, size and color
+   * must be what its cells measure.
    */
   private async encode(
     slot: Slot,
