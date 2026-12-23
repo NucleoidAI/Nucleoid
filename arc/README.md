@@ -457,33 +457,30 @@ through. `llm.generate` parses that array for its `few_shot`
 message, so a malformed dataset fails the run at its first model call, before
 any request, with a JSON syntax error that does not name the file.
 
-Each model call can pass `llm.generate` a `few_shot` function that maps every
-instruction dataset to only the properties of that call's own prompt; a call
-without one receives every instruction dataset with all its properties. A call
-that sends `train` builds it and its few-shot examples with the same
-projection, so both carry the same properties in the same order. Every solver
-call passes its own:
+The table lists the model calls of `v0` and the examples each one gets;
+[v1](v1/README.md#examples) and [v2](v2/README.md#what-the-model-reads)
+describe theirs. A call gets every instruction dataset whole unless it passes
+`llm.generate` a `few_shot` function, which maps each dataset to what the call
+shows of it, or `null` or `false`, which leave the examples out:
 
-| Call | Few-shot properties of each instruction dataset |
-| --- | --- |
-| `learning.induce` | `class_declaration`, `declarations`, `output_canvas`, and each pair's `input_matrix` and `output_matrix` |
-| `learning.segment`, `prediction.segment` | `class_declaration`, `declarations`, and each pair's `input_matrix`, `output_matrix`, and `instances` with `input_instance_matrix` and `output_instance_matrix` |
-| `learning.encode` | `class_declaration`, and each pair's `instances` with `instance_name`, `input_instance_matrix`, and `implementation` |
-| `prediction.encode` | `class_declaration`, and the instances of every pair in one list, with `implementation`, `input_value`, and `input_instance_matrix` |
-| `prediction.render` | The instances of every pair in one list, with `input_value`, `input_instance_matrix`, `output_value`, and `output_instance_matrix` |
+| Model call              | Made for                                               | Examples                                                                                                                                 |
+| ----------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `learning.induce`       | All training pairs                                     | Every dataset, whole                                                                                                                     |
+| `learning.segment`      | Each training pair                                     | Every dataset, whole                                                                                                                     |
+| `object.orientation`    | Each training object, synthesized copy and test object | For each dataset, a flat list of its objects, each with `matrix`, the silhouette of its cropped input mask, and `orientation`            |
+| `object.implementation` | Each training object and synthesized copy              | Each dataset without `declarations`, and of each pair only its `instances`, with all their properties and both instance matrices cropped |
+| `object.implementation` | Each test object                                       | None                                                                                                                                     |
+| `prediction.segment`    | Each group of the test input                           | None                                                                                                                                     |
+| `prediction.render`     | Each synthesized copy and test object                  | None                                                                                                                                     |
 
-`learning.encode` sends no `train`, so its examples carry the
-properties of the `instances` it sends, the instances of the same pair
-constructed before it. The calls that crop their own instance matrices,
-`learning.encode`, `prediction.encode`, and `prediction.render`,
-also crop their examples' instance matrices to the nonzero bounding box with
-`Matrix.crop`, or to an empty list for an all-zero mask. The orientation calls
-of `learning.encode` and `prediction.encode` then write each nonzero color of
-those crops as a letter by its count, `A` for the most frequent, through
-`Matrix.silhouette`, in their examples and their own prompts alike. None of
-these calls receives `input_x`, `output_x`, `input_y`, `output_y`,
-`input_orientation`, or `output_orientation`. The dataset files keep every
-property and their full-canvas matrices.
+Every call but the first two gets the puzzle's own training pairs solved so
+far as `current`; once synthesis is done, these include the validated copies.
+For `object.orientation`, `current` and `query` have the same form as its
+examples. The `current` of `object.implementation` instead keeps the
+full-canvas instance matrices and adds the crops as `input_matrix` and
+`output_matrix`. `Matrix.crop` and `Matrix.silhouette` are described
+[below](#8-visualize-output-instance). The dataset files keep every property
+and their full-canvas matrices.
 
 Each annotated puzzle has exactly one `dataset.<puzzle_id>.json`, containing
 all its original `train` pairs from `data\training\<puzzle_id>.json` in source
@@ -518,8 +515,9 @@ prepared as few-shot examples, and these runs are not yet held-out tests.
 
 The genesis datasets are `dataset.core.json`, `dataset.extension.json`,
 `dataset.curve.json`, and `dataset.line.json`. They are the shared examples of
-the genesis puzzle `3aa6fb7a`, separate from `dataset.3aa6fb7a.json`, and every
-run receives them, with or without `--only-puzzle-dataset`. Their pairs are
+the genesis puzzle `3aa6fb7a`, separate from `dataset.3aa6fb7a.json`. Every run
+of `v0` and `v2` sends them to the model. `v1` offers them, with or without
+`--only-puzzle-dataset`, for its agent to read on demand. Their pairs are
 synthesized varieties of corners, curves, and lines rather than original
 training or test pairs, so they contain no test pair. The fourth and fifth
 pairs of each lie on the genesis puzzle's 7 by 7 canvas, annotated with that
