@@ -252,9 +252,13 @@ review it and its notes against the code. Update affected parts of the
 diagram and notes in the same commit as the code, before handoff. A
 documentation-only task that does not affect them need not update them.
 
-When a Mermaid block changes, regenerate `arc/process.pdf` locally
-using the README procedure and include it in the same commit. The PDF has one
-page for each version and no diagram source of its own.
+Every change to the code of `static` or `agentic` also updates
+`arc/process.pdf`, as the [ARC instructions](../rules/arc.instructions.md)
+require. Once the diagram is in step, regenerate the PDF locally using the
+README procedure and include it in the same commit. When Mermaid CLI, Chromium
+or PyMuPDF is missing, install it in `<scratch>`, never in the repository. The
+PDF stays as it is only when the diagram still shows the changed code
+correctly. It has one page for each version and no diagram source of its own.
 
 ## Commits
 
@@ -314,8 +318,8 @@ commits of your own changes, and nothing more.
    what you could not check.
 3. Whether anything that the model reads has changed.
 4. The documents you brought in step, and sentences in the rules that need new
-   wording. For ARC code changes, say whether you updated the diagram or its
-   notes, or whether both were still accurate.
+   wording. For ARC code changes, say whether you updated the diagram, its
+   notes and `arc/process.pdf`, or why they were still accurate.
 5. Your commits, each with its hash and subject, that they are not pushed, and
    what you left uncommitted and why.
 6. What needs the user's word, such as a push, a paid run or an open question,

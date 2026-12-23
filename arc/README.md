@@ -48,10 +48,10 @@ and annotated examples. Never use expected answers to guide a retry.
 `/arc-code` for a general fix supported by training data or an operational
 error. Both the solver (`static` or `agentic`) and the training puzzle ID are
 required. The invocation authorizes its paid attempts in advance, so the loop
-runs them without asking for approval. `run-attempt.ps1` runs once in scratch
-and saves `attempt.json`, stdout, stderr and any fresh solver log in a new
-`attempt-<n>` directory outside Git. The loop stops on a confirmed exact
-match or a blocker, not on exit code alone.
+runs them without asking for approval. Each attempt runs the solver once in a
+scratch copy and saves `attempt.json`, stdout, stderr and any fresh solver log
+in a new `attempt-<n>` directory outside Git. The loop stops on a confirmed
+exact match or a blocker, not on exit code alone.
 
 ## Development
 

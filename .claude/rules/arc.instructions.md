@@ -61,6 +61,17 @@ pair's grids with every instance's masks and implementation. `/arc-dataset`
 regenerates it with `bun run dataset:pdf` whenever it writes or changes a
 dataset, and it is never edited by hand.
 
+`arc/process.pdf` shows the process flow of each solver, one page for `static`
+and one for `agentic`. It is drawn from the two Mermaid diagrams under
+[Process Flow](../../arc/README.md#process-flow) and never edited by hand.
+Whenever the code in `arc/static/` or `arc/agentic/` changes, settings and
+agent files included, the same change also updates `arc/process.pdf`, whoever
+makes it: bring that solver's diagram and its notes in step with the code, then
+regenerate the PDF with the
+[README's procedure](../../arc/README.md#printable-version). The PDF stays as
+it is only when the diagram still shows the changed code correctly, and the
+report then says so.
+
 Every ARC-requested NUC uses the existing proposal-strategy UCB1 bandit under
 the [arc-purposal skill](../skills/arc-purposal/SKILL.md#learn-the-nuc-proposal-strategy).
 Require a retained policy head or explicit `--strategy-policy <absolute-json-path>`
