@@ -3,8 +3,8 @@
 `arc/` is the Bun workspace for three ARC solvers. They share the puzzles in
 [`data/`](data/), progress records in [`docs/`](docs/), and one collection of
 [instruction datasets](dataset/) with its [grammar](arc.ebnf) and
-[PDF](dataset.pdf). See the [control flow](#process-flow) or its
-[printable version](process.pdf).
+[PDF](dataset.pdf). See the [process flow](#process-flow) of each version or
+the [printable version](process.pdf).
 
 | Command in `arc/`                     | Solver                                                                       | Run logs   |
 | ------------------------------------- | ---------------------------------------------------------------------------- | ---------- |
@@ -3432,95 +3432,428 @@ step and calls the step's tool. All three use `data/training`, `dataset/`,
 `arc.ebnf` and the same Nucleoid executable. The expected test grid is for
 scoring, not an input to a solver step.
 
+Each version has a diagram of its own, from its command, a script in
+`arc/package.json`, to its exit status. Every step begins with who does it,
+and its color and shape repeat that:
+
+- `MODEL`, purple with round corners: a request to the language model.
+- `NUCLEOID`, orange with double sides: a run of the Nucleoid executable.
+- `CODE`, gray with square corners: TypeScript. Hexagons are its decisions.
+
+A dashed arrow is the way that an error takes. When a run fails, `arc.ts`
+shows the error, the log keeps the work so far with the exception, and the
+exit status is `1`. An error before the log opens, such as an invalid ID,
+leaves no log.
+
+#### Flow of v0
+
 ```mermaid
 ---
+title: "v0 · Fixed pipeline: the program decides every step"
 config:
   flowchart:
-    wrappingWidth: 280
-    rankSpacing: 36
-    nodeSpacing: 36
+    wrappingWidth: 200
+    padding: 6
+    nodeSpacing: 14
+    rankSpacing: 4
+    titleTopMargin: 14
+    subGraphTitleMargin:
+      top: 2
+      bottom: 8
 ---
-flowchart TD
-    CLI(["ARC workspace · arc/package.json"])
-    CLI -->|puzzle ID| Log["The solver's own run-log.ts<br/>v0 and v2: src/lib · v1: src/reporting<br/>Archive the previous log and<br/>checkpoint progress at each step"]
-    Log -->|v1| V1["v1/arc.ts → v1/src/flow.ts<br/>Open an agent workbench"]
-    Log -->|start or v0| V0["v0/arc.ts → v0/src/flow.ts<br/>Call OpenRouter directly"]
-    Log --->|v2| V2["v2/arc.ts → v2/src/app.ts<br/>Start OpenCode with the plugin"]
-    V0 -->|training pairs| Learn["Learn · Induce the class, rules<br/>and output canvas"]
-    Learn --> Train["Segment each training pair<br/>Encode objects and run Nucleoid"]
-    Train -->|failed pair: retry| Train
-    Train -->|all pairs learned| Synth["Synthesize · Move and turn copies<br/>Keep only validated drawings"]
-    Synth -->|learned examples| Predict["Predict · Separate the test input<br/>Segment groups and encode objects"]
-    Predict --> Execute["Execute the rules with Nucleoid"]
-    Execute -->|failed execution: retry| Predict
-    Execute -->|output states| Draw["Render each object, merge and<br/>apply the EXACT or FIT canvas"]
-    V1 -->|training pairs and test input| Agent["v1/src/conductor/opencode.ts<br/>Ask the agent for its next call"]
-    Agent -->|JSON arguments| Tools["v1/src/workbench/workbench.ts<br/>Run the tool and check its result"]
-    Tools -->|answer or refusal| Agent
-    Tools -->|accepted submit| Score
-    V2 --->|one call: training pairs and test inputs| Session["v2/src/plugin.ts · solve<br/>Open one session, send one message:<br/>the skill solve and the task document"]
-    Session ---> Model["OpenCode's own loop<br/>Ask the model for its next calls"]
-    Model -->|skill ID| Skill["v2/skills/*/SKILL.md<br/>Load the instructions of a step"]
-    Skill -->|instructions| Model
-    Model -->|JSON arguments| Steps["v2/src/tools.ts → v2/src/steps.ts<br/>Carry the step out, one call at a time"]
-    Steps -->|answer and open work, or refusal| Model
-    Model -->|session idle| Idle{"A grid for every<br/>test input?"}
-    Idle -->|yes| Score
-    Idle -.->|no| Error
-    Model -.->|interrupted after one hour or at the third same refusal| Error
-    Draw -->|prediction| Score["Compare with the expected grid<br/>Finish the log with the score"]
-    Score --> Exit(["Exit with difference capped at 255<br/>0 for an exact match"])
-    CLI -.->|uncaught error or retries exhausted| Error(["Keep the partial log and exception<br/>arc.ts · Show failure and exit 1"])
-    classDef entry fill:#e4f1ff,stroke:#3468a3,color:#162a42
-    classDef stage fill:#f5f8fc,stroke:#70869e,color:#162a42
+flowchart LR
+    subgraph START["Start · v0/arc.ts, v0/src/flow.ts"]
+        direction TB
+        cmd(["In arc/: bun start &lt;id&gt;<br/>or bun run v0 &lt;id&gt;"])
+        main["CODE · <b>main</b><br/>Reads the environment file and the ID. Without one: puzzle_id of arc.config.json"]
+        log["CODE · <b>start</b><br/>PipelineLog saves logs/&lt;id&gt;.log.json at every step and archives the last log in logs/history"]
+        load["CODE · <b>arc_dataset.load</b><br/>data/training/&lt;id&gt;.json: all training pairs, the first test pair"]
+        ver[["NUCLEOID<br/><b>nucleoid.version</b>"]]
+        cmd --> main --> log --> load --> ver
+    end
+
+    subgraph LEARN["Learn · v0/src/learning.ts"]
+        direction TB
+        induce("MODEL · <b>learning.induce</b><br/>Once: class, rules and output canvas of all pairs")
+        subgraph PAIR["For each training pair"]
+            direction TB
+            seg("MODEL · <b>learning.segment</b><br/>Its objects, given all rejected attempts")
+            enc("MODEL · <b>learning.encode</b><br/>Per object two requests: object.orientation, object.implementation")
+            ins[["NUCLEOID<br/><b>learning.instantiate</b><br/>Per object: its input state"]]
+            exe[["NUCLEOID<br/><b>object.execute</b><br/>The rules: output states"]]
+            att["CODE · <b>object.attach</b><br/>To each object its state"]
+            seg --> enc --> ins --> exe --> att
+        end
+        third{{"Third error of all<br/>pairs together?"}}
+        lfail(["RUN FAILS"])
+        induce --> PAIR
+        PAIR -.->|any error| third
+        third -->|"no: same<br/>pair again"| PAIR
+        third -->|yes| lfail
+    end
+
+    subgraph SYNTH["Synthesize · never ends the run"]
+        direction TB
+        subgraph COPY["An error drops the pair's copies"]
+            direction TB
+            syn["CODE<br/><b>augmentation.synthesize</b><br/>Per training pair: a copy of each object, moved one cell right and down and turned by 90 degrees"]
+            senc("MODEL<br/>Per copy two requests: object.orientation, object.implementation")
+            sexe[["NUCLEOID<br/><b>nucleoid.run</b><br/>Per copy its input state, then the rules once"]]
+            syn --> senc --> sexe
+        end
+        subgraph DRAWN["An error drops the copy"]
+            direction TB
+            sren("MODEL · <b>prediction.render</b><br/>Per copy: its drawing")
+            sval["CODE<br/><b>augmentation.validate</b><br/>Drops a copy drawn with other x, y, width, height or volume than its state"]
+            sren --> sval
+        end
+        scom["CODE<br/><b>augmentation.compose</b><br/>The copies left make one more example pair"]
+        COPY --> DRAWN --> scom
+    end
+
+    subgraph PREDICT["Predict · v0/src/prediction.ts"]
+        direction TB
+        subgraph ONCE["For the test input"]
+            direction TB
+            sep["CODE<br/><b>prediction.separate</b><br/>Groups of touching cells"]
+            pseg("MODEL<br/><b>prediction.segment</b><br/>Per group: its objects,<br/>given rejected attempts")
+            penc("MODEL<br/><b>prediction.encode</b><br/>Per object two requests,<br/>as in learning.encode")
+            pins[["NUCLEOID<br/><b>prediction.instantiate</b><br/>Per object: its input state"]]
+            sep --> pseg --> penc --> pins
+        end
+        pexe[["NUCLEOID<br/><b>object.execute</b><br/>The rules:<br/>output states"]]
+        patt["CODE<br/><b>object.attach</b>"]
+        pthird{{"Third error?"}}
+        pfail(["RUN FAILS"])
+        ONCE --> pexe --> patt
+        patt -.->|"error in either"| pthird
+        pthird -->|"no:<br/>again"| ONCE
+        pthird -->|yes| pfail
+        ONCE -.->|error| pfail
+    end
+
+    subgraph SCORE["Draw and compare"]
+        direction TB
+        ren("MODEL · <b>prediction.render</b><br/>Per object: its drawing, placed by code at its state's x, y")
+        mer["CODE · <b>Matrix.merge</b><br/>One grid of all drawings. <b>Matrix.canvas</b>: EXACT keeps its size, FIT crops it"]
+        dif["CODE · <b>Matrix.difference</b><br/>First use of the expected grid: the wrong cells. log.complete saves them"]
+        ok(["Exit status: wrong cells, at<br/>most 255. 0: exact match"])
+        ren --> mer --> dif --> ok
+    end
+
+    subgraph LEGEND["Who does a step"]
+        direction TB
+        kmodel("MODEL · One request by llm.ts and openrouter.ts, never repeated. A cached, empty or non-JSON answer is an error")
+        knuc[["NUCLEOID · One run of the executable by nucleoid.ts"]]
+        kcode["CODE · Plain TypeScript"]
+        kfail(["RUN FAILS<br/>An error without an arrow leads here too. log.fail keeps the partial log.<br/>Exit status 1"])
+        kmodel ~~~ knuc ~~~ kcode ~~~ kfail
+    end
+
+    START ------> LEARN
+    LEARN ------> SYNTH
+    SYNTH ------> PREDICT
+    PREDICT ------> SCORE
+    PREDICT ~~~~~~~ LEGEND
+
+    classDef start fill:#e4f1ff,stroke:#3468a3,color:#162a42
+    classDef model fill:#d9c8f5,stroke:#6a3fb0,color:#2a1650
+    classDef nucleoid fill:#ffe7b8,stroke:#b57700,color:#4a3000
+    classDef code fill:#f5f8fc,stroke:#70869e,color:#162a42
     classDef done fill:#def7ec,stroke:#158361,color:#10503e
     classDef failed fill:#fff0eb,stroke:#bc4933,color:#7e291b
-    class CLI,Log,V2,V1,V0 entry
-    class Learn,Train,Synth,Predict,Execute,Draw,Agent,Tools,Session,Model,Skill,Steps,Idle,Score stage
-    class Exit done
-    class Error failed
+    classDef group fill:none,stroke:#70869e
+    class cmd start
+    class induce,seg,enc,senc,sren,pseg,penc,ren,kmodel model
+    class ver,ins,exe,sexe,pins,pexe,knuc nucleoid
+    class main,log,load,att,syn,sval,scom,sep,patt,mer,dif,kcode,third,pthird code
+    class ok done
+    class lfail,pfail,kfail failed
+    class START,LEGEND,LEARN,PAIR,SYNTH,COPY,DRAWN,PREDICT,ONCE,SCORE group
 ```
 
-`v0/src/flow.ts` uses `milestone.ts` in `v0/src/lib/` for the terminal
-display and `pipeline-log.ts` there for
+`v0/src/flow.ts` calls every step. A name such as `learning.induce` stands
+for a function of `learning.ts`, in `v0/src/` or `v0/src/lib/`. The flow uses
+`milestone.ts` in `v0/src/lib/` for the terminal display, and
+`pipeline-log.ts` there with v0's own `run-log.ts` for
 [run checkpoints](#run-logs-and-retries). It shares two training retries
 across pairs and allows two retries of a failed rules execution on the test
-input. In v1, `src/flow.ts` forwards conductor and
-workbench events to `src/reporting/journal.ts`, which writes them through
-v1's own `src/reporting/run-log.ts`, and turns display events into
-milestones in `src/reporting/terminal/milestones.ts`. Checking the result
-of `execute` can take further Nucleoid runs: for a training object whose
-output state disagrees with its cells, `src/workbench/findings.ts` runs the
-pair again with the object under [other kinds](v1/README.md#kinds), and the
-answer lists the kinds that explain the object or, when no kind explains any
-object of the pair, says that none does. See the
-[v1 workbench](v1/README.md#the-workbench) for its individual steps.
+input, each of which separates and segments the input again. Any other error
+in the prediction ends the run at once.
+
+An error in the synthesis never ends the run. When a copy's drawing fails or
+disagrees with the copy's output state, only that copy is dropped. Any other
+error drops every copy of the pair.
+
+#### Flow of v1
+
+```mermaid
+---
+title: "v1 · Agent at a workbench: the model picks every tool call"
+config:
+  flowchart:
+    wrappingWidth: 214
+    padding: 6
+    nodeSpacing: 14
+    rankSpacing: 10
+    titleTopMargin: 14
+    subGraphTitleMargin:
+      top: 2
+      bottom: 8
+---
+flowchart LR
+    subgraph START["Start · v1/arc.ts, v1/src/flow.ts"]
+        direction TB
+        cmd(["In arc/: bun run v1 &lt;id&gt;"])
+        conf["CODE · <b>loadConfig</b><br/>v1/arc.config.json or<br/>--config, checked by v1/src/config/schema.ts. Without an ID: its puzzle_id"]
+        jour["CODE · <b>createJournal</b><br/>Journal saves v1/logs/&lt;id&gt;.log.json at every event and archives the last log in v1/logs/history"]
+        build["CODE · <b>createFlow</b><br/>v1/src/app.ts builds the parts that the settings name"]
+        load["CODE · <b>puzzles.load</b><br/>data/training/&lt;id&gt;.json:<br/>all training pairs,<br/>the first test pair"]
+        ver[["NUCLEOID<br/><b>runtime.version</b>"]]
+        bench["CODE · <b>new Workbench</b><br/>Gets the training pairs and the test input. WorkbenchServer offers its tools on 127.0.0.1"]
+        cmd --> conf --> jour --> build --> load --> ver --> bench
+    end
+
+    subgraph BENCH["Workbench · v1/src/workbench/"]
+        direction TB
+        disp["CODE · <b>Workbench.call</b><br/>One call at a time. Checks the tool's name, its JSON arguments and whether its step is possible now"]
+        subgraph TOOLS["The tool runs"]
+            direction TB
+            tcode["CODE<br/><b>puzzle</b><br/><b>examples</b><br/><b>grammar</b><br/><b>status</b><br/><b>components</b><br/>of a grid"]
+            tnuc[["NUCLEOID<br/><b>define</b>: class, rules<br/><b>instances</b>:<br/>input states<br/><b>execute</b>:<br/>output states<br/><b>synthesize</b>: copies"]]
+            tsub["CODE<br/><b>render</b>: one drawing<br/><b>submit</b>: every step<br/>done, no open check<br/>or override. Merges,<br/>frames and freezes<br/>the prediction"]
+        end
+        subgraph ANSWER["One JSON answer"]
+            direction TB
+            yes["CODE · <b>ok: true</b><br/>Result, open checks, remaining steps"]
+            no["CODE · <b>ok: false</b><br/>Refused: error, issues. Nothing changes"]
+        end
+        disp --> TOOLS --> ANSWER
+    end
+
+    subgraph SOLVE["Solve · v1/src/flow.ts, v1/src/conductor/opencode.ts"]
+        direction TB
+        host["CODE · <b>OpenCode.conduct</b><br/>OpenCode in a worker thread, one session. Waits up to 30 s for the tools"]
+        subgraph TURN["One turn, at most 60 requests"]
+            direction TB
+            msg["CODE · <b>Conversation.solve</b><br/>First: operation solve, puzzle_id. Later: operation continue, reason, status"]
+            ask("MODEL · <b>One request</b><br/>The agent solver calls tools, or stops")
+            tool["CODE · <b>arc_&lt;tool&gt;</b><br/>The calls, one by one"]
+            msg --> ask
+            ask -->|calls| tool
+            tool -->|answers| ask
+        end
+        frozen{{"Prediction submitted?"}}
+        turns{{"Third turn?"}}
+        cfail(["RUN FAILS"])
+        dif["CODE · <b>difference</b><br/>First use of the expected grid: the wrong cells. journal.complete saves them"]
+        ok(["Exit status: wrong cells, at<br/>most 255. 0: exact match"])
+        host --> TURN
+        TURN -->|"no call"| frozen
+        frozen -->|no| turns
+        frozen -->|yes| dif
+        dif --> ok
+        turns -->|"no: next<br/>turn"| TURN
+        turns -->|yes| cfail
+        TURN -.->|"3600 s are over,<br/>OpenCode failed,<br/>internal_error"| cfail
+    end
+
+    subgraph LEGEND["Who does a step"]
+        direction TB
+        kmodel("MODEL · One request,<br/>which OpenCode repeats<br/>when it fails")
+        knuc[["NUCLEOID · One run of the executable, at most 60 s"]]
+        kcode["CODE · Plain TypeScript"]
+        kfail(["RUN FAILS<br/>An error without an arrow leads here too. The partial log stays. Exit status 1"])
+        kmodel ~~~ kcode
+        knuc ~~~ kfail
+    end
+
+    START ---> SOLVE
+    SOLVE --->|calls| BENCH
+    BENCH --->|answers| SOLVE
+    SOLVE ~~~~ LEGEND
+
+    classDef start fill:#e4f1ff,stroke:#3468a3,color:#162a42
+    classDef model fill:#d9c8f5,stroke:#6a3fb0,color:#2a1650
+    classDef nucleoid fill:#ffe7b8,stroke:#b57700,color:#4a3000
+    classDef code fill:#f5f8fc,stroke:#70869e,color:#162a42
+    classDef done fill:#def7ec,stroke:#158361,color:#10503e
+    classDef failed fill:#fff0eb,stroke:#bc4933,color:#7e291b
+    classDef group fill:none,stroke:#70869e
+    class cmd start
+    class ask,kmodel model
+    class ver,tnuc,knuc nucleoid
+    class conf,jour,build,load,bench,host,msg,tool,frozen,turns,dif,disp,tcode,tsub,yes,no,kcode code
+    class ok done
+    class cfail,kfail failed
+    class START,SOLVE,TURN,BENCH,TOOLS,ANSWER,LEGEND group
+```
+
+In v1, `src/flow.ts` forwards conductor and workbench events to
+`src/reporting/journal.ts`, which writes them through v1's own
+`src/reporting/run-log.ts`, and turns display events into milestones in
+`src/reporting/terminal/milestones.ts`. The three turns, the 3600 seconds and
+the 60 seconds of a Nucleoid run are settings in `v1/arc.config.json`, and
+the 60 requests are the `steps` in `v1/agent/agents/solver.md`.
+
+The workbench separates a grid only when the agent calls `components`, and
+`synthesize` runs Nucleoid only for a call that constructs the copies.
+Checking the result of `execute` can take further Nucleoid runs: for a
+training object whose output state disagrees with its cells,
+`src/workbench/findings.ts` runs the pair again with the object under
+[other kinds](v1/README.md#kinds), and the answer lists the kinds that
+explain the object or, when no kind explains any object of the pair, says
+that none does. See the [v1 workbench](v1/README.md#the-workbench) for its
+individual steps.
+
+With the [conductor](v1/README.md#conductors) `attach` instead of `opencode`,
+an agent that is started elsewhere calls the tools, and the run waits for its
+`submit`. `--print-config` and `--print-tools` print, open no log and exit
+with `0`.
+
+#### Flow of v2
+
+```mermaid
+---
+title: "v2 · OpenCode plugin: the model loads a skill for each step"
+config:
+  flowchart:
+    wrappingWidth: 214
+    padding: 6
+    nodeSpacing: 14
+    rankSpacing: 10
+    titleTopMargin: 14
+    subGraphTitleMargin:
+      top: 2
+      bottom: 8
+---
+flowchart LR
+    subgraph RUNNER["Runner · v2/arc.ts, v2/src/app.ts"]
+        direction TB
+        cmd(["In arc/: bun run v2 &lt;id&gt;"])
+        main["CODE · <b>main</b><br/>Needs exactly one ID of eight hex digits"]
+        log["CODE · <b>RunLog</b><br/>Saves v2/logs/&lt;id&gt;.log.json at every event and archives the last log in v2/logs/history"]
+        dir["CODE · <b>Run directory</b><br/>work, home and tmp for OpenCode. Needs OPENROUTER_API_KEY. Removed at the end"]
+        prev["CODE · <b>run</b><br/>PuzzleSchema drops the expected grids"]
+        ver[["NUCLEOID<br/><b>nucleoid.version</b>"]]
+        host["CODE · <b>predict</b><br/>OpenCode in this process, with opencode.json and arcPlugin. ready waits up to 30 s for both"]
+        rpc["CODE · <b>One call, arc.solve</b><br/>With all training pairs<br/>and test inputs"]
+        cmd --> main --> log --> dir --> prev --> ver --> host --> rpc
+    end
+
+    subgraph STEPS["Step tools · v2/src/tools.ts, v2/src/steps.ts"]
+        direction TB
+        carry["CODE · <b>Toolbox.call</b><br/>One call at a time. Checks the JSON arguments and if the step is possible now"]
+        subgraph TOOLS["The step runs"]
+            direction TB
+            scode["CODE<br/><b>learning_segment</b><br/><b>augmentation_synthesize</b><br/><b>prediction_separate</b><br/><b>prediction_segment</b><br/><b>prediction_render</b><br/><b>prediction_compose</b>"]
+            snuc[["NUCLEOID<br/><b>learning_induce</b><br/>class and rules<br/><b>object_implementation</b><br/>input state<br/><b>object_execute</b><br/>output states"]]
+        end
+        subgraph ANSWER["One JSON answer"]
+            direction TB
+            yes["CODE · <b>ok: true</b><br/>Result, open work. A failed copy is dropped"]
+            no["CODE · <b>ok: false</b><br/>Refused: error, issues. Nothing changes. Third time in a row for a call: repeated_refusal"]
+        end
+        carry --> TOOLS --> ANSWER
+    end
+
+    subgraph PLUGIN["Solve · v2/src/plugin.ts, v2/src/flow.ts"]
+        direction TB
+        ses["CODE · <b>arc.solve</b><br/>One session, one message:<br/>skill solve, grammar,<br/>datasets, training pairs,<br/>test inputs"]
+        subgraph LOOP["OpenCode's loop, at most 300 requests"]
+            direction TB
+            ask("MODEL · <b>One request</b><br/>The agent solver loads a skill, calls step tools, or stops")
+            skill["CODE · <b>skill</b><br/>OpenCode loads<br/>the SKILL.md<br/>of a step"]
+            tool["CODE · <b>step tool</b><br/>Toolbox.call<br/>carries out<br/>the step"]
+            ask --> skill
+            skill --> ask
+            ask --> tool
+            tool --> ask
+        end
+        every{{"A grid for every<br/>test input?"}}
+        pfail(["RUN FAILS<br/>solve_failed names the<br/>error and the open work.<br/>Any other error of solve:<br/>plugin_failed"])
+        dif["CODE · <b>Flow.compare</b><br/>First use of the expected grids: the wrong cells. log.complete saves them"]
+        ok(["Exit status: wrong cells, at<br/>most 255. 0: exact match"])
+        ses --> LOOP
+        LOOP -->|idle| every
+        LOOP -.->|"interrupted:<br/>timeout after one hour,<br/>repeated_refusal,<br/>execution_failed,<br/>report_failed"| pfail
+        every -->|yes| dif
+        every -.->|"no: incomplete,<br/>step_limit or<br/>session_failed"| pfail
+        dif --> ok
+    end
+
+    subgraph LEGEND["Who does a step"]
+        direction TB
+        kmodel("MODEL · One request,<br/>which OpenCode repeats<br/>when it fails")
+        knuc[["NUCLEOID · One run of the executable"]]
+        kcode["CODE · Plain TypeScript"]
+        kfail(["RUN FAILS<br/>An error without an arrow leads here too. The partial log stays. Exit status 1"])
+        kmodel ~~~ kcode
+        knuc ~~~ kfail
+    end
+
+    RUNNER ---> PLUGIN
+    PLUGIN --->|calls| STEPS
+    STEPS --->|answers| PLUGIN
+    PLUGIN ~~~~ LEGEND
+
+    classDef start fill:#e4f1ff,stroke:#3468a3,color:#162a42
+    classDef model fill:#d9c8f5,stroke:#6a3fb0,color:#2a1650
+    classDef nucleoid fill:#ffe7b8,stroke:#b57700,color:#4a3000
+    classDef code fill:#f5f8fc,stroke:#70869e,color:#162a42
+    classDef done fill:#def7ec,stroke:#158361,color:#10503e
+    classDef failed fill:#fff0eb,stroke:#bc4933,color:#7e291b
+    classDef group fill:none,stroke:#70869e
+    class cmd start
+    class ask,kmodel model
+    class ver,snuc,knuc nucleoid
+    class main,log,dir,prev,host,rpc,ses,skill,tool,every,dif,carry,scode,yes,no,kcode code
+    class ok done
+    class pfail,kfail failed
+    class RUNNER,PLUGIN,LOOP,STEPS,TOOLS,ANSWER,LEGEND group
+```
 
 In v2, `src/plugin.ts` registers the skills and the tools and answers the
 one call, `arc.solve`. OpenCode decides the order: it asks the model, loads
-a skill when the model calls `skill`, and hands each step call to
-`src/tools.ts`, which carries the calls out one at a time through
-`src/steps.ts`. An answer lists the work that is still open, and a refusal
-changes nothing. The plugin reports each call as an event, and `src/flow.ts`
-turns it into milestones in `src/lib/milestone.ts` and into entries of v2's
-own `src/lib/run-log.ts`. The session goes idle when the model answers
-without a call, at the agent's step limit, or when OpenCode cannot reach the
-model. `solve` then returns a grid for every test input, or fails and names
-the work that was left. The plugin interrupts the session after one hour and
-at the third refusal in a row of the same call. In the diagram's source, the
-longer arrows of the v2 branch (`--->`) only spread it over the rows of the
-reference solver. See [v2's steps](v2/README.md#steps) and its
-[bounds](v2/README.md#bounds-and-failures).
+the instructions in `skills/*/SKILL.md` when the model calls `skill`, and
+hands each step call to `src/tools.ts`, which carries the calls out one at a
+time through `src/steps.ts`. An answer lists the work that is still open,
+and a refusal changes nothing. The plugin reports each call as an event, and
+`src/flow.ts` turns it into milestones in `src/lib/milestone.ts` and into
+entries of v2's own `src/lib/run-log.ts`.
 
-The diagram above is the source of [process.pdf](process.pdf). To regenerate
-it in `arc/` with Mermaid CLI 11.12.0 and Chromium installed locally:
+The session goes idle when the model answers without a call, at the agent's
+step limit, or when OpenCode cannot reach the model. `solve` then returns a
+grid for every test input, or fails and names the work that was left. The
+plugin interrupts the session at the third refusal in a row of the same
+call, when a step fails for a reason outside its call, when the terminal or
+the log cannot take an event, and after one hour. The runner waits one
+minute longer for the plugin's answer. See [v2's steps](v2/README.md#steps)
+and its [bounds](v2/README.md#bounds-and-failures).
+
+#### Printable version
+
+The three diagrams above are the source of [process.pdf](process.pdf), one
+page for each version. To regenerate it, run this in `arc/` in PowerShell 7,
+with Mermaid CLI 11.12.0, Chromium and PyMuPDF installed locally:
 
 ```powershell
 $fence = '(?ms)^```mermaid[ \t]*\r?\n(.*?)^```[ \t]*\r?$'
-$chart = [regex]::Matches((Get-Content -Raw -Encoding utf8 README.md), $fence)
-if ($chart.Count -ne 1) { throw 'Expected one Mermaid diagram.' }
-$chart[0].Groups[1].Value | mmdc -i - -o process.pdf --pdfFit --width 1240
+$charts = [regex]::Matches((Get-Content -Raw -Encoding utf8 README.md), $fence)
+if ($charts.Count -ne 3) { throw 'Expected three Mermaid diagrams.' }
+$pages = foreach ($index in 0..2) {
+  $page = Join-Path ([IO.Path]::GetTempPath()) "process-v$index.pdf"
+  $charts[$index].Groups[1].Value |
+    mmdc -i - -o $page --pdfFit --width 1240 | Out-Host
+  if ($LASTEXITCODE) { throw "Mermaid CLI drew no page for v$index." }
+  $page
+}
+python -m pymupdf join -output process.pdf $pages
+Remove-Item $pages
 ```
+
+In the sources, longer arrows and invisible links (`~~~`) only set where the
+parts stand on the page.
 
 #### Analysis
 

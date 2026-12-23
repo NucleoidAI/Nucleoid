@@ -240,10 +240,11 @@ Bring these in step in the same change:
 
 ### Control-flow diagram
 
-Keep one canonical, version-controlled Mermaid flowchart of the ARC solver's
-end-to-end control flow in [arc/README.md](../../arc/README.md). Reuse the
-existing flow overview rather than adding a second diagram. The diagram and
-its notes are for human readers, not for the solver model.
+Keep one canonical, version-controlled Mermaid flowchart of each solver
+version's end-to-end control flow in [arc/README.md](../../arc/README.md).
+Reuse a version's flowchart rather than adding a second one, and never merge
+the versions into one diagram. The diagrams and their notes are for human
+readers, not for the solver model.
 
 Name the actual modules and files and what they do. Trace execution from
 startup through agent-directed tool calls to scoring and exit. Label data
@@ -255,9 +256,9 @@ review it and its notes against the code. Update affected parts of the
 diagram and notes in the same commit as the code, before handoff. A
 documentation-only task that does not affect them need not update them.
 
-When the Mermaid block changes, regenerate `arc/process.pdf` locally
-using the README procedure and include it in the same commit. The PDF has no
-diagram source of its own.
+When a Mermaid block changes, regenerate `arc/process.pdf` locally
+using the README procedure and include it in the same commit. The PDF has one
+page for each version and no diagram source of its own.
 
 ## Commits
 

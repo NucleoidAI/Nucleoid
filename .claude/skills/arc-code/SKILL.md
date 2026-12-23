@@ -16,7 +16,7 @@ profile is not already your system prompt, delegate this request to the
 - Do not refactor unless the user explicitly asks for it.
 - Do not add code comments.
 - On ARC code changes, maintain the README's
-  [control-flow diagram](../../agents/arc-code.agent.md#control-flow-diagram).
+  [control-flow diagrams](../../agents/arc-code.agent.md#control-flow-diagram).
 - Check the change offline. The user must explicitly confirm
   [each paid solver run](../../agents/arc-code.agent.md#confirm-each-paid-run)
   immediately before it starts. When `/arc-loop` launched you, ask for no
