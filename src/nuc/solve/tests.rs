@@ -1,4 +1,4 @@
-use super::combination;
+use crate::nuc::search::combination;
 use crate::value::Value;
 
 fn domains(sizes: &[i32]) -> Vec<Vec<Value>> {

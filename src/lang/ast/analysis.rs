@@ -225,7 +225,7 @@ pub(crate) fn collect_assigned_names(statement: &Stmt, names: &mut Vec<String>) 
                 collect_assigned_names(alternate, names);
             }
         }
-        Stmt::Solve { unknowns, .. } => {
+        Stmt::Solve { unknowns, .. } | Stmt::Optimize { unknowns, .. } => {
             names.extend(unknowns.iter().filter_map(|unknown| match &unknown.target {
                 Expr::Identifier(name) => Some(name.clone()),
                 _ => None,
@@ -280,14 +280,22 @@ pub(crate) fn collect_read_roots(
                 collect_read_roots(alternate, roots, runtime, scope);
             }
         }
-        Stmt::Solve { unknowns, goal } => {
+        Stmt::Solve {
+            unknowns,
+            goal: read,
+        }
+        | Stmt::Optimize {
+            unknowns,
+            value: read,
+            ..
+        } => {
             for unknown in unknowns {
                 if let Expr::Member { object, .. } = &unknown.target {
                     roots.extend(runtime.expression_roots(object, scope, false));
                 }
                 roots.extend(runtime.expression_roots(&unknown.domain, scope, false));
             }
-            roots.extend(runtime.expression_roots(goal, scope, false));
+            roots.extend(runtime.expression_roots(read, scope, false));
         }
         _ => {}
     }
@@ -329,12 +337,20 @@ pub(crate) fn find_class_reference_statement(statement: &Stmt, found: &mut Optio
                 find_class_reference_statement(child, found);
             }
         }
-        Stmt::Solve { unknowns, goal } => {
+        Stmt::Solve {
+            unknowns,
+            goal: read,
+        }
+        | Stmt::Optimize {
+            unknowns,
+            value: read,
+            ..
+        } => {
             for unknown in unknowns {
                 take(found, &unknown.target);
                 take(found, &unknown.domain);
             }
-            take(found, goal);
+            take(found, read);
         }
         _ => {}
     }

@@ -110,6 +110,15 @@ fn statement_assertions(statement: &Stmt, assertions: &mut Vec<String>) {
             }
             expression_assertions(goal, assertions);
         }
+        Stmt::Optimize {
+            unknowns, value, ..
+        } => {
+            for unknown in unknowns {
+                expression_assertions(&unknown.target, assertions);
+                expression_assertions(&unknown.domain, assertions);
+            }
+            expression_assertions(value, assertions);
+        }
         Stmt::Return(None) | Stmt::Declaration { .. } | Stmt::Pass => {}
     }
 }

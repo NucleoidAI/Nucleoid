@@ -30,6 +30,7 @@ mod member_values;
 mod members;
 mod nones;
 mod operator_functions;
+mod optimizes;
 mod ordinals;
 mod path_groups;
 mod paths;
@@ -46,6 +47,7 @@ mod receiver;
 mod return_values;
 mod rows;
 mod run;
+mod searches;
 mod section;
 mod self_parameter;
 mod solves;
@@ -76,9 +78,9 @@ use primary::ObjectValues;
 use range::{Ranges, Reservation};
 use receiver::{Dots, Receiver};
 use run::Run;
+use searches::Header;
 use section::Sections;
 use self_parameter::Selves;
-use solves::Header;
 use tentative::Prefixes;
 
 pub(crate) use class::initializer;
@@ -217,7 +219,7 @@ struct Parser {
     consecutive_prefixes: Prefixes<(Vec<String>, Expr)>,
     plural_prefixes: Prefixes<Vec<BinderGroup>>,
     indexed_prefixes: Prefixes<(Expr, String)>,
-    solve_prefixes: Prefixes<Vec<Unknown>>,
+    search_prefixes: Prefixes<Vec<Unknown>>,
     solve_header: Header,
     if_statements: usize,
     guarded_assignment_depth: Option<usize>,
@@ -325,7 +327,7 @@ impl Parser {
             consecutive_prefixes: HashMap::new(),
             plural_prefixes: HashMap::new(),
             indexed_prefixes: HashMap::new(),
-            solve_prefixes: HashMap::new(),
+            search_prefixes: HashMap::new(),
             solve_header: Header::Absent,
             if_statements: 0,
             guarded_assignment_depth: None,

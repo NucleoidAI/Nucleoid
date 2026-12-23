@@ -1,10 +1,11 @@
 use std::cmp::Ordering;
 use std::sync::Arc;
 
+use super::extreme::Extreme;
 use super::query::{expect_function, optional_selector};
 use crate::error::{Error, Result};
-use crate::lang::ast::operator::{binary, compare};
-use crate::lang::ast::{BinaryOp, Function};
+use crate::lang::ast::operator::binary;
+use crate::lang::ast::{BinaryOp, Direction, Function};
 use crate::runtime::Runtime;
 use crate::value::Value;
 use crate::{builtins, number};
@@ -26,11 +27,6 @@ pub(super) fn concat_items(items: Vec<Value>, arguments: &[Value]) -> Vec<Value>
     }
 
     joined
-}
-
-#[must_use]
-pub(super) fn is_unordered(key: &Value) -> bool {
-    compare(key, key).is_none()
 }
 
 #[must_use]
@@ -148,29 +144,21 @@ impl Runtime {
         predicate: Option<Value>,
     ) -> Result<Value> {
         let selector = expect_function(predicate, property)?;
-        let wanted = if property == "maxBy" {
-            Ordering::Greater
+        let direction = if property == "maxBy" {
+            Direction::Maximize
         } else {
-            Ordering::Less
+            Direction::Minimize
         };
-        let mut extreme: Option<(Value, Value)> = None;
+        let mut extreme = Extreme::new(direction);
         let mut unordered = false;
 
         for item in items {
             let key = self.invoke(&selector, std::slice::from_ref(&item))?;
-
-            if is_unordered(&key) {
-                unordered = true;
-            } else if extreme
-                .as_ref()
-                .is_none_or(|(_, kept)| compare(&key, kept) == Some(wanted))
-            {
-                extreme = Some((item, key));
-            }
+            unordered |= extreme.offer(item, key).is_err();
         }
 
-        Ok(match extreme {
-            Some((item, _)) if !unordered => item,
+        Ok(match extreme.into_item() {
+            Some(item) if !unordered => item,
             _ => Value::Undefined,
         })
     }

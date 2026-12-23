@@ -21,6 +21,7 @@ pub mod delete;
 pub mod expression;
 pub mod function;
 pub mod object;
+pub mod optimize;
 pub mod property;
 pub mod repeat;
 pub mod repeat_as;
@@ -45,12 +46,13 @@ pub mod r#while;
 
 mod filing;
 mod guarded_value_assign;
+mod search;
 
 use indexmap::IndexSet;
 
 use crate::error::{Error, Result};
 use crate::graph::{NodeKey, ShapeKey};
-use crate::lang::ast::{Expr, Stmt, Unknown};
+use crate::lang::ast::{Direction, Expr, Stmt, Unknown};
 use crate::lang::evaluation::{Flow, TrackingMode};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
@@ -65,6 +67,7 @@ use function::Function;
 use guarded_value_assign::Guard;
 use r#if::If;
 use r#let::Let;
+use optimize::Optimize;
 use property::{Owner, Property};
 use repeat::Repeat;
 use repeat_as::RepeatAs;
@@ -137,6 +140,7 @@ pub enum Nuc {
     Suppose(Suppose),
     ValueAssign(ValueAssign),
     Solve(Solve),
+    Optimize(Optimize),
 }
 
 impl Nuc {
@@ -144,11 +148,9 @@ impl Nuc {
     /// variable and property assignments.
     pub fn convert(runtime: &mut Runtime, scope: &mut Scope, statement: &Stmt) -> Result<Nuc> {
         Ok(match statement {
-            Stmt::Assign { target, value } => {
-                Nuc::assignment(runtime, scope, target, value.clone())?
-            }
+            Stmt::Assign { target, value } => Nuc::assignment(runtime, scope, target, value)?,
             Stmt::ValueAssign { target, value } => {
-                Nuc::value_assignment(runtime, scope, target, value.clone())?
+                Nuc::value_assignment(runtime, scope, target, value)?
             }
             Stmt::NullishValueAssign { target, value } => {
                 guarded_value_assign::convert(runtime, scope, target, value, Guard::Nullish)?
@@ -177,9 +179,7 @@ impl Nuc {
                 iterable,
                 body,
             } => for_entries(key, value, iterable, body),
-            Stmt::While { condition, body } => {
-                Nuc::While(While::new(condition.clone(), body.clone()))
-            }
+            Stmt::While { condition, body } => while_loop(condition, body),
             Stmt::Repeat { count, body } => Nuc::Repeat(Repeat::new(count.clone(), body.clone())),
             Stmt::RepeatUntil { body, condition } => repeat_until(body, condition),
             Stmt::RepeatAs { count, name, body } => repeat_as(count, name, body),
@@ -201,6 +201,11 @@ impl Nuc {
             Stmt::Pass => Nuc::Pass,
             Stmt::Suppose { target, body } => suppose(target.as_ref(), body),
             Stmt::Solve { unknowns, goal } => solve(unknowns, goal),
+            Stmt::Optimize {
+                direction,
+                unknowns,
+                value,
+            } => optimize(*direction, unknowns, value),
         })
     }
 
@@ -211,16 +216,16 @@ impl Nuc {
         runtime: &mut Runtime,
         scope: &mut Scope,
         target: &Expr,
-        value: Expr,
+        value: &Expr,
     ) -> Result<Nuc> {
         Ok(match target {
             Expr::Version { .. } => return Err(Error::type_error("State versions are read-only")),
             Expr::Identifier(name) => {
                 if scope.has(name) || scope.assigned_by_enclosing(name) {
-                    Nuc::Let(Let::new(name.clone(), value))
+                    Nuc::Let(Let::new(name.clone(), value.clone()))
                 } else {
                     scope.record_assignment(name);
-                    Nuc::Variable(Variable::new(name.clone(), value))
+                    Nuc::Variable(Variable::new(name.clone(), value.clone()))
                 }
             }
 
@@ -238,7 +243,7 @@ impl Nuc {
                         return Ok(Nuc::Property(Property::new(
                             Owner::Class(class.clone()),
                             property.clone(),
-                            value,
+                            value.clone(),
                         )));
                     }
                 }
@@ -248,15 +253,18 @@ impl Nuc {
                 match base {
                     Value::Object(id) => {
                         runtime.ensure_writable(&id)?;
-                        let assignment = Property::new(Owner::Object(id), property.clone(), value);
+                        let assignment =
+                            Property::new(Owner::Object(id), property.clone(), value.clone());
                         Nuc::Property(match object.as_ref() {
                             Expr::ClassRef(class) => assignment.with_receiver(class),
                             _ => assignment,
                         })
                     }
-                    Value::Class(class) => {
-                        Nuc::Property(Property::new(Owner::Class(class), property.clone(), value))
-                    }
+                    Value::Class(class) => Nuc::Property(Property::new(
+                        Owner::Class(class),
+                        property.clone(),
+                        value.clone(),
+                    )),
                     Value::Undefined | Value::Null => {
                         return Err(Error::not_defined(object.describe()));
                     }
@@ -279,7 +287,7 @@ impl Nuc {
         runtime: &mut Runtime,
         scope: &mut Scope,
         target: &Expr,
-        value: Expr,
+        value: &Expr,
     ) -> Result<Nuc> {
         let (assignment, _) = runtime.with_tracking(TrackingMode::Isolated, |runtime| {
             Nuc::assignment(runtime, scope, target, value)
@@ -332,6 +340,7 @@ impl Nuc {
             Nuc::Suppose(node) => node.run(runtime, scope),
             Nuc::ValueAssign(node) => node.run(runtime, scope),
             Nuc::Solve(node) => node.run(runtime, scope),
+            Nuc::Optimize(node) => node.run(runtime, scope),
         }
     }
 
@@ -398,6 +407,10 @@ fn for_entries(key: &str, value: &str, iterable: &Expr, body: &[Stmt]) -> Nuc {
     })
 }
 
+fn while_loop(condition: &Expr, body: &[Stmt]) -> Nuc {
+    Nuc::While(While::new(condition.clone(), body.to_vec()))
+}
+
 fn repeat_until(body: &[Stmt], condition: &Expr) -> Nuc {
     Nuc::RepeatUntil(RepeatUntil::new(body.to_vec(), condition.clone()))
 }
@@ -412,6 +425,10 @@ fn suppose(target: Option<&Expr>, body: &[Stmt]) -> Nuc {
 
 fn solve(unknowns: &[Unknown], goal: &Expr) -> Nuc {
     Nuc::Solve(Solve::new(unknowns.to_vec(), goal.clone()))
+}
+
+fn optimize(direction: Direction, unknowns: &[Unknown], value: &Expr) -> Nuc {
+    Nuc::Optimize(Optimize::new(direction, unknowns.to_vec(), value.clone()))
 }
 
 fn try_finally(body: &[Stmt], parameter: &str, catch: &[Stmt], finally: &[Stmt]) -> Nuc {

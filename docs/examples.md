@@ -3039,6 +3039,42 @@ demand = 240
   search runs at once. See [NUC 249](nuc-0249.md) and the
   [root contract](../nucleoid.spec.md#solve-statements).
 
+## Maximize and minimize statements
+
+**Maximize and minimize statements place a beach stand against a rival**
+
+```nuc
+ours = 1
+theirs = 40
+share = ours < theirs ? ours + theirs : 100 - ours - theirs
+if ours: minimize theirs in [12.5, 20.25, 31.5]: share
+maximize ours in [27, 10, 24, 14]: share
+assert: ours@previous, 1
+[ours, theirs, share]
+# return: [24,31.5,55.5]
+```
+
+- Two stands sell on a beach that is 50 meters long, and everyone walks to the
+  nearer one, so the border between their customers lies halfway. `share` is
+  our part of the beach in percent: everything up to the border, which is
+  `ours + theirs` percent, when we stand to the left of the rival, and
+  everything beyond it otherwise.
+- The rival answers every place we take. The standing `if` says so: whenever
+  `ours` changes, `theirs` moves to the spot that leaves us the smallest
+  share. We start at 1, and the rival moves to 12.5, which leaves us 13.5
+  percent.
+- We choose first, and `maximize` looks one move ahead. It tries each of our
+  spots in a hypothetical world, where the rival's rule runs too, and compares
+  what the best reply leaves. At 27 the rival moves to 20.25 and leaves 52.75.
+  At 10 it stays at 12.5 and leaves 22.5. At 24 it moves to 31.5 and leaves
+  55.5. At 14 it moves to 20.25 and leaves 34.25. So 24 is the place for us.
+- Against a rival that stays at 31.5, 27 would look best, with 58.5 percent.
+- `ours@previous` is still 1, because the trials, and the replies in them,
+  left nothing behind.
+- Nothing writes down the reply to each place. A new spot or another rule for
+  `share` changes the plan. See [NUC 252](nuc-0252.md) and the
+  [root contract](../nucleoid.spec.md#maximize-and-minimize-statements).
+
 ## List and population sums
 
 **Sums keep room and building power loads live**

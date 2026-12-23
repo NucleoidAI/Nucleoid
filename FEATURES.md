@@ -1549,6 +1549,40 @@ cost = 10
   raises a `TypeError` and leaves the model as it was. See the
   [root contract](nucleoid.spec.md#solve-statements).
 
+## Maximize and minimize statements
+
+**Maximize and minimize statements set the price that earns the most**
+
+```nuc
+price = 9
+income = price * (60 - price)
+maximize price in [20, 35, 28, 15]: income
+assert: income@previous, 459
+[price, income]
+# return: [28,896]
+```
+
+- [NUC 252](docs/nuc-0252.md) adds the statements
+  `maximize TARGET in DOMAIN: VALUE` and
+  `minimize TARGET in DOMAIN: VALUE`. A
+  [solve statement](#solve-statements) takes the first candidate that meets a
+  goal. These take the best one: they try every candidate of `DOMAIN` in a
+  hypothetical world where the rules follow it, and give `TARGET` the one for
+  which `VALUE` is the largest, or the smallest.
+- Every step up in the price loses a customer, so a price of 20 sells 40
+  pieces and earns 800. 35 earns 875, 28 earns 896 and 15 earns 675, so 28 is
+  the answer.
+- Only the answer is assigned. `income@previous` is 459, what the old price of
+  9 earned, because the four trials left no version.
+- `minimize truck.depot in Depot: truck.cost` gives a truck the depot that
+  costs it the least, chosen among the instances of a class. Of equal values
+  the first one wins, and several targets are chosen together, as in
+  `maximize price in [20, 28], ads in [0, 3]: income`.
+- A candidate for which a rule throws is passed over. A value that cannot be
+  compared, such as `null`, raises a `TypeError`, and so does a statement that
+  is left without a candidate. The model then stays as it was. See the
+  [root contract](nucleoid.spec.md#maximize-and-minimize-statements).
+
 ## List and population sums
 
 **Sums keep totals live as instances change**

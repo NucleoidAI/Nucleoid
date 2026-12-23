@@ -161,10 +161,10 @@ block
    expression statement reads its expression as far as it continues, so
    'xs [1]' is a subscript, never 'xs' followed by the statement '[1]'.
    At statement start, '{' is a block or pattern, never an object literal.
-   Destructuring, whileStmt, repeatStmt and the headers of repeatAsStmt and
-   solveStmt are tentative; other recognized statement headers commit even
-   if a later token fails to match, as repeatUntilStmt commits at
-   'REPEAT COLON' outside a typeDeclaration. */
+   Destructuring, whileStmt, repeatStmt and the headers of repeatAsStmt,
+   solveStmt and optimizeStmt are tentative; other recognized statement
+   headers commit even if a later token fails to match, as repeatUntilStmt
+   commits at 'REPEAT COLON' outside a typeDeclaration. */
 statement
     ::= destructuring
       | whileStmt
@@ -187,6 +187,7 @@ statement
       | assertStmt
       | supposeStmt
       | solveStmt                         /* in the solve runs (NUC 249) */
+      | optimizeStmt                      /* in the maximize runs (NUC 252) */
       | nullishValueAssignment
       | truthyValueAssignment
       | valueAssignment
@@ -379,6 +380,21 @@ solveUnknown
 solveTarget
     ::= name (member | version)*
       | (CLASS_REF | THIS | spelledClass) (member | version)+
+
+/*
+ * Maximize- and minimize-statement contract (NUC 252):
+ * - It is read only in the maximize runs of the parse-pass contract. What the
+ *   contract of solveStmt says of the places, the header with its memo and
+ *   its COLON, the solveUnknowns and the readings that stay holds for it with
+ *   the NAME token 'maximize' or 'minimize' in place of 'solve', and what it
+ *   says of the goal holds for the value.
+ * - It builds Stmt::Optimize with Direction::Maximize or Direction::Minimize,
+ *   one Unknown for each solveUnknown and the value, and renders
+ *   'maximize TARGET in DOMAIN,TARGET in DOMAIN:VALUE', or the same with
+ *   'minimize'.
+ */
+optimizeStmt
+    ::= ('maximize' | 'minimize') solveUnknown (COMMA solveUnknown)* COLON expression   /* Stmt::Optimize */
 
 valueAssignment
     ::= path VALUE_ASSIGN expression      /* Stmt::ValueAssign */
@@ -856,8 +872,8 @@ receiver
  *   consequent of '?', Python-style conditions and the collections of
  *   quantifiers, counting quantifiers, none quantifiers, uniqueness
  *   quantifiers, definite descriptions, plural descriptions, first and last
- *   descriptions and count descriptions, and the domains of solve
- *   statements.
+ *   descriptions and count descriptions, and the domains of solve, maximize
+ *   and minimize statements.
  *   Their top-level ':' belongs to the enclosing construct; 'lambda'
  *   therefore stays an ordinary name there.
  * - Enclosed positions additionally include grouping, lists, comprehension
@@ -3568,6 +3584,42 @@ REGEX_ESCAPE
  * 'all consecutive' for 'all consecutive a, b in xs: b > a', its accepted
  * reading, while it reads '(all consecutive a, b in xs: b > a)' as a
  * consecutiveQuantifier.
+ * Only when that entire sequence fails, the solve runs and the consecutive
+ * runs included where they run, and the tokens hold the NAME 'maximize' or
+ * 'minimize' directly followed by a name, CLASS_REF or THIS, or a template
+ * whose text holds one of the two words, the whole sequence runs once more
+ * from a fresh parser, with the original tokens and physical-line metadata,
+ * reading everything the consecutive run reads and the optimizeStmt of NUC
+ * 252: the maximize run. It runs whether or not the solve runs and the
+ * consecutive runs did, and it does not read the argumentRows of the
+ * argument-row run. Every restart, rewind, probe, tentative statement,
+ * range run and ISOLATED run of that run reads those thirty, the
+ * twenty-nine of the consecutive run and the optimizeStmt; the
+ * interpolations of templates read them all but the memberCondition. Its
+ * first success is the result. When it fails too, and the tokens hold SEMI
+ * whose innermost open bracket is an LPAREN, or a template whose text holds
+ * ';', the whole sequence runs once more from a fresh parser, with the
+ * original tokens and physical-line metadata, reading everything the rowed
+ * consecutive run reads and the optimizeStmt: the rowed maximize run. Every
+ * restart, rewind, probe, tentative statement, range run and ISOLATED run of
+ * that run reads those twenty-six, the twenty-five of the rowed consecutive
+ * run and the optimizeStmt; the interpolations of templates read them all
+ * but the memberCondition. Its first success is the result. The error of a
+ * maximize run replaces the error above, that of a solve run included, only
+ * when that run read a header of an optimizeStmt through its COLON, inside
+ * an interpolation included, and fails further into the source, by line and
+ * column, or with an error that carries no position. A header of a solveStmt
+ * alone does not count there, as only a solve run reports it. A tie keeps
+ * the earlier error. So 'maximize x in xs:' reports the maximize run's
+ * "Unexpected end of input", and 'solve x in xs: x > 1' followed by
+ * 'maximize y in ys:' its "Unexpected end of input" on the second line,
+ * which lies further than the solve run's "Unexpected keyword 'in'" there,
+ * while 'x = )' followed by 'maximize x in xs: x' keeps the accepted
+ * "Unexpected ')'" and 'maximize x, y in xs: x', without a whole header, the
+ * accepted "Unexpected ','". Every input that an earlier run parses keeps
+ * its parse, and so does every expressionInput that one parses:
+ * parse_expression returns the name 'maximize' for 'maximize x in xs: x',
+ * its accepted reading.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -3597,8 +3649,8 @@ REGEX_ESCAPE
  * conditional-member run, the path-group run, the plural run, the
  * argument-row run, the assignment run, the ordinal run, the tally run,
  * the abbreviation run, the operator runs, the uniqueness runs, the equal
- * runs, the solve runs or the consecutive runs, even in a program that
- * those runs read, so a group such as
+ * runs, the solve runs, the consecutive runs or the maximize runs, even in
+ * a program that those runs read, so a group such as
  * '{{(none x in xs: x)}}' is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
  * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
@@ -3616,8 +3668,9 @@ REGEX_ESCAPE
  * '{{(count x in xs: x)}}' (NUC 235), '{{x > 0 and < 10}}' (NUC 241),
  * '{{(+)(1, x)}}' (NUC 243), '{{(one x in xs: x)}}' (NUC 245),
  * '{{(all equal x in xs: x)}}' (NUC 250),
- * '{{(() -> { solve x in xs: x > 1; return x })()}}' (NUC 249) and
- * '{{(all consecutive a, b in xs: b > a)}}' (NUC 251), while
+ * '{{(() -> { solve x in xs: x > 1; return x })()}}' (NUC 249),
+ * '{{(all consecutive a, b in xs: b > a)}}' (NUC 251) and
+ * '{{(() -> { maximize x in xs: x; return x })()}}' (NUC 252), while
  * '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -3720,6 +3773,12 @@ REGEX_ESCAPE
  *                             the domain s, and the goal g, in the solve
  *                             runs (NUC 249); also solve t in s, u in r: g
  *                             with one Unknown per pair.
+ * maximize t in s: v       -> Stmt::Optimize with Direction::Maximize, one
+ *                             Unknown, the target t and the domain s, and
+ *                             the value v, in the maximize runs (NUC 252);
+ *                             also minimize t in s: v with
+ *                             Direction::Minimize, and either word with one
+ *                             Unknown per pair for t in s, u in r: v.
  * all distinct n in s: k   -> Expr::Quantified with Quantifier::Distinct and
  *                             the condition k, in the distinct run
  *                             (NUC 204); also every distinct n in s: k.
@@ -3882,7 +3941,8 @@ REGEX_ESCAPE
  * Tokens/keywords: src\lang\ast\lexer\raw.rs and lexer\token.rs.
  * Regex/comments/version indexes: src\lang\ast\lexer\scanner.rs.
  * Layout: src\lang\ast\lexer\indentation.rs.
- * Passes/limits: src\lang\ast\parser.rs and parser\source.rs, with the token
+ * Passes/limits: src\lang\ast\parser.rs and parser\source.rs, with the
+ * runs from the assignment run on in parser\source\closing.rs and the token
  * cursor in parser\cursor.rs.
  * Programs/suites/statements: src\lang\ast\parser\statement.rs.
  * Conditions/loops/exceptions: src\lang\ast\parser\control.rs.
@@ -4241,11 +4301,10 @@ REGEX_ESCAPE
  * parser\return_values.rs, which the return values share, tentatively and
  * adopt in parser.rs, and starts_except_header in parser\control.rs, which
  * shares the except header's lookahead with except_header there; the
- * assignment run in parser\source.rs, after the argument-row run, whose
- * failure reports the accepted error, with Run::ASSIGNED in parser\run.rs;
- * the
- * unchanged Stmt::Assign and Expr::List in src\lang\ast\mod.rs, their
- * evaluation and their rendering.
+ * assignment run in parser\source\closing.rs, after the argument-row run,
+ * whose failure reports the accepted error, with Run::ASSIGNED in
+ * parser\run.rs; the unchanged Stmt::Assign and Expr::List in
+ * src\lang\ast\mod.rs, their evaluation and their rendering.
  * First and last descriptions: the Ordinals mode, the gate, the opener
  * test and is_ordinal in parser\ordinals.rs; binder_word_at, the lexical
  * prefix, the tentative reading with its memo and the count reading that
@@ -4255,8 +4314,8 @@ REGEX_ESCAPE
  * ends with 'first' or 'last' and the directCondition lookahead in
  * parser\control.rs consults for its openers, with the same prefix and the
  * count's end checked by the native REPL's header scan in
- * src\continuation.rs; the ordinal run in parser\source.rs, after the
- * assignment run, carried whole like it, with Run::ORDINAL in
+ * src\continuation.rs; the ordinal run in parser\source\closing.rs, after
+ * the assignment run, carried whole like it, with Run::ORDINAL in
  * parser\run.rs; Quantifier::First and Quantifier::Last in
  * src\lang\ast\quantifier.rs and the walk of found_member in
  * src\lang\ast\quantified.rs.
@@ -4268,7 +4327,7 @@ REGEX_ESCAPE
  * parser\counted.rs and the directCondition lookahead in
  * parser\control.rs as for first and last descriptions, with the same
  * prefix checked by the native REPL's header scan in src\continuation.rs;
- * the tally run in parser\source.rs, after the ordinal run, with
+ * the tally run in parser\source\closing.rs, after the ordinal run, with
  * Run::TALLIED in parser\run.rs; Quantifier::Count in
  * src\lang\ast\quantifier.rs and the walk of holding, which majority and the
  * counting quantifiers share, in src\lang\ast\quantified.rs.
@@ -4279,7 +4338,7 @@ REGEX_ESCAPE
  * read through with_operand in parser\implicit.rs from logical_and and
  * logical_or, and the calls of record_comparison_end from equality and
  * relational, in parser\precedence.rs; the abbreviation run in
- * parser\source.rs, after the tally run, whose failure reports the
+ * parser\source\closing.rs, after the tally run, whose failure reports the
  * accepted error, with Run::ABBREVIATED in parser\run.rs; the unchanged
  * Expr::Binary and Expr::Logical in src\lang\ast\mod.rs, their evaluation
  * and their rendering.
@@ -4288,24 +4347,24 @@ REGEX_ESCAPE
  * operator_function in parser\operator_functions.rs, consulted from
  * primary in parser\primary.rs after the parenthesized arrow parameters;
  * Function::operator and RIGHT_PARAMETER beside SELECTOR_PARAMETER in
- * src\lang\ast\function.rs; the operator run and the rowed operator run in
- * attempt_operator_runs in parser\source.rs, after the abbreviation run,
- * whose failures report the accepted error, with Run::OPERATED and
- * Run::ROWED_OPERATED in parser\run.rs; the unchanged Expr::Function,
- * Expr::Binary and Expr::Logical, their evaluation and their rendering.
+ * src\lang\ast\function.rs; the operator run and the rowed operator run,
+ * the first pair in attempt_paired_runs in parser\source\closing.rs, after
+ * the abbreviation run, whose failures report the accepted error, with
+ * Run::OPERATED and Run::ROWED_OPERATED in parser\run.rs; the unchanged
+ * Expr::Function, Expr::Binary and Expr::Logical, their evaluation and their
+ * rendering.
  * Uniqueness quantifiers: the Uniqueness mode, the gate
  * mentions_uniqueness and the opener test uniqueness_at in
  * parser\uniqueness.rs; binder_word_at, the lexical prefix, the tentative
  * reading with its memo and the count reading that they share with none
  * quantifiers and the descriptions in parser\nones.rs, consulted from
  * parser\primary.rs, parser\counted.rs and the directCondition lookahead
- * in parser\control.rs; the uniqueness run and the rowed uniqueness run in
- * attempt_uniqueness_runs in parser\source.rs, after the operator runs,
- * whose failures report the accepted error, with Run::UNIQUE and
- * Run::ROWED_UNIQUE in parser\run.rs; attempt_pair in parser\source.rs,
- * which attempt_operator_runs, attempt_uniqueness_runs and
- * attempt_equal_runs share, tries a rowed run only after its plain run
- * fails and only when the tokens mention argument rows; Quantifier::One in
+ * in parser\control.rs; the uniqueness run and the rowed uniqueness run,
+ * the pair after the operator runs in attempt_paired_runs in
+ * parser\source\closing.rs, whose failures report the accepted error, with
+ * Run::UNIQUE and Run::ROWED_UNIQUE in parser\run.rs; attempt_pair beside
+ * it, which tries the rowed run of a pair only after its plain run fails
+ * and only when the tokens mention argument rows; Quantifier::One in
  * src\lang\ast\quantifier.rs, the guard arm it shares with the other
  * guardless quantifiers in parser\guards.rs, and the walk of holding in
  * src\lang\ast\quantified.rs, compared with UNIQUE. The native REPL's
@@ -4318,10 +4377,9 @@ REGEX_ESCAPE
  * consults after the all-distinct quantifier and before the counting
  * quantifier, and equal_at, which the directCondition lookahead in
  * parser\control.rs consults for its openers; the equal run and the rowed
- * equal run in attempt_equal_runs in parser\source.rs, after the
- * uniqueness runs, whose failures report the accepted error, with
- * Run::EQUAL and Run::ROWED_EQUAL in parser\run.rs and the attempt_pair
- * that the operator and uniqueness runs share; Quantifier::Equal in
+ * equal run, the pair after the uniqueness runs in attempt_paired_runs in
+ * parser\source\closing.rs, whose failures report the accepted error, with
+ * Run::EQUAL and Run::ROWED_EQUAL in parser\run.rs; Quantifier::Equal in
  * src\lang\ast\quantifier.rs, its word in Quantifier's as_str and so its
  * rendering in generator\shown.rs, the guard arm it shares with the other
  * guardless quantifiers in parser\guards.rs, and all_equal in
@@ -4331,24 +4389,49 @@ REGEX_ESCAPE
  * again in equal_as_they_stand with the keys in which holds_object finds
  * an object.
  * The native REPL's header scan in src\continuation.rs is unchanged.
- * Solve statements: the Solves mode, the gate mentions_solves, the
- * tentative header and the Header mark of a whole one in parser\solves.rs,
- * which expression_statement in parser\statement.rs consults before the
+ * Solve statements: the Solves mode, the gate mentions_solves and
+ * solve_statement in parser\solves.rs; in parser\searches.rs, what they
+ * share with maximize and minimize statements: the word test
+ * mentions_search, the tentative header search_unknowns, the Header mark of
+ * a whole one, which solve_statement sets only in the solve runs and
+ * optimize_statement always, and search_statement, which
+ * expression_statement in parser\statement.rs consults before the
  * statement's expression, with the memo, the adopted position, at variables
  * and misplaced EVERY of parser\tentative.rs and the colon test of
- * parser\statement.rs; the mark that renewed in parser\braces.rs carries
- * through every restart of a run and parser\template.rs takes out of an
- * interpolation; the solve run and the rowed solve run in
- * attempt_solve_runs in parser\source.rs, after the equal runs, with
- * Run::SOLVED and Run::ROWED_SOLVED in parser\run.rs, and
- * attempt_solve_run, which clears the mark before a run and reads it when
- * the run fails; Unknown in src\lang\ast\solve.rs and Stmt::Solve in
+ * parser\statement.rs; the mark
+ * that renewed in parser\braces.rs carries through every restart of a run
+ * and parser\template.rs takes out of an interpolation; the solve run and
+ * the rowed solve run, the pair after the equal runs in
+ * attempt_paired_runs in parser\source\closing.rs, with Run::SOLVED and
+ * Run::ROWED_SOLVED in parser\run.rs; attempt_paired_run beside it, which
+ * clears the mark before a run of any pair and reads it when the run fails;
+ * Unknown in src\lang\ast\solve.rs and Stmt::Solve in
  * src\lang\ast\mod.rs; the rendering in
  * src\lang\ast\generator\statement.rs; the reads, the assigned names and
  * the class reference in src\lang\ast\analysis.rs; the search in
- * src\nuc\solve.rs, over the members that quantifiers read in
- * src\lang\ast\quantified.rs and in the hypothetical world that it shares
- * with supposeStmt in src\nuc\suppose.rs. The native REPL's header scan in
+ * src\nuc\solve.rs, with the domains, the numbered combinations and their
+ * limit, the trial and the assignment of the answer in src\nuc\search.rs,
+ * over the members that quantifiers read in src\lang\ast\quantified.rs and
+ * in the hypothetical world that it shares with supposeStmt in
+ * src\nuc\suppose.rs. The native REPL's header scan in src\continuation.rs
+ * is unchanged.
+ * Maximize and minimize statements: the Optimizes mode, the gate
+ * mentions_optimizes and optimize_statement in parser\optimizes.rs, with
+ * the word test, the header, its memo and its mark in parser\searches.rs,
+ * which they share with solve statements; the maximize run and the rowed
+ * maximize run, the last pair in attempt_paired_runs in
+ * parser\source\closing.rs, with Run::OPTIMIZED and Run::ROWED_OPTIMIZED in
+ * parser\run.rs, built on Run::CONSECUTIVE and Run::ROWED_CONSECUTIVE, and
+ * attempt_paired_run, which all pairs share; Direction in
+ * src\lang\ast\direction.rs and Stmt::Optimize in
+ * src\lang\ast\mod.rs; search_source in
+ * src\lang\ast\generator\statement.rs, which renders the three statements;
+ * the arms that they share with Stmt::Solve in src\lang\ast\analysis.rs and
+ * src\nuc\block.rs; the search in src\nuc\optimize.rs over
+ * src\nuc\search.rs; Extreme in src\lang\ast\array\extreme.rs, which
+ * refuses a key without an order and keeps the first extreme item, for these
+ * statements and for maxBy and minBy in
+ * src\lang\ast\array\aggregate.rs. The native REPL's header scan in
  * src\continuation.rs is unchanged.
  * Consecutive quantifiers: the Consecutives mode, the gate
  * mentions_consecutives, the opener test consecutive_at, the lexical
@@ -4359,12 +4442,11 @@ REGEX_ESCAPE
  * all-equal quantifier and before the counting quantifier, and
  * consecutive_at, which the directCondition lookahead in parser\control.rs
  * consults for its openers; the consecutive run and the rowed consecutive
- * run in attempt_consecutive_runs in parser\source.rs, which
- * attempt_solve_runs calls after the solve runs or in their place, and
- * whose failures report the error before them, with Run::CONSECUTIVE and
+ * run, the pair after the solve runs in attempt_paired_runs in
+ * parser\source\closing.rs, which mark no header, so that their failures
+ * report the error before them, with Run::CONSECUTIVE and
  * Run::ROWED_CONSECUTIVE in parser\run.rs, built on Run::SOLVED and
- * Run::ROWED_SOLVED, and the attempt_pair that the operator, uniqueness
- * and equal runs share; Expr::Consecutive in
+ * Run::ROWED_SOLVED; Expr::Consecutive in
  * src\lang\ast\mod.rs, rendered by consecutive in
  * generator\shown\consecutives.rs, which writes the names with the
  * generator's join, walked beside Expr::Quantified in

@@ -1,8 +1,9 @@
-use super::{Header, Solves};
+use super::Solves;
 use crate::lang::ast::Stmt;
 use crate::lang::ast::lexer::tokenize;
 use crate::lang::ast::parser::Parser;
 use crate::lang::ast::parser::run::Run;
+use crate::lang::ast::parser::searches::Header;
 
 fn parser(source: &str, run: Run) -> Parser {
     Parser {

@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use super::aggregate::is_unordered;
+use super::extreme::is_unordered;
 use super::query::expect_function;
 use crate::error::Result;
 use crate::lang::ast::operator::compare;

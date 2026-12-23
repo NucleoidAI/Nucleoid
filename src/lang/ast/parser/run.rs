@@ -15,6 +15,7 @@ use super::majorities::Majorities;
 use super::members::Members;
 use super::nones::Nones;
 use super::operator_functions::OperatorFunctions;
+use super::optimizes::Optimizes;
 use super::ordinals::Ordinals;
 use super::path_groups::PathGroups;
 use super::paths::Paths;
@@ -61,6 +62,7 @@ pub(super) struct Run {
     pub(super) equals: Equals,
     pub(super) solves: Solves,
     pub(super) consecutives: Consecutives,
+    pub(super) optimizes: Optimizes,
 }
 
 impl Run {
@@ -95,6 +97,7 @@ impl Run {
         equals: Equals::Accepted,
         solves: Solves::Accepted,
         consecutives: Consecutives::Accepted,
+        optimizes: Optimizes::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -270,6 +273,16 @@ impl Run {
     pub(super) const ROWED_CONSECUTIVE: Self = Self {
         consecutives: Consecutives::Read,
         ..Self::ROWED_SOLVED
+    };
+
+    pub(super) const OPTIMIZED: Self = Self {
+        optimizes: Optimizes::Read,
+        ..Self::CONSECUTIVE
+    };
+
+    pub(super) const ROWED_OPTIMIZED: Self = Self {
+        optimizes: Optimizes::Read,
+        ..Self::ROWED_CONSECUTIVE
     };
 
     pub(super) fn without_members(self) -> Self {

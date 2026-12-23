@@ -66,24 +66,23 @@ pub fn generate(statement: &Stmt) -> String {
         Stmt::Try { .. } | Stmt::TryFinally { .. } => "try".to_string(),
         Stmt::Declaration { name, type_name } => format!("{name}:{type_name}"),
         Stmt::Pass => "pass".to_string(),
-        Stmt::Suppose { target, body } => {
-            format!(
-                "{}suppose{{{}}}",
-                suppose_target(target.as_ref()),
-                generate_all(body)
-            )
-        }
-        Stmt::Solve { unknowns, goal } => solve_source(unknowns, goal),
+        Stmt::Suppose { target, body } => suppose_key(target.as_ref(), body),
+        Stmt::Solve { unknowns, goal } => search_source("solve", unknowns, goal),
+        Stmt::Optimize {
+            direction,
+            unknowns,
+            value,
+        } => search_source(direction.as_str(), unknowns, value),
     }
 }
 
-fn solve_source(unknowns: &[Unknown], goal: &Expr) -> String {
+fn search_source(word: &str, unknowns: &[Unknown], read: &Expr) -> String {
     let unknowns = unknowns
         .iter()
         .map(|unknown| format!("{} in {}", unknown.target, domain_source(&unknown.domain)))
         .collect::<Vec<_>>()
         .join(",");
-    format!("solve {unknowns}:{goal}")
+    format!("{word} {unknowns}:{read}")
 }
 
 fn domain_source(domain: &Expr) -> String {
@@ -160,6 +159,14 @@ fn assignment_source(target: &Expr, value: &Expr) -> String {
         Some(words) => format!("{target} is {words}"),
         None => format!("{target}={value}"),
     }
+}
+
+fn suppose_key(target: Option<&Expr>, body: &[Stmt]) -> String {
+    format!(
+        "{}suppose{{{}}}",
+        suppose_target(target),
+        generate_all(body)
+    )
 }
 
 fn suppose_target(target: Option<&Expr>) -> String {

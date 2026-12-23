@@ -129,7 +129,7 @@ fn declares_class_rule(statements: &[Stmt]) -> bool {
         | Stmt::ValueAssign { target, .. }
         | Stmt::NullishValueAssign { target, .. }
         | Stmt::TruthyValueAssign { target, .. } => names_class_property(target),
-        Stmt::Solve { unknowns, .. } => unknowns
+        Stmt::Solve { unknowns, .. } | Stmt::Optimize { unknowns, .. } => unknowns
             .iter()
             .any(|unknown| names_class_property(&unknown.target)),
         Stmt::Block(nested) | Stmt::Defer(nested) => declares_class_rule(nested),

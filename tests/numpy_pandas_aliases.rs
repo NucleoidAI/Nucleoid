@@ -599,7 +599,7 @@ fn only_the_new_cases_call_the_names_on_lists_and_classes_and_run_every_assertio
     assert_eq!(queries, 26);
     assert_eq!(members, 3);
     assert_eq!(assertions, 16);
-    assert_eq!(cases, 1771);
+    assert_eq!(cases, 1777);
 }
 
 #[test]

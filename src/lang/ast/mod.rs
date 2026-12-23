@@ -15,6 +15,7 @@ pub mod call;
 mod consecutive;
 mod counting;
 mod destructured;
+mod direction;
 pub mod function;
 pub mod generator;
 pub mod identifier;
@@ -41,6 +42,7 @@ mod version_selector;
 
 pub use counting::Counting;
 pub use destructured::ListPattern;
+pub use direction::Direction;
 pub use parameter::ParameterDefault;
 pub use parser::{Program, parse, parse_expression, parse_program};
 pub use plural::BinderGroup;
@@ -142,6 +144,11 @@ pub enum Stmt {
     Solve {
         unknowns: Vec<Unknown>,
         goal: Expr,
+    },
+    Optimize {
+        direction: Direction,
+        unknowns: Vec<Unknown>,
+        value: Expr,
     },
 }
 

@@ -2148,6 +2148,18 @@ cost = 12
 [price, profit]
 # return: [28,704]
 ---
+# Nucleoid minimizes again whenever a standing condition turns true
+
+shot = 9
+keeper = 5
+gap = Math.abs(shot - keeper)
+if gap > 1: minimize keeper in [4.5, 4.75, 9.5]: gap
+maximize shot in [8, 5, 7, 6]: gap
+assert: shot@1, 7
+shot = 4
+[shot, keeper, gap]
+# return: [4,4.75,0.75]
+---
 # Nucleoid totals lists and populations with sum
 
 scores = [3, 4, 5]

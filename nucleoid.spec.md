@@ -12840,8 +12840,9 @@ t.promote(bob)
   line REPL and in the workspace. A line that ends with the header's `:`
   waits for more lines, as every such line does, and then reports that the
   goal is missing. Completion words are unchanged.
-- **Limits.** The search is exhaustive and stops at the first answer; it does
-  not look for a best one. Assignments run in order, so a rule that throws
+- **Limits.** The search is exhaustive and stops at the first answer;
+  [Maximize and minimize statements](#maximize-and-minimize-statements) look
+  for a best one. Assignments run in order, so a rule that throws
   while only some targets of a combination are assigned refuses the
   combination. Standing rules run inside a trial, so standing `if`
   statements that hold solve statements can search inside one another's
@@ -12861,6 +12862,121 @@ t.promote(bob)
   `Nucleoid solves again whenever a standing condition turns true`, and one
   example each in `FEATURES.md` and `docs/examples.md` specify the
   executable behavior. `tests/solve_statements.rs` executes the rest.
+
+## Maximize and minimize statements
+
+- [NUC 252](docs/nuc-0252.md) adds the statements
+  `maximize TARGET in DOMAIN: VALUE` and
+  `minimize TARGET in DOMAIN: VALUE`. They give `TARGET` the candidate of
+  `DOMAIN` for which `VALUE` is the largest, or the smallest, once the rules
+  have followed the change: with `cost = 4` and
+  `profit = (price - cost) * (100 - price * 2)`,
+  `maximize price in [9, 12, 28, 35]: profit` sets `price` to `28`.
+  `maximize TARGET in DOMAIN, TARGET in DOMAIN: VALUE`, with as many pairs as
+  needed, chooses for several targets together. No token, keyword or error
+  type is added, and `maximize` and `minimize` stay ordinary identifiers.
+- **Shared with solve statements.** Each is the statement of
+  [Solve statements](#solve-statements) with a value to compare in place of
+  a goal to meet. What that section states about recognition, targets,
+  domains, trials, refused candidates, the answer, the value of the
+  statement, class-level rules, reasoning in the world of a trial,
+  interpolations, interactive input and the dependencies that the statement
+  does not record holds here with the words `maximize` and `minimize`. The
+  rest of this section says what differs.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before, through the runs of
+  [Solve statements](#solve-statements) and of
+  [Consecutive quantifiers](#consecutive-quantifiers). Only when all of it
+  fails, and the tokens hold `maximize` or `minimize` directly followed by a
+  name, a `$Class`, `this` or `self`, or a template, f-string or string
+  template whose text holds one of the words, the input is read once more
+  with everything the first consecutive run reads and with maximize and
+  minimize statements. When that run fails too, and the tokens also hold the
+  `;` of [argument rows](#semicolon-separated-argument-rows), or a template
+  whose text holds `;`, the input is read once more with everything the
+  second consecutive run reads and with these statements. So one program may
+  hold consecutive quantifiers and solve, maximize and minimize statements,
+  and every input that the accepted parser parses keeps its parse and
+  behavior: for both words these are the readings that
+  [Solve statements](#solve-statements) lists for `solve`, among them
+  the juxtaposed statements `maximize x in xs`, the typed declarations
+  `maximize: int` and `maximize x in every Item: free`, the call
+  `maximize(x)` and the names in `maximize = 3` and
+  `all maximize in xs: maximize > 0`.
+- **The value** is required after the header's `:` on the same logical line.
+  It is one complete expression, read as a goal is. Each trial evaluates it
+  in the scope of the statement, after the rules have followed the last
+  assignment, and settles it as the right side of `=` is settled: a value
+  that is undefined, or that reads something `null` without `??`, is `null`.
+  So `minimize x in xs: a * x` answers as `minimize x in xs: b` does with
+  the rule `b = a * x`.
+- **Comparison.** Every combination is tried, and the values compare as the
+  keys of `maxBy` and `minBy` do in
+  [List and population extreme items](#list-and-population-extreme-items):
+  two strings as text, and every other pair as numbers. The first value is
+  kept, and a later one replaces it only when it is greater for `maximize`,
+  or smaller for `minimize`. So the first of equal values wins, with the
+  first target varying slowest. Only the candidates compete: the value that
+  a target holds before the statement does not, so the answer may be worse
+  than the state before it.
+- **A value that cannot be compared** ends the statement with
+  `TypeError("<value> is not comparable")`, which names the value's path or
+  canonical source. These are the keys that `maxBy` cannot order, undefined,
+  NaN, objects, instances, classes, functions, regular expressions and lists
+  that convert to NaN, and also `null`, which `maxBy` and `minBy` count as
+  `0`. In a model `null` says that a value is unknown, and counting it as `0`
+  would let `minimize` choose the very candidate that nobody knows anything
+  about. `DOMAIN.filter(...)` leaves such candidates out, and so does a rule
+  that throws for them, because a refused combination has no value.
+- **No answer.** When a domain is empty, null or undefined, or when every
+  combination is refused, the statement raises
+  `TypeError("maximize found no value for TARGET")`, or
+  `TypeError("maximize found no values for TARGET, TARGET")` for several
+  targets, with its own word, and nothing it did remains.
+- **The bound.** One run compares at most 100,000 combinations. The best
+  value among a part of them could be a wrong answer, so a statement with
+  more raises `TypeError("maximize tries at most 100000 combinations")`,
+  with its own word, after its domains are evaluated and before its first
+  trial. Each trial spends one step of `--max-steps`, as a trial of a solve
+  statement does.
+- **Choices inside a trial.** The standing rules and the functions that run
+  in a trial may hold solve, maximize and minimize statements of their own.
+  They run in the world of the trial and are rolled back with it, so
+  `maximize ours in spots: share` with the standing rule
+  `if ours: minimize theirs in spots: share` compares what the best reply to
+  each spot leaves, and so does `maximize ours in spots: reply()` with a
+  function that makes that reply and returns `share`. Their trials multiply.
+- **Errors of the parser.** When no run reads an input, a maximize run that
+  recognized a complete header of a maximize or minimize statement and
+  failed further on than the error of the runs before it, or with an
+  error that carries no position, reports its own error where it stands.
+  Every other input keeps the error it had, so only an input with a complete
+  maximize or minimize header reports another one. After such a header an
+  error without a position stays hidden when the program needs a later pass
+  of the run, for a range, for a list whose items stand on lines of their own
+  or for an `is` comparison, as after a solve header.
+- **Rendering.** Graph and block keys render the statements as
+  `maximize TARGET in DOMAIN:VALUE` and `minimize TARGET in DOMAIN:VALUE`,
+  with `,` between the pairs, and the text reads back as a solve statement's
+  does.
+- **Limits.** Every combination is always tried, so the cost is their number
+  times the cost of the rules that follow each one. Each trial copies the
+  local bindings, so a choice over a list that a parameter or another local
+  holds takes quadratic time, and a list held by a state variable takes
+  linear time. The statement reports one best answer, the first of equal
+  ones, and does not return its value, which the rules hold afterwards. The
+  targets of a combination are assigned in order and the rules follow each
+  assignment, so what a rule does after the first stands when the second
+  follows, and a rule that throws while only some targets are assigned
+  refuses the combination.
+- The three specification cases beginning
+  `Nucleoid maximizes and minimizes a value and keeps the first of equal candidates`
+  through
+  `Nucleoid refuses to compare an unknown value and leaves the model as it was`,
+  the reference case
+  `Nucleoid minimizes again whenever a standing condition turns true`, and
+  one example each in `FEATURES.md` and `docs/examples.md` specify the
+  executable behavior. `tests/maximize_statements.rs` executes the rest.
 
 ## List and population sums
 
@@ -40534,6 +40650,41 @@ solve width in [12, 15, 20], length in [20, 30, 36]: area >= 400 and fence <= 90
 assert: width@previous, 10
 [width, length, area, fence]
 # return: [15,30,450,90]
+---
+# Nucleoid maximizes and minimizes a value and keeps the first of equal candidates
+
+width = 12
+area = width * (42 - width)
+if width % 3: throw "panels are 3 wide"
+maximize width in [28, 6, 9, 33]: area
+assert: width, 9
+minimize width in [24, 27, 28, 15]: area
+[area@0, width, area]
+# return: [360,27,405]
+---
+# Nucleoid minimizes over two unknowns together with the first varying slowest
+
+rooms = [10, 12, 9, 8]
+left = 7
+right = 1
+thief = 7
+distance = [left, right].min(guard -> Math.abs(thief - guard))
+if !distance: maximize thief in rooms: distance
+minimize left in rooms, right in rooms: distance
+[left, right, thief]
+# return: [12,9,8]
+---
+# Nucleoid refuses to compare an unknown value and leaves the model as it was
+
+class Stop
+stop = Stop(km=90)
+plan = Stop()
+gap = Math.abs(stop.km - 200)
+try: minimize stop in Stop: gap
+catch: assert: error, "TypeError: gap is not comparable"
+minimize stop in Stop, plan.km in [150, 170, 260]: gap
+[stop@previous.km, gap]
+# return: [90,30]
 ---
 # Nucleoid keeps base ten exponentiation reactive
 power = 2

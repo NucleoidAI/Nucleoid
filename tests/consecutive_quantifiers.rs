@@ -1257,6 +1257,14 @@ fn every_parse_run_reads_consecutive_quantifiers_beside_its_own_forms() {
             "def f(a) => a\nk = 0\nsolve k in [5, 6]: k > 5\nr = f(all consecutive a, b in [1, 2]: b > a; k)\nr",
             json!([true, 6]),
         ),
+        (
+            "k = 0\nmaximize k in [3, 2, 1]: all consecutive a, b in [0, k, 3]: b > a\nk",
+            json!(2),
+        ),
+        (
+            "def f(a) => a\nk = 0\nminimize k in [6, 5]: k\nr = f(all consecutive a, b in [1, 2]: b > a; k)\nr",
+            json!([true, 5]),
+        ),
     ] {
         assert_eq!(written(source), expected, "{source}");
     }

@@ -4,6 +4,7 @@ mod aggregate;
 mod axes;
 mod chunk;
 mod cumsum;
+mod extreme;
 mod flat;
 mod index;
 mod leading_runs;
@@ -24,6 +25,7 @@ use crate::number;
 use crate::runtime::Runtime;
 use crate::scope::Scope;
 use crate::value::{ObjectId, Value};
+pub(crate) use extreme::Extreme;
 pub use index::slice;
 
 /// A list receiver resolved once, including side-effecting owners/keys, so

@@ -577,6 +577,62 @@ cost = 12
 - The authoritative contract is the
   [solve statements](../nucleoid.spec.md#solve-statements) section.
 
+### Maximize and minimize statements
+
+- [NUC 252](nuc-0252.md) adds `maximize target in domain: value` and
+  `minimize target in domain: value`, which search for the fact with the
+  best consequence. They give the target the candidate of the domain for
+  which the value is the largest, or the smallest, once the rules have
+  followed the change. `maximize a in xs, b in ys: value` chooses for
+  several targets together, the first target varying slowest.
+- They are [Solve statements](#solve-statements) with a value to compare in
+  place of a goal: targets, domains, hypothetical trials, refused candidates
+  and the assignment of the answer are the same. Every combination is tried,
+  and the values compare as the keys of `maxBy` and `minBy` do, so the first
+  of equal values wins.
+- A value that cannot be compared, `null` included, ends the statement with
+  `TypeError("<value> is not comparable")`. `minBy` counts a `null` key as
+  `0`, so there a candidate that nobody knows anything about wins over every
+  positive value. `domain.filter(...)` leaves such candidates out, and so
+  does a rule that throws for them.
+- When no candidate is left, the statement raises
+  `TypeError("maximize found no value for <target>")`, and with more than
+  100,000 combinations `TypeError("maximize tries at most 100000 combinations")`
+  before its first trial. The model keeps its state in every error.
+- The answer is assigned once and records no dependency, so the statement
+  chooses again only when it runs again, as in the branch of a standing
+  `if`:
+
+```
+shot = 9
+keeper = 5
+gap = Math.abs(shot - keeper)
+if gap > 1: minimize keeper in [4.5, 4.75, 9.5]: gap
+maximize shot in [8, 5, 7, 6]: gap
+assert: shot@1, 7
+shot = 4
+[shot, keeper, gap]
+```
+
+- This is the complete
+  `Nucleoid minimizes again whenever a standing condition turns true` program
+  in `tests/reference.md`, without its title and expected-return metadata; it
+  returns `[4,4.75,0.75]`. A goalkeeper covers one meter to each side, so
+  the standing rule moves the keeper only when the ball would pass out of
+  reach: for a ball at 9, from 5 to 9.5. The rule also runs in every trial
+  of the choice of the shot, which therefore looks one move ahead. For a
+  ball at 8 the keeper stays at 9.5, which leaves a gap of 1.5. For a ball
+  at 5, 7 or 6 it moves to 4.75, which leaves 0.25, 2.25 or 1.25. So 7 is
+  the best shot. `shot@1` is that answer, because the trials left no
+  version. When the ball moves to 4, the gap is 0.75 and nothing is chosen,
+  although a keeper at 4.5 would be closer: the position is a fact.
+- `maximize` and `minimize` stay ordinary names: without the header's colon,
+  `maximize x in xs` is still two statements. As in a goal, `is` compares in
+  a value only inside parentheses.
+- The authoritative contract is the
+  [maximize and minimize statements](../nucleoid.spec.md#maximize-and-minimize-statements)
+  section.
+
 ### Is assignments
 
 - `target is value` is a spelling of `target = value` for variables and
@@ -3751,6 +3807,7 @@ Full detail: [NUC 8](nuc-0008.md), [NUC 12](nuc-0012.md), [NUC 18](nuc-0018.md),
 - A caught failure restores the failing body's pending propagation and deletion tracking before the catch body runs. Work queued before the body is preserved, including across nested catches.
 - A `suppose` block runs its statements on a savepoint that always rolls back, whether it ends normally, by a failure or by `return`; see [Hypotheticals](#hypotheticals).
 - A `solve` statement tries every combination of its candidates on such a savepoint and then assigns only its answer; see [Solve statements](#solve-statements).
+- `maximize` and `minimize` statements compare every combination on such savepoints and then assign only the best one; see [Maximize and minimize statements](#maximize-and-minimize-statements).
 - Rolling back restores the order of every object's entries as well as their values: a deleted property returns where it stood, an added one is removed, and an instance keeps `id` first, at every nested savepoint ([NUC 72](nuc-0072.md)). The order of graph nodes and edges that `model |> why` reflects is unchanged.
 
 ```
@@ -8013,7 +8070,10 @@ c = b * 2
   difference of two selections, which NUC 11 does not plan either. The
   goal-seeking that NUC 11 deferred is the statement of
   [Solve statements](#solve-statements), which [NUC 249](nuc-0249.md)
-  adds. Other NUC 11 operations remain proposals, not dependencies.
+  adds, and the [NUC 252](nuc-0252.md) statements of
+  [Maximize and minimize statements](#maximize-and-minimize-statements)
+  find the best fact instead of the first one. Other NUC 11 operations
+  remain proposals, not dependencies.
 
 ### Quantifiers
 
@@ -8937,6 +8997,11 @@ Messages are exact and are part of the observable behaviour of the language.
 | A `solve` domain that is neither null nor a list or a declared class's instances | `<domain> is not a collection` |
 | A `solve` statement whose goal no candidate meets, an empty or null domain included | `solve found no value for <target>`, or `solve found no values for <target>, <target>` for several targets |
 | A `solve` statement whose first 100,000 trials do not meet the goal while combinations remain | the same message followed by ` in 100000 trials` |
+| A `maximize` or `minimize` statement with a class-level target outside a class-level rule | `Cannot use ':=' on a class-level property` |
+| A `maximize` or `minimize` domain that is neither null nor a list or a declared class's instances | `<domain> is not a collection` |
+| A `maximize` or `minimize` statement with a value that is `null`, undefined, NaN, an object or another value that `maxBy` cannot order | `<value> is not comparable` |
+| A `maximize` or `minimize` statement that is left without a candidate, an empty or null domain included | `maximize found no value for <target>`, or `maximize found no values for <target>, <target>` for several targets, with the statement's own word |
+| A `maximize` or `minimize` statement with more than 100,000 combinations | `maximize tries at most 100000 combinations`, with the statement's own word |
 | A `:=` declaration whose value nests lists 192 levels or more | `Maximum expression depth exceeded` |
 | Explaining something that is not a reference, such as the power in `why x ** 2` | `Cannot explain <expression>`, for example `Cannot explain x**2` |
 | Repeated string output is too large to represent or allocate | `Repeated string is too large` |
@@ -9021,6 +9086,8 @@ name &&:= expression                   one-shot value assignment only for truthy
 name.property &&:= expression          truthy value assignment to a property (NUC 151)
 solve name in domain: goal             the first candidate for which goal holds, assigned once (NUC 249)
 solve a in xs, b in ys: goal           the first combination, the first target varying slowest (NUC 249)
+maximize name in domain: value         the candidate with the largest value, assigned once (NUC 252)
+minimize a in xs, b in ys: value       the combination with the smallest value, the first of equal ones (NUC 252)
 name is expression                     is assignment: name = expression (NUC 93)
 name.property is word                  a bare word reads its name, else its text "word" (NUC 93)
 name is A if c else B                  bare-word branches are words too (NUC 94)

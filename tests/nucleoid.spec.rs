@@ -28163,6 +28163,56 @@ fn solves_for_two_unknowns_together_with_the_first_varying_slowest() {
 # return: [15,30,450,90]"#);
 }
 
+/// Nucleoid maximizes and minimizes a value and keeps the first of equal candidates
+#[rustfmt::skip]
+#[test]
+fn maximizes_and_minimizes_a_value_and_keeps_the_first_of_equal_candidates() {
+    runner()("width = 12\narea = width * (42 - width)\nif width % 3: throw \"panels are 3 wide\"\nmaximize width in [28, 6, 9, 33]: area\nassert: width, 9\nminimize width in [24, 27, 28, 15]: area\n[area@0, width, area]\n# return: [360,27,405]");
+    let mut run = runner();
+    run("width = 12");
+    run("area = width * (42 - width)");
+    run(r#"if width % 3: throw "panels are 3 wide""#);
+    run("maximize width in [28, 6, 9, 33]: area");
+    assert_eq!(run("width"), 9);
+    run("minimize width in [24, 27, 28, 15]: area");
+    run(r#"[area@0, width, area]
+
+# return: [360,27,405]"#);
+}
+
+/// Nucleoid minimizes over two unknowns together with the first varying slowest
+#[rustfmt::skip]
+#[test]
+fn minimizes_over_two_unknowns_together_with_the_first_varying_slowest() {
+    let mut run = runner();
+    run("rooms = [10, 12, 9, 8]");
+    run("left = 7");
+    run("right = 1");
+    run("thief = 7");
+    run("distance = [left, right].min(guard -> Math.abs(thief - guard))");
+    run("if !distance: maximize thief in rooms: distance");
+    run("minimize left in rooms, right in rooms: distance");
+    run(r#"[left, right, thief]
+
+# return: [12,9,8]"#);
+}
+
+/// Nucleoid refuses to compare an unknown value and leaves the model as it was
+#[rustfmt::skip]
+#[test]
+fn refuses_to_compare_an_unknown_value_and_leaves_the_model_as_it_was() {
+    let mut run = runner();
+    run(r#"class Stop
+stop = Stop(km=90)
+plan = Stop()
+gap = Math.abs(stop.km - 200)
+try: minimize stop in Stop: gap
+catch: assert: error, "TypeError: gap is not comparable"
+minimize stop in Stop, plan.km in [150, 170, 260]: gap
+[stop@previous.km, gap]
+# return: [90,30]"#);
+}
+
 /// Nucleoid keeps base ten exponentiation reactive
 #[rustfmt::skip]
 #[test]
