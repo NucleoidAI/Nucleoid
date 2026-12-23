@@ -59,8 +59,7 @@ Do not refactor unless the user explicitly asks for it.
 
 The workspace is `arc/`. The reference pipeline is in `v0/`, and the
 workbench and its agent are in `v1/`. Workbench paths below are relative to
-`arc/v1/`. The plugin in `v2/` runs the pipeline's steps as skills and tools
-of one OpenCode session; its [README](../../arc/v2/README.md) describes it.
+`arc/v1/`.
 
 - **Boundaries.** Only `src/app.ts` puts a run together from its
   configuration. The workbench and the conductors report events and print
@@ -185,9 +184,9 @@ and the ARC Benchmark workflow call a paid model.
 
 - Follow the [confirmation rule](#confirm-each-paid-run). Without confirmation,
   name the run that would answer what your checks cannot.
-- The reference solver writes `arc/logs/<puzzle-id>.log.json`; v1 and v2
-  write `logs/` inside their packages. A log may be the only record of the
-  user's last run. Copy it to `<scratch>` first and keep new logs in scratch.
+- The reference solver writes `arc/logs/<puzzle-id>.log.json`; v1 writes
+  `logs/` inside its package. A log may be the only record of the user's last
+  run. Copy it to `<scratch>` first and keep new logs in scratch.
 - Report the result, calls, refusals, time and cost from the new log. One run
   shows no trend.
 
@@ -217,9 +216,8 @@ Only a confirmed solver run, or an attempt that `/arc-loop` authorizes, may
 use provider authentication already configured in its environment. Agents
 must never inspect, request or print credentials. Prevent all `.env` reads:
 disable Bun's automatic loading with `--no-env-file` and point
-`DOTENV_CONFIG_PATH` at a nonexistent scratch path for `arc/v0/arc.ts`,
-`arc/v1/arc.ts` and `arc/v2/arc.ts`. If the solver cannot authenticate this
-way, stop.
+`DOTENV_CONFIG_PATH` at a nonexistent scratch path for `arc/v0/arc.ts` and
+`arc/v1/arc.ts`. If the solver cannot authenticate this way, stop.
 
 ## Keep in step
 
@@ -231,8 +229,6 @@ Bring these in step in the same change:
   figures that a run has given.
 - `arc/v1/agent/agents/solver.md`, when a tool, an argument or an answer it names
   has changed.
-- `arc/v2/README.md` and the skills in `arc/v2/skills/`, when a v2 tool, an
-  argument, an answer or the order of its steps has changed.
 - The [arc-debug profile](arc-debug.agent.md), whose log map and checks
   describe the run log, the error codes and the workbench's checks.
 - The [arc-dataset profile](arc-dataset.agent.md), when the format of a dataset

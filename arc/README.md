@@ -1,6 +1,6 @@
 # nuc-arc
 
-`arc/` is the Bun workspace for three ARC solvers. They share the puzzles in
+`arc/` is the Bun workspace for two ARC solvers. They share the puzzles in
 [`data/`](data/), progress records in [`docs/`](docs/), and one collection of
 [instruction datasets](dataset/) with its [grammar](arc.ebnf) and
 [PDF](dataset.pdf). See the [process flow](#process-flow) of each version or
@@ -10,19 +10,16 @@ the [printable version](process.pdf).
 | ------------------------------------- | ---------------------------------------------------------------------------- | ---------- |
 | `bun run v0 <id>` or `bun start <id>` | [v0](v0/), the reference solver: fixed pipeline with direct OpenRouter calls | `logs/`    |
 | `bun run v1 <id>`                     | [v1](v1/README.md): an OpenCode agent chooses workbench tools                | `v1/logs/` |
-| `bun run v2 <id>`                     | [v2](v2/README.md): one call to an OpenCode plugin, each step a skill        | `v2/logs/` |
 
 **Solving a puzzle makes paid model requests.** Omit the ID to use the
-solver's default puzzle; v2 has none and needs the ID. Each solver also has
-a local `start` script. All three use `arc/.env` by default. Set
-`OPENROUTER_API_KEY` there or in the process environment. Existing process
-variables take precedence.
+solver's default puzzle. Each solver also has a local `start` script.
+Both use `arc/.env` by default. Set `OPENROUTER_API_KEY` there or in
+the process environment. Existing process variables take precedence.
 
 The former `arc/` solver, for a time `ref/`, now lives in `v0/`, and the
-former `arc3/` in `v1/`. `v2/` is a new solver: the `v2/` and `v3/` that
-earlier commits and records name were removed. In historical progress
-records, `src/dataset/` refers to the shared [`dataset/`](dataset/)
-directory.
+former `arc3/` in `v1/`. The `v2/` and `v3/` that earlier commits and
+records name were removed. In historical progress records, `src/dataset/`
+refers to the shared [`dataset/`](dataset/) directory.
 
 ## Run logs and retries
 
@@ -44,9 +41,6 @@ their instances and states, usage, and what happened to each synthesized
 copy. `synthesized` holds the validated pairs, also appended to `train.dataset`
 for prediction. Test objects and drawings are saved as they arrive.
 In v1, see [the workbench journal](v1/README.md#how-a-run-goes).
-A v2 log has `train` and `synthesized` too. `calls` lists every tool call
-and `attempts` the refused and the failed ones, and several test inputs have
-separate entries in `tests`; see [v2's log](v2/README.md#terminal-and-log).
 Treat logs and terminal captures as private: they can include scoring grids
 and annotated examples. Never use expected answers to guide a retry.
 
@@ -71,19 +65,18 @@ bun --no-env-file run typecheck
 bun --no-env-file run lint
 ```
 
-One `bun.lock` covers all three packages. The checks run across them,
+One `bun.lock` covers both packages. The checks run across them,
 including the shared dataset loader and PDF generator. `NUCLEOID_EXECUTABLE`
 overrides the repository's `target/debug/nucleoid` executable.
 `bun --no-env-file run v1 --print-config` prints v1's resolved settings
 without solving a puzzle. `bun --no-env-file run dataset:pdf` rebuilds the
 catalog without calling a model.
 
-Each solver holds all the code it runs. No file in `v0/`, `v1/` or `v2/`
-imports from another solver's directory, and no TypeScript, lint or format
-setting or package script of one names a path in another. v1's
-`src/reporting/run-log.ts` and the helpers in `v2/src/lib/` began as copies,
-so a change to one solver does not reach the others. What the solvers share
-lies outside their directories:
+Each solver holds all the code it runs. No file in `v0/` or `v1/` imports
+from the other solver's directory, and no TypeScript, lint or format setting
+or package script of one names a path in the other. v1's
+`src/reporting/run-log.ts` began as a copy, so a change to one solver does
+not reach the other. What the solvers share lies outside their directories:
 `data/`, `dataset/` with its loader `dataset/dataset.ts`, `arc.ebnf`, `.env`
 and the Nucleoid executable. The catalog `dataset/catalog.ts` is not a
 solver: it uses the reference solver's terminal and PDF writers and runs
@@ -202,15 +195,15 @@ puzzles are listed. These are live, paid OpenRouter solver benchmarks, not
 automated ARC tests.
 
 The `version` input picks the solver that runs the listed puzzles: `v0`, the
-default, `v1` or `v2`. The run's name and the heading of its table name the
+default, or `v1`. The run's name and the heading of its table name the
 version. From the command line, this starts a run of v1:
 
 ```powershell
 gh workflow run arc.yml -f version=v1
 ```
 
-v1 and v2 each allow a run one hour, so the workflow's thirty minutes end a
-longer run of theirs first.
+v1 allows a run one hour, so the workflow's thirty minutes end a longer run
+of it first.
 
 After every puzzle job ends, the `report` job publishes a run summary with a
 table of each puzzle's result, exit code, and elapsed seconds. `PASS` means
@@ -449,10 +442,9 @@ hiding columns.
 The synchronous `document()` function in `dataset\dataset.ts` reads every
 regular JSON file directly in that directory on each call, independently of
 the working directory. Files are sorted by filename; extension matching is
-case-insensitive, and `.env` files are excluded. `v0` and `v2` use this
-loader with all datasets. The separate v1
-[example library](v1/README.md#examples) reads the same files on demand.
-Passing `true` as the second argument to
+case-insensitive, and `.env` files are excluded. `v0` uses this loader with
+all datasets. The separate v1 [example library](v1/README.md#examples)
+reads the same files on demand. Passing `true` as the second argument to
 `document(puzzle_id, only_puzzle_dataset)` keeps the genesis datasets and
 `dataset.<puzzle_id>.json`, the same selection v1 offers with
 `--only-puzzle-dataset`. Puzzle datasets are recognized by their
@@ -469,10 +461,10 @@ message, so a malformed dataset fails the run at its first model call, before
 any request, with a JSON syntax error that does not name the file.
 
 The table lists the model calls of `v0` and the examples each one gets;
-[v1](v1/README.md#examples) and [v2](v2/README.md#what-the-model-reads)
-describe theirs. A call gets every instruction dataset whole unless it passes
-`llm.generate` a `few_shot` function, which maps each dataset to what the call
-shows of it, or `null` or `false`, which leave the examples out:
+[v1](v1/README.md#examples) describes its own. A call gets every instruction
+dataset whole unless it passes `llm.generate` a `few_shot` function, which
+maps each dataset to what the call shows of it, or `null` or `false`, which
+leave the examples out:
 
 | Model call              | Made for                                               | Examples                                                                                                                                 |
 | ----------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -527,7 +519,7 @@ prepared as few-shot examples, and these runs are not yet held-out tests.
 The genesis datasets are `dataset.core.json`, `dataset.extension.json`,
 `dataset.curve.json`, and `dataset.line.json`. They are the shared examples of
 the genesis puzzle `3aa6fb7a`, separate from `dataset.3aa6fb7a.json`. Every run
-of `v0` and `v2` sends them to the model. `v1` offers them, with or without
+of `v0` sends them to the model. `v1` offers them, with or without
 `--only-puzzle-dataset`, for its agent to read on demand. Their pairs are
 synthesized varieties of corners, curves, and lines rather than original
 training or test pairs, so they contain no test pair. The fourth and fifth
@@ -3426,9 +3418,7 @@ We've found that using an intermediate, ubiquitous language is highly effective 
 ### Process Flow
 
 The reference solver goes through fixed stages. In v1, an agent chooses the
-order of its workbench calls. In v2, the runner makes one call to an
-OpenCode plugin, and the agent of its one session loads a skill for each
-step and calls the step's tool. All three use `data/training`, `dataset/`,
+order of its workbench calls. Both use `data/training`, `dataset/`,
 `arc.ebnf` and the same Nucleoid executable. The expected test grid is for
 scoring, not an input to a solver step.
 
@@ -3743,149 +3733,17 @@ run starts no OpenCode, sends no messages and has one turn.
 
 `--print-config` and `--print-tools` print, open no log and exit with `0`.
 
-#### Flow of v2
-
-```mermaid
----
-title: "v2 · OpenCode plugin: the model loads a skill for each step"
-config:
-  flowchart:
-    wrappingWidth: 228
-    padding: 6
-    nodeSpacing: 14
-    rankSpacing: 10
-    titleTopMargin: 14
-    subGraphTitleMargin:
-      top: 2
-      bottom: 8
----
-flowchart LR
-    subgraph RUNNER["Runner · v2/arc.ts, v2/src/app.ts"]
-        direction TB
-        cmd(["In arc/: bun run v2 &lt;id&gt;"])
-        main["CODE · <b>main</b><br/>Needs one ID, eight hex digits"]
-        log["CODE · <b>RunLog</b><br/>Saves v2/logs/&lt;id&gt;.log.json at every event and archives the last log in v2/logs/history"]
-        puz["CODE · <b>Puzzle file</b><br/>data/training/&lt;id&gt;.json: all training pairs, all test pairs"]
-        env["CODE · <b>Environment file</b><br/>Needs OPENROUTER_API_KEY"]
-        dir["CODE · <b>Run directory</b><br/>work, home and tmp for OpenCode, removed at the end"]
-        prev["CODE · <b>run</b><br/>PuzzleSchema drops the expected grids"]
-        ver[["NUCLEOID · <b>nucleoid.version</b>"]]
-        host["CODE · <b>predict</b><br/>OpenCode in this process, with opencode.json and arcPlugin. ready waits up to 30 s for the plugin and the model"]
-        rpc["CODE · <b>One call, arc.solve</b><br/>With all training pairs<br/>and test inputs"]
-        cmd --> main --> log --> puz --> env --> dir --> prev --> ver --> host --> rpc
-    end
-
-    subgraph STEPS["Step tools · v2/src/tools.ts, v2/src/steps.ts"]
-        direction TB
-        carry["CODE · <b>Toolbox.call</b><br/>One call at a time. Checks the JSON arguments and if the step is possible now"]
-        subgraph TOOLS["The step runs"]
-            direction TB
-            scode["CODE<br/><b>learning_segment</b><br/><b>augmentation_synthesize</b><br/><b>prediction_separate</b><br/><b>prediction_segment</b><br/><b>prediction_render</b><br/><b>prediction_compose</b>"]
-            snuc[["NUCLEOID<br/><b>learning_induce</b><br/>class and rules<br/><b>object_implementation</b><br/>input state<br/><b>object_execute</b><br/>output states"]]
-        end
-        subgraph ANSWER["One JSON answer"]
-            direction TB
-            yes["CODE · <b>ok: true</b><br/>Result, open checks, open work. A failed copy is dropped. The last prediction freezes the answer"]
-            no["CODE · <b>ok: false</b><br/>Refused: error, issues. Nothing changes. Third time in a row for a call: repeated_refusal. checks_open: the agent corrects a step or passes override"]
-        end
-        carry --> TOOLS --> ANSWER
-    end
-
-    subgraph PLUGIN["Solve · v2/src/plugin.ts, v2/src/flow.ts"]
-        direction TB
-        ses["CODE · <b>arc.solve</b><br/>One session, one message:<br/>skill solve, grammar,<br/>datasets, training pairs,<br/>test inputs"]
-        subgraph LOOP["OpenCode's loop, at most 300 requests"]
-            direction TB
-            ask("MODEL · <b>One request</b><br/>The agent solver loads a skill, calls step tools, or stops")
-            skill["CODE · <b>skill</b><br/>OpenCode loads<br/>the SKILL.md<br/>of a step"]
-            tool["CODE · <b>step tool</b><br/>Toolbox.call<br/>carries out<br/>the step"]
-            ask --> skill
-            skill --> ask
-            ask --> tool
-            tool --> ask
-        end
-        every{{"A grid for every<br/>test input?"}}
-        pfail(["RUN FAILS<br/>solve_failed names the<br/>error and the open work.<br/>Any other error of solve:<br/>plugin_failed"])
-        dif["CODE · <b>Flow.compare</b><br/>First use of the expected grids: the wrong cells. log.complete saves them"]
-        ok(["Exit status: wrong cells, at<br/>most 255. 0: exact match"])
-        ses --> LOOP
-        LOOP -->|"idle, or interrupted:<br/>a step after the freeze,<br/>timeout after one hour,<br/>repeated_refusal"| every
-        LOOP -.->|"interrupted:<br/>execution_failed,<br/>report_failed"| pfail
-        every -->|yes| dif
-        every -.->|"no: incomplete,<br/>step_limit, timeout,<br/>repeated_refusal or<br/>session_failed"| pfail
-        dif --> ok
-    end
-
-    subgraph LEGEND["Who does a step"]
-        direction TB
-        kmodel("MODEL · One request,<br/>which OpenCode repeats<br/>when it fails")
-        knuc[["NUCLEOID · One run of the executable"]]
-        kcode["CODE · Plain TypeScript"]
-        kfail(["RUN FAILS<br/>An error without an arrow leads here too. The partial log stays. Exit status 1"])
-        kmodel ~~~ kcode
-        knuc ~~~ kfail
-    end
-
-    RUNNER ---> PLUGIN
-    PLUGIN --->|calls| STEPS
-    STEPS --->|answers| PLUGIN
-    PLUGIN ~~~~ LEGEND
-
-    classDef start fill:#e4f1ff,stroke:#3468a3,color:#162a42
-    classDef model fill:#d9c8f5,stroke:#6a3fb0,color:#2a1650
-    classDef nucleoid fill:#ffe7b8,stroke:#b57700,color:#4a3000
-    classDef code fill:#f5f8fc,stroke:#70869e,color:#162a42
-    classDef done fill:#def7ec,stroke:#158361,color:#10503e
-    classDef failed fill:#fff0eb,stroke:#bc4933,color:#7e291b
-    classDef group fill:none,stroke:#70869e
-    class cmd start
-    class ask,kmodel model
-    class ver,snuc,knuc nucleoid
-    class main,log,puz,env,dir,prev,host,rpc,ses,skill,tool,every,dif,carry,scode,yes,no,kcode code
-    class ok done
-    class pfail,kfail failed
-    class RUNNER,PLUGIN,LOOP,STEPS,TOOLS,ANSWER,LEGEND group
-```
-
-The runner reads the whole puzzle file, so v2 solves every test input, where
-v0 and v1 take only the first test pair. The run fails when
-`OPENROUTER_API_KEY` is neither set already nor in the environment file.
-
-In v2, `src/plugin.ts` registers the skills and the tools and answers the
-one call, `arc.solve`. OpenCode decides the order: it asks the model, loads
-the instructions in `skills/*/SKILL.md` when the model calls `skill`, and
-hands each step call to `src/tools.ts`, which carries the calls out one at a
-time through `src/steps.ts`. The tools run in the runner's own process, so v2
-uses no MCP. An answer lists the work and the checks that are still open, and
-a refusal changes nothing. `prediction_compose` refuses while a check is
-open, unless the agent passes `override`. The plugin reports each call as an
-event, and `src/flow.ts` turns it into milestones in `src/lib/milestone.ts`
-and into entries of v2's own `src/lib/run-log.ts`.
-
-The session goes idle when the model answers without a call, at the agent's
-step limit, or when OpenCode cannot reach the model. `solve` then returns a
-grid for every test input, or fails and names the work that was left. The
-plugin interrupts the session at the third refusal in a row of the same
-call, when a step fails for a reason outside its call, when the terminal or
-the log cannot take an event, and after one hour. The last prediction
-freezes the answer: no step changes it, the plugin interrupts the session
-when the agent goes on with another step, and `solve` returns the grids even
-when the steps or the hour run out. The runner waits one minute longer for
-the plugin's answer. See [v2's steps](v2/README.md#steps), its
-[checks](v2/README.md#checks) and its
-[bounds](v2/README.md#bounds-and-failures).
-
 #### Printable version
 
-The three diagrams above are the source of [process.pdf](process.pdf), one
+The two diagrams above are the source of [process.pdf](process.pdf), one
 page for each version. To regenerate it, run this in `arc/` in PowerShell 7,
 with Mermaid CLI 11.12.0, Chromium and PyMuPDF installed locally:
 
 ```powershell
 $fence = '(?ms)^```mermaid[ \t]*\r?\n(.*?)^```[ \t]*\r?$'
 $charts = [regex]::Matches((Get-Content -Raw -Encoding utf8 README.md), $fence)
-if ($charts.Count -ne 3) { throw 'Expected three Mermaid diagrams.' }
-$pages = foreach ($index in 0..2) {
+if ($charts.Count -ne 2) { throw 'Expected two Mermaid diagrams.' }
+$pages = foreach ($index in 0..1) {
   $page = Join-Path ([IO.Path]::GetTempPath()) "process-v$index.pdf"
   $charts[$index].Groups[1].Value |
     mmdc -i - -o $page --pdfFit --width 1240 | Out-Host
