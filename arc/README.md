@@ -3543,7 +3543,7 @@ flowchart LR
 
     subgraph LEGEND["Who does a step"]
         direction TB
-        kmodel("MODEL · One request by llm.ts and openrouter.ts, never repeated. A cached, empty or non-JSON answer is an error")
+        kmodel("MODEL · One request by<br/>llm.ts and openrouter.ts,<br/>with datasets, the<br/>grammar arc.ebnf or both,<br/>except prediction.render.<br/>Never repeated. A cached,<br/>empty or non-JSON answer<br/>is an error")
         knuc[["NUCLEOID · One run of the executable by nucleoid.ts"]]
         kcode["CODE · Plain TypeScript"]
         kfail(["RUN FAILS<br/>An error without an arrow leads here too. log.fail keeps the partial log.<br/>Exit status 1"])
@@ -3581,6 +3581,12 @@ across pairs and allows two retries of a failed rules execution on the test
 input, each of which separates and segments the input again. Any other error
 in the prediction ends the run at once.
 
+`llm.ts` adds the instruction datasets and the grammar `arc.ebnf` to a
+request. `prediction.segment`, `prediction.render` and, for a test object,
+`object.implementation` get no datasets; the table in
+[Instruction datasets](#instruction-datasets) says what the other calls get
+of them. `object.orientation` and `prediction.render` get no grammar.
+
 An error in the synthesis never ends the run. When a copy's drawing fails or
 disagrees with the copy's output state, only that copy is dropped. Any other
 error drops every copy of the pair.
@@ -3607,11 +3613,12 @@ flowchart LR
         cmd(["In arc/: bun run v1 &lt;id&gt;"])
         conf["CODE · <b>loadConfig</b><br/>v1/arc.config.json or<br/>--config, checked by v1/src/config/schema.ts. Without an ID: its puzzle_id"]
         jour["CODE · <b>createJournal</b><br/>Journal saves v1/logs/&lt;id&gt;.log.json at every event and archives the last log in v1/logs/history"]
+        env["CODE · <b>loadEnvironment</b><br/>Reads the environment file that the settings name"]
         build["CODE · <b>createFlow</b><br/>v1/src/app.ts builds the parts that the settings name"]
         load["CODE · <b>puzzles.load</b><br/>data/training/&lt;id&gt;.json:<br/>all training pairs,<br/>the first test pair"]
         ver[["NUCLEOID<br/><b>runtime.version</b>"]]
         bench["CODE · <b>new Workbench</b><br/>Gets the training pairs and the test input. WorkbenchServer offers its tools on 127.0.0.1"]
-        cmd --> conf --> jour --> build --> load --> ver --> bench
+        cmd --> conf --> jour --> env --> build --> load --> ver --> bench
     end
 
     subgraph BENCH["Workbench · v1/src/workbench/"]
@@ -3683,7 +3690,7 @@ flowchart LR
     class cmd start
     class ask,kmodel model
     class ver,tnuc,knuc nucleoid
-    class conf,jour,build,load,bench,host,msg,tool,frozen,turns,dif,disp,tcode,tsub,yes,no,kcode code
+    class conf,jour,env,build,load,bench,host,msg,tool,frozen,turns,dif,disp,tcode,tsub,yes,no,kcode code
     class ok done
     class cfail,kfail failed
     class START,SOLVE,TURN,BENCH,TOOLS,ANSWER,LEGEND group
@@ -3718,7 +3725,7 @@ with `0`.
 title: "v2 · OpenCode plugin: the model loads a skill for each step"
 config:
   flowchart:
-    wrappingWidth: 214
+    wrappingWidth: 228
     padding: 6
     nodeSpacing: 14
     rankSpacing: 10
@@ -3731,14 +3738,16 @@ flowchart LR
     subgraph RUNNER["Runner · v2/arc.ts, v2/src/app.ts"]
         direction TB
         cmd(["In arc/: bun run v2 &lt;id&gt;"])
-        main["CODE · <b>main</b><br/>Needs exactly one ID of eight hex digits"]
+        main["CODE · <b>main</b><br/>Needs one ID, eight hex digits"]
         log["CODE · <b>RunLog</b><br/>Saves v2/logs/&lt;id&gt;.log.json at every event and archives the last log in v2/logs/history"]
-        dir["CODE · <b>Run directory</b><br/>work, home and tmp for OpenCode. Needs OPENROUTER_API_KEY. Removed at the end"]
+        puz["CODE · <b>Puzzle file</b><br/>data/training/&lt;id&gt;.json: all training pairs, all test pairs"]
+        env["CODE · <b>Environment file</b><br/>Needs OPENROUTER_API_KEY"]
+        dir["CODE · <b>Run directory</b><br/>work, home and tmp for OpenCode, removed at the end"]
         prev["CODE · <b>run</b><br/>PuzzleSchema drops the expected grids"]
-        ver[["NUCLEOID<br/><b>nucleoid.version</b>"]]
-        host["CODE · <b>predict</b><br/>OpenCode in this process, with opencode.json and arcPlugin. ready waits up to 30 s for both"]
+        ver[["NUCLEOID · <b>nucleoid.version</b>"]]
+        host["CODE · <b>predict</b><br/>OpenCode in this process, with opencode.json and arcPlugin. ready waits up to 30 s for the plugin and the model"]
         rpc["CODE · <b>One call, arc.solve</b><br/>With all training pairs<br/>and test inputs"]
-        cmd --> main --> log --> dir --> prev --> ver --> host --> rpc
+        cmd --> main --> log --> puz --> env --> dir --> prev --> ver --> host --> rpc
     end
 
     subgraph STEPS["Step tools · v2/src/tools.ts, v2/src/steps.ts"]
@@ -3807,11 +3816,15 @@ flowchart LR
     class cmd start
     class ask,kmodel model
     class ver,snuc,knuc nucleoid
-    class main,log,dir,prev,host,rpc,ses,skill,tool,every,dif,carry,scode,yes,no,kcode code
+    class main,log,puz,env,dir,prev,host,rpc,ses,skill,tool,every,dif,carry,scode,yes,no,kcode code
     class ok done
     class pfail,kfail failed
     class RUNNER,PLUGIN,LOOP,STEPS,TOOLS,ANSWER,LEGEND group
 ```
+
+The runner reads the whole puzzle file, so v2 solves every test input, where
+v0 and v1 take only the first test pair. The run fails when
+`OPENROUTER_API_KEY` is neither set already nor in the environment file.
 
 In v2, `src/plugin.ts` registers the skills and the tools and answers the
 one call, `arc.solve`. OpenCode decides the order: it asks the model, loads
