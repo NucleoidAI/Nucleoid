@@ -456,7 +456,7 @@ export class TerminalMilestones implements Milestones {
         { key: "copy_rejected", loop: true },
       );
       this.terminal.alert(
-        `Synthesized ${instance_name} rejected · its drawing does not match its output state · continuing`,
+        `Synthesized ${instance_name} rejected · its drawing is not what its output state asks for · continuing`,
       );
     }
   }

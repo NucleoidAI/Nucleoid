@@ -257,7 +257,9 @@ those of the unturned figure. An object is a **kept figure** when its input
 state and its output state hold the same numbers as `width`, `height` and
 `volume`, the `volume` above `0`, and their `orientation`s differ by a
 multiple of 90 degrees. That difference, modulo 360, is its **turn**. A state
-without `orientation` counts as `0`.
+without `orientation` counts as `0`. A kept figure is an **unchanged figure**
+when its two states are equal in every property but `id`, `x`, `y` and
+`orientation`.
 
 For a training object that is a kept figure with a turn of 90 or 270,
 `state_mismatch` reads `width` and `height` as stated or swapped, whichever
@@ -271,15 +273,17 @@ the output outline of every such witness is its input outline turned
 clockwise by its turn. While it holds, the drawing of a kept figure with a
 turn of 90 or 270 is turned too: it must be as wide as the state's `height`
 and as high as its `width`, which `drawing_mismatch` then carries in
-`expected`.
+`expected`. **The cells rule holds** when at least one witness is an
+unchanged figure, and the output cells of every such witness are its input
+cells turned clockwise by its turn, colors included.
 
 The figure of a drawing is compared once, by the first row that applies:
 
-| When                                                                                                              | The drawing must                                         | `path` ends with |
-| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------- |
-| The object has twins, and their output cells are the same                                                         | have those cells                                         | `crop`           |
-| The turn rule holds, and the object is a kept figure with the same state but for `id`, `x`, `y` and `orientation` | be its input figure, turned by its turn                  | `crop`           |
-| The turn rule holds, and the object is a kept figure                                                              | have the outline of its input figure, turned by its turn | `outline`        |
+| When                                                                         | The drawing must                                         | `path` ends with |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------- |
+| The object has twins, and their output cells are the same                    | have those cells                                         | `crop`           |
+| The turn rule and the cells rule hold, and the object is an unchanged figure | be its input figure, turned by its turn                  | `crop`           |
+| The turn rule holds, and the object is a kept figure                         | have the outline of its input figure, turned by its turn | `outline`        |
 
 A **twin** is a witness with the object's input cells, colors included, and
 with the object's input state and output state in every property but `id`,
@@ -290,6 +294,12 @@ place, size and volume: its `path` is `test`, the object's name, and `crop`
 or `outline`. An object that is not drawn, or that no row applies to, is
 compared with its output state alone. The witnesses are those of the moment:
 a training pair that waits for `execute` lends none.
+
+Where the first row applies, the twins also decide how `width` and `height`
+are read: the drawing must be as wide and as high as their output cells,
+whatever the turn rule says, and `drawing_mismatch` carries that width and
+height in `expected`. A drawing that has the twins' cells then opens no
+`drawing_mismatch`.
 
 [Synthesized copies](#synthesis) are compared in the same way.
 
@@ -668,13 +678,13 @@ the dataset PDF belong to the workspace, not to `agentic`.
   twins show it, or as kept. When every witness is symmetric, a mirror image
   under unchanged states opens `drawing_mismatch` at `crop`, and the
   unmirrored drawing opens nothing. A recoloring that the rules state in no
-  property does the same to an object without twins. At `outline`, colors
-  are not compared. An object without twins is compared with its output
-  state alone when it is not a kept figure, such as one that grows, or when
-  the turn rule does not hold. A drawing turned by a quarter is then
-  measured against `width` and `height` as stated, even where its twins show
-  the turn. A copy has twins only when a witness has its turned cells and
-  its states.
+  property does the same to an object without twins when no unchanged
+  witness shows it. When one shows it, or when no witness is an unchanged
+  figure, the cells rule does not hold, and an unchanged figure is compared
+  at `outline` alone. At `outline`, colors are not compared. An object
+  without twins is compared with its output state alone when it is not a
+  kept figure, such as one that grows, or when the turn rule does not hold.
+  A copy has twins only when a witness has its turned cells and its states.
 - **Cost.** An agent takes many model requests for one puzzle, each with the
   conversation so far.
 
@@ -695,15 +705,23 @@ Past offline checks called no model:
   `state_mismatch` at `color`; with the output cells shifted by one column,
   188 objects got `cell_mismatch`.
 - **Figures.** The findings for a turned training object and for a drawing
-  equal those of a second computation on 5,679 cases: each of the 310
+  equal those of a second computation on 66,899 cases: each of the 310
   annotated objects with its output turned and stated in nine ways, and
   drawn in up to ten, with the training objects of its dataset's other
-  pairs as witnesses. The annotated drawings open no finding at `crop` or
-  `outline`. With one cell misplaced, 85 of 114 drawings opened one; in
-  other colors, 133 of 310; mirrored, 79 of 310. Played through the tools
-  under the default routine, 14 copies of three datasets were validated
-  when drawn as the checks ask. Drawn as another figure of the same box and
-  volume, which 13 of them have, none was.
+  pairs as witnesses; as the twin of each of these nine, alone, beside
+  those training objects and beside a witness that breaks the turn rule,
+  drawn in six ways; and as an unchanged figure, turned by a quarter or
+  not, beside a witness that keeps its colors, one that changes them, both
+  or none, drawn in up to five. The annotated drawings open no finding at
+  `crop` or `outline`. With one cell misplaced, 85 of 114 drawings opened
+  one; in other colors, 133 of 310; mirrored, 79 of 310. None of the 16,037
+  drawings that have the common output cells of twins opened a finding.
+  Beside a witness that changes its colors, the 620 input figures turned as
+  their states say opened none, in their own colors or in others; with one
+  cell misplaced, 270 of 270 opened one at `outline`. Played through the
+  tools under the default routine, 14 copies of three datasets were
+  validated when drawn as the checks ask. Drawn as another figure of the
+  same box and volume, which 13 of them have, none was.
 - **Synthesis.** The copies and the synthesized pairs equal those of `static`'s
   own functions on every annotated pair of the datasets and every pair of
   its run logs: 1,508 variations under seven routines, and 40 pairs. From
@@ -731,5 +749,8 @@ Past offline checks called no model:
   refused without the token, with a browser's `Origin` header, on another
   path and with `GET`.
 
-Only a few runs with a real model have been made, and none of them used
-`synthesize`. How well an agent solves puzzles this way is not measured.
+Results with a real model come from the **ARC Benchmark** workflow, which the
+workspace describes under
+[GitHub Actions reporting](../README.md#github-actions-reporting). The checks
+of "Checks" and "Figures" above that were added after its run of 2026-12-23
+are not measured with a real model.

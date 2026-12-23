@@ -258,7 +258,9 @@ Run every check that applies and record each result:
   of that figure, turned by the change of `orientation`. While the training
   objects show such turns, the drawing of a figure whose states keep `width`,
   `height` and `volume` and turn it by a quarter is as wide as the state's
-  `height` and as high as its `width`. "Figures" in `arc/agentic/README.md`
+  `height` and as high as its `width`. The drawing of an object whose
+  training twins have the same output cells is as wide and as high as those
+  cells, whatever the other objects show. "Figures" in `arc/agentic/README.md`
   says when each applies, and "Limits" what they cannot see: such a finding
   at an overridden submission may be the checks' and not the agent's mistake.
   Older workbenches compared position, size and volume alone, as stated. A
