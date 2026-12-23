@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { JsonValue } from "../core/json.ts";
 import { frame } from "../domain/canvas.ts";
+import { turnsOf } from "../domain/change.ts";
 import {
   blank,
   difference,
@@ -178,9 +179,31 @@ export function misdescribed(
   );
 }
 
+function misturned(instance: TrainingInstance, path: Path): Finding[] {
+  const before = instance.input_value.orientation;
+  const actual = instance.output_value?.orientation;
+  if (typeof before !== "number" || typeof actual !== "number") {
+    return [];
+  }
+  const direction = (degrees: number): number => ((degrees % 360) + 360) % 360;
+  const expected: number[] = turnsOf(instance).map((degrees: number) =>
+    direction(before + degrees),
+  );
+  return expected.length === 0 || expected.includes(direction(actual))
+    ? []
+    : [
+        {
+          code: "state_mismatch",
+          path: [...path, "orientation"],
+          expected,
+          actual,
+        },
+      ];
+}
+
 /**
  * The output states the rules compute for a training pair against the
- * objects' cells in the pair's output: the training output is the truth.
+ * objects' cells in the pair: the training pair is the truth.
  */
 export function replay(
   instances: readonly TrainingInstance[],
@@ -197,6 +220,8 @@ export function replay(
             expected,
             actual,
           }),
+        ).concat(
+          misturned(instance, [...path, "instances", index, "output_value"]),
         )
       : [],
   );

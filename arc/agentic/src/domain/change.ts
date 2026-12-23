@@ -1,4 +1,5 @@
 import {
+  crop,
   difference,
   measure,
   rotateInstance,
@@ -52,6 +53,19 @@ function turns(figure: ReadonlyGrid, into: ReadonlyGrid): boolean {
   return QUARTER_TURNS.some((degrees: number) =>
     equal(measure(rotateInstance(figure, degrees)).matrix, into),
   );
+}
+
+export function turnsOf({
+  input_instance_matrix,
+  output_instance_matrix,
+}: Transition): number[] {
+  const before: Grid = crop(input_instance_matrix);
+  const after: Grid = crop(output_instance_matrix);
+  return turns(mirror(before), after)
+    ? []
+    : QUARTER_TURNS.filter((degrees: number) =>
+        equal(crop(rotateInstance(before, degrees)), after),
+      );
 }
 
 /**

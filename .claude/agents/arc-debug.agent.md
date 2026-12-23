@@ -205,13 +205,15 @@ Run every check that applies and record each result:
   `arc/agentic/src/domain/matrix.ts` gives them. Current datasets keep pixels in
   the matrices, not in object states. Only for a legacy model that declares
   `grid`, compare it with the input mask cropped to its nonzero bounding box.
-  The workbench does not check other properties such as color and
-  orientation. Of `kind` it checks that a test object has one that a training
-  object has, or `unknown`: the open check `unseen_kind` lists them in
-  `expected`.
+  The workbench does not check other properties such as color, and of
+  `orientation` it checks only the change, in the training replay. Of `kind`
+  it checks that a test object has one that a training object has, or
+  `unknown`: the open check `unseen_kind` lists them in `expected`.
 - **Training replay.** Every training instance's rule-derived `output_value`
   agrees with its actual `output_instance_matrix`: the position, size, volume
-  and colors. The workbench compares all but the colors, as open checks. A
+  and colors. Where its cells only turned, its `orientation` turns by as much.
+  The workbench compares all but the colors, as open checks, but not the turn
+  of a figure with a mirror axis ("Turns" in `arc/agentic/README.md`). A
   disagreement means the world model mispredicts its own training data. This is
   the strongest evidence of a root cause that needs no test answer. Re-run the
   logged class, declarations and implementations offline, one program per

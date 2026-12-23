@@ -189,6 +189,7 @@ stays listed until it is resolved.
 | Every nonzero cell of an input belongs to an object                                                      | `uncovered_cells`                           | open |
 | A training pair's output objects compose to the pair's output                                            | `output_mismatch`                           | open |
 | A training object's output state is what its output cells measure                                        | `state_mismatch`                            | open |
+| A training object's `orientation` turns as its cells do, where they show a turn                          | `state_mismatch`                            | open |
 | A training object has a `kind` under which the rules give the state its output cells measure             | `kind_mismatch`                             | open |
 | Some `kind` lets the rules give a training object the state its output cells measure                     | `rule_mismatch`                             | open |
 | A test object's `kind` is one that a training object has, or `unknown`                                   | `unseen_kind`                               | open |
@@ -208,6 +209,32 @@ drawing, and only its volume is compared.
 A submission is always refused while a step is missing: objects that are not
 set, rules that have not run under the current world model, or a test object
 without its drawing. Synthesis is never such a step.
+
+#### Turns
+
+A turn can leave an object's place, size and volume as they were. So
+`state_mismatch` also compares how far a training object turns in its states,
+from the input state's `orientation` to the output state's, with how far its
+cells turn. The workbench crops the object's cells in both grids and turns the
+input cells by 0, 90, 180 and 270 degrees, clockwise, as `orientation` counts.
+When one or more of these turns give the output cells, colors included, the
+change of `orientation`, modulo 360, must be one of them.
+
+The finding points at the output state's `orientation`, with the `path`
+`train`, the pair, `instances`, the object's index, `output_value`,
+`orientation`. `expected` lists the orientations that the cells show, more
+than one for a figure that a half or a quarter turn leaves as it is, and
+`actual` is the one that the state gives. The other [kinds](#kinds) are tried
+for such an object as for any other that disagrees.
+
+The turn is not compared in three cases:
+
+- **No turn fits.** The object changed in another way, such as its shape or
+  its colors, and its `orientation` may have changed with it.
+- **A mirror image fits too**, as for every figure that has a mirror axis. The
+  cells then do not say whether the object was turned or mirrored.
+- **There is nothing to compare.** The object has no cells in one of the
+  grids, or no number as `orientation` in one of its states.
 
 #### Kinds
 
@@ -244,8 +271,8 @@ then computed anew.
   the new order once without a relabel: when that gives other states than the
   pair's own run did, the pair gets neither finding.
 - **A kind explains the object** when its run gives the object an output
-  state that agrees with its output cells in what `state_mismatch` compares,
-  and no other object of the pair that agreed before disagrees now.
+  state that agrees with its cells in what `state_mismatch` compares, and no
+  other object of the pair that agreed before disagrees now.
 - **A run that Nucleoid refuses**, a rule that throws included, counts as not
   tried and never refuses the call. An object gets neither finding when its
   input state holds no `kind` as a string, or when no kind could be tried.
@@ -559,10 +586,10 @@ The batch runner and dataset PDF belong to the workspace, not to `agentic`.
   an error and yields a wrong state. The checks catch what the training
   pairs can show, not more.
 - **Kinds.** A [relabelled run](#kinds) is judged by what `state_mismatch`
-  compares: place, size and count. A kind whose rules change only a color, or
-  anything else the cells are not measured for, is not told apart: such a
-  wrong label opens no check, and several kinds can explain one object. A
-  relabel changes one object, so no kind explains an object that disagrees
+  compares: place, size, count and [turn](#turns). A kind whose rules change
+  only a color, or anything else not measured in the cells, is not told apart:
+  such a wrong label opens no check, and several kinds can explain one object.
+  A relabel changes one object, so no kind explains an object that disagrees
   only because another object of its pair has the wrong kind. Its
   `rule_mismatch` is withheld while the other object has `kind_mismatch`, but
   not when the other object agrees with its own cells and is therefore never
