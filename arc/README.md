@@ -181,8 +181,8 @@ with `0` only when all pass, and otherwise exits with `1`.
 
 `3aa6fb7a` is the genesis puzzle, the training puzzle the solver was originally
 built and [benchmarked](#benchmark) on. It has its own
-`dataset.3aa6fb7a.json` alongside the four shared genesis datasets that
-every run receives, described under
+`dataset.3aa6fb7a.json` alongside the four shared genesis datasets, which
+every run sends or offers to its model, as described under
 [Instruction datasets](#instruction-datasets).
 
 ### GitHub Actions reporting
