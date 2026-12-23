@@ -4580,6 +4580,35 @@ matched
   spelling counts the distinct faces with `dice.distinct().length <= 1`.
   See the [root contract](nucleoid.spec.md#all-equal-quantifiers).
 
+## Consecutive quantifiers
+
+**Consecutive quantifiers tell when no two neighboring tiles share a color**
+
+```nuc
+tiles = ["red", "blue", "red", "green"]
+alternating = every consecutive a, b in tiles: a != b
+assert: alternating, true
+tiles.push("green")
+assert: alternating, false
+tiles.pop()
+tiles.push("blue")
+alternating
+# return: true
+```
+
+- [NUC 251](docs/nuc-0251.md) adds
+  `all consecutive NAME, NAME in COLLECTION: CONDITION`, which holds when
+  the condition holds for every two neighboring members, and its
+  `every consecutive` and `any consecutive` spellings. Here no two
+  neighboring tiles share a color until a second `"green"` follows the
+  first.
+- `alternating` is live: popping the second `"green"` and pushing
+  `"blue"` restores it. The names `a` and `b` state the neighbors once,
+  where the accepted spellings index a window, as in
+  `all w in tiles.windows(2): w[0] != w[1]`. More names bind longer runs,
+  and the condition reads enclosing binders and parameters. See the
+  [root contract](nucleoid.spec.md#consecutive-quantifiers).
+
 ## Interpolated lists and objects as JSON
 
 **JSON interpolations show a board's grid in its summary**

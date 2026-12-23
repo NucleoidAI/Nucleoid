@@ -10931,6 +10931,260 @@ t.promote(bob)
   specify the executable behavior. `tests/all_equal_quantifiers.rs`
   executes the rest, piped line REPL sessions included.
 
+## Consecutive quantifiers
+
+- [NUC 251](docs/nuc-0251.md) adds the consecutive quantifier
+  `all consecutive NAME, NAME in COLLECTION: CONDITION`, with its
+  `every consecutive` and `any consecutive` spellings, beside the
+  quantifiers of [Quantifiers](#quantifiers),
+  [All-distinct quantifiers](#all-distinct-quantifiers) and
+  [All-equal quantifiers](#all-equal-quantifiers). Its names bind
+  consecutive members of the collection, in order: with `n` names, the runs
+  are the windows of `n` consecutive members that `windows(n)` of
+  [List and population windows](#list-and-population-windows) lists.
+  `all consecutive` is `true` when the condition holds for every run and
+  `false` otherwise, and `any consecutive` is `true` when it holds for some
+  run and `false` otherwise. With `xs = [1, 4, 6, 7]`,
+  `all consecutive a, b in xs: b > a` is `true`,
+  `any consecutive a, b in xs: b - a == 1` is `true` for `6` and `7`, and
+  `all consecutive a, b in xs: b - a <= 2` is `false`, as `4` follows `1`;
+  `any consecutive a, b, c in xs: b > a and b > c` holds when some item
+  exceeds both of its neighbors. `every consecutive` is
+  `all consecutive`. No token, keyword, error type or message is added,
+  and `consecutive` stays an ordinary identifier.
+- **The accepted reading first.** Every input first runs the parse sequence
+  of the accepted revision exactly as before: the accepted passes, the runs
+  of [Solve statements](#solve-statements), those of
+  [All-equal quantifiers](#all-equal-quantifiers) and the runs before
+  them, with every retry pass, probe and tentative statement they hold.
+  Only when all of them fail, and the tokens hold the name `all`, `every`
+  or `any` directly followed by the name `consecutive`, a name and `,`, or a
+  template, f-string or string template whose text holds `consecutive`,
+  the input is read once more, in a consecutive run after the solve runs,
+  with everything the first solve run reads and with consecutive
+  quantifiers, in every pass, probe, tentative statement and interpolation.
+  When that run fails too, and the tokens also hold the `;` of
+  [argument rows](#semicolon-separated-argument-rows), or a template whose
+  text holds `;`, the input is read once more, with everything the second
+  solve run reads, argument rows among them, and with consecutive
+  quantifiers. The first success is the result. When both fail, the input
+  reports the error of the accepted sequence unchanged. So every input that
+  the accepted parser parses keeps its parse and behavior:
+  `all consecutive in xs: consecutive > 0`, a quantifier whose binder is
+  named `consecutive`; `consecutive` as a variable, a function, a class, a
+  property or a method; `` `${all consecutive a, b in xs: a <= b}` ``,
+  whose interpolation reads the variable `all`; and every program that the
+  all-equal runs or the solve runs parse. `parse_expression`, which reads
+  one expression and ignores what follows it, keeps returning the class
+  reference `$consecutive` for `all consecutive a, b in xs: b > a`, its
+  accepted result.
+- **Recognition.** In the consecutive runs a consecutive quantifier starts
+  where an operand begins, outside the top level of an interpolation, when
+  these follow each other: the name `all`, `every` or `any`, the name
+  `consecutive`, two or more names separated by `,`, the keyword `in`, a
+  complete collection and the `:` that ends it. The parser reads them
+  tentatively, and when any part is missing or does not parse it consumes
+  nothing and reads the tokens as the accepted parser does, so the
+  colon-free `r = all consecutive a, b in xs` keeps failing as at the
+  accepted revision. After the colon the condition is required. The first
+  name may itself be named `consecutive`, as in
+  `all consecutive consecutive, b in xs: consecutive < b`.
+- **Different names, no guard and no groups.** The names are two or more
+  different names separated by `,` and nothing else, so one name, a
+  repeated name, a bracketed or space-separated list of names, and a comma
+  before `in` keep their accepted errors:
+  `all consecutive a in xs: a > 0` keeps
+  `SyntaxError("Unexpected keyword 'in'")`, and
+  `all consecutive a, a in xs: a > 0` keeps
+  `SyntaxError("Unexpected ','")`. The collection ends at the quantifier's
+  own `:` and holds no top-level `if` or `,`, so a consecutive quantifier
+  takes neither the guard of [Guarded quantifiers](#guarded-quantifiers)
+  nor the binder groups of
+  [Quantifier binder groups](#quantifier-binder-groups):
+  `all consecutive a, b in xs if a > 0: b > a` and
+  `all consecutive a, b in xs, c in ys: a < c` keep
+  `SyntaxError("Unexpected ','")`. The condition states which runs matter,
+  as in `all consecutive a, b in xs: a < 0 or b > a`, and a filtered
+  collection takes the runs of the members that pass, as in
+  `all consecutive a, b in xs.filter(x -> x > 0): b > a`.
+- **Interpolations.** At the top level of an interpolation of a template,
+  f-string or string template a consecutive quantifier is not read:
+  `` `${all consecutive a, b in xs: a <= b}` ``, whose trailing tokens are
+  ignored, still renders the variable `all`, and
+  `"${all consecutive a, b in xs: a <= b}"` and
+  `f"{all consecutive a, b in xs: a <= b}"` keep their accepted errors.
+  Parenthesize the quantifier there, as in
+  `` `${(all consecutive a, b in xs: a <= b)}` ``,
+  `"${(all consecutive a, b in xs: a <= b)}"` and
+  `f"{(all consecutive a, b in xs: a <= b)}"`.
+- **Mustache groups never read consecutive quantifiers,** in any pass or run
+  of their own parse sequence, so a group whose text holds one keeps its
+  text, as a group that none of its passes reads does under
+  [Mustache string interpolation](#mustache-string-interpolation):
+  `"{{all consecutive a, b in xs: a <= b}}"` and
+  `"{{(all consecutive a, b in xs: a <= b)}}"` are those strings.
+- **The collection and the condition** read as a quantifier's collection
+  and condition. The collection is a complete expression that ends at the
+  quantifier's own `:`, parsed like the source of a `for` header, and a
+  collection that ends with the name `lambda`, whose colon an accepted
+  lambda owns, does not start a consecutive quantifier. The condition is a
+  complete expression that extends as far right as possible, so
+  `x and all consecutive a, b in ys: a.k < b.k or b.j` takes
+  `a.k < b.k or b.j` as its condition; in a statement header or another
+  clause, the clause's own `:` ends it. Parenthesize a consecutive
+  quantifier to combine it with what follows. It is one logical line;
+  parentheses and brackets continue it across lines.
+- **Meaning.** The collection is evaluated once and yields the members, as
+  for `all`: a declared class yields its instances in population order and
+  depends on the population, and a list, including a reasoning selection
+  such as `why c`, yields its items. A null or undefined collection
+  evaluates no condition and yields undefined, which a declaration stores
+  as `null`. Any other value, a string included, raises
+  `TypeError("<collection> is not a collection")`, naming the collection's
+  path or canonical source.
+- With `n` names, the runs are the first `n` members, then the members from
+  the second to the `n + 1`th, and so on to the last `n` members, as
+  `windows(n)` lists them. A collection with fewer members than names has
+  no run, so `all consecutive` is `true` and `any consecutive` is `false`
+  without evaluating the condition. Otherwise the condition is evaluated
+  once per run, in order, with the names bound to the run's members, in
+  order, in a new innermost frame, each run spending one step as a
+  quantifier's test does. `all consecutive` is `false` at the first run
+  whose condition is falsy, and `any consecutive` is `true` at the first
+  run whose condition is truthy; the runs after it are not visited, so
+  their conditions are never evaluated, make no change, add no dependency
+  and cannot raise. The members are taken once, when the quantifier
+  starts, so a condition that pushes to or pops the collection does not
+  change the runs that are visited.
+- So over a list, a declared class, or a null or undefined collection, with
+  a condition that reads only its names and state names, a consecutive
+  quantifier gives what `COLLECTION.windows(n).every([NAME, ...] -> CONDITION)`
+  gives for `all consecutive`, and `some` for `any consecutive`: the same
+  value, the same evaluations of the condition in the same order, the same
+  reads and dependencies, the same null settling and the same errors, apart
+  from the validation of a class-level rule, which checks the condition
+  when the rule is declared, whether or not a run is evaluated, where a
+  callback is checked only when it runs: with no instance of `C`,
+  `$C.p = all consecutive x, y in C: x.k == missing` raises
+  `ReferenceError("missing is not defined")`, as
+  `$C.p = all x in C: x.k == missing` does, and the callback spelling
+  raises nothing until the first run. A
+  stored declaration whose evaluation read a null binding or property, a
+  name bound to a null member included, settles to `null`, as with `all`:
+  with `xs = [1, null, 3]`, `r = all consecutive a, b in xs: b > a` stores
+  `null`, as that callback spelling does, where the subscript spelling
+  `all w in xs.windows(2): w[1] > w[0]` stores `false`.
+- The condition is evaluated in place, not as a function call: it reads
+  enclosing binders, so consecutive quantifiers nest in either part of
+  another quantifier, function and lambda parameters and locals, `this` or
+  `self`, and the instance of a class-level rule. So
+  `all r in Runner: all consecutive a, b in r.laps: b - a <= r.fade` holds
+  when no runner's lap time rises by more than its fade from one lap to the
+  next, where
+  `all r in Runner: r.laps.windows(2).every([a, b] -> b - a <= r.fade)`
+  raises `ReferenceError("r is not defined")`. The names shadow outer names
+  only inside the condition and are not defined after the quantifier, and
+  functions called from the condition still do not see them. `.value` adds
+  no dependency: in the collection it is frozen when a declaration is
+  stored, and in the condition it is read at each evaluation.
+- A declaration that holds a consecutive quantifier stays live: it follows
+  the collection, the population and every name and property that the
+  evaluated conditions read, so a new or deleted instance, a list mutation
+  or a change to a property that an evaluated condition reads re-evaluates
+  it. Class-level rule validation treats the names as bound inside the
+  condition and checks every other name of the collection and the
+  condition when the rule is declared, and a `$Class` property that they
+  read takes part in `TypeError("Circular Dependency")` checks. Each
+  instance evaluates its own consecutive quantifier. One whose collection
+  or condition contains a reasoning operation is a reasoning observer. An
+  error raised by either part propagates through the existing transaction,
+  so a failed standing re-evaluation rolls back the change that triggered
+  it.
+- **Where it stands.** A consecutive quantifier is an operand wherever an
+  `all` quantifier is: assignments, returns, colon-led `assert:`
+  statements, call arguments, list items, object values, subscripts,
+  conditional expressions, arrow, lambda and named-function bodies,
+  class-level rules, other quantifiers' collections and conditions,
+  comprehension and `for` guards, `while` conditions, and statement headers
+  with or without their own colon, such as
+  `if all consecutive a, b in xs: b > a:`, the colon-free `if` of
+  [NUC 49](docs/nuc-0049.md), `else if` and the direct alternatives of
+  [NUC 43](docs/nuc-0043.md). Inside an if statement `every consecutive`
+  with its names reads the quantifier, as `every v in xs: v > 0` does
+  there, so `if every consecutive a, b in xs: b > a: r = 1` runs its body.
+  The direct-alternative header scan of the parser counts a top-level `all`,
+  `every` or `any`, the name `consecutive`, a name and `,` as an opener
+  whose colon is not the suite colon, as it counts a top-level `all`.
+  Three or more names stand wherever two do; the executable documents and
+  the synthesized records write three names inside a call or parentheses
+  at the start of a statement, as in
+  `peaks = xs.filter(r -> any consecutive a, b, c in r: b > a and b > c)`.
+- **Interactive input.** The header scan of the line REPL and the
+  workspace reads tokens alone and does not count a consecutive quantifier,
+  so the interactive interfaces treat its colon as at the accepted
+  revision. A header whose suite colon ends the line, such as
+  `if all consecutive a, b in xs: b > a:`, and a colon-free `if` or
+  `else if` header whose quantifier is parenthesized, such as
+  `if (all consecutive a, b in xs: b > a)`, open their block as every such
+  header does. A colon-free `if` header with an unparenthesized consecutive
+  quantifier, such as `if all consecutive a, b in xs: b > a`, opens none:
+  the line REPL runs it alone when it starts an input, which reports the
+  error of the accepted revision, and then runs its indented body as an
+  input of its own, and neither the line REPL nor the workspace indents
+  the line after such an `if` or `else if` header. Write the suite colon or
+  the parentheses there. A `while` header needs its suite colon, as a
+  colon-free `while` header is no header at the accepted revision either.
+  Files, `--stdin`, a workspace submission and the lines of a block the
+  line REPL already buffers read a colon-free `if` or `else if` header
+  over a body indented by hand as everywhere else.
+- A consecutive quantifier renders canonically and grouped as
+  `(all consecutive NAME,NAME in COLLECTION:CONDITION)` or
+  `(any consecutive NAME,NAME in COLLECTION:CONDITION)`, with every name
+  and its `every consecutive` spelling rendered as `all consecutive`, in
+  graph keys, the `rule` that `why` and `affects` report and error
+  messages, so `gentle = all consecutive a, b in xs: b - a <= 3` renders as
+  `gentle = (all consecutive a,b in xs:b-a<=3)`. Used as an assignment
+  target, as in `(all consecutive a, b in xs: a < b) = 3`, it raises
+  `SyntaxError("Cannot assign to (all consecutive a,b in xs:a<b)")` when
+  the statement runs, and `delete all consecutive a, b in xs: a < b` raises
+  `SyntaxError("Cannot delete (all consecutive a,b in xs:a<b)")` when it
+  runs. Unparenthesized, `all consecutive a, b in xs: a = 3` takes the
+  assignment `a = 3` as its condition, as the condition extends as far
+  right as possible. A tree built through the library whose consecutive
+  quantifier has a quantifier other than `all` or `any`, fewer than two
+  names or a repeated name, which the parser never builds, raises
+  `TypeError("<node> is not a quantifier")`, naming the node's canonical
+  rendering, before anything is evaluated.
+- Only inputs that failed to parse at the accepted revision change: there
+  `ok = all consecutive a, b in xs: b > a`, its `every` and `any`
+  spellings and the three-name forms raised
+  `SyntaxError("Unexpected ','")`, and the forms that stand inside a list,
+  a call, parentheses or a header raised the error of their accepted
+  reading, such as `SyntaxError("Expected ')' but found identifier 'a'")`.
+  Because the consecutive runs keep the accepted error, a malformed
+  consecutive quantifier reports the error of the accepted sequence, such
+  as `SyntaxError("Unexpected ','")` for `ok = all consecutive a, b in xs:`
+  and `SyntaxError("Expected ':' but found identifier 'a'")` for the header
+  `if all consecutive a, b in xs:` followed by an indented suite, and so
+  does a consecutive quantifier nested more deeply than the expression
+  nesting limit allows. A line keeps the reading of the run that parses its
+  program, so in a program that only a consecutive run parses, the
+  colon-free `r = all consecutive a, b in xs` still fails.
+- **Limitations.** Only `all`, `every` and `any` take `consecutive`, and
+  only the word `consecutive` does. After `none`, `the`, `most`, `one`,
+  `first`, `last`, `count`, `those`, the counting and percentage
+  quantifiers' words, `all distinct` and `all equal`, the name
+  `consecutive` keeps its accepted reading and error, as `adjacent` and
+  `pairwise` do after `all`: `none consecutive a, b in xs: a == b` keeps
+  `SyntaxError("Unexpected ','")`. No two neighbors meeting a condition is
+  `not any consecutive a, b in xs: a == b`.
+- The three entries beginning
+  `Nucleoid keeps consecutive quantifiers live over a list and a class's instances`
+  through
+  `Nucleoid applies consecutive quantifiers in class level rules and rolls back a failed statement`
+  specify the executable behavior. `tests/consecutive_quantifiers.rs`
+  executes the rest, piped line REPL sessions included.
+
 ## Plural descriptions
 
 - [NUC 228](docs/nuc-0228.md) adds the plural description
@@ -39291,6 +39545,60 @@ Person(zone=3)
 blue = Team(members=[ann])
 [red.local, blue.local, shared]
 # return: [true,true,false]
+---
+# Nucleoid keeps consecutive quantifiers live over a list and a class's instances
+
+class Stop
+xs = [3, 6, 8, 7]
+gentle = all consecutive a, b in xs: b - a <= 3
+doubled = any consecutive a, b in xs: b == a * 2
+spaced = all consecutive s, t in Stop: t.km - s.km >= 10
+assert: [gentle, doubled, spaced], [true, true, true]
+depot = Stop(km=5)
+Stop(km=12)
+xs.push(11)
+assert: [gentle, doubled, spaced], [false, true, false]
+depot.km = 2
+xs.pop()
+assert: [gentle, doubled, spaced], [true, true, true]
+xs.shift()
+Stop(km=20)
+[gentle, doubled, spaced]
+# return: [true,false,false]
+---
+# Nucleoid reads an enclosing binder in the condition of a consecutive quantifier
+
+class Runner
+ann = Runner(laps=[61, 63, 62], fade=2)
+Runner(laps=[58, 59, 60], fade=1)
+steady = all r in Runner: all consecutive a, b in r.laps: b - a <= r.fade
+assert: steady, true
+ann.laps.push(66)
+assert: steady, false
+ann.fade = 4
+assert: steady, true
+Runner(laps=[64, 70], fade=5)
+steady
+# return: false
+---
+# Nucleoid applies consecutive quantifiers in class level rules and rolls back a failed statement
+
+class Stop
+class Route
+a = Stop(km=0)
+b = Stop(km=40)
+c = Stop(km=70)
+line = Route(stops=[a, b, c], gap=50)
+$Route.linked = all consecutive s, t in $Route.stops: t.km - s.km <= $Route.gap
+spread = all consecutive s, t in Stop: t.km - s.km >= 20
+assert: [line.linked, spread], [true, true]
+assert: (why line.linked).map(e -> e.node), ["line.linked", "line.stops", "b.km", "a.km", "line.gap", "c.km"]
+try: c.km = 130; assert: [line.linked, spread], [false, true]; throw 1 catch: assert: error, 1
+assert: [line.linked, spread], [true, true]
+Stop(km=80)
+express = Route(stops=[a, c], gap=60)
+[line.linked, express.linked, spread]
+# return: [true,false,false]
 ---
 # Nucleoid renders interpolated lists and objects as JSON
 

@@ -6224,6 +6224,32 @@ solid
   the first row away leaves only the zeros. See [NUC 250](nuc-0250.md)
   and the [root contract](../nucleoid.spec.md#all-equal-quantifiers).
 
+## Consecutive quantifiers
+
+**Consecutive quantifiers find the ridges that rise to a summit**
+
+```nuc
+class Ridge
+north = Ridge(heights=[2, 5, 3])
+east = Ridge(heights=[1, 2, 4])
+summits = Ridge.filter(r -> any consecutive a, b, c in r.heights: b > a and b > c)
+assert: summits, [north]
+east.heights.push(3)
+assert: summits, [north, east]
+north.heights.shift()
+summits
+# return: [{"heights":[1,2,4,3],"id":"east"}]
+```
+
+- `any consecutive a, b, c in r.heights: b > a and b > c` holds for a
+  ridge with a height above both of its neighbors: three names bind runs
+  of three consecutive heights. `north` rises to `5` and falls to `3`,
+  while `east` only climbs until a `3` follows its `4`.
+- `summits` follows every ridge: pushing `3` makes `east` a summit, and
+  shifting `2` away leaves `north` two heights, too few for a run of
+  three. See [NUC 251](nuc-0251.md) and the
+  [root contract](../nucleoid.spec.md#consecutive-quantifiers).
+
 ## Interpolated lists and objects as JSON
 
 **JSON interpolations keep a stock report live**

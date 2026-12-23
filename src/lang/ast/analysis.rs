@@ -112,9 +112,10 @@ impl Expr {
             Expr::ConditionalMember { value, condition } => {
                 condition.contains_reasoning() || value.contains_reasoning()
             }
-            Expr::Quantified { .. } | Expr::Counted { .. } | Expr::Plural { .. } => {
-                self.binder_reasoning()
-            }
+            Expr::Quantified { .. }
+            | Expr::Counted { .. }
+            | Expr::Plural { .. }
+            | Expr::Consecutive { .. } => self.binder_reasoning(),
             Expr::Call { callee, arguments } => {
                 callee.contains_reasoning() || arguments.iter().any(Expr::contains_reasoning)
             }
@@ -132,6 +133,11 @@ impl Expr {
     fn binder_reasoning(&self) -> bool {
         match self {
             Expr::Quantified {
+                collection,
+                condition,
+                ..
+            }
+            | Expr::Consecutive {
                 collection,
                 condition,
                 ..

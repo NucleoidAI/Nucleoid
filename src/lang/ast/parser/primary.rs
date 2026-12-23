@@ -320,6 +320,9 @@ impl Parser {
         if let Some(equal) = self.equal_quantified()? {
             return Ok(Some(equal));
         }
+        if let Some(consecutive) = self.consecutive_quantified()? {
+            return Ok(Some(consecutive));
+        }
         if let Some(counted) = self.counted()? {
             return Ok(Some(counted));
         }

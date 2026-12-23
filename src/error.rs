@@ -76,6 +76,10 @@ impl Error {
         Error::type_error(format!("{collection} is not a collection"))
     }
 
+    pub(crate) fn not_a_quantifier(node: impl fmt::Display) -> Self {
+        Error::type_error(format!("{node} is not a quantifier"))
+    }
+
     #[must_use]
     pub fn thrown(value: Value) -> Self {
         Error::new(Detail::Thrown(value))

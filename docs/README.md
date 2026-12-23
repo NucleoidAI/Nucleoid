@@ -8547,6 +8547,62 @@ words.push("pretty")
   [all-equal quantifiers](../nucleoid.spec.md#all-equal-quantifiers)
   section.
 
+### Consecutive quantifiers
+
+```
+temps = [12, 14, 13, 17]
+steady = k -> all consecutive a, b in temps: Math.abs(b - a) <= k
+crosses = k -> any consecutive a, b in temps: a < k and b >= k
+assert: [steady(2), steady(4), crosses(15)], [false, true, true]
+temps.pop()
+assert: [steady(2), crosses(15)], [true, false]
+temps.push(10)
+[steady(2), steady(3), crosses(13)]
+```
+
+- This is the complete
+  `Nucleoid states that every two neighbors meet a condition with all consecutive`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `[false,true,true]`.
+- [NUC 251](nuc-0251.md) adds
+  `all consecutive NAME, NAME in COLLECTION: CONDITION` and its
+  `every consecutive` and `any consecutive` spellings. Its names bind
+  consecutive members, in order: `all consecutive` is `true` when the
+  condition holds for every run of consecutive members, and
+  `any consecutive` when it holds for some run. `steady(2)` fails at the
+  step from `13` to `17`, `steady(4)` allows it, and `crosses(15)` finds
+  `13` followed by `17`. Popping `17` leaves no crossing, and the pushed
+  `10`, `3` below `13`, needs `steady(3)`.
+- With `n` names, the runs are the windows that `windows(n)` lists, and
+  three names bind runs of three, as in
+  `any consecutive a, b, c in hs: b > a and b > c`. A collection with
+  fewer members than names has no run, so `all consecutive` is `true` and
+  `any consecutive` `false` without evaluating the condition. The runs are
+  visited in member order up to the first one that decides the quantifier,
+  so with a condition that reads only its names and state it gives what
+  `windows(n).every([a, b] -> ...)` or `some` gives. The condition is
+  evaluated in place, so it reads the lambda's parameter `k`, which a
+  `windows` callback cannot; it reads enclosing binders, `this` and the
+  instance of a class-level rule too. A null collection stores `null`,
+  and a value that is not a list or a class's instances raises
+  `TypeError("<collection> is not a collection")`.
+- `consecutive` stays an ordinary name. Only an input that the accepted
+  parser and its later runs reject is read with consecutive quantifiers,
+  so `all consecutive in xs: consecutive > 0` still quantifies with a
+  binder named `consecutive`, and the top level of a template
+  interpolation needs parentheses:
+  `` `${(all consecutive a, b in xs: a <= b)}` ``. Mustache groups never
+  read them, so `"{{all consecutive a, b in xs: a <= b}}"` stays text.
+- Only `all`, `every` and `any` take `consecutive`, with two or more
+  different names and neither a guard nor binder groups: no two neighbors
+  matching is `not any consecutive a, b in xs: a == b`, and a filtered
+  collection takes the runs of the members that pass. In the line REPL and
+  the workspace, a colon-free `if` header that holds one needs its suite
+  colon or parentheses, as in `if all consecutive a, b in xs: b > a:`.
+- The authoritative contract is the
+  [consecutive quantifiers](../nucleoid.spec.md#consecutive-quantifiers)
+  section.
+
 ### Plural descriptions
 
 ```
@@ -8861,6 +8917,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | A `most` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `all distinct` or `every distinct` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `all equal` or `every equal` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
+| An `all consecutive`, `every consecutive` or `any consecutive` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | A `those` plural description over a value that is neither null nor a list or a declared class's instances, in any of its groups | `<collection> is not a collection` |
 | A `first` or `last` description over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | A `count` description over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
@@ -9355,6 +9412,9 @@ all distinct name in coll: key        true when no two members give equal keys (
 every distinct name in coll: key      the same quantifier as all distinct (NUC 204)
 all equal name in coll: key           true when every member gives the same key (NUC 250)
 every equal name in coll: key         the same quantifier as all equal (NUC 250)
+all consecutive a, b in coll: cond    true when cond holds for every two consecutive members (NUC 251)
+every consecutive a, b in coll: cond  the same quantifier as all consecutive (NUC 251)
+any consecutive a, b in coll: cond    true when cond holds for some two consecutive members (NUC 251)
 those name in collection: condition   a new list of the members that meet the condition (NUC 228)
 those x in xs, y in ys: condition     one record {x, y} per pair of members that meets it (NUC 228)
 first name in collection: condition   the first member that meets the condition, else null (NUC 232)

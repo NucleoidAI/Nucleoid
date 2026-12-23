@@ -198,6 +198,7 @@ fn roots(
         Expr::Plural { groups, condition } => {
             plural_roots(groups, condition, resolve, required, found);
         }
+        Expr::Consecutive { .. } => consecutive_roots(expression, resolve, required, found),
         _ => visit_children(expression, &mut |child| {
             roots(child, resolve(child), resolve, required, found);
         }),
@@ -217,6 +218,25 @@ fn plural_roots(
         binders.push(group.binder.as_str());
     }
     bound_roots(condition, &binders, resolve, required, found);
+}
+
+fn consecutive_roots(
+    expression: &Expr,
+    resolve: &impl Fn(&Expr) -> bool,
+    required: bool,
+    found: &mut Vec<String>,
+) {
+    if let Expr::Consecutive {
+        binders,
+        collection,
+        condition,
+        ..
+    } = expression
+    {
+        roots(collection, resolve(collection), resolve, required, found);
+        let binders: Vec<&str> = binders.iter().map(String::as_str).collect();
+        bound_roots(condition, &binders, resolve, required, found);
+    }
 }
 
 fn bound_roots(

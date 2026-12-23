@@ -275,16 +275,17 @@ impl Parser {
         failed: Error,
     ) -> Result<T> {
         if !self.mentions_solves() {
-            return Err(failed);
+            return self.attempt_consecutive_runs(parse, line_breaks, failed);
         }
         let failed = match self.attempt_solve_run(parse, line_breaks, Run::SOLVED, failed) {
             Ok(parsed) => return Ok(parsed),
             Err(error) => error,
         };
         if !self.mentions_argument_rows() {
-            return Err(failed);
+            return self.attempt_consecutive_runs(parse, line_breaks, failed);
         }
         self.attempt_solve_run(parse, line_breaks, Run::ROWED_SOLVED, failed)
+            .or_else(|error| self.attempt_consecutive_runs(parse, line_breaks, error))
     }
 
     fn attempt_solve_run<T>(
@@ -301,6 +302,19 @@ impl Parser {
                 Header::Complete if solved.position().is_none() => solved,
                 Header::Complete => furthest(failed, solved),
             })
+    }
+
+    fn attempt_consecutive_runs<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+        failed: Error,
+    ) -> Result<T> {
+        if !self.mentions_consecutives() {
+            return Err(failed);
+        }
+        self.attempt_pair(parse, line_breaks, Run::CONSECUTIVE, Run::ROWED_CONSECUTIVE)
+            .ok_or(failed)
     }
 
     fn attempt_pair<T>(

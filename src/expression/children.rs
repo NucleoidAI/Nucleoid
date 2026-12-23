@@ -45,7 +45,9 @@ pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'
         | Expr::Assign { .. }
         | Expr::Conditional { .. }
         | Expr::ConditionalMember { .. } => visit_operands(expression, visit),
-        Expr::Quantified { .. } | Expr::Counted { .. } => visit_quantified(expression, visit),
+        Expr::Quantified { .. } | Expr::Counted { .. } | Expr::Consecutive { .. } => {
+            visit_quantified(expression, visit);
+        }
         Expr::Plural { groups, condition } => visit_plural(groups, condition, visit),
         Expr::Destructured { body, .. } => visit_body(body, visit),
         Expr::Null
@@ -136,6 +138,11 @@ fn visit_quantified<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) 
         collection,
         condition,
         ..
+    }
+    | Expr::Consecutive {
+        collection,
+        condition,
+        ..
     } = expression
     {
         visit(collection);
@@ -177,6 +184,7 @@ fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
         Expr::Quantified { .. }
         | Expr::Counted { .. }
         | Expr::Plural { .. }
+        | Expr::Consecutive { .. }
         | Expr::Member { .. }
         | Expr::Transitive { .. }
         | Expr::TransitiveGroup { .. }

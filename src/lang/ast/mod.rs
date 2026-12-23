@@ -12,6 +12,7 @@
 mod analysis;
 pub mod array;
 pub mod call;
+mod consecutive;
 mod counting;
 mod destructured;
 pub mod function;
@@ -320,6 +321,12 @@ pub enum Expr {
     },
     Plural {
         groups: Vec<BinderGroup>,
+        condition: Box<Expr>,
+    },
+    Consecutive {
+        quantifier: Quantifier,
+        binders: Vec<String>,
+        collection: Box<Expr>,
         condition: Box<Expr>,
     },
     /// `NOUN of OPERAND` (NUC 75): a list query named by a noun, written as a

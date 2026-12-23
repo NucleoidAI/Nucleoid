@@ -1,4 +1,5 @@
 mod axes;
+mod consecutives;
 mod members;
 mod plurals;
 
@@ -403,6 +404,7 @@ impl fmt::Display for Shown<'_> {
             } => self.quantified(f, *quantifier, binder, collection, condition),
             Expr::Counted { .. } => self.counted(f),
             Expr::Plural { groups, condition } => self.plural(f, groups, condition),
+            Expr::Consecutive { .. } => self.consecutive(f),
             Expr::Of { noun, operand } => write_of(f, noun.as_str(), self.inner(operand)),
             Expr::Enum(members) => write!(f, "enum{{{}}}", join(members)),
         }

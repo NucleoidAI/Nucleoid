@@ -38,6 +38,7 @@ fn ending(value: &Expr) -> Ending<'_> {
         | Expr::Quantified { .. }
         | Expr::Counted { .. }
         | Expr::Plural { .. }
+        | Expr::Consecutive { .. }
         | Expr::Conditional { .. }
         | Expr::ConditionalMember { .. }
         | Expr::Logical {

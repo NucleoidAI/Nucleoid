@@ -3860,6 +3860,18 @@ words.push("pretty")
 [shared(3), shared(4)]
 # return: [true,false]
 ---
+# Nucleoid states that every two neighbors meet a condition with all consecutive
+
+temps = [12, 14, 13, 17]
+steady = k -> all consecutive a, b in temps: Math.abs(b - a) <= k
+crosses = k -> any consecutive a, b in temps: a < k and b >= k
+assert: [steady(2), steady(4), crosses(15)], [false, true, true]
+temps.pop()
+assert: [steady(2), crosses(15)], [true, false]
+temps.push(10)
+[steady(2), steady(3), crosses(13)]
+# return: [false,true,true]
+---
 # Nucleoid interpolates lists and objects as JSON
 
 scores = [[2, 2], [2, 3]]

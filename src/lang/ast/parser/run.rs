@@ -3,6 +3,7 @@ use super::argument_rows::ArgumentRows;
 use super::assignment_values::AssignmentValues;
 use super::axes::Axes;
 use super::binder_groups::BinderGroups;
+use super::consecutives::Consecutives;
 use super::counted::Counts;
 use super::descriptions::Descriptions;
 use super::distincts::Distincts;
@@ -59,6 +60,7 @@ pub(super) struct Run {
     pub(super) uniqueness: Uniqueness,
     pub(super) equals: Equals,
     pub(super) solves: Solves,
+    pub(super) consecutives: Consecutives,
 }
 
 impl Run {
@@ -92,6 +94,7 @@ impl Run {
         uniqueness: Uniqueness::Accepted,
         equals: Equals::Accepted,
         solves: Solves::Accepted,
+        consecutives: Consecutives::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -257,6 +260,16 @@ impl Run {
     pub(super) const ROWED_SOLVED: Self = Self {
         solves: Solves::Read,
         ..Self::ROWED_EQUAL
+    };
+
+    pub(super) const CONSECUTIVE: Self = Self {
+        consecutives: Consecutives::Read,
+        ..Self::SOLVED
+    };
+
+    pub(super) const ROWED_CONSECUTIVE: Self = Self {
+        consecutives: Consecutives::Read,
+        ..Self::ROWED_SOLVED
     };
 
     pub(super) fn without_members(self) -> Self {

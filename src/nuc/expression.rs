@@ -73,6 +73,17 @@ impl Runtime {
             | Expr::Interpolated(_) => self.freeze_collection(expression, scope),
             Expr::Pick { object, properties } => self.freeze_pick(object, properties, scope),
             Expr::Plural { groups, condition } => self.freeze_plural(groups, condition, scope),
+            Expr::Consecutive {
+                quantifier,
+                binders,
+                collection,
+                condition,
+            } => Ok(Expr::Consecutive {
+                quantifier: *quantifier,
+                binders: binders.clone(),
+                collection: Box::new(self.freeze(collection, scope)?),
+                condition: condition.clone(),
+            }),
             Expr::Reason { .. }
             | Expr::Depth { .. }
             | Expr::Path { .. }

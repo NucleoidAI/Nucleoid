@@ -268,7 +268,7 @@ returnValues
  *   arrow or function literal, a throwExpression, a quantified,
  *   countingQuantifier, percentageQuantifier, noneQuantifier,
  *   uniquenessQuantifier, definiteDescription, mostQuantifier,
- *   allDistinctQuantifier, allEqualQuantifier,
+ *   allDistinctQuantifier, allEqualQuantifier, consecutiveQuantifier,
  *   pluralDescription, ordinalDescription or countDescription, a
  *   conditional of either spelling, or the right operand of COALESCE, OR_OR
  *   or OR. The operand a value ends with is found in the tree, following
@@ -576,8 +576,9 @@ elseClause
    conditional, a quantifier or, in the runs that read them, a
    countingQuantifier, a noneQuantifier, a uniquenessQuantifier, a
    definiteDescription, a mostQuantifier, an allDistinctQuantifier, an
-   allEqualQuantifier, a percentageQuantifier, a pluralDescription, an
-   ordinalDescription or a countDescription stays in the header. */
+   allEqualQuantifier, a consecutiveQuantifier, a percentageQuantifier, a
+   pluralDescription, an ordinalDescription or a countDescription stays in
+   the header. */
 directCondition
     ::= clauseExpression COLON? indentedBlock elseClause?
 
@@ -1550,6 +1551,7 @@ primary
       | quantified
       | allDistinctQuantifier
       | allEqualQuantifier                                  /* in the equal runs (NUC 250) */
+      | consecutiveQuantifier                               /* in the consecutive runs (NUC 251) */
       | countingQuantifier
       | percentageQuantifier
       | noneQuantifier
@@ -1697,9 +1699,10 @@ quantified
  *   graph keys and the 'rule' text are that tree's.
  * - noneQuantifier, uniquenessQuantifier, definiteDescription,
  *   mostQuantifier, allDistinctQuantifier, allEqualQuantifier,
- *   countingQuantifier, percentageQuantifier, pluralDescription,
- *   ordinalDescription and countDescription take no guard; an IF after
- *   their collection keeps its accepted reading and error.
+ *   consecutiveQuantifier, countingQuantifier, percentageQuantifier,
+ *   pluralDescription, ordinalDescription and countDescription take no
+ *   guard; an IF after their collection keeps its accepted reading and
+ *   error.
  */
 quantifierGuard
     ::= IF clauseExpression                    /* lowered into the condition */
@@ -1728,8 +1731,8 @@ quantifierGuard
  *   guard, so too many groups raise "Expressions are nested too deeply".
  * - noneQuantifier, uniquenessQuantifier, definiteDescription,
  *   mostQuantifier, allDistinctQuantifier, allEqualQuantifier,
- *   countingQuantifier, percentageQuantifier, ordinalDescription and
- *   countDescription take no binderGroup; a COMMA
+ *   consecutiveQuantifier, countingQuantifier, percentageQuantifier,
+ *   ordinalDescription and countDescription take no binderGroup; a COMMA
  *   after their collection keeps its accepted reading and error. A
  *   pluralDescription reads groups of its own, which it lists as records
  *   instead of nesting.
@@ -2250,6 +2253,71 @@ allEqualQuantifier
     ::= (ALL | EVERY) 'equal' name IN clauseExpression COLON expression   /* Expr::Quantified with Quantifier::Equal */
 
 /*
+ * Consecutive-quantifier contract (NUC 251):
+ * - It is read only in the consecutive runs of the parse-pass contract,
+ *   where an operand begins outside the top level of an interpolation,
+ *   after allEqualQuantifier and before countingQuantifier. A mustache
+ *   group never reads it.
+ * - 'consecutive' is a NAME token, not a word token, and stays an ordinary
+ *   name everywhere else. Lexical prefix: ALL, EVERY or ANY, the NAME
+ *   'consecutive', a name and COMMA, one after another. A name, not IN,
+ *   follows the word, so the prefix of quantified never matches it, while
+ *   a binder named 'consecutive', as in
+ *   'all consecutive in xs: consecutive > 0', is quantified as before;
+ *   allDistinctQuantifier and allEqualQuantifier hold IN where it holds
+ *   COMMA. The parser's recognition and the directCondition lookahead use
+ *   that prefix, and that lookahead counts it as an opener whose COLON is
+ *   not the suite colon, as it counts the prefix of quantified.
+ * - The native REPL's colon-free header scan, which also sets the
+ *   indentation of the workspace's next line, does not check this prefix,
+ *   so the interactive interfaces treat a header that holds one as at the
+ *   accepted revision: in the line REPL,
+ *   'if all consecutive a, b in xs: b > a:' and
+ *   'if (all consecutive a, b in xs: b > a)' open a buffered block, while
+ *   a colon-free 'if all consecutive a, b in xs: b > a' that starts an
+ *   input runs alone and reports the accepted error, and neither interface
+ *   indents the line after such a colon-free 'if' or 'else if' header.
+ * - Tentative reading: after 'consecutive', two or more different names
+ *   separated by COMMA, IN, and a collection that is a clauseExpression
+ *   ending at COLON and not with LAMBDA, as in allDistinctQuantifier. When
+ *   a token between them is not a name or COMMA, a name repeats, fewer
+ *   than two names precede IN, or the collection is missing or does not
+ *   parse, the reading consumes nothing and the tokens keep the accepted
+ *   reading, the spelledClass 'all consecutive', 'every consecutive' or
+ *   'any consecutive' with the rest juxtaposed, and its error. An IF or a
+ *   COMMA after the collection ends it before COLON, so a guard or a
+ *   binderGroup keeps its accepted reading and error. A collection nested
+ *   beyond MAX_NESTING does not parse either, so it falls back in the same
+ *   way. Each tentative reading runs once per token position, nesting
+ *   depth and item mode, in a memo of its own, as it holds a list of
+ *   names.
+ * - Inside an ifStmt, an EVERY that starts the lexical prefix and whose
+ *   tentative reading succeeds builds the quantifier, not the misplaced
+ *   EVERY spelledClass; when the reading falls back, the spelledClass and
+ *   its "Use all instead of every inside if" are as before.
+ * - After COLON the condition is required and the reading is kept; the
+ *   condition is an expression in the enclosing context, as the condition
+ *   of quantified is.
+ * - It builds Expr::Consecutive with Quantifier::All, EVERY building the
+ *   same node, or Quantifier::Any, the names in order, the collection and
+ *   the condition, and renders '(all consecutive NAME,NAME in
+ *   COLLECTION:CONDITION)' or '(any consecutive ...)'. It evaluates the
+ *   collection once, as quantified does. With n names its runs are the
+ *   windows of n consecutive members that windows(n) lists; with fewer
+ *   members than names it has none, and ALL is true and ANY false without
+ *   evaluating the condition. Otherwise it evaluates the condition once
+ *   per run, in member order, with the names bound to the run's members
+ *   in a new innermost frame, and ALL is false at the first falsy
+ *   condition and ANY true at the first truthy one; it never evaluates the
+ *   conditions of the runs after it. A tree whose Expr::Consecutive holds
+ *   another Quantifier, fewer than two names or a repeated name, which the
+ *   parser never builds, raises TypeError("<node> is not a quantifier"),
+ *   naming the node's rendering, before anything is evaluated.
+ */
+consecutiveQuantifier
+    ::= (ALL | EVERY | ANY) 'consecutive' name (COMMA name)+ IN clauseExpression COLON expression   /* Expr::Consecutive */
+
+/*
  * Spelled-class contract (NUC 98, NUC 104):
  * - EVERY, ANY or ALL and the name token after it, where an operand begins
  *   outside the top level of an interpolation, build Expr::ClassRef(name),
@@ -2260,6 +2328,8 @@ allEqualQuantifier
  *   allDistinctQuantifier succeeds, which keeps its priority there too;
  *   not, in the equal runs, where the tentative reading of an
  *   allEqualQuantifier succeeds, which keeps its priority there as well;
+ *   not, in the consecutive runs, where the tentative reading of a
+ *   consecutiveQuantifier succeeds, which keeps its priority there too;
  *   not when the name is IS, so 'every is v', 'any is v' and
  *   'all is v' stay an isAssignment or comparison of the first name; and
  *   not when COLON follows the name outside a clause, so the name keeps
@@ -3467,6 +3537,37 @@ REGEX_ESCAPE
  * parses keeps its parse, and so does every expressionInput that one
  * parses: parse_expression returns the name 'solve' for 'solve x in xs: x',
  * its accepted reading.
+ * Only when that entire sequence fails, the equal runs and the solve runs
+ * included where they run, and the tokens hold ALL, EVERY or ANY directly
+ * followed by the NAME 'consecutive', a name and COMMA, or a template
+ * whose text holds 'consecutive', the whole sequence runs once more from a
+ * fresh parser, with the original tokens and physical-line metadata,
+ * reading everything the solve run reads and the consecutiveQuantifier of
+ * NUC 251: the consecutive run. It runs whether or not the equal runs and
+ * the solve runs did, and it does not read the argumentRows of the
+ * argument-row run. Every restart, rewind, probe, tentative statement,
+ * range run and ISOLATED run of that run reads those twenty-nine, the
+ * twenty-eight of the solve run and the consecutiveQuantifier; the
+ * interpolations of templates read them all but the memberCondition. Its
+ * first success is the result. When it fails too, and the tokens hold
+ * SEMI whose innermost open bracket is an LPAREN, or a template whose text
+ * holds ';', the whole sequence runs once more from a fresh parser, with
+ * the original tokens and physical-line metadata, reading everything the
+ * rowed solve run reads and the consecutiveQuantifier: the rowed
+ * consecutive run. Every restart, rewind, probe, tentative statement,
+ * range run and ISOLATED run of that run reads those twenty-five, the
+ * twenty-four of the rowed solve run and the consecutiveQuantifier; the
+ * interpolations of templates read them all but the memberCondition. Its
+ * first success is the result. When it fails too, the input reports the
+ * error above, unchanged, the error of a solve run included where it
+ * replaces the accepted one, so the consecutive runs never change a
+ * diagnostic: 'ok = all consecutive a, b in xs:' keeps the accepted
+ * "Unexpected ','" at line 1, column 25. Every input that an
+ * earlier run parses keeps its parse, and so does every expressionInput
+ * that one parses: parse_expression returns the spelledClass
+ * 'all consecutive' for 'all consecutive a, b in xs: b > a', its accepted
+ * reading, while it reads '(all consecutive a, b in xs: b > a)' as a
+ * consecutiveQuantifier.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -3496,8 +3597,8 @@ REGEX_ESCAPE
  * conditional-member run, the path-group run, the plural run, the
  * argument-row run, the assignment run, the ordinal run, the tally run,
  * the abbreviation run, the operator runs, the uniqueness runs, the equal
- * runs or the solve runs, even in a program that those runs read, so a
- * group such as
+ * runs, the solve runs or the consecutive runs, even in a program that
+ * those runs read, so a group such as
  * '{{(none x in xs: x)}}' is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
  * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
@@ -3514,8 +3615,9 @@ REGEX_ESCAPE
  * '{{(first x in xs: x)}}' (NUC 232),
  * '{{(count x in xs: x)}}' (NUC 235), '{{x > 0 and < 10}}' (NUC 241),
  * '{{(+)(1, x)}}' (NUC 243), '{{(one x in xs: x)}}' (NUC 245),
- * '{{(all equal x in xs: x)}}' (NUC 250) and
- * '{{(() -> { solve x in xs: x > 1; return x })()}}' (NUC 249), while
+ * '{{(all equal x in xs: x)}}' (NUC 250),
+ * '{{(() -> { solve x in xs: x > 1; return x })()}}' (NUC 249) and
+ * '{{(all consecutive a, b in xs: b > a)}}' (NUC 251), while
  * '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -3624,6 +3726,12 @@ REGEX_ESCAPE
  * all equal n in s: k      -> Expr::Quantified with Quantifier::Equal and
  *                             the condition k, in the equal runs
  *                             (NUC 250); also every equal n in s: k.
+ * all consecutive a, b in s: c
+ *                          -> Expr::Consecutive with Quantifier::All, the
+ *                             names [a, b], s and c, in the consecutive
+ *                             runs (NUC 251); also every consecutive and
+ *                             more names, and any consecutive with
+ *                             Quantifier::Any.
  * exactly p% n in s: c     -> Expr::Counted with Counting::ExactlyPercent,
  *                             in the percentage run (NUC 217); also
  *                             at least p% n in s: c and at most p% n in s: c
@@ -4242,4 +4350,32 @@ REGEX_ESCAPE
  * src\lang\ast\quantified.rs and in the hypothetical world that it shares
  * with supposeStmt in src\nuc\suppose.rs. The native REPL's header scan in
  * src\continuation.rs is unchanged.
+ * Consecutive quantifiers: the Consecutives mode, the gate
+ * mentions_consecutives, the opener test consecutive_at, the lexical
+ * prefix in opens and the tentative reading consecutive_prefix with its
+ * memo consecutive_prefixes in parser\consecutives.rs, which share
+ * binds_runs, the two-or-more different names, with the evaluation;
+ * consecutive_quantified, which parser\primary.rs consults after the
+ * all-equal quantifier and before the counting quantifier, and
+ * consecutive_at, which the directCondition lookahead in parser\control.rs
+ * consults for its openers; the consecutive run and the rowed consecutive
+ * run in attempt_consecutive_runs in parser\source.rs, which
+ * attempt_solve_runs calls after the solve runs or in their place, and
+ * whose failures report the error before them, with Run::CONSECUTIVE and
+ * Run::ROWED_CONSECUTIVE in parser\run.rs, built on Run::SOLVED and
+ * Run::ROWED_SOLVED, and the attempt_pair that the operator, uniqueness
+ * and equal runs share; Expr::Consecutive in
+ * src\lang\ast\mod.rs, rendered by consecutive in
+ * generator\shown\consecutives.rs, which writes the names with the
+ * generator's join, walked beside Expr::Quantified in
+ * src\expression.rs, src\expression\children.rs,
+ * src\lang\ast\analysis.rs, src\nuc\expression.rs,
+ * parser\is_assignment.rs and parser\assignment_values.rs; and
+ * evaluate_consecutive in src\lang\ast\consecutive.rs, which
+ * Quantified::resolve in src\lang\ast\quantified.rs calls, takes the
+ * members through members and visits the runs of members.windows(n),
+ * and builds the TypeError of a node it cannot evaluate with
+ * Error::not_a_quantifier in src\error.rs, which the fallback of
+ * Quantified::resolve also uses.
+ * The native REPL's header scan in src\continuation.rs is unchanged.
  */

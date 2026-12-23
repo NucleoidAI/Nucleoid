@@ -7,6 +7,7 @@ mod binder_groups;
 mod braces;
 mod class;
 mod comprehension;
+mod consecutives;
 mod control;
 mod counted;
 mod cursor;
@@ -213,6 +214,7 @@ struct Parser {
     while_conditions: HashMap<(usize, usize), Option<LoopCondition>>,
     counted_prefixes: Prefixes<(Expr, String, Expr)>,
     binder_prefixes: Prefixes<(Quantifier, String, Expr)>,
+    consecutive_prefixes: Prefixes<(Vec<String>, Expr)>,
     plural_prefixes: Prefixes<Vec<BinderGroup>>,
     indexed_prefixes: Prefixes<(Expr, String)>,
     solve_prefixes: Prefixes<Vec<Unknown>>,
@@ -320,6 +322,7 @@ impl Parser {
             while_conditions: HashMap::new(),
             counted_prefixes: HashMap::new(),
             binder_prefixes: HashMap::new(),
+            consecutive_prefixes: HashMap::new(),
             plural_prefixes: HashMap::new(),
             indexed_prefixes: HashMap::new(),
             solve_prefixes: HashMap::new(),

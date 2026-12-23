@@ -39,10 +39,8 @@ impl<'a> Quantified<'a> {
                 runtime.evaluate_counted(*counting, &count, binder, collection, condition, scope)
             }
             Expr::Plural { groups, condition } => runtime.evaluate_plural(groups, condition, scope),
-            _ => Err(Error::type_error(format!(
-                "{} is not a quantifier",
-                self.node
-            ))),
+            Expr::Consecutive { .. } => runtime.evaluate_consecutive(self.node, scope),
+            _ => Err(Error::not_a_quantifier(self.node)),
         }
     }
 }

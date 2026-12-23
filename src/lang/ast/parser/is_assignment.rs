@@ -73,9 +73,7 @@ fn push_children<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) 
         | Expr::TransitiveGroup { object, .. }
         | Expr::Pick { object, .. }
         | Expr::Delete(object)
-        | Expr::Throw(object) => {
-            pending.push(object);
-        }
+        | Expr::Throw(object) => pending.push(object),
         Expr::Version { reference, .. } => pending.push(reference),
         Expr::Reason { source, .. } => pending.push(source),
         Expr::Of { operand, .. } | Expr::Unary { operand, .. } => pending.push(operand),
@@ -91,7 +89,9 @@ fn push_children<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) 
         | Expr::Xor { source, other } => {
             pending.extend([source, other].map(Box::as_mut));
         }
-        Expr::Quantified { .. } | Expr::Counted { .. } => push_quantified(expression, pending),
+        Expr::Quantified { .. } | Expr::Counted { .. } | Expr::Consecutive { .. } => {
+            push_quantified(expression, pending);
+        }
         Expr::Plural { groups, condition } => push_plural(groups, condition, pending),
         Expr::Slice { object, start, end } => push_parts(object, [start, end], pending),
         Expr::SteppedSlice {
@@ -148,6 +148,11 @@ fn push_quantified<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>
     {
         pending.extend([count, collection, condition].map(Box::as_mut));
     } else if let Expr::Quantified {
+        collection,
+        condition,
+        ..
+    }
+    | Expr::Consecutive {
         collection,
         condition,
         ..

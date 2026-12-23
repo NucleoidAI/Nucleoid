@@ -26733,6 +26733,72 @@ blue = Team(members=[ann])
 # return: [true,true,false]"#);
 }
 
+/// Nucleoid keeps consecutive quantifiers live over a list and a class's instances
+#[rustfmt::skip]
+#[test]
+fn keeps_consecutive_quantifiers_live_over_a_list_and_a_class_s_instances() {
+    let mut run = runner();
+    run(r#"class Stop
+xs = [3, 6, 8, 7]
+gentle = all consecutive a, b in xs: b - a <= 3
+doubled = any consecutive a, b in xs: b == a * 2
+spaced = all consecutive s, t in Stop: t.km - s.km >= 10
+assert: [gentle, doubled, spaced], [true, true, true]
+depot = Stop(km=5)
+Stop(km=12)
+xs.push(11)
+assert: [gentle, doubled, spaced], [false, true, false]
+depot.km = 2
+xs.pop()
+assert: [gentle, doubled, spaced], [true, true, true]
+xs.shift()
+Stop(km=20)
+[gentle, doubled, spaced]
+# return: [true,false,false]"#);
+}
+
+/// Nucleoid reads an enclosing binder in the condition of a consecutive quantifier
+#[rustfmt::skip]
+#[test]
+fn reads_an_enclosing_binder_in_the_condition_of_a_consecutive_quantifier() {
+    let mut run = runner();
+    run(r#"class Runner
+ann = Runner(laps=[61, 63, 62], fade=2)
+Runner(laps=[58, 59, 60], fade=1)
+steady = all r in Runner: all consecutive a, b in r.laps: b - a <= r.fade
+assert: steady, true
+ann.laps.push(66)
+assert: steady, false
+ann.fade = 4
+assert: steady, true
+Runner(laps=[64, 70], fade=5)
+steady
+# return: false"#);
+}
+
+/// Nucleoid applies consecutive quantifiers in class level rules and rolls back a failed statement
+#[rustfmt::skip]
+#[test]
+fn applies_consecutive_quantifiers_in_class_level_rules_and_rolls_back_a_failed_statement() {
+    let mut run = runner();
+    run(r#"class Stop
+class Route
+a = Stop(km=0)
+b = Stop(km=40)
+c = Stop(km=70)
+line = Route(stops=[a, b, c], gap=50)
+$Route.linked = all consecutive s, t in $Route.stops: t.km - s.km <= $Route.gap
+spread = all consecutive s, t in Stop: t.km - s.km >= 20
+assert: [line.linked, spread], [true, true]
+assert: (why line.linked).map(e -> e.node), ["line.linked", "line.stops", "b.km", "a.km", "line.gap", "c.km"]
+try: c.km = 130; assert: [line.linked, spread], [false, true]; throw 1 catch: assert: error, 1
+assert: [line.linked, spread], [true, true]
+Stop(km=80)
+express = Route(stops=[a, c], gap=60)
+[line.linked, express.linked, spread]
+# return: [true,false,false]"#);
+}
+
 /// Nucleoid renders interpolated lists and objects as JSON
 #[rustfmt::skip]
 #[test]
