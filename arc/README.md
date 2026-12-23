@@ -151,7 +151,7 @@ the library.
 
 ### Parallel local run
 
-Run the reference solver batch from the repository root with Windows PowerShell 5
+Run the agentic solver batch from the repository root with Windows PowerShell 5
 or PowerShell 7:
 
 ```powershell
@@ -161,15 +161,18 @@ powershell -NoProfile -File .\arc\run-puzzles.ps1
 Use `pwsh` instead of `powershell` for PowerShell 7.
 
 The script starts `3aa6fb7a`, `0ca9ddb6`, `e9afcf9a`, `6fa7a44f`, `d631b094`
-and `d037b0a7` concurrently, using the same Bun, Nucleoid runtime, and OpenRouter
-setup as `bun run start`. These are live, paid OpenRouter calls.
+and `d037b0a7` concurrently, using the same Bun, Nucleoid runtime, OpenRouter
+setup and [settings](agentic/arc.config.json) as
+`bun --no-env-file run agentic`. These are live, paid OpenRouter calls.
 
 Each puzzle's standard output and standard error go to separate files in a
-new `arc\logs\batch-*` directory. After all runs finish, a table shows each
-puzzle's result, exit code, and elapsed seconds. `PASS` means an exact grid
-match; `FAIL` means a mismatch or execution error; `NOT RUN` means the process
-could not start. A failed puzzle does not cancel the others. The script exits
-with `0` only when all pass, and otherwise exits with `1`.
+new `arc\agentic\logs\batch-*` directory. It also holds the OpenCode home of
+each run and the configuration that names it, because runs at the same time
+must not [share a home](agentic/README.md#the-agent). After all runs finish, a
+table shows each puzzle's result, exit code, and elapsed seconds. `PASS` means
+an exact grid match; `FAIL` means a mismatch or execution error; `NOT RUN`
+means the process could not start. A failed puzzle does not cancel the others.
+The script exits with `0` only when all pass, and otherwise exits with `1`.
 
 ### Genesis puzzle
 
