@@ -153,15 +153,17 @@ datasets, NUC candidates, or prompts. Deciding an `/arc-purposal` NUC from its
 one scored run is scoring, not candidate selection: never rerun it or compare
 alternatives against the expected grid.
 
-The few-shot examples are the one exception. Every run puts every instruction
-dataset into its model's context from the start, including the running puzzle's
-own annotated test pairs; with `few_shot.delivery` set to `tool`, its agent
-reads the ones it asks for with the workbench's `examples` tool instead. That
-is intended: the datasets are being prepared as few-shot examples, later to be
-replaced by a model fine-tuned on them (`few_shot.scope` set to `none`), and
-runs at this stage are not yet held-out tests. Do not report it as a leak or
-suggest excluding those pairs. Every other rule here still holds, and rules are
-still inferred from the training pairs alone.
+The few-shot examples are the one exception. By default, every solver offers its
+model every instruction dataset as an example, including the running puzzle's
+own annotated test pairs. `v2` puts all of them into the context from the start,
+`v0` sends them with the calls listed under
+[Instruction datasets](../../arc/README.md#instruction-datasets), and the agent
+of `v1` reads the ones it asks for with the workbench's `examples` tool. That is
+intended: the datasets are being prepared as few-shot examples, later to be
+replaced by a model fine-tuned on them, and runs at this stage are not yet
+held-out tests. Do not report it as a leak or suggest excluding those pairs.
+Every other rule here still holds, and rules are still inferred from the
+training pairs alone.
 
 Preserve puzzle datasets, expected outputs, instruction examples, and scoring.
 Replay every selected training pair, then score held-out predictions by exact
