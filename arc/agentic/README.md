@@ -534,7 +534,11 @@ apart from everything else on the machine:
   OpenCode configuration, and Claude Code's files, are switched off.
 - **Its own home.** Sessions, data, cache and state go to `.opencode-home/`,
   so a run sees no login or session of an OpenCode of your own. The key comes
-  from the environment.
+  from the environment. Runs at the same time each need a `home` of their own,
+  as the [batch runner](../README.md#parallel-local-run) gives them: when
+  OpenCode starts, it continues every unfinished session in its home, even one
+  that another run is working on, and runs that create the home's database at
+  the same moment can fail.
 - **An empty working directory**, made for the run under a path that names
   nothing private and removed afterwards. OpenCode tells the model this path.
 - **A short environment.** The thread sees the system's variables, the proxy
@@ -633,7 +637,8 @@ the milestones.
 | Model input        | Messages built by the program                                  | A prose agent file and tool descriptions; JSON otherwise |
 | Log                | The pipeline's stages                                          | The tool calls in order, then the final state            |
 
-The batch runner and dataset PDF belong to the workspace, not to `agentic`.
+The [batch runner](../README.md#parallel-local-run), which runs `agentic`, and
+the dataset PDF belong to the workspace, not to `agentic`.
 
 ## Limits
 

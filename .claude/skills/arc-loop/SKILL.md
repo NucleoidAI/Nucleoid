@@ -41,8 +41,9 @@ never pause to wait for it. This is the one exception to
 [Confirm each paid run](../../agents/arc-code.agent.md#confirm-each-paid-run).
 
 - **Covered:** the numbered attempts of this invocation on the selected
-  version and puzzle, each run once through `run-attempt.ps1`: a baseline
-  when no usable log exists, then one attempt after each new fix commit.
+  version and puzzle, each run once as [One attempt](#one-attempt)
+  describes: a baseline when no usable log exists, then one attempt after
+  each new fix commit.
 - **The worker:** the `arc-code` worker asks nobody either and hands no
   confirmation question back. It checks its fix offline, and the next
   attempt is the paid run of that fix, so each solver revision runs once.
@@ -89,7 +90,7 @@ never pause to wait for it. This is the one exception to
    workspace dependencies there and point `NUCLEOID_EXECUTABLE` at a copy
    of the current binary. Use the selected solver's normal configuration.
    Never inspect credentials or load `.env` files, directly or indirectly.
-   If setup fails before the helper starts, keep the setup output and a
+   If setup fails before the solver starts, keep the setup output and a
    failed `attempt.json` with the cause and a null solver exit code in that
    attempt's directory. Stop without reporting a solver result.
 2. Do not ask for approval: the invocation
@@ -97,18 +98,25 @@ never pause to wait for it. This is the one exception to
    launching, say in one line what is about to run: the version, adapter,
    actual model, puzzle and attempt number. One run can make many billable
    calls.
-3. From the **scratch** `arc/` run exactly once:
+3. Reserve a new `attempt-<number>` directory, `$attempt` below, in this
+   invocation's archive. Write `attempt.json` there with the solver, puzzle
+   ID, revision, attempt number, start time, status `running` and a null exit
+   code. Point `DOTENV_CONFIG_PATH` at a file that does not exist. Then, from
+   the **scratch** `arc/`, run exactly once:
 
    ```powershell
-   .\run-attempt.ps1 -Version $version -PuzzleId $puzzleId -Attempt $number -Archive $invocation -Revision $revision
+   bun --no-env-file run $version $puzzleId > $attempt\stdout.log 2> $attempt\stderr.log
    ```
 
-   The helper runs `bun --no-env-file run <version> <puzzle-id>`. It reserves
-   a new `attempt-<number>` directory and records `attempt.json`, `stdout.log`,
-   `stderr.log` and the available `<puzzle-id>.log.json`. Keep them private
-   and outside Git. If interrupted, preserve the scratch checkpoint and
-   record the interruption before cleanup. Never replace a previous archive
-   or borrow its log to fill a missing one.
+   The output goes only to those files, because it shows the expected grid.
+   Copy the available `<puzzle-id>.log.json` there too. It counts only when
+   it names this solver and puzzle and started after the attempt did. Finish
+   `attempt.json` with the exit code, end time, any difference and the
+   status: `match` or `mismatch` when the log is completed and the exit code
+   agrees with its difference, otherwise `failed` or `incomplete`. Keep all
+   of it private and outside Git. If interrupted, preserve the scratch
+   checkpoint and record the interruption before cleanup. Never replace a
+   previous archive or borrow its log to fill a missing one.
 4. Stop on an exit of `0` **and** a fresh completed log with a numeric
    difference of `0`. Exit `1` alone cannot distinguish one wrong cell from
    an execution error. A missing, partial or unscored log is never a match.

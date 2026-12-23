@@ -54,8 +54,10 @@ $puzzleIds = @(
 )
 
 $bun = (Get-Command bun -CommandType Application -ErrorAction Stop).Source
+$config = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'agentic\arc.config.json') -Raw |
+    ConvertFrom-Json
 $batchId = '{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), [guid]::NewGuid().ToString('N')
-$logDirectory = Join-Path $PSScriptRoot "logs\batch-$batchId"
+$logDirectory = Join-Path $PSScriptRoot "agentic\logs\batch-$batchId"
 New-Item -ItemType Directory -Path $logDirectory | Out-Null
 
 $runs = @()
@@ -75,8 +77,14 @@ try {
         $runs += $run
 
         try {
+            $config.conductor.options.home = "logs/batch-$batchId/$puzzleId.home"
+            $config | ConvertTo-Json -Depth 10 |
+                Set-Content -LiteralPath (Join-Path $logDirectory "$puzzleId.config.json")
             $run.Process = Start-Process -FilePath $bun `
-                -ArgumentList @('run', 'start', $puzzleId) `
+                -ArgumentList @(
+                    '--no-env-file', 'run', 'agentic', $puzzleId,
+                    '--config', "logs/batch-$batchId/$puzzleId.config.json"
+                ) `
                 -WorkingDirectory $PSScriptRoot -NoNewWindow -PassThru `
                 -RedirectStandardOutput $stdout -RedirectStandardError $stderr
             # Retain the handle for processes that finish before collection.
