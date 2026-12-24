@@ -153,7 +153,7 @@ async function execute({
   return { objects };
 }
 
-function attach({ objects, instances }) {
+function settle({ objects, instances }) {
   objects.forEach((object) => {
     const found_instance = instances.find(
       ({ instance_name }) => object.id === instance_name
@@ -162,4 +162,4 @@ function attach({ objects, instances }) {
   });
 }
 
-export default { orientation, implementation, execute, attach };
+export default { orientation, implementation, execute, settle };

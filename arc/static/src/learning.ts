@@ -3,7 +3,7 @@ import * as llm from "./lib/llm";
 import * as Matrix from "./lib/Matrix.ts";
 import object from "./object.ts";
 
-export async function induce({ train }) {
+export async function define({ train }) {
   const {
     result: { class_declaration, declarations, output_canvas },
   } = await llm.generate({
@@ -35,7 +35,7 @@ export async function induce({ train }) {
   return { class_declaration, declarations, output_canvas };
 }
 
-export async function segment({ attempts, train }) {
+export async function instances({ attempts, train }) {
   const { result: instances } = await llm.generate({
     grammar: true,
     messages: [

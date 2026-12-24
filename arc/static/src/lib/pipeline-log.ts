@@ -56,7 +56,7 @@ export class PipelineLog extends RunLog {
       this.tests[pair_number - 1].test_instances = this.active.instances;
     }
     this.event(
-      "segment",
+      "instances",
       { phase, pair_number, attempt_number },
       {
         current_attempt: this.active,
@@ -65,7 +65,7 @@ export class PipelineLog extends RunLog {
     );
   }
 
-  segmented(instances: object[]): void {
+  instances(instances: object[]): void {
     if (this.active) this.active.dataset.instances = instances;
     this.checkpoint("encode");
   }

@@ -9,7 +9,7 @@ the solver and Nucleoid changes it needed, its runs, and what is still open.
 | Instruction dataset | [`dataset.28bf18c6.json`](../dataset/dataset.28bf18c6.json): the puzzle's 3 original training pairs and its test pair, 4 instances; shared orientation comment added on 6-Nov-2026; descriptive `implementation` comments added on 7-Nov-2026; colors written as letters on 8-Nov-2026; respelled on 8-Nov-2026 with the `is` assignments of NUC 93 and bare words, every snapshot unchanged; colors written as numbers again on 8-Nov-2026; `volume` added as the sixth standard entry on 17-Nov-2026; since 27-Nov-2026 every rule is guarded by kind; since 27-Nov-2026 no rule changes `kind`, so every output keeps its input kind; one synthesized use case of kind `unknown` followed the last pair from 27-Nov-2026 until the user removed it on 28-Nov-2026 |
 | Output canvas | `FIT` |
 | Nucleoid enhancements | None; the dataset uses accepted features only |
-| Solver changes | `output_canvas`, applied by `Matrix.canvas`; since 8-Nov-2026 every respelled dataset needs `is` assignments, which `src/lib/nucleoid.ts` enabled with `--is-assignment` until `d945213` made them the default; since 17-Nov-2026 `Matrix.locate` measures each object's `volume`, which `object.implementation` receives as `input_volume` |
+| Solver changes | `output_canvas`, applied by `Matrix.frame`; since 8-Nov-2026 every respelled dataset needs `is` assignments, which `src/lib/nucleoid.ts` enabled with `--is-assignment` until `d945213` made them the default; since 17-Nov-2026 `Matrix.locate` measures each object's `volume`, which `object.implementation` receives as `input_volume` |
 | Solver runs | 5 GitHub Actions runs, 1-2 Nov 2026; all exit 0; none of the current version; none of the 8-Nov-2026 `is` version |
 | Updated | 22-Dec-2026 |
 
@@ -171,7 +171,7 @@ puzzle could reach an exact match.
 ### Decision
 
 Each dataset declares `output_canvas`, one of a closed set of framing modes.
-`Matrix.canvas` applies it once to the merged result, just before comparison:
+`Matrix.frame` applies it once to the merged result, just before comparison:
 
 | Value | Framing |
 | --- | --- |
@@ -217,7 +217,7 @@ genesis datasets are `EXACT`.
   beyond the placed objects. Such puzzles need another mode, for example
   dimensions computed by the world model.
 - `FIT` returns `[]` for an all-zero result.
-- The value is checked only when `Matrix.canvas` runs, not when the analyzer
+- The value is checked only when `Matrix.frame` runs, not when the analyzer
   receives it. Synthesis frames every synthesized pair's output the same way,
   so an unknown value fails each synthesized pair, which synthesis drops
   without a retry before it continues. The run itself fails only when the

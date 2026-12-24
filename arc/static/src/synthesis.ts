@@ -152,7 +152,7 @@ function compose({ instances, output_canvas }) {
     input_matrix: Matrix.merge(
       ...instances.map(({ input_instance_matrix }) => input_instance_matrix)
     ),
-    output_matrix: Matrix.canvas(
+    output_matrix: Matrix.frame(
       Matrix.merge(
         ...instances.map(({ output_instance_matrix }) => output_instance_matrix)
       ),

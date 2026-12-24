@@ -530,7 +530,7 @@ zero.
   and their right column is empty, because their patterns start in the
   second column. `src/visualizer.ts` crops each predicted output instance to
   its nonzero cells, and `Matrix.pad` places it on the input's 3 columns or
-  as far right as its rightmost cell; `Matrix.canvas` in `src/lib/Matrix.ts`
+  as far right as its rightmost cell; `Matrix.frame` in `src/lib/Matrix.ts`
   then returns the merged result for `EXACT` and crops it for `FIT`. Composed
   that way, the first and second training outputs come out 5 columns wide,
   while the third comes out at its full 6. No dataset can close the gap,

@@ -4,16 +4,16 @@ import object from "./object.ts";
 import * as nucleoid from "./lib/nucleoid";
 import { currentLog } from "./lib/pipeline-log.ts";
 
-export function separate({ test_input_matrix }) {
-  const partial_matrices = Matrix.separate(test_input_matrix, 8, false, 0);
+export function components({ test_input_matrix }) {
+  const components = Matrix.separate(test_input_matrix, 8, false, 0);
 
-  return { partial_matrices };
+  return { components };
 }
 
-export async function segment({ attempts, train, partial_matrices }) {
+export async function instances({ attempts, train, components }) {
   const partial_instances = [];
 
-  for (const partial_matrix of partial_matrices) {
+  for (const component of components) {
     let {
       result: { instances },
     } = await llm.generate({
@@ -63,8 +63,8 @@ export async function segment({ attempts, train, partial_matrices }) {
             class_declaration: train.class_declaration,
             dataset: [
               {
-                input_matrix: partial_matrix,
-                input_silhouette_matrix: Matrix.silhouette(partial_matrix),
+                input_matrix: component,
+                input_silhouette_matrix: Matrix.silhouette(component),
                 instances: [
                   {
                     instance_crop_matrix: "<INPUT_INSTANCE_CROP_MATRIX>",

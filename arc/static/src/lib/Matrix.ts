@@ -286,7 +286,7 @@ export function separate(
   return groups;
 }
 
-export function canvas(matrix, type: string) {
+export function frame(matrix, type: string) {
   switch (type) {
     case "EXACT":
       return matrix;

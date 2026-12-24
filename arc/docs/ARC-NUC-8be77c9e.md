@@ -510,7 +510,7 @@ zero.
   comes from the training pairs alone. Training outputs 2 and 3 are 6 by 3,
   and their bottom row is empty. `src/visualizer.ts` crops each predicted
   output instance to its nonzero cells and pads it to the input's 3 rows, or
-  down to the object's lowest cell. `Matrix.canvas` in `src/lib/Matrix.ts`
+  down to the object's lowest cell. `Matrix.frame` in `src/lib/Matrix.ts`
   then returns the merged result for `EXACT` and crops it for `FIT`. Composed
   that way, the second and third training outputs come out 5 rows tall, while
   the first comes out at its full 6. No dataset can close the gap, because an

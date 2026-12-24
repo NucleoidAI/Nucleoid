@@ -6,7 +6,7 @@ const framers: Record<OutputCanvas, (matrix: Grid) => Grid> = {
   FIT: crop,
 };
 
-/** Frames a composed output as the induced output canvas asks. */
+/** Frames a composed output as the defined output canvas asks. */
 export function frame(matrix: Grid, canvas: OutputCanvas): Grid {
   return framers[canvas](matrix);
 }

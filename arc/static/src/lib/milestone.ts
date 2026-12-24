@@ -23,22 +23,22 @@ export function learning() {
   );
 }
 
-export function inducing_declarations() {
+export function defining_model() {
   terminal.step("Inducing declarations");
 }
 
-export function declarations_induced({ declarations, output_canvas }) {
+export function model_defined({ declarations, output_canvas }) {
   terminal.code(`Declarations · Output canvas ${output_canvas}`, declarations);
 }
 
-export function segmenting_training_objects({
+export function setting_training_instances({
   attempt_number,
   pair_number,
   input_matrix,
   output_matrix,
 }) {
   terminal.step(`Segmenting training objects · Attempt ${attempt_number}`, {
-    key: "segmenting_training_objects",
+    key: "setting_training_instances",
     loop: true,
   });
   terminal.panels(`Train ${pair_number}`, [
@@ -70,7 +70,7 @@ export function attempt_failed({
   );
 }
 
-export function training_objects_segmented({ instances }) {
+export function training_instances_set({ instances }) {
   terminal.panels(
     "",
     instances.map(({ input_instance_matrix, output_instance_matrix }) => [
@@ -300,17 +300,17 @@ export function prediction() {
   );
 }
 
-export function segmenting_test_input({ attempt_number }) {
+export function setting_test_instances({ attempt_number }) {
   terminal.step(`Segmenting the test input · Attempt ${attempt_number}`, {
-    key: "segmenting_test_input",
+    key: "setting_test_instances",
   });
 }
 
-export function test_input_separated({ test_input_matrix, partial_matrices }) {
+export function components_separated({ test_input_matrix, components }) {
   terminal.grid("Test input", test_input_matrix);
   terminal.panels("", [
-    partial_matrices.map((partial_matrix) =>
-      terminal.gridPanel("Group", partial_matrix, {
+    components.map((component) =>
+      terminal.gridPanel("Group", component, {
         key: "test_input_group",
         loop: true,
       })
@@ -318,10 +318,10 @@ export function test_input_separated({ test_input_matrix, partial_matrices }) {
   ]);
 }
 
-export function test_input_segmented({ instances }) {
+export function test_instances_set({ instances }) {
   const objects: string = instances.length === 1 ? "object" : "objects";
   terminal.step(`${instances.length} ${objects} identified`, {
-    key: "test_input_segmented",
+    key: "test_instances_set",
   });
   terminal.panels("", [
     instances.map(({ input_instance_matrix }) =>

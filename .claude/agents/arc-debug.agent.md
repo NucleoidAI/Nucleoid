@@ -106,8 +106,10 @@ rules, canvas and `dataset` in training order. Check `current_attempt` if
 present, rejected `attempts` (including the final failure), and `executed`
 events for successes. Match phase, pair, attempt and instance names. Compare
 copy states, validations, exceptions and the retained `synthesized` pairs with
-`arc/static/src/augmentation.ts`. The retained pairs also join `train.dataset`
-after synthesis.
+`arc/static/src/synthesis.ts`. The retained pairs also join `train.dataset`
+after synthesis. Older logs have the stage `induction` for `define`, the event
+`segment` for `instances`, and the event `test_input_separated` with
+`partial_matrices` for `components_separated` with `components`.
 
 Replay each input's objects together as in `arc/static/src/object.ts`. Check
 `test_input_matrix`, `test_instances`, `result_matrix` and `difference` at

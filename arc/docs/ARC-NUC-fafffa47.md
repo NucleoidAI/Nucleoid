@@ -455,7 +455,7 @@ run. The invocation authorizes one run, so none was repeated.
   and `EXACT` keeps the input canvas. A third `output_canvas` mode would crop
   or pad the composed canvas from the top-left to a size the declarations
   derive, such as `canvas_width` by `canvas_height / 2`: in
-  `src/lib/Matrix.ts` (`canvas`), `src/app.ts`, `src/visualizer.ts`
+  `src/lib/Matrix.ts` (`frame`), `src/app.ts`, `src/visualizer.ts`
   (`state`), `src/analyzer.ts`, and the README. It rests on the training
   pairs alone.
 - **Class declarations outside `declarations[0]` (suggested solver change).**

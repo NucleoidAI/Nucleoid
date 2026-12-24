@@ -171,14 +171,14 @@ five of six. In the first run the learned rule changed no training object.
   it also kept, for the second pair, a single object whose cell that pair's
   input does not hold. Nothing rejected these answers, so the pairs went on to
   the synthesis and into the examples of the prediction.
-  - Suggested, not applied: in `static/src/learning.ts`, let `segment` merge
+  - Suggested, not applied: in `static/src/learning.ts`, let `instances` merge
     the returned input masks and output masks with `Matrix.merge`, compare
     them with the pair's `input_matrix` and `output_matrix`, and throw when
     they differ. `static/src/flow.ts` already catches an error there, records
     the attempt as `REJECTED`, and segments the pair again within its budget
     of three errors.
 - **`static` joins figures that touch at a corner in every test input.**
-  `separate` in `static/src/prediction.ts` calls `Matrix.separate` with
+  `components` in `static/src/prediction.ts` calls `Matrix.separate` with
   connectivity 8 for every puzzle, and each group goes to the model in a
   request of its own. This puzzle's training pairs need connectivity 4. On
   their inputs, that function returns exactly the dataset's figures with 4,

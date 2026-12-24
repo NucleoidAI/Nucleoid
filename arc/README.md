@@ -283,9 +283,9 @@ before the model call: one box titled `Train <n>`, as in the puzzle preview,
 holds the pair's full `Input` and `Output` matrices side by side, such as
 `1.4.1 Input` and `1.5.1 Output` under
 `1.3.1 Segmenting training objects · Attempt 1`.
-The pair's segmented objects then share one box with a row per object, its
+The pair's instances then share one box with a row per instance, its
 `Input` beside its `Output`, such as `1.6.1 Input` and `1.7.1 Output`;
-segmented-object panels use `Input` and `Output` without object-number labels.
+instance panels use `Input` and `Output` without object-number labels.
 Each encoded instance shows its `Input crop`, `Output crop`,
 `Implementation` and `Input state` side by side, `1.10.1` through `1.13.1` for
 the first one. Each segmentation step and each state table names the attempt
@@ -295,9 +295,9 @@ attempt fails, for example because a rule throws, a yellow
 box, and segmentation starts again at the pair that failed under the next
 attempt, its steps continuing their numbering; a third failure stops the run
 with the error's failure box. Each failed attempt is recorded as `REJECTED`
-with its `error`, the pair's `input_matrix` and any objects segmented or
+with its `error`, the pair's `input_matrix` and any instances set or
 encoded before the failure. The run log lists the records in `attempts`.
-Later segmentation prompts, the test input's included, receive the solver's
+Later `instances` prompts, the test input's included, receive the solver's
 original `rejected_attempts`, not the log's extra diagnostics. After
 the last `Learning · State` table, a
 `Synthesizing training pairs` step precedes the synthesis call. A synthesized
@@ -333,8 +333,8 @@ pair's last instance has been validated, rejected or dropped, a pair with at
 least one validated instance shows one box titled `Synthesized <n>`: the
 pair's full `Input` and `Output` side by side, merged from its validated
 instances, such as `1.20.1 Input` and `1.21.1 Output` for the first pair when
-none of its instances is rejected. `Matrix.canvas` then frames only that
-merged `Output` with the induced `output_canvas`, as it frames the predicted
+none of its instances is rejected. `Matrix.frame` then frames only that
+merged `Output` with the defined `output_canvas`, as it frames the predicted
 test output: `EXACT` leaves it unchanged, and `FIT` crops it to its objects.
 After the last pair, a
 `<count> training pairs synthesized` step (`pair` for one) closes the
@@ -346,9 +346,9 @@ In the prediction, each attempt opens with a
 `2.1 Segmenting the test input · Attempt <k>` step. The `Test input` then shows
 in its own box (`2.2 Test input`), and then one box shows the groups that
 `Matrix.separate` splits it into side by side, `2.3.1 Group`, `2.3.2 Group`, …,
-before the model segments each group. A
-`<count> objects identified` step (`object` for one) then shows the segmented
-test objects' `Input` panels side by side in one box (`2.5.1`, `2.5.2`, …).
+before the model sets each group's instances. A
+`<count> objects identified` step (`object` for one) then shows the test
+instances' `Input` panels side by side in one box (`2.5.1`, `2.5.2`, …).
 Each test object's `Instantiating <instance>` step, such as
 `2.8.1`, is followed by one box with its `Input crop`, `Implementation` and
 `Input state` side by side, `2.6.1`, `2.7.1` and `2.9.1`; if that
@@ -359,8 +359,8 @@ test input is segmented again under the next attempt; its steps keep their
 numbers, repeated panels continue their occurrence numbers, and a third failure
 stops the run with the error's failure box. Test attempts count from 1 and get
 their own three tries, whatever the training needed. Each failed test attempt
-is recorded like a training one, with the test input and its segmented
-objects, after the training's records: every later test segmentation prompt
+is recorded like a training one, with the test input and its instances,
+after the training's records: every later `prediction.instances` prompt
 receives them all as `rejected_attempts`, and the run log lists them in
 `attempts`. After the `Prediction · State · Attempt <k>` table,
 whose rows are the objects' output states, each object's `Rendering the output object · <instance>` step opens with the
@@ -412,9 +412,9 @@ prompts, programs, matrices, provider settings, or scoring.
 Milestone functions in `static\src\lib\milestone.ts` mark each point in a run
 that shows output, such as a stage, a step about to start, or a step's result,
 and are the only callers of the `static\src\lib\terminal.ts` renderer.
-`static\src\flow.ts` calls every milestone of the learning, augmentation, and
+`static\src\flow.ts` calls every milestone of the learning, synthesis, and
 prediction stages itself, before or after the step it marks, so
-`static\src\learning.ts`, `static\src\augmentation.ts`,
+`static\src\learning.ts`, `static\src\synthesis.ts`,
 `static\src\prediction.ts`, and `static\src\object.ts` display nothing.
 Elsewhere, only the OpenRouter client shows each model call's usage and cache
 alert, and the entry point the failure box.
@@ -474,12 +474,12 @@ function, which maps each dataset to what the call shows of it, or `null` or
 
 | Model call              | Made for                                               | Examples                                                                                                                                 |
 | ----------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `learning.induce`       | All training pairs                                     | Every dataset, whole                                                                                                                     |
-| `learning.segment`      | Each training pair                                     | Every dataset, whole                                                                                                                     |
+| `learning.define`       | All training pairs                                     | Every dataset, whole                                                                                                                     |
+| `learning.instances`    | Each training pair                                     | Every dataset, whole                                                                                                                     |
 | `object.orientation`    | Each training object, synthesized copy and test object | For each dataset, a flat list of its objects, each with `matrix`, the silhouette of its cropped input mask, and `orientation`            |
 | `object.implementation` | Each training object and synthesized copy              | Each dataset without `declarations`, and of each pair only its `instances`, with all their properties and both instance matrices cropped |
 | `object.implementation` | Each test object                                       | None                                                                                                                                     |
-| `prediction.segment`    | Each group of the test input                           | None                                                                                                                                     |
+| `prediction.instances`  | Each group of the test input                           | None                                                                                                                                     |
 | `prediction.render`     | Each synthesized copy and test object                  | None                                                                                                                                     |
 
 Every call but the first two gets the puzzle's own training pairs solved so
@@ -1331,7 +1331,7 @@ origin. The kinds of the cases and of the implementations are bare words,
 quote.
 `output_canvas` is `FIT` because each training output is cropped to its single
 cell instead of keeping the 3 by 3 input canvas. The solver's `FIT` crop,
-`Matrix.canvas`, turns a composed grid without a nonzero cell into an empty
+`Matrix.frame`, turns a composed grid without a nonzero cell into an empty
 grid, so for the use case it would compose `[]`, where the pair records the
 single background cell `[[0]]`. Orientation is 0 in both states of every
 pair, because each block, the use case's T included, reads 0 by the shape
@@ -3657,19 +3657,19 @@ flowchart LR
 
     subgraph LEARN["Learn · static/src/learning.ts"]
         direction TB
-        induce("MODEL · <b>learning.induce</b><br/>Once: class, rules and output canvas of all pairs")
+        define("MODEL · <b>learning.define</b><br/>Once: class, rules and output canvas of all pairs")
         subgraph PAIR["For each training pair"]
             direction TB
-            seg("MODEL · <b>learning.segment</b><br/>Its objects, given all rejected attempts")
+            insts("MODEL<br/><b>learning.instances</b><br/>Its objects, given all rejected attempts")
             enc("MODEL · <b>learning.encode</b><br/>Per object two requests: object.orientation, object.implementation")
             ins[["NUCLEOID<br/><b>learning.instantiate</b><br/>Per object: its input state"]]
             exe[["NUCLEOID<br/><b>object.execute</b><br/>The rules: output states"]]
-            att["CODE · <b>object.attach</b><br/>To each object its state"]
-            seg --> enc --> ins --> exe --> att
+            settle["CODE · <b>object.settle</b><br/>To each object its state"]
+            insts --> enc --> ins --> exe --> settle
         end
         third{{"Third error of all<br/>pairs together?"}}
         lfail(["RUN FAILS"])
-        induce --> PAIR
+        define --> PAIR
         PAIR -.->|any error| third
         third -->|"no: same<br/>pair again"| PAIR
         third -->|yes| lfail
@@ -3679,7 +3679,7 @@ flowchart LR
         direction TB
         subgraph COPY["An error drops the pair's copies"]
             direction TB
-            syn["CODE<br/><b>augmentation.synthesize</b><br/>Per training pair: a copy of each object, moved one cell right and down and turned by 90 degrees"]
+            syn["CODE<br/><b>synthesis.synthesize</b><br/>Per training pair: a copy of each object, moved one cell right and down and turned by 90 degrees"]
             senc("MODEL<br/>Per copy two requests: object.orientation, object.implementation")
             sexe[["NUCLEOID<br/><b>nucleoid.run</b><br/>Per copy its input state, then the rules once"]]
             syn --> senc --> sexe
@@ -3687,10 +3687,10 @@ flowchart LR
         subgraph DRAWN["An error drops the copy"]
             direction TB
             sren("MODEL · <b>prediction.render</b><br/>Per copy: its drawing")
-            sval["CODE<br/><b>augmentation.validate</b><br/>Drops a copy drawn with other x, y, width, height or volume than its state"]
+            sval["CODE<br/><b>synthesis.validate</b><br/>Drops a copy drawn with other x, y, width, height or volume than its state"]
             sren --> sval
         end
-        scom["CODE<br/><b>augmentation.compose</b><br/>The copies left make one more example pair"]
+        scom["CODE<br/><b>synthesis.compose</b><br/>The copies left make one more example pair"]
         COPY --> DRAWN --> scom
     end
 
@@ -3698,18 +3698,18 @@ flowchart LR
         direction TB
         subgraph ONCE["For the test input"]
             direction TB
-            sep["CODE<br/><b>prediction.separate</b><br/>Groups of touching cells"]
-            pseg("MODEL<br/><b>prediction.segment</b><br/>Per group: its objects,<br/>given rejected attempts")
+            comps["CODE<br/><b>prediction.components</b><br/>Groups of touching cells"]
+            pinsts("MODEL<br/><b>prediction.instances</b><br/>Per group: its objects,<br/>given rejected attempts")
             penc("MODEL<br/><b>prediction.encode</b><br/>Per object two requests,<br/>as in learning.encode")
             pins[["NUCLEOID<br/><b>prediction.instantiate</b><br/>Per object: its input state"]]
-            sep --> pseg --> penc --> pins
+            comps --> pinsts --> penc --> pins
         end
         pexe[["NUCLEOID<br/><b>object.execute</b><br/>The rules:<br/>output states"]]
-        patt["CODE<br/><b>object.attach</b>"]
+        psettle["CODE<br/><b>object.settle</b>"]
         pthird{{"Third error?"}}
         pfail(["RUN FAILS"])
-        ONCE --> pexe --> patt
-        patt -.->|"error in either"| pthird
+        ONCE --> pexe --> psettle
+        psettle -.->|"error in either"| pthird
         pthird -->|"no:<br/>again"| ONCE
         pthird -->|yes| pfail
         ONCE -.->|error| pfail
@@ -3718,7 +3718,7 @@ flowchart LR
     subgraph SCORE["Draw and compare"]
         direction TB
         ren("MODEL · <b>prediction.render</b><br/>Per object: its drawing, placed by code at its state's x, y")
-        mer["CODE · <b>Matrix.merge</b><br/>One grid of all drawings. <b>Matrix.canvas</b>: EXACT keeps its size, FIT crops it"]
+        mer["CODE · <b>Matrix.merge</b><br/>One grid of all drawings. <b>Matrix.frame</b>: EXACT keeps its size, FIT crops it"]
         dif["CODE · <b>Matrix.difference</b><br/>First use of the expected grid: the wrong cells. log.complete saves them"]
         ok(["Exit status: wrong cells, at<br/>most 255. 0: exact match"])
         ren --> mer --> dif --> ok
@@ -3747,25 +3747,27 @@ flowchart LR
     classDef failed fill:#fff0eb,stroke:#bc4933,color:#7e291b
     classDef group fill:none,stroke:#70869e
     class cmd start
-    class induce,seg,enc,senc,sren,pseg,penc,ren,kmodel model
+    class define,insts,enc,senc,sren,pinsts,penc,ren,kmodel model
     class ver,ins,exe,sexe,pins,pexe,knuc nucleoid
-    class main,log,load,att,syn,sval,scom,sep,patt,mer,dif,kcode,third,pthird code
+    class main,log,load,settle,syn,sval,scom,comps,psettle,mer,dif,kcode,third,pthird code
     class ok done
     class lfail,pfail,kfail failed
     class START,LEGEND,LEARN,PAIR,SYNTH,COPY,DRAWN,PREDICT,ONCE,SCORE group
 ```
 
-`static/src/flow.ts` calls every step. A name such as `learning.induce` stands
-for a function of `learning.ts`, in `static/src/` or `static/src/lib/`. The
-flow uses `milestone.ts` in `static/src/lib/` for the terminal display, and
-`pipeline-log.ts` there with the static solver's own `run-log.ts` for
-[run checkpoints](#run-logs-and-retries). It shares two training retries
-across pairs and allows two retries of a failed rules execution on the test
-input, each of which separates and segments the input again. Any other error
-in the prediction ends the run at once.
+`static/src/flow.ts` calls every step. A name such as `learning.define` stands
+for a function of `learning.ts`, in `static/src/` or `static/src/lib/`. A step
+has the same name in both solvers, so `learning.define` does the work of the
+agentic tool `define`. The flow uses `milestone.ts` in `static/src/lib/` for
+the terminal display, and `pipeline-log.ts` there with the static solver's own
+`run-log.ts` for [run checkpoints](#run-logs-and-retries). It shares two
+training retries across pairs and allows two retries of a failed rules
+execution on the test input, each of which starts again with the input's
+components and instances. Any other error in the prediction ends the run at
+once.
 
 `llm.ts` adds the instruction datasets and the grammar `arc.ebnf` to a
-request. `prediction.segment`, `prediction.render` and, for a test object,
+request. `prediction.instances`, `prediction.render` and, for a test object,
 `object.implementation` get no datasets; the table in
 [Instruction datasets](#instruction-datasets) says what the other calls get
 of them. `object.orientation` and `prediction.render` get no grammar.
@@ -4120,7 +4122,7 @@ its `volume`.
 }
 ```
 
-After `learning.segment` extracts a pair's instances, `analyzer.synthesize`
+After `learning.instances` extracts a pair's instances, `analyzer.synthesize`
 creates three more training pairs from them, one per synthesis, without an LLM
 call. Each synthesis turns every instance clockwise by `+90` degrees and moves
 it by an offset:
@@ -4350,7 +4352,7 @@ needed to retain the entire placed matrix, and merging preserves the largest
 height and width across its inputs. Zero is transparent; later nonzero cells
 win on overlap, as before. An erased output object uses `[[0]]` with an explicit
 output position.
-`Matrix.canvas` then frames the merged result with the inferred
+`Matrix.frame` then frames the merged result with the inferred
 `output_canvas`: `EXACT` keeps the composed canvas, which starts at the test
 input's dimensions, and `FIT` crops it to its nonzero bounding box with
 `Matrix.crop`. Any other value fails explicitly.
