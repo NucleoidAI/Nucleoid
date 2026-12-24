@@ -625,7 +625,10 @@ locate the mask's nonzero bounding box, `width` and `height`
 give its column and row counts, and `volume` counts its nonzero cells.
 Some transformations also need a flat list of colors (`parts`) or coordinate
 pairs (`points` or `holes`). These are descriptive properties, not pixel
-matrices. In [the dataset grammar](arc.ebnf), a list literal in a constructor
+matrices. So are the three counts of a block's cells in
+`dataset.27a28665.json`, `center_volume`, `corner_volume` and `square_volume`,
+which its kind definitions read, as the paragraphs on validation rules below
+describe. In [the dataset grammar](arc.ebnf), a list literal in a constructor
 argument has at least two items, including in nested lists.
 
 Every class takes `kind: str = 'default'` first. The constructor starts with
@@ -691,6 +694,38 @@ for an object of another kind, which otherwise keeps its input state or, as
 transforms each object on its own needs no relation between objects, and a
 property that no rule reads needs no bound.
 
+`dataset.27a28665.json`, one of the twenty-three, has kind definitions
+instead, since 24-Dec-2026. They are the first step, which the user approved
+for this dataset alone, of the user's idea to verify a description without
+its pixels: an answer about an object that its kind rules out shows that the
+description is wrong. The dataset's rules read nothing but the kind, and its
+four kinds differ in nothing that the solver measures: every block is a 3 by
+3 box of 5 cells. A correctly measured block can therefore carry the wrong
+kind, and no rule would contradict it. So the class asks three counts of a
+block's cells that the solver does not measure, and each kind has one
+definition, which throws when a block of that kind gives other counts:
+
+```nuc
+if $Object.kind is l2404 and ($Object.center_volume is not 1 or $Object.corner_volume is not 4 or $Object.square_volume is not 0):
+    throw 'Block {{$Object.id}} must have a filled center, four corner cells and no 2 by 2 square to be l2404'
+```
+
+The four definitions open the dataset's `declarations`, as a validation rule
+does. Unlike one, a definition states no assumption of the transformation and
+carries a kind guard, because it says what one kind is: a block of another
+kind breaks none, and neither does a block of kind `unknown`, which claims no
+shape. A definition does restate its kind, which the paragraph above leaves
+out of every other dataset, but it restates it in counts that the
+implementation gives separately from the kind and that the solver does not
+measure, so a wrong kind and a wrong count both contradict it. The counts are
+answers about the block, and an answer that the kind rules out refuses the
+object, without comparing cells. A definition can refute a kind but never
+confirm one, and none refuses a block called `unknown`. The dataset's
+paragraph below gives each kind's counts. No other dataset has kind
+definitions. The puzzle's runs with and without them all matched, so no run
+has shown yet what they change; its
+[record](docs/ARC-NUC-27a28665.md#runs) has the runs.
+
 A validation rule checks the input value with `@first` if a later rule changes
 that property. For instance, the block's width doubles when it gains its
 mirror image. A condition on the live width would reject the result.
@@ -725,8 +760,9 @@ implementation passes its kind as a bare word, as in `kind=l1707` or
 quotes, `kind: str = 'default'`: accepted Nucleoid takes only a literal as a
 parameter default and rejects the bare `kind: str = default` with
 `SyntaxError: Expected a scalar literal parameter default`. The other
-exception is the error message that a validation rule throws, whose text
-holds spaces and double braces that no bare word can spell.
+exception is the error message that a validation rule or a kind definition
+throws, whose text holds spaces and double braces that no bare word can
+spell.
 `static\src\lib\nucleoid.ts` passes no syntax flag: the runtime reads `is`
 assignments without one since `d945213`, which removed the opt-in syntax
 options, so the solver needs that runtime or later. An older runtime reads
@@ -1253,11 +1289,20 @@ with a tail each mirror only across one diagonal yet give 1 and 3; and their
 3, 5, 2, and 1 edge-connected pieces do not order the codes. Each block is
 therefore one instance whose kind names its shape, and the rules give each
 kind its code. The class takes the optional `kind` first, then `x`, `y`,
-`width`, `height`, `orientation`, and `volume`, with no color, parts list,
-or canvas size. `width` and `height` are the column and row counts of the
-block's bounding box and `volume` the number of its nonzero cells, 3, 3, and 5
-in every pair. Every implementation passes its block's kind, such as
-`kind=l4262` for the first training input, so no instance takes the default.
+`width`, `height`, `orientation`, and `volume`, then three counts of the
+block's cells, `center_volume`, `corner_volume`, and `square_volume`, with no
+color, parts list, or canvas size. `width` and `height` are the column and
+row counts of the block's bounding box and `volume` the number of its nonzero
+cells, 3, 3, and 5 in every pair. The three counts say where those cells lie:
+`center_volume` is the number at the center of the block's box, 0 or 1,
+`corner_volume` the number at the four corners of its box, and
+`square_volume` the number that lie in a 2 by 2 square of the block's cells.
+They are 0, 1, and 0 for the hollow diamond, 1, 4, and 0 for the diagonal
+cross, 1, 2, and 4 for the square with a tail, and 1, 0, and 0 for the
+orthogonal cross. The solver measures none of them, they read the block's own
+box rather than the canvas, and no turn or mirror changes them. Every
+implementation passes its block's kind, such as `kind=l4262` for the first
+training input, so no instance takes the default.
 The input state names the shape, or its lack of a known one, and no input
 property names the code. One class serves every shape because the solver
 reads output states with `Object[:]`, which lists no instance of a subclass.
@@ -1270,10 +1315,29 @@ constructed with `kind=unknown`, a block of unknown shape. Every block of the
 ten original pairs takes one of the four shapes, so the use case, the
 dataset's last pair, shows one: a T of five color-5 cells, the full top row
 and the two cells below its middle, which has its center filled, no 2 by 2
-square, and only two corners, so it is none of the four shapes. Its
-implementation is
-`ocea1436b7283 is Object(kind=unknown, x=0, y=0, width=3, height=3, orientation=0, volume=5)`,
+square, and only two corners, counts of 1, 2, and 0 that none of the four
+shapes gives. Its implementation is
+`ocea1436b7283 is Object(kind=unknown, x=0, y=0, width=3, height=3, orientation=0, volume=5, center_volume=1, corner_volume=2, square_volume=0)`,
 and its output is the single background cell `[[0]]`.
+Four kind definitions open the declarations since 24-Dec-2026, one for each
+shape, as the first step of the user's idea to verify a description without
+its pixels. Each is a class-level `if` guarded by its kind
+that throws when a block of that kind gives other counts, as
+`if $Object.kind is l3743 and ($Object.center_volume is not 1 or $Object.corner_volume is not 2 or $Object.square_volume is not 4):`
+throws
+`'Block {{$Object.id}} must have a filled center, two corner cells and a 2 by 2 square to be l3743'`.
+The kind is the one entry that the rules read and the solver cannot measure,
+so a definition holds it against the three counts: a block called by another
+shape's kind, or one whose count is wrong or left out, is refused with its ID
+and the definition it breaks, and Nucleoid rolls the instance back. Of the 102
+five-cell patterns whose box is the 3 by 3 canvas, each definition accepts
+exactly the turns and mirrors of its own shape, 4, 1, 4, and 1 patterns, and
+the other 92, the use case's T among them, satisfy none. A block of kind
+`unknown` has no definition, because that kind claims no shape, so the
+definitions can refuse a kind but never a block called `unknown`. When an
+implementation gives the counts and Nucleoid tries each kind in turn, the
+definitions leave every block of the ten original pairs exactly its own kind
+and the T none.
 Two unconditional class-level rules shrink the block to the output point's
 size, `width` 1 and `height` 1, and no rule changes `kind`: at the user's
 request, each output state keeps its block's kind, so the kind names the
@@ -1324,7 +1388,8 @@ and its tail at the top left; each takes the turn as its orientation, 90 after
 a quarter turn, and keeps its shape's code. The crosses look the same after
 any quarter turn, so they keep `l2404` and `l1707` at orientation 0. The four
 shape cases thus hold one code per shape, the four that the training pairs
-show, and none per turn. Native snapshots start with the pair's
+show, and none per turn. A turned or mirrored block keeps its three counts as
+well, so each definition holds for it. Native snapshots start with the pair's
 `canvas_width` and `canvas_height`, and output snapshots are captured with the
 pair's implementation followed by `Object[:]`. Input masks retain each pair's
 full-size input canvas, and output masks the complete output; merging them
@@ -1334,9 +1399,9 @@ state's `x`, `y`, `width`, and `height`, and each mask's number of nonzero
 cells, 5 in the input and 1 in the output, equals its state's `volume`. The
 use case's output mask, `[[0]]`, has no nonzero cell, so its state, with
 `fill_color` 0 and `volume` 0, records the point's explicit 1 by 1 box at the
-origin. The kinds of the cases and of the implementations are bare words,
-`unknown` included, so the class default `'default'` is the dataset's only
-quote.
+origin. The kinds of the cases, of the definitions, and of the
+implementations are bare words, `unknown` included, so the class default
+`'default'` and the four definitions' messages are the dataset's only quotes.
 `output_canvas` is `FIT` because each training output is cropped to its single
 cell instead of keeping the 3 by 3 input canvas. The solver's `FIT` crop,
 `Matrix.frame`, turns a composed grid without a nonzero cell into an empty

@@ -18,7 +18,7 @@ labeledArgument      ::= NAME '=' literal
 literal              ::= INTEGER | NAME | '[' literal ( ',' literal )+ ']'
 
 expression           ::= logicalOr ( 'if' logicalOr 'else' logicalOr )?
-logicalOr            ::= logicalAnd ( 'or' logicalAnd )?
+logicalOr            ::= logicalAnd ( 'or' logicalAnd )*
 logicalAnd           ::= equality ( 'and' equality )*
 equality             ::= relational ( 'is' 'not'? relational )?
 relational           ::= additive ( ( '<' | '>' | '>=' ) additive )?
