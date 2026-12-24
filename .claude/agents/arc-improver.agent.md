@@ -32,7 +32,8 @@ a finding to start from. Otherwise the evidence decides.
   Improve how `agentic` carries out these parts. Report an idea that needs
   another algorithm, such as a model that writes the answer grid, a search
   over programs or a vote among predictions.
-- **`arc/static/`**, which is frozen. Read it to see how it does a step.
+- **`arc/static/`**, which is frozen. Read it to see how it does a step, and
+  never run it on a puzzle.
 - **The datasets:** everything in `arc/dataset/`, its code included,
   `arc/dataset.pdf`, `arc/arc.ebnf` and the puzzles in `arc/data/`. When a
   dataset is at fault, report it for `/arc-dataset`.

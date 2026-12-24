@@ -45,8 +45,9 @@ bun --no-env-file install --frozen-lockfile
 bun --no-env-file run agentic 25ff71a9
 ```
 
-`bun --no-env-file run agentic` in `arc/` takes the same arguments as the local
-`start` script in `arc/agentic/`.
+`agentic` is the default solver of the workspace, so `bun start` in `arc/` runs
+it too. Both commands take the same arguments as the local `start` script in
+`arc/agentic/`.
 
 | Command in `arc/agentic/`                           | What it does                                          |
 | --------------------------------------------------- | ----------------------------------------------------- |
@@ -490,8 +491,9 @@ src/
 
 ## Configuration
 
-`arc.config.json` holds every setting with its default. A setting left out
-takes its default, an unknown key is an error, and
+`arc.config.json` holds every setting with its default, except `puzzle_id`,
+which [`/arc-dataset`](../README.md#arc-dataset-command) sets to the puzzle it
+ran last. A setting left out takes its default, an unknown key is an error, and
 `bun --no-env-file run start --print-config` prints what a run would use.
 Paths start from `arc/agentic/`.
 

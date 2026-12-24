@@ -6,17 +6,21 @@
 [PDF](dataset.pdf). See the [process flow](#process-flow) of each version or
 the [printable version](process.pdf).
 
-| Command in `arc/`                         | Solver                                                                               | Run logs        |
-| ----------------------------------------- | ------------------------------------------------------------------------------------ | --------------- |
-| `bun run static <id>` or `bun start <id>` | [static](static/), the reference solver: fixed pipeline with direct OpenRouter calls | `logs/`         |
-| `bun run agentic <id>`                    | [agentic](agentic/README.md): an OpenCode agent chooses workbench tools              | `agentic/logs/` |
+| Command in `arc/`                          | Solver                                                                                                | Run logs        |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------- | --------------- |
+| `bun start <id>` or `bun run agentic <id>` | [agentic](agentic/README.md), the default solver: an OpenCode agent chooses workbench tools           | `agentic/logs/` |
+| `bun run static <id>`                      | [static](static/), the reference solver, kept to be read: fixed pipeline with direct OpenRouter calls | `logs/`         |
 
 **Solving a puzzle makes paid model requests.** Omit the ID to use the
-solver's default puzzle. Each solver also has a local `start` script.
-Both use `arc/.env` by default. Set `OPENROUTER_API_KEY` there or in
-the process environment. Existing process variables take precedence.
-The ARC agents make these runs without asking for approval and without a limit
-on their number or cost, under the
+solver's default puzzle: `puzzle_id` in
+[`agentic/arc.config.json`](agentic/arc.config.json), which
+[`/arc-dataset`](#arc-dataset-command) sets to each puzzle it runs, or for
+`static` in [`arc.config.json`](arc.config.json). Each solver also has a local
+`start` script. Both use `arc/.env` by default. Set `OPENROUTER_API_KEY` there
+or in the process environment. Existing process variables take precedence.
+
+The ARC agents run `agentic` without asking for approval and without a limit on
+number or cost. They never run `static` on a puzzle. Both rules are in the
 [ARC instructions](../.claude/rules/arc.instructions.md#paid-runs-need-no-approval).
 
 The former `arc/` solver, later `ref/` and then `v0/`, now lives in `static/`,
@@ -86,8 +90,8 @@ name, for example "Use the arc-improver agent to work on the loop".
 ### Reference solver
 
 The following terminal and pipeline notes describe the reference solver.
-It is now frozen: nothing in `static/` changes any more, and it stays as the
-reference to read and to compare a result with.
+It is frozen and only there to be read: nothing in `static/` changes any more,
+and the ARC agents never run it on a puzzle.
 The implementation in `static/` runs directly on Node.js using
 `tsx`, without generating JavaScript files. Primitive values carry inline
 `string`, `number`, or `boolean` annotations on parameters, including callback
@@ -138,12 +142,10 @@ See OpenRouter's
 and [prompt caching](https://openrouter.ai/docs/guides/best-practices/prompt-caching)
 documentation for the distinction.
 
-`bun start` and `bun run static` load the default `puzzle_id` from the
-workspace [`arc.config.json`](arc.config.json). This setting is independent of
-the agentic solver's [configuration](agentic/arc.config.json).
-[`/arc-dataset`](#arc-dataset-command) sets that default to each puzzle it
-runs. Pass a puzzle ID, for example `bun run start 0d3d703e`,
-to load `data\training\0d3d703e.json`. This makes live OpenRouter calls; type
+`bun run static` loads the default `puzzle_id` from the workspace
+[`arc.config.json`](arc.config.json), which only this solver reads. Pass a
+puzzle ID, for example `bun run static 0d3d703e`, to load
+`data\training\0d3d703e.json`. This makes live OpenRouter calls; type
 checking, linting, and offline inspection do not require model calls.
 
 The fixed pipeline uses the full [instruction library](#instruction-datasets).
@@ -201,12 +203,12 @@ jobs (default `5`) running at a time. Change the workflow-level
 puzzles are listed. These are live, paid OpenRouter solver benchmarks, not
 automated ARC tests.
 
-The `version` input picks the solver that runs the listed puzzles: `static`,
-the default, or `agentic`. The run's name and the heading of its table name
+The `version` input picks the solver that runs the listed puzzles: `agentic`,
+the default, or `static`. The run's name and the heading of its table name
 the version. From the command line, this starts a run of the agentic solver:
 
 ```powershell
-gh workflow run arc.yml -f version=agentic
+gh workflow run arc.yml
 ```
 
 The agentic solver allows a run one hour, so the workflow's thirty minutes end
@@ -3681,9 +3683,11 @@ to take one training puzzle through the workflow in its
    evaluation stages as a single-proposal request, using the existing UCB1
    proposal-strategy learner. The dataset is then written with the frozen
    candidate's runtime.
-3. `bun start <puzzle-id>` runs once, with that candidate's runtime when there
-   is one, while the workflow waits up to 30 minutes for it. Exit status `0` is
-   an exact match; a run still going at 30 minutes is killed and does not pass.
+3. The default solver, `agentic`, runs the puzzle once, with that candidate's
+   runtime when there is one and with an OpenCode home and log directory of its
+   own, while the workflow waits up to 30 minutes for it. Exit status `0` is an
+   exact match; a run still going at 30 minutes is killed and does not pass.
+   The workflow never runs `static`.
 4. The requested NUC follows the automatic acceptance rule. A compile error, a
    failing test or a backward-compatibility break rejects it. Otherwise an
    exact match or an evaluator acceptance makes it Accepted, and any other
@@ -3700,8 +3704,8 @@ to take one training puzzle through the workflow in its
    - It is never run against the puzzle. It is decided on its evaluation
      under the automatic acceptance rule, and it has its own
      `NUC <number> <Title>` commit.
-6. The workflow sets `puzzle_id` in `arc.config.json` before the run without
-   changing any solver's TypeScript.
+6. The workflow sets `puzzle_id` in `agentic/arc.config.json` before the run
+   without changing any solver's TypeScript.
    When the dataset, the candidate, or the run shows that the solver needs a
    change, the final report suggests it for review.
 7. The workflow then creates or updates the puzzle's progress record,
@@ -3769,7 +3773,7 @@ JSON document. Responses are validated before symbolic execution or composition.
 
 Run `bun run tools` in `static/` and open **http://127.0.0.1:3000**. This builds the browser
 TypeScript and starts a local server; no API keys or additional dependencies are
-needed. The existing ARC example remains available through `bun run start`.
+needed. Puzzles are solved separately, with `bun start` in `arc/`.
 Set `PORT` to use a different port.
 
 Choose or drop a `.jsonl` or `.ndjson` file containing one valid JSON value per
@@ -3867,7 +3871,7 @@ config:
 flowchart LR
     subgraph START["Start · static/arc.ts, static/src/flow.ts"]
         direction TB
-        cmd(["In arc/: bun start &lt;id&gt;<br/>or bun run static &lt;id&gt;"])
+        cmd(["In arc/: bun run static &lt;id&gt;"])
         main["CODE · <b>main</b><br/>Reads the environment file and the ID. Without one: puzzle_id of arc.config.json"]
         log["CODE · <b>start</b><br/>PipelineLog saves logs/&lt;id&gt;.log.json at every step and archives the last log in logs/history"]
         load["CODE · <b>arc_dataset.load</b><br/>data/training/&lt;id&gt;.json: all training pairs, the first test pair"]
@@ -4015,7 +4019,7 @@ config:
 flowchart LR
     subgraph START["Start · agentic/arc.ts, agentic/src/flow.ts"]
         direction TB
-        cmd(["In arc/: bun run agentic &lt;id&gt;"])
+        cmd(["In arc/: bun start &lt;id&gt;<br/>or bun run agentic &lt;id&gt;"])
         conf["CODE · <b>loadConfig</b><br/>agentic/arc.config.json or<br/>--config, checked by agentic/src/config/schema.ts. Without an ID: its puzzle_id"]
         jour["CODE · <b>createJournal</b><br/>Journal saves agentic/logs/&lt;id&gt;.log.json at every event and archives the last log in agentic/logs/history"]
         env["CODE · <b>loadEnvironment</b><br/>Reads the environment file that the settings name"]
@@ -4672,7 +4676,7 @@ different, missing, or extra cell adds one to the score: `0` means an exact
 match, and higher scores are worse. An extra empty row counts as one shape
 mismatch.
 
-`bun run start` exits with the same score, so a caller can check the exit
+A run exits with the same score, so a caller can check the exit
 status: `0` means an exact match. Exit statuses keep only eight bits, so scores
 above 255 exit with `255` instead of wrapping around to `0`. A failed run
 prints its error to standard error and exits with `1`.

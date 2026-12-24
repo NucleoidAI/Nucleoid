@@ -406,8 +406,9 @@ your own: that run is the first run of your dataset. Otherwise, once the
 offline checks pass, make as many solver runs as help to verify the dataset or
 an idea about it. They need no approval and have no limit on number or cost,
 under the ARC instructions'
-[rule](../rules/arc.instructions.md#paid-runs-need-no-approval). Make each run
-in a scratch copy of `arc/`, and report it with its result:
+[rule](../rules/arc.instructions.md#paid-runs-need-no-approval). Run `agentic`,
+the default solver, and never `static`. Make each run in a scratch copy of
+`arc/`, and report it with its result:
 
 - Copy no environment file, nor anything else that Git ignores. Name a copy of
   the Nucleoid executable in `NUCLEOID_EXECUTABLE`, since the copied code does

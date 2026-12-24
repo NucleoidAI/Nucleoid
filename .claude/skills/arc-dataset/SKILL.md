@@ -46,14 +46,14 @@ for an audit, a repair or added test pairs of existing datasets, do only that:
 ## Keep the solver unchanged
 
 Never change the solvers in `arc/`: no `.ts` file there, such as
-`static/arc.ts` or `static/src/flow.ts`, is added, edited, or removed, nothing
+`agentic/arc.ts` or `agentic/src/flow.ts`, is added, edited, or removed, nothing
 in `agentic/agent/`, the agent's instructions and its model settings, changes,
-and neither does any setting in `arc.config.json` except the solver's default
-puzzle, which the [run step](#run-the-puzzle) sets. Orchestrate the approach
-between the `arc-dataset` agent and `/nuc-proposal` alone. In `arc/`, only six
-things change: the puzzle's dataset and its README paragraph, both written by
-that agent, the dataset PDF `arc/dataset.pdf`, which it regenerates with
-`bun --no-env-file run dataset:pdf`, that default, the
+and neither does any setting in `agentic/arc.config.json` except the solver's
+default puzzle, which the [run step](#run-the-puzzle) sets. Orchestrate the
+approach between the `arc-dataset` agent and `/nuc-proposal` alone. In `arc/`,
+only six things change: the puzzle's dataset and its README paragraph, both
+written by that agent, the dataset PDF `arc/dataset.pdf`, which it regenerates
+with `bun --no-env-file run dataset:pdf`, that default, the
 [dataset grammar](#keep-the-dataset-grammar) `arc/arc.ebnf`, and the puzzle's
 [progress record](#document-the-progress) in `arc/docs/`. A NUC candidate
 changes nothing there. When the solver would need a change, finish the process
@@ -164,9 +164,10 @@ to every `arc-dataset` agent too. A quote is a single- or double-quoted string
 literal that the runtime lexer reads in a code field, `class_declaration`,
 `declarations` or an instance's `implementation`; the JSON file's own quotes and
 `#` comments are not quotes. The dataset writes a literal as a bare word
-wherever the run's runtime, run as `arc/static/src/lib/nucleoid.ts` runs it,
-reads that word as the same value, as NUC 86, NUC 93 and NUC 94 read `right` in
-`if $Object.repeat_direction is right:`, `$Object.repeat_direction is right` and
+wherever the run's runtime, run as `arc/agentic/src/nucleoid/process.ts` runs
+it, reads that word as the same value, as NUC 86, NUC 93 and NUC 94 read
+`right` in `if $Object.repeat_direction is right:`,
+`$Object.repeat_direction is right` and
 `$Object.repeat_direction is right if $Object.wide else down`. The arc-dataset
 profile's quoted default, `kind: str = 'default'`, is a quote that accepted
 Nucleoid cannot do without, because it rejects a bare parameter default with
@@ -328,11 +329,14 @@ The only other NUC an invocation prepares is its
 
 ## Run the puzzle
 
+Every run is a run of `agentic`, the default solver. Never run `static` on a
+puzzle, not even to compare a result with.
+
 Before the run, make the puzzle the solver's default puzzle: in
-`arc/arc.config.json`, replace only the value of `puzzle_id` with the puzzle
-ID, keeping every other line, and record the previous value in the session
-workspace. A bare `bun start` then loads this puzzle. The default only selects
-that puzzle; it is not solver logic, and the run below names its puzzle
+`arc/agentic/arc.config.json`, replace only the value of `puzzle_id` with the
+puzzle ID, keeping every other line, and record the previous value in the
+session workspace. A bare `bun start` then loads this puzzle. The default only
+selects that puzzle; it is not solver logic, and the run below names its puzzle
 explicitly, so setting it changes nothing around the run. A skipped run leaves
 the default unchanged.
 
@@ -340,13 +344,23 @@ The scored run is one live solver run, which makes paid OpenRouter calls. It
 needs no approval, under the ARC instructions'
 [rule](../../rules/arc.instructions.md#paid-runs-need-no-approval): never ask
 before it. With dependencies installed from the committed lockfile, run
-`bun start <puzzle-id>` from `arc/` under a 30-minute limit. In PowerShell 7.4
-or later:
+`agentic` on the puzzle from `arc/` under a 30-minute limit.
+
+Give the run a configuration of its own: a copy of
+`arc/agentic/arc.config.json` that changes only `paths.logs` and
+`conductor.options.home`, both to new directories in the session workspace.
+Runs that [share a home](../../../arc/agentic/README.md#the-agent) get into each
+other's sessions, and the logs in the checkout are the user's. In PowerShell
+7.4 or later:
 
     "runner $PID"
+    $config = Get-Content -Raw agentic\arc.config.json | ConvertFrom-Json
+    $config.paths.logs = '<workspace>\run-logs'
+    $config.conductor.options.home = '<workspace>\run-home'
+    $config | ConvertTo-Json -Depth 10 | Set-Content '<workspace>\run.config.json'
     $options = @{
       FilePath = 'bun'
-      ArgumentList = 'start', '<puzzle-id>'
+      ArgumentList = '--no-env-file', 'run', 'agentic', '<puzzle-id>', '--config', '"<workspace>\run.config.json"'
       NoNewWindow = $true
       PassThru = $true
       RedirectStandardOutput = '<workspace>\run.log'
@@ -359,8 +373,8 @@ or later:
 
 With a NUC candidate, replace `$null` with its copied executable, which sets
 `NUCLEOID_EXECUTABLE` for that process only; without one, `$null` keeps an
-inherited value out of the run. Both logs stay in the session workspace, and
-the status is the process's own, not a pipeline's.
+inherited value out of the run. The output, the log and the home stay in the
+session workspace, and the status is the process's own, not a pipeline's.
 
 Wait for the run inside this invocation. Never end, return, or report while it
 runs. If one tool call cannot block for 30 minutes, start the lines above in
@@ -375,18 +389,24 @@ process tree.
   error.
 - `timed out`: not passed, with no difference score. Report the timeout.
 
+The log is `<workspace>\run-logs\<puzzle-id>.log.json`. Read it with a script
+that prints only what the report needs: `status`, `error`,
+`outcome.difference`, the number of `calls`, and `agent.usage`.
+
 The scored run happens once. Never rerun for a pass, including after a
 timeout, or change the provider, model, sampling, prompts, solver code,
-dataset, or candidate around the run. The output shows the expected test grid:
-keep it in the session workspace, never give it or anything taken from it to
-an agent, and never use it to revise the dataset or candidate.
+dataset, or candidate around the run. The output and the log show the expected
+test grid: keep them in the session workspace, never give them or anything
+taken from them to an agent, and never use them to revise the dataset or
+candidate.
 
 A run that never reached the model, such as one that stops on a missing key or
 dependency, scored nothing: fix its cause and make the scored run. After the
 scored run, make as many further runs as help to verify the proposal, in the
-same way, without asking and with no limit on number or cost. Record each in
-the progress record with its exit status and difference. No further run
-replaces the scored run, which alone decides the outcome.
+same way and each with a configuration of its own, without asking and with no
+limit on number or cost. Record each in the progress record with its exit
+status and difference. No further run replaces the scored run, which alone
+decides the outcome.
 
 ## Decide the outcome
 
@@ -444,8 +464,8 @@ Whenever a quote is used in `arc/dataset/`, trigger `/nuc-proposal` to
 propose a version without it. After the outcome is decided and recorded, list
 every [quote](#write-the-dataset) in the datasets that `arc/dataset/`
 holds at `HEAD` and in this invocation's kept dataset. Check each one's bare
-spelling with the accepted runtime, run as `arc/static/src/lib/nucleoid.ts`
-runs it:
+spelling with the accepted runtime, run as
+`arc/agentic/src/nucleoid/process.ts` runs it:
 
 - **Already bare:** the bare word reads the same value, so the dataset should
   drop the quote. This invocation's dataset was checked before the run.
@@ -608,8 +628,9 @@ nothing.
 2. Stage, by explicit path, only what this invocation changed and kept in the
    primary checkout: `arc/dataset/dataset.<puzzle-id>.json`, its paragraph in
    `arc/README.md`, its entry in `.github/workflows/arc.yml`, the default puzzle
-   in `arc/arc.config.json` while it names this puzzle, `arc/arc.ebnf` when the
-   [grammar step](#keep-the-dataset-grammar) changed it, `arc/dataset.pdf`,
+   in `arc/agentic/arc.config.json` while it names this puzzle, `arc/arc.ebnf`
+   when the [grammar step](#keep-the-dataset-grammar) changed it,
+   `arc/dataset.pdf`,
    regenerated with `bun --no-env-file run dataset:pdf` right before staging,
    and `arc/docs/ARC-NUC-<puzzle-id>.md`. A withdrawn dataset, and the paragraph
    and entry withdrawn with it, stay out. The PDF shows every dataset, so when
@@ -620,7 +641,8 @@ nothing.
    hunks, for example by applying its own diff with `git apply --cached`; if
    they cannot be separated, leave the path out and report it. Never use
    `git add -A`, `git add .`, or `git commit -a`, and never stage session
-   artifacts, run logs, `arc/logs/`, or anything from a candidate worktree.
+   artifacts, run logs, `arc/logs/`, `arc/agentic/logs/`, or anything from a
+   candidate worktree.
 3. Commit with an imperative subject that names the puzzle and what changed,
    as the existing ARC commits do, such as
    `Add ARC dataset for puzzle <puzzle-id>` for a new dataset or

@@ -417,7 +417,7 @@ the puzzle's one solver run against the frozen candidate, as the
 under the [automatic acceptance rule](#automatic-acceptance-caller-only):
 
 - A failed hard criterion: Rejected, whatever the run shows.
-- Otherwise, `bun start <puzzle-id>` exits with `0`, an exact match: Accepted,
+- Otherwise, that run of `agentic` exits with `0`, an exact match: Accepted,
   regardless of the evaluator's decision.
 - Otherwise, any other exit status, a timeout at the skill's 30-minute limit,
   or no run: Accepted when the evaluator's overall decision is Accepted, and

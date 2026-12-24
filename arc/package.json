@@ -3,9 +3,9 @@
   "private": true,
   "workspaces": ["static", "agentic"],
   "scripts": {
-    "start": "bun --no-env-file run --cwd static start",
-    "static": "bun --no-env-file run --cwd static start",
+    "start": "bun --no-env-file run --cwd agentic start",
     "agentic": "bun --no-env-file run --cwd agentic start",
+    "static": "bun --no-env-file run --cwd static start",
     "dataset:pdf": "bun --no-env-file run --cwd static dataset:pdf",
     "typecheck": "bun --no-env-file run --filter \"nuc-arc-*\" typecheck",
     "lint": "bun --no-env-file run --filter \"nuc-arc-*\" lint"

@@ -5,27 +5,36 @@ applyTo: "**"
 # ARC project and solver proposals
 
 These rules apply when working on `arc/`, its LLM exchanges, or its associated
-ARC records. The solver in `arc/agentic/` lets an agent manage its flow:
-`arc/agentic/src/flow.ts` opens a workbench of tools on the puzzle, and an
-OpenCode agent, whose instructions are `arc/agentic/agent/agents/solver.md`,
-decides which tool comes next. [arc/README.md](../../arc/README.md) describes
-it.
+ARC records. The solver in `arc/agentic/` is the default solver: every run uses
+it, and wherever no solver is named, `agentic` is meant. It lets an agent
+manage its flow: `arc/agentic/src/flow.ts` opens a workbench of tools on the
+puzzle, and an OpenCode agent, whose instructions are
+`arc/agentic/agent/agents/solver.md`, decides which tool comes next.
+[arc/README.md](../../arc/README.md) describes it.
 
 The solver in `arc/static/` is the reference solver, a fixed pipeline whose
-code decides each step and calls the model itself. **It is frozen.** Until the
-user lifts the freeze, no agent changes anything in `arc/static/`: no code,
-prompt, setting or package file, and not for a fix, a rename or formatting
-either. Changes to a solver go to `arc/agentic/`, and a task or a fix that
-would need a change in `arc/static/` is reported instead of made. Use it as a
-reference: read it to see how a step is done, and run it to compare a result
-with.
+code decides each step and calls the model itself. **It is frozen, and it is
+only there to be read.** Until the user lifts this, every agent follows three
+rules:
+
+- **Read it** to see how a step is done.
+- **Never run it on a puzzle.** Each such run makes paid model calls. Make none
+  as a scored or a further run, none to compare a result with, and none through
+  the ARC Benchmark workflow.
+- **Never change it.** Nothing in `arc/static/` changes: no code, prompt,
+  setting or package file, and not for a fix, a rename or formatting either.
+  Changes to a solver go to `arc/agentic/`, and a task or a fix that would need
+  a change in `arc/static/` is reported instead of made.
+
+The scripts that solve no puzzle, such as `dataset:pdf`, type checking and
+linting, still use its files.
 
 Run an ARC proposal with `/arc-dataset [<puzzle-id>]`, which selects a default
 puzzle when the ID is omitted. The
 [`arc-dataset` agent](../agents/arc-dataset.agent.md) that it launches writes
 the puzzle's instruction dataset, any Nucleoid enhancement that dataset
 requires goes through the NUC stages, and its outcome follows the automatic
-acceptance rule, with one solver run whose exact match makes it Accepted.
+acceptance rule, with one `agentic` run whose exact match makes it Accepted.
 Whenever a quote is used in `arc/dataset/`, the command also triggers
 `/nuc-proposal` to propose a version without it, under the
 [skill's quote step](../skills/arc-dataset/SKILL.md#propose-quote-free-spellings);
@@ -45,11 +54,11 @@ is done, it commits and pushes its own changes under the
 it does just that and commits nothing.
 `/arc-dataset` never changes the solver in `arc/`, neither its TypeScript nor
 its agent in `arc/agentic/agent/`, except that it sets the default `puzzle_id`
-in `arc/arc.config.json` to the puzzle it runs; that default only selects the
-puzzle for a bare `bun start` and is not solver logic. It orchestrates its
-approach between the `arc-dataset` agent and `/nuc-proposal` and, when the
-solver would need a change, suggests that change at the end of the process.
-Agent-configuration changes alone do not launch a solver run.
+in `arc/agentic/arc.config.json` to the puzzle it runs; that default only
+selects the puzzle for a bare `bun start` and is not solver logic. It
+orchestrates its approach between the `arc-dataset` agent and `/nuc-proposal`
+and, when the solver would need a change, suggests that change at the end of
+the process. Agent-configuration changes alone do not launch a solver run.
 
 The [`arc-improver` agent](../agents/arc-improver.agent.md) improves the
 solver in `arc/agentic/`: its loop, its data flow, its validation and its use
@@ -80,7 +89,7 @@ makes it: bring that solver's diagram and its notes in step with the code, then
 regenerate the PDF with the
 [README's procedure](../../arc/README.md#printable-version). The PDF stays as
 it is only when the diagram still shows the changed code correctly, and the
-report then says so.
+report then says so. A new default `puzzle_id` changes no diagram.
 
 Every ARC-requested NUC uses the existing proposal-strategy UCB1 bandit under
 the [arc-dataset skill](../skills/arc-dataset/SKILL.md#learn-the-nuc-proposal-strategy).
@@ -204,17 +213,19 @@ of its evaluation, and otherwise it is Accepted or Automatic-Accepted; only a
 failed hard criterion rejects it, under the
 [ARC-requested proposal rule](proposals.instructions.md#arc-requested-proposals-caller-only).
 Do not read or expose credentials, or alter provider/model settings merely to
-manufacture a passing result. Paid LLM calls need no approval and have no
-limit, under the section below.
+manufacture a passing result. Paid runs of `agentic` need no approval and have
+no limit, under the section below.
 
 ## Paid runs need no approval
 
-Every ARC agent makes paid model calls without asking the user:
+Every ARC agent makes paid runs of `agentic` without asking the user:
 `/arc-dataset`, the `arc-dataset` agent behind it, `arc-improver`, and any
 other agent that does ARC work under these rules. The user authorizes these
-calls in advance. No agent asks for approval before one, waits for it, or
+runs in advance. No agent asks for approval before one, waits for it, or
 hands the question back to its caller.
 
+- **Run `agentic` only.** The approval covers no run of `static`, which no
+  agent runs on a puzzle.
 - **Make as many as possible.** The user sets no limit on the number of paid
   runs or on what they cost. Never ration them, stop early to save them, or
   set a budget of your own. Make every run that helps to verify the proposal or
