@@ -1,9 +1,9 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 const MODEL: &str = "class Room\n$Room.area = $Room.width * $Room.depth";
 const QUERY: &str = "r = Room(width=2, depth=3)\nr.area";
-const USAGE: &str = "Usage: nucleoid [OPTIONS] [FILE]";
+const OPTIONS: &str = "[OPTIONS] [FILE]";
 
 struct Workspace {
     root: PathBuf,
@@ -41,6 +41,12 @@ impl Drop for Workspace {
 
 fn text(bytes: &[u8]) -> &str {
     std::str::from_utf8(bytes).unwrap()
+}
+
+fn usage(arguments: &str) -> String {
+    let binary = Path::new(env!("CARGO_BIN_EXE_nucleoid"));
+    let name = binary.file_name().and_then(|name| name.to_str()).unwrap();
+    format!("Usage: {name} {arguments}")
 }
 
 #[track_caller]
@@ -266,11 +272,11 @@ fn help_and_usage_keep_their_accepted_text() {
     let help = workspace.run(&["--help"]);
     assert!(help.status.success(), "{help:?}");
     let help = text(&help.stdout);
-    assert!(help.contains(USAGE), "{help}");
+    assert!(help.contains(&usage(OPTIONS)), "{help}");
     assert!(!help.contains("FILES"), "{help}");
     let output = workspace.run(&["--unknown"]);
     assert_eq!(output.status.code(), Some(2), "{output:?}");
-    assert!(text(&output.stderr).contains(USAGE), "{output:?}");
+    assert!(text(&output.stderr).contains(&usage(OPTIONS)), "{output:?}");
 }
 
 #[test]

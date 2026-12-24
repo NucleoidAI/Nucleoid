@@ -383,12 +383,17 @@ fn the_path_is_the_rest_of_the_line_relative_to_the_working_directory() {
     let workspace = Workspace::new("paths");
     workspace.file("sub/x.nuc", "x = 41\nx + 1\n");
     workspace.file("dir with space/my model.nuc", MODEL);
-    workspace.file("\"quoted\".nuc", "q = 7\n");
+    let quoted = if cfg!(windows) {
+        "'quoted'.nuc"
+    } else {
+        "\"quoted\".nuc"
+    };
+    workspace.file(quoted, "q = 7\n");
     let absolute = workspace.path("sub/x.nuc");
     let (stdout, stderr) = workspace.session(
         &[],
         &format!(
-            ".load sub/x.nuc\n.load ./sub/../model.nuc\n.load {}\n   .load     sub/x.nuc   \n.load\tsub/x.nuc\n.load dir with space/my model.nuc\n.load \"quoted\".nuc\n.load \"model.nuc\"\n",
+            ".load sub/x.nuc\n.load ./sub/../model.nuc\n.load {}\n   .load     sub/x.nuc   \n.load\tsub/x.nuc\n.load dir with space/my model.nuc\n.load {quoted}\n.load \"model.nuc\"\n",
             absolute.display()
         ),
     );

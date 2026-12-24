@@ -60,14 +60,32 @@ const DOCUMENTS: &[Document] = &[
     },
 ];
 
+const WINDOWS_MAIN_STACK_BYTES: u32 = 8 * 1024 * 1024;
+
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
     println!("cargo::rerun-if-changed=build_statements.rs");
     println!("cargo::rerun-if-env-changed=UPDATE_SPEC_TESTS");
+    reserve_windows_main_stack();
 
     let out = env::var("OUT_DIR").expect("cargo sets OUT_DIR for build scripts");
     write_spec_tests(&out);
     write_docs_tests(&out);
+}
+
+fn reserve_windows_main_stack() {
+    let target = |key: &str| {
+        env::var(key).unwrap_or_else(|error| panic!("cargo sets {key} for build scripts: {error}"))
+    };
+    if target("CARGO_CFG_TARGET_OS") != "windows" {
+        return;
+    }
+    let option = if target("CARGO_CFG_TARGET_ENV") == "msvc" {
+        "/STACK:"
+    } else {
+        "-Wl,--stack,"
+    };
+    println!("cargo::rustc-link-arg-bins={option}{WINDOWS_MAIN_STACK_BYTES}");
 }
 
 fn write_docs_tests(out: &str) {

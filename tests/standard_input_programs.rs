@@ -1,9 +1,9 @@
 use std::io::{ErrorKind, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 const MODEL: &str = "class Room\n$Room.area = $Room.width * $Room.depth";
-const USAGE: &str = "Usage: nucleoid [OPTIONS] [FILE]";
+const OPTIONS: &str = "[OPTIONS] [FILE]";
 const NONE: &[&str] = &[];
 const BANNER: &str = "🌿 Nucleoid - Logic Language for World Models\n🌎 Inspired by Nature\nType .help for available commands.\n";
 const GRAPH: &str =
@@ -69,6 +69,19 @@ impl Drop for Workspace {
 
 fn text(bytes: &[u8]) -> &str {
     std::str::from_utf8(bytes).unwrap()
+}
+
+fn usage(arguments: &str) -> String {
+    let binary = Path::new(env!("CARGO_BIN_EXE_nucleoid"));
+    let name = binary.file_name().and_then(|name| name.to_str()).unwrap();
+    format!("Usage: {name} {arguments}")
+}
+
+fn usage_error(message: &str, arguments: &str) -> String {
+    format!(
+        "error: {message}\n\n{}\n\nFor more information, try '--help'.\n",
+        usage(arguments)
+    )
 }
 
 #[track_caller]
@@ -196,7 +209,10 @@ fn check_takes_standard_input() {
         &workspace.run(&["--check"], "x = 1"),
         2,
         "",
-        "error: the following required arguments were not provided:\n  <FILE>\n\nUsage: nucleoid --check <FILE>\n\nFor more information, try '--help'.\n",
+        &usage_error(
+            "the following required arguments were not provided:\n  <FILE>",
+            "--check <FILE>",
+        ),
     );
 }
 
@@ -421,7 +437,10 @@ fn the_flag_takes_no_value_and_may_not_repeat() {
         &workspace.run(&["--stdin", "--stdin"], "1"),
         2,
         "",
-        "error: the argument '--stdin' cannot be used multiple times\n\nUsage: nucleoid [OPTIONS] [FILE]\n\nFor more information, try '--help'.\n",
+        &usage_error(
+            "the argument '--stdin' cannot be used multiple times",
+            OPTIONS,
+        ),
     );
     let output = workspace.run(&["--stdin=1"], "1");
     assert_eq!(output.status.code(), Some(2), "{output:?}");
@@ -480,7 +499,7 @@ fn help_lists_the_flag_after_check() {
     let help = workspace.run(&["--help"], "");
     assert!(help.status.success(), "{help:?}");
     let help = text(&help.stdout);
-    assert!(help.contains(USAGE), "{help}");
+    assert!(help.contains(&usage(OPTIONS)), "{help}");
     let mut lines = help.lines().map(str::trim_start);
     assert!(lines.any(|line| line.starts_with("--check ")), "{help}");
     let (option, description) = lines

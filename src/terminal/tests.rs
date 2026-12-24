@@ -2093,11 +2093,14 @@ fn load_errors_change_nothing_and_escape_control_characters() {
 
 #[test]
 fn a_load_line_in_an_input_of_several_lines_is_source() {
-    let files = LoadFiles::new("several-lines");
-    let model = files.file("model.nuc", b"m = 1\n");
+    let model = "tests/fixtures/bare-super.nuc";
+    assert!(std::path::Path::new(model).is_file());
     let mut app = App::new(false, false);
     let mut runtime = Runtime::new();
-    for source in [format!(".load {model}\nm"), format!("m\n.load {model}")] {
+    for source in [
+        format!(".load {model}\nseed"),
+        format!("seed\n.load {model}"),
+    ] {
         run(&mut app, &mut runtime, &source);
         let entry = app.entries.last().unwrap();
         assert_eq!(entry.source, source);

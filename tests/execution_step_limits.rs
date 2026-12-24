@@ -633,6 +633,12 @@ fn runs_without_the_flag_keep_their_results_and_existing_limits() {
             "",
             "TypeError: Maximum expression depth exceeded (line 2, column 1)\n",
         ),
+        (
+            "class C(n):\n    this.next = C(n - 1)\nC(200)",
+            1,
+            "",
+            "TypeError: Maximum expression depth exceeded (line 3, column 1)\n",
+        ),
     ] {
         for options in [&[][..], &["--max-steps", "18446744073709551615"][..]] {
             let output = file.run(source, options);
