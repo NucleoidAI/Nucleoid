@@ -1,7 +1,7 @@
 {
   "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, color: int):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.color is color",
   "declarations": [
-    "if $Object.kind is l7544:\n    $Object.color is 1"
+    "if $Object.kind is l9100 and $Object.volume is 1:\n    $Object.color is 1"
   ],
   "output_canvas": "EXACT",
   "dataset": [
@@ -45,9 +45,9 @@
             [0, 0, 0],
             [1, 0, 0]
           ],
-          "implementation": "o1e6daad96638 is Object(kind=l7544, x=0, y=2, width=1, height=1, orientation=0, volume=1, color=2)",
-          "input_value": {"color":2,"height":1,"id":"o1e6daad96638","kind":"l7544","orientation":0,"volume":1,"width":1,"x":0,"y":2},
-          "output_value": {"color":1,"height":1,"id":"o1e6daad96638","kind":"l7544","orientation":0,"volume":1,"width":1,"x":0,"y":2}
+          "implementation": "o1e6daad96638 is Object(kind=l9100, x=0, y=2, width=1, height=1, orientation=0, volume=1, color=2)",
+          "input_value": {"color":2,"height":1,"id":"o1e6daad96638","kind":"l9100","orientation":0,"volume":1,"width":1,"x":0,"y":2},
+          "output_value": {"color":1,"height":1,"id":"o1e6daad96638","kind":"l9100","orientation":0,"volume":1,"width":1,"x":0,"y":2}
         }
       ]
     },
@@ -97,9 +97,9 @@
             [0, 0, 0, 1],
             [0, 0, 0, 0]
           ],
-          "implementation": "o25501b8d9ec6 is Object(kind=l7544, x=3, y=2, width=1, height=1, orientation=0, volume=1, color=2)",
-          "input_value": {"color":2,"height":1,"id":"o25501b8d9ec6","kind":"l7544","orientation":0,"volume":1,"width":1,"x":3,"y":2},
-          "output_value": {"color":1,"height":1,"id":"o25501b8d9ec6","kind":"l7544","orientation":0,"volume":1,"width":1,"x":3,"y":2}
+          "implementation": "o25501b8d9ec6 is Object(kind=l9100, x=3, y=2, width=1, height=1, orientation=0, volume=1, color=2)",
+          "input_value": {"color":2,"height":1,"id":"o25501b8d9ec6","kind":"l9100","orientation":0,"volume":1,"width":1,"x":3,"y":2},
+          "output_value": {"color":1,"height":1,"id":"o25501b8d9ec6","kind":"l9100","orientation":0,"volume":1,"width":1,"x":3,"y":2}
         },
         {
           "instance_name": "o1f38b55f168b",
@@ -115,9 +115,9 @@
             [0, 0, 0, 0],
             [0, 1, 0, 0]
           ],
-          "implementation": "o1f38b55f168b is Object(kind=l7544, x=1, y=3, width=1, height=1, orientation=0, volume=1, color=2)",
-          "input_value": {"color":2,"height":1,"id":"o1f38b55f168b","kind":"l7544","orientation":0,"volume":1,"width":1,"x":1,"y":3},
-          "output_value": {"color":1,"height":1,"id":"o1f38b55f168b","kind":"l7544","orientation":0,"volume":1,"width":1,"x":1,"y":3}
+          "implementation": "o1f38b55f168b is Object(kind=l9100, x=1, y=3, width=1, height=1, orientation=0, volume=1, color=2)",
+          "input_value": {"color":2,"height":1,"id":"o1f38b55f168b","kind":"l9100","orientation":0,"volume":1,"width":1,"x":1,"y":3},
+          "output_value": {"color":1,"height":1,"id":"o1f38b55f168b","kind":"l9100","orientation":0,"volume":1,"width":1,"x":1,"y":3}
         }
       ]
     },
@@ -173,9 +173,9 @@
             [0, 0, 0, 0],
             [0, 0, 0, 0]
           ],
-          "implementation": "oad68b8b35cca is Object(kind=l7544, x=3, y=2, width=1, height=1, orientation=0, volume=1, color=2)",
-          "input_value": {"color":2,"height":1,"id":"oad68b8b35cca","kind":"l7544","orientation":0,"volume":1,"width":1,"x":3,"y":2},
-          "output_value": {"color":1,"height":1,"id":"oad68b8b35cca","kind":"l7544","orientation":0,"volume":1,"width":1,"x":3,"y":2}
+          "implementation": "oad68b8b35cca is Object(kind=l9100, x=3, y=2, width=1, height=1, orientation=0, volume=1, color=2)",
+          "input_value": {"color":2,"height":1,"id":"oad68b8b35cca","kind":"l9100","orientation":0,"volume":1,"width":1,"x":3,"y":2},
+          "output_value": {"color":1,"height":1,"id":"oad68b8b35cca","kind":"l9100","orientation":0,"volume":1,"width":1,"x":3,"y":2}
         },
         {
           "instance_name": "obc9c0b92cabd",
@@ -239,9 +239,9 @@
             [0, 0, 1],
             [0, 0, 0]
           ],
-          "implementation": "obe13badd8d02 is Object(kind=l7544, x=2, y=1, width=1, height=1, orientation=0, volume=1, color=2)",
-          "input_value": {"color":2,"height":1,"id":"obe13badd8d02","kind":"l7544","orientation":0,"volume":1,"width":1,"x":2,"y":1},
-          "output_value": {"color":1,"height":1,"id":"obe13badd8d02","kind":"l7544","orientation":0,"volume":1,"width":1,"x":2,"y":1}
+          "implementation": "obe13badd8d02 is Object(kind=l9100, x=2, y=1, width=1, height=1, orientation=0, volume=1, color=2)",
+          "input_value": {"color":2,"height":1,"id":"obe13badd8d02","kind":"l9100","orientation":0,"volume":1,"width":1,"x":2,"y":1},
+          "output_value": {"color":1,"height":1,"id":"obe13badd8d02","kind":"l9100","orientation":0,"volume":1,"width":1,"x":2,"y":1}
         },
         {
           "instance_name": "o4ace527b651c",
@@ -255,9 +255,9 @@
             [0, 0, 0],
             [0, 1, 0]
           ],
-          "implementation": "o4ace527b651c is Object(kind=l7544, x=1, y=2, width=1, height=1, orientation=0, volume=1, color=2)",
-          "input_value": {"color":2,"height":1,"id":"o4ace527b651c","kind":"l7544","orientation":0,"volume":1,"width":1,"x":1,"y":2},
-          "output_value": {"color":1,"height":1,"id":"o4ace527b651c","kind":"l7544","orientation":0,"volume":1,"width":1,"x":1,"y":2}
+          "implementation": "o4ace527b651c is Object(kind=l9100, x=1, y=2, width=1, height=1, orientation=0, volume=1, color=2)",
+          "input_value": {"color":2,"height":1,"id":"o4ace527b651c","kind":"l9100","orientation":0,"volume":1,"width":1,"x":1,"y":2},
+          "output_value": {"color":1,"height":1,"id":"o4ace527b651c","kind":"l9100","orientation":0,"volume":1,"width":1,"x":1,"y":2}
         }
       ]
     },
@@ -313,9 +313,9 @@
             [0, 0, 0, 0],
             [0, 0, 0, 0]
           ],
-          "implementation": "oa32be4a454b3 is Object(kind=l7544, x=3, y=0, width=1, height=1, orientation=0, volume=1, color=2)",
-          "input_value": {"color":2,"height":1,"id":"oa32be4a454b3","kind":"l7544","orientation":0,"volume":1,"width":1,"x":3,"y":0},
-          "output_value": {"color":1,"height":1,"id":"oa32be4a454b3","kind":"l7544","orientation":0,"volume":1,"width":1,"x":3,"y":0}
+          "implementation": "oa32be4a454b3 is Object(kind=l9100, x=3, y=0, width=1, height=1, orientation=0, volume=1, color=2)",
+          "input_value": {"color":2,"height":1,"id":"oa32be4a454b3","kind":"l9100","orientation":0,"volume":1,"width":1,"x":3,"y":0},
+          "output_value": {"color":1,"height":1,"id":"oa32be4a454b3","kind":"l9100","orientation":0,"volume":1,"width":1,"x":3,"y":0}
         },
         {
           "instance_name": "oc1cb2c0fb4f6",
@@ -333,9 +333,9 @@
             [0, 0, 0, 0],
             [0, 0, 0, 0]
           ],
-          "implementation": "oc1cb2c0fb4f6 is Object(kind=l7544, x=2, y=2, width=1, height=1, orientation=0, volume=1, color=2)",
-          "input_value": {"color":2,"height":1,"id":"oc1cb2c0fb4f6","kind":"l7544","orientation":0,"volume":1,"width":1,"x":2,"y":2},
-          "output_value": {"color":1,"height":1,"id":"oc1cb2c0fb4f6","kind":"l7544","orientation":0,"volume":1,"width":1,"x":2,"y":2}
+          "implementation": "oc1cb2c0fb4f6 is Object(kind=l9100, x=2, y=2, width=1, height=1, orientation=0, volume=1, color=2)",
+          "input_value": {"color":2,"height":1,"id":"oc1cb2c0fb4f6","kind":"l9100","orientation":0,"volume":1,"width":1,"x":2,"y":2},
+          "output_value": {"color":1,"height":1,"id":"oc1cb2c0fb4f6","kind":"l9100","orientation":0,"volume":1,"width":1,"x":2,"y":2}
         },
         {
           "instance_name": "oe4ceabb13f0f",
@@ -353,9 +353,9 @@
             [1, 0, 0, 0],
             [0, 0, 0, 0]
           ],
-          "implementation": "oe4ceabb13f0f is Object(kind=l7544, x=0, y=3, width=1, height=1, orientation=0, volume=1, color=2)",
-          "input_value": {"color":2,"height":1,"id":"oe4ceabb13f0f","kind":"l7544","orientation":0,"volume":1,"width":1,"x":0,"y":3},
-          "output_value": {"color":1,"height":1,"id":"oe4ceabb13f0f","kind":"l7544","orientation":0,"volume":1,"width":1,"x":0,"y":3}
+          "implementation": "oe4ceabb13f0f is Object(kind=l9100, x=0, y=3, width=1, height=1, orientation=0, volume=1, color=2)",
+          "input_value": {"color":2,"height":1,"id":"oe4ceabb13f0f","kind":"l9100","orientation":0,"volume":1,"width":1,"x":0,"y":3},
+          "output_value": {"color":1,"height":1,"id":"oe4ceabb13f0f","kind":"l9100","orientation":0,"volume":1,"width":1,"x":0,"y":3}
         },
         {
           "instance_name": "o7bad253a55c4",
