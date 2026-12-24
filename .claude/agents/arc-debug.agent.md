@@ -128,17 +128,19 @@ A run of the conductor `opencode` ends at its accepted `submit`. The conductor
 waits for the `usage` of the request that made that call, at most five
 seconds, and then ends the agent's turn. After the call, `events` therefore
 holds that `usage` and as a rule nothing more, and the last `stage` of a
-completed log is `accepted`. What else follows there is a call the agent
-still made in that wait, or a `tool_failed` with `Tool execution interrupted`
-for a call that the ending cut off; neither is a fault. Older logs go on
-until the agent stopped by itself: the remarks, `status` reads and calls
-refused with `prediction_frozen` that follow a submission there changed
-nothing.
+completed log is then `accepted`. What else follows there happened before
+the ending took effect: a call or a remark the agent still made, with its
+`usage`, or a `tool_failed` with `Tool execution interrupted` for a call
+that the ending cut off, which is then the last `stage`. None of it is a
+fault. Older logs go on until the agent stopped by itself: the remarks,
+`status` reads and calls refused with `prediction_frozen` that follow a
+submission there changed nothing.
 
 1. `puzzle_id`, and `agent`: the `conductor`, `agent` and `model`, the
    optional `session`, `turns` and any `usage` the harness reported. `usage`
-   sums the requests that were answered, up to the one that called `submit`;
-   a request that was cut off when the run ended is not in it.
+   sums the requests that were answered and had their calls carried out, the
+   one that called `submit` among them; a request that was cut off when the
+   run ended is not in it.
 2. `calls[]`: every call that reached the workbench, in order, with `number`,
    `tool`, `arguments`, `result` and `duration` in milliseconds. `"ok": true`
    was carried out. `"ok": false` was refused and changed nothing: it has

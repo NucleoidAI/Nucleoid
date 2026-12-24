@@ -532,7 +532,9 @@ whichever comes first. Once `submit` is accepted, the conductor waits until
 the request that called it has reported its usage, at most five seconds, then
 interrupts the session and closes OpenCode. The interruption cuts off a
 request that is under way, which is at most one, and ends the session for
-good: the next OpenCode in that home does not continue it.
+good: the next OpenCode in that home does not continue it. A call that such
+a request had already started fails with `Tool execution interrupted`, which
+the run shows as an alert.
 
 **`attach`** starts no agent. It prints where the workbench listens and the
 `Authorization` header a request must carry, and waits until some agent has
@@ -696,10 +698,10 @@ the dataset PDF belong to the workspace, not to `agentic`.
   kept figure, such as one that grows, or when the turn rule does not hold.
   A copy has twins only when a witness has its turned cells and its states.
 - **Cost.** An agent takes many model requests for one puzzle, each with the
-  conversation so far. The usage of a run covers the requests that OpenCode
-  saw answered, up to the one that called `submit`. A request that is cut off
-  when the run ends is not in it, and the run cannot tell whether the
-  provider bills that request.
+  conversation so far. The usage of a run sums the requests that were
+  answered and had their calls carried out, the one that called `submit`
+  among them. The request that the end of the run cuts off is not in it,
+  and the run cannot tell whether the provider bills that request.
 
 ## Verification
 
@@ -759,15 +761,17 @@ Past offline checks called no model:
   Nothing reached outside the machine, and no process or directory was left
   behind. A stand-in that reads the status ten more times after `submit`
   cost a run 24 model requests as long as runs waited for the agent to
-  stop. Ending at the submission, each of 14 such runs counted 13 requests,
-  the submitting one among them, and dropped a 14th within 12 milliseconds,
-  with no call and no usage: cut off in 13 runs, and answered to no effect
-  in one. A `submit` refused twice left the run going, and a model that
-  failed after the submission failed the run no more. Of two runs in a row
-  on one home, the second was asked nothing for the session of the first,
-  even with the first run's working directory put back. Closed without the
-  interruption, that session took one request of the second run's model
-  there.
+  stop. Ending at the submission, such a run counts 13 requests, the
+  submitting one among them. Each of 36 runs that ended there made one more
+  request, which was over within 12 milliseconds and came to nothing: cut
+  off in 32 runs and answered too late to count in four. One of those
+  answers had started a call, which the interruption failed with an alert.
+  Nothing reached the workbench after a submission. A `submit` refused
+  twice left the run going, and a model that failed after the submission
+  failed the run no more. Of two runs in a row on one home, the second was
+  asked nothing for the session of the first, even with the first run's
+  working directory put back. Closed without the interruption, that session
+  took one request of the second run's model there.
 - **`attach`.** A protocol client listed the tools, solved a puzzle, and was
   refused without the token, with a browser's `Origin` header, on another
   path and with `GET`.
