@@ -552,7 +552,7 @@ zero.
   `parts.map(part => parts.count(other => other == part))` still fails with
   `ReferenceError: part is not defined`, so other per-item counts still need
   helper rules. No NUC for capturing outer parameters has been proposed.
-- **Version 6 is unscored.** The next `/arc-purposal 5582e5ca` run would score
+- **Version 6 is unscored.** The next `/arc-dataset 5582e5ca` run would score
   it once.
 - **Committed.** `3703f13` committed version 6, its README sentence, and this
   record's update. `99d8621` committed version 5 with its README

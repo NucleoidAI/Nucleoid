@@ -382,12 +382,12 @@ to that evaluation and must not recursively launch another agent.
   `Title` header verbatim, for example `NUC 57 Thin Arrows and Python-Style
   Lambdas`.
 - This applies to single and continuous `/nuc-proposal` outcomes, including
-  cycles coordinated through `/nuc-evaluate`, NUCs that `/arc-purposal`
+  cycles coordinated through `/nuc-evaluate`, NUCs that `/arc-dataset`
   requests and revisited Rejected NUCs.
 - Only the `/nuc-proposal` caller makes these commits and pushes each one
   right after it, under the [git synchronization policy](git.instructions.md).
   `/nuc-evaluate` and every worker agent commit and push nothing, and
-  `/arc-purposal` commits and pushes only its own ARC changes, separately,
+  `/arc-dataset` commits and pushes only its own ARC changes, separately,
   once it is done.
 - State the outcome in the body: `Accepted`, `Automatic-Accepted` or
   `Rejected`, its basis, the hard-criteria evidence, every failed policy check
@@ -407,13 +407,13 @@ to that evaluation and must not recursively launch another agent.
 
 ## ARC-requested proposals (caller only)
 
-`/arc-purposal <puzzle-id>` may request one NUC when the puzzle's
-`arc-dataset` handoff requires a Nucleoid enhancement. Prepare and evaluate it
+`/arc-dataset <puzzle-id>` may request one NUC when the handoff of its
+`arc-dataset` agent requires a Nucleoid enhancement. Prepare and evaluate it
 as a single-proposal request: fresh proposal and evaluation agents, a pinned
 baseline, an isolated candidate that changes nothing under `arc/`, the Rust
 improvement pass when required, and no token comparison. Hold its outcome until
 the puzzle's one solver run against the frozen candidate, as the
-[arc-purposal skill](../skills/arc-purposal/SKILL.md) describes, then decide
+[arc-dataset skill](../skills/arc-dataset/SKILL.md) describes, then decide
 under the [automatic acceptance rule](#automatic-acceptance-caller-only):
 
 - A failed hard criterion: Rejected, whatever the run shows.
@@ -427,7 +427,7 @@ This exact-match basis covers only the NUC that the same invocation requested,
 frozen before its run and integrated unchanged; every other NUC follows the
 automatic acceptance rule directly. That includes the quote-free NUC that an
 invocation prepares after its run, under the
-[arc-purposal skill](../skills/arc-purposal/SKILL.md#propose-quote-free-spellings),
+[arc-dataset skill](../skills/arc-dataset/SKILL.md#propose-quote-free-spellings),
 for quotes in `arc/src/dataset/` that accepted Nucleoid cannot drop: it is
 prepared and evaluated like the requested NUC, with the strategy learner, but
 never run against the puzzle. Its bare words are always on, and the user
@@ -442,9 +442,9 @@ and report, and the run's evidence with the outcome, and never hide the
 evaluator's failures. The run is scored once: never rerun it, or revise the
 dataset or candidate from its output, to reach a pass. The `/nuc-proposal`
 caller steps commit and push that outcome. When the invocation is done,
-`/arc-purposal` commits and pushes its own ARC changes, among them the dataset
+`/arc-dataset` commits and pushes its own ARC changes, among them the dataset
 and progress record, in a separate commit under the
-[arc-purposal skill](../skills/arc-purposal/SKILL.md#commit-and-push).
+[arc-dataset skill](../skills/arc-dataset/SKILL.md#commit-and-push).
 
 ## User-requested proposals (caller only)
 
@@ -470,7 +470,7 @@ finds an existing test removed or weakened. New tests are the cases and
 suites the candidate adds.
 
 This user-request basis covers only NUCs the user requested directly, not
-those that continuous cycles select or `/arc-purposal` requests; every other
+those that continuous cycles select or `/arc-dataset` requests; every other
 NUC follows the automatic acceptance rule directly. Integrate the frozen
 candidate unchanged. Record the basis, the
 evaluator's decision, findings and report, and the test results with the
@@ -521,7 +521,7 @@ session launched an agent.
 
 ## Clear build caches after a single round (caller only)
 
-A single-proposal round, including one that `/arc-purposal` requests, ends by
+A single-proposal round, including one that `/arc-dataset` requests, ends by
 clearing the Cargo build caches the session used, without asking the user,
 who authorizes it in advance. Right after the round's outcome commit is
 pushed, the caller deletes every Cargo target directory the session created,

@@ -639,7 +639,7 @@ zero.
   4-Nov-2026 every `nucleoid.run` call declares `canvas_width` and
   `canvas_height` at the start of its program, and the `d037b0a7`,
   `6150a2bd`, and `44f52bb0` datasets read them there.
-- **Run version 3.** Measuring it takes a new `/arc-purposal 017c7c7b`
+- **Run version 3.** Measuring it takes a new `/arc-dataset 017c7c7b`
   invocation, which authorizes its one run.
 - **Committed.** `a5a793d` committed the dataset, its README paragraph, the
   workflow entry, and this record. The solver's default puzzle in

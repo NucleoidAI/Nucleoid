@@ -503,7 +503,7 @@ and an uncommitted `rand` dependency had changed, so it ran the accepted
 runtime. Its hash was the same before and after the run. Elapsed is the
 solver's own report. The puzzle has not been in an **ARC puzzle report**
 workflow run. Version 2 has not been run; measuring it takes a new
-`/arc-purposal d037b0a7` invocation, which authorizes its one run.
+`/arc-dataset d037b0a7` invocation, which authorizes its one run.
 
 None of these runs measured the orientation version of 6-Nov-2026: the user
 chose offline verification for the batch, so its difference is unknown, not

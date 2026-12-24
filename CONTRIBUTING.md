@@ -150,7 +150,7 @@ with every existing test present and unweakened, and backward compatibility
 with all accepted syntax and behavior. It is `Accepted` when every policy check
 also passes and `Automatic-Accepted` when one fails, such as a token increase
 or an evaluator rejection; the NUC records those policy results. Only a failed
-hard criterion rejects a proposal. A NUC that `/arc-purposal` requests for its
+hard criterion rejects a proposal. A NUC that `/arc-dataset` requests for its
 dataset is Accepted on an exact solver match, while the quote-free NUC it
 prepares after the run, for quotes its datasets cannot drop, is decided on its
 evaluation, with its always-on bare words' one break (an undefined bare word
@@ -640,7 +640,7 @@ exploration, reward-dependent choice, persistence and provenance; they do not
 measure live-learning success or improved proposal quality. This bandit does
 not implement LLM-weight training or full multi-step reinforcement learning.
 
-**ARC caller integration.** `/arc-purposal` requires this existing learner
+**ARC caller integration.** `/arc-dataset` requires this existing learner
 for every NUC it requests, including the quote-free NUC it prepares after a
 run; generic NUC invocations remain opt-in.
 Supply `--strategy-policy <absolute-json-path>` before any trailing `--hint`,
@@ -650,7 +650,7 @@ and all ancestors/evidence. A genesis is never created or reset automatically.
 Missing/invalid policy state pauses before NUC drafting or the solver run.
 A dataset-only invocation has no bandit trial.
 
-The [ARC caller](.claude/skills/arc-purposal/SKILL.md#learn-the-nuc-proposal-strategy)
+The [ARC caller](.claude/skills/arc-dataset/SKILL.md#learn-the-nuc-proposal-strategy)
 freezes a language-level usefulness rubric and selects before dispatching the
 proposer. Its independent evaluator scores and updates before the ARC run,
 using the unchanged reward contract. The caller persists the returned head

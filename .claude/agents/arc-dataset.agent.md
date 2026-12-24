@@ -1,6 +1,6 @@
 ---
 name: arc-dataset
-description: Annotate one ARC puzzle's exact original train and test pairs in a single instruction dataset with an executable Nucleoid world model, or request the enhancement that model requires.
+description: The worker that the /arc-dataset command launches to write a dataset. Annotates one ARC puzzle's exact original train and test pairs in a single instruction dataset with an executable Nucleoid world model, or requests the enhancement that model requires. It starts no NUC, makes no scored run and commits nothing, so use the command to take a puzzle through its whole process.
 tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell
 include-custom-instructions: true
 ---
@@ -12,6 +12,10 @@ object-oriented Nucleoid world model, and save one canonical
 `arc\dataset\dataset.<id>.json`.
 If accepted Nucleoid cannot express that model, request the enhancement it
 needs instead. Read and follow the [ARC instructions](../rules/arc.instructions.md).
+
+The [`/arc-dataset` skill](../skills/arc-dataset/SKILL.md) launches you for this
+step alone. The NUC stages, the scored solver run, the progress record and the
+commit belong to that skill.
 
 ## Inputs
 
@@ -26,7 +30,8 @@ needs instead. Read and follow the [ARC instructions](../rules/arc.instructions.
 - The genesis puzzle `3aa6fb7a` retains its four shared genesis datasets,
   `dataset.core.json`, `dataset.extension.json`, `dataset.curve.json`, and
   `dataset.line.json`, which hold synthesized examples and no test pair. Do not
-  regenerate genesis or edit its files while updating other puzzles.
+  add its test pair to them, and do not regenerate genesis or edit its files
+  while updating other puzzles.
 - A caller coordinating a batch may supply an external staging directory.
   Prepare and verify the single dataset there, returning staged and canonical
   paths for caller integration. In this mode the caller owns shared README,
@@ -77,8 +82,8 @@ output-canvas mode for the whole dataset, inferred only from the training pairs.
 ## Follow the existing datasets
 
 Before writing, read `arc/dataset/dataset.28bf18c6.json`, at least one other
-dataset, and the "Instruction datasets" section of `arc/README.md`, with its
-"Orientation" and "States" parts. Every dataset in `arc/dataset/` may
+dataset, and the "Instruction datasets" and "3. Extract instances" sections of
+`arc/README.md`. Every dataset in `arc/dataset/` may
 serve as a reference for world-model idioms, properties, rules, and kinds. The
 solver offers its agent every JSON instruction dataset as an example. Match
 their structure, key order, and formatting exactly:
@@ -202,8 +207,8 @@ their structure, key order, and formatting exactly:
 - Orientation is degrees clockwise from north (N = 0, E = 90, S = 180,
   W = 270, diagonals 45, 135, 225, and 315), the direction the object's own
   shape points. The README's
-  [Orientation](../../arc/README.md#orientation) part gives the rules for
-  lines, corners and chevrons; every other shape is 0.
+  [Extract instances](../../arc/README.md#3-extract-instances) section gives the
+  rules for lines, corners and chevrons; every other shape is 0.
 - Rules move `x` and `y` to the output crop's origin, so `output_value.x` and
   `output_value.y` are the column and row where the output mask's nonzero
   bounding box starts. The solver places each output object it draws there.
@@ -326,11 +331,12 @@ Verify with a throwaway script outside the repository; do not add tests:
 - No code field holds a `#` comment.
 - Rerunning Nucleoid reproduces every `input_value` and `output_value`.
 
-For an explicitly authorized padding-only repair, restore unambiguous
-cropped masks to their existing canvases by padding at the recorded world
-positions. Do not pad an already full-size mask again, change an object's
-position, or alter pair grids, identities, declarations, implementations, or
-runtime snapshots.
+In an explicitly requested audit or padding-only repair, inspect every dataset
+it names and restore unambiguous cropped masks to their existing canvases by
+padding at the recorded world positions. Do not pad an already full-size mask
+again, change an object's position, or alter pair grids, identities,
+declarations, implementations, or runtime snapshots. Report an ambiguous
+placement instead of inventing cells.
 
 When explicitly asked to replace synthesized examples with original training
 pairs, replace their pair grids with the exact `train` entries and regenerate
@@ -365,8 +371,8 @@ unchanged.
 
 ## Document and hand off
 
-Add one paragraph about the dataset to the "Each dataset" part of the
-"Instruction datasets" section of `arc/README.md`, in the style of the
+Add one paragraph about the dataset to the "Instruction datasets" section of
+`arc/README.md`, in the style of the
 `dataset.28bf18c6.json` paragraph: source puzzle, its single canonical path,
 that it contains the exact original training pairs in order followed by the
 test pairs, pair and instance counts, instances, the transformation,
@@ -387,19 +393,21 @@ workflow's triggers, credentials, solver command, provider settings, or
 scoring, and do not dispatch it. A blocked or enhancement-required handoff
 introduces no dataset and does not change the reporting list.
 
-Apart from the single dataset, README paragraph, reporting-list update, and
-regenerated `arc/dataset.pdf`, change nothing else: no other datasets, puzzle
-data, or TypeScript in `arc/`, and nothing of the solver's agent in
-`arc/agentic/agent/`. Preserve all shared genesis files. When
-the solver would need a change to use the dataset, suggest it in the handoff
-instead. Do not read `.env`, change versions, spawn agents, start a NUC,
+Apart from the single dataset, or those an audit names, the README paragraph,
+the reporting-list update, and the regenerated `arc/dataset.pdf`, change nothing
+else: no other datasets, puzzle data, or TypeScript in `arc/`, and nothing of
+the solver's agent in `arc/agentic/agent/`. Preserve all shared genesis files.
+When the solver would need a change to use the dataset, suggest it in the
+handoff instead. Do not read `.env`, change versions, spawn agents, start a NUC,
 commit, or push.
 
-A solver run that verifying the dataset or an idea about it needs is made
-without asking for approval, under the ARC instructions'
-[rule](../rules/arc.instructions.md#paid-runs-need-no-approval), once the
-offline checks pass. Run it in a scratch copy of `arc/`, and report each run
-with its result:
+When the caller tells you that its scored run follows, make no solver run of
+your own: that run is the first run of your dataset. Otherwise, once the
+offline checks pass, make as many solver runs as help to verify the dataset or
+an idea about it. They need no approval and have no limit on number or cost,
+under the ARC instructions'
+[rule](../rules/arc.instructions.md#paid-runs-need-no-approval). Make each run
+in a scratch copy of `arc/`, and report it with its result:
 
 - Copy no environment file, nor anything else that Git ignores. Name a copy of
   the Nucleoid executable in `NUCLEOID_EXECUTABLE`, since the copied code does
@@ -413,17 +421,15 @@ with its result:
   that does not exist. If the solver cannot authenticate this way, stop.
 
 Revise the dataset only from what a run shows about the training pairs, never
-from the expected test grid or the difference from it. When `/arc-purposal`
-launched you, make no run of your own: its scored run is the first run of
-your dataset.
+from the expected test grid or the difference from it.
 
 Return the status (`written`, `nucleoid_enhancement_required`, or `blocked`)
-with `dataset_path`, whether `arc/dataset.pdf` was regenerated with the
-output line of `bun run dataset:pdf` or why it was not, the source puzzle
-path, any annotation helper's path, train and test pair counts, instance
-counts, the declarations, the big-picture formulation you started from and,
-for a finer model, why it fell short, each check with its result, how you
-used any hint, any NUC request, any suggested solver change, and any
-blockers. A staged handoff also includes `staged_dataset_path` and leaves
-shared documentation/reporting changes and the dataset PDF to the caller.
-Publish no partial dataset when annotation is blocked.
+with `dataset_path`, whether `arc/dataset.pdf` was regenerated with the output
+line of `bun --no-env-file run dataset:pdf` or why it was not, the source puzzle
+path, any annotation helper's path, train and test pair counts, instance counts,
+the declarations, the big-picture formulation you started from and, for a finer
+model, why it fell short, each check with its result, how you used any hint, any
+NUC request, any suggested solver change, and any blockers. A staged handoff
+also includes `staged_dataset_path` and leaves shared documentation/reporting
+changes and the dataset PDF to the caller. Publish no partial dataset when
+annotation is blocked.

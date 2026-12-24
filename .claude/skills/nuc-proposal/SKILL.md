@@ -193,7 +193,7 @@ whatever the policy checks found: `Accepted` when every policy check passes,
 evaluator rejection), with the policy results recorded in the NUC's
 documentation. Only a failed hard criterion rejects a NUC.
 
-A NUC that `/arc-purposal` requests is a single-proposal request whose outcome
+A NUC that `/arc-dataset` requests is a single-proposal request whose outcome
 waits for the puzzle's solver run; when the hard criteria pass, an exact match
 makes it Accepted regardless of the evaluator's decision. Follow the
 [ARC-requested proposal rule](../../rules/proposals.instructions.md#arc-requested-proposals-caller-only).
@@ -497,11 +497,11 @@ and outcomes. It makes every
 `Draft NUC <number> <Title>`, and every
 [claim commit](#pick-up-stale-drafts-first-caller-only),
 `Resume NUC <number> <Title>`, neither of which records an outcome, and every
-NUC outcome commit, including those of NUCs that `/arc-purposal` requests and of cycles
+NUC outcome commit, including those of NUCs that `/arc-dataset` requests and of cycles
 coordinated through `/nuc-evaluate`, and pushes each right after, pulling
 first, under the
 [git synchronization policy](../../rules/git.instructions.md). No worker agent
-or `/nuc-evaluate` commits or pushes; `/arc-purposal` commits and pushes only
+or `/nuc-evaluate` commits or pushes; `/arc-dataset` commits and pushes only
 its own ARC changes, separately, once it is done.
 
 ## Record rejected outcomes (caller only)
@@ -534,7 +534,7 @@ perform this caller-owned commit.
 
 ## Clear build caches after a single round (caller only)
 
-A single-proposal round, including one that `/arc-purposal` requests, ends by
+A single-proposal round, including one that `/arc-dataset` requests, ends by
 clearing the Cargo build caches the session used. The user authorizes this in
 advance, so do it without asking.
 

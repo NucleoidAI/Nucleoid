@@ -15,8 +15,8 @@ the [printable version](process.pdf).
 solver's default puzzle. Each solver also has a local `start` script.
 Both use `arc/.env` by default. Set `OPENROUTER_API_KEY` there or in
 the process environment. Existing process variables take precedence.
-The ARC agents make these runs without asking for approval, as many as
-verifying a proposal or an idea needs, under the
+The ARC agents make these runs without asking for approval and without a limit
+on their number or cost, under the
 [ARC instructions](../.claude/rules/arc.instructions.md#paid-runs-need-no-approval).
 
 The former `arc/` solver, later `ref/` and then `v0/`, now lives in `static/`,
@@ -76,6 +76,13 @@ directories: `data/`, `dataset/` with its loader `dataset/dataset.ts`,
 `dataset/catalog.ts` is not a solver: it uses the reference solver's terminal
 and PDF writers and runs through `static`'s `dataset:pdf` script.
 
+The [arc-improver](../.claude/agents/arc-improver.agent.md) agent improves the
+agentic solver: its loop, its data flow, its validation and its use of
+Nucleoid. It keeps the main algorithm that both solvers share and changes no
+dataset. It measures each change with paid runs of the same puzzles before and
+after it, and leaves the changes it keeps uncommitted for review. Ask for it by
+name, for example "Use the arc-improver agent to work on the loop".
+
 ### Reference solver
 
 The following terminal and pipeline notes describe the reference solver.
@@ -134,7 +141,7 @@ documentation for the distinction.
 `bun start` and `bun run static` load the default `puzzle_id` from the
 workspace [`arc.config.json`](arc.config.json). This setting is independent of
 the agentic solver's [configuration](agentic/arc.config.json).
-[`/arc-purposal`](#arc-proposal-agent) sets that default to each puzzle it
+[`/arc-dataset`](#arc-dataset-command) sets that default to each puzzle it
 runs. Pass a puzzle ID, for example `bun run start 0d3d703e`,
 to load `data\training\0d3d703e.json`. This makes live OpenRouter calls; type
 checking, linting, and offline inspection do not require model calls.
@@ -220,8 +227,9 @@ feed back into datasets, prompts, or NUC candidates.
 
 Whenever `/arc-dataset` introduces a new dataset, it also adds that puzzle ID
 exactly once to the workflow-level `env.ARC_PUZZLES` list. Dataset and
-agent-configuration changes alone do not dispatch the workflow. If `/arc-purposal` withdraws a candidate dataset,
-it also removes only the reporting entry that invocation added.
+agent-configuration changes alone do not dispatch the workflow. If
+`/arc-dataset` withdraws a candidate dataset, it also removes only the
+reporting entry that invocation added.
 
 ## Terminal presentation
 
@@ -3511,12 +3519,11 @@ implementations pass bare kinds, so the class default `'default'` is the
 dataset's only quote. The test pair follows the training pairs at the same
 level and is annotated by the same rules.
 
-## ARC proposal agent
+## ARC dataset command
 
-Run `/arc-purposal [<puzzle-id>] [--strategy-policy <absolute-json-path>]`
-to take one training puzzle through the
-[arc-purposal](../.claude/agents/arc-purposal.agent.md) workflow in its
-[skill](../.claude/skills/arc-purposal/SKILL.md):
+Run `/arc-dataset [<puzzle-id>] [--strategy-policy <absolute-json-path>]`
+to take one training puzzle through the workflow in its
+[skill](../.claude/skills/arc-dataset/SKILL.md), from the dataset to the commit:
 
 1. The [arc-dataset](../.claude/agents/arc-dataset.agent.md) agent writes the
    puzzle's instruction dataset, using any dataset in `dataset` as a
@@ -3566,10 +3573,18 @@ to take one training puzzle through the
    overview up to date, and the record keeps earlier runs.
 8. Finally, the workflow commits its own changes in one commit and pushes it:
    the dataset, its README paragraph, the regenerated `dataset.pdf`, its
-   reporting-list entry, the default `puzzle_id`, and the progress record, as
-   far as it changed and kept them, never another session's changes. A
-   requested NUC's outcome has its own
-   `NUC <number> <Title>` commit, pushed when the outcome is decided.
+   reporting-list entry, the default `puzzle_id`, the
+   [dataset grammar](arc.ebnf), and the progress record, as far as it changed
+   and kept them, never another session's changes. A requested NUC's outcome has
+   its own `NUC <number> <Title>` commit, pushed when the outcome is decided.
+
+To get only the dataset, say so in the request. The workflow then stops after
+the first step and leaves the files uncommitted. An audit or a repair of
+existing datasets works the same way.
+
+Until 24-Dec-2026 the whole workflow had a command of its own,
+`/arc-purposal`, and `/arc-dataset` wrote only the dataset. Older progress
+records in `docs` still name both that way.
 
 Without a puzzle ID, the workflow chooses one from `data\training`. It skips
 the [genesis puzzle](#genesis-puzzle) and every puzzle that already has a
@@ -3596,9 +3611,9 @@ confirm.
 
 The scored run makes paid OpenRouter calls, which need no approval, and shows
 the expected test grid, so it runs once, is never repeated to obtain a pass,
-and its output never feeds back into the dataset or the candidate. A further
-run that verifying the proposal needs is recorded beside it and never changes
-its outcome. The
+and its output never feeds back into the dataset or the candidate. Further
+runs, as many as help to verify the proposal, are recorded beside it and never
+change its outcome. The
 [ARC instructions](../.claude/rules/arc.instructions.md) require an
 object-oriented Nucleoid world model, training-only rule inference, and
 exact-grid evaluation without test-answer leakage.

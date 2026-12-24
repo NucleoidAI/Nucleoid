@@ -622,7 +622,7 @@ second and third runs, the runtime's hash and the dataset's were the same
 before and after the run. Each exit status is the difference score, neither
 scored run's log records an error, and elapsed is the solver's own report.
 Each invocation authorizes one run, so none was repeated. Version 4 has not
-been run; measuring it takes a new `/arc-purposal 44f52bb0` invocation.
+been run; measuring it takes a new `/arc-dataset 44f52bb0` invocation.
 
 None of these runs measured the orientation version of 6-Nov-2026: the user
 chose offline verification for the batch, so its difference is unknown, not

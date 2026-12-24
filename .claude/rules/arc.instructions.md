@@ -12,51 +12,63 @@ decides which tool comes next. [arc/README.md](../../arc/README.md) describes
 it.
 
 The solver in `arc/static/` is the reference solver, a fixed pipeline whose
-code decides each step and calls the model itself. It is now frozen: no agent
-changes anything in `arc/static/`, and a task or a fix that would need a
-change there is reported instead of made. Use it as a reference: read it to
-see how a step is done, and run it to compare a result with.
+code decides each step and calls the model itself. **It is frozen.** Until the
+user lifts the freeze, no agent changes anything in `arc/static/`: no code,
+prompt, setting or package file, and not for a fix, a rename or formatting
+either. Changes to a solver go to `arc/agentic/`, and a task or a fix that
+would need a change in `arc/static/` is reported instead of made. Use it as a
+reference: read it to see how a step is done, and run it to compare a result
+with.
 
-Run an ARC proposal with `/arc-purposal [<puzzle-id>]` (the
-`arc-purposal` skill and agent), which selects a default puzzle when the ID is
-omitted. The `arc-dataset` agent writes the puzzle's
-instruction dataset, any Nucleoid enhancement that dataset requires goes
-through the NUC stages, and its outcome follows the automatic acceptance rule,
-with one solver run whose exact match makes it Accepted. Whenever a quote is
-used in `arc/dataset/`, it also triggers `/nuc-proposal` to propose a
-version without it, under the
-[skill's quote step](../skills/arc-purposal/SKILL.md#propose-quote-free-spellings);
+Run an ARC proposal with `/arc-dataset [<puzzle-id>]`, which selects a default
+puzzle when the ID is omitted. The
+[`arc-dataset` agent](../agents/arc-dataset.agent.md) that it launches writes
+the puzzle's instruction dataset, any Nucleoid enhancement that dataset
+requires goes through the NUC stages, and its outcome follows the automatic
+acceptance rule, with one solver run whose exact match makes it Accepted.
+Whenever a quote is used in `arc/dataset/`, the command also triggers
+`/nuc-proposal` to propose a version without it, under the
+[skill's quote step](../skills/arc-dataset/SKILL.md#propose-quote-free-spellings);
 that NUC is never run against the puzzle and follows the automatic acceptance
 rule directly. Its bare words are always on, and the user accepts in advance
 its one compatibility break: an undefined bare word that raised
 `ReferenceError` reads as its own text. `arc/arc.ebnf` is the minimal
 grammar of the syntax that
 the code fields in `arc/dataset/` use, and it stays minimal: whenever a
-dataset introduces new syntax, `/arc-purposal` adds that syntax to it under the
-[skill's grammar step](../skills/arc-purposal/SKILL.md#keep-the-dataset-grammar),
+dataset introduces new syntax, `/arc-dataset` adds that syntax to it under the
+[skill's grammar step](../skills/arc-dataset/SKILL.md#keep-the-dataset-grammar),
 and a form leaves it once no dataset uses it. Afterwards it
 documents the puzzle's progress in `arc/docs/ARC-NUC-<puzzle-id>.md`. When it
 is done, it commits and pushes its own changes under the
-[git synchronization policy](git.instructions.md).
-`/arc-purposal` never changes the solver in `arc/`, neither its TypeScript nor
+[git synchronization policy](git.instructions.md). When the user asks only for
+[the dataset, an audit or a repair](../skills/arc-dataset/SKILL.md#do-only-the-dataset-on-request),
+it does just that and commits nothing.
+`/arc-dataset` never changes the solver in `arc/`, neither its TypeScript nor
 its agent in `arc/agentic/agent/`, except that it sets the default `puzzle_id`
 in `arc/arc.config.json` to the puzzle it runs; that default only selects the
 puzzle for a bare `bun start` and is not solver logic. It orchestrates its
-approach between `/arc-dataset` and `/nuc-proposal` and, when the solver would
-need a change, suggests that change at the end of the process.
+approach between the `arc-dataset` agent and `/nuc-proposal` and, when the
+solver would need a change, suggests that change at the end of the process.
 Agent-configuration changes alone do not launch a solver run.
 
-The ARC project itself, meaning the solver's TypeScript, its agent in
-`arc/agentic/agent/`, its configuration, scripts and README, has no command or
-agent of its own. The session that the user asks for a change makes it: it
-checks the change offline first, verifies with solver runs what only a model
-can show, and leaves it uncommitted under the
-[git synchronization policy](git.instructions.md).
+The [`arc-improver` agent](../agents/arc-improver.agent.md) improves the
+solver in `arc/agentic/`: its loop, its data flow, its validation and its use
+of Nucleoid. It keeps the main algorithm, which `agentic` shares with `static`,
+and changes no dataset. It compares the scores of the same puzzles before and
+after a change, and keeps the change only when they show a gain. The scores
+decide whether a change stays, never what it is.
 
-`arc/dataset.pdf` shows every instruction dataset in `arc/dataset/` for
-reading: its class declaration, declarations and output canvas, and each
-pair's grids with every instance's masks and implementation. `/arc-dataset`
-regenerates it with `bun run dataset:pdf` whenever it writes or changes a
+Any other change to the ARC project itself, meaning its TypeScript outside the
+frozen `arc/static/`, the agent in `arc/agentic/agent/`, its configuration,
+scripts and README, has no command or agent of its own. The session that the
+user asks for it makes it: it checks the change offline first and verifies with
+solver runs what only a model can show. Both leave their changes uncommitted
+under the [git synchronization policy](git.instructions.md).
+
+`arc/dataset.pdf` shows every instruction dataset in `arc/dataset/` for reading:
+its class declaration, declarations and output canvas, and each pair's grids
+with every instance's masks and implementation. `/arc-dataset` regenerates it
+with `bun --no-env-file run dataset:pdf` whenever it writes or changes a
 dataset, and it is never edited by hand.
 
 `arc/process.pdf` shows the process flow of each solver, one page for `static`
@@ -71,7 +83,7 @@ it is only when the diagram still shows the changed code correctly, and the
 report then says so.
 
 Every ARC-requested NUC uses the existing proposal-strategy UCB1 bandit under
-the [arc-purposal skill](../skills/arc-purposal/SKILL.md#learn-the-nuc-proposal-strategy).
+the [arc-dataset skill](../skills/arc-dataset/SKILL.md#learn-the-nuc-proposal-strategy).
 Require a retained policy head or explicit `--strategy-policy <absolute-json-path>`
 before drafting; never initialize/reset history automatically. Select before
 dispatch, preserve the pinned rubric and attribution through both NUC agents,
@@ -141,7 +153,7 @@ rules and conditions on each class of the world model (for example `$Object`),
 properties derived from other rules, and higher-order operations such as
 `filter`, `map`, `reduce`, `some`, `every`, `find`, and reasoning selections. Avoid imperative loops, per-instance or
 per-case steps, and manual bookkeeping. When accepted Nucleoid cannot express
-such a formulation, request the enhancement it needs, which `/arc-purposal`
+such a formulation, request the enhancement it needs, which `/arc-dataset`
 carries through `/nuc-proposal`, rather than settling for an imperative or
 special-cased workaround.
 
@@ -159,7 +171,7 @@ grids, choose candidates, or construct prompts. Access expected test grids only
 after predictions are frozen, for scoring. Do not hard-code puzzle IDs,
 expected grids, or task-specific answers into solver logic or language features.
 The solver's output shows the expected grid, so never feed it back into
-datasets, NUC candidates, or prompts. Deciding an `/arc-purposal` NUC from its
+datasets, NUC candidates, or prompts. Deciding an `/arc-dataset` NUC from its
 one scored run is scoring, not candidate selection: never rerun it for a pass
 or compare alternatives against the expected grid.
 
@@ -184,7 +196,7 @@ expected grids or scoring.
 Keep changes focused on the ARC project and synchronize affected documentation
 and canonical ARC records when their behavior changes. Follow the existing NUC
 workflow for language changes and the human-owned version policy. A NUC that
-`/arc-purposal` requests follows the
+`/arc-dataset` requests follows the
 [automatic acceptance rule](proposals.instructions.md#automatic-acceptance-caller-only):
 when its candidate meets every hard criterion (no compile errors, every test
 passing, backward compatibility), an exact match makes it Accepted regardless
@@ -192,36 +204,38 @@ of its evaluation, and otherwise it is Accepted or Automatic-Accepted; only a
 failed hard criterion rejects it, under the
 [ARC-requested proposal rule](proposals.instructions.md#arc-requested-proposals-caller-only).
 Do not read or expose credentials, or alter provider/model settings merely to
-manufacture a passing result. Paid LLM calls need no approval, under the
-section below.
+manufacture a passing result. Paid LLM calls need no approval and have no
+limit, under the section below.
 
 ## Paid runs need no approval
 
 Every ARC agent makes paid model calls without asking the user:
-`/arc-purposal` and `/arc-dataset`, the `arc-*` agents behind them, and any
+`/arc-dataset`, the `arc-dataset` agent behind it, `arc-improver`, and any
 other agent that does ARC work under these rules. The user authorizes these
 calls in advance. No agent asks for approval before one, waits for it, or
 hands the question back to its caller.
 
-- **Verify with real runs.** Make as many paid runs as it takes to verify the
-  proposal or the idea being worked on: one puzzle, several, a batch such as
-  `smoke.ps1`, or the ARC Benchmark workflow, whichever the claim needs. An
-  offline check comes first, since it is free, but it does not stand in for
-  what only a model run can show. Do not stop at it, and do not report as
-  unmeasured what a run could have measured.
+- **Make as many as possible.** The user sets no limit on the number of paid
+  runs or on what they cost. Never ration them, stop early to save them, or
+  set a budget of your own. Make every run that helps to verify the proposal or
+  the idea being worked on: one puzzle, several, a batch such as `smoke.ps1`,
+  the ARC Benchmark workflow, or repeats that show how much a result varies.
+- **Verify with real runs.** An offline check comes first, since it is free,
+  but it does not stand in for what only a model run can show. Do not stop at
+  it, and do not report as unmeasured what a run could have measured.
 - **Keep it visible.** Right before a run, say in one line what is about to
   run: the solver, its model, and the puzzle or batch. Afterwards report every
   run, a failed one too, with its result and the calls, time and cost that its
   log records.
 - **A run verifies; it never selects.** Never repeat a run to reach a pass or
   a better score, and never report only the best of several: every run counts.
-  The NUC of an `/arc-purposal` invocation is still decided from its one
+  The NUC of an `/arc-dataset` invocation is still decided from its one
   scored run, which no later run changes. Expected test grids, and the solver
   output that shows them, still guide no change to a dataset, a candidate, a
   prompt or the solver.
 - **A flow keeps its own order of runs.** This rule removes the approval, not
-  the order: an `arc-dataset` worker of `/arc-purposal` leaves the scored run
-  to its caller.
+  the order: the `arc-dataset` agent leaves the scored run to the
+  `/arc-dataset` caller that launched it.
 - **Credentials stay closed.** No agent reads `.env` files or credentials. A
   run uses the authentication that its environment already has.
 

@@ -485,7 +485,7 @@ with the rebuilt runtime before the solver run, the worker's check script
 reproduced every input and output snapshot. The runtime's hash was the same
 before and after the run, and the dataset the run read is byte for byte the
 file `cc87228` committed. Elapsed is the solver's own report. Version 3 has
-not been run; measuring it takes a new `/arc-purposal 6150a2bd` invocation,
+not been run; measuring it takes a new `/arc-dataset 6150a2bd` invocation,
 which authorizes its one run.
 
 None of these runs measured the orientation version of 6-Nov-2026: the user

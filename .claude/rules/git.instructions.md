@@ -9,7 +9,7 @@ delegated workers alike. They override any instruction elsewhere that lets
 another agent or flow commit or push, or that would keep an agent from
 pulling before it starts.
 
-## Only `/nuc-proposal` and `/arc-purposal` commit and push
+## Only `/nuc-proposal` and `/arc-dataset` commit and push
 
 - Among all agents, only two coordinating callers commit and push, each
   following the caller steps of its own skill:
@@ -22,22 +22,23 @@ pulling before it starts.
     [stale-Draft rule](../skills/nuc-proposal/SKILL.md#pick-up-stale-drafts-first-caller-only),
     and NUC outcomes (Accepted, Automatic-Accepted, Rejected), which carry the
     final version, under the [proposal rules](proposals.instructions.md),
-    including those of NUCs that `/arc-purposal` requests and of cycles that
+    including those of NUCs that `/arc-dataset` requests and of cycles that
     `/nuc-evaluate` coordinates.
-  - `/arc-purposal`, under the
-    [arc-purposal skill](../skills/arc-purposal/SKILL.md#commit-and-push),
+  - `/arc-dataset`, under the
+    [arc-dataset skill](../skills/arc-dataset/SKILL.md#commit-and-push),
     commits its own ARC changes once, when it is done: the puzzle's dataset,
     README paragraph, dataset PDF, reporting-list entry, solver default,
     dataset grammar and progress record, as far as the invocation changed and
-    kept them.
+    kept them. When the user asked only for the dataset, an audit or a repair,
+    it commits nothing.
 - Each of them also commits the merges its own pulls need, and pushes every
   commit it makes.
 - No other agent or flow commits, pushes, or makes a merge commit:
-  `/arc-dataset` and `/nuc-evaluate`; the `arc-dataset`, `nuc-evaluate` and
-  `rust-improver` agents; the `nuc-proposal` agent, which drafts in its
-  candidate worktree; and any general-purpose agent given one of their
-  profiles. They leave their changes uncommitted for review and report
-  anything that would need a commit.
+  `/nuc-evaluate`; the `arc-dataset` agent, whose dataset the `/arc-dataset`
+  caller commits; the `arc-improver`, `nuc-evaluate` and `rust-improver`
+  agents; the `nuc-proposal` agent, which drafts in its candidate worktree; and
+  any general-purpose agent given one of their profiles. They leave their
+  changes uncommitted for review and report anything that would need a commit.
 
 ## Pull first
 
@@ -56,7 +57,7 @@ pulling before it starts.
   its caller can rebuild or recheck what they change.
 - The `/nuc-proposal` caller pulls with `git pull --no-rebase --autostash`,
   and pulls again right before every commit and right before every push. The
-  `/arc-purposal` caller pulls that way right before its commit and right
+  `/arc-dataset` caller pulls that way right before its commit and right
   before every push; its other pulls are those of every other agent.
 - Every other agent, including the workers that `/nuc-proposal` launches,
   pulls with `git pull --ff-only --autostash`, so a pull never makes a merge
@@ -65,11 +66,11 @@ pulling before it starts.
 
 ## Push after every commit
 
-- Every `/nuc-proposal` and `/arc-purposal` commit is followed immediately by
+- Every `/nuc-proposal` and `/arc-dataset` commit is followed immediately by
   `git push` of the same branch. This includes NUC allocation commits, NUC
   claim commits, NUC outcome commits (Accepted, Automatic-Accepted, Rejected),
-  those for NUCs that `/arc-purposal` requests,
-  `/arc-purposal`'s own commit of its ARC changes, and merge commits. A commit
+  those for NUCs that `/arc-dataset` requests,
+  `/arc-dataset`'s own commit of its ARC changes, and merge commits. A commit
   is not finished until it is pushed.
 - If the push is rejected because the remote moved, pull, resolve, and push
   again until it succeeds.
@@ -80,7 +81,7 @@ pulling before it starts.
   intended changes, never discard another user's or session's work, and keep
   the specification, runtime, documents and datasets consistent under the
   other instruction files.
-- In `/nuc-proposal` and `/arc-purposal`, after resolving, rerun the checks
+- In `/nuc-proposal` and `/arc-dataset`, after resolving, rerun the checks
   the changed paths require (for example `cargo build --all-targets`,
   `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check` and
   `cargo test` for Rust or executable-document changes, or `bun run typecheck`
