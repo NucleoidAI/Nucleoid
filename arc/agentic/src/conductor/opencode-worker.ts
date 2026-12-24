@@ -59,9 +59,14 @@ report({ type: "event", event: { type: "session", session: sessionID } });
 
 const reader = new EventReader();
 let connected = false;
+let turn: Promise<void> | undefined;
 
 run.on("message", (request: HostRequest) => {
-  void (request.type === "prompt" ? answer(request.text) : close());
+  if (request.type === "prompt") {
+    turn = answer(request.text);
+  } else {
+    void close();
+  }
 });
 
 async function answer(text: string): Promise<void> {
@@ -79,6 +84,8 @@ async function answer(text: string): Promise<void> {
 }
 
 async function close(): Promise<void> {
+  await opencode.sessions.interrupt({ sessionID }).catch(() => undefined);
+  await turn;
   await opencode.close();
   run.close();
 }

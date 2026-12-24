@@ -31,6 +31,8 @@ export type HostReport =
 /** How many milliseconds OpenCode may take to close before its thread is ended. */
 const closeLimit = 5000;
 
+const usageLimit = 5000;
+
 /**
  * OpenCode, hosted by its SDK in a thread of this process. The thread has an
  * environment of its own, which is all that OpenCode sees of this process:
@@ -44,6 +46,7 @@ export class OpenCodeHost {
   private failure: AgentError | undefined;
   /** The message the agent is working on. */
   private turn: PromiseWithResolvers<void> | undefined;
+  private usageReported: PromiseWithResolvers<void> | undefined;
 
   constructor(
     settings: HostSettings,
@@ -88,12 +91,27 @@ export class OpenCodeHost {
     await this.turn.promise;
   }
 
+  async whenUsageReported(): Promise<void> {
+    const reported = Promise.withResolvers<void>();
+    this.usageReported = reported;
+    const limit = setTimeout(() => {
+      reported.resolve();
+    }, usageLimit);
+    await Promise.race([reported.promise, this.turn?.promise]).catch(
+      () => undefined,
+    );
+    clearTimeout(limit);
+  }
+
   /** Ends the thread at once, whatever the agent is doing. */
   stop(): void {
     void this.worker.terminate();
   }
 
-  /** Lets OpenCode finish what it is writing, and waits until its thread has ended. */
+  /**
+   * Ends the turn the agent is in, lets OpenCode finish what it is writing,
+   * and waits until its thread has ended.
+   */
   async close(): Promise<void> {
     const limit = setTimeout(() => {
       this.stop();
@@ -110,6 +128,9 @@ export class OpenCodeHost {
   private receive(report: HostReport): void {
     if (report.type === "event") {
       this.observe(report.event);
+      if (report.event.type === "usage") {
+        this.usageReported?.resolve();
+      }
     } else if (report.error === undefined) {
       this.turn?.resolve();
     } else {

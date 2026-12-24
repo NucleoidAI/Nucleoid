@@ -122,8 +122,8 @@ interface Setup {
 /**
  * Lets an OpenCode agent manage the flow. Each turn gives the agent one
  * message, a JSON document, and lasts until the agent stops working with the
- * workbench's tools. While the puzzle has no prediction, the next turn
- * continues the same session with a reminder.
+ * workbench's tools or its prediction is frozen. While the puzzle has no
+ * prediction, the next turn continues the same session with a reminder.
  *
  * OpenCode runs inside this process and yet apart from everything else on
  * the machine: it reads only the configuration directory of this project,
@@ -314,9 +314,12 @@ class Conversation {
     }
   }
 
-  /** Gives the agent one message, as one JSON document, and waits until it stops. */
+  /**
+   * Gives the agent one message, as one JSON document, and waits until it
+   * stops or its prediction is frozen.
+   */
   private async say(message: object): Promise<void> {
-    const { host, signal } = this.setup;
+    const { host, mission, signal } = this.setup;
     if (signal.aborted) {
       throw this.stopped();
     }
@@ -325,7 +328,13 @@ class Conversation {
     };
     signal.addEventListener("abort", stop, { once: true });
     try {
-      await host.prompt(JSON.stringify(message));
+      await Promise.race([
+        host.prompt(JSON.stringify(message)),
+        mission.whenFinished(),
+      ]);
+      if (mission.finished()) {
+        await host.whenUsageReported();
+      }
     } catch (error) {
       throw signal.aborted ? this.stopped() : error;
     } finally {

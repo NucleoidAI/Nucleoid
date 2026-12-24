@@ -105,8 +105,10 @@ solver runs: it imports nothing from another solver's directory.
    **Study**, **Learn** or **Predict**, numbered as they come.
 5. When the agent stops without a prediction, it gets one more message:
    `{"operation":"continue","reason":"prediction_not_submitted","status":{…}}`.
-6. `submit` freezes the prediction. Only then does the flow read the expected
-   output, compare, and finish the log with `outcome.difference`.
+6. `submit` freezes the prediction, and the run ends there: the conductor
+   waits no longer for the agent, and `opencode` ends the agent's turn. Only
+   then does the flow read the expected output, compare, and finish the log
+   with `outcome.difference`.
 
 `src/reporting/journal.ts` checkpoints `current_call` before dispatch and
 adds answered calls to `calls`, including refusals. It writes through
@@ -525,6 +527,13 @@ another one may tell the model something else.
 | `timeout`     | `3600`                          | Seconds the agent may take over all its turns                                     |
 | `environment` | `["OPENROUTER_API_KEY"]`        | The variables OpenCode inherits besides the system's own                          |
 
+A turn lasts until the agent calls no more tools or its prediction is frozen,
+whichever comes first. Once `submit` is accepted, the conductor waits until
+the request that called it has reported its usage, at most five seconds, then
+interrupts the session and closes OpenCode. The interruption cuts off a
+request that is under way, which is at most one, and ends the session for
+good: the next OpenCode in that home does not continue it.
+
 **`attach`** starts no agent. It prints where the workbench listens and the
 `Authorization` header a request must carry, and waits until some agent has
 submitted. Any client of the Model Context Protocol can attach: Streamable
@@ -561,7 +570,8 @@ apart from everything else on the machine:
 - **The tools first.** The model is asked nothing before OpenCode has the
   workbench's tools. Without them after 30 seconds, the run fails.
 - **Nothing left behind.** OpenCode opens no port, and its thread ends with
-  the run.
+  the run. A run that ends at its submission interrupts its session first,
+  so the home keeps no unfinished session of it.
 - **No file finder.** The thread keeps OpenCode from loading its file finder.
   The agent has no files to search, and on Linux the finder's native module
   crashed the process, with exit code 139, when the thread ended.
@@ -686,7 +696,10 @@ the dataset PDF belong to the workspace, not to `agentic`.
   kept figure, such as one that grows, or when the turn rule does not hold.
   A copy has twins only when a witness has its turned cells and its states.
 - **Cost.** An agent takes many model requests for one puzzle, each with the
-  conversation so far.
+  conversation so far. The usage of a run covers the requests that OpenCode
+  saw answered, up to the one that called `submit`. A request that is cut off
+  when the run ends is not in it, and the run cannot tell whether the
+  provider bills that request.
 
 ## Verification
 
@@ -744,7 +757,17 @@ Past offline checks called no model:
   agent, an unknown model, a rejected key, a failing model, the time limit,
   and a workbench that is slow, cannot be reached or refuses the token.
   Nothing reached outside the machine, and no process or directory was left
-  behind.
+  behind. A stand-in that reads the status ten more times after `submit`
+  cost a run 24 model requests as long as runs waited for the agent to
+  stop. Ending at the submission, each of 14 such runs counted 13 requests,
+  the submitting one among them, and dropped a 14th within 12 milliseconds,
+  with no call and no usage: cut off in 13 runs, and answered to no effect
+  in one. A `submit` refused twice left the run going, and a model that
+  failed after the submission failed the run no more. Of two runs in a row
+  on one home, the second was asked nothing for the session of the first,
+  even with the first run's working directory put back. Closed without the
+  interruption, that session took one request of the second run's model
+  there.
 - **`attach`.** A protocol client listed the tools, solved a puzzle, and was
   refused without the token, with a browser's `Origin` header, on another
   path and with `GET`.
@@ -752,5 +775,5 @@ Past offline checks called no model:
 Results with a real model come from the **ARC Benchmark** workflow, which the
 workspace describes under
 [GitHub Actions reporting](../README.md#github-actions-reporting). The checks
-of "Checks" and "Figures" above that were added after its run of 2026-12-23
-are not measured with a real model.
+of "Checks" and "Figures" above that were added after its run of 2026-12-23,
+and the end of a run at its submission, are not measured with a real model.

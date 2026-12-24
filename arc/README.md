@@ -3656,14 +3656,16 @@ flowchart LR
         end
         frozen{{"Prediction submitted?"}}
         turns{{"Third turn?"}}
+        stop["CODE · <b>OpenCodeHost.close</b><br/>Interrupts the session, which cuts off a request under way, and closes OpenCode"]
         cfail(["RUN FAILS"])
         dif["CODE · <b>difference</b><br/>First use of the expected grid: the wrong cells. journal.complete saves them"]
         ok(["Exit status: wrong cells, at<br/>most 255. 0: exact match"])
         host --> TURN
-        attach --->|submit| frozen
-        TURN -->|"no call"| frozen
+        attach ----->|submit| dif
+        TURN -->|"no call,<br/>or submit"| frozen
         frozen -->|no| turns
-        frozen -->|yes| dif
+        frozen -->|yes| stop
+        stop --> dif
         dif --> ok
         turns -->|"no: next<br/>turn"| TURN
         turns -->|yes| cfail
@@ -3699,7 +3701,7 @@ flowchart LR
     class cmd start
     class ask,kmodel model
     class ver,tnuc,knuc nucleoid
-    class conf,jour,env,build,load,bench,host,msg,frozen,turns,dif,disp,tcode,tsub,yes,no,kcode code
+    class conf,jour,env,build,load,bench,host,msg,frozen,turns,stop,dif,disp,tcode,tsub,yes,no,kcode code
     class srv,attach,tool,kmcp mcp
     class ok done
     class cfail,kfail failed
@@ -3712,6 +3714,18 @@ In the agentic solver, `src/flow.ts` forwards conductor and workbench events to
 `src/reporting/terminal/milestones.ts`. The three turns, the 3600 seconds and
 the 60 seconds of a Nucleoid run are settings in `agentic/arc.config.json`,
 and the 60 requests are the `steps` in `agentic/agent/agents/solver.md`.
+
+A turn of the conductor `opencode` ends when the agent calls no more tools or
+when `submit` is accepted, whichever comes first. After an accepted `submit`,
+`src/conductor/opencode.ts` waits until the request that submitted has
+reported its usage, at most five seconds, so the run's totals include it.
+`src/conductor/opencode-worker.ts` then interrupts the session before it
+closes OpenCode. That cuts off a request that is under way, which the totals
+leave out, and leaves no unfinished session in OpenCode's home. A thread that
+has not ended after five more seconds is ended. OpenCode is closed the same
+way after the third turn and after a failed one, when no turn is under way.
+The 3600 seconds and a stop from within end the thread at once, and its
+session stays unfinished.
 
 The workbench separates a grid only when the agent calls `components`, and
 `synthesize` runs Nucleoid only for a call that constructs the copies.

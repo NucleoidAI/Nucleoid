@@ -124,8 +124,21 @@ replacement discarded. Match them to `calls` by number. Older workbench
 logs in `arc/logs/` can have `sessions`, `few_shot`, `repeated` or startup
 components instead; use the producing revision (for example `a51b6d54`).
 
+A run of the conductor `opencode` ends at its accepted `submit`. The conductor
+waits for the `usage` of the request that made that call, at most five
+seconds, and then ends the agent's turn. After the call, `events` therefore
+holds that `usage` and as a rule nothing more, and the last `stage` of a
+completed log is `accepted`. What else follows there is a call the agent
+still made in that wait, or a `tool_failed` with `Tool execution interrupted`
+for a call that the ending cut off; neither is a fault. Older logs go on
+until the agent stopped by itself: the remarks, `status` reads and calls
+refused with `prediction_frozen` that follow a submission there changed
+nothing.
+
 1. `puzzle_id`, and `agent`: the `conductor`, `agent` and `model`, the
-   optional `session`, `turns` and any `usage` the harness reported.
+   optional `session`, `turns` and any `usage` the harness reported. `usage`
+   sums the requests that were answered, up to the one that called `submit`;
+   a request that was cut off when the run ended is not in it.
 2. `calls[]`: every call that reached the workbench, in order, with `number`,
    `tool`, `arguments`, `result` and `duration` in milliseconds. `"ok": true`
    was carried out. `"ok": false` was refused and changed nothing: it has
