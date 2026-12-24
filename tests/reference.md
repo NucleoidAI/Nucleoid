@@ -3140,6 +3140,21 @@ assert(every h in Human: h.mortal, false)
 socrates.mortal
 # return: true
 ---
+# Nucleoid abbreviates membership tests
+
+palette = ["red", "green"]
+custom = ["teal"]
+retired = ["green"]
+color = "teal"
+known = color in palette or in custom
+usable = color in palette and not in retired
+assert: [known, usable], [true, false]
+color = "green"
+assert: [known, usable], [true, false]
+retired = []
+usable
+# return: true
+---
 # Nucleoid iterates named strings without a suite colon
 
 text = "cab"

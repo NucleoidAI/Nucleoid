@@ -8438,6 +8438,8 @@ t.promote(bob)
   after the logical operator and on its line. A `>` written directly after
   `||` never begins one, so `x > 0 ||> 5` keeps its error, while `||>=`
   follows the general rule.
+  [Abbreviated membership tests](#abbreviated-membership-tests) adds the
+  abbreviations that begin with `in`, `not in` or `!in`.
 - **The continued comparison** is the comparison written last before the
   logical operator: the comparison at the right end of the operator's left
   operand, found through `and`, `or`, `&&` and `||` operations but never
@@ -8450,9 +8452,11 @@ t.promote(bob)
   `lamp.level < 50`.
 - **What is continued.** A comparison is continued only when all of these
   hold:
-  - it is written with one of the eight symbolic operators, so an `is`,
-    `is not`, `in`, `not in` or `!in` comparison is not, as in
-    `x is 1 or == 5` and `x in xs or in ys`;
+  - it is written with one of the eight symbolic operators, so an `is` or
+    `is not` comparison is not, as in `x is 1 or == 5`, while an `in`,
+    `not in` or `!in` comparison is continued as
+    [Abbreviated membership tests](#abbreviated-membership-tests) says, as
+    in `x in xs or > 5`;
   - it ends directly before the logical operator, so a parenthesized
     comparison is not, as in `(x > 0) and < 10`, while
     `x > f(y) and < 10` and `x > ys[0] and < 10` are continued;
@@ -8470,9 +8474,8 @@ t.promote(bob)
 - **Inputs that keep their errors.** An abbreviation that no comparison
   qualifies for keeps the error it raised at the accepted revision, such as
   `SyntaxError("Unexpected '<'")` for `(x > 0) and < 10`, `not x > 1 and < 5`
-  and `xs.filter(> 4 && < 9)`, `SyntaxError("Unexpected '=='")` for
-  `x is 1 or == 5` and `SyntaxError("Unexpected keyword 'in'")` for
-  `x in xs or in ys`. So do an abbreviation inside parentheses, as in
+  and `xs.filter(> 4 && < 9)` and `SyntaxError("Unexpected '=='")` for
+  `x is 1 or == 5`. So do an abbreviation inside parentheses, as in
   `x > 0 and (< 10)`, a `not` before the operator, as in
   `x > 0 and not < 10`, a logical operator with no comparison before it,
   as in `x and < 10`, and an operator on the next line:
@@ -12165,6 +12168,155 @@ t.promote(bob)
   `Nucleoid rolls back failed updates through !in`, which stand at the end
   of the document, specify the executable behavior.
   `tests/negated_membership.rs` executes the rest.
+
+## Abbreviated membership tests
+
+- [NUC 255](docs/nuc-0255.md) extends
+  [Abbreviated combined comparisons](#abbreviated-combined-comparisons) to
+  [membership tests](#membership-tests). In the right operand of `and`,
+  `or`, `&&` or `||`, a membership test may leave out its left operand when
+  the operand before the logical operator ends in a comparison: the missing
+  operand is the left operand of that comparison, the continued
+  comparison. `user in admins or in editors` is
+  `user in admins or user in editors`,
+  `user in editors and not in banned` is
+  `user in editors and user not in banned`, `x in ys && !in xs` is
+  `x in ys && x !in xs` and `port >= 1024 and in free` is
+  `port >= 1024 and port in free`. A membership test may also be continued,
+  by a membership abbreviation or by an abbreviation of
+  abbreviated combined comparisons: `x in xs or > 5` is `x in xs or x > 5`.
+  No token, keyword, syntax tree node, error type or message is added.
+- **The abbreviation** begins with `in`, `not in` or `!in` directly after
+  the logical operator, its first token on the operator's line: the keyword
+  `in`; the keyword `not` followed by `in`, which inside brackets may stand
+  on a later line, as in every `not in`, so `(x in xs or not` followed by
+  `in ys)` is `(x in xs or x not in ys)`; or `!` with `in` in the column
+  right after it, as
+  [Negated membership with !in](#negated-membership-with-in) writes it.
+  The abbreviations that begin with one of the eight symbolic comparison
+  operators keep their reading.
+- **The continued comparison** is found as abbreviated combined
+  comparisons find it: the comparison written last before the logical
+  operator, through `and`, `or`, `&&` and `||` but never through `??`.
+  Abbreviations chain, each continuing the comparison before it, so
+  `user in admins or in editors or in owners` tests all three lists and
+  `port >= 1024 and in free and not in blocked` is
+  `port >= 1024 and port in free and port not in blocked`. A comparison
+  with a left operand of its own starts again: in
+  `x in xs or y in ys or in zs` the `in zs` reads `y in zs`.
+- **What is continued.** An `in`, `not in` or `!in` comparison is
+  continued under the conditions that hold for the eight symbolic
+  comparisons, while an `is` or `is not` comparison is never continued and
+  never abbreviated. The comparison ends directly before the logical
+  operator, so `(x in xs) or in ys` is not continued; neither of its
+  operands is itself a comparison, as in `x < y in xs or in ys` and
+  `x in (y in ys) or in zs`; its left operand is not a `not` or `!`
+  operation, as in `not x in xs or in ys` and `!x in xs or in ys`; and its
+  left operand is not the operand that an
+  [operator section](#operator-section-arguments) supplies, as in
+  `xs.filter(> 0 and in ys)`.
+- **Inputs that keep their errors.** An abbreviation that no comparison
+  qualifies for keeps the error it raised at the accepted revision, such as
+  `SyntaxError("Unexpected keyword 'in'")` for `x is 1 or in ys`,
+  `(x in xs) or in ys` and `xs.filter(> 0 and in ys)`. So do an abbreviation
+  inside parentheses, as in `x in xs or (in ys)`, a membership test that
+  opens an operator section, as in `xs.filter(in ys || in zs)`, an
+  abbreviation after `??`, as in `x in xs ?? in ys`, a `!` apart from its
+  `in`, as in `x in xs or ! in ys`, a `not` before an operator, as in
+  `x in xs and not < 5`, and an operator on the next line:
+  `r = x in xs or` followed by `in ys` raises
+  `SyntaxError("Unexpected end of line")`. Outside a clause a membership
+  abbreviation does not end directly before a `:`, as a membership test
+  does not, so `r = x in xs or in ys: 5` keeps
+  `SyntaxError("Unexpected keyword 'in'")`. A later proposal may give these
+  inputs a meaning.
+- **Precedence.** The abbreviation stands where the written-out membership
+  test would, on the level of `<` and `>`. After `and` and `&&` it is an
+  operand at the level of the comparisons, and after `or` and `||` it
+  starts an operand at the level of `and`, so `x in a or in b and in c` is
+  `x in a or (x in b and x in c)` and `x in a and in b > 5` is
+  `x in a and (x in b) > 5`.
+- **Behavior.** The parser builds the syntax tree of the written-out form,
+  with a copy of the continued comparison's left operand, so results, null
+  and undefined collections, the `TypeError` of a value that is not a
+  collection, evaluation, short circuits, dependencies, standing
+  declarations, `if` rules, class-level rules, `why`, `affects`, graph
+  keys, rendering, error messages and rollback are those of that form. After
+  `staff = user in admins or in editors or in owners`, `(why staff)[0].rule`
+  is `"staff = (user in admins)||(user in editors)||(user in owners)"`, and
+  an abbreviated `!in` renders as `not in`. The left operand is evaluated
+  again by each test that reads it, as written out: `f() in xs or in ys`
+  calls `f` twice when `f()` is not in `xs`, and once when it is.
+- **Positions.** The abbreviation stands wherever an expression does, as
+  the abbreviations of abbreviated combined comparisons do: declarations
+  and assignments, class-level declarations and `if` rules, `if`, `elif`
+  and `while` conditions, quantifier and comprehension conditions, both
+  conditional spellings, lambda and function bodies, `assert:` operands,
+  list items, object values and call arguments. In an interpolation it
+  stands inside parentheses, where membership tests are read, as in
+  `` `${(x in xs or in ys)}` ``, `f"{(x in xs or in ys)}"` and
+  `"${(x > 0 and in ys)}"`. At the top level of an interpolation and of the
+  public Rust `parse_expression` input, where membership tests are not
+  read, neither are their abbreviations: after `x = 3`,
+  `` `${x in xs or in ys}` `` still renders `"3"`, the string template
+  `"$x in xs or in ys"` still renders `"3 in xs or in ys"`,
+  `f"{x in xs or in ys}"` and `"${x in xs or in ys}"` keep their syntax
+  errors, and `parse_expression` returns the name `x` for
+  `x in xs or in ys`, as it does for `x in xs`. Inside parentheses,
+  brackets and call arguments `parse_expression` reads membership tests,
+  as in `(x in xs)`, and their abbreviations, as in `(x in xs or in ys)`.
+- **Reading.** Every input first runs the parse sequence of the accepted
+  revision exactly as before, through the abbreviation run of abbreviated
+  combined comparisons and the runs of
+  [Maximize and minimize statements](#maximize-and-minimize-statements).
+  Only when all of it fails, and the tokens hold `and`, `or`, `&&` or `||`
+  directly followed, on its line, by `in`, or by `not` or `!` before `in`,
+  or a template, f-string or string template whose text holds one of those
+  four spellings followed, after nothing but spaces or tabs, by `in`, `not`
+  or `!in`, or the input is one that the abbreviation run of abbreviated
+  combined comparisons reads again, the input is read once more, in a
+  membership abbreviation run, with everything the first maximize run
+  reads and with membership abbreviations, in every pass, probe, tentative
+  statement and interpolation. Its first success is the result. When it
+  fails too, the input reports the error of the accepted sequence
+  unchanged.
+- **The copy bound.** In the membership abbreviation run an abbreviation,
+  of a membership test or of a symbolic comparison, copies at most 64
+  syntax tree nodes of the continued comparison's left operand
+  (`MAX_ABBREVIATED_NODES`), counted before the copy is made. A function
+  value counts as one node, as its copy shares the function, and a
+  destructured lambda with a block body counts as more than 64. When the
+  operand holds more, the run fails and the input reports the error of the
+  accepted sequence. So operands that hold abbreviations of their own,
+  whose copies double with each level of nesting, fail after a few levels
+  instead of growing. The abbreviation run of abbreviated combined
+  comparisons keeps its copies unbounded, so every program that it reads
+  keeps its parse.
+- **Limitations.** The membership abbreviation run does not read the
+  argument rows of
+  [Semicolon-separated argument rows](#semicolon-separated-argument-rows),
+  as the abbreviation run of abbreviated combined comparisons does not, so
+  `f(x in xs or in ys; 1)` is read by no run and reports
+  `SyntaxError("Unexpected keyword 'in'")`. The expression of a mustache
+  group never reads an abbreviation, so `'{{x in xs or in ys}}'` stays text.
+  The copy bound counts nodes, not the length of the names, strings and
+  other text that they hold.
+- **Compatibility.** Only inputs that were SyntaxErrors at the accepted
+  revision change: each holds a logical operator directly followed by `in`,
+  `not in` or `!in`, or a symbolic comparison operator after a membership
+  test and a logical operator, which raised a syntax error there, such as
+  `SyntaxError("Unexpected keyword 'in'")` for `x in xs or in ys` and
+  `SyntaxError("Unexpected '>'")` for `x in xs or > 5`. Every program that
+  the accepted parser accepts keeps its tokens, parse and behavior, among
+  them `x in xs or is 5`, `x is 1 or is 5`, the interpolations and
+  templates above and mustache text, and the REPL submits and buffers
+  every line as before.
+- The entries
+  `Nucleoid abbreviates membership tests that share a left operand`,
+  `Nucleoid keeps abbreviated membership tests live in class level rules`
+  and `Nucleoid continues symbolic comparisons with membership tests`
+  specify the executable behavior.
+  `tests/abbreviated_membership_tests.rs` executes the rest.
 
 ## Exponentiation
 
@@ -36658,6 +36810,61 @@ $Order is big
 assert(order.big, true)
 order.size
 # return: "big"
+---
+# Nucleoid abbreviates membership tests that share a left operand
+
+admins = ["ada"]
+editors = ["bo", "cy"]
+owners = []
+banned = ["cy"]
+user = "ada"
+staff = user in admins or in editors or in owners
+posts = user in editors and not in banned
+assert: [staff, posts], [true, false]
+user = "cy"
+assert: [staff, posts], [true, false]
+user = "dee"
+owners.push("dee")
+assert: [staff, posts], [true, false]
+editors.push("dee")
+assert: (why staff)[0].rule, "staff = (user in admins)||(user in editors)||(user in owners)"
+[staff, posts]
+# return: [true,true]
+---
+# Nucleoid keeps abbreviated membership tests live in class level rules
+
+class Book
+lent = ["Dune"]
+lost = []
+$Book.available = $Book.title not in lent and not in lost
+if $Book.title in lent and in lost: throw "LOST_ON_LOAN"
+dune = Book(title="Dune")
+emma = Book(title="Emma")
+assert: [dune.available, emma.available], [false, true]
+lost.push("Emma")
+assert: emma.available, false
+try: lost.push("Dune")
+catch error: assert: error, "LOST_ON_LOAN"
+assert: [lost, dune.available], [["Emma"], false]
+assert: (why emma.available)[0].rule, "\$Book.available = (\$Book.title not in lent)&&(\$Book.title not in lost)"
+lent = []
+[dune.available, emma.available]
+# return: [true,false]
+---
+# Nucleoid continues symbolic comparisons with membership tests
+
+free = [80, 3000, 8080]
+blocked = [8080]
+wanted = [3000, 8080]
+usable = all port in wanted: port >= 1024 and in free and not in blocked
+assert: usable, false
+blocked = []
+assert: usable, true
+free.pop()
+assert: usable, false
+wanted = [80]
+usable
+# return: false
 ---
 # Nucleoid omits colons from implicit instance iterator suites
 

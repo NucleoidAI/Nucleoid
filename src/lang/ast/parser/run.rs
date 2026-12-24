@@ -285,6 +285,11 @@ impl Run {
         ..Self::ROWED_CONSECUTIVE
     };
 
+    pub(super) const ABBREVIATED_MEMBERSHIPS: Self = Self {
+        abbreviations: Abbreviations::Memberships,
+        ..Self::OPTIMIZED
+    };
+
     pub(super) fn without_members(self) -> Self {
         Self {
             members: Members::Accepted,

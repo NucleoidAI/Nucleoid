@@ -22708,6 +22708,77 @@ order.size
 # return: "big""#);
 }
 
+/// Nucleoid abbreviates membership tests that share a left operand
+#[rustfmt::skip]
+#[test]
+fn abbreviates_membership_tests_that_share_a_left_operand() {
+    runner()("admins = [\"ada\"]\neditors = [\"bo\", \"cy\"]\nowners = []\nbanned = [\"cy\"]\nuser = \"ada\"\nstaff = user in admins or in editors or in owners\nposts = user in editors and not in banned\nassert: [staff, posts], [true, false]\nuser = \"cy\"\nassert: [staff, posts], [true, false]\nuser = \"dee\"\nowners.push(\"dee\")\nassert: [staff, posts], [true, false]\neditors.push(\"dee\")\nassert: (why staff)[0].rule, \"staff = (user in admins)||(user in editors)||(user in owners)\"\n[staff, posts]\n# return: [true,true]");
+    let mut run = runner();
+    run(r#"admins = ["ada"]"#);
+    run(r#"editors = ["bo", "cy"]"#);
+    run("owners = []");
+    run(r#"banned = ["cy"]"#);
+    run(r#"user = "ada""#);
+    run("staff = user in admins or in editors or in owners");
+    run("posts = user in editors and not in banned");
+    assert_eq!(run("[staff, posts]"), serde_json::json!([true, false]));
+    run(r#"user = "cy""#);
+    assert_eq!(run("[staff, posts]"), serde_json::json!([true, false]));
+    run(r#"user = "dee""#);
+    run(r#"owners.push("dee")"#);
+    assert_eq!(run("[staff, posts]"), serde_json::json!([true, false]));
+    run(r#"editors.push("dee")"#);
+    assert_eq!(run("(why staff)[0].rule"), "staff = (user in admins)||(user in editors)||(user in owners)");
+    run(r#"[staff, posts]
+
+# return: [true,true]"#);
+}
+
+/// Nucleoid keeps abbreviated membership tests live in class level rules
+#[rustfmt::skip]
+#[test]
+fn keeps_abbreviated_membership_tests_live_in_class_level_rules() {
+    let mut run = runner();
+    run(r#"class Book
+lent = ["Dune"]
+lost = []
+$Book.available = $Book.title not in lent and not in lost
+if $Book.title in lent and in lost: throw "LOST_ON_LOAN"
+dune = Book(title="Dune")
+emma = Book(title="Emma")
+assert: [dune.available, emma.available], [false, true]
+lost.push("Emma")
+assert: emma.available, false
+try: lost.push("Dune")
+catch error: assert: error, "LOST_ON_LOAN"
+assert: [lost, dune.available], [["Emma"], false]
+assert: (why emma.available)[0].rule, "\$Book.available = (\$Book.title not in lent)&&(\$Book.title not in lost)"
+lent = []
+[dune.available, emma.available]
+# return: [true,false]"#);
+}
+
+/// Nucleoid continues symbolic comparisons with membership tests
+#[rustfmt::skip]
+#[test]
+fn continues_symbolic_comparisons_with_membership_tests() {
+    runner()("free = [80, 3000, 8080]\nblocked = [8080]\nwanted = [3000, 8080]\nusable = all port in wanted: port >= 1024 and in free and not in blocked\nassert: usable, false\nblocked = []\nassert: usable, true\nfree.pop()\nassert: usable, false\nwanted = [80]\nusable\n# return: false");
+    let mut run = runner();
+    run("free = [80, 3000, 8080]");
+    run("blocked = [8080]");
+    run("wanted = [3000, 8080]");
+    run("usable = all port in wanted: port >= 1024 and in free and not in blocked");
+    assert_eq!(run("usable"), false);
+    run("blocked = []");
+    assert_eq!(run("usable"), true);
+    run("free.pop()");
+    assert_eq!(run("usable"), false);
+    run("wanted = [80]");
+    run(r#"usable
+
+# return: false"#);
+}
+
 /// Nucleoid omits colons from implicit instance iterator suites
 #[rustfmt::skip]
 #[test]

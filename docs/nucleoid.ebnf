@@ -1070,8 +1070,10 @@ logicalAnd
 /*
  * Abbreviated-comparison contract (NUC 241):
  * - abbreviatedEquality and abbreviatedAnd are read only in the
- *   abbreviation run of the parse-pass contract, and only where the
- *   comparisonOperator they begin with starts on the line of the AND_AND,
+ *   abbreviation run and the membership abbreviation run of the parse-pass
+ *   contract, and only where the comparisonOperator they begin with, or
+ *   the membership operator of the abbreviated-membership contract below,
+ *   starts on the line of the AND_AND,
  *   AND, OR_OR or OR directly before it. A GREATER in the column right
  *   after an OR_OR never begins one, so 'x > 0 ||> 5' keeps its error,
  *   while '||>=' follows this rule.
@@ -1080,7 +1082,8 @@ logicalAnd
  *   that logical operator, at the right end of the operator's left operand,
  *   found through logicalAnd and logicalOr operations and never through
  *   COALESCE. It is continued only when its operator is a
- *   comparisonOperator, so IS, IS NOT, IN, NOT IN and BANG IN never are;
+ *   comparisonOperator, so IS and IS NOT never are, or, in the membership
+ *   abbreviation run alone, IN, NOT IN or BANG IN (NUC 255);
  *   when its right operand ends at the token directly before the logical
  *   operator, so a parenthesized comparison is not; when neither operand is
  *   itself an equality or relational operation; and when its left operand
@@ -1097,10 +1100,45 @@ logicalAnd
  *   as that operation, which evaluates the left operand once for each
  *   comparison it reaches.
  */
+/*
+ * Abbreviated-membership contract (NUC 255):
+ * - In the membership abbreviation run alone, abbreviatedEquality also
+ *   begins with IN, NOT IN or BANG IN, the relationalOperator spellings of
+ *   the Membership contract, whose first token starts on the line of the
+ *   AND_AND, AND, OR_OR or OR directly before it. The IN of a NOT IN may
+ *   stand on a later line inside brackets, as in every NOT IN, so
+ *   '(x in xs or not' followed by 'in ys)' is '(x in xs or x not in ys)',
+ *   and the IN of a BANG IN starts in the column right after its BANG.
+ * - The continued comparison is found and qualified as above, its
+ *   operator a comparisonOperator, IN, NOT IN or BANG IN, never IS or
+ *   IS NOT: 'x in xs or in ys' is 'x in xs or x in ys', 'x in ys and !in
+ *   xs' is 'x in ys and x not in xs', 'x > 0 and in ys' is
+ *   'x > 0 and x in ys' and 'x in xs or > 5' is 'x in xs or x > 5'.
+ *   Abbreviations chain, so 'x in a or in b and in c' is
+ *   'x in a or (x in b and x in c)'.
+ * - Where the Membership contract reads no membership test, at the top
+ *   level of an interpolation or of an expressionInput, no membership
+ *   abbreviation is read either, and an abbreviation must read its
+ *   operator: outside a clause, one whose right operand COLON directly
+ *   follows keeps its accepted error, so 'r = x in xs or in ys: 5' keeps
+ *   "Unexpected keyword 'in'".
+ * - In the membership abbreviation run, every copied left operand, of a
+ *   membership abbreviation or of a comparisonOperator one, holds at most
+ *   MAX_ABBREVIATED_NODES syntax tree nodes, counted on the operand before
+ *   it is copied, a function value as one node and a destructured function
+ *   with a block body as more than the limit. A larger operand fails the
+ *   run, and the input reports the error of the sequence before it. The
+ *   abbreviation run copies without that limit.
+ * - The parse, rendering, dependencies, explanations and evaluation are
+ *   those of the written-out operation, as above: an abbreviated BANG IN
+ *   renders as NOT IN, as every BANG IN does.
+ */
 abbreviatedEquality
     ::= (LESS | LESS_EQUAL | GREATER | GREATER_EQUAL) range (relationalOperator range)* (equalityOperator relational)*
       | (EQUAL | NOT_EQUAL | STRICT_EQUAL | STRICT_NOT_EQUAL) relational (equalityOperator relational)*
                                                              /* Expr::Binary, the left operand copied (NUC 241) */
+      | (IN | NOT IN | BANG IN) range (relationalOperator range)* (equalityOperator relational)*
+                                                             /* Expr::Binary, the left operand copied (NUC 255) */
 
 abbreviatedAnd
     ::= abbreviatedEquality ((AND_AND | AND) (abbreviatedEquality | equality))* /* Expr::Logical, left */
@@ -1150,6 +1188,9 @@ equalityOperator
  *   where IN would begin a statement and the enclosing construct's error
  *   elsewhere, such as "Expected '}' but found keyword 'in'", or "Expected
  *   '}' but found '!'" for BANG IN, in an object value.
+ * - A membership test is a continued comparison, and after AND_AND, AND,
+ *   OR_OR or OR one may leave out its left operand, only in the membership
+ *   abbreviation run: the abbreviated-membership contract (NUC 255).
  */
 relational
     ::= range (relationalOperator range)*                    /* Expr::Binary, left */
@@ -3620,6 +3661,28 @@ REGEX_ESCAPE
  * its parse, and so does every expressionInput that one parses:
  * parse_expression returns the name 'maximize' for 'maximize x in xs: x',
  * its accepted reading.
+ * Only when that entire sequence fails, the maximize runs included where
+ * they run, and the tokens hold an AND_AND, AND, OR_OR or OR directly
+ * followed, on its line, by IN, or by NOT or BANG and then IN, or they
+ * qualify for the abbreviation run, or a template whose text holds 'and',
+ * 'or', '&&' or '||' followed, after nothing but spaces or tabs, by 'in',
+ * 'not' or '!in', the whole sequence runs once more from a fresh parser,
+ * with the original tokens and physical-line metadata, reading everything
+ * the maximize run reads and the membership abbreviations of NUC 255: the
+ * membership abbreviation run. It runs whether or not the abbreviation run
+ * and the maximize runs did, it bounds the copied left operand of every
+ * abbreviation it reads by MAX_ABBREVIATED_NODES, and it does not read the
+ * argumentRows of the argument-row run. Every restart, rewind, probe,
+ * tentative statement, range run and ISOLATED run of that run reads those
+ * thirty-one, the thirty of the maximize run and the membership
+ * abbreviations; the interpolations of templates read them all but the
+ * memberCondition. Its first success is the result. When it fails too, the
+ * input reports the error above, unchanged, that of a maximize run
+ * included, so the membership abbreviation run never changes a diagnostic:
+ * 'f(x in xs or in ys; 1)' keeps "Unexpected keyword 'in'". Every input
+ * that an earlier run parses keeps its parse, and so does every
+ * expressionInput: parse_expression returns the name 'x' for
+ * 'x in xs or in ys', its accepted reading.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -3649,7 +3712,8 @@ REGEX_ESCAPE
  * conditional-member run, the path-group run, the plural run, the
  * argument-row run, the assignment run, the ordinal run, the tally run,
  * the abbreviation run, the operator runs, the uniqueness runs, the equal
- * runs, the solve runs, the consecutive runs or the maximize runs, even in
+ * runs, the solve runs, the consecutive runs, the maximize runs or the
+ * membership abbreviation run, even in
  * a program that those runs read, so a group such as
  * '{{(none x in xs: x)}}' is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
@@ -3670,7 +3734,8 @@ REGEX_ESCAPE
  * '{{(all equal x in xs: x)}}' (NUC 250),
  * '{{(() -> { solve x in xs: x > 1; return x })()}}' (NUC 249),
  * '{{(all consecutive a, b in xs: b > a)}}' (NUC 251) and
- * '{{(() -> { maximize x in xs: x; return x })()}}' (NUC 252), while
+ * '{{(() -> { maximize x in xs: x; return x })()}}' (NUC 252) and
+ * '{{x in xs or in ys}}' (NUC 255), while
  * '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -3688,6 +3753,10 @@ REGEX_ESCAPE
  *   Expression has too many parts.
  * MAX_DESTRUCTURING_TARGETS = 128:
  *   Destructuring has too many targets.
+ * MAX_ABBREVIATED_NODES = 64, the copied left operand of an abbreviation
+ *   in the membership abbreviation run (NUC 255), never an error of its
+ *   own: a larger operand fails that run, and the input reports the error
+ *   of the sequence before it.
  * VERSION_INDEX at most the host's usize maximum:
  *   Expected a non-negative integer, 'first', 'last', or 'previous' after '@'.
  * Mustache interpolations (NUC 187), never an error: the levels around a
@@ -3706,6 +3775,12 @@ REGEX_ESCAPE
  *                             abbreviation run (NUC 241); also after OR,
  *                             AND_AND and OR_OR and for every
  *                             comparisonOperator.
+ * x in xs or in ys         -> x in xs or x in ys, a copy of the left operand
+ *                             of the comparison written last, at most
+ *                             MAX_ABBREVIATED_NODES nodes, in the membership
+ *                             abbreviation run (NUC 255); also NOT IN and
+ *                             BANG IN, after every logical operator, and a
+ *                             membership test continued by any abbreviation.
  * "a$n b"                  -> "a${n} b", n the longest run of name
  *                             characters after '$' (NUC 177).
  * "a${e}b", f"a{e}b"       -> Expr::Interpolated [a, e, b], rendered as
@@ -4342,6 +4417,20 @@ REGEX_ESCAPE
  * accepted error, with Run::ABBREVIATED in parser\run.rs; the unchanged
  * Expr::Binary and Expr::Logical in src\lang\ast\mod.rs, their evaluation
  * and their rendering.
+ * Abbreviated membership tests: Abbreviations::Memberships, the token and
+ * template gate mentions_membership_abbreviations, continues, which adds
+ * BinaryOp::In and BinaryOp::NotIn to the continued operators in that
+ * mode, abbreviation, consulted from logical_and and logical_or in
+ * parser\precedence.rs, whose membership start reads membership there,
+ * and bounded_abbreviation with copyable and MAX_ABBREVIATED_NODES, in
+ * parser\abbreviations.rs, which count the operand before the copy
+ * through visit_children in src\expression\children.rs; the membership
+ * abbreviation run, after attempt_paired_runs in
+ * parser\source\closing.rs, whose failure reports the accepted error,
+ * with Run::ABBREVIATED_MEMBERSHIPS in parser\run.rs, built on
+ * Run::OPTIMIZED; the unchanged Expr::Binary and Expr::Logical, their
+ * evaluation and their rendering. The native REPL's header scan in
+ * src\continuation.rs is unchanged.
  * Parenthesized operator functions: the OperatorFunctions mode, the token
  * and template gate mentions_operator_functions, and Operation and
  * operator_function in parser\operator_functions.rs, consulted from

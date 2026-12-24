@@ -18,8 +18,8 @@ impl Parser {
                 return Err(self.error("Expression has too many operands"));
             }
 
-            let right = match self.abbreviated_subject(&left) {
-                Some(subject) => self.with_operand(Some(subject), Self::logical_and),
+            let right = match self.abbreviation(&left, Self::logical_and) {
+                Some(abbreviated) => abbreviated,
                 None => self.thrown_or(self.context, Self::logical_and),
             }?;
             left = Expr::Logical {
@@ -49,8 +49,8 @@ impl Parser {
                 return Err(self.error("Expression has too many operands"));
             }
 
-            let right = match self.abbreviated_subject(&left) {
-                Some(subject) => self.with_operand(Some(subject), Self::equality),
+            let right = match self.abbreviation(&left, Self::equality) {
+                Some(abbreviated) => abbreviated,
                 None => self.equality(),
             }?;
             left = Expr::Logical {
@@ -162,7 +162,7 @@ impl Parser {
         Ok(left)
     }
 
-    fn membership(&self) -> Option<BinaryOp> {
+    pub(super) fn membership(&self) -> Option<BinaryOp> {
         if matches!(
             self.context,
             ExpressionContext::Interpolation | ExpressionContext::Standalone

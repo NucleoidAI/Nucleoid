@@ -1352,6 +1352,10 @@ card
   leave out the left operand of the comparison written last, as in
   `x > 0 and < 10`; see
   [abbreviated combined comparisons](#abbreviated-combined-comparisons).
+- Abbreviated membership tests: after `and`, `or`, `&&` or `||`, a
+  membership test may leave out the left operand of the comparison written
+  last, as in `x in xs or in ys`; see
+  [abbreviated membership tests](#abbreviated-membership-tests).
 - Conditional: `condition ? consequent : alternate` or
   `consequent if condition else alternate`; see below.
 - Nullish coalescing: `left ?? right`; see below.
@@ -1540,11 +1544,14 @@ den.temp = 31.5
   `why`, graph keys and rendering are those of the written-out form, and
   the left operand is evaluated again by each comparison:
   `f() > 0 and < 10` calls `f` twice when `f() > 0` holds.
-- `is`, `is not` and membership comparisons, parenthesized comparisons,
-  comparisons whose left operand is a `not` operation and the operand of an
-  operator section are not continued, so `x is 1 or == 5` and
+- `is` and `is not` comparisons, parenthesized comparisons, comparisons
+  whose left operand is a `not` operation and the operand of an operator
+  section are not continued, so `x is 1 or == 5` and
   `xs.filter(> 4 && < 9)` keep their errors, while `x is 1 or is 5` keeps
-  its reading and a mustache group keeps its text. A program that also
+  its reading and a mustache group keeps its text. Membership tests are
+  continued and abbreviated as
+  [abbreviated membership tests](#abbreviated-membership-tests) describes,
+  as in `x in xs or > 5`. A program that also
   needs the argument rows of a call is read by no run. Grammar, limits and
   edge cases are in the authoritative
   [abbreviated combined comparisons](../nucleoid.spec.md#abbreviated-combined-comparisons)
@@ -1743,6 +1750,51 @@ unlisted
   section.
 
 Full detail: [NUC 135](nuc-0135.md).
+
+### Abbreviated membership tests
+
+```
+palette = ["red", "green"]
+custom = ["teal"]
+retired = ["green"]
+color = "teal"
+known = color in palette or in custom
+usable = color in palette and not in retired
+assert: [known, usable], [true, false]
+color = "green"
+assert: [known, usable], [true, false]
+retired = []
+usable
+```
+
+- This is the complete `Nucleoid abbreviates membership tests` program in
+  `tests/reference.md`, without its title and expected-return metadata; it
+  returns `true`.
+- After `and`, `or`, `&&` or `||`, a membership test may leave out its left
+  operand when the comparison written last before the logical operator has
+  the same one: `color in palette or in custom` is
+  `color in palette or color in custom`. `not in` and `!in` abbreviate as
+  `in` does, as in `x in ys and !in xs`. A membership abbreviation may
+  also continue a symbolic comparison, as in `port >= 1024 and in free`,
+  and a symbolic abbreviation may continue a membership test, as in
+  `x in xs or > 5`.
+- The abbreviation follows the rules of
+  [abbreviated combined comparisons](#abbreviated-combined-comparisons): it
+  starts on the logical operator's line, continues the comparison written
+  last and binds as the written-out test does. The parser builds the
+  written-out tree, so `why`, rules and rendering are those of the
+  written-out form, and the left operand is evaluated again by each test.
+  `is` and `is not` comparisons are never continued, so `x is 1 or in ys`
+  keeps its error.
+- At the top level of a template interpolation membership tests are not
+  read, and neither are their abbreviations: `` `${x in xs or in ys}` ``
+  renders the value of `x`, while `` `${(x in xs or in ys)}` `` tests both
+  lists. A mustache group keeps its text. Grammar, limits and edge cases
+  are in the authoritative
+  [abbreviated membership tests](../nucleoid.spec.md#abbreviated-membership-tests)
+  section.
+
+Full detail: [NUC 255](nuc-0255.md).
 
 ### Integer range literals
 
@@ -9243,6 +9295,7 @@ name **= exponent                      name = name ** (exponent) (NUC 64)
 item in collection                     list, class or string membership at the level of < (NUC 97)
 item not in collection                 its negation; not item in xs is (not item) in xs (NUC 97)
 item !in collection                    Kotlin spelling: exactly item not in collection, ! and in adjacent (NUC 135)
+x in xs or in ys                       x in xs or x in ys; also not in, !in and after any comparison (NUC 255)
 start..<end                            the list of integers from start up to, not including, end (NUC 148)
 start..=end                            the list of integers from start through end; between comparisons and + (NUC 148)
 [a, b; c, d]                           the list of rows [[a, b], [c, d]]; a final ; closes the last row (NUC 199)

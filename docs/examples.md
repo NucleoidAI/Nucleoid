@@ -4820,6 +4820,30 @@ safe = every truck in Truck: not truck.overloaded
   and makes the fleet safe. See [NUC 98](nuc-0098.md) and the
   [root contract](../nucleoid.spec.md#every-quantifiers-class-references-and-predicate-sentences).
 
+## Abbreviated membership tests
+
+**Abbreviated membership tests search each sequencing read apart**
+
+```nuc
+left = "CCGAT"
+right = "TACAGG"
+found = "GATTACA" in left or in right
+assert: found, false
+right = "TGATTACA"
+assert: found, true
+left = "GATTACAC"
+right = "TACAGG"
+found
+# return: true
+```
+
+- `"GATTACA" in left or in right` searches each read for the motif on its
+  own, as `"GATTACA" in left or "GATTACA" in right` does, so a motif that
+  only spans the seam between the two reads is not found, where searching
+  `left + right` would find it.
+- Changing either read re-evaluates `found`. See [NUC 255](nuc-0255.md) and
+  the [root contract](../nucleoid.spec.md#abbreviated-membership-tests).
+
 ## Colon-free implicit iterator suites
 
 **Colon-free implicit iterators keep population walks one shot**

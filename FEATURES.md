@@ -3151,6 +3151,33 @@ assert(every h in Human: h.mortal, true)
   variable named `every` work as before. See the
   [root contract](nucleoid.spec.md#every-quantifiers-class-references-and-predicate-sentences).
 
+## Abbreviated membership tests
+
+**Abbreviated membership tests admit members and their guests**
+
+```nuc
+members = ["ann"]
+guests = ["bob"]
+name = "bob"
+admitted = name in members or in guests
+fee = name in members ? 2 : 5
+assert: [admitted, fee], [true, 5]
+name = "cid"
+assert: admitted, false
+members.push("cid")
+[admitted, fee]
+# return: [true,2]
+```
+
+- [NUC 255](docs/nuc-0255.md) lets a membership test after `and`, `or`,
+  `&&` or `||` leave out its left operand when the comparison written last
+  before it has the same one, as abbreviated combined comparisons do:
+  `name in members or in guests` is `name in members or name in guests`,
+  and `not in` and `!in` abbreviate the same way.
+- The parser builds the written-out tests, so `admitted` follows `name` and
+  both lists, and `why` reports the written-out rule. See the
+  [root contract](nucleoid.spec.md#abbreviated-membership-tests).
+
 ## Colon-free implicit iterator suites
 
 **Named iterator suites use indentation without a colon**

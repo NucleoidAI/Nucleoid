@@ -37,7 +37,25 @@ impl Parser {
                 return Ok(parsed);
             }
         }
-        self.attempt_paired_runs(parse, line_breaks, failed)
+        let failed = match self.attempt_paired_runs(parse, line_breaks, failed) {
+            Ok(parsed) => return Ok(parsed),
+            Err(error) => error,
+        };
+        self.attempt_membership_abbreviations(parse, line_breaks, failed)
+    }
+
+    fn attempt_membership_abbreviations<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+        failed: Error,
+    ) -> Result<T> {
+        if !self.mentions_abbreviations() && !self.mentions_membership_abbreviations() {
+            return Err(failed);
+        }
+        self.solve_header = Header::Absent;
+        self.attempt_run(parse, line_breaks, Run::ABBREVIATED_MEMBERSHIPS)
+            .map_err(|_| failed)
     }
 
     fn attempt_paired_runs<T>(
