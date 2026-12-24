@@ -1,3 +1,4 @@
+mod exchange;
 mod reach;
 
 use indexmap::{IndexMap, IndexSet};
@@ -7,6 +8,7 @@ use crate::lang::ast::generator::generate_all;
 use crate::lang::ast::{Expr, Stmt};
 use crate::nuc::Nuc;
 use crate::value::ObjectId;
+pub(crate) use exchange::ShapePlace;
 
 /// The name a statement is filed under in the dependency graph.
 ///

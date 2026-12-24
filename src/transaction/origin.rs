@@ -76,7 +76,8 @@ impl<'t> Origin<'t> {
             | Undo::Class { .. }
             | Undo::Function { .. }
             | Undo::DependentAdded { .. }
-            | Undo::DependentRemoved { .. } => {}
+            | Undo::DependentRemoved { .. }
+            | Undo::Image(_) => {}
         }
     }
 

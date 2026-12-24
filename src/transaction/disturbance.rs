@@ -55,6 +55,7 @@ impl Watch {
             | Undo::ShapeDependentRemoved { dependent, .. } => {
                 Some(Disturbed::Named(dependent.as_str()))
             }
+            Undo::Image(_) => None,
         }
     }
 

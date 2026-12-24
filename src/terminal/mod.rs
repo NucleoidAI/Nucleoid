@@ -42,6 +42,7 @@ const HELP: &str = "\
 .load FILE       Run a file in the session as one input
 .clear           Clear runtime state and graph
 .undo            Undo the last input that changed runtime state
+.redo            Redo the last input that .undo took back
 .exit, .quit     Exit
 
 F1 selects editor mode; F2 selects chat mode. Ctrl-Tab switches modes.

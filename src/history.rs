@@ -27,6 +27,15 @@ impl History {
         self.values.truncate(length);
     }
 
+    #[must_use]
+    pub(crate) fn split_off(&mut self, length: usize) -> Vec<Value> {
+        if length < self.values.len() {
+            self.values.split_off(length)
+        } else {
+            Vec::new()
+        }
+    }
+
     pub(crate) fn get(&self, selector: VersionSelector) -> Option<&Value> {
         let index = match selector {
             VersionSelector::Index(index) => index,
@@ -35,5 +44,11 @@ impl History {
             VersionSelector::Previous => self.values.len().checked_sub(2)?,
         };
         self.values.get(index)
+    }
+}
+
+impl Extend<Value> for History {
+    fn extend<I: IntoIterator<Item = Value>>(&mut self, values: I) {
+        self.values.extend(values);
     }
 }

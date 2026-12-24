@@ -151,7 +151,9 @@ Click/drag positions/selects editor text. `.help` documents all controls;
 `.json`, `.table` and `.graph` accept optional `on` / `off` arguments.
 `.undo`, in either mode and in the plain REPL, takes back the last input that
 changed runtime state, while Ctrl-Z only undoes edits to the input; see
-[Interactive session undo](#interactive-session-undo). `.load FILE` runs a
+[Interactive session undo](#interactive-session-undo). `.redo` brings back
+what `.undo` took back, while Ctrl-Y only redoes edits; see
+[Interactive session redo](#interactive-session-redo). `.load FILE` runs a
 file in the session as one input; see
 [Interactive file loading](#interactive-file-loading). `.save FILE` writes
 the inputs that built the session's state to a file; see
@@ -10081,7 +10083,8 @@ This document is licensed under the Apache License, Version 2.0. See
   were before the last input that changed them, so a mistyped declaration,
   an unwanted rule or an accidental `.clear` can be taken back without
   restarting the session and entering its inputs again. Each further
-  `.undo` steps back one more input.
+  `.undo` steps back one more input, and
+  [`.redo`](#interactive-session-redo) brings them back.
 - Every input that runs successfully and changes something is a step, a
   multi-line block included, and so is every `.clear` and every
   [`.load`](#interactive-file-loading) that changes something. Inputs
@@ -10112,6 +10115,40 @@ This document is licensed under the Apache License, Version 2.0. See
   [normative contract](../nucleoid.spec.md#interactive-session-undo) gives
   the messages, the bound and the library's `Runtime::run_undoable`.
 
+## Interactive session redo
+
+- [NUC 257](nuc-0257.md) adds `.redo` to the line REPL and the full-screen
+  workspace, pairing [`.undo`](#interactive-session-undo) with redo as
+  editors do. `.redo` takes back the last `.undo`: the state and logic
+  graph return to what they were right before it, with the undone
+  input's declarations, instances, rules, derived values, dependencies
+  and version histories, without running the input again. Each further
+  `.redo` brings back one more step that `.undo` took back, a `.clear` or
+  a `.load` included, in the order the inputs ran, and `.undo` takes a
+  redone step back again.
+- A redone input reads no clock and a redone `.load` reads no file:
+  `t = Date.now()` comes back with the time it read, a loaded file's text
+  comes back as it ran even after the file changed, and instances come
+  back with their names. As in an editor, an input that changes
+  something, a `.clear` and a `.load` that changes something forget what
+  could be redone; queries, failed inputs, `.undo` and the other
+  commands, such as `.state`, `.dot` and `.save`, keep it.
+- `.redo` prints `Redid 'b = a + 1'.`, naming the step as `.undo` names
+  it, or `Nothing to redo.` when nothing can be redone. It takes no
+  argument, so `.redo 2` is an unknown command. The message is plain text
+  whatever `.json` says, and no graph follows it.
+- [`.save`](#interactive-session-saving) follows `.redo`: a redone
+  input's text is part of the saved program again. The history's bound
+  of 50 steps and 20,000 changes covers both the steps `.undo` can take
+  back and those `.redo` can bring back, and an undone step keeps its
+  memory until `.redo` brings it back or a new step forgets it. After an
+  input that failed, or rolled back changes of its own, between the
+  `.undo` and the `.redo`, listing orders, such as the `updates` that
+  `.graph` lists, can differ. The
+  [normative contract](../nucleoid.spec.md#interactive-session-redo)
+  gives the messages, the bound and the library's
+  `Transaction::rollback_undoable`.
+
 ## Interactive file loading
 
 - [NUC 223](nuc-0223.md) adds `.load FILE` to the line REPL and the
@@ -10136,9 +10173,11 @@ This document is licensed under the Apache License, Version 2.0. See
   `.load` without a path reports `Usage: .load FILE`.
 - A `.load` that changes something is one step of
   [`.undo`](#interactive-session-undo), named by its line:
-  `Undid '.load model.nuc'.`. At the start of a session it leaves the state
-  that [`-i`](#interactive-sessions-after-runs) leaves, though a run prints
-  an object result as text and an input as JSON. `.loadx` and `.Load` stay
+  `Undid '.load model.nuc'.`, and [`.redo`](#interactive-session-redo)
+  brings it back without reading the file again. At the start of a
+  session it leaves the state that
+  [`-i`](#interactive-sessions-after-runs) leaves, though a run prints an
+  object result as text and an input as JSON. `.loadx` and `.Load` stay
   unknown commands, and a `.load` line inside a pending block belongs to
   the block. The
   [normative contract](../nucleoid.spec.md#interactive-file-loading) gives
@@ -10153,7 +10192,8 @@ This document is licensed under the Apache License, Version 2.0. See
   edited, versioned and run like any program, and `nucleoid -i model.nuc`
   or `.load model.nuc` takes it up again.
 - The file holds every input that changed the state and that neither
-  `.undo` nor `.clear` took back, in the order the inputs ran, each as the
+  `.undo` nor `.clear` took back, or that `.redo` brought back, in the
+  order the inputs ran, each as the
   text that ran: a loaded file's text instead of its `.load` line, a
   [JSON fact source](#json-fact-sources) as the program of its entries, and
   with [`-i`](#interactive-sessions-after-runs) the run's sources first.
@@ -10290,11 +10330,11 @@ This document is licensed under the Apache License, Version 2.0. See
 - `.state` only reads: it is not a step that
   [`.undo`](#interactive-session-undo) takes back or that
   [`.save`](#interactive-session-saving) writes, and the state it lists
-  follows every input, `.load`, `.clear` and `.undo`. It takes no
-  argument, so `.state x` stays an unknown command, and inside a pending
-  multi-line block a `.state` line is block source, as every command line
-  is. `.help` lists it after `.graph`, and the workspace completes it from
-  `.st`. The
+  follows every input, `.load`, `.clear`, `.undo` and `.redo`. It takes
+  no argument, so `.state x` stays an unknown command, and inside a
+  pending multi-line block a `.state` line is block source, as every
+  command line is. `.help` lists it after `.graph`, and the workspace
+  completes it from `.st`. The
   [normative contract](../nucleoid.spec.md#interactive-state-listing)
   gives the output, the workspace entry and the spelling.
 
@@ -10369,8 +10409,8 @@ This document is licensed under the Apache License, Version 2.0. See
 - `.dot` only reads: it is not a step that
   [`.undo`](#interactive-session-undo) takes back or that
   [`.save`](#interactive-session-saving) writes, and the graph it draws
-  follows every input, `.load`, `.clear` and `.undo`. It takes no
-  argument, so `.dot x` stays an unknown command, and inside a pending
+  follows every input, `.load`, `.clear`, `.undo` and `.redo`. It takes
+  no argument, so `.dot x` stays an unknown command, and inside a pending
   multi-line block a `.dot` line is block source, as every command line
   is. `.help` lists it after `.state`, and the workspace completes it from
   `.d`. The

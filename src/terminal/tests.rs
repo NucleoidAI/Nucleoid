@@ -1800,6 +1800,118 @@ fn undo_messages_escape_control_characters_of_the_input() {
     assert_eq!(runtime.assertions_run(), 0);
 }
 
+#[test]
+fn redo_brings_back_inputs_from_both_modes_through_one_history() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, ".redo");
+    assert_eq!(last_text(&app), "Nothing to redo.");
+    assert!(!app.entries.last().unwrap().output.is_error(View::Text));
+    run(&mut app, &mut runtime, "a = 1");
+    key(&mut app, &mut runtime, KeyCode::F(2), KeyModifiers::NONE);
+    run(&mut app, &mut runtime, "b = a + 1\nc = b * 2");
+    run(&mut app, &mut runtime, ".undo");
+    key(&mut app, &mut runtime, KeyCode::F(1), KeyModifiers::NONE);
+    run(&mut app, &mut runtime, ".undo");
+    assert!(!runtime.state.has_variable("a"));
+    run(&mut app, &mut runtime, "missing");
+    run(&mut app, &mut runtime, ".redo");
+    assert_eq!(last_text(&app), "Redid 'a = 1'.");
+    assert!(!app.entries.last().unwrap().output.is_error(View::Text));
+    key(&mut app, &mut runtime, KeyCode::F(2), KeyModifiers::NONE);
+    run(&mut app, &mut runtime, ".redo");
+    assert_eq!(last_text(&app), "Redid 'b = a + 1 ...'.");
+    run(&mut app, &mut runtime, "c");
+    assert_eq!(last_text(&app), "4");
+    run(&mut app, &mut runtime, ".redo");
+    assert_eq!(last_text(&app), "Nothing to redo.");
+    run(&mut app, &mut runtime, ".undo");
+    run(&mut app, &mut runtime, "d = 4");
+    run(&mut app, &mut runtime, ".redo");
+    assert_eq!(last_text(&app), "Nothing to redo.");
+    assert!(app.mode == Mode::Chat);
+    assert_eq!(runtime.assertions_run(), 0);
+}
+
+#[test]
+fn redo_brings_back_a_clear_and_keeps_settings_history_and_transcript() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, "class Room");
+    run(
+        &mut app,
+        &mut runtime,
+        "$Room.area = $Room.width * $Room.depth",
+    );
+    run(&mut app, &mut runtime, "r = Room(width=2, depth=3)");
+    run(&mut app, &mut runtime, ".clear");
+    run(&mut app, &mut runtime, ".undo");
+    run(&mut app, &mut runtime, ".table on");
+    run(&mut app, &mut runtime, ".graph on");
+    let history = app.history.clone();
+    let entries = app.entries.len();
+    run(&mut app, &mut runtime, ".redo");
+    assert_eq!(last_text(&app), "Redid '.clear'.");
+    assert_eq!(app.entries.last().unwrap().diagnostics, "");
+    assert_eq!(app.history, [history, vec![".redo".to_owned()]].concat());
+    assert_eq!(app.entries.len(), entries + 1);
+    assert!(app.view == View::Table && app.graph);
+    assert!(!runtime.state.has_variable("r"));
+    run(&mut app, &mut runtime, ".undo");
+    assert_eq!(last_text(&app), "Undid '.clear'.");
+    run(&mut app, &mut runtime, "r.area");
+    assert_eq!(last_text(&app), "6");
+    assert_eq!(runtime.assertions_run(), 0);
+}
+
+#[test]
+fn redo_completes_from_its_prefix_and_is_listed_once_in_the_help() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, "a = 1");
+    run(&mut app, &mut runtime, ".undo");
+    for prefix in [".r", ".re", ".red"] {
+        app.editor = editor::new(prefix);
+        key(&mut app, &mut runtime, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(app.editor.lines(), [".redo"], "{prefix}");
+    }
+    key(&mut app, &mut runtime, KeyCode::F(5), KeyModifiers::NONE);
+    assert_eq!(last_text(&app), "Redid 'a = 1'.");
+    run(&mut app, &mut runtime, "  .redo  ");
+    assert_eq!(last_text(&app), "Nothing to redo.");
+    run(&mut app, &mut runtime, ".help");
+    let help: Vec<&str> = last_text(&app).lines().collect();
+    let redo: Vec<usize> = (0..help.len())
+        .filter(|&index| help[index].starts_with(".redo"))
+        .collect();
+    assert_eq!(redo.len(), 1);
+    assert_eq!(
+        help[redo[0]],
+        ".redo            Redo the last input that .undo took back"
+    );
+    let undo = help
+        .iter()
+        .position(|line| line.starts_with(".undo"))
+        .unwrap();
+    assert!(redo[0] > undo);
+    assert_eq!(runtime.assertions_run(), 0);
+}
+
+#[test]
+fn redo_messages_escape_control_characters_of_the_input() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, "label = \"a\tb\"");
+    run(&mut app, &mut runtime, ".undo");
+    run(&mut app, &mut runtime, ".redo");
+    assert_eq!(last_text(&app), "Redid 'label = \"a\\tb\"'.");
+    assert_eq!(
+        runtime.state.variable("label"),
+        Some(&nucleoid::Value::string("a\tb"))
+    );
+    assert_eq!(runtime.assertions_run(), 0);
+}
+
 struct LoadFiles {
     root: std::path::PathBuf,
 }

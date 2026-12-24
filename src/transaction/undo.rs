@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use super::image::Image;
 use crate::graph::{Graph, GraphNode, NodeKey, ShapeKey};
 use crate::history::{History, HistoryKey};
 use crate::lang::ast::Function;
@@ -69,6 +70,7 @@ pub(super) enum Undo {
         source: ShapeKey,
         dependent: NodeKey,
     },
+    Image(Image),
 }
 
 /// Identifies one slot, so an overwritten slot is recorded once however often it is written.
@@ -124,6 +126,9 @@ pub(super) fn apply(entry: Undo, state: &mut State, graph: &mut Graph) {
         }
         Undo::ShapeDependentRemoved { source, dependent } => {
             graph.add_shape_dependency(&source, &dependent);
+        }
+        Undo::Image(image) => {
+            let _: Option<Undo> = image.exchange(state, graph);
         }
     }
 }

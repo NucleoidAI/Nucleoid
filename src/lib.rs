@@ -93,6 +93,7 @@ mod history;
 pub mod lang;
 pub mod nuc;
 mod number;
+mod positioned;
 pub mod reasoning;
 pub mod runtime;
 pub mod scope;

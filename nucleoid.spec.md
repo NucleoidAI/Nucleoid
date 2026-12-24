@@ -43230,7 +43230,8 @@ assert(solo.map(s -> s.node), ["alone"])
   front ends, the full-screen workspace and the line REPL. `.undo` restores
   the runtime's state and logic graph to what they were before the most
   recent input that changed them, and each further `.undo` steps back one
-  more input.
+  more input. [Interactive session redo](#interactive-session-redo)
+  brings back what `.undo` took back.
 - **Steps.** Every input that runs successfully and changes the state or
   the graph is one step, a multi-line block or editor buffer as a whole,
   and so is every `.clear`, and every `.load` whose file runs successfully
@@ -43316,6 +43317,138 @@ assert(solo.map(s -> s.node), ["alone"])
   workspace. No syntax, keyword, lexer token, built-in, command-line option
   or dependency is added.
 
+## Interactive session redo
+
+- [NUC 257](docs/nuc-0257.md) adds the `.redo` command to both interactive
+  front ends, the full-screen workspace and the line REPL. `.redo` takes
+  back the most recent `.undo` of
+  [interactive session undo](#interactive-session-undo) that no `.redo`
+  has taken back yet: it restores the runtime's state and logic graph to
+  what they were right before that `.undo`, without running the undone
+  input again. Each further `.redo` takes back the `.undo` before it, so
+  `.redo` brings the undone steps back in the order their inputs ran:
+  after `a = 1`, `b = a + 1`, `.undo` and `.undo`, `.redo` reports
+  `Redid 'a = 1'.`, the next `.redo` reports `Redid 'b = a + 1'.`, a third
+  reports `Nothing to redo.`, and `b` is `2` again.
+- **Steps.** `.redo` brings back the steps of interactive session undo
+  that `.undo` took back: inputs, `.clear` commands and `.load` commands.
+  `.undo` after `.redo` takes the redone step back again. Every new step
+  forgets every step that `.redo` could bring back, as an editor forgets
+  what it could redo once a new edit is made: an input that runs
+  successfully and changes the state or the graph, every `.clear`, and
+  every `.load` whose file runs successfully and changes them. Everything
+  else keeps them: an input that changes nothing, such as an expression,
+  a query or an `assert` call, an input that fails, a `.load` that changes
+  nothing, fails or cannot read its file, `.undo`, `.redo`, an unknown
+  command, and every other command, such as `.state`, `.dot`, `.save`,
+  `.json`, `.table`, `.graph` and `.help`. So after `a = 1`, `.undo` and
+  `b = 2`, `.redo` reports `Nothing to redo.` and `a` stays undefined.
+- **What it restores.** Redoing an input restores everything the input
+  changed, including what it triggered, as the input left it: the
+  variables, objects, properties, classes, functions, declarations and
+  rules it filed or overwrote, the values derived from them, the
+  instances it created, the dependency edges, the version histories that
+  `@` reads, and what it deleted; the members of a redone `enum` stay
+  read-only. Redoing `.clear` clears the state and graph again. The
+  restored contents are always exact: the same variables, values,
+  instances, rules, dependencies and propagation as before the `.undo`.
+  So are the orders in which `.state`, `.graph`, `.dot`, `.json` and
+  queries list them, a node's `updates` included, so after
+  `x = 1; y = 2; delete x; x = 3`, `.undo` and `.redo`, `.state` lists
+  `y` before `x` as it did before the `.undo`. Listing orders can differ
+  only after inputs, between the `.undo` and the `.redo`, that failed or
+  rolled back changes of their own, as a `try` whose body throws does:
+  after `a = 1`, `b = a + 1`, `c = a + 2`, `d = 0`, `.undo`, the failing
+  `b = 5; missing` and `.redo`, `.graph` lists `a`'s `updates` as `c, b`,
+  where it listed `b, c` before the `.undo`. `.undo` right after `.redo`
+  shows what the session showed after the earlier `.undo`, the order
+  differences of interactive session undo included: after `a = 1`,
+  `b = a + 1`, `c = a + 2` and `b = 7`, `.graph` lists `a`'s `updates` as
+  `c`, after `.undo` as `c, b`, after `.redo` as `c` and after a further
+  `.undo` as `c, b` again.
+- **What it keeps.** As for `.undo`, nothing else changes, apart from the
+  program that `.save` writes. The transcript and the output already
+  printed, the input history, the `.json`, `.table` and `.graph`
+  settings, the editor and chat modes, `--max-steps`, `--now` and the
+  executed-assertion count stay as they are, and a failed assertion is
+  not reported again. `.redo` runs no source, reads no clock and reads no
+  file: a value an input read from the clock comes back as the input read
+  it, and a redone `.load` brings back the file's text as it ran, even
+  after the file changed or was removed. Instances come back with the
+  names they had, and names generated for later anonymous instances keep
+  counting up: after `class Room`, `Room(width=1)`, `.undo` and `.redo`,
+  the instance is `obj:0` again and a following `Room(width=2)` is
+  `obj:1`.
+- **Messages.** `.redo` reports `Redid '<input>'.`, naming the step as
+  `.undo` names it in `Undid '<input>'.`: `<input>` is the first nonblank
+  line of the input with its surrounding whitespace removed, followed by
+  ` ...` when the input has more nonblank lines, is `.clear` for a
+  cleared state, and is the `.load` command line, without its surrounding
+  whitespace, for a loaded file. With nothing to redo it reports
+  `Nothing to redo.` and changes nothing. The line REPL prints the message
+  on standard output, in plain text whatever `.json` says, and prints no
+  graph after it with `.graph on`, as for `.undo`. The workspace adds it
+  to its transcript as a message without diagnostics, escaping control
+  characters as its other messages do.
+- **Spelling.** `.redo` takes no argument. Whitespace around it is
+  ignored, as around every command; anything after it, as in `.redo 2` or
+  `.redo now`, makes the line an unknown command, as `.undo 2` is, and so
+  are `.redox` and any other capitalization, such as `.Redo`. An unknown
+  command changes nothing, and `.redo` still brings back what it could
+  before. While a multi-line block is pending in the line REPL, a `.redo`
+  line belongs to the block, as every command line does, and a workspace
+  input of several lines is always source. `redo` stays an ordinary name
+  in programs.
+- **One history.** `.redo` works on the history of `.undo`, which the
+  workspace's editor and chat modes share, so a step undone in one mode
+  can be redone in the other. A session's history starts empty, so with
+  `-i` there is nothing to redo until `.undo` has taken a step back, and
+  the session prints what the bare session prints.
+- **Bound.** A step keeps its count of changes through `.undo` and
+  `.redo`. The bound of interactive session undo covers both the steps
+  `.undo` can take back and those `.redo` can bring back: together they
+  are at most 50 steps, and they hold at most 20,000 changes in all
+  unless only one step is kept. `.undo` and `.redo` only move a step from
+  one to the other, so neither drops a step. Only a new step drops the
+  oldest steps, after it has forgotten the steps `.redo` could bring
+  back, so `.redo` brings back every step that `.undo` took back until a
+  new step comes. An undone step holds the values its input wrote into
+  the slots it overwrote, in place of the before-images that `.undo`
+  applied, and an undone `.clear` holds the cleared state and graph; the
+  step keeps them until `.redo` brings it back or a new step forgets it,
+  within the same bound.
+- **Program.** `.redo` puts the text of the step it brings back at the
+  end of the program that
+  [interactive session saving](#interactive-session-saving) writes, where
+  `.undo` took it out, and redoing a `.clear` empties the program again.
+  So `.save` right after a run of `.undo` commands and as many `.redo`
+  commands writes the bytes it writes right before them, and after
+  `a = 1`, `b = 2`, `.undo` and `.redo` it writes `a = 1` and `b = 2`. The
+  text of a step that a new step forgets is never written.
+- **Help and completion.** `.help` lists
+  `.redo            Redo the last input that .undo took back` right after
+  the `.undo` line in both front ends. The workspace completes `.redo`
+  from `.r`, `.re` and `.red`, and offers it after `.quit` among the
+  commands it completes from `.`.
+- **Library.** The Rust library exposes
+  `Transaction::rollback_undoable(&mut self, state: &mut State, graph: &mut Graph) -> Transaction`.
+  It rolls the log back exactly as `Transaction::rollback` does, with the
+  same state and graph, and leaves the log empty and inactive. It returns
+  a log whose rollback, with `rollback` or `rollback_undoable`, restores
+  the state and graph exactly as they were before the call, every order
+  included. That holds only when nothing else changed them in between, as
+  rolling a run of `Runtime::run_undoable` back restores the runtime it
+  started from only when every later run has been rolled back first.
+- Every input and every command other than `.redo` behaves exactly as
+  before, so a session that never types `.redo` prints what it printed,
+  apart from the line `.help` gains and the workspace's completion of
+  `.redo`; an undone step stays in memory until a new step forgets it, as
+  the bound specifies. At the accepted revision `.redo` was an unknown
+  command, `Unknown command '.redo'. Type .help for commands.`, printed
+  on standard error by the line REPL and shown as an error by the
+  workspace. No syntax, keyword, lexer token, built-in, command-line
+  option or dependency is added.
+
 ## Interactive file loading
 
 - [NUC 223](docs/nuc-0223.md) adds the `.load FILE` command to both
@@ -43394,7 +43527,10 @@ assert(solo.map(s -> s.node), ["alone"])
   named by its command line without its surrounding whitespace: `.undo`
   reports `Undid '.load model.nuc'.` and restores the state and graph from
   before the load. A `.load` that changes nothing, whose run fails, or
-  whose file cannot be read is not a step.
+  whose file cannot be read is not a step. `.redo` brings an undone
+  `.load` back without reading the file again, reporting
+  `Redid '.load model.nuc'.`, as
+  [interactive session redo](#interactive-session-redo) specifies.
 - **History.** The `.load` line joins the input history as every command
   line does, so recalling and entering it again reads the file again.
 - **Equivalences.**
@@ -43436,7 +43572,8 @@ assert(solo.map(s -> s.node), ["alone"])
   interactive front ends, the full-screen workspace and the line REPL.
   `.save` writes the session's program to `FILE`: the text of every input
   that changed the runtime's state and that neither `.undo` nor `.clear`
-  has taken back, in the order the inputs ran. Running the file builds
+  has taken back, or that `.redo` has brought back, in the order the
+  inputs ran. Running the file builds
   the session's state again, apart from the differences listed under
   replaying.
 - **The path.** The path is the rest of the line after `.save` and the
@@ -43469,6 +43606,9 @@ assert(solo.map(s -> s.node), ["alone"])
   - `.undo` takes the text of the step it undoes out of the program, and
     undoing a `.clear` restores the program as it was before that
     `.clear`. `.clear` empties the program, the opening sources included.
+    `.redo` puts the text of the step it brings back at the end of the
+    program again, and redoing a `.clear` empties the program again, as
+    [interactive session redo](#interactive-session-redo) specifies.
   - When the undo history drops its oldest step, the step's text stays in
     the program; when the dropped step is a `.clear`, the text from before
     it is gone for good, since no `.undo` can bring it back.
@@ -43574,7 +43714,8 @@ assert(solo.map(s -> s.node), ["alone"])
     `    class Room: Base` and no final line break, the replay fails with
     `SyntaxError: Unexpected the end of a block` and runs nothing.
 - **Equivalences.**
-  - Saving twice with no step in between writes the same bytes.
+  - Saving twice with no step, `.undo` or `.redo` in between writes the
+    same bytes.
   - For a saved file that runs without an error, `.save` writes the same
     bytes again right after a session opens with `nucleoid -i FILE`, and
     right after a `.load FILE` that changes the state as the first step of
@@ -43582,7 +43723,7 @@ assert(solo.map(s -> s.node), ["alone"])
 - **Help and completion.** `.help` lists
   `.save FILE       Save the inputs that changed runtime state to a file`
   before the `.load FILE` line in both front ends. The workspace completes
-  `.save` from `.s`, `.sa` and `.sav`, and offers it after `.quit` among
+  `.save` from `.s`, `.sa` and `.sav`, and offers it after `.redo` among
   the commands it completes from `.`. The path is not completed.
 - Every input and every command other than `.save` behaves exactly as
   before, so a session that never types `.save` prints what it printed,
@@ -43905,8 +44046,8 @@ assert(solo.map(s -> s.node), ["alone"])
   then every declared class with its instances in the order of their
   creation, named by their ids, so an instance that no variable names is
   listed too. The listing follows everything the session did: the sources
-  that `-i` ran, every input and loaded file, and what `.clear` and
-  `.undo` changed.
+  that `-i` ran, every input and loaded file, and what `.clear`, `.undo`
+  and `.redo` changed.
 - **Line REPL.** The line REPL prints the listing on standard output.
   While results show as text, it prints the text listing, which starts
   with `state (<n> variables, <m> classes)`; while `.json` is on, as
@@ -44090,9 +44231,9 @@ assert(solo.map(s -> s.node), ["alone"])
   moment, with the nodes and edges that a `.graph` listing of it shows, in
   the same order. The digraph follows
   everything the session did: the sources that `-i` ran, every input and
-  loaded file, and what `.clear` and `.undo` changed. A session without
-  inputs, or right after `.clear`, draws `digraph "logic graph" {` and `}`
-  alone.
+  loaded file, and what `.clear`, `.undo` and `.redo` changed. A session
+  without inputs, or right after `.clear`, draws
+  `digraph "logic graph" {` and `}` alone.
 - **Line REPL.** The line REPL prints the digraph on standard output,
   ending with a line feed, exactly as `--dot` prints it, control
   characters included. No empty line comes before it, as none comes

@@ -267,6 +267,9 @@ impl App {
             ".undo" if words.next().is_none() => {
                 Output::Message(output::visible(&self.undo.undo(runtime), false))
             }
+            ".redo" if words.next().is_none() => {
+                Output::Message(output::visible(&self.undo.redo(runtime), false))
+            }
             ".state" if words.next().is_none() => Output::listing(runtime),
             ".dot" if words.next().is_none() => Output::digraph(runtime),
             name @ (".json" | ".table" | ".graph") => self.setting(name, command),
