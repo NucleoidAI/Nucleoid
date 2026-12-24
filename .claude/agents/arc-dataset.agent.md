@@ -398,11 +398,22 @@ commit, or push.
 A solver run that verifying the dataset or an idea about it needs is made
 without asking for approval, under the ARC instructions'
 [rule](../rules/arc.instructions.md#paid-runs-need-no-approval), once the
-offline checks pass. Run it in a scratch copy of `arc/`, as the
-[arc-code profile](arc-code.agent.md#paid-runs) describes for logs and
-credentials, and report each run with its result. Revise
-the dataset only from what a run shows about the training pairs, never from
-the expected test grid or the difference from it. When `/arc-purposal`
+offline checks pass. Run it in a scratch copy of `arc/`, and report each run
+with its result:
+
+- Copy no environment file, nor anything else that Git ignores. Name a copy of
+  the Nucleoid executable in `NUCLEOID_EXECUTABLE`, since the copied code does
+  not find the original.
+- Keep the run's log in the scratch copy. In the checkout,
+  `arc/logs/<puzzle-id>.log.json` from `static` and `arc/agentic/logs/` from
+  `agentic` may hold the only record of the user's last run.
+- The run may use the provider authentication that its environment already
+  has. Never inspect, request or print credentials, and prevent every `.env`
+  read: pass `--no-env-file` to Bun, and point `DOTENV_CONFIG_PATH` at a path
+  that does not exist. If the solver cannot authenticate this way, stop.
+
+Revise the dataset only from what a run shows about the training pairs, never
+from the expected test grid or the difference from it. When `/arc-purposal`
 launched you, make no run of your own: its scored run is the first run of
 your dataset.
 

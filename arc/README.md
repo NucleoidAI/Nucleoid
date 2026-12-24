@@ -47,16 +47,6 @@ For `agentic`, see [the workbench journal](agentic/README.md#how-a-run-goes).
 Treat logs and terminal captures as private: they can include scoring grids
 and annotated examples. Never use expected answers to guide a retry.
 
-`/arc-loop agentic 0d3d703e`, for example, investigates a failed run and asks
-`/arc-code` for a general fix supported by training data or an operational
-error. Both the solver (`static` or `agentic`) and the training puzzle ID are
-required. On `static`, which is frozen, the loop only diagnoses. Like every
-ARC agent, the loop runs its paid attempts without asking for approval. Each
-attempt runs the solver once in a scratch copy and saves `attempt.json`,
-stdout, stderr and any fresh solver log in a new `attempt-<n>` directory
-outside Git. The loop stops on a confirmed exact match or a blocker, not on
-exit code alone.
-
 ## Development
 
 Use Bun and Node.js 24.11.1 or newer. From the repository root:

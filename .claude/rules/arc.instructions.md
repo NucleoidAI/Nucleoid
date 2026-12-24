@@ -46,24 +46,12 @@ approach between `/arc-dataset` and `/nuc-proposal` and, when the solver would
 need a change, suggests that change at the end of the process.
 Agent-configuration changes alone do not launch a solver run.
 
-Develop the ARC project itself with `/arc-code <task>` (the `arc-code` skill
-and agent): the solver's TypeScript, its agent in `arc/agentic/agent/`, its
-configuration, scripts and README. It checks its changes offline first,
-verifies with solver runs what only a model can show, and commits its
-progress, but never pushes it.
-
-Use [`/arc-loop <version> <puzzle-id>`](../skills/arc-loop/SKILL.md) to
-diagnose a failed `static` or `agentic` run, have `/arc-code` fix a general
-solver problem, and retry until an exact match or a blocker. Both arguments are
-required. On `static`, which is frozen, the loop only diagnoses: a fix that
-would change `arc/static/` is a blocker, which it reports. Like every ARC
-agent's, its paid runs need
-[no human approval](#paid-runs-need-no-approval), and the
-[skill's rule](../skills/arc-loop/SKILL.md#paid-attempts-need-no-approval)
-says which runs the loop makes, so neither the loop nor the `/arc-code` worker
-it launches asks before one.
-This is not a proposal run and never retries a scored `/arc-purposal`
-candidate.
+The ARC project itself, meaning the solver's TypeScript, its agent in
+`arc/agentic/agent/`, its configuration, scripts and README, has no command or
+agent of its own. The session that the user asks for a change makes it: it
+checks the change offline first, verifies with solver runs what only a model
+can show, and leaves it uncommitted under the
+[git synchronization policy](git.instructions.md).
 
 `arc/dataset.pdf` shows every instruction dataset in `arc/dataset/` for
 reading: its class declaration, declarations and output canvas, and each
@@ -210,10 +198,10 @@ section below.
 ## Paid runs need no approval
 
 Every ARC agent makes paid model calls without asking the user:
-`/arc-purposal`, `/arc-dataset`, `/arc-code`, `/arc-debug` and `/arc-loop`,
-the `arc-*` agents behind them, and any other agent that does ARC work under
-these rules. The user authorizes these calls in advance. No agent asks for
-approval before one, waits for it, or hands the question back to its caller.
+`/arc-purposal` and `/arc-dataset`, the `arc-*` agents behind them, and any
+other agent that does ARC work under these rules. The user authorizes these
+calls in advance. No agent asks for approval before one, waits for it, or
+hands the question back to its caller.
 
 - **Verify with real runs.** Make as many paid runs as it takes to verify the
   proposal or the idea being worked on: one puzzle, several, a batch such as
@@ -232,9 +220,8 @@ approval before one, waits for it, or hands the question back to its caller.
   output that shows them, still guide no change to a dataset, a candidate, a
   prompt or the solver.
 - **A flow keeps its own order of runs.** This rule removes the approval, not
-  the order: `/arc-loop` runs each fix once, its `/arc-code` worker leaves the
-  paid run to the loop's next attempt, and an `arc-dataset` worker of
-  `/arc-purposal` leaves the scored run to its caller.
+  the order: an `arc-dataset` worker of `/arc-purposal` leaves the scored run
+  to its caller.
 - **Credentials stay closed.** No agent reads `.env` files or credentials. A
   run uses the authentication that its environment already has.
 
