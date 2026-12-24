@@ -1,0 +1,259 @@
+{
+  "class_declaration": "class Object(kind: str = 'default', x: int, y: int, width: int, height: int, orientation: int, volume: int, points: list):\n    this.kind is kind\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.points is points",
+  "declarations": [
+    "if $Object.points.length is not $Object.volume@first:\n    throw 'Object {{$Object.id}} must have one point per input cell'",
+    "if $Object.kind is l9100:\n    $Object.overlap is $Object.points.map(point => [point[0] - (canvas_width + 1) / 2, point[1]]).filter(point => any other in Object: other.points.includes(point))\n    $Object.volume is $Object.overlap.length",
+    "if $Object.kind is l9100 and $Object.overlap.length > 0:\n    $Object.fill_color is 2\n    $Object.x is $Object.overlap.min(point => point[0])\n    $Object.y is $Object.overlap.min(point => point[1])\n    $Object.width is $Object.overlap.max(point => point[0]) - $Object.x + 1\n    $Object.height is $Object.overlap.max(point => point[1]) - $Object.y + 1"
+  ],
+  "output_canvas": "FIT",
+  "dataset": [
+    {
+      "input_matrix": [
+        [1, 0, 0, 5, 0, 1, 0],
+        [0, 1, 0, 5, 1, 1, 1],
+        [1, 0, 0, 5, 0, 0, 0]
+      ],
+      "output_matrix": [
+        [0, 0, 0],
+        [0, 2, 0],
+        [0, 0, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "o9a3c4721f79d",
+          "input_instance_matrix": [
+            [1, 0, 0, 0, 0, 0, 0],
+            [0, 1, 0, 0, 0, 0, 0],
+            [1, 0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0],
+            [0, 0, 0],
+            [0, 0, 0]
+          ],
+          "implementation": "o9a3c4721f79d is Object(kind=l9100, x=0, y=0, width=2, height=3, orientation=90, volume=3, points=[[0, 0], [1, 1], [0, 2]])",
+          "input_value": {"height":3,"id":"o9a3c4721f79d","kind":"l9100","orientation":90,"points":[[0,0],[1,1],[0,2]],"volume":3,"width":2,"x":0,"y":0},
+          "output_value": {"height":3,"id":"o9a3c4721f79d","kind":"l9100","orientation":90,"overlap":[],"points":[[0,0],[1,1],[0,2]],"volume":0,"width":2,"x":0,"y":0}
+        },
+        {
+          "instance_name": "od31f5179ff6e",
+          "input_instance_matrix": [
+            [0, 0, 0, 5, 0, 0, 0],
+            [0, 0, 0, 5, 0, 0, 0],
+            [0, 0, 0, 5, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0],
+            [0, 0, 0],
+            [0, 0, 0]
+          ],
+          "implementation": "od31f5179ff6e is Object(kind=l9100, x=3, y=0, width=1, height=3, orientation=0, volume=3, points=[[3, 0], [3, 1], [3, 2]])",
+          "input_value": {"height":3,"id":"od31f5179ff6e","kind":"l9100","orientation":0,"points":[[3,0],[3,1],[3,2]],"volume":3,"width":1,"x":3,"y":0},
+          "output_value": {"height":3,"id":"od31f5179ff6e","kind":"l9100","orientation":0,"overlap":[],"points":[[3,0],[3,1],[3,2]],"volume":0,"width":1,"x":3,"y":0}
+        },
+        {
+          "instance_name": "oddd3af9747ec",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 1, 0],
+            [0, 0, 0, 0, 1, 1, 1],
+            [0, 0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0],
+            [0, 2, 0],
+            [0, 0, 0]
+          ],
+          "implementation": "oddd3af9747ec is Object(kind=l9100, x=4, y=0, width=3, height=2, orientation=0, volume=4, points=[[5, 0], [4, 1], [5, 1], [6, 1]])",
+          "input_value": {"height":2,"id":"oddd3af9747ec","kind":"l9100","orientation":0,"points":[[5,0],[4,1],[5,1],[6,1]],"volume":4,"width":3,"x":4,"y":0},
+          "output_value": {"fill_color":2,"height":1,"id":"oddd3af9747ec","kind":"l9100","orientation":0,"overlap":[[1,1]],"points":[[5,0],[4,1],[5,1],[6,1]],"volume":1,"width":1,"x":1,"y":1}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [1, 1, 0, 5, 0, 1, 0],
+        [0, 0, 1, 5, 1, 1, 1],
+        [1, 1, 0, 5, 0, 1, 0]
+      ],
+      "output_matrix": [
+        [0, 2, 0],
+        [0, 0, 2],
+        [0, 2, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "o45c78149669e",
+          "input_instance_matrix": [
+            [1, 1, 0, 0, 0, 0, 0],
+            [0, 0, 1, 0, 0, 0, 0],
+            [1, 1, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0],
+            [0, 0, 0],
+            [0, 0, 0]
+          ],
+          "implementation": "o45c78149669e is Object(kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=5, points=[[0, 0], [1, 0], [2, 1], [0, 2], [1, 2]])",
+          "input_value": {"height":3,"id":"o45c78149669e","kind":"l9100","orientation":0,"points":[[0,0],[1,0],[2,1],[0,2],[1,2]],"volume":5,"width":3,"x":0,"y":0},
+          "output_value": {"height":3,"id":"o45c78149669e","kind":"l9100","orientation":0,"overlap":[],"points":[[0,0],[1,0],[2,1],[0,2],[1,2]],"volume":0,"width":3,"x":0,"y":0}
+        },
+        {
+          "instance_name": "o672d25653649",
+          "input_instance_matrix": [
+            [0, 0, 0, 5, 0, 0, 0],
+            [0, 0, 0, 5, 0, 0, 0],
+            [0, 0, 0, 5, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0],
+            [0, 0, 0],
+            [0, 0, 0]
+          ],
+          "implementation": "o672d25653649 is Object(kind=l9100, x=3, y=0, width=1, height=3, orientation=0, volume=3, points=[[3, 0], [3, 1], [3, 2]])",
+          "input_value": {"height":3,"id":"o672d25653649","kind":"l9100","orientation":0,"points":[[3,0],[3,1],[3,2]],"volume":3,"width":1,"x":3,"y":0},
+          "output_value": {"height":3,"id":"o672d25653649","kind":"l9100","orientation":0,"overlap":[],"points":[[3,0],[3,1],[3,2]],"volume":0,"width":1,"x":3,"y":0}
+        },
+        {
+          "instance_name": "oe56779dd1e9c",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 1, 0],
+            [0, 0, 0, 0, 1, 1, 1],
+            [0, 0, 0, 0, 0, 1, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 2, 0],
+            [0, 0, 2],
+            [0, 2, 0]
+          ],
+          "implementation": "oe56779dd1e9c is Object(kind=l9100, x=4, y=0, width=3, height=3, orientation=0, volume=5, points=[[5, 0], [4, 1], [5, 1], [6, 1], [5, 2]])",
+          "input_value": {"height":3,"id":"oe56779dd1e9c","kind":"l9100","orientation":0,"points":[[5,0],[4,1],[5,1],[6,1],[5,2]],"volume":5,"width":3,"x":4,"y":0},
+          "output_value": {"fill_color":2,"height":3,"id":"oe56779dd1e9c","kind":"l9100","orientation":0,"overlap":[[1,0],[2,1],[1,2]],"points":[[5,0],[4,1],[5,1],[6,1],[5,2]],"volume":3,"width":2,"x":1,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [0, 0, 1, 5, 0, 0, 0],
+        [1, 1, 0, 5, 1, 0, 1],
+        [0, 1, 1, 5, 1, 0, 1]
+      ],
+      "output_matrix": [
+        [0, 0, 0],
+        [2, 0, 0],
+        [0, 0, 2]
+      ],
+      "instances": [
+        {
+          "instance_name": "o555661aba183",
+          "input_instance_matrix": [
+            [0, 0, 1, 0, 0, 0, 0],
+            [1, 1, 0, 0, 0, 0, 0],
+            [0, 1, 1, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0],
+            [0, 0, 0],
+            [0, 0, 0]
+          ],
+          "implementation": "o555661aba183 is Object(kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=5, points=[[2, 0], [0, 1], [1, 1], [1, 2], [2, 2]])",
+          "input_value": {"height":3,"id":"o555661aba183","kind":"l9100","orientation":0,"points":[[2,0],[0,1],[1,1],[1,2],[2,2]],"volume":5,"width":3,"x":0,"y":0},
+          "output_value": {"height":3,"id":"o555661aba183","kind":"l9100","orientation":0,"overlap":[],"points":[[2,0],[0,1],[1,1],[1,2],[2,2]],"volume":0,"width":3,"x":0,"y":0}
+        },
+        {
+          "instance_name": "o8c8b07700eb5",
+          "input_instance_matrix": [
+            [0, 0, 0, 5, 0, 0, 0],
+            [0, 0, 0, 5, 0, 0, 0],
+            [0, 0, 0, 5, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0],
+            [0, 0, 0],
+            [0, 0, 0]
+          ],
+          "implementation": "o8c8b07700eb5 is Object(kind=l9100, x=3, y=0, width=1, height=3, orientation=0, volume=3, points=[[3, 0], [3, 1], [3, 2]])",
+          "input_value": {"height":3,"id":"o8c8b07700eb5","kind":"l9100","orientation":0,"points":[[3,0],[3,1],[3,2]],"volume":3,"width":1,"x":3,"y":0},
+          "output_value": {"height":3,"id":"o8c8b07700eb5","kind":"l9100","orientation":0,"overlap":[],"points":[[3,0],[3,1],[3,2]],"volume":0,"width":1,"x":3,"y":0}
+        },
+        {
+          "instance_name": "o1c34f6d35947",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 1, 0, 1],
+            [0, 0, 0, 0, 1, 0, 1]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0],
+            [2, 0, 0],
+            [0, 0, 2]
+          ],
+          "implementation": "o1c34f6d35947 is Object(kind=l9100, x=4, y=1, width=3, height=2, orientation=0, volume=4, points=[[4, 1], [6, 1], [4, 2], [6, 2]])",
+          "input_value": {"height":2,"id":"o1c34f6d35947","kind":"l9100","orientation":0,"points":[[4,1],[6,1],[4,2],[6,2]],"volume":4,"width":3,"x":4,"y":1},
+          "output_value": {"fill_color":2,"height":2,"id":"o1c34f6d35947","kind":"l9100","orientation":0,"overlap":[[0,1],[2,2]],"points":[[4,1],[6,1],[4,2],[6,2]],"volume":2,"width":3,"x":0,"y":1}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [1, 0, 1, 5, 1, 0, 1],
+        [0, 1, 0, 5, 1, 0, 1],
+        [1, 0, 1, 5, 0, 1, 0]
+      ],
+      "output_matrix": [
+        [2, 0, 2],
+        [0, 0, 0],
+        [0, 0, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "o8d3d18fa33a3",
+          "input_instance_matrix": [
+            [1, 0, 1, 0, 0, 0, 0],
+            [0, 1, 0, 0, 0, 0, 0],
+            [1, 0, 1, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0],
+            [0, 0, 0],
+            [0, 0, 0]
+          ],
+          "implementation": "o8d3d18fa33a3 is Object(kind=l9100, x=0, y=0, width=3, height=3, orientation=0, volume=5, points=[[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]])",
+          "input_value": {"height":3,"id":"o8d3d18fa33a3","kind":"l9100","orientation":0,"points":[[0,0],[2,0],[1,1],[0,2],[2,2]],"volume":5,"width":3,"x":0,"y":0},
+          "output_value": {"height":3,"id":"o8d3d18fa33a3","kind":"l9100","orientation":0,"overlap":[],"points":[[0,0],[2,0],[1,1],[0,2],[2,2]],"volume":0,"width":3,"x":0,"y":0}
+        },
+        {
+          "instance_name": "oa5f694997be0",
+          "input_instance_matrix": [
+            [0, 0, 0, 5, 0, 0, 0],
+            [0, 0, 0, 5, 0, 0, 0],
+            [0, 0, 0, 5, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0],
+            [0, 0, 0],
+            [0, 0, 0]
+          ],
+          "implementation": "oa5f694997be0 is Object(kind=l9100, x=3, y=0, width=1, height=3, orientation=0, volume=3, points=[[3, 0], [3, 1], [3, 2]])",
+          "input_value": {"height":3,"id":"oa5f694997be0","kind":"l9100","orientation":0,"points":[[3,0],[3,1],[3,2]],"volume":3,"width":1,"x":3,"y":0},
+          "output_value": {"height":3,"id":"oa5f694997be0","kind":"l9100","orientation":0,"overlap":[],"points":[[3,0],[3,1],[3,2]],"volume":0,"width":1,"x":3,"y":0}
+        },
+        {
+          "instance_name": "o87dd75ddc0c8",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 1, 0, 1],
+            [0, 0, 0, 0, 1, 0, 1],
+            [0, 0, 0, 0, 0, 1, 0]
+          ],
+          "output_instance_matrix": [
+            [2, 0, 2],
+            [0, 0, 0],
+            [0, 0, 0]
+          ],
+          "implementation": "o87dd75ddc0c8 is Object(kind=l9100, x=4, y=0, width=3, height=3, orientation=0, volume=5, points=[[4, 0], [6, 0], [4, 1], [6, 1], [5, 2]])",
+          "input_value": {"height":3,"id":"o87dd75ddc0c8","kind":"l9100","orientation":0,"points":[[4,0],[6,0],[4,1],[6,1],[5,2]],"volume":5,"width":3,"x":4,"y":0},
+          "output_value": {"fill_color":2,"height":1,"id":"o87dd75ddc0c8","kind":"l9100","orientation":0,"overlap":[[0,0],[2,0]],"points":[[4,0],[6,0],[4,1],[6,1],[5,2]],"volume":2,"width":3,"x":0,"y":0}
+        }
+      ]
+    }
+  ]
+}

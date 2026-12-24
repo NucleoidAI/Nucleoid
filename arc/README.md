@@ -642,8 +642,8 @@ arguments. A kind acts as a child class that the implementation assigns once
 and the rules only read. The property was called `tag` until 24-Nov-2026.
 
 A dataset has a validation rule only when its transformation depends on an
-assumption that a correctly measured object can still break. Twelve of the
-35 datasets have one. It opens their `declarations` as a class-level `if`
+assumption that a correctly measured object can still break. Thirteen of the
+36 datasets have one. It opens their `declarations` as a class-level `if`
 without a kind guard and throws when an input object breaks the assumption.
 For example, a block must reach the edge that its mirror image lies against:
 
@@ -652,7 +652,7 @@ if $Object.x + $Object.width@first is not canvas_width:
     throw 'Object {{$Object.id}} must reach the right edge of the canvas'
 ```
 
-The twelve rules state assumptions of three sorts. The first is a relation
+The thirteen rules state assumptions of three sorts. The first is a relation
 between objects: `dataset.9565186b.json` requires one region per input color,
 `dataset.9af7a82c.json` a volume of its own for each region, and
 `dataset.a85d4709.json` a row of its own for each marker. The second is a
@@ -664,7 +664,8 @@ block that reaches the edge its mirror image lies against,
 and `dataset.dae9d2b5.json` a figure no wider than half of the canvas. The
 third is a descriptive list that a rule reads: `dataset.25d8a9c8.json`,
 `dataset.5582e5ca.json` and `dataset.6e02f1e3.json` require one entry of
-`parts` per input cell, and `dataset.44f52bb0.json` one entry of `points`.
+`parts` per input cell, and `dataset.0520fde7.json` and
+`dataset.44f52bb0.json` one entry of `points`.
 The solver measures `volume` from the object's cells but cannot measure these
 lists.
 
@@ -762,9 +763,13 @@ This framing is separate from `output_canvas`'s final composition mode.
 
 Each dataset also sets `output_canvas`, how its output matrices are framed.
 `EXACT` outputs keep the input matrix's dimensions, while `FIT` outputs are
-cropped to the nonzero bounding box of their content. `dataset.27a28665.json`,
-`dataset.28bf18c6.json`, `dataset.44f52bb0.json`, `dataset.9af7a82c.json`, and
-`dataset.d631b094.json` are `FIT`; the other datasets are `EXACT`.
+cropped to the nonzero bounding box of their content. `dataset.0520fde7.json`,
+`dataset.27a28665.json`, `dataset.28bf18c6.json`, `dataset.44f52bb0.json`,
+`dataset.9af7a82c.json`, `dataset.d631b094.json`, `dataset.dae9d2b5.json`, and
+`dataset.fafffa47.json` are `FIT`; the other datasets are `EXACT`. Each output
+of `dataset.0520fde7.json` and `dataset.fafffa47.json` is one panel of its
+input, which `FIT` frames only when the drawn cells reach all four edges of the
+panel, as their paragraphs describe.
 
 [`dataset.pdf`](dataset.pdf) shows every instruction dataset for reading.
 Its contents page lists each dataset's `output_canvas`, pair and instance
@@ -847,6 +852,104 @@ training output. Orientation is 0 in both states because the pattern is not
 turned. The test pair follows the training pairs at the same level and is
 annotated by the same rules. The guard's kind and the implementations' kinds
 are bare words, so the class default `'default'` is the dataset's only quote.
+
+`dataset.0520fde7.json` annotates the three exact original training pairs from
+`data\training\0520fde7.json`, in order, followed by its test pair at the same
+level, in the single canonical `dataset\dataset.0520fde7.json`, twelve figure
+instances in total, three per pair. Every input retains its original 3 by 7
+canvas, 3 rows of 7 columns, and every output its original 3 by 3 canvas, with
+their colors, positions, and zero cells. Each input shows two 3 by 3 panels on
+either side of a color-5 wall, the canvas's middle column, with one color-1
+figure in each panel. Each output is one panel: it lays the right panel over
+the left one and paints color 2 every cell that both figures cover, while every
+other cell is 0. Each object is a whole figure, the unit seen first, listed
+from left to right: the left figure, the wall, and the right figure, including
+disconnected pieces, as in the right figure of the third training pair. The
+big-picture formulation of `dataset.dae9d2b5.json`, which slides the right
+figure onto the left panel and lets the solver merge the figures' masks, falls
+short here: merging masks only adds cells, so it gives the union of the two
+figures, never their overlap. Each object therefore also lists its own cells,
+while it stays a whole figure. The pairs do not settle how the panels
+correspond. The third training pair rules out a top-bottom mirror and a half
+turn, but the right figure of every pair is its own left-right mirror image, so
+folding the right panel over the wall gives the same outputs as sliding it. The
+rules slide it, because every cell then moves the same way and neither panel is
+turned, as in `dataset.dae9d2b5.json` and `dataset.fafffa47.json`, a choice
+fixed from the training pairs before the test pair was read. The class takes
+the optional `kind` first, then the standard entries `x`, `y`, `width`,
+`height`, `orientation`, and `volume`, then `points` as its only descriptive
+property, as in `dataset.44f52bb0.json`: the `[column, row]` canvas position of
+each of the object's cells in reading order, such as `[[0, 0], [1, 1], [0, 2]]`
+for the left figure of the first training input. Every value can be read from
+the object's own mask: the class takes no color, panel, role, or canvas size,
+and no implementation says which cells of the two panels correspond. Every
+implementation passes `kind=l9100`, a single shape, for the figures and the
+wall alike, so no label sets apart the object that is drawn, and no instance
+takes the default. Two class-level rules state the transformation. The first,
+`if $Object.kind is l9100:`, introduces `overlap`, absent before the rules run,
+as
+`$Object.points.map(point => [point[0] - (canvas_width + 1) / 2, point[1]]).filter(point => any other in Object: other.points.includes(point))`:
+the object's points, slid one panel to the left, that are points of another
+object too. The slide is as wide as a panel and the wall together,
+`(canvas_width + 1) / 2`, 4 of the 7 columns. The quantifier `any` of
+[NUC 62](../docs/nuc-0062.md) reads the class's whole population, and `includes`
+matches the `[column, row]` lists with the deep equality of
+[NUC 61](../docs/nuc-0061.md). The rule's second statement,
+`$Object.volume is $Object.overlap.length`, counts the cells that are left. Both
+statements hold for every object, and they alone decide which one is drawn: the
+right figure lands on the left one and keeps the cells that both cover, while
+the left figure and the wall slide off the canvas, where no object has a point,
+so their `overlap` is empty and their `volume` is 0. Those two keep their
+position, box, and orientation, as a cleared row does in
+`dataset.25d8a9c8.json`, and their output masks are empty. The second rule,
+`if $Object.kind is l9100 and $Object.overlap.length > 0:`, describes the object
+that is drawn: it introduces `fill_color` as 2 and sets `x`, `y`, `width`, and
+`height` to the bounding box of `overlap` with the list extremes of
+[NUC 69](../docs/nuc-0069.md), as `dataset.fafffa47.json` does for its shared
+empty cells. Its condition spares the objects without an overlap, whose box
+those extremes would leave `null`. It tests `overlap` rather than `volume`,
+which is above 0 before the first rule runs, because a class-level `if` keeps
+its effect when its condition later turns false. No rule names the wall or
+compares a color. Taking the slide's width from the wall, found by its color or
+by its one-column box, reproduces the training pairs as well, but only while
+the wall is an object of its own; the canvas gives the same width, and the rules
+the same output, when a figure arrives in pieces or joined to the wall. The
+rules give the same states in every creation order, in every order of the rules,
+and before or after the objects. The declarations open with the validation rule
+`if $Object.points.length is not $Object.volume@first:` of
+`dataset.44f52bb0.json`, which requires one point per input cell: the solver
+measures `volume` but not `points`, and a missing point would silently drop a
+cell from the overlap. It reads the input volume with `@first`, because the
+`overlap` rule changes `volume`. An object of any other kind, such as the
+default `default` or an invented kind such as `l5555`, matches neither
+transformation rule and keeps its input state, although another object can still
+land on its points. Native snapshots start with the pair's `canvas_width` and
+`canvas_height`, and output snapshots are captured with all of the same pair's
+implementations together, followed by `Object[:]`. Input masks retain each
+pair's full-size 3 by 7 input canvas and output masks the complete 3 by 3
+output, each padded with `0` outside the object; merging them reproduces each
+pair's input and output. The wall's box is 3 by 1, rows by columns, at `x` 3 in
+every pair. The left figures' boxes are 3 by 2 in the first training pair and 3
+by 3 in the others, and the right figures' 2 by 3, 3 by 3, 2 by 3 at `y` 1, and
+3 by 3. The overlaps hold 1, 3, 2, and 2 cells in boxes of 1 by 1, 3 by 2, 2 by
+3, and 1 by 3, whose nonzero bounding-box origins `output_value.x` and
+`output_value.y` record: 1 and 1, 1 and 0, 0 and 1, and 0 and 0. `output_canvas`
+is `FIT`, because each output is one panel, smaller than the input canvas that
+`EXACT` keeps, as in `dataset.fafffa47.json`. `FIT` crops the composed canvas to
+the overlap, though, which reaches all four edges of the panel in no pair, so
+neither mode frames these outputs. The solver places every output crop at its
+output position, so the left three columns of its composed canvas equal every
+output, but no current mode frames the canvas to one panel. Orientation is the
+direction each object points: 90 for the left figure of the first training pair,
+a chevron that points right, and 0 for every other object, since the wall is a
+vertical line without a head and the other figures are neither lines, corners,
+nor chevrons. No rule sets `orientation`, because no figure turns. The right
+figures' 0 also fits the single cell and the scattered cells that they become,
+except in the second training pair, whose three shared cells form a chevron that
+points right, 90 by the shape convention: the rules derive no direction for an
+overlap, so its output state keeps 0. The guards' and the implementations' kinds
+are bare words, so the dataset's only quotes are the class default `'default'`
+and the validation message. The test pair is annotated by the same rules.
 
 `dataset.0ca9ddb6.json` annotates the three training pairs from
 `data\training\0ca9ddb6.json`, followed by its test pair and, at the user's
