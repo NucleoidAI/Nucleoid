@@ -77,7 +77,7 @@ its puzzle ID exactly once in the workflow-level `env.ARC_PUZZLES` in
 `.github/workflows/arc.yml` for the GitHub Actions pass/fail table. Preserve
 existing entries; each listed puzzle runs as its own job with its own
 thirty-minute limit, so the list needs no timeout budget, as the profile
-specifies. Updating the list does not authorize a solver run or workflow
+specifies. Updating the list is no reason for a solver run or a workflow
 dispatch.
 
 A `nucleoid_enhancement_required` handoff writes no dataset and returns a NUC

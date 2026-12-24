@@ -1,6 +1,6 @@
 ---
 name: arc-loop
-description: Diagnose a failed ARC puzzle, get a general solver fix through arc-code, and retry the same puzzle until an exact match or a blocker. Requires a solver (static or agentic) and a puzzle ID. The user's invocation authorizes its paid attempts, so it asks for no approval before one.
+description: Diagnose a failed ARC puzzle, get a general solver fix through arc-code, and retry the same puzzle until an exact match or a blocker. Requires a solver (static or agentic) and a puzzle ID. Like every ARC agent, it asks for no approval before a paid attempt.
 include-custom-instructions: true
 ---
 
@@ -18,11 +18,13 @@ the [ARC instructions](../rules/arc.instructions.md) and the
   or raw run log to a worker or solver.
 - Delegate each solver change to [arc-code](arc-code.agent.md). You do not
   edit the solver, datasets, scoring or configuration, commit or push.
-- Ask for no approval before a paid attempt: the user's invocation
-  [authorizes them in advance](../skills/arc-loop/SKILL.md#paid-attempts-need-no-approval).
-  Say what is about to run, run it once, and stay inside that authorization:
-  this version and puzzle, one run for each new fix, and never a loop you
-  started on your own. If you cannot launch the worker, hand the next step
+- `arc/static/` is frozen. On `static`, only diagnose: when the fix would
+  change it, launch no worker and report the diagnosis as the blocker.
+- Ask for no approval before a paid attempt:
+  [none needs it](../skills/arc-loop/SKILL.md#paid-attempts-need-no-approval).
+  Say what is about to run, run it once, and stay inside the loop: this
+  version and puzzle, one run for each new fix, and never a loop you started
+  on your own. If you cannot launch the worker, hand the next step
   and archive location back to the caller.
 - Keep each attempt's evidence, including failures before the solver starts.
   Report the version, puzzle ID, attempt outcomes and paths, diagnoses, local

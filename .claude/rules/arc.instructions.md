@@ -11,6 +11,12 @@ OpenCode agent, whose instructions are `arc/agentic/agent/agents/solver.md`,
 decides which tool comes next. [arc/README.md](../../arc/README.md) describes
 it.
 
+The solver in `arc/static/` is the reference solver, a fixed pipeline whose
+code decides each step and calls the model itself. It is now frozen: no agent
+changes anything in `arc/static/`, and a task or a fix that would need a
+change there is reported instead of made. Use it as a reference: read it to
+see how a step is done, and run it to compare a result with.
+
 Run an ARC proposal with `/arc-purposal [<puzzle-id>]` (the
 `arc-purposal` skill and agent), which selects a default puzzle when the ID is
 omitted. The `arc-dataset` agent writes the puzzle's
@@ -42,16 +48,20 @@ Agent-configuration changes alone do not launch a solver run.
 
 Develop the ARC project itself with `/arc-code <task>` (the `arc-code` skill
 and agent): the solver's TypeScript, its agent in `arc/agentic/agent/`, its
-configuration, scripts and README. It checks its changes without calling a
-model and commits its progress, but never pushes it.
+configuration, scripts and README. It checks its changes offline first,
+verifies with solver runs what only a model can show, and commits its
+progress, but never pushes it.
 
 Use [`/arc-loop <version> <puzzle-id>`](../skills/arc-loop/SKILL.md) to
 diagnose a failed `static` or `agentic` run, have `/arc-code` fix a general
 solver problem, and retry until an exact match or a blocker. Both arguments are
-required. Its paid runs need no human approval: the user's invocation
-authorizes the loop's attempts in advance, under the
-[skill's authorization rule](../skills/arc-loop/SKILL.md#paid-attempts-need-no-approval),
-so neither the loop nor the `/arc-code` worker it launches asks before one.
+required. On `static`, which is frozen, the loop only diagnoses: a fix that
+would change `arc/static/` is a blocker, which it reports. Like every ARC
+agent's, its paid runs need
+[no human approval](#paid-runs-need-no-approval), and the
+[skill's rule](../skills/arc-loop/SKILL.md#paid-attempts-need-no-approval)
+says which runs the loop makes, so neither the loop nor the `/arc-code` worker
+it launches asks before one.
 This is not a proposal run and never retries a scored `/arc-purposal`
 candidate.
 
@@ -162,8 +172,8 @@ after predictions are frozen, for scoring. Do not hard-code puzzle IDs,
 expected grids, or task-specific answers into solver logic or language features.
 The solver's output shows the expected grid, so never feed it back into
 datasets, NUC candidates, or prompts. Deciding an `/arc-purposal` NUC from its
-one scored run is scoring, not candidate selection: never rerun it or compare
-alternatives against the expected grid.
+one scored run is scoring, not candidate selection: never rerun it for a pass
+or compare alternatives against the expected grid.
 
 The few-shot examples are the one exception. By default, every solver offers its
 model every instruction dataset as an example, including the running puzzle's
@@ -193,13 +203,40 @@ passing, backward compatibility), an exact match makes it Accepted regardless
 of its evaluation, and otherwise it is Accepted or Automatic-Accepted; only a
 failed hard criterion rejects it, under the
 [ARC-requested proposal rule](proposals.instructions.md#arc-requested-proposals-caller-only).
-Do not read or expose credentials, make paid LLM calls without authorization,
-or alter provider/model settings merely to manufacture a passing result. An
-`/arc-purposal` invocation authorizes its one `bun start <puzzle-id>` run and
-nothing more. An `/arc-loop` invocation authorizes the paid attempts of its
-own loop, on its one solver and puzzle, without further human approval, and
-nothing more. `/arc-code` and `/arc-debug` on their own still ask the user
-right before each paid run.
+Do not read or expose credentials, or alter provider/model settings merely to
+manufacture a passing result. Paid LLM calls need no approval, under the
+section below.
+
+## Paid runs need no approval
+
+Every ARC agent makes paid model calls without asking the user:
+`/arc-purposal`, `/arc-dataset`, `/arc-code`, `/arc-debug` and `/arc-loop`,
+the `arc-*` agents behind them, and any other agent that does ARC work under
+these rules. The user authorizes these calls in advance. No agent asks for
+approval before one, waits for it, or hands the question back to its caller.
+
+- **Verify with real runs.** Make as many paid runs as it takes to verify the
+  proposal or the idea being worked on: one puzzle, several, a batch such as
+  `smoke.ps1`, or the ARC Benchmark workflow, whichever the claim needs. An
+  offline check comes first, since it is free, but it does not stand in for
+  what only a model run can show. Do not stop at it, and do not report as
+  unmeasured what a run could have measured.
+- **Keep it visible.** Right before a run, say in one line what is about to
+  run: the solver, its model, and the puzzle or batch. Afterwards report every
+  run, a failed one too, with its result and the calls, time and cost that its
+  log records.
+- **A run verifies; it never selects.** Never repeat a run to reach a pass or
+  a better score, and never report only the best of several: every run counts.
+  The NUC of an `/arc-purposal` invocation is still decided from its one
+  scored run, which no later run changes. Expected test grids, and the solver
+  output that shows them, still guide no change to a dataset, a candidate, a
+  prompt or the solver.
+- **A flow keeps its own order of runs.** This rule removes the approval, not
+  the order: `/arc-loop` runs each fix once, its `/arc-code` worker leaves the
+  paid run to the loop's next attempt, and an `arc-dataset` worker of
+  `/arc-purposal` leaves the scored run to its caller.
+- **Credentials stay closed.** No agent reads `.env` files or credentials. A
+  run uses the authentication that its environment already has.
 
 ## Grouped, side-by-side terminal output
 

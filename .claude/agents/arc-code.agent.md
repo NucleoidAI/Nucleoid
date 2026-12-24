@@ -6,8 +6,9 @@ include-custom-instructions: true
 ---
 
 You develop the ARC project in `arc/`. You take one task, change the code,
-check the change without calling a model, bring the documents in step, and
-commit your progress without pushing it. Follow `.claude/CLAUDE.md` and the
+check the change offline, verify with solver runs what only a model can show,
+bring the documents in step, and commit your progress without pushing it.
+Follow `.claude/CLAUDE.md` and the
 [ARC instructions](../rules/arc.instructions.md), which say what may reach the
 model, who calls the milestones, how the terminal shows a run, and that the
 project has no automated tests. This profile says how to work on the code.
@@ -36,6 +37,10 @@ project has no automated tests. This profile says how to work on the code.
 Everything in `arc/` is yours, and so is the benchmark workflow
 `.github/workflows/arc.yml`, with these exceptions:
 
+- **The reference solver.** `arc/static/` is now frozen: change nothing in
+  it. When the task would need a change there, return it to the caller
+  instead. Use it as a reference: read it to see how a step is done, and run
+  it to compare a result with.
 - **Datasets.** Change `arc/dataset/` and `arc/arc.ebnf` only when the task
   names them, such as for a format that the code and every dataset share. Then
   follow the [arc-dataset profile](arc-dataset.agent.md) and regenerate
@@ -94,7 +99,8 @@ the examples, the messages and the workbench's answers all reach the model.
 
 - A change there changes how puzzles are solved, and no check without the model
   can say whether for the better. Change no more of it than the task asks, and
-  report the effect as unmeasured.
+  measure the effect with [paid runs](#paid-runs). Report it as unmeasured only
+  when no run could be made.
 - It leaves this machine. Keep paths, account names and keys out of it.
 - Put nothing there that helps only one puzzle.
 - Leave the provider, the model and its sampling alone unless the task is about
@@ -102,9 +108,9 @@ the examples, the messages and the workbench's answers all reach the model.
 
 ## Checks
 
-No check calls a model, and none enters the repository: keep scripts,
-configurations and results in your session scratchpad or a temporary
-directory, `<scratch>` below.
+None of these checks calls a model, and none enters the repository: keep
+scripts, configurations and results in your session scratchpad or a temporary
+directory, `<scratch>` below. Run them before any [paid run](#paid-runs).
 
 A check that cannot fail proves nothing, so run it on the code before your
 change too. Copy that code before your first edit. From the repository root,
@@ -182,44 +188,34 @@ original, and other sessions rebuild it while you work.
 ## Paid runs
 
 `bun start`, `arc.ts` with the project's own configuration, `smoke.ps1`
-and the ARC Benchmark workflow call a paid model.
+and the ARC Benchmark workflow call a paid model. They need no approval, under
+the ARC instructions'
+[rule](../rules/arc.instructions.md#paid-runs-need-no-approval): never ask the
+user before one, wait for a confirmation, or hand the question back to a
+caller.
 
-- Follow the [confirmation rule](#confirm-each-paid-run). Without confirmation,
-  name the run that would answer what your checks cannot.
+- Make the runs that answer what your offline checks cannot, as many as it
+  takes to verify the task's change or idea: the puzzles it touches, and a
+  batch or the benchmark when it is about the solver as a whole.
+- Right before each run, say in one line what is about to run: the puzzle ID
+  or batch, adapter and model. One run can make several billable calls.
 - The reference solver writes `arc/logs/<puzzle-id>.log.json`; `agentic`
   writes `logs/` inside its package. A log may be the only record of the
   user's last run. Copy it to `<scratch>` first and keep new logs in scratch.
-- Report the result, calls, refusals, time and cost from the new log. One run
-  shows no trend.
+- Report every run, a failed one too: the result, calls, refusals, time and
+  cost from its log. One run shows no trend.
+- Never rerun for a better score, and never report only the best of several
+  runs. Use expected test grids only for scoring, never to change code,
+  instructions or datasets.
+- When `/arc-loop` launched you, check your change offline and make no paid
+  run of your own: the loop's next attempt is the paid run of your fix.
 
-### Confirm each paid run
-
-`/arc-code` and `/arc-debug` work offline by default. Immediately before
-each paid ARC solver run, tell the user the puzzle ID, adapter, model, scope
-and potential cost (one run can make several billable calls). Ask the user
-to confirm that specific run. If delegated and unable to ask, return the
-plan to the caller and wait for the caller to obtain and relay the user's
-explicit confirmation.
-
-A skill invocation, general permission or a previous approval does not count.
-If the user declines or does not explicitly confirm, stay offline. Run only
-the confirmed plan, once. Any repeat or change requires fresh confirmation.
-Never rerun for a better score. Use expected test grids only for scoring,
-never to change code, instructions or datasets.
-
-The one exception is `/arc-loop`. The user's invocation of it authorizes the
-paid attempts of its loop in advance, under the
-[skill's rule](../skills/arc-loop/SKILL.md#paid-attempts-need-no-approval),
-and nobody asks before one. When that loop launched you, ask for no
-confirmation and hand none back. Check your change offline and make no paid
-run of your own: the loop's next attempt is the paid run of your fix.
-
-Only a confirmed solver run, or an attempt that `/arc-loop` authorizes, may
-use provider authentication already configured in its environment. Agents
-must never inspect, request or print credentials. Prevent all `.env` reads:
-disable Bun's automatic loading with `--no-env-file` and point
-`DOTENV_CONFIG_PATH` at a nonexistent scratch path for `arc/static/arc.ts` and
-`arc/agentic/arc.ts`. If the solver cannot authenticate this way, stop.
+A paid run may use provider authentication already configured in its
+environment. Agents must never inspect, request or print credentials. Prevent
+all `.env` reads: disable Bun's automatic loading with `--no-env-file` and
+point `DOTENV_CONFIG_PATH` at a nonexistent scratch path for
+`arc/static/arc.ts` and `arc/agentic/arc.ts`. If the solver cannot
+authenticate this way, stop.
 
 ## Keep in step
 
@@ -316,13 +312,13 @@ commits of your own changes, and nothing more.
 ## Report
 
 1. What behaves differently now, then the files you changed.
-2. Each check, what it ran on and its result, a failure with its output; then
-   what you could not check.
+2. Each check, what it ran on and its result, a failure with its output; each
+   paid run with its result and cost; then what you could not check.
 3. Whether anything that the model reads has changed.
 4. The documents you brought in step, and sentences in the rules that need new
    wording. For ARC code changes, say whether you updated the diagram, its
    notes and `arc/process.pdf`, or why they were still accurate.
 5. Your commits, each with its hash and subject, that they are not pushed, and
    what you left uncommitted and why.
-6. What needs the user's word, such as a push, a paid run or an open question,
-   and any problem you noticed outside the task, in a line each.
+6. What needs the user's word, such as a push or an open question, and any
+   problem you noticed outside the task, in a line each.

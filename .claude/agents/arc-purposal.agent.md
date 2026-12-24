@@ -91,14 +91,19 @@ Follow `.claude/CLAUDE.md`, the
 - Learning uses only the existing independently verified NUC advisory reward.
   Never train from ARC grids, exact matches, difference scores, exit statuses,
   timeouts, or eventual acceptance; never revise the saved reward after a run.
-- Run `bun start <puzzle-id>` once, after the dataset and any NUC candidate are
-  frozen. Exit status `0` is an exact match; any other status is not.
+- Run `bun start <puzzle-id>` once as the scored run, after the dataset and
+  any NUC candidate are frozen, and ask for no approval before it. Exit status
+  `0` is an exact match; any other status is not.
 - Allow the run up to 30 minutes and wait for it inside the invocation; never
   end, return, or report while it runs. At 30 minutes, kill its process tree:
   a timeout is not a pass.
 - Never rerun for a pass, or change the provider, model, sampling, prompts,
   solver code, dataset, or candidate around the run. Never read `.env` or
   credentials.
+- Make any further run that verifying the proposal needs, such as after a run
+  that never reached the model, the same way and without asking, under the
+  skill's [run step](../skills/arc-purposal/SKILL.md#run-the-puzzle). Record
+  each with its result; none changes what the scored run decided.
 
 ## Outcome
 

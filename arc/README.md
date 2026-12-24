@@ -15,6 +15,9 @@ the [printable version](process.pdf).
 solver's default puzzle. Each solver also has a local `start` script.
 Both use `arc/.env` by default. Set `OPENROUTER_API_KEY` there or in
 the process environment. Existing process variables take precedence.
+The ARC agents make these runs without asking for approval, as many as
+verifying a proposal or an idea needs, under the
+[ARC instructions](../.claude/rules/arc.instructions.md#paid-runs-need-no-approval).
 
 The former `arc/` solver, later `ref/` and then `v0/`, now lives in `static/`,
 and the former `arc3/`, later `v1/`, in `agentic/`. The `v2/` and `v3/` that
@@ -44,14 +47,15 @@ For `agentic`, see [the workbench journal](agentic/README.md#how-a-run-goes).
 Treat logs and terminal captures as private: they can include scoring grids
 and annotated examples. Never use expected answers to guide a retry.
 
-`/arc-loop static 0d3d703e`, for example, investigates a failed run and asks
+`/arc-loop agentic 0d3d703e`, for example, investigates a failed run and asks
 `/arc-code` for a general fix supported by training data or an operational
 error. Both the solver (`static` or `agentic`) and the training puzzle ID are
-required. The invocation authorizes its paid attempts in advance, so the loop
-runs them without asking for approval. Each attempt runs the solver once in a
-scratch copy and saves `attempt.json`, stdout, stderr and any fresh solver log
-in a new `attempt-<n>` directory outside Git. The loop stops on a confirmed
-exact match or a blocker, not on exit code alone.
+required. On `static`, which is frozen, the loop only diagnoses. Like every
+ARC agent, the loop runs its paid attempts without asking for approval. Each
+attempt runs the solver once in a scratch copy and saves `attempt.json`,
+stdout, stderr and any fresh solver log in a new `attempt-<n>` directory
+outside Git. The loop stops on a confirmed exact match or a blocker, not on
+exit code alone.
 
 ## Development
 
@@ -85,6 +89,8 @@ and PDF writers and runs through `static`'s `dataset:pdf` script.
 ### Reference solver
 
 The following terminal and pipeline notes describe the reference solver.
+It is now frozen: nothing in `static/` changes any more, and it stays as the
+reference to read and to compare a result with.
 The implementation in `static/` runs directly on Node.js using
 `tsx`, without generating JavaScript files. Primitive values carry inline
 `string`, `number`, or `boolean` annotations on parameters, including callback
@@ -3533,9 +3539,11 @@ transformation, placing `--strategy-policy` before it when supplied. Only the
 arc-dataset agent receives the hint, and it keeps only what the training pairs
 confirm.
 
-The run makes paid OpenRouter calls and shows the expected test grid, so it
-runs once, is never repeated to obtain a pass, and its output never feeds back
-into the dataset or the candidate. The
+The scored run makes paid OpenRouter calls, which need no approval, and shows
+the expected test grid, so it runs once, is never repeated to obtain a pass,
+and its output never feeds back into the dataset or the candidate. A further
+run that verifying the proposal needs is recorded beside it and never changes
+its outcome. The
 [ARC instructions](../.claude/rules/arc.instructions.md) require an
 object-oriented Nucleoid world model, training-only rule inference, and
 exact-grid evaluation without test-answer leakage.

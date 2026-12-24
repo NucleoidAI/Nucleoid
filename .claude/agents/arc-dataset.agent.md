@@ -392,8 +392,19 @@ regenerated `arc/dataset.pdf`, change nothing else: no other datasets, puzzle
 data, or TypeScript in `arc/`, and nothing of the solver's agent in
 `arc/agentic/agent/`. Preserve all shared genesis files. When
 the solver would need a change to use the dataset, suggest it in the handoff
-instead. Do not run the solver or make LLM calls, read `.env`, change
-versions, spawn agents, start a NUC, commit, or push.
+instead. Do not read `.env`, change versions, spawn agents, start a NUC,
+commit, or push.
+
+A solver run that verifying the dataset or an idea about it needs is made
+without asking for approval, under the ARC instructions'
+[rule](../rules/arc.instructions.md#paid-runs-need-no-approval), once the
+offline checks pass. Run it in a scratch copy of `arc/`, as the
+[arc-code profile](arc-code.agent.md#paid-runs) describes for logs and
+credentials, and report each run with its result. Revise
+the dataset only from what a run shows about the training pairs, never from
+the expected test grid or the difference from it. When `/arc-purposal`
+launched you, make no run of your own: its scored run is the first run of
+your dataset.
 
 Return the status (`written`, `nucleoid_enhancement_required`, or `blocked`)
 with `dataset_path`, whether `arc/dataset.pdf` was regenerated with the

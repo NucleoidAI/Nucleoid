@@ -45,7 +45,7 @@ without it and [suggest the change](#suggest-solver-changes) at the end.
 
 The dataset agent also registers a new dataset's puzzle in
 `.github/workflows/arc.yml`, as its profile requires. Keep that reporting-list
-update with the dataset; it does not authorize dispatching the GitHub workflow.
+update with the dataset; it is no reason to dispatch the GitHub workflow.
 
 ## Check the puzzle
 
@@ -319,8 +319,10 @@ that puzzle; it is not solver logic, and the run below names its puzzle
 explicitly, so setting it changes nothing around the run. A skipped run leaves
 the default unchanged.
 
-The invocation authorizes exactly one live solver run, which makes paid
-OpenRouter calls. With dependencies installed from the committed lockfile, run
+The scored run is one live solver run, which makes paid OpenRouter calls. It
+needs no approval, under the ARC instructions'
+[rule](../../rules/arc.instructions.md#paid-runs-need-no-approval): never ask
+before it. With dependencies installed from the committed lockfile, run
 `bun start <puzzle-id>` from `arc/` under a 30-minute limit. In PowerShell 7.4
 or later:
 
@@ -356,11 +358,18 @@ process tree.
   error.
 - `timed out`: not passed, with no difference score. Report the timeout.
 
-Run once. Never rerun for a pass, including after a timeout, or change the
-provider, model, sampling, prompts, solver code, dataset, or candidate around
-the run. The output shows the expected test grid: keep it in the session
-workspace, never give it or anything taken from it to an agent, and never use
-it to revise the dataset or candidate.
+The scored run happens once. Never rerun for a pass, including after a
+timeout, or change the provider, model, sampling, prompts, solver code,
+dataset, or candidate around the run. The output shows the expected test grid:
+keep it in the session workspace, never give it or anything taken from it to
+an agent, and never use it to revise the dataset or candidate.
+
+A run that never reached the model, such as one that stops on a missing key or
+dependency, scored nothing: fix its cause and make the scored run. After the
+scored run, make any further run that verifying the proposal needs in the same
+way, without asking, and record each in the progress record with its exit
+status and difference. No further run replaces the scored run, which alone
+decides the outcome.
 
 ## Decide the outcome
 
@@ -478,8 +487,7 @@ When a dataset or NUC handoff, or an error in the run's log, shows that the
 solver would need a change, in its TypeScript or in its agent, describe that
 change for the user instead of making it: the files, the change, and the
 evidence for it. Base no suggestion on the expected test grid or the
-difference from it, and never apply a suggestion or rerun the puzzle within
-the invocation.
+difference from it, and never apply a suggestion within the invocation.
 
 ## Keep the dataset grammar
 

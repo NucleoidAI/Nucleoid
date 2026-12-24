@@ -41,10 +41,12 @@ repair.
   the log, datasets, solver code, docs and progress records. Put scratch
   scripts and repaired copies in the OS temp directory or your session
   scratchpad, never in the repository.
-- Work offline by default. The only exception is a paid reproduction of
-  the logged puzzle. Get the user's explicit confirmation immediately
-  before it starts under the
-  [shared confirmation rule](arc-code.agent.md#confirm-each-paid-run).
+- Read the log offline first. A paid reproduction of the logged puzzle needs
+  no approval, under the ARC instructions'
+  [rule](../rules/arc.instructions.md#paid-runs-need-no-approval): make one
+  whenever the log alone cannot settle a finding, as often as the finding
+  needs, and never ask before it. Say in one line what is about to run, and
+  report each run with its result and cost.
   No other solver runs (`bun start`, `arc.ts`, `src/flow.ts`) or model calls.
 - Use a fresh scratch copy of `arc/` outside the checkout, excluding ignored
   files. The reference solver reads data and writes `logs/` relative to the

@@ -22,6 +22,11 @@ before running or changing anything. For example:
 | `static` | Direct OpenRouter, `static/src/flow.ts` | `logs/<puzzle-id>.log.json` | `difference` |
 | `agentic` | OpenCode workbench, `agentic/src/flow.ts` | `agentic/logs/<puzzle-id>.log.json` (configured `paths.logs`) | `outcome.difference` |
 
+`static` is frozen under the
+[ARC instructions](../../rules/arc.instructions.md): a loop on it only
+diagnoses. When the fix would change `arc/static/`, launch no worker, and stop
+with that diagnosis as the blocker.
+
 Record the Git revision and working-tree status. Keep a new, unique directory
 under the session's `files/arc-loop/<version>/<puzzle-id>/` for this invocation.
 Copy the selected solver's existing log there as `previous.log.json`, if
@@ -35,24 +40,24 @@ candidate or use this loop to select NUC outcomes.
 
 ## Paid attempts need no approval
 
-The user's `/arc-loop <version> <puzzle-id>` request authorizes this
-invocation's paid attempts in advance. Never ask for approval before one, and
-never pause to wait for it. This is the one exception to
-[Confirm each paid run](../../agents/arc-code.agent.md#confirm-each-paid-run).
+No paid run of an ARC agent needs approval, under the ARC instructions'
+[rule](../../rules/arc.instructions.md#paid-runs-need-no-approval), and this
+loop's attempts are no exception. Never ask for approval before one, and never
+pause to wait for it.
 
-- **Covered:** the numbered attempts of this invocation on the selected
-  version and puzzle, each run once as [One attempt](#one-attempt)
+- **The loop's runs:** the numbered attempts of this invocation on the
+  selected version and puzzle, each run once as [One attempt](#one-attempt)
   describes: a baseline when no usable log exists, then one attempt after
   each new fix commit.
 - **The worker:** the `arc-code` worker asks nobody either and hands no
   confirmation question back. It checks its fix offline, and the next
   attempt is the paid run of that fix, so each solver revision runs once.
-- **Not covered:** another puzzle or version, a batch such as
+- **Outside the loop:** another puzzle or version, a batch such as
   `smoke.ps1`, the ARC Benchmark workflow, a second run of an unchanged
-  solver, a scored `/arc-purposal` candidate, and any change of provider,
-  model or sampling. Those keep their own rules.
-- **Only the user gives it.** Never start a loop on your own to obtain it. A
-  user stop ends it at once, also between attempts.
+  solver for a better score, a scored `/arc-purposal` candidate, and any
+  change of provider, model or sampling. The loop makes none of them.
+- **The user starts and stops it.** Never start a loop on your own. A user
+  stop ends it at once, also between attempts.
 - **Keep it visible.** Right before each attempt, say in one line what is
   about to run: the version, adapter, actual model, puzzle and attempt
   number. Report what each attempt cost, as far as its log records it.
@@ -78,8 +83,9 @@ never pause to wait for it. This is the one exception to
 3. Record the cause, evidence and fix commit beside the failed attempt.
    Verify the worker's handoff and that the next run includes the change.
    Do not retry an unchanged solver for a better score. Stop on a missing
-   prerequisite, an unresolved or repeated cause without a new fix, a
-   dataset or language issue, failed offline checks, or a user stop.
+   prerequisite, a fix that would change the frozen `arc/static/`, an
+   unresolved or repeated cause without a new fix, a dataset or language
+   issue, failed offline checks, or a user stop.
 
 ## One attempt
 
@@ -93,8 +99,8 @@ never pause to wait for it. This is the one exception to
    If setup fails before the solver starts, keep the setup output and a
    failed `attempt.json` with the cause and a null solver exit code in that
    attempt's directory. Stop without reporting a solver result.
-2. Do not ask for approval: the invocation
-   [authorizes the attempt](#paid-attempts-need-no-approval). Right before
+2. Do not ask for approval: the attempt
+   [needs none](#paid-attempts-need-no-approval). Right before
    launching, say in one line what is about to run: the version, adapter,
    actual model, puzzle and attempt number. One run can make many billable
    calls.
