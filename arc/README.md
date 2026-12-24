@@ -511,9 +511,12 @@ pairs do not classify, constructed with `kind=unknown` and annotated by the
 same rules. At the user's request, an unknown object is not drawn: its output
 instance is empty, unless the dataset's own logic for unknown objects says
 otherwise. In `dataset.27a28665.json`, whose kinds are block shapes, the use
-case is a block whose shape none of its pairs shows, and its own `unknown`
-case gives that block's point color 0 and no cell, as its paragraph below
-describes. The rules of `dataset.0ca9ddb6.json`, `dataset.c8f0f002.json`, and
+case is a block whose shape none of its pairs shows. Its implementation names
+no kind, because that dataset's rules select every block's kind from three
+counts of its cells: no selection fits the block, so it stays `unknown`, and
+the dataset's own `unknown` case gives its point color 0 and no cell, as its
+paragraph below describes.
+The rules of `dataset.0ca9ddb6.json`, `dataset.c8f0f002.json`, and
 `dataset.0d3d703e.json` compare an object's own color with the colors of
 their training pairs, so an object whose color is not one of those colors is
 unknown: each of their use cases holds an object of a training shape in a
@@ -625,18 +628,19 @@ Some transformations also need a flat list of colors (`parts`) or coordinate
 pairs (`points` or `holes`). These are descriptive properties, not pixel
 matrices. So are the three counts of a block's cells in
 `dataset.27a28665.json`, `center_volume`, `corner_volume` and `square_volume`,
-which its kind definitions read, as the paragraphs on validation rules below
+from which its rules select the block's kind, as the paragraphs on kinds below
 describe. In [the dataset grammar](arc.ebnf), a list literal in a constructor
 argument has at least two items, including in nested lists.
 
+This paragraph holds for thirty-five of the 36 datasets; the next one
+describes `dataset.27a28665.json`, whose rules select the kind.
 Every class takes `kind: str = 'default'` first. The constructor starts with
 `this.kind is kind`, then assigns `x`, `y`, `width`, `height`, `orientation`,
 `volume` and any descriptive properties in parameter order. The default names
 no geometry. Every implementation passes its object's kind first, such as
-`kind=l9100`, `kind=l4262` for a block shape of `dataset.27a28665.json`, or
+`kind=l9100`, or
 `kind=unknown` for the object of a use case, so no pair's object takes the
-default. Except in `dataset.27a28665.json`, whose size rules shrink every
-block to its output point, each transformation starts with a kind guard
+default. Each transformation starts with a kind guard
 such as `if $Object.kind is l9100:`. Other conditions join the kind test
 with `and`. No rule assigns `kind`, and an `if` body never
 holds a `$Object.kind is ...` statement, so every object keeps its input kind in
@@ -649,6 +653,32 @@ input state, while every dataset with a use case also has a case for the kind
 precede required parameters such as `x`, and every implementation names its
 arguments. A kind acts as a child class that the implementation assigns once
 and the rules only read. The property was called `tag` until 24-Nov-2026.
+
+In `dataset.27a28665.json` the rules select the kind, since 24-Dec-2026. The
+user asked that the model say what an object has and that Nucleoid decide
+what the object is, and this dataset is the trial of it.
+The class takes no `kind`, so no implementation names one
+and no input state holds one. The declarations open with the fallback
+`$Object.kind is unknown`, and one selection for each kind follows, which
+reads the three counts of the block's cells:
+
+```nuc
+if $Object.center_volume is 1 and $Object.corner_volume is 4 and $Object.square_volume is 0:
+    $Object.kind is l2404
+```
+
+A class-level rule that assigns a property overrides an earlier rule for it
+wherever its own condition holds, so a block whose counts fit a selection
+takes that kind, and every other block keeps `unknown`. The fallback
+therefore comes first: after the selections it would leave every block
+`unknown`. The selections name different counts, so at most one fits a block,
+and their order among themselves changes nothing. Each output state carries
+the kind that the rules selected, and the cases that give a kind its code
+read that live kind; anchored with `@first` they would read the fallback's
+`unknown`. A kind that an implementation names anyway is overwritten by the
+rules. A wrong count is not refused: it selects another kind or none, as the
+paragraph on the dataset's kind validation below describes. No other dataset
+selects its kinds by rule.
 
 A dataset has a validation rule only when its transformation depends on an
 assumption that a correctly measured object can still break. Thirteen of the
@@ -692,37 +722,57 @@ for an object of another kind, which otherwise keeps its input state or, as
 transforms each object on its own needs no relation between objects, and a
 property that no rule reads needs no bound.
 
-`dataset.27a28665.json`, one of the twenty-three, has kind definitions
-instead, since 24-Dec-2026. They are the first step, which the user approved
-for this dataset alone, of the user's idea to verify a description without
-its pixels: an answer about an object that its kind rules out shows that the
-description is wrong. The dataset's rules read nothing but the kind, and its
+`dataset.27a28665.json`, one of the twenty-three, has a kind validation
+instead, since 24-Dec-2026. It is the second step of the user's idea to
+verify a description without its pixels, tried on this dataset alone, as the
+first step was: the model says what an object has, the rules decide what it
+is, and the kind they find has to fit what the solver measures. The dataset's
 four kinds differ in nothing that the solver measures: every block is a 3 by
-3 box of 5 cells. A correctly measured block can therefore carry the wrong
-kind, and no rule would contradict it. So the class asks three counts of a
-block's cells that the solver does not measure, and each kind has one
-definition, which throws when a block of that kind gives other counts:
+3 box of 5 cells. So the class asks three counts of a block's cells that the
+solver does not measure, the rules select the kind from them, as the
+paragraph on kinds above describes, and one rule validates every block whose
+kind they found:
 
 ```nuc
-if $Object.kind is l2404 and ($Object.center_volume is not 1 or $Object.corner_volume is not 4 or $Object.square_volume is not 0):
-    throw 'Block {{$Object.id}} must have a filled center, four corner cells and no 2 by 2 square to be l2404'
+if $Object.kind is not unknown and ($Object.width@first is not 3 or $Object.height@first is not 3 or $Object.volume@first is not 5):
+    throw 'Block {{$Object.id}} of kind {{$Object.kind}} must have five cells in a 3 by 3 box'
 ```
 
-The four definitions open the dataset's `declarations`, as a validation rule
-does. Unlike one, a definition states no assumption of the transformation and
-carries a kind guard, because it says what one kind is: a block of another
-kind breaks none, and neither does a block of kind `unknown`, which claims no
-shape. A definition does restate its kind, which the paragraph above leaves
-out of every other dataset, but it restates it in counts that the
-implementation gives separately from the kind and that the solver does not
-measure, so a wrong kind and a wrong count both contradict it. The counts are
-answers about the block, and an answer that the kind rules out refuses the
-object, without comparing cells. A definition can refute a kind but never
-confirm one, and none refuses a block called `unknown`. The dataset's
-paragraph below gives each kind's counts. No other dataset has kind
-definitions. The puzzle's runs with and without them all matched, so no run
-has shown yet what they change; its
-[record](docs/ARC-NUC-27a28665.md#runs) has the runs.
+The rule follows the selections in the dataset's `declarations`, and it gives
+the same result before them or after the other rules. Unlike a validation
+rule, it states no assumption of the transformation and carries a kind guard,
+because it says what the four kinds require: a block that stays `unknown`
+claims no shape and breaks nothing. It restates the kind in what the solver
+measures, which the paragraph above leaves out of every other dataset, where
+the implementation names the kind and such a check could only repeat it. Here
+the two sides have different sources: the kind follows from the counts that
+the model gives, and the box and the volume are measured from the cells of
+its mask. The rule therefore refuses a block whose answers describe one of
+the four shapes while its cells are not five in a 3 by 3 box, without
+comparing cells. The four kinds share one box and one volume, so one rule
+states the check once, and its message names the kind with `{{$Object.kind}}`;
+kinds of different sizes would each take a rule of their own. The rule reads
+`@first` because the size rules and the volume rule rewrite all three
+properties.
+
+Until this version the dataset had four kind definitions instead, the first
+step, of the same day: each implementation named its kind, and one rule for
+each kind threw when the block's counts were not that kind's. The two
+versions refuse different mistakes. A definition refused a named kind whose
+counts contradict it, a wrong count included. With rule-selected kinds
+nothing can contradict the counts: the right counts always give the right
+kind, which a wrongly named kind no longer spoils, but a wrong count selects
+another kind or leaves the block `unknown`, and no rule refuses it. In turn
+the validation refuses what no definition did, a block with a kind's counts
+and another volume or box. The dataset's paragraph below gives each kind's
+counts and the measured numbers. In the runs of that day the two versions
+matched equally often: in 20 of 20 runs each on `agentic`, and on `static`
+in 11 of 17 scored runs with selected kinds against 9 of 14 with named ones.
+On `static` the kind validation refused eight descriptions of this version,
+and a wrong count passed unrefused in three runs. The
+[record](docs/ARC-NUC-27a28665.md#version-8-and-its-variants) has every run,
+and three variants that give the rules a second fact to hold a count
+against, none of them adopted. No other dataset has a kind validation.
 
 A validation rule checks the input value with `@first` if a later rule changes
 that property. For instance, the block's width doubles when it gains its
@@ -752,13 +802,17 @@ text, so kinds and directions drop their quotes there, as in
 program defines a name with those spellings, and the solver adds only
 `canvas_width` and `canvas_height`. Inside the value of an `is` assignment,
 the item words of [NUC 95](../docs/nuc-0095.md) read the same way, so every
-implementation passes its kind as a bare word, as in `kind=l1707` or
+implementation that names its kind passes it as a bare word, as in
+`kind=l9100` or
 `kind=unknown`, which the kind guards compare as whole right operands, as in
-`if $Object.kind is l1707:`. Only the default of the `kind` parameter keeps its
+`if $Object.kind is l1707:`. The rules of `dataset.27a28665.json`, which
+select the kind, assign it as a bare word as well, as in
+`$Object.kind is l2404` and `$Object.kind is unknown`.
+Only the default of the `kind` parameter keeps its
 quotes, `kind: str = 'default'`: accepted Nucleoid takes only a literal as a
 parameter default and rejects the bare `kind: str = default` with
 `SyntaxError: Expected a scalar literal parameter default`. The other
-exception is the error message that a validation rule or a kind definition
+exception is the error message that a validation rule or a kind validation
 throws, whose text holds spaces and double braces that no bare word can
 spell.
 `static\src\lib\nucleoid.ts` passes no syntax flag: the runtime reads `is`
@@ -1286,7 +1340,8 @@ symmetry of the canvas yet give 2 and 6; the hollow diamond and the square
 with a tail each mirror only across one diagonal yet give 1 and 3; and their
 3, 5, 2, and 1 edge-connected pieces do not order the codes. Each block is
 therefore one instance whose kind names its shape, and the rules give each
-kind its code. The class takes the optional `kind` first, then `x`, `y`,
+kind its code. Since 24-Dec-2026 the rules also find the kind, so the class
+takes no `kind`: it takes `x`, `y`,
 `width`, `height`, `orientation`, and `volume`, then three counts of the
 block's cells, `center_volume`, `corner_volume`, and `square_volume`, with no
 color, parts list, or canvas size. `width` and `height` are the column and
@@ -1298,63 +1353,77 @@ cells, 3, 3, and 5 in every pair. The three counts say where those cells lie:
 They are 0, 1, and 0 for the hollow diamond, 1, 4, and 0 for the diagonal
 cross, 1, 2, and 4 for the square with a tail, and 1, 0, and 0 for the
 orthogonal cross. The solver measures none of them, they read the block's own
-box rather than the canvas, and no turn or mirror changes them. Every
-implementation passes its block's kind, such as `kind=l4262` for the first
-training input, so no instance takes the default.
-The input state names the shape, or its lack of a known one, and no input
-property names the code. One class serves every shape because the solver
+box rather than the canvas, and no turn or mirror changes them. No
+implementation names a kind: the first training input is
+`o3fc7d6382a47 is Object(x=0, y=0, width=3, height=3, orientation=0, volume=5, center_volume=0, corner_volume=1, square_volume=0)`.
+The input state says where the block's cells lie, and no input property
+names the shape or the code. One class serves every shape because the solver
 reads output states with `Object[:]`, which lists no instance of a subclass.
 Kinds identify the geometry:
 `l4262` is the hollow diamond with a filled corner and `l3743` the square with
 a diagonal tail, while `l2404` is a diagonal cross and `l1707` an orthogonal
 cross, the two crosses that `dataset.0ca9ddb6.json` draws around its points.
-A block that shows none of these four shapes, under any turn or mirror, is
-constructed with `kind=unknown`, a block of unknown shape. Every block of the
+A block that shows none of these four shapes, under any turn or mirror, is a
+block of unknown shape, of the kind `unknown`. Every block of the
 ten original pairs takes one of the four shapes, so the use case, the
 dataset's last pair, shows one: a T of five color-5 cells, the full top row
 and the two cells below its middle, which has its center filled, no 2 by 2
 square, and only two corners, counts of 1, 2, and 0 that none of the four
 shapes gives. Its implementation is
-`ocea1436b7283 is Object(kind=unknown, x=0, y=0, width=3, height=3, orientation=0, volume=5, center_volume=1, corner_volume=2, square_volume=0)`,
+`ocea1436b7283 is Object(x=0, y=0, width=3, height=3, orientation=0, volume=5, center_volume=1, corner_volume=2, square_volume=0)`,
 and its output is the single background cell `[[0]]`.
-Four kind definitions open the declarations since 24-Dec-2026, one for each
-shape, as the first step of the user's idea to verify a description without
-its pixels. Each is a class-level `if` guarded by its kind
-that throws when a block of that kind gives other counts, as
-`if $Object.kind is l3743 and ($Object.center_volume is not 1 or $Object.corner_volume is not 2 or $Object.square_volume is not 4):`
-throws
-`'Block {{$Object.id}} must have a filled center, two corner cells and a 2 by 2 square to be l3743'`.
-The kind is the one entry that the rules read and the solver cannot measure,
-so a definition holds it against the three counts: a block called by another
-shape's kind, or one whose count is wrong or left out, is refused with its ID
-and the definition it breaks, and Nucleoid rolls the instance back. Of the 102
-five-cell patterns whose box is the 3 by 3 canvas, each definition accepts
-exactly the turns and mirrors of its own shape, 4, 1, 4, and 1 patterns, and
-the other 92, the use case's T among them, satisfy none. A block of kind
-`unknown` has no definition, because that kind claims no shape, so the
-definitions can refuse a kind but never a block called `unknown`. When an
-implementation gives the counts and Nucleoid tries each kind in turn, the
-definitions leave every block of the ten original pairs exactly its own kind
-and the T none.
+Six rules open the declarations since 24-Dec-2026, the second step of the
+user's idea to verify a description without its pixels: the model says what
+a block has, the rules decide what it is, and the kind they find must fit
+what the solver measures. The first rule is the fallback
+`$Object.kind is unknown`. Four selections follow, one for each shape, each a
+class-level `if` that reads the three counts and assigns the kind, as
+`if $Object.center_volume is 1 and $Object.corner_volume is 2 and $Object.square_volume is 4:`
+sets `$Object.kind is l3743`. A selection overrides the fallback where its
+counts fit, so a block with a shape's counts takes that shape's kind, and
+every other block, the T among them, keeps `unknown`. The sixth rule is the
+kind validation,
+`if $Object.kind is not unknown and ($Object.width@first is not 3 or $Object.height@first is not 3 or $Object.volume@first is not 5):`,
+which throws
+`'Block {{$Object.id}} of kind {{$Object.kind}} must have five cells in a 3 by 3 box'`:
+a block whose counts are a shape's while its cells are not five in a 3 by 3
+box is refused with its ID and the kind that the rules found, and Nucleoid
+rolls the instance back. A block that stays `unknown` claims no shape, so the
+validation leaves it alone.
+Of the 322 patterns whose box is the 3 by 3 canvas, 44 give the counts of one
+of the four shapes: the 10 turns and mirrors of the shapes themselves, which
+take their kinds, and 34 patterns of 3, 4, 6, or 7 cells, which the
+validation refuses. The other 278 stay `unknown`. The four kind definitions
+of the first step, which named the kind in the implementation and threw when
+its counts were another kind's, accepted all 44 under the kind whose counts
+they give.
+A wrong answer is not refused, because nothing contradicts the counts. On the
+ten original blocks, each of the 47 descriptions with one count off by one
+leaves the block `unknown`, and each of the 30 with another shape's counts
+selects that shape, where the definitions refused all 77. In turn each of the
+20 descriptions with a volume of 4 or 6, and each of the 20 with a box one
+cell narrower or lower, is refused, where the definitions refused none.
 Two unconditional class-level rules shrink the block to the output point's
-size, `width` 1 and `height` 1, and no rule changes `kind`: at the user's
-request, each output state keeps its block's kind, so the kind names the
-shape whose code the point shows, `unknown` for the use case, while `width`
-and `height` give the point's own 1 by 1 size. Five `if` cases then introduce
-one property, `fill_color`, which is absent before the rules run. Each case
+size, `width` 1 and `height` 1, and no later rule changes the selected `kind`:
+at the user's request, each output state carries its block's kind, so the
+kind names the shape whose code the point shows, `unknown` for the use case,
+while `width` and `height` give the point's own 1 by 1 size. Five `if` cases
+then introduce a second property, `fill_color`, which like `kind` is absent
+before the rules run. Each case
 selects the blocks of one kind with the comparison `is` of
 [NUC 86](../docs/nuc-0086.md) and gives their point that kind's code, so each
 code is stated once: `if $Object.kind is l4262:` sets `$Object.fill_color is 1`,
 and the cases for `l2404`, `l3743`, and `l1707` set 2, 3, and 6. The fifth
 case, `if $Object.kind is unknown:`, gives a block of unknown shape the
 background color 0, which the use case's point takes. The conditions read the
-kind without an `@first` anchor, because no rule rewrites it; conditions
-anchored with `@first` give the same states, whatever the order of the rules
-and the instances. A kind that no case names, such as the default `default`
-of an implementation that leaves out `kind`, or an invented kind such as
-`l5555`, gets no `fill_color` at all, and the rules raise no error, so the run
-goes on; its input and output states both carry that kind.
-The default applies to no pair, and `unknown` only to the use case.
+live kind, the one that the selections left: anchored with `@first` they
+would read the fallback's `unknown` and give every point color 0. The states
+are the same wherever the validation and the transformation rules stand
+among the declarations, and whether the instances come before or after them;
+only the fallback must precede the selections. Every block takes one of the
+five kinds, so every point gets a `fill_color`, and a kind that an
+implementation names anyway, such as `kind=l1707`, is overwritten by the
+rules. `unknown` applies only to the use case.
 `$Object.volume is 0 if $Object.fill_color is 0 else $Object.width * $Object.height`, a
 conditional expression of [NUC 59](../docs/nuc-0059.md) whose condition uses
 the comparison `is`, counts a colored point's single cell and gives a point of
@@ -1362,16 +1431,14 @@ color 0 none, as `dataset.25d8a9c8.json` empties a cleared row: such a point
 has the `volume` 0 that `Matrix.measure` counts in its all-zero output mask,
 and it keeps its `x`, `y`, and 1 by 1 `width` and `height`, as an erased
 output object keeps its explicit position in
-[composition](#8-visualize-output-instance). A point without `fill_color`,
-whose kind no case names, takes the `else` branch and counts one cell.
+[composition](#8-visualize-output-instance).
 No mask measures 1 by 1 without a cell, so the solver's synthesis, which keeps
 a synthesized instance only when its drawn output mask measures the state's
 `x`, `y`, `width`, `height`, and `volume`, rejects every turned block of kind
-`unknown`, whatever the model draws for it, while a turned block whose kind no
-case names passes whenever the model draws a single cell, of any color, at its
-origin.
+`unknown`, whatever the model draws for it.
 The rules create no other properties, so each output state of the eleven
-pairs adds only `fill_color` to its input state's keys, and they leave `x` and
+pairs adds only `kind` and `fill_color` to its input state's keys, and they
+leave `x` and
 `y` unchanged because the point sits at the block's origin, 0 and 0 in every
 pair. The training pairs show each shape in one orientation
 only, so they leave open whether a turn changes its code, while the solver's
@@ -1387,7 +1454,8 @@ a quarter turn, and keeps its shape's code. The crosses look the same after
 any quarter turn, so they keep `l2404` and `l1707` at orientation 0. The four
 shape cases thus hold one code per shape, the four that the training pairs
 show, and none per turn. A turned or mirrored block keeps its three counts as
-well, so each definition holds for it. Native snapshots start with the pair's
+well, so the rules select the same kind for it.
+Native snapshots start with the pair's
 `canvas_width` and `canvas_height`, and output snapshots are captured with the
 pair's implementation followed by `Object[:]`. Input masks retain each pair's
 full-size input canvas, and output masks the complete output; merging them
@@ -1397,9 +1465,9 @@ state's `x`, `y`, `width`, and `height`, and each mask's number of nonzero
 cells, 5 in the input and 1 in the output, equals its state's `volume`. The
 use case's output mask, `[[0]]`, has no nonzero cell, so its state, with
 `fill_color` 0 and `volume` 0, records the point's explicit 1 by 1 box at the
-origin. The kinds of the cases, of the definitions, and of the
-implementations are bare words, `unknown` included, so the class default
-`'default'` and the four definitions' messages are the dataset's only quotes.
+origin. The kinds of the selections, of the validation, and of the cases are
+bare words, `unknown` included, and the class has no default, so the
+validation's message is the dataset's only quote.
 `output_canvas` is `FIT` because each training output is cropped to its single
 cell instead of keeping the 3 by 3 input canvas. The solver's `FIT` crop,
 `Matrix.frame`, turns a composed grid without a nonzero cell into an empty
