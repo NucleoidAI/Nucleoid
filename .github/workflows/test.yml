@@ -39,4 +39,4 @@ jobs:
           RUSTDOCFLAGS: -D warnings
 
       - name: Run tests
-        run: cargo test --all-features --locked
+        run: cargo test --no-fail-fast --all-features --locked
