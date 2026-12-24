@@ -70,8 +70,8 @@ canvases, shapes, colors, object counts, positions, or orientations; do not add
 synthetic varieties or numbered variants.
 
 Write any annotation or manual verification helper outside the repository.
-It may segment objects and derive their masks and properties, but it must not
-replace or modify the original pair grids. Use one rule set and one
+It may split a grid into instances and derive their masks and properties, but
+it must not replace or modify the original pair grids. Use one rule set and one
 output-canvas mode for the whole dataset, inferred only from the training pairs.
 
 ## Follow the existing datasets
@@ -255,7 +255,7 @@ The caller decides whether to propose the feature; you never start a NUC.
 
 ## Annotate instances
 
-- Segment every object of every pair into an instance. Both masks must be
+- Make every object of every pair an instance. Both masks must be
   rectangular and retain their full canvas: `input_instance_matrix` has exactly
   the input matrix's row and column counts, and `output_instance_matrix` has
   exactly the output matrix's row and column counts. Keep the object's cells at

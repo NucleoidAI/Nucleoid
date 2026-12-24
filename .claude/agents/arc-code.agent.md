@@ -78,8 +78,10 @@ to `arc/agentic/`.
   for what is never reassigned, and standard decorators for what wraps a call.
   Use `private`, not `#private`, which Bun cannot always run in a decorated
   class. Do not add code comments. Names follow the field, such
-  as learning, prediction and synthesis. A rename changes no text that the
-  model or the terminal shows, and no key of a dataset.
+  as learning, prediction and synthesis. A step has the same name in both
+  solvers, the one `agentic` gives it, in the code and on the terminal. A rename
+  changes no text that the model reads, nothing else that the terminal shows,
+  and no key of a dataset.
 - **Dependencies.** Add a package only when the task needs one, with `bun.lock`
   in the same change, and compare `bun audit` before and after. `@opencode/sdk`
   is pinned because another version may tell the model something else, so an

@@ -140,7 +140,7 @@ them, even when every object is right:
 | 2 | 12 | 8 | 0 |
 | 3 | 12 | 6 | 0 |
 
-The caller measured these with the `static` solver's own `Matrix.canvas` and
+The caller measured these with the `static` solver's own `Matrix.frame` and
 `Matrix.difference`. The dataset is `FIT`, as `dataset.fafffa47.json` is,
 because `EXACT` always keeps the two-panel canvas, while `FIT` frames a panel
 whose drawn cells reach all four of its edges.
@@ -193,8 +193,8 @@ workflow run.
   - Suggested, not applied: a third `output_canvas` mode whose width and height
     the declarations state, here `(canvas_width - 1) / 2` by `canvas_height`,
     and which crops the composed canvas to that size from its top-left corner.
-    In `static` that is `canvas` in `src/lib/Matrix.ts` and its calls in
-    `src/flow.ts` and `src/augmentation.ts`. In `agentic` it is
+    In `static` that is `frame` in `src/lib/Matrix.ts` and its calls in
+    `src/flow.ts` and `src/synthesis.ts`. In `agentic` it is
     `OUTPUT_CANVASES` in `src/domain/model.ts`, `frame` in
     `src/domain/canvas.ts`, and the descriptions in `src/workbench/schema.ts`
     and `agent/agents/solver.md`. This dataset and `dataset.fafffa47.json`
@@ -209,7 +209,7 @@ workflow run.
   cell for the first two, and the wall alone for the third. Nothing rejected
   them, so they became the examples of the prediction.
   [ARC-NUC-aedd82e4](ARC-NUC-aedd82e4.md) reports the same gap from two runs.
-  - Suggested, not applied: in `static/src/learning.ts`, let `segment` merge
+  - Suggested, not applied: in `static/src/learning.ts`, let `instances` merge
     the returned input masks and output masks with `Matrix.merge`, compare them
     with the pair's `input_matrix` and `output_matrix`, and throw when they
     differ. `static/src/flow.ts` already catches an error there, records the
