@@ -48,7 +48,7 @@ never pause to wait for it. This is the one exception to
   confirmation question back. It checks its fix offline, and the next
   attempt is the paid run of that fix, so each solver revision runs once.
 - **Not covered:** another puzzle or version, a batch such as
-  `run-puzzles.ps1`, the ARC Benchmark workflow, a second run of an unchanged
+  `smoke.ps1`, the ARC Benchmark workflow, a second run of an unchanged
   solver, a scored `/arc-purposal` candidate, and any change of provider,
   model or sampling. Those keep their own rules.
 - **Only the user gives it.** Never start a loop on your own to obtain it. A

@@ -179,7 +179,7 @@ original, and other sessions rebuild it while you work.
 
 ## Paid runs
 
-`bun start`, `arc.ts` with the project's own configuration, `run-puzzles.ps1`
+`bun start`, `arc.ts` with the project's own configuration, `smoke.ps1`
 and the ARC Benchmark workflow call a paid model.
 
 - Follow the [confirmation rule](#confirm-each-paid-run). Without confirmation,

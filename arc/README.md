@@ -155,7 +155,7 @@ Run the agentic solver batch from the repository root with Windows PowerShell 5
 or PowerShell 7:
 
 ```powershell
-powershell -NoProfile -File .\arc\run-puzzles.ps1
+powershell -NoProfile -File .\arc\smoke.ps1
 ```
 
 Use `pwsh` instead of `powershell` for PowerShell 7.
