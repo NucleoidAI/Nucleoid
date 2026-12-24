@@ -33,6 +33,7 @@ member               ::= '.' NAME
 subscript            ::= '[' expression ']'
 call                 ::= '(' expression? ')'
 primary              ::= quantified
+                       | countDescription
                        | arrowFunction
                        | INTEGER
                        | quotedString
@@ -43,6 +44,7 @@ primary              ::= quantified
                        | objectDisplay
 quantified           ::= ( 'all' | 'any' ) NAME 'in' expression ':' expression
 countingQuantifier   ::= 'exactly' INTEGER NAME 'in' expression ':' expression
+countDescription     ::= 'count' NAME 'in' expression ':' expression
 arrowFunction        ::= NAME '=>' expression
 quotedString         ::= "'" ( STRING_TEXT '{{' postfix '}}' )+ STRING_TEXT "'"
 listDisplay          ::= '[' expression ( ',' expression )+ ']'

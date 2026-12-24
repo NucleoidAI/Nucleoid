@@ -651,8 +651,8 @@ arguments. A kind acts as a child class that the implementation assigns once
 and the rules only read. The property was called `tag` until 24-Nov-2026.
 
 A dataset has a validation rule only when its transformation depends on an
-assumption that a correctly measured object can still break. Thirteen of the
-36 datasets have one. It opens their `declarations` as a class-level `if`
+assumption that a correctly measured object can still break. Fourteen of the
+37 datasets have one. It opens their `declarations` as a class-level `if`
 without a kind guard and throws when an input object breaks the assumption.
 For example, a block must reach the edge that its mirror image lies against:
 
@@ -661,8 +661,9 @@ if $Object.x + $Object.width@first is not canvas_width:
     throw 'Object {{$Object.id}} must reach the right edge of the canvas'
 ```
 
-The thirteen rules state assumptions of three sorts. The first is a relation
-between objects: `dataset.9565186b.json` requires one region per input color,
+The fourteen rules state assumptions of three sorts. The first is a relation
+between objects: `dataset.746b3537.json` requires all bands to start in one row
+or one column, `dataset.9565186b.json` one region per input color,
 `dataset.9af7a82c.json` a volume of its own for each region, and
 `dataset.a85d4709.json` a row of its own for each marker. The second is a
 relation between an object and its box or the canvas that the rules'
@@ -807,11 +808,12 @@ Each dataset also sets `output_canvas`, how its output matrices are framed.
 `EXACT` outputs keep the input matrix's dimensions, while `FIT` outputs are
 cropped to the nonzero bounding box of their content. `dataset.0520fde7.json`,
 `dataset.27a28665.json`, `dataset.28bf18c6.json`, `dataset.44f52bb0.json`,
-`dataset.9af7a82c.json`, `dataset.d631b094.json`, `dataset.dae9d2b5.json`, and
-`dataset.fafffa47.json` are `FIT`; the other datasets are `EXACT`. Each output
-of `dataset.0520fde7.json` and `dataset.fafffa47.json` is one panel of its
-input, which `FIT` frames only when the drawn cells reach all four edges of the
-panel, as their paragraphs describe.
+`dataset.746b3537.json`, `dataset.9af7a82c.json`, `dataset.d631b094.json`,
+`dataset.dae9d2b5.json`, and `dataset.fafffa47.json` are `FIT`; the other
+datasets are `EXACT`. Each output of `dataset.0520fde7.json` and
+`dataset.fafffa47.json` is one panel of its input, which `FIT` frames only when
+the drawn cells reach all four edges of the panel, as their paragraphs
+describe.
 
 [`dataset.pdf`](dataset.pdf) shows every instruction dataset for reading.
 Its contents page lists each dataset's `output_canvas`, pair and instance
@@ -2081,6 +2083,76 @@ the mirrored copy lies against the input's bottom edge only when the block
 reaches it. The check reads the original height with `@first`. A block that
 misses the edge triggers
 `throw 'Object {{$Object.id}} must reach the bottom edge of the canvas'`.
+
+`dataset.746b3537.json` annotates the five exact original training pairs from
+`data\training\746b3537.json`, in order, followed by its test pair at the same
+level, in the single canonical `dataset\dataset.746b3537.json`, twenty-two band
+instances in total (3, 3, 4, 3, 4, and 5 per pair). Every input retains its
+original canvas, 3 by 3, 3 by 3, 3 by 5, 4 by 2, 6 by 4, and 4 by 9, rows by
+columns, and every output its own, 3 by 1, 1 by 3, 1 by 4, 3 by 1, 4 by 1, and
+1 by 5, with their colors and positions; no grid has a zero cell. Each input is
+filled from edge to edge by bands of one color, stacked from top to bottom in
+the first, fourth, and fifth training pairs and side by side in the other
+pairs. Each object is one whole band, the figure seen first, one to three rows
+or columns thick, listed in reading order. Each output keeps one cell of every
+band, in the bands' order: a band loses its thickness and its length and keeps
+its color and its place among the others. Two bands may share a color, as in
+the first training pair, where color 1 lies on both sides of color 2 and gives
+the output two cells, so one object per color would lose a band. The training
+pairs alone also fit dropping every row and column that repeats the one before
+it; the rules speak of the bands instead, the figures seen first, a choice
+fixed from the training pairs before the test pair was read. The class takes
+the optional `kind` first, then the standard entries `x`, `y`, `width`,
+`height`, `orientation`, and `volume`, then `color`, the one thing that a cell
+keeps of its band. No rule reads it, as in `dataset.9af7a82c.json` and
+`dataset.d631b094.json`, but with it an output state describes its cell
+completely. Every implementation passes `kind=l9100`, a single shape, whichever
+way its band runs, as in
+`o6fd7eb7abf54 is Object(kind=l9100, x=1, y=0, width=2, height=3, orientation=0, volume=6, color=3)`
+for the thick band of the third training input, so no label tells the two
+directions apart, and no instance takes the default. One class-level `if`,
+`if $Object.kind is l9100:`, states the transformation. A band's place is the
+number of bands that start before it:
+`$Object.x is count other in Object: other.x@first < $Object.x@first`, the count
+description of [NUC 235](../docs/nuc-0235.md), and the same for `y`. The two
+statements cover both directions without a case for either: stacked bands all
+start in column 0, so `x` is 0 and `y` is the band's rank from the top, and for
+bands side by side it is the other way round. The `@first` anchors read where
+the bands start in the input, because the same statements move them: counting
+the live positions gives the right places only when the bands are created in
+reading order. `width` and `height` become 1, `orientation` 0, and
+`$Object.volume is $Object.width * $Object.height` counts the one cell. The six
+statements share one block because separate `if` rules with the same condition
+text replace each other. The rules create no property, so input and output
+states share the same keys, and they give the same states in every creation
+order. An object of any other kind, such as the default `default` or an
+invented kind such as `l5555`, keeps its input state, and the bands still count
+it, because the count compares where objects start, not their kinds. Native
+snapshots start with the pair's `canvas_width` and `canvas_height`, and output
+snapshots are captured with all of the same pair's implementations together,
+followed by `Object[:]`, so every place counts all bands of its pair. Input
+masks retain each pair's full input canvas and output masks its full output
+canvas, padded with `0` outside the band or its cell; merging them reproduces
+each pair's input and output. `output_canvas` is `FIT`, because each output is
+the bounding box of its cells, smaller than the input canvas that `EXACT`
+keeps. Orientation follows each state's own shape: a band one row high is a
+horizontal line without a head, 90; a band one column wide is a vertical one,
+0; a thicker band is a block, 0, whichever way it runs; and every output state
+is a single cell, a point, 0, which `$Object.orientation is 0` sets for the
+seven bands that start at 90. The guard's and the implementations' kinds are
+bare words, so the dataset's only quotes are the class default `'default'` and
+the validation message. The test pair is annotated by the same rules.
+
+The declarations open with the validation rule
+`if any other in Object: other.x@first is not $Object.x@first and other.y@first is not $Object.y@first:`,
+which holds all bands to one row or one column of starting points, because only
+then is the number of earlier bands a place. Four blocks arranged two by two
+break it: each block of the second column would count both blocks of the first
+and land in column 2, leaving column 1 empty. Such an object triggers
+`throw 'Band {{$Object.id}} must start in the same row or column as every other band'`.
+The check compares only starting points, so it also holds for copies that move
+together and turn about their own top-left corners. Such copies no longer reach
+both edges of their canvas, so no rule asks a band to run from edge to edge.
 
 `dataset.74dd1130.json` annotates the four original training pairs from
 `data\training\74dd1130.json`, in order, followed by its test pair, five
