@@ -643,7 +643,7 @@ and the rules only read. The property was called `tag` until 24-Nov-2026.
 
 A dataset has a validation rule only when its transformation depends on an
 assumption that a correctly measured object can still break. Twelve of the
-34 datasets have one. It opens their `declarations` as a class-level `if`
+35 datasets have one. It opens their `declarations` as a class-level `if`
 without a kind guard and throws when an input object breaks the assumption.
 For example, a block must reach the edge that its mirror image lies against:
 
@@ -668,7 +668,7 @@ third is a descriptive list that a rule reads: `dataset.25d8a9c8.json`,
 The solver measures `volume` from the object's cells but cannot measure these
 lists.
 
-The other twenty-two datasets, the four genesis datasets among them, have no
+The other twenty-three datasets, the four genesis datasets among them, have no
 validation rule, because a check there would state no such assumption. At the
 user's request, a dataset never gets a rule merely to have one. A check that
 could never fail is left out: the solver measures `x`, `y`, `width`, `height`
@@ -2567,6 +2567,81 @@ because the point is symmetric and the figure is not turned: its corner
 colors keep their places on the canvas in every pair, so `corner_colors`, not
 `orientation`, records them. The test pair follows the training pairs at the
 same level and is annotated by the same rules.
+
+`dataset.aedd82e4.json` annotates the four exact original training pairs from
+`data\training\aedd82e4.json`, in order, followed by its test pair, in the
+single canonical `dataset\dataset.aedd82e4.json`, sixteen figure instances in
+total (2, 3, 3, and 3 per training pair and 5 in the test pair). Every input
+and output retains its original canvas, colors, positions, and zero cells: 3 by
+3, 4 by 4, 5 by 4, and 3 by 3 in the training pairs and 5 by 4 in the test
+pair, rows by columns. Each input shows a few color-2 figures on a background
+of zero cells, and its output leaves the whole scene in place and recolors only
+the lone cells: every figure of a single cell turns color 1, 6 of the 11
+training figures, while every larger figure keeps color 2. Each object is one
+whole figure, the unit seen first, whose cells touch through edges, listed in
+reading order of each figure's first cell: a 2 by 2 block and a point in the
+first training pair; a T of four cells and two points in the second; a C of
+five cells, a point, and a row of three cells in the third; and a corner of
+three cells and two points in the fourth. Cells that touch only at a corner
+belong to separate figures, which the first and fourth training pairs settle:
+each of their points touches another figure at a corner, so joining cells
+across corners would make either input one figure of five cells, with no point
+left to turn. The single cell decides, not the rank by size: the row of three
+in the third training pair is smaller than the C, yet it keeps its color. The
+training pairs alone also fit turning the smallest figures of each pair,
+because every training input holds a point, and turning every figure of fewer
+than three cells, because no training figure has two; the rule names the point,
+the only sort of figure that changes in any training pair, a choice fixed from
+the training pairs before the test pair was read. The class takes the optional
+`kind` first, then the standard entries `x`, `y`, `width`, `height`,
+`orientation`, and `volume`, then `color` as its only descriptive scalar, as in
+`dataset.9565186b.json`, with no cell list, output color, or canvas size.
+`width` and `height` are the column and row counts of the figure's bounding
+box, from 1 and 1 for a point to 3 and 2 for the T and 2 and 3 for the C, and
+`volume` is its number of cells, 1 to 5. Kinds identify the geometry, and here
+they carry the one distinction that the transformation makes: a figure of one
+cell takes `kind=l7544`, a single point, as in `dataset.0ca9ddb6.json`,
+`dataset.a85d4709.json`, `dataset.a9f96cdd.json`, `dataset.d037b0a7.json`, and
+`dataset.curve.json`, and a figure of two or more cells takes `kind=l9100`, a
+single shape, as in `dataset.28bf18c6.json` and `dataset.9565186b.json`,
+whatever its outline, because every larger figure stays as it is. Every
+implementation passes its figure's kind first, as in
+`kind=l7544, x=0, y=2, width=1, height=1, orientation=0, volume=1, color=2` for
+the first training pair's point, so no instance takes the default. One
+conditional class-level rule, `if $Object.kind is l7544:` with the body
+`$Object.color is 1`, states the whole transformation: every point is color 1.
+Its condition uses the comparison `is` of [NUC 86](../docs/nuc-0086.md) and
+reads the live kind, which never changes, because no rule assigns `kind`. It
+needs no test of `volume`, which would only restate the kind, and no `else`,
+which would only restate the color that the larger figures already have, and it
+reads no color, so the rule rewrites `color` without an `@first` anchor. Each
+point changes on its own, whatever else its grid holds, so no population
+operation appears, and the dataset has no validation rule: a check that a point
+has one cell would only restate its kind, and no relation between figures
+enters the rule. An object of any other kind, `l9100` as well as the default
+`default` or an invented kind such as `l5555`, does not match the guard, so its
+output state equals its input state, and the rule raises no error. The rule
+creates no property and leaves `x`, `y`, `width`, `height`, `orientation`,
+`volume`, and the kind unchanged, since a point keeps its cell when it changes
+color, so input and output states share the same keys, and a point's output
+state differs from its input state only in `color`. The rule gives the same
+states when it is declared after the instances. Native snapshots start with the
+pair's `canvas_width` and `canvas_height`, and output snapshots are captured
+with all of the same pair's implementations together, followed by `Object[:]`.
+Input masks retain each pair's full-size input canvas and output masks the
+complete output, each padded with `0` outside its figure; merging them
+reproduces each pair's input and output. `output_value.x` and `output_value.y`
+record the figure's nonzero bounding-box origin, unchanged from its input.
+`output_canvas` is `EXACT` because each output keeps its input's canvas; the
+figures of every output reach all four of its edges, so `FIT` would frame the
+same grids. Orientation is the direction each figure points, the same in both
+states because no figure turns: 90 for the rows of three and two cells,
+horizontal lines without a head; 315 for the fourth training pair's corner and
+45 for the test pair's, which point toward their vertices at the top left and
+top right of their boxes; and 0 for the points, the block, the T, and the C.
+The test pair follows the training pairs at the same level and is annotated by
+the same rules. The kinds of the guard and of the implementations are bare
+words, so the class default `'default'` is the dataset's only quote.
 
 `dataset.c8f0f002.json` annotates the three original training pairs from
 `data\training\c8f0f002.json`, in order, followed by its test pair and, at
