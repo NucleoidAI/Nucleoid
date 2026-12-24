@@ -19,16 +19,16 @@ export function learning() {
   terminal.section(
     1,
     "Learn",
-    "Infer reusable objects and transformation rules"
+    "Generalize the world model and figure out the training objects"
   );
 }
 
 export function defining_model() {
-  terminal.step("Inducing declarations");
+  terminal.step("Defining the world model");
 }
 
 export function model_defined({ declarations, output_canvas }) {
-  terminal.code(`Declarations · Output canvas ${output_canvas}`, declarations);
+  terminal.code(`World model · Output canvas ${output_canvas}`, declarations);
 }
 
 export function setting_training_instances({
@@ -37,10 +37,10 @@ export function setting_training_instances({
   input_matrix,
   output_matrix,
 }) {
-  terminal.step(`Segmenting training objects · Attempt ${attempt_number}`, {
-    key: "setting_training_instances",
-    loop: true,
-  });
+  terminal.step(
+    `Figuring out Train ${pair_number} · Attempt ${attempt_number}`,
+    { key: "setting_training_instances", loop: true }
+  );
   terminal.panels(`Train ${pair_number}`, [
     [
       terminal.gridPanel("Input", input_matrix, {
@@ -273,19 +273,21 @@ export function instance_encoded({
 export function state({
   phase,
   attempt_number,
+  pair_number,
   objects,
 }: {
   phase: "learning" | "prediction";
   attempt_number: number;
+  pair_number?: number;
   objects: Record<string, unknown>[];
 }) {
   const properties = [
     ...new Set(objects.flatMap((instance) => Object.keys(instance))),
   ].filter((property: string) => property !== "id");
-  const stage: string = phase === "learning" ? "Learning" : "Prediction";
+  const stage: string = phase === "learning" ? `Train ${pair_number}` : "Test";
 
   terminal.table(
-    `${stage} · State · Attempt ${attempt_number}`,
+    `${stage} · Output states · Attempt ${attempt_number}`,
     ["id", ...properties],
     objects,
     { key: "state" }
@@ -293,15 +295,11 @@ export function state({
 }
 
 export function prediction() {
-  terminal.section(
-    2,
-    "Predict",
-    "Apply the learned world model to the test input"
-  );
+  terminal.section(2, "Predict", "Apply the world model to the test input");
 }
 
 export function setting_test_instances({ attempt_number }) {
-  terminal.step(`Segmenting the test input · Attempt ${attempt_number}`, {
+  terminal.step(`Figuring out the test input · Attempt ${attempt_number}`, {
     key: "setting_test_instances",
   });
 }
@@ -310,7 +308,7 @@ export function components_separated({ test_input_matrix, components }) {
   terminal.grid("Test input", test_input_matrix);
   terminal.panels("", [
     components.map((component) =>
-      terminal.gridPanel("Group", component, {
+      terminal.gridPanel("Component", component, {
         key: "test_input_group",
         loop: true,
       })
@@ -419,7 +417,7 @@ export function rendering_output({
 
 export function test_output_composed({ instances }) {
   const objects: string = instances.length === 1 ? "object" : "objects";
-  terminal.step(`${instances.length} output ${objects} composed`);
+  terminal.step(`Composing ${instances.length} output ${objects}`);
   terminal.panels("", [
     instances.map(({ output_instance_matrix, output_value }) =>
       terminal.gridPanel(

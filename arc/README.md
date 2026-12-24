@@ -261,13 +261,13 @@ sections instead of dropping cells. The opening preview never receives or
 displays the expected test output, which appears only in the final
 Expected/Result comparison.
 
-Numbered learning/prediction stages, boxed declarations and object states,
+Numbered learning/prediction stages, the boxed world model and object states,
 and color-coded ARC grids with row/column coordinates keep the run readable.
 Milestone steps and panel titles include stage-local subnumbers, such as
-`1.1 Inducing declarations`, restarting at each stage and run. Repeated
+`1.1 Defining the world model`, restarting at each stage and run. Repeated
 milestones retain the same second number and add a third occurrence number,
-such as `1.3.1` and `1.3.2` for training-object segmentation. Continued grid
-panels keep the same full number. The declarations header includes the
+such as `1.3.1` and `1.3.2` for figuring out the training pairs. Continued
+grid panels keep the same full number. The world model's header includes the
 output canvas instead of adding a separate milestone.
 
 The terminal always displays by group and side by side, as the data is
@@ -278,28 +278,30 @@ repeats it. A step that works on data its own results do not show opens with
 that data, before its model call, and every other box prints as soon as its
 last result exists, never held back for a later step or summary. A box for one
 instance names the instance once, in a title row above the columns. Each
-`Segmenting training objects` step opens with the training pair it segments,
+`Figuring out Train <n>` step opens with the training pair it figures out,
 before the model call: one box titled `Train <n>`, as in the puzzle preview,
 holds the pair's full `Input` and `Output` matrices side by side, such as
 `1.4.1 Input` and `1.5.1 Output` under
-`1.3.1 Segmenting training objects · Attempt 1`.
+`1.3.1 Figuring out Train 1 · Attempt 1`.
 The pair's instances then share one box with a row per instance, its
 `Input` beside its `Output`, such as `1.6.1 Input` and `1.7.1 Output`;
 instance panels use `Input` and `Output` without object-number labels.
 Each encoded instance shows its `Input crop`, `Output crop`,
 `Implementation` and `Input state` side by side, `1.10.1` through `1.13.1` for
-the first one. Each segmentation step and each state table names the attempt
-it belongs to, such as `1.14 Learning · State · Attempt 1`. When a training
+the first one. Each `Figuring out` step and each `Output states` table names
+its pair and the attempt it belongs to, such as
+`1.14 Train 1 · Output states · Attempt 1`. When a training
 attempt fails, for example because a rule throws, a yellow
 `⚠ Training attempt <k> failed · <error> · retrying` alert follows outside any
-box, and segmentation starts again at the pair that failed under the next
-attempt, its steps continuing their numbering; a third failure stops the run
+box, and the pair that failed is figured out again under the next attempt, its
+steps continuing their numbering. The pairs after it keep that attempt's
+number, and a third failure stops the run
 with the error's failure box. Each failed attempt is recorded as `REJECTED`
 with its `error`, the pair's `input_matrix` and any instances set or
 encoded before the failure. The run log lists the records in `attempts`.
 Later `instances` prompts, the test input's included, receive the solver's
 original `rejected_attempts`, not the log's extra diagnostics. After
-the last `Learning · State` table, a
+the last pair's `Output states` table, a
 `Synthesizing training pairs` step precedes the synthesis call. A synthesized
 pair keeps one canvas: it starts at its training pair's input size and grows
 only when an object, moved one cell right and down and turned a quarter turn,
@@ -343,10 +345,10 @@ milestone. Instance-specific steps, and the headers of instance panels shown
 on their own, include the instance name.
 
 In the prediction, each attempt opens with a
-`2.1 Segmenting the test input · Attempt <k>` step. The `Test input` then shows
-in its own box (`2.2 Test input`), and then one box shows the groups that
-`Matrix.separate` splits it into side by side, `2.3.1 Group`, `2.3.2 Group`, …,
-before the model sets each group's instances. A
+`2.1 Figuring out the test input · Attempt <k>` step. The `Test input` then
+shows in its own box (`2.2 Test input`), and then one box shows the components
+that `Matrix.separate` splits it into side by side, `2.3.1 Component`,
+`2.3.2 Component`, …, before the model sets each component's instances. A
 `<count> objects identified` step (`object` for one) then shows the test
 instances' `Input` panels side by side in one box (`2.5.1`, `2.5.2`, …).
 Each test object's `Instantiating <instance>` step, such as
@@ -355,22 +357,22 @@ Each test object's `Instantiating <instance>` step, such as
 instantiation fails, the crop and implementation still print before the error.
 When the rules then fail on the test objects, for example because one throws, a
 yellow `⚠ Test attempt <k> failed · <error> · retrying` alert follows and the
-test input is segmented again under the next attempt; its steps keep their
+test input is figured out again under the next attempt; its steps keep their
 numbers, repeated panels continue their occurrence numbers, and a third failure
 stops the run with the error's failure box. Test attempts count from 1 and get
 their own three tries, whatever the training needed. Each failed test attempt
 is recorded like a training one, with the test input and its instances,
 after the training's records: every later `prediction.instances` prompt
 receives them all as `rejected_attempts`, and the run log lists them in
-`attempts`. After the `Prediction · State · Attempt <k>` table,
-whose rows are the objects' output states, each object's `Rendering the output object · <instance>` step opens with the
+`attempts`. After the `Test · Output states · Attempt <k>` table, each
+object's `Rendering the output object · <instance>` step opens with the
 object it renders, before the model call: one box titled with the instance
 holds its full-size `Input` beside its `Output state`, such as `2.12.1 Input`
 and `2.13.1 Output state · ↗️ 45°` under `2.11.1`. The synthesized instances'
 rendering steps in the learning stage show no such box, because each one's own
 box, `Synthesized <n>` or its rejection box, shows its input and output state
 as soon as it is rendered. Once every object is rendered, a
-`<count> output objects composed` step (`object` for one), `2.14`, shows every
+`Composing <count> output objects` step (`object` for one), `2.14`, shows every
 object's full-size `Output` side by side in one box, in the table's order,
 such as `2.15.1 Output · ➡️ 90°`.
 Each `Output` header there shows the object's output orientation as an arrow
@@ -419,9 +421,9 @@ prediction stages itself, before or after the step it marks, so
 Elsewhere, only the OpenRouter client shows each model call's usage and cache
 alert, and the entry point the failure box.
 
-`milestone.state` displays one `Learning · State · Attempt <k>` table for each
-training pair, once the pair's instances are encoded, and one
-`Prediction · State · Attempt <k>` table for the test objects before their
+`milestone.state` displays one `Train <n> · Output states · Attempt <k>` table
+for each training pair, once the pair's instances are encoded, and one
+`Test · Output states · Attempt <k>` table for the test objects before their
 outputs are rendered, where `<k>` is the attempt whose rules ran. The
 synthesized pairs get no state table. Each row is an object that `Object[:]`
 returns after the declarative rules run, with `id` first and then one column

@@ -149,7 +149,12 @@ async function solve(puzzle_id: string, log: PipelineLog) {
         });
 
         log.event("states", { objects });
-        milestone.state({ phase: "learning", attempt_number, objects });
+        milestone.state({
+          phase: "learning",
+          attempt_number,
+          pair_number: index + 1,
+          objects,
+        });
 
         object.settle({ objects, instances });
 
