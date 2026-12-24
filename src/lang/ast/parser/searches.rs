@@ -1,14 +1,23 @@
 use super::Parser;
 use super::control::is_identifier;
 use super::expression::PathTarget;
+use super::optimizes::direction;
+use super::solves::SOLVE;
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Token};
-use crate::lang::ast::{Stmt, Unknown};
+use crate::lang::ast::{Direction, Stmt, Unknown};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Header {
     Absent,
     Complete,
+}
+
+pub(super) fn search_word(token: &Token) -> Option<&'static str> {
+    if is_identifier(token, SOLVE) {
+        return Some(SOLVE);
+    }
+    direction(token).map(Direction::as_str)
 }
 
 fn roots_target(token: &Token) -> bool {
@@ -27,6 +36,7 @@ impl Parser {
     }
 
     pub(super) fn search_statement(&mut self) -> Result<Option<Stmt>> {
+        self.refuse_search()?;
         match self.solve_statement()? {
             None => self.optimize_statement(),
             solved => Ok(solved),

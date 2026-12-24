@@ -322,6 +322,10 @@ impl Parser {
                 .is_some_and(|spanned| spanned.token == Token::Indent)
     }
 
+    pub(super) fn opens_suite(&self, word: &str) -> bool {
+        is_identifier(self.peek(), word) && self.starts_statement() && self.has_indented_suite(1)
+    }
+
     pub(super) fn try_statement(&mut self) -> Result<Stmt> {
         self.expect(&Token::Keyword(Keyword::Try))?;
         // Explicit colons keep the original suite path and diagnostics.

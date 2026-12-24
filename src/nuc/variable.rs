@@ -121,4 +121,14 @@ impl Variable {
         }
         Ok(())
     }
+
+    pub(super) fn assign(&mut self, runtime: &mut Runtime, value: Value) -> bool {
+        self.changed = runtime.assign(&self.name, value);
+        self.changed
+    }
+
+    pub(super) fn file(&mut self, value: &Value) -> Result<()> {
+        self.kind = Some(NodeKind::Variable);
+        self.hold(value)
+    }
 }

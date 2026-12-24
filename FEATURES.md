@@ -1583,6 +1583,43 @@ assert: income@previous, 459
   is left without a candidate. The model then stays as it was. See the
   [root contract](nucleoid.spec.md#maximize-and-minimize-statements).
 
+## Simultaneous updates
+
+**Simultaneous updates move money under a law that either half would break**
+
+```nuc
+class Account
+checking = Account(balance=100)
+savings = Account(balance=0)
+if checking.balance + savings.balance != 100: throw "money lost"
+together:
+    checking.balance -= 30
+    savings.balance += 30
+try: savings.balance += 10
+catch: assert: error, "money lost"
+[checking.balance, savings.balance]
+# return: [70,30]
+```
+
+- [NUC 256](docs/nuc-0256.md) adds the statement `together:` with an indented
+  suite. Its assignments happen at once: the suite computes every value from the
+  world as it was before, then all its facts change, and only then do the rules
+  run.
+- A transfer changes two balances, and the law relates them. After any other
+  statement the rules run at once, so the law refuses every change of one
+  balance alone, whichever comes first, as it refuses the ten that `savings` is
+  to gain at the end. In the suite both balances change before the law looks at
+  them.
+- No assignment in the suite sees another one, so `left = right` with
+  `right = left` swaps two facts, and `for cell in Cell: cell.on = cell.left.on`
+  moves a whole row one step from its old states. A rule that records or counts
+  an event does so once.
+- The suite holds assignments, also under `if` and in `for` and `repeat` loops.
+  It changes each fact at most once, and a second assignment raises a
+  `TypeError`. A rule that throws refuses the event as a whole and leaves the
+  model as it was. See the
+  [root contract](nucleoid.spec.md#simultaneous-updates).
+
 ## List and population sums
 
 **Sums keep totals live as instances change**

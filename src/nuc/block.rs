@@ -132,7 +132,9 @@ fn declares_class_rule(statements: &[Stmt]) -> bool {
         Stmt::Solve { unknowns, .. } | Stmt::Optimize { unknowns, .. } => unknowns
             .iter()
             .any(|unknown| names_class_property(&unknown.target)),
-        Stmt::Block(nested) | Stmt::Defer(nested) => declares_class_rule(nested),
+        Stmt::Block(nested) | Stmt::Defer(nested) | Stmt::Together(nested) => {
+            declares_class_rule(nested)
+        }
         Stmt::If {
             consequent,
             alternate,

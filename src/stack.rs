@@ -4,7 +4,7 @@
 //! Propagation is a queue rather than recursion, so the length of a dependency
 //! chain is not limited by the call stack.
 
-use indexmap::IndexSet;
+use indexmap::{IndexMap, IndexSet};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
@@ -30,11 +30,14 @@ enum Wait {
     BeyondAnchors,
 }
 
+type Entry = Reverse<(u64, NodeKey)>;
+
 /// Statements waiting to be re-evaluated. Upstream work runs first; otherwise
 /// declaration order decides which statement is next.
 #[derive(Debug, Clone, Default)]
 pub struct Stack {
-    pending: BinaryHeap<Reverse<(u64, NodeKey)>>,
+    pending: BinaryHeap<Entry>,
+    waiting: IndexMap<NodeKey, Vec<Entry>>,
     queued: IndexSet<NodeKey>,
     /// What is running right now. A statement does not re-run itself: what it
     /// writes while running is its own doing, not news to it.
@@ -66,17 +69,30 @@ impl Stack {
 
     #[must_use]
     pub fn len(&self) -> usize {
-        self.pending.len()
+        self.queued.len()
     }
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.pending.is_empty()
+        self.queued.is_empty()
     }
 
     fn push(&mut self, sequence: u64, key: NodeKey) {
         if self.queued.insert(key.clone()) {
             self.pending.push(Reverse((sequence, key)));
+        }
+        debug_assert!(self.queued.len() >= self.pending.len());
+    }
+
+    pub(crate) fn rewired(&mut self, key: &NodeKey) {
+        if self.running.last() != Some(key) {
+            self.reconsider();
+        }
+    }
+
+    pub(crate) fn reconsider(&mut self) {
+        for (_, entries) in self.waiting.drain(..) {
+            self.pending.extend(entries);
         }
         debug_assert_eq!(self.queued.len(), self.pending.len());
     }
@@ -87,11 +103,12 @@ impl Stack {
         // first whose every wait runs through fixed anchors alone goes next.
         // A rule that waits through any other edge keeps waiting, and when no
         // rule can go, that is a circular dependency, as before.
-        let next = self
-            .ready(graph, Wait::Upstream)
-            .or_else(|| self.ready(graph, Wait::BeyondAnchors));
+        let next = self.ready(graph, Wait::Upstream).or_else(|| {
+            self.reconsider();
+            self.ready(graph, Wait::BeyondAnchors)
+        });
 
-        if next.is_none() && !self.pending.is_empty() {
+        if next.is_none() && !self.is_empty() {
             return Err(Error::type_error("Circular Dependency"));
         }
 
@@ -100,9 +117,6 @@ impl Stack {
 
     /// Takes the earliest queued statement that waits for no queued work.
     fn ready(&mut self, graph: &Graph, wait: Wait) -> Option<NodeKey> {
-        let mut blocked = Vec::new();
-        let mut next = None;
-
         while let Some(Reverse((sequence, key))) = self.pending.pop() {
             if let Some(node) = graph.retrieve(&key) {
                 if node.sequence != sequence {
@@ -111,31 +125,46 @@ impl Stack {
                 }
             }
 
-            if self.queued.len() > 1 && self.waits(graph, &key, wait) {
-                blocked.push(Reverse((sequence, key)));
-                continue;
-            }
-
-            self.queued.swap_remove(&key);
-            next = Some(key);
-            break;
+            let Some(source) = self.waits_for(graph, &key, wait) else {
+                self.take(&key);
+                return Some(key);
+            };
+            self.set_aside(Reverse((sequence, key)), source);
         }
 
-        self.pending.extend(blocked);
-        debug_assert_eq!(self.queued.len(), self.pending.len());
-
-        next
+        debug_assert_eq!(
+            self.queued.len(),
+            self.waiting.values().map(Vec::len).sum::<usize>()
+        );
+        None
     }
 
-    fn waits(&self, graph: &Graph, key: &NodeKey, wait: Wait) -> bool {
+    fn set_aside(&mut self, entry: Entry, source: &NodeKey) {
+        debug_assert!(self.queued.contains(source));
+        self.waiting.entry(source.clone()).or_default().push(entry);
+    }
+
+    fn waits_for<'g>(&self, graph: &'g Graph, key: &NodeKey, wait: Wait) -> Option<&'g NodeKey> {
+        if self.queued.len() < 2 {
+            return None;
+        }
         match wait {
-            Wait::Upstream => graph.depends_on_any(key, &self.queued),
-            Wait::BeyondAnchors => graph.waits_beyond_anchors(key, &self.queued),
+            Wait::Upstream => graph.queued_upstream(key, &self.queued),
+            Wait::BeyondAnchors => graph.queued_beyond_anchors(key, &self.queued),
+        }
+    }
+
+    fn take(&mut self, key: &NodeKey) {
+        let queued = self.queued.swap_remove(key);
+        debug_assert!(queued);
+        if let Some(released) = self.waiting.swap_remove(key) {
+            self.pending.extend(released);
         }
     }
 
     fn clear(&mut self) {
         self.pending.clear();
+        self.waiting.clear();
         self.queued.clear();
     }
 }
@@ -143,23 +172,29 @@ impl Stack {
 impl Runtime {
     /// Explicit assignments still trigger their rules. Inside a cascade, an
     /// unchanged value must not keep feedback rules waking each other.
-    pub(crate) fn propagate_change(&mut self, key: &NodeKey, changed: bool) -> Result<()> {
+    pub(crate) fn queue_change(&mut self, key: &NodeKey, changed: bool) {
         if changed || !self.stack.is_draining() {
-            self.propagate(key)
-        } else {
-            Ok(())
+            self.queue_dependents(key);
         }
+    }
+
+    pub(crate) fn propagate_change(&mut self, key: &NodeKey, changed: bool) -> Result<()> {
+        self.queue_change(key, changed);
+        self.drain_pending()
     }
 
     /// Notes that everything reading `key` is now out of date. The work is done
     /// by whoever is draining the queue, which keeps propagation flat however
     /// long the chain is.
     pub(crate) fn propagate(&mut self, key: &NodeKey) -> Result<()> {
+        self.queue_dependents(key);
+        self.drain_pending()
+    }
+
+    fn queue_dependents(&mut self, key: &NodeKey) {
         for dependent in self.graph.dependents_in_order(key) {
             self.enqueue(dependent);
         }
-
-        self.drain_pending()
     }
 
     pub(crate) fn queue_shape_change(&mut self, source: &ShapeKey) {
@@ -266,3 +301,6 @@ impl Runtime {
         result
     }
 }
+
+#[cfg(test)]
+mod tests;

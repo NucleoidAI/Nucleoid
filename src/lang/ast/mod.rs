@@ -35,6 +35,7 @@ mod set_operation;
 mod solve;
 mod subscript;
 pub mod template;
+mod together;
 mod transitive;
 mod typed;
 pub mod version;
@@ -59,6 +60,7 @@ use crate::reasoning::Stage;
 pub(crate) use analysis::{
     collect_assigned_names, collect_read_roots, find_class_reference_statement,
 };
+pub(crate) use together::{excluded, refusal};
 pub use typed::Ast;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -87,6 +89,7 @@ pub enum Stmt {
     },
     Block(Vec<Stmt>),
     Defer(Vec<Stmt>),
+    Together(Vec<Stmt>),
     Class(ClassDecl),
     Function(Arc<Function>),
     For {

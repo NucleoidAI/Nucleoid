@@ -57,6 +57,7 @@ mod tallies;
 mod template;
 mod tentative;
 mod throws;
+mod together;
 mod uniqueness;
 
 use std::collections::{BTreeMap, HashMap};
@@ -82,6 +83,7 @@ use searches::Header;
 use section::Sections;
 use self_parameter::Selves;
 use tentative::Prefixes;
+use together::Events;
 
 pub(crate) use class::initializer;
 
@@ -221,6 +223,7 @@ struct Parser {
     indexed_prefixes: Prefixes<(Expr, String)>,
     search_prefixes: Prefixes<Vec<Unknown>>,
     solve_header: Header,
+    events: Events,
     if_statements: usize,
     guarded_assignment_depth: Option<usize>,
     misplaced_every: Option<Position>,
@@ -270,22 +273,6 @@ enum ScalarLiteral {
     Missing,
 }
 
-struct Pattern {
-    targets: Vec<Target>,
-    length: usize,
-}
-
-struct Target {
-    name: String,
-    read: Read,
-    position: Position,
-}
-
-enum Read {
-    Key(String),
-    Index(u32),
-}
-
 impl Parser {
     fn new(tokens: Vec<Spanned>) -> Self {
         Parser {
@@ -329,6 +316,7 @@ impl Parser {
             indexed_prefixes: HashMap::new(),
             search_prefixes: HashMap::new(),
             solve_header: Header::Absent,
+            events: Events::default(),
             if_statements: 0,
             guarded_assignment_depth: None,
             misplaced_every: None,

@@ -16,6 +16,7 @@ impl Solve {
         Solve { unknowns, goal }
     }
 
+    #[inline(never)]
     pub(crate) fn run(&self, runtime: &mut Runtime, scope: &mut Scope) -> Result<Outcome> {
         let domains = search::domains(&self.unknowns, runtime, scope)?;
         for candidates in search::combinations(&domains) {

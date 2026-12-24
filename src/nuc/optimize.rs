@@ -22,6 +22,7 @@ impl Optimize {
         }
     }
 
+    #[inline(never)]
     pub(crate) fn run(&self, runtime: &mut Runtime, scope: &mut Scope) -> Result<Outcome> {
         let word = self.direction.as_str();
         let domains = search::domains(&self.unknowns, runtime, scope)?;

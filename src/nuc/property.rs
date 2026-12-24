@@ -8,7 +8,7 @@ use crate::error::{Error, Result};
 use crate::graph::{NodeKey, NodeKind, ShapeKey};
 use crate::lang::ast::identifier::SNAPSHOT;
 use crate::lang::ast::{Expr, Stmt, literal};
-use crate::lang::evaluation::Flow;
+use crate::lang::evaluation::{Flow, PropertyEvaluation};
 use crate::nuc::object::Object;
 use crate::nuc::{Nuc, Outcome};
 use crate::runtime::Runtime;
@@ -128,13 +128,7 @@ impl Property {
                 }
 
                 let imperative = runtime.is_imperative();
-                let evaluated = runtime.evaluate_property_tracked(
-                    &self.value,
-                    scope,
-                    object,
-                    &self.name,
-                    self.receiver.as_deref(),
-                )?;
+                let evaluated = self.evaluate(runtime, scope, object)?;
                 self.changed = !evaluated.pending_anchor
                     && runtime.assign_property(object, &self.name, evaluated.value.clone());
                 self.anchors = evaluated.anchors;
@@ -194,6 +188,34 @@ impl Property {
             Some(object.clone()),
             shapes,
         )
+    }
+
+    pub(super) fn evaluate(
+        &self,
+        runtime: &mut Runtime,
+        scope: &mut Scope,
+        object: &ObjectId,
+    ) -> Result<PropertyEvaluation> {
+        runtime.evaluate_property_tracked(
+            &self.value,
+            scope,
+            object,
+            &self.name,
+            self.receiver.as_deref(),
+        )
+    }
+
+    pub(super) fn assign(&mut self, runtime: &mut Runtime, value: Value) -> bool {
+        self.changed = match &self.owner {
+            Owner::Object(object) => runtime.assign_property(object, &self.name, value),
+            Owner::Class(_) => false,
+        };
+        self.changed
+    }
+
+    pub(super) fn file(&mut self, value: &Value) -> Result<()> {
+        self.kind = Some(NodeKind::Property);
+        self.hold(value)
     }
 
     pub(crate) fn hold(&mut self, value: &Value) -> Result<()> {

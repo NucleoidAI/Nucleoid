@@ -1,7 +1,23 @@
-use super::{ExpressionContext, MAX_DESTRUCTURING_TARGETS, Parser, Pattern, Read, Target};
-use crate::error::{Error, Result};
+use super::{ExpressionContext, MAX_DESTRUCTURING_TARGETS, Parser};
+use crate::error::{Error, Position, Result};
 use crate::lang::ast::lexer::{Keyword, Token};
 use crate::lang::ast::{Expr, Stmt};
+
+struct Pattern {
+    targets: Vec<Target>,
+    length: usize,
+}
+
+struct Target {
+    name: String,
+    read: Read,
+    position: Position,
+}
+
+enum Read {
+    Key(String),
+    Index(u32),
+}
 
 impl Target {
     fn declaration(self, value: &Expr) -> Stmt {
@@ -20,6 +36,7 @@ impl Target {
 }
 
 impl Parser {
+    #[inline(never)]
     pub(super) fn destructuring(&mut self) -> Result<Option<Vec<Stmt>>> {
         if !self.starts_statement() {
             return Ok(None);

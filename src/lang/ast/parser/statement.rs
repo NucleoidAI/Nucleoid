@@ -125,6 +125,7 @@ impl Parser {
         }
 
         let depth = self.depth;
+        self.enter_statement(statements);
         let result = self.unreserved(|parser| {
             parser.within(false, |parser| {
                 match parser.destructuring()? {
@@ -134,6 +135,7 @@ impl Parser {
                 Ok(())
             })
         });
+        self.leave_statement(statements);
         debug_assert_eq!(self.depth, depth);
         self.depth -= 1;
         result
@@ -157,12 +159,13 @@ impl Parser {
     }
 
     fn statement_inner(&mut self) -> Result<Stmt> {
-        if self.starts_statement()
-            && matches!(self.peek(), Token::Identifier(name) if name == "defer")
-            && self.has_indented_suite(1)
-        {
+        if self.opens_suite("defer") {
             self.advance();
             return self.suite().map(Stmt::Defer);
+        }
+
+        if self.starts_together() {
+            return self.together_statement();
         }
 
         if let Some(condition) = self.while_condition() {

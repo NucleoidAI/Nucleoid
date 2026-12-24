@@ -30,7 +30,8 @@ pub fn generate(statement: &Stmt) -> String {
             alternate,
         } => conditional_source(condition, consequent, alternate.as_deref()),
         Stmt::Block(statements) => format!("{{{}}}", generate_all(statements)),
-        Stmt::Defer(body) => format!("defer{{{}}}", generate_all(body)),
+        Stmt::Defer(body) => word_key("defer", body),
+        Stmt::Together(body) => word_key("together", body),
         Stmt::Return(Some(expression)) => format!("return {expression}"),
         Stmt::Return(None) => "return".to_string(),
         Stmt::Throw(expression) => format!("throw {expression}"),
@@ -113,6 +114,14 @@ fn conditional_suite(condition: &Expr, consequent: &[Stmt], alternate: Option<&S
         rendered.push_str(&indent(&body));
     }
     rendered
+}
+
+fn word_key(word: &str, body: &[Stmt]) -> String {
+    format!("{word}{{{}}}", generate_all(body))
+}
+
+fn word_suite(word: &str, body: &[Stmt]) -> String {
+    format!("{word}:\n{}", indent(&source_all(body)))
 }
 
 fn loop_key(word: &str, header: &Expr, body: &[Stmt]) -> String {
@@ -272,7 +281,8 @@ fn source(statement: &Stmt) -> String {
             catch,
             finally,
         } => finally_suite(&try_suite(body, parameter, catch), finally),
-        Stmt::Defer(body) => format!("defer:\n{}", indent(&source_all(body))),
+        Stmt::Defer(body) => word_suite("defer", body),
+        Stmt::Together(body) => word_suite("together", body),
         Stmt::Block(body) => format!("{{\n{}\n}}", source_all(body)),
         Stmt::Suppose { target, body } => format!(
             "{}suppose:\n{}",

@@ -25,6 +25,16 @@ fn main() {
         resettle,
     );
     report("try blocks", &[25, 50, 100, 200], guarded);
+    report(
+        "one event over a population",
+        &[500, 1_000, 2_000, 4_000],
+        stepped,
+    );
+    report(
+        "shared input of a law stated again",
+        &[500, 1_000, 2_000, 4_000],
+        restated,
+    );
 }
 
 fn report(name: &str, sizes: &[usize], workload: fn(usize) -> Duration) {
@@ -120,6 +130,40 @@ fn guarded(size: usize) -> Duration {
     }
 
     time(&source)
+}
+
+fn stepped(size: usize) -> Duration {
+    let mut runtime = population(size);
+
+    let start = Instant::now();
+    runtime
+        .run("together:\n    for cell in Cell: cell.x = cell.x + 1")
+        .expect("cells should step");
+    start.elapsed()
+}
+
+fn restated(size: usize) -> Duration {
+    let mut runtime = population(size);
+    runtime
+        .run("$Cell.y = $Cell.x * rate + 1")
+        .expect("law should be stated again");
+
+    let start = Instant::now();
+    runtime.run("rate = 2").expect("rate should reassign");
+    start.elapsed()
+}
+
+fn population(size: usize) -> Runtime {
+    let mut runtime = Runtime::new();
+    let mut source = String::from("rate = 1\nclass Cell\n");
+
+    for index in 0..size {
+        source.push_str(&format!("cell{index} = Cell(x={index})\n"));
+    }
+
+    source.push_str("$Cell.y = $Cell.x * rate\n$Cell.z = $Cell.y + rate\n");
+    runtime.run(&source).expect("population should build");
+    runtime
 }
 
 fn time(source: &str) -> Duration {

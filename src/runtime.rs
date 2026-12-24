@@ -261,19 +261,10 @@ impl Runtime {
     }
 
     pub(crate) fn execute(&mut self, statement: &Stmt, scope: &mut Scope) -> Result<Flow> {
-        self.spend_step()?;
-        self.depth += 1;
-
-        if self.depth > MAX_DEPTH {
-            self.depth -= 1;
-            return Err(Error::type_error("Maximum statement depth exceeded"));
-        }
-
-        let depth = self.depth;
+        let depth = self.begin_statement()?;
         let result = Nuc::convert(self, scope, statement)
             .and_then(|mut node| self.process(&mut node, scope));
-        debug_assert_eq!(self.depth, depth);
-        self.depth -= 1;
+        self.end_statement(depth);
         result
     }
 
@@ -283,19 +274,24 @@ impl Runtime {
     /// of the graph holding the node rather than the statement it was written
     /// as — but it is still the same four phases, and the same depth limit.
     pub(crate) fn rerun(&mut self, node: &mut Nuc, scope: &mut Scope) -> Result<Flow> {
-        self.spend_step()?;
-        self.depth += 1;
+        let depth = self.begin_statement()?;
+        let result = self.process(node, scope);
+        self.end_statement(depth);
+        result
+    }
 
-        if self.depth > MAX_DEPTH {
-            self.depth -= 1;
+    pub(crate) fn begin_statement(&mut self) -> Result<usize> {
+        self.spend_step()?;
+        if self.depth >= MAX_DEPTH {
             return Err(Error::type_error("Maximum statement depth exceeded"));
         }
+        self.depth += 1;
+        Ok(self.depth)
+    }
 
-        let depth = self.depth;
-        let result = self.process(node, scope);
+    pub(crate) fn end_statement(&mut self, depth: usize) {
         debug_assert_eq!(self.depth, depth);
         self.depth -= 1;
-        result
     }
 
     /// Prepares the node's expressions, executes it, files its dependencies,

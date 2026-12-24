@@ -1,6 +1,6 @@
 use crate::error::Result;
 use crate::lang::ast::Expr;
-use crate::nuc::Nuc;
+use crate::nuc::{Nuc, value_assignment};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
 use crate::value::Value;
@@ -34,7 +34,7 @@ pub(super) fn convert(
         let prepared = if matches!(target, Expr::Identifier(_)) {
             None
         } else {
-            let assignment = Nuc::value_assignment(runtime, scope, target, value)?;
+            let assignment = value_assignment(runtime, scope, target, value)?;
             if matches!(assignment, Nuc::Pass) {
                 return Ok(assignment);
             }
@@ -52,7 +52,7 @@ pub(super) fn convert(
 
         match prepared {
             Some(assignment) => Ok(assignment),
-            None => Nuc::value_assignment(runtime, scope, target, value),
+            None => value_assignment(runtime, scope, target, value),
         }
     })
 }

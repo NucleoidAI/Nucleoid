@@ -166,6 +166,7 @@ impl Runtime {
     /// redeclaration keeps the edges pointing at it.
     pub(crate) fn replace(&mut self, mut node: GraphNode, existing: &GraphNode) {
         let key = node.key.clone();
+        self.stack.rewired(&key);
 
         if self.transaction.needs_node(&key) {
             self.transaction.record_node(&key, Some(existing.clone()));
@@ -215,6 +216,7 @@ impl Runtime {
     /// are still woken when the name is defined again.
     pub(crate) fn remove_node(&mut self, key: &NodeKey) {
         if let Some(node) = self.graph.retrieve(key).cloned() {
+            self.stack.reconsider();
             let was_visible = node.kind != NodeKind::Pending && !self.graph.is_observer(key);
             self.transaction.record_node(key, Some(node.clone()));
 

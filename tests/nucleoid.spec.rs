@@ -28356,6 +28356,66 @@ minimize stop in Stop, plan.km in [150, 170, 260]: gap
 # return: [90,30]"#);
 }
 
+/// Nucleoid swaps two facts in one event under a rule that keeps them apart
+#[rustfmt::skip]
+#[test]
+fn swaps_two_facts_in_one_event_under_a_rule_that_keeps_them_apart() {
+    let mut run = runner();
+    run(r#"inner = "open"
+outer = "shut"
+if inner == outer: throw "airlock breached"
+together:
+    inner = outer
+    outer = inner
+try: outer = inner
+catch: assert: error, "airlock breached"
+[inner, outer]
+# return: ["shut","open"]"#);
+}
+
+/// Nucleoid moves a population one step from its old states and lets a rule follow once
+#[rustfmt::skip]
+#[test]
+fn moves_a_population_one_step_from_its_old_states_and_lets_a_rule_follow_once() {
+    let mut run = runner();
+    run(r#"class Place
+dock = {load: 9}
+Place(load=7, behind=Place(load=2, behind=Place(load=4, behind=dock)))
+belt = []
+if Place.length: belt.push(Place.map(place -> place.load))
+def advance():
+    together:
+        for place in Place: place.load = place.behind.load
+advance()
+dock.load = 1
+advance()
+belt
+# return: [[4,2,7],[9,4,2],[1,9,4]]"#);
+}
+
+/// Nucleoid refuses to assign one fact twice in one event
+#[rustfmt::skip]
+#[test]
+fn refuses_to_assign_one_fact_twice_in_one_event() {
+    let mut run = runner();
+    run(r#"class Machine
+Machine(rate=2)
+Machine(rate=5)
+stock = 1
+try:
+    together:
+        for machine in Machine: stock += machine.rate
+catch: assert: error, "TypeError: Cannot assign 'stock' twice inside together"
+def hour(made):
+    together:
+        for machine in Machine: made += machine.rate
+        stock += made
+hour(0)
+hour(0)
+stock
+# return: 15"#);
+}
+
 /// Nucleoid keeps base ten exponentiation reactive
 #[rustfmt::skip]
 #[test]

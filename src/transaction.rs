@@ -1,3 +1,4 @@
+mod disturbance;
 mod origin;
 mod undo;
 
@@ -11,13 +12,14 @@ use crate::runtime::Runtime;
 use crate::stack::Stack;
 use crate::state::{ClassData, State};
 use crate::value::{ObjectData, ObjectId, Value};
+pub(crate) use disturbance::Watch;
 pub(crate) use origin::{Origin, Start};
 use undo::{Slot, Undo, apply};
 
 /// A caught failure must undo its queued effects as well as its writes.
 pub(crate) struct Savepoint {
     mark: usize,
-    stack: Stack,
+    stack: Box<Stack>,
     deleted: IndexSet<NodeKey>,
 }
 
@@ -106,7 +108,7 @@ impl Transaction {
     /// Slots recorded before the mark are forgotten, so anything written inside
     /// is recorded again with the value it had here.
     pub fn mark(&mut self) -> usize {
-        self.recorded.clear();
+        self.recorded = IndexSet::new();
         self.entries.len()
     }
 
@@ -313,7 +315,7 @@ impl Runtime {
     pub(crate) fn savepoint(&mut self) -> Savepoint {
         Savepoint {
             mark: self.transaction.mark(),
-            stack: self.stack.clone(),
+            stack: Box::new(self.stack.clone()),
             deleted: self.deleted.clone(),
         }
     }
@@ -321,7 +323,7 @@ impl Runtime {
     pub(crate) fn rollback_to(&mut self, savepoint: Savepoint) {
         self.transaction
             .rollback_to(savepoint.mark, &mut self.state, &mut self.graph);
-        self.stack = savepoint.stack;
+        self.stack = *savepoint.stack;
         self.deleted = savepoint.deleted;
     }
 

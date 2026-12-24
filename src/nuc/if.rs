@@ -22,6 +22,12 @@ pub struct If {
     instance: Option<ObjectId>,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Branch<'b> {
+    Suite(&'b [Stmt]),
+    Statement(&'b Stmt),
+}
+
 impl If {
     #[must_use]
     pub fn new(condition: Expr, consequent: Vec<Stmt>, alternate: Option<Box<Stmt>>) -> Self {
@@ -80,26 +86,41 @@ impl If {
         Ok(Outcome { flow, dependencies })
     }
 
-    fn branch(&self, runtime: &mut Runtime, scope: &mut Scope) -> Result<Flow> {
-        let (test, unresolved) = runtime.evaluate_condition(&self.condition, scope)?;
+    pub(super) fn taken<'b>(
+        condition: &Expr,
+        consequent: &'b [Stmt],
+        alternate: Option<&'b Stmt>,
+        runtime: &mut Runtime,
+        scope: &mut Scope,
+    ) -> Result<Option<Branch<'b>>> {
+        let (test, unresolved) = runtime.evaluate_condition(condition, scope)?;
 
         // While a class-level rule still reads something undefined it stands
         // aside, rather than deciding on a value that is not there yet.
         if unresolved && scope.instance().is_some() {
-            return Ok(Flow::Normal(Value::Null));
+            return Ok(None);
         }
+
+        if test.truthy() {
+            return Ok(Some(Branch::Suite(consequent)));
+        }
+
+        Ok(alternate.map(|alternate| match alternate {
+            Stmt::Block(statements) => Branch::Suite(statements),
+            other => Branch::Statement(other),
+        }))
+    }
+
+    fn branch(&self, runtime: &mut Runtime, scope: &mut Scope) -> Result<Flow> {
+        let alternate = self.alternate.as_deref();
+        let branch = If::taken(&self.condition, &self.consequent, alternate, runtime, scope)?;
 
         // Branch bodies run in the surrounding scope: only `{ }` introduces
         // locals, so an assignment in a branch is a state assignment.
-        if test.truthy() {
-            runtime.execute_all(&self.consequent, scope)
-        } else if let Some(alternate) = &self.alternate {
-            match alternate.as_ref() {
-                Stmt::Block(statements) => runtime.execute_all(statements, scope),
-                other => runtime.execute(other, scope),
-            }
-        } else {
-            Ok(Flow::Normal(Value::Null))
+        match branch {
+            Some(Branch::Suite(statements)) => runtime.execute_all(statements, scope),
+            Some(Branch::Statement(statement)) => runtime.execute(statement, scope),
+            None => Ok(Flow::Normal(Value::Null)),
         }
     }
 

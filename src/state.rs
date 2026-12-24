@@ -154,6 +154,17 @@ impl State {
     }
 
     #[must_use]
+    pub(crate) fn name_of<'s>(&'s self, object: &'s ObjectId) -> Option<&'s str> {
+        if !object.is_anonymous() {
+            return Some(object.as_str());
+        }
+        self.variables().find_map(|(name, value)| match value {
+            Value::Object(held) if held == object => Some(name),
+            _ => None,
+        })
+    }
+
+    #[must_use]
     pub fn function(&self, name: &str) -> Option<&Arc<Function>> {
         self.functions.get(name)
     }

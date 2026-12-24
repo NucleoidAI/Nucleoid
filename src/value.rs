@@ -6,6 +6,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::lang::ast::Function;
 
+const ANONYMOUS: &str = "obj:";
+
+static ANONYMOUS_COUNT: AtomicU64 = AtomicU64::new(0);
+
 /// What an instance is called.
 ///
 /// An instance is named after what it was assigned to, so that the same
@@ -38,13 +42,18 @@ impl ObjectId {
     /// An object with nothing to be named after: an object literal, or a
     /// `Person()` that is not assigned anywhere.
     pub fn anonymous() -> Self {
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
-        ObjectId(format!("obj:{}", COUNTER.fetch_add(1, Ordering::Relaxed)))
+        let number = ANONYMOUS_COUNT.fetch_add(1, Ordering::Relaxed);
+        ObjectId(format!("{ANONYMOUS}{number}"))
     }
 
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    #[must_use]
+    pub(crate) fn is_anonymous(&self) -> bool {
+        self.0.starts_with(ANONYMOUS)
     }
 }
 
@@ -63,6 +72,28 @@ impl From<&str> for ObjectId {
 impl From<String> for ObjectId {
     fn from(value: String) -> Self {
         ObjectId(value)
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Newcomers {
+    first: u64,
+}
+
+impl Newcomers {
+    #[must_use]
+    pub(crate) fn from_now() -> Self {
+        Newcomers {
+            first: ANONYMOUS_COUNT.load(Ordering::Relaxed),
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn include(self, id: &ObjectId) -> bool {
+        id.as_str()
+            .strip_prefix(ANONYMOUS)
+            .and_then(|number| number.parse::<u64>().ok())
+            .is_some_and(|number| number >= self.first)
     }
 }
 

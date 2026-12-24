@@ -8027,8 +8027,8 @@ t.promote(bob)
   of its `if`.
 - A nested `if` whose condition reads no class reference keeps the class of
   the suite it stands in, as do the suites of `for`, `while`, `repeat`,
-  `try`, `catch`, `except`, `finally`, `defer` and `suppose` and the braced
-  blocks nested in such a suite, at any depth. Colon-free suites of
+  `try`, `catch`, `except`, `finally`, `defer`, `together` and `suppose` and
+  the braced blocks nested in such a suite, at any depth. Colon-free suites of
   [Colon-free indented conditional suites](#colon-free-indented-conditional-suites)
   and same-line suites have the class too.
 - The class never crosses into a function body or a class body. An `if` in
@@ -13058,7 +13058,8 @@ t.promote(bob)
   [Maximize and minimize statements](#maximize-and-minimize-statements) look
   for a best one. Assignments run in order, so a rule that throws
   while only some targets of a combination are assigned refuses the
-  combination. Standing rules run inside a trial, so standing `if`
+  combination, unlike in [Simultaneous updates](#simultaneous-updates).
+  Standing rules run inside a trial, so standing `if`
   statements that hold solve statements can search inside one another's
   trials, and their trials multiply; a search there that finds no answer
   raises its `TypeError`, which ends the outer search too. In a standing
@@ -13182,7 +13183,8 @@ t.promote(bob)
   targets of a combination are assigned in order and the rules follow each
   assignment, so what a rule does after the first stands when the second
   follows, and a rule that throws while only some targets are assigned
-  refuses the combination.
+  refuses the combination, unlike in
+  [Simultaneous updates](#simultaneous-updates).
 - The three specification cases beginning
   `Nucleoid maximizes and minimizes a value and keeps the first of equal candidates`
   through
@@ -13191,6 +13193,182 @@ t.promote(bob)
   `Nucleoid minimizes again whenever a standing condition turns true`, and
   one example each in `FEATURES.md` and `docs/examples.md` specify the
   executable behavior. `tests/maximize_statements.rs` executes the rest.
+
+## Simultaneous updates
+
+- [NUC 256](docs/nuc-0256.md) adds the statement `together:` with an indented
+  suite, whose assignments happen at once. Under the rule
+  `if a.balance + b.balance != 100: throw "money lost"`, a suite with
+  `a.balance -= 30` and `b.balance += 30` moves the money, while either
+  assignment alone breaks the rule, whichever comes first. No token, keyword or
+  error type is added, and `together` stays an ordinary identifier.
+- **One event.** The statement runs in three steps:
+  - **Compute.** The statements of the suite are carried out in order, once. An
+    assignment to a fact, which is a variable or a property, finds its target
+    and computes its value, and nothing else happens yet. So every value,
+    condition, loop and target in the suite reads the world as it was before the
+    suite, and no assignment sees another one.
+  - **Change.** When the suite ends, its assignments are made, in the order in
+    which they were reached.
+  - **Follow.** Then the rules run, as they run after any change: upstream
+    first, otherwise in the order of their declarations, and a rule that reads
+    several of the changed facts once for all of them. They run on a world that
+    holds every change, so a rule sees the world before the event or after it,
+    never halfway through.
+- So `left = right` with `right = left` swaps two facts, a loop over a
+  population computes each next state from the old ones, and a rule that counts
+  or records an event does so once.
+- **Recognition.** The statement is the name `together`, a colon and a genuinely
+  indented suite where a statement begins, as for
+  [Deferred suites](#deferred-suites): at the start of the input, or directly
+  after a line break, a semicolon, a change of indentation, the `{` of a block
+  or the `:` of a suite. It has no form on one line, in braces, without the
+  colon or without the word, and no expression form.
+- Everywhere else the word keeps its reading: `together: int`, a typed
+  declaration or field, also before an indented block; `together = 3`,
+  `together(1)` and `together.x`; keys, parameters and named arguments;
+  `together { a = 1 }`, a name beside a block; a line `together` before an
+  indented block; `if together:`, `for x in together:` and `repeat together:`;
+  and `else together:` with a suite, which means `elif together:`. A group of
+  [Mustache string interpolation](#mustache-string-interpolation) never reads
+  the statement, so a quoted string whose `{{...}}` holds a function with such a
+  suite keeps its text.
+- **What the suite holds.**
+  - Assignments: `=`, every compound form, `:=`, `??:=`, `&&:=`, `is`
+    assignments, destructuring and comma-separated values.
+  - `if`, `elif` and `else` in every spelling, `for` loops in every form,
+    guarded and two-name ones included, `repeat COUNT` and
+    `repeat COUNT as NAME`.
+  - `throw`, `pass` and expression statements, such as `assert`.
+- Every other statement raises
+  `SyntaxError("Cannot use <statement> inside together")` where it stands, when
+  the program is compiled. `<statement>` is `'return'`, `'delete'`, `'class'`,
+  `'enum'`, `'while'`, `'try'`, `'defer'`, `'suppose'`, `'solve'`, `'maximize'`,
+  `'minimize'` or `'together'`, with these quotes, or `a function declaration`,
+  `a typed declaration`, `a repeat-until loop` or `a block`. A form that stands
+  before such a statement and whose parse run keeps the accepted error, such as
+  `x > 1 and < 5`, hides this error, as it hides any other mistake after it. The
+  body of a function that a value holds is not part of the suite and may hold
+  any statement.
+- **Assignments.** Every assignment in the suite assigns the computed value
+  once, as [`:=`](#value-assignment) does. So `low = 5` and `low := 5` do the
+  same, `stock += made` adds the current `made` to the `stock` from before the
+  event, and `a, b = [b, a]` swaps. The value settles as the right side of `=`
+  does, so one that reads something `null` is `null`.
+- Each change is the `:=` statement of its value, in the place of the `together`
+  statement:
+  - Where `=` files a declaration, as at the top level and in the functions and
+    constructors called there, the fact becomes a stated fact. Its declaration
+    is the literal of its value, which replaces a law that the fact had.
+  - Where `=` is only carried out, in the body of a loop, in the branch of a
+    standing `if`, in a block and in the functions these run, the assignment is
+    only carried out. A fact that has a law keeps it. When the event changes
+    something that the law reads, the law computes the fact again, in whichever
+    order the suite assigns the two.
+- **Local names** are not facts. An assignment to a parameter, a loop variable
+  or another name that is local in that place takes effect at once, as
+  everywhere, and the rest of the suite reads it: with a parameter `made`,
+  `for machine in Machine: made += machine.rate` adds up, and `stock += made`
+  after the loop assigns the total once. The NAME of `repeat COUNT as NAME` is a
+  loop variable in a suite. It holds the number of the pass inside the loop, and
+  a variable of that name keeps its value.
+- **One assignment for each fact.** A second assignment of the same variable, or
+  of the same property of the same object, raises
+  `TypeError("Cannot assign '<fact>' twice inside together")`, also when both
+  values are equal: neither could see the other, so `n += 1` in a loop would
+  count once. The object decides, not its spelling, so two names of one object
+  name one fact. `<fact>` is the variable's name, or the property after its
+  owner: `a.balance` for an instance named `a`. An object without a name of its
+  own goes by the variable that holds it, and otherwise the target appears as it
+  was written.
+- **The world stands still while values are computed.** An expression in the
+  suite may call functions and methods and create lists and plain objects. When
+  computing changes anything else, the suite fails with
+  `TypeError("Cannot change '<name>' while together computes its values")`,
+  which names what changed first.
+  - Everything counts that a rollback would have to undo: an assignment in a
+    called function, also of the value that a fact already has; `push`, `pop`,
+    `shift` or `sort` on a list that a fact holds; a new or removed instance; a
+    deletion; the declaration of a function, a class or an enum; and a
+    class-level rule. A suite therefore creates and removes no instances, whose
+    class-level rules would run at once.
+  - `<name>` is a variable, a class or a function, or a property after its
+    owner. A new instance goes by its class, or by the property to which a
+    called function assigns it. `remove`, `removeWhere` and `clear` go by the
+    first property that they remove, the newest one of the instance, such as
+    `i.q`, or by the class when the instance has none.
+  - What leaves nothing behind does not count: a `suppose` block, and the body
+    of a `try` that failed. Neither do the lists and plain objects that the
+    computing itself creates, with the properties it gives them.
+  - In a called function only parameters, loop variables and the name of a
+    `catch` are local. Any other name that it assigns is a variable, so a
+    function that keeps an intermediate result in one is refused.
+  - This error takes the place of any other error raised after such a change,
+    except the one of an exceeded step limit.
+- **Class-level rules.** Outside a class-level rule, `$Class.property = value`,
+  `Name.property = value` where `Name` is a class, and an `if` that mentions
+  `$Class` would declare a rule for every instance. In a suite they raise
+  `TypeError("Cannot declare a class-level rule inside together")`, while `:=`,
+  `??:=` and `&&:=` keep
+  `TypeError("Cannot use ':=' on a class-level property")`. Inside a class-level
+  `if` or block the statement runs for one instance at a time, which `$Class`
+  names. An assignment there whose value is a fixed position that its own
+  property does not have yet, such as `$Cell.k = $Cell.k@first`, assigns and
+  files nothing, as for every such [anchor](#class-level-state-version-anchors).
+  A suite that mentions `$Class` makes the `if` or the block around it
+  class-level, as a value assignment does.
+- **When the rules have followed.** At the top level, in a loop and in the
+  functions called there, the rules have followed when the statement ends, so
+  the next statement reads the changed facts and the conclusions drawn from
+  them. A standing rule that runs because something it read has changed runs
+  inside a cascade. The changes of its suite join that cascade: the next
+  statement of the rule reads the changed facts, and the conclusions follow
+  after the rule has ended, as after `:=` there. An assignment that leaves its
+  fact as it was wakes the rules of the fact where `:=` does, outside a cascade.
+- **Failure.** An error while the values are computed, while the changes are
+  made or in a rule that follows fails the statement, and everything rolls back
+  as for any statement: the run, or the body of the `try` around it. A rule that
+  throws therefore refuses the event as a whole. Local names are no part of the
+  model: a parameter that the suite has changed keeps its new value after the
+  `catch`, as after every failed `try` body.
+- **An action, not a law.** The statement records no dependency and no
+  structural subscription, for itself or for a standing `if`, a block, a call or
+  a declaration that runs it, and it runs each time the statement that holds it
+  runs. An `if` in the suite is carried out once and is no standing rule.
+- The value of the statement is that of its last statement, as for a branch, and
+  `null` after a loop. Each changed fact gains one state version, so
+  `a@previous` is its value before the event.
+- **Steps.** Each statement in the suite and each pass of its loops spends one
+  step of `--max-steps`, as everywhere, and the changes at its end spend none.
+- **Cost.** Computing the values, checking them and making the changes grow
+  linearly with the number of assignments, and each rule that follows runs once
+  for all of them. Before a rule runs, the runtime looks for queued work
+  upstream of it. In a chain of linked instances whose states all change, such
+  as a running total over cells, that search follows the chain, so it grows with
+  the square of the chain's length.
+- **Rendering.** Graph and block keys render the statement as
+  `together{a=1;b=2}`. Inside default-bearing declarations it renders as
+  `together:` with an indented suite, which reads back as the same statement.
+- **Interactive input.** The line REPL and the workspace hold a line that ends
+  with `:` until its suite is complete, as they do for `defer:`. `.undo` takes
+  the whole event back. Completion words are unchanged.
+- **Limits.** The rules that follow one suite are one propagation, which
+  re-evaluates at most 100,000 statements and otherwise raises
+  `TypeError("Propagation did not settle")`. Where the changes are filed, a
+  value that nests lists 192 levels or more raises
+  `TypeError("Maximum expression depth exceeded")` before anything changes. A
+  variable that only the suite assigns is not defined inside it. The statements
+  that assign several facts by themselves still do so one after the other, and
+  the rules follow each: a destructuring outside a suite, the answer of a
+  `solve`, `maximize` or `minimize` statement for several targets, and the
+  entries of a [JSON fact source](#json-fact-sources).
+- The three specification cases beginning
+  `Nucleoid swaps two facts in one event under a rule that keeps them apart`
+  through `Nucleoid refuses to assign one fact twice in one event`, the
+  reference case
+  `Nucleoid moves a robot diagonally past a wall and records each event once`,
+  and one example each in `FEATURES.md` and `docs/examples.md` specify the
+  executable behavior. `tests/simultaneous_updates.rs` executes the rest.
 
 ## List and population sums
 
@@ -16006,6 +16184,8 @@ t.promote(bob)
   as consecutive statements do, so a standing rule that reads two targets can
   run between them. A name that appears twice is declared twice and the last
   declaration stands. The statement's value is the value of its last target.
+  In a [simultaneous update](#simultaneous-updates) the targets are assigned
+  at once instead, and a name that appears twice raises a `TypeError`.
 - `why` explains a destructured name as its declaration, such as
   `x = point.x` or `first = pair[0]`, and `affects` lists the declarations.
   Graph and block keys render the declarations; nothing records the pattern.
@@ -41012,6 +41192,54 @@ minimize stop in Stop, plan.km in [150, 170, 260]: gap
 [stop@previous.km, gap]
 # return: [90,30]
 ---
+# Nucleoid swaps two facts in one event under a rule that keeps them apart
+
+inner = "open"
+outer = "shut"
+if inner == outer: throw "airlock breached"
+together:
+    inner = outer
+    outer = inner
+try: outer = inner
+catch: assert: error, "airlock breached"
+[inner, outer]
+# return: ["shut","open"]
+---
+# Nucleoid moves a population one step from its old states and lets a rule follow once
+
+class Place
+dock = {load: 9}
+Place(load=7, behind=Place(load=2, behind=Place(load=4, behind=dock)))
+belt = []
+if Place.length: belt.push(Place.map(place -> place.load))
+def advance():
+    together:
+        for place in Place: place.load = place.behind.load
+advance()
+dock.load = 1
+advance()
+belt
+# return: [[4,2,7],[9,4,2],[1,9,4]]
+---
+# Nucleoid refuses to assign one fact twice in one event
+
+class Machine
+Machine(rate=2)
+Machine(rate=5)
+stock = 1
+try:
+    together:
+        for machine in Machine: stock += machine.rate
+catch: assert: error, "TypeError: Cannot assign 'stock' twice inside together"
+def hour(made):
+    together:
+        for machine in Machine: made += machine.rate
+        stock += made
+hour(0)
+hour(0)
+stock
+# return: 15
+---
 # Nucleoid keeps base ten exponentiation reactive
 power = 2
 scale = Math.exp10(power)
@@ -42586,9 +42814,9 @@ assert(solo.map(s -> s.node), ["alone"])
 - A step is spent before the work it counts:
   - each statement the runtime starts, wherever it runs: at the top level,
     in blocks and `if` branches, in loop, function, method and constructor
-    bodies, in `try`, `catch` and `finally` bodies, in deferred suites and
-    `suppose` bodies, each class-level declaration applied to an instance,
-    and the assignment that stores a `suppose` value;
+    bodies, in `try`, `catch` and `finally` bodies, in deferred suites,
+    simultaneous updates and `suppose` bodies, each class-level declaration
+    applied to an instance, and the assignment that stores a `suppose` value;
   - each re-evaluation of a standing declaration that propagation makes;
   - each call of a function, method or lambda, including the callbacks that
     list queries, comprehensions, sorts, aggregates and removals call,
@@ -42598,6 +42826,7 @@ assert(solo.map(s -> s.node), ["alone"])
     each item a `for` loop visits;
   - each member a quantifier or counting quantifier tests.
 - Nothing else spends a step: not a `defer` statement registering its suite,
+  the changes that a simultaneous update makes at its end,
   built-in functions and methods, operators, or the reads, copies and graph
   queries inside a step. Their cost grows with the values they handle, so a
   limit counts steps, not time or memory.
@@ -43972,7 +44201,8 @@ assert(solo.map(s -> s.node), ["alone"])
     both values and the last one stays;
   - a rule sees the state between two entries: after `low = 1`, `high = 3`
     and `if low > high: throw "crossed"`, `{"low": 5, "high": 10}` fails at
-    `"low"`, while `{"high": 10, "low": 5}` runs.
+    `"low"`, while `{"high": 10, "low": 5}` runs. A program changes both at
+    once with a [simultaneous update](#simultaneous-updates).
 - **Names.** An entry's name must be one that a program can assign: an
   ASCII letter or `_`, followed by ASCII letters, digits and `_`, and no
   keyword. Contextual words such as `is`, `every` and `model` are names.

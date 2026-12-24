@@ -372,7 +372,7 @@ fn only_the_new_cases_use_the_names_and_they_run_every_assertion() {
     }
     assert_eq!(written, 8);
     assert_eq!(assertions, 28);
-    assert_eq!(cases, 1789);
+    assert_eq!(cases, 1795);
 }
 
 #[test]

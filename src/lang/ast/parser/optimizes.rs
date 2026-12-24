@@ -11,7 +11,7 @@ pub(super) enum Optimizes {
     Read,
 }
 
-fn direction(token: &Token) -> Option<Direction> {
+pub(super) fn direction(token: &Token) -> Option<Direction> {
     Direction::ALL
         .into_iter()
         .find(|direction| is_identifier(token, direction.as_str()))

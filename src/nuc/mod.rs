@@ -29,6 +29,7 @@ pub mod repeat_until;
 pub mod solve;
 pub mod suppose;
 pub mod throw;
+pub mod together;
 pub mod r#try;
 pub mod value_assign;
 pub mod variable;
@@ -76,6 +77,7 @@ use r#return::Return;
 use solve::Solve;
 use suppose::Suppose;
 use throw::Throw;
+use together::Together;
 use r#try::Try;
 use value_assign::ValueAssign;
 use variable::Variable;
@@ -141,6 +143,7 @@ pub enum Nuc {
     ValueAssign(ValueAssign),
     Solve(Solve),
     Optimize(Optimize),
+    Together(Together),
 }
 
 impl Nuc {
@@ -149,9 +152,7 @@ impl Nuc {
     pub fn convert(runtime: &mut Runtime, scope: &mut Scope, statement: &Stmt) -> Result<Nuc> {
         Ok(match statement {
             Stmt::Assign { target, value } => Nuc::assignment(runtime, scope, target, value)?,
-            Stmt::ValueAssign { target, value } => {
-                Nuc::value_assignment(runtime, scope, target, value)?
-            }
+            Stmt::ValueAssign { target, value } => value_assignment(runtime, scope, target, value)?,
             Stmt::NullishValueAssign { target, value } => {
                 guarded_value_assign::convert(runtime, scope, target, value, Guard::Nullish)?
             }
@@ -166,6 +167,7 @@ impl Nuc {
             } => if_statement(condition, consequent, alternate.as_deref()),
             Stmt::Block(statements) => Nuc::Block(Block::new(statements.clone())),
             Stmt::Defer(_) => return Err(deferred_registration_error()),
+            Stmt::Together(statements) => Nuc::Together(Together::new(statements.clone())),
             Stmt::Class(declaration) => Nuc::Class(Class::new(declaration.clone())),
             Stmt::Function(function) => Nuc::Function(Function::new(function.clone())),
             Stmt::For {
@@ -283,28 +285,6 @@ impl Nuc {
         })
     }
 
-    fn value_assignment(
-        runtime: &mut Runtime,
-        scope: &mut Scope,
-        target: &Expr,
-        value: &Expr,
-    ) -> Result<Nuc> {
-        let (assignment, _) = runtime.with_tracking(TrackingMode::Isolated, |runtime| {
-            Nuc::assignment(runtime, scope, target, value)
-        })?;
-
-        match assignment {
-            Nuc::Property(Property {
-                owner: Owner::Class(_),
-                ..
-            }) => Err(Error::type_error(
-                "Cannot use ':=' on a class-level property",
-            )),
-            Nuc::Pass => Ok(Nuc::Pass),
-            assignment => Ok(Nuc::ValueAssign(ValueAssign::new(assignment))),
-        }
-    }
-
     /// Prepares expressions before execution.
     pub fn before(&mut self, runtime: &mut Runtime, scope: &mut Scope) -> Result<()> {
         match self {
@@ -341,6 +321,7 @@ impl Nuc {
             Nuc::ValueAssign(node) => node.run(runtime, scope),
             Nuc::Solve(node) => node.run(runtime, scope),
             Nuc::Optimize(node) => node.run(runtime, scope),
+            Nuc::Together(node) => node.run(runtime, scope),
         }
     }
 
@@ -390,6 +371,28 @@ impl Nuc {
 
 fn deferred_registration_error() -> Error {
     Error::syntax("Deferred suite requires an executable statement block")
+}
+
+fn value_assignment(
+    runtime: &mut Runtime,
+    scope: &mut Scope,
+    target: &Expr,
+    value: &Expr,
+) -> Result<Nuc> {
+    let (assignment, _) = runtime.with_tracking(TrackingMode::Isolated, |runtime| {
+        Nuc::assignment(runtime, scope, target, value)
+    })?;
+
+    match assignment {
+        Nuc::Property(Property {
+            owner: Owner::Class(_),
+            ..
+        }) => Err(Error::type_error(
+            "Cannot use ':=' on a class-level property",
+        )),
+        Nuc::Pass => Ok(Nuc::Pass),
+        assignment => Ok(Nuc::ValueAssign(ValueAssign::new(assignment))),
+    }
 }
 
 fn if_statement(condition: &Expr, consequent: &[Stmt], alternate: Option<&Stmt>) -> Nuc {

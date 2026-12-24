@@ -3075,6 +3075,45 @@ assert: ours@previous, 1
   `share` changes the plan. See [NUC 252](nuc-0252.md) and the
   [root contract](../nucleoid.spec.md#maximize-and-minimize-statements).
 
+## Simultaneous updates
+
+**Simultaneous updates carry an epidemic from one day to the next**
+
+```nuc
+healthy = 90
+sick = 8
+immune = 2
+caught = sick * 2
+healed = sick / 2
+diary = []
+if sick: diary.push([healthy, sick, immune])
+def day():
+    together:
+        healthy -= caught
+        sick += caught - healed
+        immune += healed
+day()
+day()
+diary
+# return: [[90,8,2],[74,20,6],[34,50,16]]
+```
+
+- The two laws say what a day brings: every sick person infects two others, and
+  half of the sick recover. They follow `sick`, so `caught` and `healed` always
+  describe the coming day.
+- `day` moves people between the three groups in one event. The suite reads the
+  evening before: 16 people fall ill, 4 recover, and all three numbers change
+  from that state. Assigned one after the other with `:=`, `sick` would become
+  20 before the last assignment, `healed` would follow it to 10, and the first
+  day would end with 74, 20 and 12, six people too many.
+- The standing `if` keeps the diary. It depends on all three numbers, but an
+  event wakes it once, so the diary has one entry for each day, and every entry
+  adds up to 100 people. A law such as
+  `if healthy + sick + immune != 100: throw "people lost"` would hold through
+  every day too.
+- See [NUC 256](nuc-0256.md) and the
+  [root contract](../nucleoid.spec.md#simultaneous-updates).
+
 ## List and population sums
 
 **Sums keep room and building power loads live**

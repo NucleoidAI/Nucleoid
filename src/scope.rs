@@ -129,6 +129,12 @@ impl Scope {
         false
     }
 
+    pub(crate) fn forget(&mut self, name: &str) {
+        if let Some(frame) = self.frames.last_mut() {
+            frame.locals.shift_remove(name);
+        }
+    }
+
     /// Records that this frame assigned a state name.
     pub fn record_assignment(&mut self, name: &str) {
         if let Some(frame) = self.frames.last_mut() {

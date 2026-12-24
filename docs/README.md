@@ -175,6 +175,7 @@ semantics or generated specification/dataset records.
 - An assignment records a relationship, not just a result.
 - An expression statement returns its value.
 - Statements are applied in the order received; when two assign the same target, the last one holds.
+- At the top level, the rules follow each statement before the next one runs. Several assignments that have to happen at once stand in a `together:` suite; see [Simultaneous updates](#simultaneous-updates).
 - One statement per line, or several on a line separated by `;`.
 - Every statement runs in a transaction.
 
@@ -633,6 +634,66 @@ shot = 4
   [maximize and minimize statements](../nucleoid.spec.md#maximize-and-minimize-statements)
   section.
 
+### Simultaneous updates
+
+- [NUC 256](nuc-0256.md) adds `together:` with an indented suite, whose
+  assignments happen at once. The suite computes every value from the world as
+  it was before, then all its facts change, and only then do the rules run,
+  upstream first, and a rule that reads several of the facts once for all of
+  them. A rule sees the world before the event or after it, never halfway
+  through.
+- No assignment in the suite sees another one, so `left = right` with
+  `right = left` swaps two facts, and a loop over a population computes each
+  next state from the old ones.
+- The suite holds assignments of every form, `if`, `for`, `repeat COUNT`,
+  `repeat COUNT as NAME`, `throw`, `pass` and expression statements. Every other
+  statement raises `SyntaxError("Cannot use <statement> inside together")`.
+- All assignments there assign once, as `:=` does: at the top level each fact
+  becomes a stated fact, and where assignments are only carried out, as in a
+  loop or in the branch of an `if`, a law of the fact stays. Parameters and loop
+  variables are not facts and take their values at once.
+- A rule that throws refuses the event as a whole, and the model stays as it
+  was:
+
+```
+x = 1
+y = 1
+trail = []
+if x: trail.push([x, y])
+if x == 2 and y == 1: throw "wall"
+def move(right, up):
+    together:
+        x += right
+        y += up
+move(1, 1)
+try: move(0, -1)
+catch: assert: error, "wall"
+move(1, 0)
+trail
+```
+
+- This is the complete
+  `Nucleoid moves a robot diagonally past a wall and records each event once`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `[[1,1],[2,2],[3,2]]`. The field to the right of the
+  robot is a wall. The first move is a diagonal one. Assigned one after the
+  other, `x` and `y` would lead it through the wall. Assigned together they do
+  not, and the trail gains one entry instead of two. The second move ends in the
+  wall, so the rule refuses it. The trail loses the entry that it had already
+  gained, and the third move starts from `[2,2]`.
+- A suite assigns each fact at most once. A second assignment raises
+  `TypeError("Cannot assign '<fact>' twice inside together")`, because `n += 1`
+  in a loop would silently count once. Add up in one expression, or in a
+  parameter or a loop variable, and assign the result.
+- Nothing may change while the values are computed. A function that the suite
+  calls and that assigns a fact, a `push`, or a new instance raises
+  `TypeError("Cannot change '<name>' while together computes its values")`.
+  Lists and plain objects may be created.
+- `together` stays an ordinary name. `together: int` is a typed declaration, and
+  `else together:` still means `elif together:`.
+- The authoritative contract is the
+  [simultaneous updates](../nucleoid.spec.md#simultaneous-updates) section.
+
 ### Is assignments
 
 - `target is value` is a spelling of `target = value` for variables and
@@ -806,7 +867,9 @@ Full detail: [NUC 96](nuc-0096.md).
   `{x, y} = point` is `x = point.x` followed by `y = point.y`, and
   `a, b = pair` is `a = pair[0]` followed by `b = pair[1]`. Every name stays
   live, `why` explains it as that declaration, and a missing key or position
-  reads `null`.
+  reads `null`. The rules follow each declaration, so one that reads two of
+  the names can run between them, except in a
+  [simultaneous update](#simultaneous-updates).
 - The value is evaluated once per target, so a call or instantiation in it
   runs once per target: `{x, y} = Point(1, 2)` creates two points. Name such
   a value first, as in `p = Point(1, 2)` and `{x, y} = p`.
@@ -3860,6 +3923,7 @@ Full detail: [NUC 8](nuc-0008.md), [NUC 12](nuc-0012.md), [NUC 18](nuc-0018.md),
 - A `suppose` block runs its statements on a savepoint that always rolls back, whether it ends normally, by a failure or by `return`; see [Hypotheticals](#hypotheticals).
 - A `solve` statement tries every combination of its candidates on such a savepoint and then assigns only its answer; see [Solve statements](#solve-statements).
 - `maximize` and `minimize` statements compare every combination on such savepoints and then assign only the best one; see [Maximize and minimize statements](#maximize-and-minimize-statements).
+- A `together` statement changes several facts before any rule runs, and a rule that throws refuses all of them; see [Simultaneous updates](#simultaneous-updates).
 - Rolling back restores the order of every object's entries as well as their values: a deleted property returns where it stood, an added one is removed, and an instance keeps `id` first, at every nested savepoint ([NUC 72](nuc-0072.md)). The order of graph nodes and edges that `model |> why` reflects is unchanged.
 
 ```
@@ -9092,7 +9156,10 @@ Messages are exact and are part of the observable behaviour of the language.
 | A `maximize` or `minimize` statement with a value that is `null`, undefined, NaN, an object or another value that `maxBy` cannot order | `<value> is not comparable` |
 | A `maximize` or `minimize` statement that is left without a candidate, an empty or null domain included | `maximize found no value for <target>`, or `maximize found no values for <target>, <target>` for several targets, with the statement's own word |
 | A `maximize` or `minimize` statement with more than 100,000 combinations | `maximize tries at most 100000 combinations`, with the statement's own word |
-| A `:=` declaration whose value nests lists 192 levels or more | `Maximum expression depth exceeded` |
+| A second assignment of one variable, or of one property of one object, in a `together` suite, also of the same value | `Cannot assign '<fact>' twice inside together` |
+| An expression in a `together` suite that changes anything while the suite computes its values, such as a call that assigns a fact, a `push` or a new instance | `Cannot change '<name>' while together computes its values` |
+| `$Type.property = value`, `Type.property = value` or an `if` that mentions `$Type` in a `together` suite outside a class-level rule | `Cannot declare a class-level rule inside together` |
+| A `:=` declaration whose value nests lists 192 levels or more, or such a value that a `together` suite assigns where `=` files a declaration | `Maximum expression depth exceeded` |
 | Explaining something that is not a reference, such as the power in `why x ** 2` | `Cannot explain <expression>`, for example `Cannot explain x**2` |
 | Repeated string output is too large to represent or allocate | `Repeated string is too large` |
 | A list or population `repeat` whose result is too large to represent or allocate, such as a count of `1 / 0` on a receiver with items | `Repeated list is too large` |
@@ -9141,6 +9208,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | A second parent after `class Name extends Parent:` | `Class '<Name>' already extends '<Parent>'` |
 | A list comprehension whose name is not followed by `in` or `of` | `Expected 'in' or 'of' but found <what>` |
 | A `repeat:` body that no `until` line follows at the indentation of `repeat` | `Expected 'until' after 'repeat'` |
+| A statement that a `together` suite cannot hold, such as `return`, `while`, `try` or a function declaration, at that statement | `Cannot use <statement> inside together`, for example `Cannot use 'return' inside together` |
 
 ### Where an error happened
 
@@ -9178,6 +9246,9 @@ solve name in domain: goal             the first candidate for which goal holds,
 solve a in xs, b in ys: goal           the first combination, the first target varying slowest (NUC 249)
 maximize name in domain: value         the candidate with the largest value, assigned once (NUC 252)
 minimize a in xs, b in ys: value       the combination with the smallest value, the first of equal ones (NUC 252)
+together:                              an indented suite whose assignments happen at once (NUC 256)
+    name = expression
+    name.property += expression
 name is expression                     is assignment: name = expression (NUC 93)
 name.property is word                  a bare word reads its name, else its text "word" (NUC 93)
 name is A if c else B                  bare-word branches are words too (NUC 94)
@@ -10328,6 +10399,8 @@ This document is licensed under the Apache License, Version 2.0. See
   data, never code: `${...}`, `$name` and `{{...}}` in a string stay text,
   and JSON's escapes are decoded. Objects come in as plain objects;
   `rows.map(row -> Item.from(row))` builds an instance from each of `rows`.
+  The rules follow each entry before the next one. A program changes several
+  facts at once in a [simultaneous update](#simultaneous-updates).
 - An entry's name must be one that a program can assign, so
   `{"unit price": 9}` fails with
   `SyntaxError: Cannot assign to 'unit price' (line 1, column 2)`. A text

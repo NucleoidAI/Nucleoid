@@ -58,6 +58,10 @@ impl Origin {
     pub(super) fn exceeds(&self, depth: usize) -> bool {
         self.base.saturating_add(depth) > self.ceiling
     }
+
+    pub(super) fn in_group(&self) -> bool {
+        self.member_assignments == MemberAssignments::Accepted
+    }
 }
 
 #[derive(Clone)]

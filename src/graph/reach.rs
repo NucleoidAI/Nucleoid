@@ -28,9 +28,14 @@ impl Graph {
             .collect()
     }
 
-    /// Whether any queued statement is upstream of this one, including through
+    /// Any queued statement upstream of this one, including through
     /// a dependency that has not been queued yet.
-    pub(crate) fn depends_on_any(&self, key: &NodeKey, candidates: &IndexSet<NodeKey>) -> bool {
+    #[must_use]
+    pub(crate) fn queued_upstream(
+        &self,
+        key: &NodeKey,
+        candidates: &IndexSet<NodeKey>,
+    ) -> Option<&NodeKey> {
         let mut seen = IndexSet::new();
         let mut pending = Vec::new();
 
@@ -38,7 +43,7 @@ impl Graph {
 
         while let Some(current) = pending.pop() {
             if candidates.contains(current) {
-                return true;
+                return Some(current);
             }
 
             if seen.insert(current) {
@@ -46,21 +51,21 @@ impl Graph {
             }
         }
 
-        false
+        None
     }
 
-    /// Whether a queued statement, this one included, is upstream of this one
+    /// Any queued statement, this one included, that is upstream of this one
     /// along a path that crosses an edge other than a fixed anchor. Statements
     /// that are upstream of each other only through fixed anchors, the only
     /// edges that may close a cycle, need not wait for each other. Each node
     /// is visited at most twice: before and after its path crosses such an
     /// edge.
     #[must_use]
-    pub(crate) fn waits_beyond_anchors(
+    pub(crate) fn queued_beyond_anchors(
         &self,
         key: &NodeKey,
         candidates: &IndexSet<NodeKey>,
-    ) -> bool {
+    ) -> Option<&NodeKey> {
         let mut seen = IndexSet::new();
         let mut pending = Vec::new();
 
@@ -68,7 +73,7 @@ impl Graph {
 
         while let Some((current, crossed)) = pending.pop() {
             if crossed && candidates.contains(current) {
-                return true;
+                return Some(current);
             }
 
             if seen.insert((current, crossed)) {
@@ -76,7 +81,7 @@ impl Graph {
             }
         }
 
-        false
+        None
     }
 
     fn dependencies_into<'a>(&'a self, key: &NodeKey, pending: &mut Vec<&'a NodeKey>) {

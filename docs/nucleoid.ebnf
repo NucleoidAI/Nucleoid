@@ -178,6 +178,7 @@ statement
       | functionDecl
       | tryStmt
       | deferStmt
+      | togetherStmt
       | PASS                              /* Stmt::Pass */
       | returnStmt
       | THROW expression                  /* Stmt::Throw */
@@ -723,6 +724,68 @@ finallyClause
    and real indentation. Every old tree/Debug/source path is unchanged. */
 deferStmt
     ::= DEFER COLON indentedBlock          /* Stmt::Defer */
+
+/*
+ * Together-statement contract (NUC 256):
+ * - TOGETHER is still an Identifier in the Rust token source. The statement
+ *   begins where deferStmt does: only at a genuine statement start does
+ *   TOGETHER COLON followed immediately by the real layout prefix of
+ *   indentedBlock commit to it. No expression/header tokens or same-line
+ *   body intervene, and parentheses/brackets suppress layout, so they cannot
+ *   qualify.
+ * - Everywhere else TOGETHER is a name. 'together: name' stays a
+ *   typeDeclaration, also before an indentedBlock, 'else together:' an
+ *   elseClause whose condition is the name, and assignments, calls,
+ *   properties, keys, parameters, named arguments and bare-name lines before
+ *   blocks keep their existing paths.
+ * - It is read in every parse pass and in the interpolations of templates,
+ *   f-strings and string templates. A mustache group never reads it, in any
+ *   of its passes, and neither does an interpolation inside it, so a group
+ *   whose function holds one stays text.
+ * - The statements of its suite are eventStatements, and so are those of
+ *   every ifStmt, elseClause, forStmt, repeatStmt and repeatAsStmt in it,
+ *   whatever the spelling of their bodies. Any other statement there raises
+ *   SyntaxError("Cannot use <statement> inside together") at its first
+ *   token: 'return', 'delete', 'class', 'enum', 'while', 'try', 'defer',
+ *   'suppose', 'solve', 'maximize', 'minimize' or 'together' in quotes, or a
+ *   function declaration, a typed declaration, a repeat-until loop or a
+ *   block. It is raised when the suite ends, for the first such statement in
+ *   the text, and before it only for a togetherStmt and for the complete
+ *   header of a solveStmt or optimizeStmt, in every parse pass. A statement
+ *   that does not parse reports its own error.
+ * - The body of a function that a value holds is no part of the suite: it
+ *   holds statements of every kind, a togetherStmt included.
+ * - It builds Stmt::Together with the statements of its suite. Graph labels
+ *   use together{...}; suite-aware declaration source uses together: and
+ *   real indentation. The suite takes a level of MAX_NESTING, as every
+ *   statement does.
+ * - The runtime carries the suite out once. It computes every value from the
+ *   state before the suite, makes the assignments when the suite has ended,
+ *   and propagates them once.
+ */
+togetherStmt
+    ::= TOGETHER COLON eventBlock          /* Stmt::Together */
+
+eventBlock
+    ::= indentedStart lineSeparator* (eventStatement lineSeparator*)* blockEnd
+
+eventStatement
+    ::= destructuring
+      | ifStmt
+      | forStmt
+      | repeatStmt
+      | repeatAsStmt
+      | PASS                              /* Stmt::Pass */
+      | THROW expression                  /* Stmt::Throw */
+      | assertStmt
+      | nullishValueAssignment
+      | truthyValueAssignment
+      | valueAssignment
+      | isAssignment
+      | predicateSentence
+      | implicitTarget
+      | assignmentStmt
+      | expression                        /* Stmt::Assign or Stmt::Expression */
 
 functionDecl
     ::= FUNCTION name parameters block    /* Stmt::Function */
@@ -2693,6 +2756,7 @@ enumName
       | UNTIL
       | FINALLY
       | DEFER
+      | TOGETHER
       | ENUM
       | EXTENDS
       | IS
@@ -2790,6 +2854,7 @@ REPEAT           ::= 'repeat'
 UNTIL            ::= 'until'
 FINALLY          ::= 'finally'
 DEFER            ::= 'defer'
+TOGETHER         ::= 'together'
 ENUM             ::= 'enum'
 EXTENDS          ::= 'extends'
 ASSERT           ::= 'assert'
@@ -2911,8 +2976,8 @@ NAME
 WORD_TOKEN
     ::= AND | CATCH | CLASS | DEF | DELETE | ELSE | FALSE | FOR | FUNCTION | IF
       | IN | NEW | NOT | NULL | OF | OR | PASS | RETURN | SUPER | THIS | THROW
-      | TRUE | TRY | TYPEOF | WHILE | REPEAT | UNTIL | FINALLY | DEFER | ENUM | EXTENDS
-      | ASSERT | SUPPOSE | LAMBDA | IS | ALL | EVERY | ANY | SUM | MAX | MIN
+      | TRUE | TRY | TYPEOF | WHILE | REPEAT | UNTIL | FINALLY | DEFER | TOGETHER
+      | ENUM | EXTENDS | ASSERT | SUPPOSE | LAMBDA | IS | ALL | EVERY | ANY | SUM | MAX | MIN
       | MODE | WHY | AFFECTS | STATED | DERIVED | DIFF | DEPTH | PATH
       | INTERSECT | EXCEPT | EXCEPTION | AS | UNION | XOR | NODES | HOLDS
       | EDGES | INDEGREES | DISTANCES | ENTRIES | ORIGINS | OUTCOMES | ISOLATED | MODEL
@@ -3704,7 +3769,7 @@ REGEX_ESCAPE
  * as an implicitTarget does. A group never reads an implicitTarget itself.
  * A group never reads DOT_ASSIGN, in any of its passes, and neither does
  * an interpolation inside it, so '{{ (a.=b) }}' and '{{ f'{(a.=b)}' }}'
- * are text (NUC 240).
+ * are text (NUC 240). Nor does either read a togetherStmt (NUC 256).
  * A group's own sequence ends with the pattern run and never takes the
  * none run, the indexed run, the starred run, the described run, the
  * rowed run, the picked run, the most run, the throw run, the guard run,
@@ -4521,6 +4586,28 @@ REGEX_ESCAPE
  * refuses a key without an order and keeps the first extreme item, for these
  * statements and for maxBy and minBy in
  * src\lang\ast\array\aggregate.rs. The native REPL's header scan in
+ * src\continuation.rs is unchanged.
+ * Together statements: parser\together.rs, with starts_together,
+ * together_statement and Events, which holds the suites being read and
+ * counts the function bodies that parser\implicit.rs enters in each;
+ * opens_suite in parser\control.rs, the test for DEFER and TOGETHER that
+ * parser\statement.rs makes first, and in_group in parser\braces.rs, which
+ * tells a mustache group; enter_statement and leave_statement, which
+ * parser\statement.rs calls around every statement and which note the first
+ * one that the suite cannot hold; and refuse_search, which
+ * parser\searches.rs calls before a header, over search_word there.
+ * excluded, the exhaustive list of the refused statements, and refusal,
+ * their error, in src\lang\ast\together.rs, which the runtime asks too;
+ * Stmt::Together in src\lang\ast\mod.rs; the rendering beside Stmt::Defer in
+ * src\lang\ast\generator\statement.rs; the reads, the assigned names and the
+ * class reference in src\lang\ast\analysis.rs and the class rules in
+ * src\nuc\block.rs, in arms that it shares with Stmt::Defer; the event in
+ * src\nuc\together.rs, over the branch that src\nuc\if.rs takes and the
+ * loop of src\nuc\for.rs; the check for a changed world in
+ * src\transaction\disturbance.rs, with the numbers of objects in
+ * src\value.rs and their names in src\state.rs; and queue_change in
+ * src\stack.rs, which queues what reads a changed fact and which the event
+ * calls once all its changes are made. The native REPL's header scan in
  * src\continuation.rs is unchanged.
  * Consecutive quantifiers: the Consecutives mode, the gate
  * mentions_consecutives, the opener test consecutive_at, the lexical

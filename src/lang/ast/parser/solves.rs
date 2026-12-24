@@ -5,7 +5,7 @@ use super::searches::Header;
 use crate::error::Result;
 use crate::lang::ast::Stmt;
 
-const SOLVE: &str = "solve";
+pub(super) const SOLVE: &str = "solve";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Solves {

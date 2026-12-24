@@ -2160,6 +2160,24 @@ shot = 4
 [shot, keeper, gap]
 # return: [4,4.75,0.75]
 ---
+# Nucleoid moves a robot diagonally past a wall and records each event once
+
+x = 1
+y = 1
+trail = []
+if x: trail.push([x, y])
+if x == 2 and y == 1: throw "wall"
+def move(right, up):
+    together:
+        x += right
+        y += up
+move(1, 1)
+try: move(0, -1)
+catch: assert: error, "wall"
+move(1, 0)
+trail
+# return: [[1,1],[2,2],[3,2]]
+---
 # Nucleoid totals lists and populations with sum
 
 scores = [3, 4, 5]
