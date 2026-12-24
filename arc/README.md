@@ -481,7 +481,7 @@ function, which maps each dataset to what the call shows of it, or `null` or
 | `object.orientation`    | Each training object, synthesized copy and test object | For each dataset, a flat list of its objects, each with `matrix`, the silhouette of its cropped input mask, and `orientation`            |
 | `object.implementation` | Each training object and synthesized copy              | Each dataset without `declarations`, and of each pair only its `instances`, with all their properties and both instance matrices cropped |
 | `object.implementation` | Each test object                                       | None                                                                                                                                     |
-| `prediction.instances`  | Each group of the test input                           | None                                                                                                                                     |
+| `prediction.instances`  | Each component of the test input                       | None                                                                                                                                     |
 | `prediction.render`     | Each synthesized copy and test object                  | None                                                                                                                                     |
 
 Every call but the first two gets the puzzle's own training pairs solved so
@@ -3701,7 +3701,7 @@ flowchart LR
         subgraph ONCE["For the test input"]
             direction TB
             comps["CODE<br/><b>prediction.components</b><br/>Groups of touching cells"]
-            pinsts("MODEL<br/><b>prediction.instances</b><br/>Per group: its objects,<br/>given rejected attempts")
+            pinsts("MODEL<br/><b>prediction.instances</b><br/>Per component: its objects,<br/>given rejected attempts")
             penc("MODEL<br/><b>prediction.encode</b><br/>Per object two requests,<br/>as in learning.encode")
             pins[["NUCLEOID<br/><b>prediction.instantiate</b><br/>Per object: its input state"]]
             comps --> pinsts --> penc --> pins

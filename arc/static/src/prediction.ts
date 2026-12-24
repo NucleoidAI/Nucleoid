@@ -95,7 +95,7 @@ export async function instances({ attempts, train, components }) {
     }));
 
     partial_instances.push(...instances);
-    currentLog()?.event("test_group", { instances });
+    currentLog()?.event("test_component", { instances });
   }
 
   return { instances: partial_instances };

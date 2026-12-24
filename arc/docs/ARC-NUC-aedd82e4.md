@@ -175,17 +175,17 @@ five of six. In the first run the learned rule changed no training object.
     the returned input masks and output masks with `Matrix.merge`, compare
     them with the pair's `input_matrix` and `output_matrix`, and throw when
     they differ. `static/src/flow.ts` already catches an error there, records
-    the attempt as `REJECTED`, and segments the pair again within its budget
-    of three errors.
+    the attempt as `REJECTED`, and sets the pair's instances again within its
+    budget of three errors.
 - **`static` joins figures that touch at a corner in every test input.**
   `components` in `static/src/prediction.ts` calls `Matrix.separate` with
-  connectivity 8 for every puzzle, and each group goes to the model in a
+  connectivity 8 for every puzzle, and each component goes to the model in a
   request of its own. This puzzle's training pairs need connectivity 4. On
   their inputs, that function returns exactly the dataset's figures with 4,
   while 8 joins all figures of the first pair, and all of the fourth, into one
-  group.
+  component.
   - Suggested, not applied: choose the connectivity from the training pairs.
-    Compare the groups of each connectivity with the input masks of the
+    Compare the components of each connectivity with the input masks of the
     accepted training objects, use the one that reproduces more pairs, and
     keep 8 on a tie. In `agentic` the agent chooses the connectivity itself,
     with its `components` tool.

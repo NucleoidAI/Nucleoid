@@ -213,9 +213,9 @@ workflow run.
     the returned input masks and output masks with `Matrix.merge`, compare them
     with the pair's `input_matrix` and `output_matrix`, and throw when they
     differ. `static/src/flow.ts` already catches an error there, records the
-    attempt as `REJECTED`, and segments the pair again. The run stops at its
-    third such error, so a model that keeps failing would end the run instead
-    of predicting from wrong examples.
+    attempt as `REJECTED`, and sets the pair's instances again. The run stops
+    at its third such error, so a model that keeps failing would end the run
+    instead of predicting from wrong examples.
 - **Cause of the difference unknown.** The suggestions rest on the training
   pairs and the solver's code alone. What the run predicted was not compared
   with the expected grid, because no suggestion may rest on it.

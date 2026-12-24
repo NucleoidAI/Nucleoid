@@ -309,7 +309,7 @@ export function components_separated({ test_input_matrix, components }) {
   terminal.panels("", [
     components.map((component) =>
       terminal.gridPanel("Component", component, {
-        key: "test_input_group",
+        key: "test_input_component",
         loop: true,
       })
     ),
