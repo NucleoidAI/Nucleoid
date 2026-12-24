@@ -632,7 +632,7 @@ from which its rules select the block's kind, as the paragraphs on kinds below
 describe. In [the dataset grammar](arc.ebnf), a list literal in a constructor
 argument has at least two items, including in nested lists.
 
-This paragraph holds for thirty-five of the 36 datasets; the next one
+This paragraph holds for thirty-six of the 37 datasets; the next one
 describes `dataset.27a28665.json`, whose rules select the kind.
 Every class takes `kind: str = 'default'` first. The constructor starts with
 `this.kind is kind`, then assigns `x`, `y`, `width`, `height`, `orientation`,
