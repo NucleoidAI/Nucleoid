@@ -35,8 +35,11 @@ regex = "1"
 # Date built-in. Default features are off so the crate stays free of
 # platform time-zone bindings; the runtime works in UTC.
 chrono = { version = "0.4", default-features = false, features = ["std", "now", "alloc"] }
-# JSON literals and value rendering.
+# JSON literals, value rendering and JSON fact sources.
 serde_json = "1"
+# `serde::de::IgnoredAny`, with which `serde_json` judges whether a fact source
+# is JSON without converting its numbers or recursing into its nesting.
+serde = { version = "1", default-features = false }
 # CLI argument parsing for the binary.
 clap = { version = "4", default-features = false, features = [
     "std",
@@ -60,7 +63,8 @@ rand = "0.9"
 
 [dev-dependencies]
 # Field-ordered serialisation of the dataset records. Only the tooling that
-# renders `dataset/` needs it, so it stays out of the published dependencies.
+# renders `dataset/` needs `derive`, so it stays out of the published
+# dependencies.
 serde = { version = "1", features = ["derive"] }
 
 [build-dependencies]

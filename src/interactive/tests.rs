@@ -337,6 +337,41 @@ fn the_program_holds_the_text_each_step_ran_in_order() {
 }
 
 #[test]
+fn loaded_facts_are_one_step_and_join_the_program_as_their_statements() {
+    let facts = "{\"a\": [1, \"${b}\"], \"b\": -2}";
+    let mut runtime = Runtime::new();
+    let mut history = UndoHistory::default();
+    history
+        .run(&mut runtime, "b = 1\nif b > 20: throw \"high\"")
+        .unwrap();
+    let before = world(&runtime);
+    for _ in 0..2 {
+        let value = history
+            .load(&mut runtime, ".load facts.json", facts)
+            .unwrap();
+        assert_eq!(value, Value::number(-2));
+    }
+    let loaded = world(&runtime);
+    assert!(history.run(&mut runtime, facts).is_err());
+    for refused in ["{\"a\": 1, \"b\": 21}", "{\"a\": 1,}"] {
+        assert!(
+            history
+                .load(&mut runtime, ".load refused.json", refused)
+                .is_err()
+        );
+    }
+    assert_eq!(world(&runtime), loaded);
+    let text = "a = [1, \"\\${b}\"]\nb = -2\n";
+    assert_eq!(program(&history)[1..], [text, text]);
+    let kept = texts(&history);
+    assert!(Arc::ptr_eq(kept[1], kept[2]));
+    for _ in 0..2 {
+        assert_eq!(history.undo(&mut runtime), "Undid '.load facts.json'.");
+    }
+    assert_eq!(world(&runtime), before);
+}
+
+#[test]
 fn undo_takes_a_text_out_and_undoing_a_clear_restores_the_program_it_emptied() {
     let mut runtime = Runtime::new();
     let mut history = UndoHistory::new(vec![Arc::from("o = 0\n"), Arc::from("# notes")]);

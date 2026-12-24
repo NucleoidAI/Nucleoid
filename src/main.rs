@@ -42,6 +42,7 @@
     )
 )]
 
+mod compiled_source;
 mod continuation;
 mod diagnostics;
 mod interactive;
@@ -62,6 +63,7 @@ use clap::{CommandFactory, Parser};
 use nucleoid::builtins::date;
 use nucleoid::{AssertionFailure, CompiledProgram, Runtime, Value};
 
+use compiled_source::CompiledSource;
 use diagnostics::{Diagnostics, ErrorFormat};
 
 const REPL_TITLE: &str = "🌿 Nucleoid - Logic Language for World Models";
@@ -344,11 +346,11 @@ fn compile_all<'input>(
             }
         };
 
-        match CompiledProgram::new(&text) {
-            Ok(program) => sources.push(Source {
+        match CompiledSource::new(&text) {
+            Ok(compiled) => sources.push(Source {
                 origin,
-                program,
-                text: cli.interactive.then(|| Arc::from(text)),
+                text: cli.interactive.then(|| Arc::from(compiled.session_text())),
+                program: compiled.program,
             }),
             Err(error) => {
                 diagnostics.compile(origin, &error);

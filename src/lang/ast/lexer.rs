@@ -66,6 +66,15 @@ pub(crate) fn continues_name(character: char) -> bool {
     character.is_ascii_alphanumeric() || character == '_'
 }
 
+pub(crate) fn spells_name(text: &str) -> bool {
+    text.chars().all(continues_name)
+        && tokenize(text).is_ok_and(|tokens| {
+            tokens
+                .first()
+                .is_some_and(|first| matches!(first.token, Token::Identifier(_)))
+        })
+}
+
 /// A token and where it came from.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Spanned {

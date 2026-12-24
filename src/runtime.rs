@@ -102,8 +102,15 @@ impl Runtime {
     }
 
     pub fn run_undoable(&mut self, source: &str) -> Result<(Value, Transaction)> {
-        let program = statement::compile(source)?;
-        let value = self.execute_program(&program)?;
+        let program = CompiledProgram::new(source)?;
+        self.run_compiled_undoable(&program)
+    }
+
+    pub fn run_compiled_undoable(
+        &mut self,
+        program: &CompiledProgram,
+    ) -> Result<(Value, Transaction)> {
+        let value = self.execute_program(program.program())?;
         Ok((value, self.transaction.commit_and_take()))
     }
 

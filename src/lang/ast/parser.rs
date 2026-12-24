@@ -119,9 +119,9 @@ const QUANTIFIER_WORDS: [&str; 3] = ["all", "every", "any"];
 
 /// How deeply expressions and blocks may nest. Recursive descent uses the
 /// stack, so the limit is what keeps a pathological source from overflowing it.
-const MAX_NESTING: usize = 64;
+pub(crate) const MAX_NESTING: usize = 64;
 
-const EXPRESSIONS_TOO_DEEP: &str = "Expressions are nested too deeply";
+pub(crate) const EXPRESSIONS_TOO_DEEP: &str = "Expressions are nested too deeply";
 const STATEMENTS_TOO_DEEP: &str = "Statements are nested too deeply";
 
 /// How many operands one chain of operators may have. Chains are built

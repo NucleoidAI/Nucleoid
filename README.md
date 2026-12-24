@@ -310,6 +310,7 @@ Two parts of this repository work on that connection:
 | --- | --- |
 | `nucleoid` | Opens the [terminal workspace](docs/README.md#terminal-workspace); `--plain` gives a line-by-line prompt instead |
 | `nucleoid model.nuc query.nuc` | Runs [several files](docs/README.md#multi-file-runs) in order in one runtime and prints the last result |
+| `nucleoid facts.json model.nuc` | Assigns each entry of a [JSON object](docs/README.md#json-fact-sources) to the variable of its name, then runs the model on those facts |
 | `-e 'why total'` | Runs [program text](docs/README.md#inline-program-arguments) after the files |
 | `-i` | Runs the program, then opens the [interactive session](docs/README.md#interactive-sessions-after-runs) on the state it left |
 | `--json` | Prints the result as JSON |

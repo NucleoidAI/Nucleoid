@@ -42286,6 +42286,8 @@ assert(solo.map(s -> s.node), ["alone"])
   the existing `statement::compile` once and owns the validated typed
   program, including its top-level source positions. The caller may change
   or drop the original source string after construction.
+  `CompiledProgram::from_json` makes one from a
+  [JSON fact source](#json-fact-sources) instead.
 - Construction executes nothing, resolves no runtime names and captures no
   runtime, scope, values or object/node IDs. A source that parses but fails
   during execution still constructs a program and retains that execution
@@ -42298,7 +42300,9 @@ assert(solo.map(s -> s.node), ["alone"])
   whole-program transaction, initial deletion-tracking reset, dependency
   propagation, histories, deferred suites, returns and source diagnostics.
   It produces exactly the result or error that `run(original_source)` would
-  produce against that receiving runtime.
+  produce against that receiving runtime, where a
+  [JSON fact source](#json-fact-sources) stands for the program of its
+  entries.
 - Execution does not mutate the retained syntax. Existing statement-to-node
   conversion owns the syntax it needs for execution and standing declarations,
   including frozen `.value` reads. Installed declarations may continue to
@@ -42322,9 +42326,11 @@ assert(solo.map(s -> s.node), ["alone"])
 
 - The Rust library exposes
   `Runtime::run_compiled_batch(&mut self, programs: &[CompiledProgram]) -> Result<Vec<Value>>`.
-  It borrows the validated, immutable programs from `CompiledProgram::new`
-  and executes them in input order against the receiving runtime, without
-  reparsing, mutating retained syntax or accepting unchecked AST inputs.
+  It borrows the validated, immutable programs from `CompiledProgram::new`,
+  or from `CompiledProgram::from_json` for
+  [JSON fact sources](#json-fact-sources), and executes them in input order
+  against the receiving runtime, without reparsing, mutating retained syntax
+  or accepting unchecked AST inputs.
 - Empty input returns an empty vector without changing any runtime field,
   starting a transaction, clearing deletion tracking or resetting diagnostics
   and executed-assertion counts.
@@ -42471,7 +42477,8 @@ assert(solo.map(s -> s.node), ["alone"])
   `nucleoid --check FILE`, or `nucleoid FILE --check`, reads `FILE` exactly
   as a file run reads it and compiles its text as `Runtime::check` does,
   with `statement::compile`, the step `run` takes before it executes
-  anything.
+  anything, or as a [JSON fact source](#json-fact-sources), with the errors
+  of that section.
 - Nothing runs: no statement executes, no declaration is filed, no
   assertion is evaluated, the clock is not read and no step is spent, so no
   result, graph or value is printed.
@@ -42521,7 +42528,9 @@ assert(solo.map(s -> s.node), ["alone"])
   `nucleoid model.nuc scenario.nuc query.nuc`, runs the files one after
   another, in command-line order, in one runtime, so each file sees the
   classes, instances, declarations and rules that the files before it
-  filed. Options may stand before, between or after the files.
+  filed, and a file may hold its facts as a JSON object, a
+  [JSON fact source](#json-fact-sources). Options may stand before,
+  between or after the files.
 - Every file is read and compiled, in order, before any file runs. The
   first file that cannot be read, or does not compile, fails the
   invocation with exit status 1, and no file runs.
@@ -42565,7 +42574,8 @@ assert(solo.map(s -> s.node), ["alone"])
 - [NUC 205](docs/nuc-0205.md) lets the command line take program text
   directly. `nucleoid -e CODE`, or `--eval CODE` and `--eval=CODE`, runs
   `CODE` as a source of its own, as `python -c` and `node -e` do. The
-  value after `-e` is always program text, even when it begins with `-`,
+  value after `-e` is always program text, or a
+  [JSON fact source](#json-fact-sources), even when it begins with `-`,
   so `nucleoid -e '-5 + 2'` prints `-3`.
 - The option may repeat, and combines with files. The sources of an
   invocation are its files, in command-line order, followed by its inline
@@ -42620,13 +42630,15 @@ assert(solo.map(s -> s.node), ["alone"])
 
 - [NUC 215](docs/nuc-0215.md) lets the command line read a program from
   standard input. `nucleoid --stdin` reads standard input to its end as one
-  program text and runs it exactly as `nucleoid FILE` runs a file that holds
-  the same bytes, so `generate | nucleoid --stdin --json` prints the result
-  of the program that `generate` writes, as JSON.
+  program text, or as one [JSON fact source](#json-fact-sources), and runs
+  it exactly as `nucleoid FILE` runs a file that holds the same bytes, so
+  `generate | nucleoid --stdin --json` prints the result of the program
+  that `generate` writes, as JSON.
 - `--stdin` is a flag and takes no value. Standard input is read as bytes
   until its end and decoded as a file is: the bytes must be UTF-8 and
   nothing else changes, so a byte order mark reaches the lexer, which
-  reports it as it reports one at the start of a file, and CRLF line breaks
+  reports it as it reports one at the start of a file, unless a
+  [JSON fact source](#json-fact-sources) follows it, and CRLF line breaks
   read as in a file. Empty input is an empty program, which prints `null`,
   as an empty file does.
 - With standard input as its only source, the invocation prints exactly
@@ -42873,10 +42885,12 @@ assert(solo.map(s -> s.node), ["alone"])
 - [NUC 223](docs/nuc-0223.md) adds the `.load FILE` command to both
   interactive front ends, the full-screen workspace and the line REPL.
   `.load` reads `FILE` and runs its text in the current session exactly as
-  an input holding that text runs: as one transaction on the session's
-  runtime, which keeps every class, instance, declaration and rule the
-  session holds. The file's declarations therefore react to the session's
-  instances, and the session's declarations to the file's.
+  an input holding that text runs, where a
+  [JSON fact source](#json-fact-sources) stands for the program text of its
+  entries: as one transaction on the session's runtime, which keeps every
+  class, instance, declaration and rule the session holds. The file's
+  declarations therefore react to the session's instances, and the
+  session's declarations to the file's.
 - **The path.** The path is the rest of the line after `.load` and the
   whitespace that follows it, with its surrounding whitespace removed.
   Whitespace inside the path belongs to it, so
@@ -42889,7 +42903,8 @@ assert(solo.map(s -> s.node), ["alone"])
 - **Reading.** The file is read whole, exactly as `nucleoid FILE` reads a
   file argument, and anew at every `.load`. Its bytes must be UTF-8 and
   are taken as they are: a byte order mark reaches the lexer, which
-  reports it as it does at the start of a file argument, and CRLF line
+  reports it as it does at the start of a file argument, unless a
+  [JSON fact source](#json-fact-sources) follows it, and CRLF line
   breaks read as they do in a file argument. The read reserves its buffer
   fallibly, as a file argument's read does, so when memory for it cannot
   be reserved the read fails with the reason `out of memory` and nothing
@@ -42957,12 +42972,13 @@ assert(solo.map(s -> s.node), ["alone"])
     [interactive sessions after runs](#interactive-sessions-after-runs)
     specifies: `Runtime::run_compiled`, which runs a file argument, and
     `Runtime::run_undoable`, which runs an input, compile and execute the
-    same text alike. Their output differs where a run's output differs from
-    an input's: without `--json` a run prints a result that contains an
-    object as text, such as `[object box]`, where an input prints it as
-    JSON; a failed run prints neither the graph nor the failed assertions,
-    and the invocation exits with status 1; and the run is not an undo
-    step.
+    same text alike, as `Runtime::run_compiled_undoable` executes a loaded
+    [JSON fact source](#json-fact-sources). Their output differs where a
+    run's output differs from an input's: without `--json` a run prints a
+    result that contains an object as text, such as `[object box]`, where an
+    input prints it as JSON; a failed run prints neither the graph nor the
+    failed assertions, and the invocation exits with status 1; and the run
+    is not an undo step.
 - **Help and completion.** `.help` lists
   `.load FILE       Run a file in the session as one input` before the
   `.clear` line in both front ends. The workspace completes `.load` from
@@ -42998,16 +43014,18 @@ assert(solo.map(s -> s.node), ["alone"])
     [interactive sessions after runs](#interactive-sessions-after-runs)
     specifies, starts with the text of every source whose run kept its
     changes, file arguments and `-e` programs in run order, one that
-    changed nothing included: every source when the run succeeded, failed
-    only in assertions or failed to render its last result, and the
-    sources before the failing one when a source's run failed. When a
-    source cannot be read or does not compile, nothing ran, and the
-    program starts empty, as in a session opened without sources.
+    changed nothing included, and a [JSON fact source](#json-fact-sources)
+    as the program text of its entries: every source when the run
+    succeeded, failed only in assertions or failed to render its last
+    result, and the sources before the failing one when a source's run
+    failed. When a source cannot be read or does not compile, nothing ran,
+    and the program starts empty, as in a session opened without sources.
   - Every input that is a step of
     [interactive session undo](#interactive-session-undo) adds the text
     it ran: a line or a whole multi-line block of the line REPL, or the
     workspace editor's text, as it ran. A `.load` step adds the file's
-    text as it was read, never the `.load` line.
+    text as it was read, or the program text of the entries of a
+    [JSON fact source](#json-fact-sources), never the `.load` line.
   - An input that fails, an input that changes nothing, such as an
     expression, a query, a passing `assert` or a `.load` of a file that
     changes nothing, and every command line, `.save` included, add
@@ -43702,3 +43720,168 @@ assert(solo.map(s -> s.node), ["alone"])
   error by the line REPL and shown as an error by the workspace. No
   syntax, keyword, lexer token, built-in, command-line option, library API
   or dependency is added, and `--dot` prints what it printed.
+
+## JSON fact sources
+
+- [NUC 254](docs/nuc-0254.md) lets the command line take a JSON object as
+  a source. `nucleoid facts.json model.nuc` assigns each entry of the
+  object in `facts.json` to the variable of its name, in the order of the
+  text, and then runs `model.nuc` on them, so facts that services and
+  tools write as JSON need no conversion to a program. With
+  `{"price": 9, "items": [{"qty": 2}, {"qty": 3}]}` in `facts.json` and
+  `items.sum(i -> i.qty) * price` in `model.nuc`, it prints `45`.
+- **What it is.** A source is a JSON fact source when its text begins with
+  `{`, a string in double quotes and `:`, with any number of spaces, tabs,
+  line feeds and carriage returns before and between them.
+  - This beginning alone decides, whatever the source is named. The string
+    ends at the first double quote that no backslash escapes, and what it
+    holds does not matter here. The whole text must then be one JSON
+    object, as RFC 8259 defines it, with nothing but those four characters
+    after it.
+  - One byte order mark directly before this beginning is skipped, and no
+    column counts it. Before any other text, `{}` included, it reaches the
+    lexer, which reports it.
+  - Every other text is a program, as before. `{}` is an empty block, and
+    `{"a"}` a block whose value is `a`; `[1, 2]`, `"x"`, `5` and `null` are
+    expressions; and `{a: 1}` and `{'a': 1}` are syntax errors. A mistake
+    before the first `:` therefore leaves the text a program, as
+    `{"price" 9}`, whose value is `9`.
+  - No program begins this way: `{` at the start of a statement opens a
+    block or an object pattern, a pattern's keys are names, and a statement
+    that begins with a string has no reading for `:` after it.
+- **What it means.** A JSON fact source runs as the program that holds one
+  statement `NAME = LITERAL` for each entry, in the order of the text,
+  each placed at the opening quote of its name. The rest follows from that:
+  - it is one run, with its own transaction and its own step count under
+    `--max-steps`, and its result is the value of its last entry;
+  - the standing rules follow each entry as they follow any assignment,
+    and a rule that throws fails the source, which rolls back whole;
+  - its facts have versions, `why` steps and nodes of the logic graph as
+    any others;
+  - an entry replaces what its name held, a declaration included: after
+    `total = price * 2`, the entry `"total": 5` makes `total` the value
+    `5`, which no longer follows `price`;
+  - a name that the object holds twice is assigned twice, so the rules see
+    both values and the last one stays;
+  - a rule sees the state between two entries: after `low = 1`, `high = 3`
+    and `if low > high: throw "crossed"`, `{"low": 5, "high": 10}` fails at
+    `"low"`, while `{"high": 10, "low": 5}` runs.
+- **Names.** An entry's name must be one that a program can assign: an
+  ASCII letter or `_`, followed by ASCII letters, digits and `_`, and no
+  keyword. Contextual words such as `is`, `every` and `model` are names.
+  The keywords are `and`, `catch`, `class`, `def`, `delete`, `elif`,
+  `else`, `false`, `for`, `function`, `if`, `in`, `new`, `None`, `not`,
+  `null`, `of`, `or`, `pass`, `return`, `self`, `super`, `this`, `throw`,
+  `true`, `try`, `typeof` and `undefined`. An object inside a value takes
+  any name, the empty one included.
+- **Values.** Values are data, never code.
+  - A string is the text that JSON decodes it to, so `"Z\u00fcrich"`
+    is `Zürich` and a surrogate pair is one character. `${...}`, `$name` and
+    `{{...}}` in it stay text, also where a rule reads it.
+  - A number is the double that the same digits give in a program:
+    `9007199254740993` is `9007199254740992`, and `-0` keeps its sign.
+  - `true`, `false` and `null` are themselves, and an array is a list.
+  - An object is a plain object, not an instance of a class. Its members
+    keep the order of the text. Of a name that it holds twice the last
+    value counts, at the place of the first.
+  - A value may stand inside as many lists and objects as in a program:
+    61, and 60 for a negative number, whose sign a program reads as one
+    more level.
+- **Errors.** A source that begins as a JSON fact source and cannot be read
+  as one fails with a `SyntaxError` when it is compiled, before any source
+  runs, placed by line and column as a program's errors are, with columns
+  counted in characters.
+  - `Cannot assign to '<name>'`, at the opening quote of an entry's name
+    that no program can assign, such as `""`, `"unit price"`, `"r.width"`,
+    `"é"` or `"if"`. `<name>` is the text between the quotes as written.
+  - `Expressions are nested too deeply`, at the first value that stands
+    inside too many lists and objects.
+  - `Invalid JSON: <reason>`, at the mistake:
+    - `expected ',' or '}'`, or `expected ',' or ']'` in a list, at what
+      stands where a comma or the closing bracket belongs;
+    - `trailing comma`, at a comma that the closing bracket of its list or
+      object follows;
+    - `expected a name in double quotes`, `expected ':'` or
+      `expected a value`, at what stands in its place;
+    - `unterminated string`, at the opening quote of a string that does
+      not end on its line, also when the text ends inside an escape or a
+      surrogate pair;
+    - `invalid escape`, at the backslash of an escape that JSON does not
+      have, such as `\x`, or of a surrogate without its pair, such as
+      `\ud83d`, also in a string that does not end;
+    - `unescaped control character`, at a tab or another control character
+      inside a string;
+    - `invalid number`, at a number such as `01`, `1.` or `0x10`;
+    - `number out of range`, at a number too large for a double, such as
+      `1e400`;
+    - `unexpected text after the object`, at that text, such as a second
+      object;
+    - `unexpected end of input`, at the end of the text.
+  - A text that is not JSON reports its first mistake. An object that is
+    JSON reports the first name, escape, number or nesting that this
+    section refuses.
+  - An error that an entry raises when it runs, as when a rule throws,
+    keeps its kind and message and is placed at the opening quote of the
+    entry's name, as in `update.json: too high (line 1, column 2)`.
+- **Where.** Every source of the command line may be a JSON fact source, a
+  [file](#multi-file-runs), [standard input](#standard-input-programs) or
+  an [inline text](#inline-program-arguments), alone or among programs in
+  any order.
+  - It is read, compiled, named, run and reported as any source is, under
+    `--check`, `--json`, `--graph`, `--state`, `--dot`, `--error-format`,
+    `--max-steps`, `--now` and `-i` alike.
+  - In a session, `.load FILE` takes one in both front ends, as
+    [interactive file loading](#interactive-file-loading) specifies.
+  - An input typed into a session is always a program: `{"a": 1}` keeps its
+    syntax error there, and `({"a": 1})` is an object.
+- **Sessions.** Loading a JSON fact source is one step, which `.undo` names
+  by its command line, as in `Undid '.load facts.json'.`. A JSON text could
+  not stand in a program, so the session's program, which
+  [`.save`](#interactive-session-saving) writes, holds a JSON fact source,
+  loaded or opened with `-i`, as the text of the program it runs as:
+  - one line `NAME = LITERAL` for each entry, with `, ` between the values
+    of a list or an object and `: ` after a member's quoted name;
+  - strings in double quotes, with `\"`, `\\`, `\n`, `\r`, `\t` and `\0` for
+    those characters, a backslash before a `$` or `{` that would begin an
+    interpolation, and every other character as it is;
+  - numbers in the fewest significant digits that read back as the same
+    double, with an exponent from `1e21` on and, zero aside, below `1e-6`.
+
+  `{"note": "${a} and {{b}}", "n": [1, -0.5]}` thus becomes the lines
+  `note = "\${a} and {\{b}}"` and `n = [1, -0.5]`. The text compiles to
+  exactly the statements that the source ran, so a saved session replays
+  its facts.
+- **Library.** The Rust library exposes three functions for it.
+  - `CompiledProgram::from_json(source: &str) -> Result<CompiledProgram>`
+    compiles a JSON object, `{}` and a byte order mark before the object
+    included, to the program above, with the errors above. A text that
+    begins with anything else fails with
+    `SyntaxError("Invalid JSON: expected an object")`. `run_compiled` and
+    `run_compiled_batch` run the result as any compiled program.
+  - `CompiledProgram::to_source(&self) -> Option<String>` returns the text
+    that a session keeps, also for a program that `new` compiled, when every
+    statement assigns a literal to a variable with `=` or `is`: `null`,
+    `true`, `false`, a finite number with at most one minus sign, a string
+    in single or double quotes that interpolates nothing, or a list or an
+    object of these. A program without statements gives an empty text. It
+    returns `None` for every other program, such as one that holds `x := 1`,
+    `x += 1`, `o.x = 1`, `x = y` or `x = "${y}"`.
+  - `Runtime::run_compiled_undoable(&mut self, program: &CompiledProgram) -> Result<(Value, Transaction)>`
+    runs a compiled program exactly as `run_undoable` runs its source.
+  - `CompiledProgram::new`, `Runtime::run` and `Runtime::check` read
+    programs only, as before.
+- **Limits.** A source holds one object. An array, a text or a number at
+  the top of a file runs as the program it was before, whose strings
+  interpolate, and a second object is an error. The source chooses its
+  names, so an entry can replace a function or hide a built-in such as
+  `Math`, as the same assignment can. Objects come in as plain objects;
+  `rows.map(row -> Item.from(row))` builds an instance of `Item` from each
+  of `rows`. The document that `--state --json` prints is no copy of the
+  state: as a source it assigns its two lists, `classes` and `variables`.
+- Every text that begins as a JSON fact source was a syntax error at the
+  accepted revision, as `SyntaxError: Unexpected ':' (line 1, column 11)`
+  for `{"price": 9}`. Every other source, command line, session, output and
+  help text is unchanged. No syntax, keyword, lexer token, built-in,
+  command-line option or session command is added. `serde`, until now used
+  only by the tests and the build script, becomes a dependency of the
+  library.

@@ -9,6 +9,19 @@ fn tokens(source: &str) -> Vec<Token> {
 }
 
 #[test]
+fn a_name_is_one_word_with_nothing_around_it() {
+    for name in ["a", "_", "Ab_9", "__", "is", "every", "nil"] {
+        assert!(spells_name(name), "{name}");
+    }
+    for text in [
+        "", " ", "a ", " a", "a\n", "\na", "a;", "a b", "a.b", "9", "9a", "é", "aé", "$a", "@a",
+        "a#", "a//", "a/**/", "'a'", "\"", "(a", "if", "None",
+    ] {
+        assert!(!spells_name(text), "{text:?}");
+    }
+}
+
+#[test]
 fn compound_operators_are_single_tokens_with_exact_descriptions() {
     for (symbol, operator) in [
         ("+=", Token::PlusAssign),

@@ -14,6 +14,7 @@ use nucleoid::{Runtime, Value};
 use rustyline::error::ReadlineError;
 use rustyline::{Cmd, DefaultEditor, EventHandler, KeyCode, KeyEvent, Modifiers};
 
+use super::compiled_source::CompiledSource;
 use super::continuation::Pending;
 use super::{INDENT, Origin, REPL_TAGLINE, REPL_TITLE, ReadError, listing, logic_graph, render};
 pub(super) use save::Save;
@@ -139,7 +140,8 @@ impl UndoHistory {
     }
 
     pub(super) fn run(&mut self, runtime: &mut Runtime, source: &str) -> nucleoid::Result<Value> {
-        self.run_step(runtime, source, |_| Input::Typed(Arc::from(source)))
+        let run = runtime.run_undoable(source)?;
+        Ok(self.record_run(run, |_| Input::Typed(Arc::from(source))))
     }
 
     pub(super) fn load(
@@ -148,19 +150,19 @@ impl UndoHistory {
         command: &str,
         source: &str,
     ) -> nucleoid::Result<Value> {
-        self.run_step(runtime, source, |history| Input::Loaded {
+        let compiled = CompiledSource::new(source)?;
+        let run = runtime.run_compiled_undoable(&compiled.program)?;
+        Ok(self.record_run(run, |history| Input::Loaded {
             command: command.to_owned(),
-            text: history.shared(source),
-        })
+            text: history.shared(&compiled.session_text()),
+        }))
     }
 
-    fn run_step(
+    fn record_run(
         &mut self,
-        runtime: &mut Runtime,
-        source: &str,
+        (value, transaction): (Value, Transaction),
         input: impl FnOnce(&Self) -> Input,
-    ) -> nucleoid::Result<Value> {
-        let (value, transaction) = runtime.run_undoable(source)?;
+    ) -> Value {
         if !transaction.is_empty() {
             self.record(UndoStep {
                 input: input(self),
@@ -168,7 +170,7 @@ impl UndoHistory {
                 restore: Restore::Rollback(transaction),
             });
         }
-        Ok(value)
+        value
     }
 
     fn shared(&self, source: &str) -> Arc<str> {

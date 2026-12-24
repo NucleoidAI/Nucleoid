@@ -2039,6 +2039,56 @@ fn load_completes_from_its_prefix_reads_the_file_anew_and_is_in_the_help() {
 }
 
 #[test]
+fn facts_load_in_either_mode_as_their_program_and_never_when_typed() {
+    let files = LoadFiles::new("facts");
+    let saved = files.root.join("saved.nuc").display().to_string();
+    let rows = "{\"price\": 9, \"rows\": [[2, \"${price}\"], [3, \"b\"]]}";
+    let twin = "price = 9\nrows = [[2, \"\\${price}\"], [3, \"b\"]]\n";
+    let rows_path = files.file("rows.json", rows.as_bytes());
+    let high_path = files.file("high.json", b"{\"rows\": [],\n \"price\": 25}");
+    for mode in [KeyCode::F(1), KeyCode::F(2)] {
+        let mut typed = App::new(false, true);
+        let mut typed_runtime = Runtime::new();
+        let mut loaded = App::new(false, true);
+        let mut runtime = Runtime::new();
+        let guard = "price = 1\nif price > 20: throw \"too high\"";
+        run(&mut typed, &mut typed_runtime, guard);
+        run(&mut loaded, &mut runtime, guard);
+        key(&mut loaded, &mut runtime, mode, KeyModifiers::NONE);
+        assert_eq!(loaded.mode == Mode::Chat, mode == KeyCode::F(2));
+        let before = world(&runtime);
+
+        run(&mut typed, &mut typed_runtime, twin);
+        run(&mut loaded, &mut runtime, &format!(".load {rows_path}"));
+        let expected = typed.entries.last().unwrap();
+        let entry = loaded.entries.last().unwrap();
+        assert_eq!(entry.source, format!(".load {rows_path}"));
+        assert!(entry.output.table().is_some());
+        assert_eq!(entry.diagnostics, expected.diagnostics);
+        for view in View::ALL {
+            assert_eq!(entry.output.text(view), expected.output.text(view));
+        }
+        assert_eq!(world(&runtime), world(&typed_runtime));
+
+        run(&mut loaded, &mut runtime, &format!(".load {high_path}"));
+        assert_eq!(last_text(&loaded), "too high (line 2, column 2)");
+        run(&mut loaded, &mut runtime, rows);
+        assert_eq!(
+            last_text(&loaded),
+            "SyntaxError: Unexpected ':' (line 1, column 11)"
+        );
+        assert_eq!(world(&runtime), world(&typed_runtime));
+        run(&mut loaded, &mut runtime, &format!(".save {saved}"));
+        assert_eq!(
+            std::fs::read_to_string(&saved).unwrap(),
+            format!("{guard}\n{twin}")
+        );
+        run(&mut loaded, &mut runtime, ".undo");
+        assert_eq!(world(&runtime), before);
+    }
+}
+
+#[test]
 fn save_writes_the_program_from_either_mode_as_a_message_entry() {
     let files = LoadFiles::new("save-modes");
     let model = files.file("model.nuc", b"class Room\r\nr = Room(width=2)\r\n\r\n");

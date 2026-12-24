@@ -87,6 +87,7 @@ pub mod builtins;
 mod compiled_program;
 pub mod error;
 pub mod expression;
+mod facts;
 pub mod graph;
 mod history;
 pub mod lang;

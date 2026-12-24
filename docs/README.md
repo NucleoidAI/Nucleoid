@@ -9741,6 +9741,8 @@ This document is licensed under the Apache License, Version 2.0. See
   `nucleoid::CompiledProgram`. `CompiledProgram::new(source: &str)` returns
   the existing typed `Result<CompiledProgram>` after validating source once.
   Construction runs nothing; the original source string can then be dropped.
+  `CompiledProgram::from_json` makes one from a
+  [JSON fact source](#json-fact-sources) instead.
 - `Runtime::run_compiled(&mut self, program: &CompiledProgram)` returns
   `Result<Value>` without reparsing. Borrow one program repeatedly in the
   same runtime or in different independent runtimes, always using the
@@ -9835,8 +9837,9 @@ This document is licensed under the Apache License, Version 2.0. See
 - [NUC 194](nuc-0194.md) lets a script or an agent ask whether a file parses
   without running it. `nucleoid --check FILE` reads the file as a run does
   and compiles it with `Runtime::check`, the step a run takes before any
-  statement executes. Nothing runs, so nothing is printed or derived, and
-  the clock is not read.
+  statement executes, or as a [JSON fact source](#json-fact-sources).
+  Nothing runs, so nothing is printed or derived, and the clock is not
+  read.
 - A file that compiles prints nothing and exits with status 0. A file that
   does not prints exactly the error that a run of it prints, such as
   `SyntaxError: Unexpected ',' (line 2, column 10)`, on standard error and
@@ -9991,6 +9994,7 @@ This document is licensed under the Apache License, Version 2.0. See
   full-screen workspace, much as Node's `.load` and Ruby's `load` run a
   file in a running session. `.load model.nuc` reads the file and runs its
   text in the current session exactly as an input holding that text runs,
+  or a [JSON fact source](#json-fact-sources) as the program of its entries,
   so a model, a scenario or a generated program can join a session without
   pasting its text or restarting and losing the session's state.
 - The file runs as one input, in one transaction on the session's runtime:
@@ -10026,7 +10030,8 @@ This document is licensed under the Apache License, Version 2.0. See
   or `.load model.nuc` takes it up again.
 - The file holds every input that changed the state and that neither
   `.undo` nor `.clear` took back, in the order the inputs ran, each as the
-  text that ran: a loaded file's text instead of its `.load` line, and
+  text that ran: a loaded file's text instead of its `.load` line, a
+  [JSON fact source](#json-fact-sources) as the program of its entries, and
   with [`-i`](#interactive-sessions-after-runs) the run's sources first.
   Inputs that failed or changed nothing, and commands, are left out. Each
   text ends with one line break, and a line `pass` separates two texts
@@ -10247,3 +10252,44 @@ This document is licensed under the Apache License, Version 2.0. See
   `.d`. The
   [normative contract](../nucleoid.spec.md#interactive-graphviz-output)
   gives the output, the workspace entry and the spelling.
+
+## JSON fact sources
+
+- [NUC 254](nuc-0254.md) lets the facts of a world model come as the JSON
+  that services, sensors and tools write, much as Terraform reads its
+  variables from a `.tfvars.json` file. `nucleoid facts.json model.nuc`
+  assigns each entry of the object in `facts.json` to the variable of its
+  name, in order, and then runs the model on them. A later source changes
+  facts the same way: in `nucleoid facts.json model.nuc update.json`, where
+  `update.json` holds `{"price": 12}`, the rules follow the new price.
+- A source is a JSON object when its text begins with `{`, a string in
+  double quotes and `:`, which no program does. A file's name plays no
+  part, so files, [`--stdin`](#standard-input-programs) and
+  [`-e`](#inline-program-arguments) texts take one alike, in any mix with
+  programs, and so does [`.load`](#interactive-file-loading) in a session.
+  Every other text, `{}` and `[1, 2]` among them, stays a program, and so
+  does everything typed into a session.
+- Each entry is a fact like any other, as the statement `NAME = LITERAL`
+  states one: the rules follow it, a rule that throws refuses the whole
+  source, and an entry replaces a declaration of its name. The values are
+  data, never code: `${...}`, `$name` and `{{...}}` in a string stay text,
+  and JSON's escapes are decoded. Objects come in as plain objects;
+  `rows.map(row -> Item.from(row))` builds an instance from each of `rows`.
+- An entry's name must be one that a program can assign, so
+  `{"unit price": 9}` fails with
+  `SyntaxError: Cannot assign to 'unit price' (line 1, column 2)`. A text
+  that is not one JSON object fails with the reason and the place of its
+  first mistake, as in
+  `SyntaxError: Invalid JSON: expected ',' or '}' (line 3, column 3)`. Both
+  are compile errors: nothing has run when they are reported, and `--check`
+  reports them too.
+- In a session, [`.undo`](#interactive-session-undo) takes a loaded JSON
+  source back as one step, and [`.save`](#interactive-session-saving)
+  writes it as the program text of its entries, such as `price = 12`, so a
+  saved session replays its facts.
+- In the Rust library, `CompiledProgram::from_json` compiles a JSON object,
+  `CompiledProgram::to_source` returns the program text that `.save`
+  writes, and `Runtime::run_compiled_undoable` runs a compiled program as
+  `run_undoable` runs its source. No syntax, option or command is added.
+  The [normative contract](../nucleoid.spec.md#json-fact-sources) gives the
+  values, the errors, the saved text and the limits.

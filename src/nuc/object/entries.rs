@@ -7,7 +7,7 @@ use crate::error::{Error, Result};
 use crate::graph::NodeKey;
 use crate::lang::ast::Expr;
 use crate::lang::ast::call::{FROM, has_statics};
-use crate::lang::ast::lexer::{Token, tokenize};
+use crate::lang::ast::lexer::spells_name;
 use crate::runtime::Runtime;
 use crate::scope::Scope;
 use crate::value::{ObjectId, Value};
@@ -221,24 +221,10 @@ impl Runtime {
 }
 
 pub(super) fn check_label(key: &str) -> Result<()> {
-    if spells_label(key) {
+    if spells_name(key) {
         return Ok(());
     }
     Err(Error::type_error(format!(
         "Cannot use '{key}' as a property"
     )))
-}
-
-fn spells_label(key: &str) -> bool {
-    let Ok(tokens) = tokenize(key) else {
-        return false;
-    };
-    let mut words = tokens
-        .iter()
-        .map(|spanned| &spanned.token)
-        .filter(|token| !matches!(token, Token::Newline | Token::Eof));
-    matches!(
-        (words.next(), words.next()),
-        (Some(Token::Identifier(name)), None) if name == key
-    )
 }
