@@ -42846,9 +42846,10 @@ assert(solo.map(s -> s.node), ["alone"])
   continue with `run` independently, without reconstructing the model.
 - Copy every field: `State`, `Graph`, `Transaction`, `Stack`, assertion
   failures, `assertions_run`, dependency `Tracking`, execution `depth`,
-  `null_read`, `undefined_read`, imperative nesting, active instance IDs
-  and deleted-node tracking. Preserve live declarations, dependency and
-  shape edges, histories, objects, classes, functions and pending work.
+  `null_read`, `undefined_read`, imperative nesting, active instance IDs,
+  deleted-node tracking, the step limit, [last step usage](#execution-step-usage)
+  and the clock setting. Preserve live declarations, dependency and shape
+  edges, histories, objects, classes, functions and pending work.
 - Cloning executes or replays no source, drains no propagation queue,
   re-evaluates no rule and clears or consumes no diagnostic. Assertion
   failures and their actual/expected values, and the executed-assertion
@@ -43206,6 +43207,42 @@ assert(solo.map(s -> s.node), ["alone"])
   full-screen workspace; `.clear` keeps it. Without the flag no limit applies.
 - No syntax, keyword, lexer token, built-in or dependency is added, and no
   program can read, set or lift the limit.
+
+## Execution step usage
+
+- [NUC 265](docs/nuc-0265.md) adds the Rust library method
+  `Runtime::step_usage(&self) -> Option<StepUsage>`. It reports the most
+  recent top-level run, successful or failed. A new runtime and one whose
+  last run was unlimited return `None`. Unlimited work is not counted.
+- Each limited execution yields an immutable, owned `nucleoid::StepUsage`
+  snapshot with private fields. It implements `Copy`. Reading it neither
+  consumes the report nor spends a step. A retained copy never changes.
+- Use the [execution step counter](#execution-step-limits) with its existing
+  saturating `u64` arithmetic. For the final count `C` and starting limit `L`:
+  - `limit() -> NonZeroU64` returns `L`, not the current `step_limit()`.
+  - `spent() -> u64` returns `min(C, L.get())`, the admitted steps.
+  - `remaining() -> u64` returns `L.get() - spent()`.
+  - `exceeded() -> bool` returns `C > L.get()`. At equality no step has
+    been refused. Both an exact fit and a refusal leave zero remaining.
+- Count admitted steps even if the work fails or its effects roll back.
+  This includes propagation, deferred work and work inside a savepoint.
+  A refused step and any further refusals add nothing to `spent()`.
+  A different error on the last available step is not a refusal.
+- A run starts when `run`, `run_compiled`, `run_compiled_batch` or one of
+  their `_undoable` counterparts starts a transaction. Save usage once when
+  execution ends. A nonempty batch shares one count through the last program
+  reached, even on whole-batch rollback. Executing an empty program spends
+  zero steps. An empty slice starts no transaction and preserves the previous
+  report.
+- Direct AST evaluation and calls to `Nuc::run` outside a top-level run
+  can still spend steps and hit the current limit. They do not start a new
+  run or change the saved usage.
+- Checking, compiling and failures before execution, including failure to
+  reserve batch results, leave usage unchanged. So do `set_step_limit`,
+  `set_fixed_time`, `take_assertions`, `clear`, undo and redo. `clone` and
+  `clone_from` copy usage independently of the limit set for the next run.
+- This diagnostic adds no new error, program-visible value or command-line
+  output. All step costs, refusal rules and execution results are unchanged.
 
 ## Fixed runtime clock
 

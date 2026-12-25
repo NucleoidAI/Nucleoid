@@ -3,7 +3,7 @@
 
 mod deferred;
 mod fixed_time;
-mod step_limit;
+pub(super) mod step_limit;
 
 use indexmap::IndexSet;
 use std::collections::HashSet;
@@ -22,6 +22,8 @@ use crate::state::State;
 use crate::statement;
 use crate::transaction::Transaction;
 use crate::value::{ObjectId, Value};
+
+use step_limit::StepUsage;
 
 /// A failed `assert` recorded during a run.
 #[derive(Debug, Clone)]
@@ -56,6 +58,7 @@ pub struct Runtime {
     /// of aborting the transaction.
     pub(crate) deleted: IndexSet<NodeKey>,
     step_limit: Option<NonZeroU64>,
+    last_step_usage: Option<StepUsage>,
     steps: u64,
     fixed_time: Option<SystemTime>,
 }
@@ -89,6 +92,7 @@ impl Runtime {
             instances: Vec::new(),
             deleted: IndexSet::new(),
             step_limit: None,
+            last_step_usage: None,
             steps: 0,
             fixed_time: None,
         }
@@ -147,11 +151,12 @@ impl Runtime {
             .try_reserve_exact(programs.len())
             .map_err(|_| Error::type_error("Cannot allocate compiled batch results"))?;
 
-        self.begin_run();
-        for program in programs {
-            results.push(self.execute_in_transaction(program.program())?);
-        }
-        Ok(results)
+        self.execute_top_level(|runtime| {
+            for program in programs {
+                results.push(runtime.execute_in_transaction(program.program())?);
+            }
+            Ok(results)
+        })
     }
 
     fn run_program(&mut self, program: &Program) -> Result<Value> {
@@ -161,14 +166,18 @@ impl Runtime {
     }
 
     fn execute_program(&mut self, program: &Program) -> Result<Value> {
-        self.begin_run();
-        self.execute_in_transaction(program)
+        self.execute_top_level(|runtime| runtime.execute_in_transaction(program))
     }
 
-    fn begin_run(&mut self) {
+    fn execute_top_level<T>(&mut self, execute: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
         debug_assert!(!self.transaction.is_active());
+        let run_limit = self.step_limit;
         self.steps = 0;
         self.transaction.start();
+
+        let result = execute(self);
+        self.last_step_usage = run_limit.map(|limit| StepUsage::new(limit, self.steps));
+        result
     }
 
     fn execute_in_transaction(&mut self, program: &Program) -> Result<Value> {

@@ -9877,8 +9877,9 @@ assert(rows[1].length, 2)
   capability. A populated runtime can be copied with `runtime.clone()` and
   each copy can independently continue executing its existing model.
 - The copy retains live dependencies, graph structure, histories, classes,
-  functions, objects, transaction/propagation bookkeeping, assertion failures
-  and executed-assertion count. Cloning runs nothing and consumes no diagnostics.
+  functions, objects, transaction/propagation bookkeeping, assertion failures,
+  executed-assertion count, step limit and [last step usage](#execution-step-usage-rust-library).
+  Cloning runs nothing and consumes no diagnostics.
 - Mutable state is independent; immutable function syntax may share
   `Arc<Function>` storage. Function/class redefinitions, mutations, deletion,
   rollback, diagnostic draining and `clear` affect only their own runtime.
@@ -10093,6 +10094,28 @@ This document is licensed under the Apache License, Version 2.0. See
   the limit, and no syntax is added. The
   [normative contract](../nucleoid.spec.md#execution-step-limits) gives the
   unit construct by construct.
+
+## Execution step usage (Rust library)
+
+- [NUC 265](nuc-0265.md) lets a host call `runtime.step_usage()` after
+  a top-level run, even if it failed. The result is `Option<nucleoid::StepUsage>`:
+  `None` before the first run or after an unlimited one, otherwise a
+  snapshot you can copy and keep.
+- `limit()` is the original `NonZeroU64`, not the setting for the next
+  run. `spent()` counts admitted steps and `remaining()` gives the unused
+  balance, both as `u64`. If the balance is zero, `exceeded()` distinguishes
+  a refusal (`true`) from an exact fit (`false`). A refused step costs
+  nothing, even if deferred work tries again.
+- Source and compiled runs, including their undoable forms, each replace
+  the report. A nonempty batch shares one budget. Rolled-back work counts.
+  Empty source spends zero steps; an empty slice or an error before
+  execution leaves the previous report intact.
+- Evaluating an AST or calling `Nuc::run` directly can still spend steps
+  under the current limit without changing the saved report.
+- Changing the limit, `clear`, undo and redo do not change usage. Clones
+  start with the same report and then run independently. See the
+  [Rust example](../FEATURES.md#execution-step-usage-from-rust) and
+  [normative contract](../nucleoid.spec.md#execution-step-usage).
 
 ## Fixed runtime clock (Rust library and command line)
 

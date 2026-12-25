@@ -5130,3 +5130,42 @@ fn main() -> Result<()> {
 - Undo the latest changes first. For undo without redo, call `undo.rollback`
   with the same two arguments. See the [library reference](docs/README.md#undoable-compiled-program-batches-rust-library)
   and [normative contract](nucleoid.spec.md#undoable-compiled-program-batches).
+
+## Execution step usage from Rust
+
+Updating `units` spends one step on the assignment and one recomputing
+`total`. Both updates use the full budget. The second run needs a third
+step to read `total`, so the runtime refuses it and rolls back the update.
+
+```rust
+use std::num::NonZeroU64;
+
+use nucleoid::{Result, Runtime, Value};
+
+fn main() -> Result<()> {
+    let mut runtime = Runtime::new();
+    runtime.run("units = 3\ntotal = units * 4")?;
+    runtime.set_step_limit(NonZeroU64::new(2));
+
+    runtime.run("units = 5")?;
+    let fit = runtime.step_usage();
+    assert!(fit.is_some_and(|s| s.spent() == 2 && s.remaining() == 0 && !s.exceeded()));
+
+    assert!(runtime.run("units = 7\ntotal").is_err());
+    runtime.set_step_limit(None);
+    let stopped = runtime.step_usage();
+    assert!(stopped.is_some_and(|s| s.limit().get() == 2 && s.spent() == 2 && s.exceeded()));
+
+    assert_eq!(runtime.run("total")?, Value::number(20));
+    assert_eq!(runtime.step_usage(), None);
+    Ok(())
+}
+```
+
+- [NUC 265](docs/nuc-0265.md) reports the limit that applied to the run,
+  even if the host has since changed it. The final, unlimited query
+  replaces that report with `None`.
+- Compiled and undoable runs report the same way. A nonempty batch has
+  one report, not one per program. See the
+  [library reference](docs/README.md#execution-step-usage-rust-library)
+  and [normative contract](nucleoid.spec.md#execution-step-usage).
