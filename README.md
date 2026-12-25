@@ -384,8 +384,9 @@ fn main() -> Result<(), nucleoid::Error> {
 
 A [cloned runtime](docs/README.md#rust-runtime-cloning) is an independent copy of
 the whole model, so a program can try an alternative and drop it. The library can
-also [reuse compiled programs](docs/README.md#reusable-compiled-programs-rust-library)
-and [run a batch as one transaction](docs/README.md#atomic-compiled-program-batches-rust-library).
+also [reuse compiled programs](docs/README.md#reusable-compiled-programs-rust-library),
+[run a batch as one transaction](docs/README.md#atomic-compiled-program-batches-rust-library)
+and [keep its undo log](docs/README.md#undoable-compiled-program-batches-rust-library).
 
 ## Documentation
 

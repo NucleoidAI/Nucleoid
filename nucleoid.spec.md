@@ -42953,15 +42953,52 @@ assert(solo.map(s -> s.node), ["alone"])
   source form retain their existing behavior. This host-only capability adds
   no lexer/parser change, language spelling, built-in, dependency or version.
 
+## Undoable compiled program batches
+
+- [NUC 264](docs/nuc-0264.md) adds
+  `Runtime::run_compiled_batch_undoable(&mut self, programs: &[CompiledProgram]) -> Result<(Vec<Value>, Transaction)>`.
+  It runs an [atomic compiled program batch](#atomic-compiled-program-batches)
+  exactly as `run_compiled_batch` does, including [JSON fact sources](#json-fact-sources).
+  On success it returns the same ordered values together with one owned
+  `nucleoid::transaction::Transaction` for the whole commit.
+- Empty input returns an empty vector and an empty, inactive log without
+  changing any runtime field. For nonempty input the same checked result
+  reservation precedes any mutation, including starting the transaction
+  and resetting the step count.
+- All programs share one transaction and one [step budget](#execution-step-limits).
+  Each has its own scope, deletion-tracking reset and source positions.
+  A return ends only that program. Its deferred suites finish before the
+  next program starts. Object results still refer to the receiving state.
+- An escaping error stops execution, rolls back the whole batch and returns
+  the exact batch error, with no results or log. A failed assertion is
+  still a diagnostic, not an error. The cumulative `assertions_run()` count
+  and pending failures from reached assertions survive failure, undo and
+  redo; neither undo nor redo runs an assertion again.
+- The committed log is inactive. `len()` counts recorded changes, not
+  programs; `is_empty()` can be true for a nonempty, read-only batch.
+  Dropping the log leaves the changes committed.
+- Apply the log to the same runtime's `state` and `graph`, after undoing
+  later changes in reverse order. `Transaction::rollback` undoes every
+  program's writes and their propagation together, including objects,
+  properties, populations, rules, graph edges and version histories, under
+  the [usual undo rules](#interactive-session-undo).
+- `Transaction::rollback_undoable` also returns the inverse log as for
+  [a single run](#interactive-session-redo). Apply the inverse of the most
+  recent rollback first. With no intervening changes it restores the committed
+  state and graph, including their ordering, without rerunning the programs
+  or rereading the clock. Both rollback methods leave the applied log empty
+  and inactive. The host keeps the logs; no interactive history is created.
+
 ## Execution step limits
 
 - [NUC 185](docs/nuc-0185.md) gives the Rust library's `Runtime` an optional
   step limit. `set_step_limit(&mut self, limit: Option<NonZeroU64>)` sets it
   and `step_limit(&self) -> Option<NonZeroU64>` reads it. `None`, the
   default, means no limit.
-- Each call of `run`, `run_compiled` and `run_compiled_batch` starts a fresh
-  count at zero. A nonempty batch keeps one count for all its programs; an
-  empty batch changes nothing. Compiling spends no step.
+- Each execution by `run`, `run_compiled`, `run_compiled_batch` or their
+  `_undoable` counterparts starts a fresh count at zero. A nonempty batch
+  keeps one count for all its programs; an empty batch changes nothing.
+  Compiling spends no step.
 - A step is spent before the work it counts:
   - each statement the runtime starts, wherever it runs: at the top level,
     in blocks and `if` branches, in loop, function, method and constructor
@@ -43040,8 +43077,8 @@ assert(solo.map(s -> s.node), ["alone"])
     is, and `suppose` blocks read it;
   - `clear()` keeps it, `Runtime::clone()` copies it and `clone_from` takes
     the source's;
-  - `run`, `run_compiled` and `run_compiled_batch` read it when they run,
-    not when a program is compiled;
+  - `run`, `run_compiled`, `run_compiled_batch` and their `_undoable`
+    counterparts read it when they run, not when a program is compiled;
   - no graph node or edge, `--graph` line, `why` or `affects` step or
     canonical rendering shows it. Only the values that readings return carry
     it, as `stamp := Date()` renders as `stamp = Date(n)`.
@@ -44585,8 +44622,9 @@ assert(solo.map(s -> s.node), ["alone"])
     compiles a JSON object, `{}` and a byte order mark before the object
     included, to the program above, with the errors above. A text that
     begins with anything else fails with
-    `SyntaxError("Invalid JSON: expected an object")`. `run_compiled` and
-    `run_compiled_batch` run the result as any compiled program.
+    `SyntaxError("Invalid JSON: expected an object")`. `run_compiled`,
+    `run_compiled_batch` and their `_undoable` counterparts run the result
+    as any compiled program.
   - `CompiledProgram::to_source(&self) -> Option<String>` returns the text
     that a session keeps, also for a program that `new` compiled, when every
     statement assigns a literal to a variable with `=` or `is`: `null`,

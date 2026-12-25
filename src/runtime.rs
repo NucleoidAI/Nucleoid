@@ -123,30 +123,34 @@ impl Runtime {
             return Ok(Vec::new());
         }
 
+        let results = self.execute_batch(programs)?;
+        self.transaction.commit();
+        Ok(results)
+    }
+
+    pub fn run_compiled_batch_undoable(
+        &mut self,
+        programs: &[CompiledProgram],
+    ) -> Result<(Vec<Value>, Transaction)> {
+        if programs.is_empty() {
+            return Ok((Vec::new(), Transaction::new()));
+        }
+
+        let results = self.execute_batch(programs)?;
+        Ok((results, self.transaction.commit_and_take()))
+    }
+
+    fn execute_batch(&mut self, programs: &[CompiledProgram]) -> Result<Vec<Value>> {
+        debug_assert!(!programs.is_empty());
         let mut results = Vec::new();
         results
             .try_reserve_exact(programs.len())
             .map_err(|_| Error::type_error("Cannot allocate compiled batch results"))?;
 
-        self.steps = 0;
-        self.transaction.start();
+        self.begin_run();
         for program in programs {
-            let syntax = program.program();
-            let mut scope = Scope::new();
-            self.deleted.clear();
-            let outcome =
-                self.execute_statements(&syntax.statements, &syntax.positions, &mut scope);
-            debug_assert_eq!(self.transaction.hypotheses(), Vec::<usize>::new());
-
-            match outcome {
-                Ok(Flow::Normal(value) | Flow::Return(value)) => results.push(value),
-                Err(error) => {
-                    self.transaction.rollback(&mut self.state, &mut self.graph);
-                    return Err(error);
-                }
-            }
+            results.push(self.execute_in_transaction(program.program())?);
         }
-        self.transaction.commit();
         Ok(results)
     }
 
@@ -157,10 +161,19 @@ impl Runtime {
     }
 
     fn execute_program(&mut self, program: &Program) -> Result<Value> {
-        let mut scope = Scope::new();
+        self.begin_run();
+        self.execute_in_transaction(program)
+    }
 
+    fn begin_run(&mut self) {
+        debug_assert!(!self.transaction.is_active());
         self.steps = 0;
         self.transaction.start();
+    }
+
+    fn execute_in_transaction(&mut self, program: &Program) -> Result<Value> {
+        debug_assert!(self.transaction.is_active());
+        let mut scope = Scope::new();
         self.deleted.clear();
 
         // The statement that was running is where the reader has to

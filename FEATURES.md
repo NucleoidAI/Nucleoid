@@ -5064,3 +5064,42 @@ assert(empty, [])
   See NUC 173 in `docs\nuc-0173.md`, the Rust-library batch reference in
   `docs\README.md`, and the normative "Atomic compiled program batches"
   section in `nucleoid.spec.md`.
+
+## Undoable compiled batches from Rust
+
+Load a price, declare a total and query it as one undoable action. The
+`return` ends only the second program. Undo restores the old price and
+removes the rule; redo brings both changes back without rerunning the batch.
+
+```rust
+use nucleoid::{CompiledProgram, Result, Runtime, Value};
+
+fn main() -> Result<()> {
+    let mut runtime = Runtime::new();
+    runtime.run("price = 8")?;
+    let programs = [
+        CompiledProgram::from_json(r#"{"price": 12}"#)?,
+        CompiledProgram::new("total = price * 3\nreturn total")?,
+        CompiledProgram::new("total > 30")?,
+    ];
+    let (values, mut undo) = runtime.run_compiled_batch_undoable(&programs)?;
+    assert_eq!(
+        values,
+        [Value::number(12), Value::number(36), Value::Bool(true)]
+    );
+
+    let mut redo = undo.rollback_undoable(&mut runtime.state, &mut runtime.graph);
+    assert_eq!(runtime.state.variable("price"), Some(&Value::number(8)));
+    assert!(!runtime.state.has_variable("total"));
+    redo.rollback(&mut runtime.state, &mut runtime.graph);
+    assert_eq!(runtime.run("total")?, Value::number(36));
+    Ok(())
+}
+```
+
+- [NUC 264](docs/nuc-0264.md) keeps the ordered results, program boundaries
+  and shared step budget of `run_compiled_batch`. An error still rolls back
+  the entire batch, returning neither partial results nor a log.
+- Undo the latest changes first. For undo without redo, call `undo.rollback`
+  with the same two arguments. See the [library reference](docs/README.md#undoable-compiled-program-batches-rust-library)
+  and [normative contract](nucleoid.spec.md#undoable-compiled-program-batches).
