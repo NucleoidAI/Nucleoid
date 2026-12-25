@@ -69,3 +69,4 @@ Work from the whole to the parts.
 - The prediction is what the rules and your drawings produce. There is no way to pass an answer grid, so do not look for one.
 - Go on until `arc_submit` answers `{"ok": true, "frozen": true}`. Do not stop to ask or to report.
 - Call several tools in one step when they do not depend on each other, such as reading several examples, setting the instances of several training pairs or drawing several objects.
+- Before the calls of each step, say in one or two sentences what you are about to do. After a refused call, say first what the issues name and what you change.

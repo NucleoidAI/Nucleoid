@@ -666,12 +666,12 @@ The agent reads instructions and tool descriptions alongside JSON data:
   go on, and every answer of the workbench, with error codes and field
   paths instead of explanations.
 
-The note does more than inform. The model runs without reasoning, so the
-remarks it writes between its calls are all it works out in words. With the
-note it says before most steps what it is about to do, and it corrects a
-refused call. Without the note it only calls tools, and such a silent run often
-repeats one refused call until its turns are over. The counts are under
-[Verification](#verification).
+The model runs without reasoning, so the remarks it writes between its calls
+are all it works out in words. A run without remarks often repeats one refused
+call until its turns are over. Two things make the model write them: the last
+rule of `solver.md`, which asks for a remark before each step and after a
+refused call, and OpenCode's note, after which it writes them by itself in most
+runs. The counts are under [Verification](#verification).
 
 The examples follow `static`'s rule for the shared few-shot context: the agent
 may read every instruction dataset, the running puzzle's own included.
@@ -779,13 +779,18 @@ the dataset PDF belong to the workspace, not to `agentic`.
   answered and had their calls carried out, the one that called `submit`
   among them. The request that the end of the run cuts off is not in it,
   and the run cannot tell whether the provider bills that request.
-- **Silent runs.** With every harness, the model writes no
-  [remarks](#what-the-model-reads) in some runs, and such a run can repeat one
-  refused call until its turns are over.
+- **Loops.** A run can repeat one refused call until its turns are over. It
+  does when the model leaves out the [remarks](#what-the-model-reads) that
+  `solver.md` asks for, or repeats an empty one. In the benchmark of 2026-12-25,
+  before `solver.md` asked for them, Pi wrote one and the same sentence through
+  168 refused calls for `3aa6fb7a`.
 - **Repaired arguments.** Before Qwen Code calls the workbench, it repairs
   arguments that are not valid JSON: single quotes, a code fence, an end that
   is cut off. No setting stops it, so a call that OpenCode and Pi refuse can
-  reach the workbench there.
+  reach the workbench there. The
+  [ARC instructions](../../.claude/rules/arc.instructions.md#json-data-in-json-data-out)
+  accept that for Qwen Code alone. The workbench checks the repaired arguments
+  like any others.
 
 ## Verification
 
@@ -881,24 +886,36 @@ Results with a real model come from the **ARC Benchmark** workflow, which the
 workspace describes under
 [GitHub Actions reporting](../README.md#github-actions-reporting). The checks
 of "Checks" and "Figures" above that were added after its run of 2026-12-23,
-and the end of a run at its submission, are not measured with a real model.
+and the end of a run at its submission, were not part of that run.
 
-Pi and Qwen Code were compared with OpenCode in local runs of the default model
-on 2026-12-25. The benchmark as a whole is not measured with either.
+Pi and Qwen Code were compared with OpenCode on 2026-12-25, with the default
+model. The last rule of `solver.md`, which asks for remarks, was added after
+that, so no whole run has measured it yet.
 
+- **The benchmark.** The **ARC Benchmark** workflow ran its 33 puzzles once with
+  each harness. OpenCode and Pi matched 29 exactly and Qwen Code 28, no clear
+  difference in one run each. None of the three matched `0520fde7`, `8be77c9e`
+  and `fafffa47`. OpenCode also missed `28bf18c6`, Pi `3aa6fb7a`, and Qwen Code
+  `0ca9ddb6` and `0d3d703e`.
+- **Without the note.** Before Pi and Qwen Code got OpenCode's
+  [note](#what-the-model-reads), local runs on the six puzzles of the
+  [batch runner](../README.md#parallel-local-run) matched all six exactly with
+  OpenCode and four each with Pi and Qwen Code. In three more runs each on
+  `3aa6fb7a` and `0ca9ddb6`, OpenCode matched in 5 of 6, Pi and Qwen Code in 1
+  of 6 each.
 - **Remarks.** On `3aa6fb7a` and `0ca9ddb6`, eight runs each were cut off after
-  five steps. The model wrote a remark in at least half of its steps in 6 runs
-  with OpenCode, 8 with Pi and 6 with Qwen Code. Without the
-  [note](#what-the-model-reads) and Qwen Code's own startup context, it did so
-  in none of 8 runs with Pi and none of 8 with Qwen Code.
-- **Whole runs without the note.** On the six puzzles of the
-  [batch runner](../README.md#parallel-local-run), OpenCode matched all six
-  exactly, Pi and Qwen Code four each. In three more runs each on `3aa6fb7a`
-  and `0ca9ddb6`, OpenCode matched in 5 of 6, Pi and Qwen Code in 1 of 6 each.
-- **Whole runs with the note.** On `3aa6fb7a`, with a single turn, Pi matched
-  in 4 of 4 runs, against 0 of 4 without the note, and Qwen Code in 2 of 4. Its
-  startup context, which it now gets as well, was still switched off then, so
-  its present setup is not measured in whole runs.
+  five steps. The table counts the runs in which the model wrote a remark in at
+  least half of its steps, with OpenCode's [note](#what-the-model-reads) in the
+  prompt, with the last rule of `solver.md`, with both and with neither.
+  OpenCode always adds its note. Qwen Code had its own startup context only in
+  the row of the note, so its present setup, with all three, is not among them.
+
+  | In the prompt     | OpenCode | Pi     | Qwen Code |
+  | ----------------- | -------- | ------ | --------- |
+  | Neither           |          | 0 of 8 | 0 of 8    |
+  | The note          | 6 of 8   | 8 of 8 | 6 of 8    |
+  | The rule          |          | 7 of 8 | 6 of 8    |
+  | The note and rule | 8 of 8   | 8 of 8 | 8 of 8    |
 
 Random kind names were compared with the files' codes in 101 local runs of
 the default model on 2026-12-25, over the 33 annotated puzzles. With the codes

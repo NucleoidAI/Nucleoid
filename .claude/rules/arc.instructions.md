@@ -144,8 +144,10 @@ evaluation intact; these are solver data and benchmarking, not automated tests.
 - Require every tool call to carry one JSON object of arguments matching the
   tool's schema. Validate its structure and values before code execution or
   grid composition. Reject malformed JSON, invalid grids, and unknown
-  operations explicitly; never strip text to manufacture success. What the
-  agent writes besides its tool calls is shown and never acted on.
+  operations explicitly; never strip text to manufacture success. One exception
+  is accepted: Qwen Code itself repairs arguments that are not valid JSON before
+  it calls the workbench, and no setting stops it. What the agent writes besides
+  its tool calls is shown and never acted on.
 - Keep errors visible. A refused call, and any other model-facing retry, uses
   JSON error codes and field paths, stays within the caller's budget, and never
   supplies test answers. Nucleoid's own diagnostic has a JSON field of its own.
