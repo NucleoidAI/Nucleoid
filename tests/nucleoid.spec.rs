@@ -28438,6 +28438,27 @@ fn tracks_intermediate_steps_as_the_ends_of_the_model_change() {
 # return: 1"#);
 }
 
+/// Nucleoid preserves small changes with log1p and expm1
+#[rustfmt::skip]
+#[test]
+fn preserves_small_changes_with_log1p_and_expm1() {
+    let mut run = runner();
+    run("x = 1e-20");
+    run("logChange = Math.log1p(x)");
+    run("growth = Math.expm1(x)");
+    assert_eq!(run("logChange / x"), 1);
+    assert_eq!(run("growth / x"), 1);
+    run("x = -1e-20");
+    assert_eq!(run("logChange / x"), 1);
+    assert_eq!(run("growth / x"), 1);
+    run("x = 0.5");
+    assert_eq!(run("Math.round(logChange * 1000)"), 405);
+    assert_eq!(run("Math.round(growth * 1000)"), 649);
+    run(r#"1
+
+# return: 1"#);
+}
+
 /// Nucleoid keeps base ten exponentiation reactive
 #[rustfmt::skip]
 #[test]

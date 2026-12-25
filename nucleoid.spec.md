@@ -41257,6 +41257,22 @@ assert(middle, [])
 1
 # return: 1
 ---
+# Nucleoid preserves small changes with log1p and expm1
+
+x = 1e-20
+logChange = Math.log1p(x)
+growth = Math.expm1(x)
+assert(logChange / x, 1)
+assert(growth / x, 1)
+x = -1e-20
+assert(logChange / x, 1)
+assert(growth / x, 1)
+x = 0.5
+assert(Math.round(logChange * 1000), 405)
+assert(Math.round(growth * 1000), 649)
+1
+# return: 1
+---
 # Nucleoid keeps base ten exponentiation reactive
 power = 2
 scale = Math.exp10(power)
@@ -42177,6 +42193,40 @@ assert(solo.map(s -> s.node), ["alone"])
   `Nucleoid rolls back failed updates through Math.floorMod`
   specify the executable behavior. `tests/math_floor_mod.rs` executes the
   rest.
+
+## Reactive logarithms and exponentials near zero
+
+- [NUC 262](docs/nuc-0262.md) adds two case-sensitive native static
+  `Math` calls. Compute each directly: at `x = 1e-20` and `x = -1e-20`
+  both return `x`, while `Math.log(1 + x)` and `Math.exp(x) - 1` still
+  round to zero. Other finite approximations can vary in the last digits
+  across platforms.
+- `Math.log1p(x)` is the natural logarithm of `1 + x`. It returns
+  `-Infinity` at `-1` and `NaN` below `-1`, including at `-Infinity`.
+- `Math.expm1(x)` is the exponential of `x` minus one. It returns `-1`
+  at `-Infinity` and `Infinity` on positive overflow. Both functions
+  preserve the sign of zero and return `Infinity` for `Infinity` and
+  `NaN` for `NaN`. None of these results raises an error.
+- Evaluate each supplied argument once, left to right. Errors propagate
+  before dispatch. Any top-level Undefined argument, including a missing
+  property in an extra position, makes the result Undefined. Otherwise
+  only the first value converts, as for `Math.log`. Omission gives `NaN`.
+  Literal `null` and the keyword `undefined` convert to zero, as do blank
+  strings and empty lists. Booleans give zero or one, dates milliseconds,
+  numeric strings their trimmed number and singleton lists their item's
+  conversion. Other nonnumeric values give `NaN`.
+- Declarations and class rules track reads in every argument, including
+  extras. Reading a null binding can defer the declaration until a later
+  write. Failed transactions restore values and dependencies.
+- Only calls that reached the native
+  `TypeError("Math.log1p is not a function")` or
+  `TypeError("Math.expm1 is not a function")` change. A `try` continues
+  after such a call instead of entering `catch`. Native namespace aliases use
+  the same dispatch. Bare and indexed property reads remain Undefined;
+  shadowing objects, user methods and ordinary names keep their meaning.
+- `Nucleoid preserves small changes with log1p and expm1` exercises both
+  calls as `x` changes. `tests/math_near_zero.rs` covers the boundaries
+  and argument rules.
 
 ## Population instance removal
 

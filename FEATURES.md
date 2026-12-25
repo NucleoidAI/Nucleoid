@@ -1456,6 +1456,29 @@ course
   degrees to starboard instead gives 133.8. See the
   [root contract](nucleoid.spec.md#reactive-floored-modulo).
 
+## Reactive logarithms and exponentials near zero
+
+**Math.expm1 keeps small changes visible on a large amount**
+
+```nuc
+amount = 1e21
+rate = 1e-20
+change = Math.round(amount * Math.expm1(rate))
+assert(change, 10)
+amount = 10000
+rate = 0.05
+assert(change, 513)
+1
+# return: 1
+```
+
+- `Math.expm1(rate)` converts a continuously compounded rate to a
+  fractional change. Here `Math.exp(rate) - 1` would lose the first
+  change entirely. The declaration follows both `amount` and `rate`.
+- `Math.log1p` converts a fractional change back to a logarithmic rate
+  without first rounding the sum with one. See [NUC 262](docs/nuc-0262.md)
+  and the [root contract](nucleoid.spec.md#reactive-logarithms-and-exponentials-near-zero).
+
 ## Hypotheticals
 
 **Suppose blocks answer what-if questions without changing the model**

@@ -2089,6 +2089,16 @@ Dancer(start=3)
 Dancer.map(d -> d.spot)
 # return: [3,0,1,2]
 ---
+# Math.log1p converts a changing rate to logarithmic basis points
+
+rate = 0.1
+points = Math.round(10000 * Math.log1p(rate))
+assert(points, 953)
+rate = -0.2
+assert(points, -2231)
+1
+# return: 1
+---
 # Nucleoid answers what if questions with suppose
 
 class Item(price): this.price = price

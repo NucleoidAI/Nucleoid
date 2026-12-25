@@ -4340,6 +4340,19 @@ Full detail: [NUC 9](nuc-0009.md), [NUC 46](nuc-0046.md), [NUC 119](nuc-0119.md)
   receiver method or syntax is added. See the
   [floored modulo contract](../nucleoid.spec.md#reactive-floored-modulo).
 
+- [NUC 262](nuc-0262.md) adds native static `Math.log1p(x)` for the
+  natural logarithm of `1 + x` and `Math.expm1(x)` for the exponential
+  of `x` minus one. Both retain tiny changes of either sign and preserve
+  signed zero. `Math.log1p(-1)` is `-Infinity`; smaller inputs give
+  `NaN`. `Math.expm1(-1 / 0)` is `-1`; positive overflow gives
+  `Infinity`. Both propagate `NaN` and positive infinity.
+  Arguments evaluate left to right. An Undefined argument, even an
+  extra, makes the call Undefined. Otherwise only the first converts
+  as for `Math.log`, with `NaN` for omission. Declarations track reads
+  in all arguments. Native method names read without a call remain
+  Undefined. See the
+  [near-zero contract](../nucleoid.spec.md#reactive-logarithms-and-exponentials-near-zero).
+
 ### Reactive hypotenuse
 
 ```
@@ -4423,6 +4436,22 @@ Dancer.map(d -> d.spot)
   starting place moved `round` places back, wrapped by the number of
   dancers. Every new dancer changes `Dancer.length`, which re-evaluates
   the spot of every dancer: the lead moves from spot 1 to spot 3.
+
+### Reactive logarithms and exponentials near zero
+
+```
+rate = 0.1
+points = Math.round(10000 * Math.log1p(rate))
+assert(points, 953)
+rate = -0.2
+assert(points, -2231)
+1
+```
+
+- `Math.log1p converts a changing rate to logarithmic basis points`
+  in `tests/reference.md` returns `1`. The declaration expresses the
+  logarithmic rate in units of one ten-thousandth. A gain of 10% gives
+  953 units and a loss of 20% gives −2231.
 
 ### Reactive cubing argument dependencies
 
@@ -9487,6 +9516,8 @@ Math.asinh(value)                        static inverse hyperbolic sine (NUC 236
 Math.acosh(value)                        static inverse hyperbolic cosine; NaN below 1 (NUC 236)
 Math.atanh(value)                        static inverse hyperbolic tangent; NaN outside -1 to 1 (NUC 236)
 Math.floorMod(dividend, divisor)         static floored modulo with the sign of the divisor; NaN for a zero divisor (NUC 246)
+Math.log1p(value)                        static natural logarithm of one plus the value (NUC 262)
+Math.expm1(value)                        static exponential of the value minus one (NUC 262)
 Name[0]  Name["id"]  Name.find(...)    address an instance
 value[start:end]  value[-n:]           slice, negative counts from the end
 Name[start:end]  Name[:]  Name[-n:]    instance list range (NUC 61)

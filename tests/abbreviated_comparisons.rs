@@ -337,7 +337,7 @@ fn only_the_appended_and_rewritten_cases_abbreviate_comparisons() {
             .sum::<usize>()
     );
     assert_eq!(written, 19);
-    assert_eq!(cases, 1808);
+    assert_eq!(cases, 1811);
 }
 
 #[test]

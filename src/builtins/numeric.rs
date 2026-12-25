@@ -76,9 +76,11 @@ fn math_unary(name: &str, first: f64) -> Option<f64> {
             }
         }
         "exp" => first.exp(),
+        "expm1" => first.exp_m1(),
         "exp2" => 2.0_f64.powf(first),
         "exp10" => 10.0_f64.powf(first),
         "log" => first.ln(),
+        "log1p" => first.ln_1p(),
         "log2" => first.log2(),
         "log10" => first.log10(),
         "sin" | "Sin" => first.sin(),
