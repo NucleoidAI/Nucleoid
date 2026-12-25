@@ -21,6 +21,41 @@ follows from it is updated. When a change would break a constraint, it is
 undone. You can ask why something holds, or what would be different if something
 else were true.
 
+<br/>
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center" width="240">
+        <img width="100" height="100" alt="" src="https://github.com/user-attachments/assets/f1a2e2b8-8add-4c89-916c-f4099eb7725c" />
+      </td>
+      <td align="center" width="240">
+        <img width="100" height="100" alt="" src="https://github.com/user-attachments/assets/a11eb814-40c7-4d01-b428-039562ab3ec5" />
+      </td>
+      <td align="center" width="240">
+        <img width="100" height="100" alt="" src="https://github.com/user-attachments/assets/37a41a5e-8373-4db4-a436-2bf215a7300b" />
+      </td>
+    </tr>
+    <tr>
+      <td align="center">
+        <b>Syntax for LLMs</b>
+        <br />
+        Minimal syntax, built for models.
+      </td>
+      <td align="center">
+        <b>World Models</b>
+        <br />
+        Define logic with objects.
+      </td>
+      <td align="center">
+        <b>Synthesized</b>
+        <br />
+        By AI, for AI.
+      </td>
+    </tr>
+  </table>
+</div>
+
 **Socrates is mortal because every human is**
 
 ```nuc
