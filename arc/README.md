@@ -630,12 +630,14 @@ Some transformations also need a flat list of colors (`parts`) or coordinate
 pairs (`points` or `holes`). These are descriptive properties, not pixel
 matrices. So are the three counts of a block's cells in
 `dataset.27a28665.json`, `center_volume`, `corner_volume` and `square_volume`,
-from which its rules select the block's kind, as the paragraphs on kinds below
-describe. In [the dataset grammar](arc.ebnf), a list literal in a constructor
-argument has at least two items, including in nested lists.
+and the two counts of a band in `dataset.746b3537.json`, `color_count` and
+`piece_count`, from which their rules select the kind, as the paragraphs on
+kinds below describe. In [the dataset grammar](arc.ebnf), a list literal in a
+constructor argument has at least two items, including in nested lists.
 
-This paragraph holds for thirty-six of the 37 datasets; the next one
-describes `dataset.27a28665.json`, whose rules select the kind.
+This paragraph holds for thirty-five of the 37 datasets; the next ones
+describe `dataset.27a28665.json` and `dataset.746b3537.json`, whose rules
+select the kind.
 Every class takes `kind: str = 'default'` first. The constructor starts with
 `this.kind is kind`, then assigns `x`, `y`, `width`, `height`, `orientation`,
 `volume` and any descriptive properties in parameter order. The default names
@@ -658,7 +660,7 @@ and the rules only read. The property was called `tag` until 24-Nov-2026.
 
 In `dataset.27a28665.json` the rules select the kind, since 24-Dec-2026. The
 user asked that the model say what an object has and that Nucleoid decide
-what the object is, and this dataset is the trial of it.
+what the object is, and this dataset was the first in that form.
 The class takes no `kind`, so no implementation names one
 and no input state holds one. The declarations open with the fallback
 `$Object.kind is unknown`, and one selection for each kind follows, which
@@ -679,13 +681,28 @@ the kind that the rules selected, and the cases that give a kind its code
 read that live kind; anchored with `@first` they would read the fallback's
 `unknown`. A kind that an implementation names anyway is overwritten by the
 rules. A wrong count is not refused: it selects another kind or none, as the
-paragraph on the dataset's kind validation below describes. No other dataset
-selects its kinds by rule.
+paragraph on the dataset's kind validation below describes.
+
+`dataset.746b3537.json` followed on the same day, at the user's request. Its
+class takes no `kind` either and asks two things that the solver does not
+measure: how many colors an object has, `color_count`, and in how many pieces
+its cells lie, `piece_count`. Every object of its pairs is a band, so one
+statement selects the one kind:
+
+```nuc
+$Object.kind is l9100 if $Object.color_count is 1 and $Object.piece_count is 1 else unknown
+```
+
+With a single kind, the selection and the fallback are the two branches of one
+conditional value. Neither has to come first, so the dataset's rules give the
+same states in every order, where those of `dataset.27a28665.json` depend on
+the fallback's place. No other dataset selects its kinds by rule.
 
 A dataset has a validation rule only when its transformation depends on an
 assumption that a correctly measured object can still break. Fourteen of the
 37 datasets have one. It opens their `declarations` as a class-level `if`
-without a kind guard and throws when an input object breaks the assumption.
+without a kind guard and throws when an input object breaks the assumption;
+only in `dataset.746b3537.json` does it follow the rules that settle the kind.
 For example, a block must reach the edge that its mirror image lies against:
 
 ```nuc
@@ -746,8 +763,8 @@ the same result before them or after the other rules. Unlike a validation
 rule, it states no assumption of the transformation and carries a kind guard,
 because it says what the four kinds require: a block that stays `unknown`
 claims no shape and breaks nothing. It restates the kind in what the solver
-measures, which the paragraph above leaves out of every other dataset, where
-the implementation names the kind and such a check could only repeat it. Here
+measures, which the paragraph above leaves out wherever the implementation
+names the kind and such a check could only repeat it. Here
 the two sides have different sources: the kind follows from the counts that
 the model gives, and the box and the volume are measured from the cells of
 its mask. The rule therefore refuses a block whose answers describe one of
@@ -775,7 +792,28 @@ On `static` the kind validation refused eight descriptions of this version,
 and a wrong count passed unrefused in three runs. The
 [record](docs/ARC-NUC-27a28665.md#version-8-and-its-variants) has every run,
 and three variants that give the rules a second fact to hold a count
-against, none of them adopted. No other dataset has a kind validation.
+against, none of them adopted.
+
+`dataset.746b3537.json`, one of the fourteen, has a kind validation beside its
+validation rule, and it also refuses an object whose kind the rules cannot
+find:
+
+```nuc
+if $Object.kind is not l9100:
+    throw 'Object {{$Object.id}} must be one piece of one color'
+if $Object.kind is l9100 and $Object.volume@first is not $Object.width@first * $Object.height@first:
+    throw 'Band {{$Object.id}} must fill its box'
+```
+
+`dataset.27a28665.json` lets an `unknown` block pass because its use case shows
+one. This dataset has no use case: every cell of its grids belongs to a band,
+and an object that is no band would still be counted in the places of the
+others. The first rule asks for `is not l9100` instead of `is unknown` because
+an implementation that leaves a count out gives the kind `null`, which is
+neither. The second holds a band to what the solver measures, so an object
+that is said to be one piece and is not is refused as well. The dataset's
+paragraph below says which mistakes the two rules find. No other dataset has a
+kind validation.
 
 A validation rule checks the input value with `@first` if a later rule changes
 that property. For instance, the block's width doubles when it gains its
@@ -810,7 +848,9 @@ implementation that names its kind passes it as a bare word, as in
 `kind=unknown`, which the kind guards compare as whole right operands, as in
 `if $Object.kind is l1707:`. The rules of `dataset.27a28665.json`, which
 select the kind, assign it as a bare word as well, as in
-`$Object.kind is l2404` and `$Object.kind is unknown`.
+`$Object.kind is l2404` and `$Object.kind is unknown`, and both branches of the
+conditional value in `dataset.746b3537.json` are bare words, which
+[NUC 94](../docs/nuc-0094.md) reads.
 Only the default of the `kind` parameter keeps its
 quotes, `kind: str = 'default'`: accepted Nucleoid takes only a literal as a
 parameter default and rejects the bare `kind: str = default` with
@@ -2172,15 +2212,17 @@ the output two cells, so one object per color would lose a band. The training
 pairs alone also fit dropping every row and column that repeats the one before
 it; the rules speak of the bands instead, the figures seen first, a choice
 fixed from the training pairs before the test pair was read. The class takes
-the optional `kind` first, then the standard entries `x`, `y`, `width`,
-`height`, `orientation`, and `volume`, then `color`, the one thing that a cell
-keeps of its band. No rule reads it, as in `dataset.9af7a82c.json` and
-`dataset.d631b094.json`, but with it an output state describes its cell
-completely. Every implementation passes `kind=l9100`, a single shape, whichever
-way its band runs, as in
-`o6fd7eb7abf54 is Object(kind=l9100, x=1, y=0, width=2, height=3, orientation=0, volume=6, color=3)`
-for the thick band of the third training input, so no label tells the two
-directions apart, and no instance takes the default. One class-level `if`,
+the standard entries `x`, `y`, `width`, `height`, `orientation`, and `volume`,
+then `color`, the one thing that a cell keeps of its band, and two counts,
+`color_count` and `piece_count`. No rule reads `color`, as in
+`dataset.9af7a82c.json` and `dataset.d631b094.json`, but with it an output
+state describes its cell completely. Since 24-Dec-2026 no implementation names
+a kind. It says only what its object has, as in
+`o6fd7eb7abf54 is Object(x=1, y=0, width=2, height=3, orientation=0, volume=6, color=3, color_count=1, piece_count=1)`
+for the thick band of the third training input, and the rules decide what the
+object is, as the paragraphs on kinds above describe. One piece of one color
+is of the kind `l9100`, a single shape, whichever way its band runs, so no
+label tells the two directions apart. One class-level `if`,
 `if $Object.kind is l9100:`, states the transformation. A band's place is the
 number of bands that start before it:
 `$Object.x is count other in Object: other.x@first < $Object.x@first`, the count
@@ -2193,11 +2235,9 @@ the live positions gives the right places only when the bands are created in
 reading order. `width` and `height` become 1, `orientation` 0, and
 `$Object.volume is $Object.width * $Object.height` counts the one cell. The six
 statements share one block because separate `if` rules with the same condition
-text replace each other. The rules create no property, so input and output
-states share the same keys, and they give the same states in every creation
-order. An object of any other kind, such as the default `default` or an
-invented kind such as `l5555`, keeps its input state, and the bands still count
-it, because the count compares where objects start, not their kinds. Native
+text replace each other. The rules create one property, `kind`, which every
+output state holds and no input state does. They give the same states in every
+creation order of the bands and in every order of the rules. Native
 snapshots start with the pair's `canvas_width` and `canvas_height`, and output
 snapshots are captured with all of the same pair's implementations together,
 followed by `Object[:]`, so every place counts all bands of its pair. Input
@@ -2209,13 +2249,32 @@ keeps. Orientation follows each state's own shape: a band one row high is a
 horizontal line without a head, 90; a band one column wide is a vertical one,
 0; a thicker band is a block, 0, whichever way it runs; and every output state
 is a single cell, a point, 0, which `$Object.orientation is 0` sets for the
-seven bands that start at 90. The guard's and the implementations' kinds are
-bare words, so the dataset's only quotes are the class default `'default'` and
-the validation message. The test pair is annotated by the same rules.
+seven bands that start at 90. The kinds in the rules are bare words, so the
+dataset's only quotes are its three error messages. The test pair is annotated
+by the same rules.
 
-The declarations open with the validation rule
-`if any other in Object: other.x@first is not $Object.x@first and other.y@first is not $Object.y@first:`,
-which holds all bands to one row or one column of starting points, because only
+The two counts ask for what tells a band from a wrong cut of its grid. One
+object for each color would take both color-1 bands of the first pair as one
+object, which lies in two pieces, and an object that covers neighboring bands
+has several colors. Neither gets the kind of a band, which triggers
+`throw 'Object {{$Object.id}} must be one piece of one color'`. When such an
+object is described as one piece of one color all the same, its box still
+contradicts its volume unless it fills the box:
+`throw 'Band {{$Object.id}} must fill its box'`. The whole rows or columns of
+the five training inputs can be grouped into objects in 280 ways, of which 5
+are right. Offline, the rules refuse 270 of the 275 wrong ones when every count
+is true, and 216 when every object is called one piece of one color; until this
+form they refused none. The 5 that pass with true counts cut a thick band into
+thinner ones, which no rule tells from separate bands. With untrue counts,
+objects of several colors that fill their box pass as well, because no rule
+compares cells. In the paid runs of `static`, the model drew the whole test
+grid as one object seven times. The earlier form accepted it in five runs, and
+all five were wrong; this form refused it in the other two. The
+[record](docs/ARC-NUC-746b3537.md#versions-1-and-2) has every run.
+
+The validation rule
+`if any other in Object: other.x@first is not $Object.x@first and other.y@first is not $Object.y@first:`
+holds all bands to one row or one column of starting points, because only
 then is the number of earlier bands a place. Four blocks arranged two by two
 break it: each block of the second column would count both blocks of the first
 and land in column 2, leaving column 1 empty. Such an object triggers
