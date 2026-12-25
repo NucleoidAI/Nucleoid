@@ -23243,6 +23243,62 @@ Tag(name="tree")
 # return: [["s","u","n"],1,["sun","tre"]]"#);
 }
 
+/// Nucleoid compares strings numbers booleans and lists with equals and Equals and keeps each comparison live
+#[rustfmt::skip]
+#[test]
+fn compares_strings_numbers_booleans_and_lists_with_equals_and_equals_and_keeps_each_comparison_live() {
+    runner()("name = \"guest\"\nlevel = 3\nflags = [true, false]\nisAdmin = name.equals(\"admin\")\natTop = level.Equals(5)\nsame = flags.equals([true, false])\nassert: [isAdmin, atTop, same], [false, false, true]\nname = \"admin\"\nlevel = 5\nflags.push(true)\n[isAdmin, atTop, same, (level > 4).Equals(true)]\n# return: [true,true,false,true]");
+    let mut run = runner();
+    run(r#"name = "guest""#);
+    run("level = 3");
+    run("flags = [true, false]");
+    run(r#"isAdmin = name.equals("admin")"#);
+    run("atTop = level.Equals(5)");
+    run("same = flags.equals([true, false])");
+    assert_eq!(run("[isAdmin, atTop, same]"), serde_json::json!([false, false, true]));
+    run(r#"name = "admin""#);
+    run("level = 5");
+    run("flags.push(true)");
+    run(r#"[isAdmin, atTop, same, (level > 4).Equals(true)]
+
+# return: [true,true,false,true]"#);
+}
+
+/// Nucleoid compares with equals as strict equality without converting between kinds
+#[rustfmt::skip]
+#[test]
+fn compares_with_equals_as_strict_equality_without_converting_between_kinds() {
+    runner()("xs = [1, [2, \"3\"]]\nassert: [\"1\".equals(1), (1).equals(1.0), (0).Equals(-0), Number.NaN.equals(Number.NaN)], [false, true, true, false]\nassert: [xs.equals([1, [2, \"3\"]]), xs.Equals([1, [2, 3]]), true.equals(1), \"\".equals(null)], [true, false, false, false]\n[xs[1].equals([2, \"3\"]), xs[0].Equals(1)]\n# return: [true,true]");
+    let mut run = runner();
+    run(r#"xs = [1, [2, "3"]]"#);
+    assert_eq!(run(r#"["1".equals(1), (1).equals(1.0), (0).Equals(-0), Number.NaN.equals(Number.NaN)]"#), serde_json::json!([false, true, true, false]));
+    assert_eq!(run(r#"[xs.equals([1, [2, "3"]]), xs.Equals([1, [2, 3]]), true.equals(1), "".equals(null)]"#), serde_json::json!([true, false, false, false]));
+    run(r#"[xs[1].equals([2, "3"]), xs[0].Equals(1)]
+
+# return: [true,true]"#);
+}
+
+/// Nucleoid uses equals in class level rules and lambdas and keeps a class's own equals method
+#[rustfmt::skip]
+#[test]
+fn uses_equals_in_class_level_rules_and_lambdas_and_keeps_a_class_s_own_equals_method() {
+    let mut run = runner();
+    run(r#"class User
+$User.admin = $User.name.equals("admin")
+class Point:
+    def equals(other) => this.x == other.x and this.y == other.y
+a = User(name="admin")
+b = User(name="bob")
+p = Point(x=1, y=2)
+q = Point(x=1, y=2)
+admins = User.filter(u -> u.name.Equals("admin"))
+assert: [a.admin, b.admin, admins.length, p.equals(q)], [true, false, 1, true]
+b.name = "admin"
+q.y = 3
+[b.admin, admins.length, p.equals(q), [p.x, p.y].equals([q.x, q.y])]
+# return: [true,2,false,false]"#);
+}
+
 /// Nucleoid computes floating point absolute values with fabs
 #[rustfmt::skip]
 #[test]

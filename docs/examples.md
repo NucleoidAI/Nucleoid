@@ -3749,6 +3749,30 @@ assert: [north.typical, south.typical, south.affordable], [1200, 1700, false]
   south's rises to 1,700. See [NUC 84](nuc-0084.md) and the
   [root contract](../nucleoid.spec.md#list-and-population-medians).
 
+## Equals method aliases
+
+**Equals names keep a warehouse's arrived shipments and late orders live**
+
+```nuc
+class Shipment
+$Shipment.arrived = $Shipment.scanned.equals($Shipment.expected)
+s1 = Shipment(expected=[3, 4], scanned=[3, 4])
+s2 = Shipment(expected=[5], scanned=[])
+late = Shipment.filter(s -> !s.arrived).map(s -> s.expected)
+assert: [s1.arrived, s2.arrived, late], [true, false, [[5]]]
+s2.scanned = [5]
+[s2.arrived, late]
+# return: [true,[]]
+```
+
+- `$Shipment.arrived` compares each shipment's scanned items with the ones
+  it expects, item by item, and `late` lists what the shipments that have
+  not arrived still expect.
+- The class-level rule and `late` are declarations, so scanning the missing
+  item re-evaluates both: the second shipment arrives and `late` empties.
+  See [NUC 261](nuc-0261.md) and the
+  [root contract](../nucleoid.spec.md#equals-method-aliases).
+
 ## Initializing constructor parameters
 
 **Initializing parameters keep a fleet's service schedule live**

@@ -1,0 +1,12 @@
+{"id":"synth-261-0001","description":"equals compares two strings, as Java and Kotlin write it","code":"name = \"admin\"\nname.equals(\"admin\")","return":"true"}
+{"id":"synth-261-0002","description":"Equals, as C# writes it, compares two numbers","code":"n = 2.5\nn.Equals(2.5)","return":"true"}
+{"id":"synth-261-0003","description":"Lists compare item by item, nested lists included","code":"[1, [2, 3]].equals([1, [2, 3]])","return":"true"}
+{"id":"synth-261-0004","description":"equals is strict equality: a string, a number and a boolean never equal one another","code":"[\"1\".equals(1), (1).equals(true), \"true\".Equals(true)]","return":"[false,false,false]"}
+{"id":"synth-261-0005","description":"Nucleoid has one number type, so 1 equals 1.0 and 0 equals -0","code":"[(1).equals(1.0), (0).equals(-0)]","return":"[true,true]"}
+{"id":"synth-261-0006","description":"NaN equals nothing, not even NaN, as with ===","code":"Number.NaN.equals(Number.NaN)","return":"false"}
+{"id":"synth-261-0007","description":"A declaration that holds equals follows its receiver","code":"role = \"guest\"\nisAdmin = role.equals(\"admin\")\nrole = \"admin\"\nisAdmin","return":"true"}
+{"id":"synth-261-0008","description":"A class-level rule compares each instance's property with Equals","code":"class Task\n$Task.done = $Task.status.Equals(\"done\")\nTask(status=\"open\")\nTask(status=\"done\")\nTask.map(t -> t.done)","return":"[false,true]"}
+{"id":"synth-261-0009","description":"equals inside a filter lambda counts matching words","code":"words = [\"a\", \"b\", \"a\"]\nwords.filter(w -> w.equals(\"a\")).length","return":"2"}
+{"id":"synth-261-0010","description":"A class's own equals method still runs on its instances","code":"class Point:\n    def equals(other) => this.x == other.x\nPoint(x=1).equals(Point(x=1))","return":"true"}
+{"id":"synth-261-0011","description":"equals works as an if condition","code":"command = \"stop\"\nstate = \"running\"\nif command.equals(\"stop\"):\n    state = \"halted\"\nstate","return":"\"halted\""}
+{"id":"synth-261-0012","description":"The receiver is evaluated before the argument","code":"log = []\ndef mark(v):\n    log.push(v)\n    return v\nmark(\"r\").equals(mark(\"a\"))\nlog","return":"[\"r\",\"a\"]"}

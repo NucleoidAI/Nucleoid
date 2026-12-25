@@ -8640,6 +8640,121 @@ t.promote(bob)
   `Nucleoid keeps is as an ordinary name where a statement can follow`
   specify the executable behavior.
 
+## Equals method aliases
+
+- [NUC 261](docs/nuc-0261.md) adds the equality methods that Java, Kotlin
+  and Scala write as `equals(other)` and C# as `Equals(other)`, as aliases
+  of the accepted strict equality `===` on numbers, strings, booleans and
+  lists. No token, keyword, global name, error type or message is added.
+- **Meaning.** With one argument, `RECEIVER.equals(ARGUMENT)` and
+  `RECEIVER.Equals(ARGUMENT)` give the boolean that
+  `RECEIVER === ARGUMENT` gives. Values of different kinds are never
+  equal, so `"1".equals(1)`, `true.equals(1)` and `"".equals(null)` are
+  `false`. Numbers compare as numbers, so `(1).equals(1.0)` and
+  `(0).Equals(-0)` are `true` and `Number.NaN.equals(Number.NaN)` is
+  `false`. Strings compare their text, case included, and lists compare
+  item by item, nested lists included, so
+  `[1, [2, 3]].equals([1, [2, 3]])` is `true` and
+  `[1, 2].equals([1, "2"])` is `false`; an object item compares by
+  identity, as with `===`, so `[o].equals([o])` is `true` and
+  `[o].equals([{a: 1}])` is `false` after `o = {a: 1}`. A call of an alias
+  is the accepted comparison: the same result, reads, dependencies,
+  liveness and rollback, and the same reading under `.value`, `:=`,
+  `suppose`, `why` and `affects`.
+- **Receivers.** A number, a string, a boolean or a list, however it is
+  reached, including a literal, a name, a property, an index or a slice, a
+  call or query result such as `split(...)` or `map(...)`, a range, a
+  `.value` snapshot, a list read from a state version, a parameter and a
+  property of `this`.
+- **Arguments.** Only a call with exactly one argument compares, and the
+  argument may be any value. The receiver is evaluated first and then the
+  argument, as in any method call, and their errors propagate unchanged:
+  `"a".equals(missing)` raises `ReferenceError("missing is not defined")`.
+  A call with no argument or with two or more, such as Kotlin's
+  `a.equals(b, ignoreCase = true)`, keeps its accepted reading, the error
+  of an unknown method: `TypeError("a.equals is not a function")` for
+  `"a".equals()`, `TypeError("number.Equals is not a function")` for
+  `(1).Equals()` and `TypeError("xs.equals is not a function")` for
+  `xs.equals()`.
+- **Live.** A declaration or class-level rule that holds a comparison
+  depends on what its receiver and its argument read, as one holding
+  `RECEIVER === ARGUMENT` does: `isAdmin = name.equals("admin")` follows
+  `name`, `same = flags.equals([true, false])` follows pushes to `flags`,
+  and `$User.admin = $User.name.Equals("admin")` follows each user's name.
+  Errors roll back through the existing transaction.
+- **Per evaluation.** The receiver decides the reading each time a call is
+  evaluated. When a later write replaces a held receiver with another kind
+  of value, the re-evaluated call reads its name on that value, as it reads
+  any other method name: after `ok = x.equals(1)` over a number, writing
+  `x = "1"` makes `ok` `false`, writing `x = Date(0)` raises
+  `TypeError("Date.equals is not a function")` and rolls back, writing a
+  function raises `TypeError("function.equals is not a function")` and
+  rolls back, writing an object makes `ok` null, as the object has no such
+  member, and writing `null` makes `ok` null.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys show
+  the call as written, so `why ok` after `ok = name.equals("admin")` shows
+  the rule `ok = name.equals("admin")` and `ok` read from `name`.
+- **Unchanged.** Only calls of the two names with one argument on a number,
+  a string, a boolean or a list change, and each raised
+  `TypeError("<receiver>.<Name> is not a function")`.
+  - Objects and instances keep their routing: a missing `equals` or
+    `Equals` member stays undefined, so after `o = {a: 1}`, `o.equals(o)`
+    is `null` and `typeof o.Equals(o)` is `"undefined"`; a class's own
+    method named `equals` or `Equals` keeps running, as does a callable
+    property of such a name, and a property of such a name that is not a
+    function keeps its `TypeError`, such as
+    `TypeError("obj:0.equals is not a function")` for the program's first
+    object when it holds `{equals: 5}`. Inside a class-level rule `$Name`
+    is the instance, so `$Name.equals(other)` there reads the instance's
+    member.
+  - A class name keeps the error of an unknown method,
+    `TypeError("Item.equals is not a function")` for `Item.equals(Item)`,
+    since a method call on a class reads its population.
+  - Dates keep `TypeError("Date.equals is not a function")`, functions
+    keep `TypeError("function.equals is not a function")` and regular
+    expressions keep `TypeError("equals is not a function")`. The
+    namespaces `Math`, `Number`, `String` and `Date`, also when a class of
+    that name is declared, keep `TypeError("Math.equals is not a function")`
+    and its siblings, so C#'s static `String.Equals("a", "a")` keeps
+    raising `TypeError("String.Equals is not a function")`. `Boolean`,
+    `Class`, `Object`, `List`, `Function`, `JSON` and `RegExp`, without a
+    declared class of that name, keep
+    `ReferenceError("<name> is not defined")`, and Java's
+    `Objects.equals(a, b)` keeps raising
+    `ReferenceError("Objects is not defined")`.
+  - A `null` or undefined receiver stays undefined without evaluating the
+    argument. Reads without a call stay undefined, among them `s.equals`
+    and `xs.Equals`, and `s.equals = 7` keeps raising
+    `TypeError("Cannot assign 'equals' on string")`. Functions and
+    variables named like the aliases keep their readings, `equals(1)`
+    keeps raising `ReferenceError("equals is not defined")`,
+    `xs.map(.equals)` keeps reading a missing member of each item, and
+    `xs |> equals` keeps raising `TypeError("equals is not an operation")`.
+  - Other names keep the error of an unknown method, among them `EQUALS`,
+    `equal`, `eq`, `isEqual` and Java's and Kotlin's `equalsIgnoreCase`.
+- **Source-language differences.**
+  - Nucleoid has one number type, so `(1).equals(1.0)` is `true`, where an
+    integer of Java, Kotlin, Scala or C# does not equal a floating-point
+    number of the same value. `NaN` and `-0` compare as `===` compares
+    them: `Number.NaN.equals(Number.NaN)` is `false` and
+    `(0).equals(-0)` is `true`, where Java's and Kotlin's `Double.equals`
+    give `true` and `false` and C#'s `Double.Equals` gives `true` for
+    `NaN`.
+  - Lists compare item by item, as `List.equals` does in Java, Kotlin and
+    Scala, where C#'s `List<T>.Equals` compares references.
+  - A `null` receiver gives `null`, as any method of a missing value does,
+    where Java and C# raise `NullPointerException` and
+    `NullReferenceException`.
+  - Case-insensitive comparison has no counterpart: Kotlin's `ignoreCase`
+    argument and C#'s `StringComparison` overloads are calls with two
+    arguments, which keep their accepted reading, as **Arguments** states.
+- The three entries beginning
+  `Nucleoid compares strings numbers booleans and lists with equals and Equals and keeps each comparison live`
+  through
+  `Nucleoid uses equals in class level rules and lambdas and keeps a class's own equals method`
+  specify the executable behavior. `tests/equals_method_aliases.rs`
+  executes the rest.
+
 ## Is assignments
 
 - The statement `target is value` means `target = value`, for variables and
@@ -37414,6 +37529,52 @@ t.name = "sun"
 Tag(name="tree")
 [t.letters, t.vowels, Tag.map(x -> x.letters.distinct().join(""))]
 # return: [["s","u","n"],1,["sun","tre"]]
+
+---
+
+# Nucleoid compares strings numbers booleans and lists with equals and Equals and keeps each comparison live
+
+name = "guest"
+level = 3
+flags = [true, false]
+isAdmin = name.equals("admin")
+atTop = level.Equals(5)
+same = flags.equals([true, false])
+assert: [isAdmin, atTop, same], [false, false, true]
+name = "admin"
+level = 5
+flags.push(true)
+[isAdmin, atTop, same, (level > 4).Equals(true)]
+# return: [true,true,false,true]
+
+---
+
+# Nucleoid compares with equals as strict equality without converting between kinds
+
+xs = [1, [2, "3"]]
+assert: ["1".equals(1), (1).equals(1.0), (0).Equals(-0), Number.NaN.equals(Number.NaN)], [false, true, true, false]
+assert: [xs.equals([1, [2, "3"]]), xs.Equals([1, [2, 3]]), true.equals(1), "".equals(null)], [true, false, false, false]
+[xs[1].equals([2, "3"]), xs[0].Equals(1)]
+# return: [true,true]
+
+---
+
+# Nucleoid uses equals in class level rules and lambdas and keeps a class's own equals method
+
+class User
+$User.admin = $User.name.equals("admin")
+class Point:
+    def equals(other) => this.x == other.x and this.y == other.y
+a = User(name="admin")
+b = User(name="bob")
+p = Point(x=1, y=2)
+q = Point(x=1, y=2)
+admins = User.filter(u -> u.name.Equals("admin"))
+assert: [a.admin, b.admin, admins.length, p.equals(q)], [true, false, 1, true]
+b.name = "admin"
+q.y = 3
+[b.admin, admins.length, p.equals(q), [p.x, p.y].equals([q.x, q.y])]
+# return: [true,2,false,false]
 
 ---
 

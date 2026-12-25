@@ -2615,6 +2615,18 @@ assert(value is "EXACT", true)
 changed
 # return: true
 ---
+# Nucleoid keeps a login check live with equals and Equals
+
+user = "guest"
+roles = ["viewer"]
+admin = user.equals("admin")
+editor = roles.Equals(["viewer", "editor"])
+assert: [admin, editor], [false, false]
+user = "admin"
+roles.push("editor")
+[admin, editor, roles.length.equals(2)]
+# return: [true,true,true]
+---
 # Nucleoid initializes properties from constructor parameters
 
 class Point(this.x, this.y)

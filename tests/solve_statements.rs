@@ -392,7 +392,7 @@ fn only_the_new_cases_solve_and_they_run_every_assertion() {
     }
     assert_eq!(written, 6);
     assert_eq!(assertions, 6);
-    assert_eq!(cases, 1814);
+    assert_eq!(cases, 1820);
 }
 
 #[test]

@@ -2249,6 +2249,33 @@ assert: [stage, late], ["open", false]
   `late = (status is not 'SHIPPED')` rather than leaving the comparison bare.
   See the [root contract](nucleoid.spec.md#is-and-is-not-comparisons).
 
+## Equals method aliases
+
+**Equals names keep a sign-up form's password match and its chosen channels live**
+
+```nuc
+password = "secret"
+confirm = "secrat"
+chosen = ["email"]
+matches = password.equals(confirm)
+defaults = chosen.Equals(["email"])
+assert: [matches, defaults], [false, true]
+confirm = "secret"
+chosen.push("sms")
+[matches, defaults]
+# return: [true,false]
+```
+
+- [NUC 261](docs/nuc-0261.md) adds `equals(other)`, as Java, Kotlin and
+  Scala write it, and `Equals(other)`, as C# writes it, to numbers,
+  strings, booleans and lists, as names of the accepted strict equality
+  `value === other`.
+- `matches` and `defaults` are declarations, so the corrected confirmation
+  and the added channel compare again: strings compare their text, lists
+  compare item by item, and values of different kinds are never equal. A
+  call with no argument, or with two, keeps the error of an unknown method.
+  See the [root contract](nucleoid.spec.md#equals-method-aliases).
+
 ## Initializing constructor parameters
 
 **Constructor parameters can assign the properties they name**

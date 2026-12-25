@@ -8,8 +8,8 @@ use crate::builtins;
 use crate::builtins::Global;
 use crate::error::{Error, Result};
 use crate::graph::NodeKey;
-use crate::lang::ast::Expr;
 use crate::lang::ast::array::ListSource;
+use crate::lang::ast::{BinaryOp, Expr, operator};
 use crate::nuc::object::Object;
 use crate::runtime::{AssertionFailure, Runtime};
 use crate::scope::Scope;
@@ -212,6 +212,11 @@ impl Runtime {
                 Ok(Value::String(value.to_string()))
             }
 
+            value if arguments.len() == 1 && compares_equal(&value, property) => {
+                let argument = self.first_argument(arguments, scope)?;
+                operator::binary(BinaryOp::StrictEqual, &value, &argument)
+            }
+
             Value::Class(name) => self.call_class_method(&name, property, arguments, scope),
 
             Value::List(items) => {
@@ -371,6 +376,15 @@ impl Runtime {
 #[must_use]
 fn converts_to_text(receiver: &Value, property: &str) -> bool {
     matches!(property, "toString" | "ToString" | "to_string")
+        && matches!(
+            receiver,
+            Value::Number(_) | Value::String(_) | Value::Bool(_) | Value::List(_)
+        )
+}
+
+#[must_use]
+fn compares_equal(receiver: &Value, property: &str) -> bool {
+    matches!(property, "equals" | "Equals")
         && matches!(
             receiver,
             Value::Number(_) | Value::String(_) | Value::Bool(_) | Value::List(_)
