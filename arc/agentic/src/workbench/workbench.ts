@@ -1,3 +1,4 @@
+import { hash } from "node:crypto";
 import { recover, serialized } from "../core/decorators/index.ts";
 import { NucleoidError } from "../core/errors.ts";
 import { InvalidDataError } from "../core/validation.ts";
@@ -64,42 +65,20 @@ function refusal(
  * the data a milestone shows.
  */
 export class Workbench {
-  private readonly progress: Progress;
+  private progress: Progress;
   /** The tools the run offers the agent, by name, in their listed order. */
-  private readonly offered: ReadonlyMap<string, Tool>;
+  private offered: ReadonlyMap<string, Tool>;
   private readonly trace: ToolCall[] = [];
+  private readonly made = new Set<string>();
+  private repeated = 0;
 
   constructor(
-    task: Task,
-    { world, library, grammar }: WorkbenchServices,
-    settings: WorkbenchSettings,
+    private readonly task: Task,
+    private readonly services: WorkbenchServices,
+    private readonly settings: WorkbenchSettings,
     private readonly observe: Observer,
   ) {
-    const { routines } = settings.synthesis;
-    const progress = new Progress(
-      task,
-      // Synthesis is open work only where the run offers its tool.
-      settings.tools.includes("synthesize") ? routines.length : 0,
-    );
-    const tools = new Map<string, Tool>(
-      [
-        new StudyTools(progress, { library, grammar }),
-        new ModelingTools(progress, world, observe),
-        new SynthesisTools(progress, world, routines, observe),
-        new CompositionTools(progress, settings.gate),
-      ].flatMap((toolset) => [...toolsOf(toolset)]),
-    );
-
-    this.progress = progress;
-    this.offered = new Map(
-      settings.tools.map((name: string): [string, Tool] => {
-        const offered: Tool | undefined = tools.get(name);
-        if (!offered) {
-          throw new Error(`No tool set has a tool named "${name}"`);
-        }
-        return [name, offered];
-      }),
-    );
+    [this.progress, this.offered] = this.open();
   }
 
   get tools(): readonly ToolDefinition[] {
@@ -118,6 +97,11 @@ export class Workbench {
   /** Every call so far, in order. */
   get calls(): readonly ToolCall[] {
     return this.trace;
+  }
+
+  get stuck(): boolean {
+    const { repeats } = this.settings;
+    return repeats !== null && this.repeated >= repeats;
   }
 
   /** The world model and the objects as they stand. */
@@ -149,12 +133,59 @@ export class Workbench {
       duration: performance.now() - startedAt,
     };
     this.trace.push(call);
+    this.count(call);
     this.observe(
       "display" in outcome
         ? { type: "accepted", call, display: outcome.display }
         : { type: "refused", call, refusal: outcome.refusal },
     );
     return call.result;
+  }
+
+  @serialized
+  restart(): Promise<void> {
+    [this.progress, this.offered] = this.open();
+    this.made.clear();
+    this.repeated = 0;
+    return Promise.resolve();
+  }
+
+  private open(): [Progress, ReadonlyMap<string, Tool>] {
+    const { task, settings, observe } = this;
+    const { world, library, grammar } = this.services;
+    const { routines } = settings.synthesis;
+    const progress = new Progress(
+      task,
+      // Synthesis is open work only where the run offers its tool.
+      settings.tools.includes("synthesize") ? routines.length : 0,
+    );
+    const tools = new Map<string, Tool>(
+      [
+        new StudyTools(progress, { library, grammar }),
+        new ModelingTools(progress, world, observe),
+        new SynthesisTools(progress, world, routines, observe),
+        new CompositionTools(progress, settings.gate),
+      ].flatMap((toolset) => [...toolsOf(toolset)]),
+    );
+    const offered = new Map(
+      settings.tools.map((name: string): [string, Tool] => {
+        const found: Tool | undefined = tools.get(name);
+        if (!found) {
+          throw new Error(`No tool set has a tool named "${name}"`);
+        }
+        return [name, found];
+      }),
+    );
+    return [progress, offered];
+  }
+
+  private count({ tool, arguments: args }: ToolCall): void {
+    const made: string = hash(
+      "sha1",
+      JSON.stringify([tool, args, this.record(), this.progress.remaining()]),
+    );
+    this.repeated = this.made.has(made) ? this.repeated + 1 : 0;
+    this.made.add(made);
   }
 
   /** A refused call is an answer, not a failure: the agent reads why and goes on. */

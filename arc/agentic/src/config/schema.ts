@@ -80,6 +80,7 @@ export const ConfigSchema = z.strictObject({
        * `off` lets it pass.
        */
       gate: z.enum(GATES).default("override"),
+      repeats: z.int().min(1).nullable().default(5),
       /** How the `synthesize` tool makes variations of the training pairs. */
       synthesis: z
         .strictObject({

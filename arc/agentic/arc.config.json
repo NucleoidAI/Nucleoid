@@ -49,6 +49,7 @@
       "status"
     ],
     "gate": "override",
+    "repeats": 5,
     "synthesis": {
       "routines": [{ "x": 1, "y": 1, "rotation": 90 }]
     }

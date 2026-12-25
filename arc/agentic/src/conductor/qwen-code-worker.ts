@@ -78,7 +78,7 @@ known.generationConfig.extra_body.tools = tools.map(
 
 const project: string = join(directory, ".qwen");
 const systemSettings: string = join(tmpdir(), "qwen-code.json");
-mkdirSync(project);
+mkdirSync(project, { recursive: true });
 writeFileSync(join(project, ".env"), "");
 writeFileSync(join(project, "output-language.md"), "");
 writeFileSync(systemSettings, JSON.stringify(configuration));

@@ -59,10 +59,10 @@ Paths start from `arc/agentic/`.
 - Look for a call repeated unchanged, the same refusal twice, a turn that ends
   at the step limit, a step the agent skips and a submission over open checks.
 - A higher limit does not fix a loop that goes in circles.
-- Commit `e246e744` took out a guard against repeated calls, the components
-  handed over with the puzzle and the examples in the system prompt. When runs
-  of today's code call for one of them, build the smallest version, measure it
-  like any other change, and say in the report that it had been taken out.
+- Commit `e246e744` took out the components handed over with the puzzle and the
+  examples in the system prompt. When runs of today's code call for one of them,
+  build the smallest version, measure it like any other change, and say in the
+  report that it had been taken out.
 
 **Data flow:** what the model reads and writes.
 

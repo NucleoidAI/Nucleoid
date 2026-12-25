@@ -35,5 +35,6 @@ export interface WorkbenchSettings {
   /** The operations the agent may call. */
   readonly tools: readonly ToolName[];
   readonly gate: Gate;
+  readonly repeats: number | null;
   readonly synthesis: SynthesisSettings;
 }

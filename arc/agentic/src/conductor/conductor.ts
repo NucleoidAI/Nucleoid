@@ -32,7 +32,7 @@ export type AgentEvent =
   /** A model request failed and the harness is sending it again. */
   | { type: "retrying"; attempt: number; error: string }
   /** The agent stopped without a prediction; another turn follows. */
-  | { type: "unfinished"; turn_number: number };
+  | { type: "unfinished"; turn_number: number; stuck: boolean };
 
 /** One puzzle for an agent to solve at a workbench. */
 export interface Mission {
@@ -43,6 +43,9 @@ export interface Mission {
   finished(): boolean;
   /** Settles once the agent has submitted its prediction. */
   whenFinished(): Promise<void>;
+  stuck(): boolean;
+  whenStuck(): Promise<void>;
+  restart(): Promise<void>;
   /** The workbench's status document, for an agent that is told to go on. */
   status(): unknown;
   observe(event: AgentEvent): void;

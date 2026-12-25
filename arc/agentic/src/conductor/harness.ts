@@ -82,15 +82,15 @@ class Unfinished extends AgentError {
     this.prototype.name = "Unfinished";
   }
 
-  constructor(turns: number) {
+  constructor(turns: number, stuck: boolean) {
     super(
-      `The agent stopped without submitting a prediction after ${turns} ${turns === 1 ? "turn" : "turns"}`,
+      `The agent ${stuck ? "went round in circles" : "stopped"} without submitting a prediction after ${turns} ${turns === 1 ? "turn" : "turns"}`,
     );
   }
 }
 
 interface Setup {
-  readonly host: HarnessHost;
+  readonly open: () => HarnessHost;
   readonly harness: Harness;
   readonly options: HarnessOptions;
   readonly mission: Mission;
@@ -124,24 +124,25 @@ export abstract class HarnessConductor implements Conductor {
     const workspace: string = await this.workspace();
 
     try {
-      const host = new HarnessHost(
-        harness.name,
-        harness.worker,
-        {
-          config,
-          directory: join(workspace, "work"),
-          home,
-          agent: options.agent,
-          model: options.model,
-        },
-        this.environment(mission, home, join(workspace, "tmp")),
-        (event: AgentEvent) => {
-          mission.observe(event);
-        },
-      );
+      const open = (): HarnessHost =>
+        new HarnessHost(
+          harness.name,
+          harness.worker,
+          {
+            config,
+            directory: join(workspace, "work"),
+            home,
+            agent: options.agent,
+            model: options.model,
+          },
+          this.environment(mission, home, join(workspace, "tmp")),
+          (event: AgentEvent) => {
+            mission.observe(event);
+          },
+        );
       const deadline: AbortSignal = AbortSignal.timeout(options.timeout * 1000);
       const conversation = new Conversation({
-        host,
+        open,
         harness,
         options,
         mission,
@@ -152,7 +153,7 @@ export abstract class HarnessConductor implements Conductor {
       try {
         await conversation.solve();
       } finally {
-        await host.close();
+        await conversation.close();
       }
     } finally {
       await rm(workspace, {
@@ -231,17 +232,27 @@ function throughProxy(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 
 class Conversation {
   private turns = 0;
+  private started = false;
+  private host: HarnessHost;
 
-  constructor(private readonly setup: Setup) {}
+  constructor(private readonly setup: Setup) {
+    this.host = setup.open();
+  }
 
   @retry<Conversation>({
     attempts: (conversation) => conversation.setup.options.turns,
     when: (error) => error instanceof Unfinished,
-    onRetry: (conversation) => {
-      conversation.setup.mission.observe({
+    onRetry: async (conversation) => {
+      const { mission } = conversation.setup;
+      const stuck: boolean = mission.stuck();
+      mission.observe({
         type: "unfinished",
         turn_number: conversation.turns,
+        stuck,
       });
+      if (stuck) {
+        await conversation.startOver();
+      }
     },
   })
   async solve(): Promise<void> {
@@ -249,23 +260,35 @@ class Conversation {
     this.turns += 1;
     mission.observe({ type: "turn", turn_number: this.turns });
 
-    await this.say(
-      this.turns === 1
-        ? { operation: "solve", puzzle_id: mission.puzzle_id }
-        : {
-            operation: "continue",
-            reason: "prediction_not_submitted",
-            status: mission.status(),
-          },
-    );
+    const message = this.started
+      ? {
+          operation: "continue",
+          reason: "prediction_not_submitted",
+          status: mission.status(),
+        }
+      : { operation: "solve", puzzle_id: mission.puzzle_id };
+    this.started = true;
+    await this.say(message);
 
     if (!mission.finished()) {
-      throw new Unfinished(this.turns);
+      throw new Unfinished(this.turns, mission.stuck());
     }
   }
 
+  async close(): Promise<void> {
+    await this.host.close();
+  }
+
+  private async startOver(): Promise<void> {
+    await this.host.close();
+    await this.setup.mission.restart();
+    this.host = this.setup.open();
+    this.started = false;
+  }
+
   private async say(message: object): Promise<void> {
-    const { host, harness, mission, signal } = this.setup;
+    const { host } = this;
+    const { harness, mission, signal } = this.setup;
     if (signal.aborted) {
       throw this.stopped();
     }
@@ -277,8 +300,12 @@ class Conversation {
       await Promise.race([
         host.prompt(JSON.stringify(message)),
         mission.whenFinished(),
+        mission.whenStuck(),
       ]);
-      if (mission.finished() && harness.reportsUsage === "after_calls") {
+      if (
+        harness.reportsUsage === "after_calls" &&
+        (mission.finished() || mission.stuck())
+      ) {
         await host.whenUsageReported();
       }
     } catch (error) {

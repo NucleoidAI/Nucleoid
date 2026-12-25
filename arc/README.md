@@ -4219,7 +4219,7 @@ flowchart LR
         subgraph CALL["One MCP request"]
             direction LR
             srv["MCP SERVER<br/><b>WorkbenchServer</b><br/>127.0.0.1, path /mcp, only<br/>with the token. tools/list:<br/>the tools and their schemas"]
-            disp["CODE · <b>Workbench.call</b><br/>One call at a time. Checks the tool's name, its JSON arguments and whether its step is possible now"]
+            disp["CODE · <b>Workbench.call</b><br/>One call at a time. Checks the tool's name, its JSON arguments and whether its step is possible now. Counts repeats"]
             srv --> disp
         end
         subgraph TOOLS["The tool runs"]
@@ -4242,7 +4242,7 @@ flowchart LR
         host["CODE<br/><b>HarnessConductor.conduct</b><br/>OpenCode, the default, Pi or Qwen Code in a worker thread, one session. Waits up to 30 s for the tools"]
         subgraph TURN["One turn, at most 60 requests"]
             direction TB
-            msg["CODE · <b>Conversation.solve</b><br/>First: operation solve, puzzle_id. Later: operation continue, reason, status"]
+            msg["CODE · <b>Conversation.solve</b><br/>First, or from scratch: operation solve, puzzle_id. Later: operation continue, reason, status"]
             ask("MODEL · <b>One request</b><br/>The agent solver calls tools, or stops")
             tool["MCP CLIENT · <b>The harness</b><br/>arc_&lt;tool&gt; calls, one by one"]
             msg --> ask
@@ -4257,12 +4257,12 @@ flowchart LR
         ok(["Exit status: wrong cells, at<br/>most 255. 0: exact match"])
         host --> TURN
         attach ----->|submit| dif
-        TURN -->|"no call,<br/>or submit"| frozen
+        TURN -->|"no call, submit<br/>or 5 repeats"| frozen
         frozen -->|no| turns
         frozen -->|yes| stop
         stop --> dif
         dif --> ok
-        turns -->|"no: next<br/>turn"| TURN
+        turns -->|"no: next turn,<br/>after repeats<br/>from scratch"| TURN
         turns -->|yes| cfail
         TURN -.->|"3600 s are over,<br/>harness failed,<br/>internal_error"| cfail
     end
@@ -4306,12 +4306,17 @@ flowchart LR
 In the agentic solver, `src/flow.ts` forwards conductor and workbench events to
 `src/reporting/journal.ts`, which writes them through the solver's own
 `src/reporting/run-log.ts`, and turns display events into milestones in
-`src/reporting/terminal/milestones.ts`. The three turns, the 3600 seconds and
-the 60 seconds of a Nucleoid run are settings in `agentic/arc.config.json`,
-and the 60 requests are the `steps` in `agentic/agent/agents/solver.md`.
+`src/reporting/terminal/milestones.ts`. The three turns, the 5 repeats, the 3600
+seconds and the 60 seconds of a Nucleoid run are settings in
+`agentic/arc.config.json`, and the 60 requests are the `steps` in
+`agentic/agent/agents/solver.md`.
 
-A harness's turn ends when the agent calls no more tools or when `submit` is
-accepted, whichever comes first. OpenCode reports a request's usage only after
+A harness's turn ends when the agent calls no more tools, when `submit` is
+accepted or when 5 calls in a row have brought
+[nothing new](agentic/README.md#circles), whichever comes first. After such
+repeats, `src/conductor/harness.ts` closes the harness, empties the workbench and
+opens the harness again, so that the next turn starts from scratch in a new
+session. OpenCode reports a request's usage only after
 its calls, so after an accepted `submit`, `src/conductor/harness.ts` waits for
 the usage of the request that submitted, at most five seconds, and the run's
 totals include it. Pi and Qwen Code have reported it by then.

@@ -123,9 +123,11 @@ export class TerminalMilestones implements Milestones {
     }
   }
 
-  agentUnfinished({ turn_number }: Parameter<"agentUnfinished">): void {
+  agentUnfinished({ turn_number, stuck }: Parameter<"agentUnfinished">): void {
     this.terminal.alert(
-      `Agent turn ${turn_number} ended without a prediction · continuing`,
+      stuck
+        ? `Agent turn ${turn_number} went round in circles · starting over`
+        : `Agent turn ${turn_number} ended without a prediction · continuing`,
     );
   }
 

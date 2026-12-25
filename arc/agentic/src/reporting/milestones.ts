@@ -44,7 +44,7 @@ export interface Milestones {
   agentAwaited(endpoint: { url: string; token: string }): void;
   agentTurn(turn: { turn_number: number }): void;
   agentRemark(remark: { text: string }): void;
-  agentUnfinished(turn: { turn_number: number }): void;
+  agentUnfinished(turn: { turn_number: number; stuck: boolean }): void;
   agentRetrying(retry: { attempt: number; error: string }): void;
   agentToolFailed(failure: { tool: string; error: string }): void;
   usage(usage: AgentUsage): void;

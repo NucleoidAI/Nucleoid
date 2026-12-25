@@ -74,6 +74,7 @@ export class Flow {
   private usage: AgentUsage | undefined;
   /** Settles when the agent has submitted its prediction. */
   private readonly submission = Promise.withResolvers<void>();
+  private repetition = Promise.withResolvers<void>();
   /** The kind of work the agent is at, once its first call has shown it. */
   private stage: Stage | undefined;
   /** What stopped the run from within, if anything did. */
@@ -137,6 +138,9 @@ export class Flow {
         try {
           journal.observe(workbench, event);
           this.show(event);
+          if (workbench.stuck) {
+            this.repetition.resolve();
+          }
         } catch (error) {
           this.fail(error);
         }
@@ -152,6 +156,12 @@ export class Flow {
         endpoint: await server.listen(),
         finished: () => workbench.prediction !== undefined,
         whenFinished: () => this.submission.promise,
+        stuck: () => workbench.stuck,
+        whenStuck: () => this.repetition.promise,
+        restart: async () => {
+          await workbench.restart();
+          this.repetition = Promise.withResolvers<void>();
+        },
         status: () => workbench.status(),
         observe: (event: AgentEvent) => {
           this.follow(event);
@@ -423,7 +433,10 @@ export class Flow {
         });
         break;
       case "unfinished":
-        milestones.agentUnfinished({ turn_number: event.turn_number });
+        milestones.agentUnfinished({
+          turn_number: event.turn_number,
+          stuck: event.stuck,
+        });
         break;
     }
     this.services.journal.event(

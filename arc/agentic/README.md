@@ -111,6 +111,7 @@ solver runs: it imports nothing from another solver's directory.
    **Study**, **Learn** or **Predict**, numbered as they come.
 5. When the agent stops without a prediction, it gets one more message:
    `{"operation":"continue","reason":"prediction_not_submitted","status":{…}}`.
+   When it goes [round in circles](#circles), it starts over instead.
 6. `submit` freezes the prediction, and the run ends there: the conductor
    waits no longer for the agent, and a harness ends the agent's turn. Only
    then does the flow read the expected output, compare, and finish the log
@@ -456,6 +457,18 @@ What differs from `static`:
 - The agent may hand statements in again and draw again. `static` drops what
   fails and goes on.
 
+### Circles
+
+The model can get stuck and repeat its calls until the run ends, whether they
+are refused or accepted. The workbench notices that: a call brings nothing new
+when the agent has made the same call before in its session and the work stands
+as it did then. After `workbench.repeats` such calls in a row, by default five,
+the turn ends and the next one starts over: the harness opens a new session, the
+workbench is emptied, and the agent gets the task again. In the old session the
+model would read its own repetitions and go on with them. A turn that ends this
+way counts among the `turns`. With `null` as the setting, the agent never starts
+over.
+
 ### What stays with the program
 
 The agent manages the flow. It does not get to decide the following.
@@ -534,6 +547,7 @@ Paths start from `arc/agentic/`.
 | `conductor`                    | `opencode`          | Who manages the flow                                               |
 | `workbench.tools`              | all eleven          | The tools the agent is offered; `submit` must be among them        |
 | `workbench.gate`               | `override`          | What open checks mean for a submission                             |
+| `workbench.repeats`            | `5`                 | After how many [repeated calls](#circles) the agent starts over    |
 | `workbench.synthesis.routines` | one, as in `static` | How each variation moves and turns the objects of a training pair  |
 
 `reporter`, `nucleoid` and `conductor` each select a registered
@@ -568,14 +582,14 @@ The harnesses differ in this:
 | Arguments that are not valid JSON | Refused                | Refused                           | [Repaired](#limits) where it can     |
 | Cost in the summary               | What OpenRouter bills  | What OpenRouter bills             | Computed from the prices in its file |
 
-A turn lasts until the agent calls no more tools or its prediction is frozen,
-whichever comes first. Once `submit` is accepted, the conductor waits until
-the request that called it has reported its usage, at most five seconds, then
-interrupts the session and closes the harness. The interruption cuts off a
-request that is under way, which is at most one, and ends the session for
-good: the next run in that home does not continue it. In OpenCode, a call that
-such a request had already started fails with `Tool execution interrupted`,
-which the run shows as an alert.
+A turn lasts until the agent calls no more tools, its prediction is frozen or it
+goes [round in circles](#circles), whichever comes first. Once `submit` is
+accepted, the conductor waits until the request that called it has reported its
+usage, at most five seconds, then interrupts the session and closes the harness.
+The interruption cuts off a request that is under way, which is at most one, and
+ends the session for good: the next run in that home does not continue it. In
+OpenCode, a call that such a request had already started fails with
+`Tool execution interrupted`, which the run shows as an alert.
 
 **`attach`** starts no agent. It prints where the workbench listens and the
 `Authorization` header a request must carry, and waits until some agent has
@@ -583,6 +597,7 @@ submitted. Any client of the Model Context Protocol can attach: Streamable
 HTTP, JSON answers, no session. Its options are `agent` and `model`, the
 names the header and the log show, and `timeout`. It refuses the harnesses'
 other options, so it needs a configuration of its own instead of `--conductor`.
+An agent that attaches is not stopped when it goes round in circles.
 
 ```json
 { "conductor": { "use": "attach", "options": { "timeout": 600 } } }
@@ -683,7 +698,7 @@ Unlike the fixed pipeline, it reads only the ones it asks for.
 | -------------------------- | ------------------------------- | ------------------------------------------------------------- |
 | `@tool(definition)`        | every tool method               | Offers the method to the agent and checks its arguments       |
 | `@requires(check)`         | every tool but `status`         | States a precondition: `open`, `defined`                      |
-| `@serialized`              | `Workbench.call`                | Runs the calls an agent sends at once one at a time, in order |
+| `@serialized`              | `Workbench.call`, `restart`     | Runs the calls an agent sends at once one at a time, in order |
 | `@recover(handler)`        | `Workbench.dispatch`            | Turns a refused call into the answer the agent reads          |
 | `@retry(policy)`           | the harness's conversation      | Gives the agent another turn while it has not submitted       |
 | `@timed(report)`           | `Flow.solve`                    | Measures the run for the summary                              |
@@ -779,11 +794,9 @@ the dataset PDF belong to the workspace, not to `agentic`.
   answered and had their calls carried out, the one that called `submit`
   among them. The request that the end of the run cuts off is not in it,
   and the run cannot tell whether the provider bills that request.
-- **Loops.** A run can repeat one step until its turns are over, with the same
-  call and the same [remark](#what-the-model-reads). The call may be refused
-  each time, 168 times in one run of the benchmark of 2026-12-25, or accepted:
-  other runs read one example 48 times in a row, or the status 115 times.
-  Nothing in the program notices that.
+- **Loops.** The agent only starts over when its calls repeat
+  [exactly](#circles). A run that keeps trying new calls without getting further
+  goes on until its `steps`, its turns or its time are over.
 - **Repaired arguments.** Before Qwen Code calls the workbench, it repairs
   arguments that are not valid JSON: single quotes, a code fence, an end that
   is cut off. No setting stops it, so a call that OpenCode and Pi refuse can
@@ -845,6 +858,14 @@ Past offline checks called no model:
   files. The annotations of the 33 puzzle datasets, played through the tools
   with the files' codes and with random names, got the same answers up to the
   names, also where an object was given a wrong kind.
+- **Circles.** The recorded calls of 64 whole runs with the default model were
+  played through the workbench. The limit ended all 27 runs that had not
+  matched, at call 16 in the median, which would have saved 4,476 calls. Of the
+  37 runs that had matched, it ended one, which had repeated itself 55 times; in
+  the others, at most 3 calls in a row brought nothing new. With each harness, a
+  scripted model that repeated a read, a refused call, three calls in turn, two
+  world models in turn or the status started over and was solved exactly, and
+  one that never stopped repeating failed after its three turns.
 - **OpenCode.** Runs went end to end through the SDK, version 2.4.5,
   against a scripted stand-in for the model, with every outbound connection
   refused and recorded. They covered two puzzles solved exactly, refused
@@ -901,7 +922,7 @@ model.
   refused call what was wrong and what you change. The benchmark matched 30, 29
   and 27 with it, together 86 of 99 as before. The model wrote a remark in at
   least half of its steps in 95 of the 99 runs instead of 82, but more runs got
-  [stuck](#limits): 10 took more than 60 requests instead of 3.
+  [stuck](#circles): 10 took more than 60 requests instead of 3.
 - **Without the note.** Before Pi and Qwen Code got OpenCode's
   [note](#what-the-model-reads), local runs on the six puzzles of the
   [batch runner](../README.md#parallel-local-run) matched all six exactly with
