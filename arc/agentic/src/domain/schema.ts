@@ -40,7 +40,7 @@ export const PuzzleFileSchema = z.object({
 
 /**
  * An instruction dataset file, as far as the examples tool reads it; every
- * other key passes through to the agent untouched.
+ * other key passes through to the agent.
  */
 export const InstructionDatasetSchema = z.looseObject({
   class_declaration: z.string(),

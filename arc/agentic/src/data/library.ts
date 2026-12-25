@@ -6,6 +6,7 @@ import {
   InstructionDatasetSchema,
   type InstructionDataset,
 } from "../domain/schema.ts";
+import { KindNames } from "./kinds.ts";
 
 /**
  * Which instruction datasets a run offers the agent: all of them, or the
@@ -46,7 +47,10 @@ export class DatasetDirectory implements ExampleLibrary {
     private readonly only?: string,
   ) {}
 
-  /** Reads the datasets once; a run sees the files as they were at first use. */
+  /**
+   * Reads the datasets once; a run sees the files as they were at first use,
+   * with each kind under the random name it was given then.
+   */
   @memoize
   async examples(): Promise<readonly Example[]> {
     const own: string | undefined = this.only?.toLowerCase();
@@ -65,12 +69,16 @@ export class DatasetDirectory implements ExampleLibrary {
         first.name < second.name ? -1 : first.name > second.name ? 1 : 0,
       );
 
+    const kinds = new KindNames();
     return Promise.all(
       files.map(async ({ id, name }) => ({
         id,
         dataset: verify(
           InstructionDatasetSchema,
-          JSON.parse(await readFile(join(this.directory, name), "utf8")),
+          JSON.parse(
+            await readFile(join(this.directory, name), "utf8"),
+            kinds.reviver(),
+          ),
           `The instruction dataset ${name}`,
         ),
       })),

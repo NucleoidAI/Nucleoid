@@ -176,6 +176,22 @@ to use the list: choose several related examples, not only the closest one,
 read their world models, read the closest ones in full, and come back for
 more whenever a rule, a refused call or an open check calls for it.
 
+#### Kind names
+
+The dataset files name each kind of object by a code, `l` and four digits,
+such as `l9100`. The agent does not get these codes. When a run first reads
+the datasets, `src/data/kinds.ts` draws a random name of the same form for
+every kind of every dataset. The name replaces the code everywhere in that
+dataset: in the rules, the implementations and the states. So the kind of
+`746b3537` was `l9223` in one run, and it has another name in the next.
+
+- **Within a run** the names stay, so an example that is read twice names its
+  kinds alike. No two datasets share a name, not even where their files use
+  the same code.
+- **`unknown` and `default`** are words, not codes, and stay as they are.
+- **The files** keep their codes. The run log holds every answer with the
+  names of its run.
+
 ### Checks
 
 A **hard check** refuses the call. An **open check** lets the call through and
@@ -483,7 +499,7 @@ src/
     events.ts, settings.ts   What a call shows; the tool names and gates
   nucleoid/                Runs Nucleoid programs; composes them from a world model
   domain/                  Grids, the world model, object states, changes, variations, schemas
-  data/                    Puzzles, instruction datasets, the grammar
+  data/                    Puzzles, the grammar, instruction datasets and the names of their kinds
   config/                  The configuration schema, loader and environment files
   core/                    Registry, decorators, validation, errors
   reporting/               Milestones, the terminal reporter, the run log
@@ -656,6 +672,7 @@ the milestones.
 | Model calls        | The program's, one JSON answer each                            | OpenCode's; the program makes none                       |
 | Retries            | Separate budgets for learning and prediction                   | The agent reads a refusal or a check and goes back       |
 | Examples           | Selected by the program for each step                          | Read on demand                                           |
+| Kind names         | The codes of the dataset files                                 | Random, new in every run                                 |
 | Synthesized pairs  | Made of every training pair, sent with the prediction requests | Made when the agent calls `synthesize`                   |
 | Model settings     | `src/lib/openrouter.ts`                                        | `agent/opencode.jsonc`                                   |
 | Model input        | Messages built by the program                                  | A prose agent file and tool descriptions; JSON otherwise |
@@ -752,6 +769,12 @@ Past offline checks called no model:
   rewrites.
 - **Examples.** The `changes` of all 34 datasets, 310 objects, equal those of
   a second computation that shares no code with the first.
+- **Kind names.** In 200 loads of the 37 datasets, nothing but the names of
+  their 40 kinds changed, and no two kinds of a load shared a name. Nucleoid
+  gave all 360 annotated objects of three of these loads the states of the
+  files. The annotations of the 33 puzzle datasets, played through the tools
+  with the files' codes and with random names, got the same answers up to the
+  names, also where an object was given a wrong kind.
 - **OpenCode.** Runs went end to end through the SDK, version 2.4.5,
   against a scripted stand-in for the model, with every outbound connection
   refused and recorded. They covered two puzzles solved exactly, refused
@@ -783,3 +806,9 @@ workspace describes under
 [GitHub Actions reporting](../README.md#github-actions-reporting). The checks
 of "Checks" and "Figures" above that were added after its run of 2026-12-23,
 and the end of a run at its submission, are not measured with a real model.
+
+Random kind names were compared with the files' codes in 101 local runs of
+the default model on 2026-12-25, over the 33 annotated puzzles. With the codes
+44 of 51 runs matched exactly, with random names 44 of 50. In 47 of these 50
+the agent took the name from the puzzle's own example, and no check found a
+wrong kind in any run.

@@ -658,6 +658,12 @@ precede required parameters such as `x`, and every implementation names its
 arguments. A kind acts as a child class that the implementation assigns once
 and the rules only read. The property was called `tag` until 24-Nov-2026.
 
+A code such as `l9100`, an `l` and four digits, is a kind's name in the files
+only. The agent of `agentic` gets a random name of the same form in its
+place, another one for each dataset and in every run, as
+[Kind names](agentic/README.md#kind-names) describes. `static` sends the codes
+as the files have them.
+
 In `dataset.27a28665.json` the rules select the kind, since 24-Dec-2026. The
 user asked that the model say what an object has and that Nucleoid decide
 what the object is, and this dataset was the first in that form.
@@ -4199,6 +4205,8 @@ session stays unfinished.
 
 The workbench separates a grid only when the agent calls `components`, and
 `synthesize` runs Nucleoid only for a call that constructs the copies.
+`examples` returns the datasets with random [names](agentic/README.md#kind-names)
+for their kinds, which `src/data/library.ts` draws once a run.
 Checking the result of `execute` can take further Nucleoid runs: for a
 training object whose output state disagrees with its cells,
 `src/workbench/findings.ts` runs the pair again with the object under

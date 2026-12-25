@@ -203,7 +203,9 @@ their structure, key order, and formatting exactly:
   `if` body: every object keeps its input kind in its output, so a guard or a
   filter reads the live kind, never `$Object.kind@first`.
   Reuse the kind an existing dataset uses for the same geometry; otherwise
-  mint one unused elsewhere.
+  mint one unused elsewhere. `agentic` finds the codes by this form and gives
+  each a random name in every run, so never name a kind with a word, apart
+  from `unknown`.
 - Orientation is degrees clockwise from north (N = 0, E = 90, S = 180,
   W = 270, diagonals 45, 135, 225, and 315), the direction the object's own
   shape points. The README's
