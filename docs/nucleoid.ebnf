@@ -1117,7 +1117,8 @@ stage
       | ENTRIES
       | ORIGINS
       | OUTCOMES
-      | ISOLATED                                            /* Expr::Reason */
+      | ISOLATED
+      | INTERMEDIATES                                       /* Expr::Reason */
       | DEPTH LPAREN expression RPAREN                       /* Expr::Depth */
       | PATH LPAREN expression RPAREN                        /* Expr::Path */
       | (INTERSECT | EXCEPT) LPAREN expression RPAREN        /* Expr::Combine */
@@ -2789,6 +2790,7 @@ enumName
       | ORIGINS
       | OUTCOMES
       | ISOLATED
+      | INTERMEDIATES
       | MODEL
       | FIRST
       | LAST
@@ -2890,6 +2892,7 @@ ENTRIES          ::= 'entries'
 ORIGINS          ::= 'origins'
 OUTCOMES         ::= 'outcomes'
 ISOLATED         ::= 'isolated'
+INTERMEDIATES    ::= 'intermediates'
 MODEL            ::= 'model'
 FIRST            ::= 'first'
 LAST             ::= 'last'
@@ -2980,7 +2983,8 @@ WORD_TOKEN
       | ENUM | EXTENDS | ASSERT | SUPPOSE | LAMBDA | IS | ALL | EVERY | ANY | SUM | MAX | MIN
       | MODE | WHY | AFFECTS | STATED | DERIVED | DIFF | DEPTH | PATH
       | INTERSECT | EXCEPT | EXCEPTION | AS | UNION | XOR | NODES | HOLDS
-      | EDGES | INDEGREES | DISTANCES | ENTRIES | ORIGINS | OUTCOMES | ISOLATED | MODEL
+      | EDGES | INDEGREES | DISTANCES | ENTRIES | ORIGINS | OUTCOMES | ISOLATED
+      | INTERMEDIATES | MODEL
       | FIRST | LAST | PREVIOUS | INIT | PYTHON_INIT
 
 NEWLINE
@@ -3748,6 +3752,16 @@ REGEX_ESCAPE
  * that an earlier run parses keeps its parse, and so does every
  * expressionInput: parse_expression returns the name 'x' for
  * 'x in xs or in ys', its accepted reading.
+ * Only when that entire sequence fails, including the membership
+ * abbreviation run where applicable, and a stage parser encountered
+ * INTERMEDIATES after PIPE, repeat the sequence once from the original
+ * tokens and physical-line metadata with INTERMEDIATES enabled (NUC 260).
+ * Restarts, probes, tentative statements, ISOLATED runs and template
+ * interpolations carry this mode. Keep any earlier successful parse,
+ * including an expressionInput or interpolation that ignores trailing
+ * tokens and a program that fails at run time. If the retry fails too,
+ * return the earlier error unchanged. The lexer still gives Identifier;
+ * there is no prefix or call alias. No nesting or chain limit changes.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -3777,8 +3791,8 @@ REGEX_ESCAPE
  * conditional-member run, the path-group run, the plural run, the
  * argument-row run, the assignment run, the ordinal run, the tally run,
  * the abbreviation run, the operator runs, the uniqueness runs, the equal
- * runs, the solve runs, the consecutive runs, the maximize runs or the
- * membership abbreviation run, even in
+ * runs, the solve runs, the consecutive runs, the maximize runs, the
+ * membership abbreviation run or the INTERMEDIATES retry, even in
  * a program that those runs read, so a group such as
  * '{{(none x in xs: x)}}' is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
@@ -3800,7 +3814,8 @@ REGEX_ESCAPE
  * '{{(() -> { solve x in xs: x > 1; return x })()}}' (NUC 249),
  * '{{(all consecutive a, b in xs: b > a)}}' (NUC 251) and
  * '{{(() -> { maximize x in xs: x; return x })()}}' (NUC 252) and
- * '{{x in xs or in ys}}' (NUC 255), while
+ * '{{x in xs or in ys}}' (NUC 255) and
+ * '{{model |> intermediates}}' (NUC 260), while
  * '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -4071,6 +4086,12 @@ REGEX_ESCAPE
  *                             are unchanged, including for empty results.
  *                             It is nonterminal and bindings shadow its
  *                             ordinary Identifier with the existing check.
+ * s |> intermediates       -> Expr::Reason with Stage::Intermediates. The
+ *                             source is selected once. Retain steps at
+ *                             neither end of the original selection under
+ *                             the same path, record, observation, ranking
+ *                             and shadowing rules as ISOLATED. The stage
+ *                             is nonterminal.
  * An object containing spread uses Expr::SpreadObject, with later entries
  * winning; otherwise it uses Expr::ObjectLiteral. Numeric keys become text,
  * and a shorthand entry 'name' is the entry 'name: name'.

@@ -1620,6 +1620,30 @@ catch: assert: error, "money lost"
   model as it was. See the
   [root contract](nucleoid.spec.md#simultaneous-updates).
 
+## Intermediate steps of reasoning selections
+
+**An explanation can show just the intermediate calculations**
+
+```nuc
+price = 4
+subtotal = price * 3
+fee = subtotal / 2
+bill = fee + 5
+trace = why bill |> intermediates |> nodes
+assert(trace, ["fee", "subtotal"])
+bill = subtotal + 5
+assert(trace, ["subtotal"])
+1
+# return: 1
+```
+
+- [NUC 260](docs/nuc-0260.md) keeps the steps between the inputs and the
+  result. When `bill` bypasses `fee`, the explanation drops it, even
+  though `fee` is still a calculation in the model.
+- Both ends refer to the original selection. The filter keeps its order
+  and distances. See the
+  [root contract](nucleoid.spec.md#intermediate-steps-of-reasoning-selections).
+
 ## List and population sums
 
 **Sums keep totals live as instances change**

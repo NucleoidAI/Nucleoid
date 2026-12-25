@@ -7438,6 +7438,9 @@ route.shift()
   selection's origins and outcomes, with NUC 128's positive-length paths,
   omitted-node traversal and observer cutoffs ([NUC 170](nuc-0170.md)).
   It retains records, order, distances, direction and live observations.
+- `selection |> intermediates` keeps steps at neither end of that
+  selection ([NUC 260](nuc-0260.md)). A step at only one end is neither
+  isolated nor intermediate.
 - `selection |> nodes` lists the steps' `node` names, as
   `(selection).map(step => step.node)` does for the selection the pipeline
   denotes ([NUC 112](nuc-0112.md)).
@@ -9597,6 +9600,7 @@ model |> outcomes                     the model's results, which no node rests o
 selection |> origins                  steps that rest on no step of the selection (NUC 128)
 selection |> outcomes                 steps that no step of the selection rests on (NUC 128)
 selection |> isolated                 steps that are both ends of the original selection (NUC 170)
+selection |> intermediates            steps at neither end of the original selection (NUC 260)
 reference |> why |> nodes             the node names of an explanation, in its order (NUC 112)
 reference |> why |> stated |> nodes   the names of the facts an explanation rests on (NUC 112)
 reference |> affects |> nodes         the names of what a change of the reference reaches (NUC 112)
@@ -9853,6 +9857,31 @@ assert(lonely.map(s -> s.holds), [10])
   no lexer change, prefix/call alias or language/runtime switch.
 - The [normative contract](../nucleoid.spec.md#isolated-steps-of-reasoning-selections)
   and Draft [NUC 170](nuc-0170.md) describe this candidate.
+
+## Intermediate steps of reasoning selections (NUC 260)
+
+```
+price = 4
+net = price * 3
+fee = net / 2
+bill = fee + 5
+steps = affects price |> intermediates |> distances
+assert(steps, [2])
+bill = net + 5
+assert(steps, [])
+1
+```
+
+- `affects price` selects `net`, `fee` and `bill`. Only `fee` has both a
+  selected input and a selected dependent. Its distance from `price`
+  remains two. When `bill` bypasses it, `fee` becomes an outcome too.
+- [NUC 260](nuc-0260.md) filters the source once, retaining records in
+  order with their distances and walk direction. Paths can pass through
+  omitted steps or return to the same step, but stop at observers. The
+  result stays live even when empty.
+- This stage alone gives the name `intermediates` special meaning.
+  A binding shadows it with `TypeError("intermediates is not an operation")`.
+  See the [normative contract](../nucleoid.spec.md#intermediate-steps-of-reasoning-selections).
 
 ## Copyright
 

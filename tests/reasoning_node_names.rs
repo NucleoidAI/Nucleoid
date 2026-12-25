@@ -21,6 +21,10 @@ const SPEC_TITLES: [&str; 4] = [
 const REFERENCE_TITLE: &str = "Nucleoid names the nodes of selections with nodes";
 const README_TITLE: &str = "Nodes names the facts a heater rests on and what insulation moves";
 const EXAMPLES_TITLE: &str = "Nodes names the facts and rules behind a loan decision";
+const INTERMEDIATE_TITLES: [&str; 2] = [
+    "Nucleoid tracks intermediate steps as the ends of the model change",
+    "An explanation can show just the intermediate calculations",
+];
 
 const CHAIN: &str = "a = 1\nb = a + 2\nc = b * 2\n";
 
@@ -220,7 +224,9 @@ fn documents() -> [(&'static str, Vec<common::Case>); 4] {
 }
 
 fn is_appended(title: &str) -> bool {
-    SPEC_TITLES.contains(&title) || [REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE].contains(&title)
+    SPEC_TITLES.contains(&title)
+        || [REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE].contains(&title)
+        || INTERMEDIATE_TITLES.contains(&title)
 }
 
 fn writes_nodes(source: &str) -> bool {
@@ -400,6 +406,7 @@ fn only_the_appended_cases_write_nodes_and_they_run_every_assertion() {
     for title in SPEC_TITLES
         .into_iter()
         .chain([REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE])
+        .chain(INTERMEDIATE_TITLES)
     {
         let matching = documents
             .iter()
@@ -408,8 +415,8 @@ fn only_the_appended_cases_write_nodes_and_they_run_every_assertion() {
             .count();
         assert_eq!(matching, 1, "{title}");
     }
-    assert_eq!(assertions, 26);
-    assert_eq!(cases, 1795);
+    assert_eq!(assertions, 32);
+    assert_eq!(cases, 1798);
 }
 
 #[test]

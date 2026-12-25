@@ -170,6 +170,7 @@ impl Parser {
             list_separators: self.list_separators,
             object_values: self.object_values,
             additional_stage: self.additional_stage,
+            intermediates: self.intermediates,
             selves: self.selves,
             sections: self.sections,
             ranges: self.ranges,
@@ -184,6 +185,7 @@ impl Parser {
             Remainder::Rejected(form) => parser.whole_expression(form),
         };
         self.solve_header = self.solve_header.max(parser.solve_header);
+        self.intermediates = parser.intermediates;
         (expression, parser.misplaced_every)
     }
 

@@ -254,6 +254,7 @@ fn own_titles() -> impl Iterator<Item = &'static str> {
     SPEC_TITLES
         .into_iter()
         .chain([REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE])
+        .chain(["Intermediate impact steps retain their original distances"])
 }
 
 fn interpolations(raw: &str) -> Vec<&str> {
@@ -1194,9 +1195,9 @@ fn only_the_new_cases_write_distances_and_they_run_every_assertion() {
     ] {
         assert!(!writes_distances(source), "{source}");
     }
-    assert_eq!(writing, 7);
-    assert_eq!(assertions, 29);
-    assert_eq!(cases, 1795);
+    assert_eq!(writing, 8);
+    assert_eq!(assertions, 31);
+    assert_eq!(cases, 1798);
 }
 
 #[test]

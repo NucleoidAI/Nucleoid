@@ -28416,6 +28416,28 @@ stock
 # return: 15"#);
 }
 
+/// Nucleoid tracks intermediate steps as the ends of the model change
+#[rustfmt::skip]
+#[test]
+fn tracks_intermediate_steps_as_the_ends_of_the_model_change() {
+    let mut run = runner();
+    run("base = 3");
+    run("cost = base * 2");
+    run("bill = cost + 1");
+    run("idle = 9");
+    run("middle = model |> intermediates |> nodes");
+    assert_eq!(run("middle"), serde_json::json!(["cost"]));
+    run("receipt = bill * 2");
+    assert_eq!(run("middle"), serde_json::json!(["cost", "bill"]));
+    run("bill = base + 4");
+    assert_eq!(run("middle"), serde_json::json!(["bill"]));
+    run("receipt = 14");
+    assert_eq!(run("middle"), serde_json::json!([]));
+    run(r#"1
+
+# return: 1"#);
+}
+
 /// Nucleoid keeps base ten exponentiation reactive
 #[rustfmt::skip]
 #[test]

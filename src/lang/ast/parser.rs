@@ -178,6 +178,13 @@ enum Lists {
     Comprehensions,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Intermediates {
+    Absent,
+    Encountered,
+    Read,
+}
+
 struct Parser {
     tokens: Vec<Spanned>,
     line_starts: Vec<Position>,
@@ -185,6 +192,7 @@ struct Parser {
     list_separators: ListSeparators,
     object_values: ObjectValues,
     additional_stage: Option<Stage>,
+    intermediates: Intermediates,
     position: usize,
     depth: usize,
     context: ExpressionContext,
@@ -282,6 +290,7 @@ impl Parser {
             list_separators: ListSeparators::Commas,
             object_values: ObjectValues::Colons,
             additional_stage: None,
+            intermediates: Intermediates::Absent,
             position: 0,
             depth: 0,
             context: ExpressionContext::Ordinary,

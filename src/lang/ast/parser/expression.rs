@@ -1,8 +1,8 @@
 use super::braces::MemberAssignments;
 use super::is_assignment::Branches;
 use super::{
-    CompoundOp, EXPRESSIONS_TOO_DEEP, ExpressionContext, MAX_CHAIN, MAX_NESTING, Parser,
-    PythonCondition,
+    CompoundOp, EXPRESSIONS_TOO_DEEP, ExpressionContext, Intermediates, MAX_CHAIN, MAX_NESTING,
+    Parser, PythonCondition,
 };
 use crate::error::{Error, Result};
 use crate::lang::ast::lexer::{Keyword, Token};
@@ -346,18 +346,31 @@ impl Parser {
         Ok(left)
     }
 
-    fn stage(&mut self, source: Expr) -> Result<Expr> {
-        if let Token::Identifier(name) = self.peek() {
-            if let Some(stage) = pipeline_stage(name)
-                .or_else(|| self.additional_stage.filter(|stage| stage.as_str() == name))
-            {
-                self.advance();
-                return Ok(Expr::Reason {
-                    stage,
-                    source: Box::new(source),
-                });
+    fn simple_stage(&mut self) -> Option<Stage> {
+        let Token::Identifier(name) = self.peek() else {
+            return None;
+        };
+        if name == Stage::Intermediates.as_str() {
+            if self.intermediates == Intermediates::Read {
+                return Some(Stage::Intermediates);
             }
+            self.intermediates = Intermediates::Encountered;
+            return None;
+        }
+        pipeline_stage(name)
+            .or_else(|| self.additional_stage.filter(|stage| stage.as_str() == name))
+    }
 
+    fn stage(&mut self, source: Expr) -> Result<Expr> {
+        if let Some(stage) = self.simple_stage() {
+            self.advance();
+            return Ok(Expr::Reason {
+                stage,
+                source: Box::new(source),
+            });
+        }
+
+        if let Token::Identifier(name) = self.peek() {
             if name == "depth" && self.peek_at(1) == &Token::LeftParen {
                 return Ok(Expr::Depth {
                     source: Box::new(source),

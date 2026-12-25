@@ -737,7 +737,7 @@ fn exactly_two_paired_document_cases_keep_six_ordered_assertions_and_string_retu
         ),
         (
             include_str!("reference.md"),
-            243,
+            244,
             "Nucleoid keeps truthy assignment guards isolated",
             [
                 "assert(gate.target,3)",
@@ -750,7 +750,7 @@ fn exactly_two_paired_document_cases_keep_six_ordered_assertions_and_string_retu
         ),
     ] {
         let cases = common::cases(document);
-        let tail = 2 + 10
+        let tail = 2 + 11
             * usize::from(title == "Nucleoid writes truthy values with one-shot assignments");
         assert_eq!(cases.len(), old_count + 1 + tail);
         let case = cases.iter().rev().nth(tail).unwrap();

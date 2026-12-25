@@ -28,13 +28,25 @@ impl Region {
     }
 
     fn outcomes(&self, steps: &[Step]) -> HashSet<NodeKey> {
-        let sources = steps.iter().flat_map(|step| self.sources(&step.node));
-        let resting = self.trace_back(sources);
+        let reaching = self.reaching_steps(steps);
         steps
             .iter()
-            .filter(|step| !resting.contains(&step.node))
+            .filter(|step| !reaching.contains(&step.node))
             .map(|step| step.node.clone())
             .collect()
+    }
+
+    fn intermediates(&self, steps: &[Step]) -> HashSet<NodeKey> {
+        let reaching = self.reaching_steps(steps);
+        steps
+            .iter()
+            .filter(|step| !self.sources(&step.node).is_empty() && reaching.contains(&step.node))
+            .map(|step| step.node.clone())
+            .collect()
+    }
+
+    fn reaching_steps(&self, steps: &[Step]) -> HashSet<&NodeKey> {
+        self.trace_back(steps.iter().flat_map(|step| self.sources(&step.node)))
     }
 
     fn trace_back<'region>(
@@ -89,6 +101,7 @@ impl Runtime {
         match end {
             End::Origins => region.origins(steps),
             End::Outcomes => region.outcomes(steps),
+            End::Intermediates => region.intermediates(steps),
             End::Isolated => {
                 let mut kept = region.origins(steps);
                 let outcomes = region.outcomes(steps);

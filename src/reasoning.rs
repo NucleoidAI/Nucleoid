@@ -29,6 +29,7 @@ pub enum Stage {
     Distances,
     Isolated,
     Entries,
+    Intermediates,
 }
 
 impl Stage {
@@ -58,7 +59,8 @@ impl Stage {
             | Stage::Indegrees
             | Stage::Distances
             | Stage::Isolated
-            | Stage::Entries => None,
+            | Stage::Entries
+            | Stage::Intermediates => None,
         }
     }
 
@@ -77,7 +79,8 @@ impl Stage {
             | Stage::Diff
             | Stage::Origins
             | Stage::Outcomes
-            | Stage::Isolated => None,
+            | Stage::Isolated
+            | Stage::Intermediates => None,
         }
     }
 
@@ -98,6 +101,7 @@ impl Stage {
             Stage::Distances => "distances",
             Stage::Isolated => "isolated",
             Stage::Entries => "entries",
+            Stage::Intermediates => "intermediates",
         }
     }
 }
@@ -132,6 +136,7 @@ enum End {
     Origins,
     Outcomes,
     Isolated,
+    Intermediates,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -179,18 +184,6 @@ pub(crate) enum Direction {
     Dependents,
 }
 
-fn filtered(selection: &Selection, state: StepState) -> Selection {
-    // The source already observed every step, including excluded ones.
-    Selection {
-        steps: selection
-            .steps
-            .iter()
-            .filter(|step| step.state == state)
-            .cloned()
-            .collect(),
-    }
-}
-
 impl Selection {
     #[must_use]
     pub fn keys(&self) -> Vec<NodeKey> {
@@ -213,6 +206,12 @@ impl Selection {
     pub(crate) fn xor(self, other: Selection) -> Selection {
         let kept = self.clone().combined(SetOperation::Except, &other);
         kept.union(other.combined(SetOperation::Except, &self))
+    }
+
+    fn filtered(mut self, state: StepState) -> Self {
+        // The source already observed every step, including excluded ones.
+        self.steps.retain(|step| step.state == state);
+        self
     }
 
     fn members(&self) -> HashSet<&NodeKey> {
@@ -313,32 +312,31 @@ impl Runtime {
         node.kind != NodeKind::Pending && !self.graph.is_observer(&node.key)
     }
 
-    pub(crate) fn apply_stage(&mut self, stage: Stage, selection: &Selection) -> Result<Selection> {
+    pub(crate) fn apply_stage(
+        &mut self,
+        stage: Stage,
+        mut selection: Selection,
+    ) -> Result<Selection> {
         Ok(match stage {
-            Stage::Stated => filtered(selection, StepState::Stated),
-            Stage::Derived => filtered(selection, StepState::Derived),
+            Stage::Stated => selection.filtered(StepState::Stated),
+            Stage::Derived => selection.filtered(StepState::Derived),
             Stage::Diff => {
                 let origin = self.origin()?;
-                Selection {
-                    steps: selection
-                        .steps
-                        .iter()
-                        .filter(|step| self.changed(&origin, step))
-                        .cloned()
-                        .collect(),
-                }
+                selection.steps.retain(|step| self.changed(&origin, step));
+                selection
             }
-            Stage::Why => self.traverse(selection, Direction::Dependencies),
-            Stage::Affects => self.traverse(selection, Direction::Dependents),
+            Stage::Why => self.traverse(&selection, Direction::Dependencies),
+            Stage::Affects => self.traverse(&selection, Direction::Dependents),
             Stage::Origins => self.ended(selection, End::Origins),
             Stage::Outcomes => self.ended(selection, End::Outcomes),
             Stage::Isolated => self.ended(selection, End::Isolated),
+            Stage::Intermediates => self.ended(selection, End::Intermediates),
             Stage::Nodes
             | Stage::Holds
             | Stage::Edges
             | Stage::Indegrees
             | Stage::Distances
-            | Stage::Entries => selection.clone(),
+            | Stage::Entries => selection,
         })
     }
 
@@ -355,6 +353,7 @@ impl Runtime {
             Stage::Origins => self.ranked_ends(ranked, End::Origins),
             Stage::Outcomes => self.ranked_ends(ranked, End::Outcomes),
             Stage::Isolated => self.ranked_ends(ranked, End::Isolated),
+            Stage::Intermediates => self.ranked_ends(ranked, End::Intermediates),
             Stage::Nodes
             | Stage::Holds
             | Stage::Edges
@@ -364,16 +363,10 @@ impl Runtime {
         })
     }
 
-    fn ended(&mut self, selection: &Selection, end: End) -> Selection {
+    fn ended(&mut self, mut selection: Selection, end: End) -> Selection {
         let kept = self.ends(&selection.steps, end);
-        Selection {
-            steps: selection
-                .steps
-                .iter()
-                .filter(|step| kept.contains(&step.node))
-                .cloned()
-                .collect(),
-        }
+        selection.steps.retain(|step| kept.contains(&step.node));
+        selection
     }
 
     fn ranked_ends(&mut self, ranked: Ranked, end: End) -> Ranked {

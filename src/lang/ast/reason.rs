@@ -72,6 +72,7 @@ impl Link<'_> {
                 | Stage::Indegrees
                 | Stage::Distances
                 | Stage::Isolated
+                | Stage::Intermediates
                 | Stage::Entries),
             ) => Some(stage.as_str()),
             Link::Stage(Stage::Why | Stage::Affects) => None,
@@ -132,7 +133,7 @@ impl Runtime {
             match *link {
                 Link::Stage(stage) => {
                     direction = stage.direction().unwrap_or(direction);
-                    selection = self.apply_stage(stage, &selection)?;
+                    selection = self.apply_stage(stage, selection)?;
                 }
                 Link::Path(target) => {
                     let target = self.selection_key(target, scope)?;

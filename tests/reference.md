@@ -2178,6 +2178,19 @@ move(1, 0)
 trail
 # return: [[1,1],[2,2],[3,2]]
 ---
+# Intermediate impact steps retain their original distances
+
+price = 4
+net = price * 3
+fee = net / 2
+bill = fee + 5
+steps = affects price |> intermediates |> distances
+assert(steps, [2])
+bill = net + 5
+assert(steps, [])
+1
+# return: 1
+---
 # Nucleoid totals lists and populations with sum
 
 scores = [3, 4, 5]

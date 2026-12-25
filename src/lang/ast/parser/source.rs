@@ -3,7 +3,8 @@ mod closing;
 use super::braces::Origin;
 use super::primary::ObjectValues;
 use super::run::Run;
-use super::{Parser, furthest};
+use super::searches::Header;
+use super::{Intermediates, Parser, furthest};
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::lexer::Token;
 use crate::lang::ast::parser::list::ListSeparators;
@@ -16,12 +17,31 @@ impl Parser {
 
     pub(super) fn attempt<T>(&mut self, parse: impl Fn(&mut Self) -> Result<T>) -> Result<T> {
         let line_breaks = self.line_breaks.clone();
-        let failed = match self.attempt_runs(&parse, &line_breaks) {
+        let failed = match self.attempt_sequence(&parse, &line_breaks) {
+            Err(error) if self.intermediates == Intermediates::Encountered => error,
+            result => return result,
+        };
+        *self = Parser {
+            line_breaks: line_breaks.clone(),
+            intermediates: Intermediates::Read,
+            solve_header: Header::Absent,
+            ..self.renewed()
+        };
+        self.attempt_sequence(&parse, &line_breaks)
+            .map_err(|_| failed)
+    }
+
+    fn attempt_sequence<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+    ) -> Result<T> {
+        let failed = match self.attempt_runs(parse, line_breaks) {
             Ok(parsed) => return Ok(parsed),
             Err(error) => error,
         };
         let failed = if self.mentions_nones() {
-            match self.attempt_run(&parse, &line_breaks, Run::NEGATED) {
+            match self.attempt_run(parse, line_breaks, Run::NEGATED) {
                 Ok(parsed) => return Ok(parsed),
                 Err(negated) => furthest(failed, negated),
             }
@@ -29,14 +49,14 @@ impl Parser {
             failed
         };
         let failed = if self.mentions_indexed() {
-            match self.attempt_run(&parse, &line_breaks, Run::INDEXED) {
+            match self.attempt_run(parse, line_breaks, Run::INDEXED) {
                 Ok(parsed) => return Ok(parsed),
                 Err(indexed) => furthest(failed, indexed),
             }
         } else {
             failed
         };
-        self.attempt_final_runs(&parse, &line_breaks, failed)
+        self.attempt_final_runs(parse, line_breaks, failed)
     }
 
     fn attempt_final_runs<T>(

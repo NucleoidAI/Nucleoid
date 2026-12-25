@@ -41240,6 +41240,23 @@ hour(0)
 stock
 # return: 15
 ---
+# Nucleoid tracks intermediate steps as the ends of the model change
+
+base = 3
+cost = base * 2
+bill = cost + 1
+idle = 9
+middle = model |> intermediates |> nodes
+assert(middle, ["cost"])
+receipt = bill * 2
+assert(middle, ["cost", "bill"])
+bill = base + 4
+assert(middle, ["bill"])
+receipt = 14
+assert(middle, [])
+1
+# return: 1
+---
 # Nucleoid keeps base ten exponentiation reactive
 power = 2
 scale = Math.exp10(power)
@@ -42713,6 +42730,35 @@ assert(solo.map(s -> s.node), ["alone"])
   four, three and five ordered canonical assertions, and explicit return
   `1`. Only the isolated-filter expressions are shortened; every
   historical executable case remains byte-identical.
+
+## Intermediate steps of reasoning selections
+
+- [NUC 260](docs/nuc-0260.md) adds `SELECTION |> intermediates`. Evaluate
+  the source once. Keep a step if it is neither an origin nor an outcome
+  of that **same** selection. Do not remove one end before finding the
+  other. The result is a selection, not a projection.
+- As in [NUC 128](docs/nuc-0128.md), a kept step depends on a selected
+  step and a selected step depends on it. Both paths must have positive
+  length. Omitted and pending nodes may intervene; reasoning observers
+  cut paths off. A cycle can supply both paths back to the step itself.
+  A lone step without such a cycle never qualifies, even if derived.
+- Retain the steps in order with their identities, `node`, `holds`,
+  `rule`, `state`, `from`, distances and most recent walk direction.
+  Later filters see only the retained selection. An undefined selection
+  stays undefined; a stored list of step records stays data.
+- Observe the entire source and the graph region visited for its ends,
+  even for an empty result. Equal-valued rewiring can change membership;
+  rollback restores both the result and its observations.
+- The word is an ordinary identifier. Only the pipeline stage lowers it;
+  there is no prefix or call alias. A variable, parameter, local, function
+  or class binding shadows it with `TypeError("intermediates is not an operation")`
+  before source selection. Source errors otherwise propagate unchanged.
+- Every previous successful parse wins, even if it ignores trailing
+  tokens or fails at run time. Only after the complete parse sequence
+  fails having encountered `intermediates` in stage position, repeat it
+  once with that stage enabled, including in its probes and interpolations.
+  A failed retry returns the original error. A `{{...}}` string group
+  keeps its own earlier grammar: `"{{model |> intermediates}}"` is text.
 
 ## Reusable compiled programs
 
