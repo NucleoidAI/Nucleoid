@@ -174,8 +174,8 @@ reviewing all existing proposals and updating those that fit the new category
 more accurately, with synchronized category and numerical indexes. Unspecified
 enhancements use an equal random draw across the currently eligible categories;
 derive eligibility and count from the live registry, not a fixed list or size.
-The current five eligible categories each have a 20% chance; Documentation is
-not part of that draw.
+The current six eligible categories each have a one in six chance;
+Documentation is not part of that draw.
 
 Language compatibility advances Nucleoid's aspiration to be a superset of
 programming languages, not a claim of full compatibility with every language.
@@ -184,7 +184,14 @@ the already accepted `this`/`self` and `=>`/`->`, without requiring reduced or
 unchanged lexer-token counts. New token kinds are allowed when appropriate;
 every accepted form and meaning remains protected. Classify by primary
 purpose, not familiar prior art alone. NUC 1 remains Process/Active with
-Category Documentation; registering this category adds no language behavior.
+Category Documentation; registering a category adds no language behavior.
+
+Theorem prover takes Lean as its target language. It covers theorem proving in
+Nucleoid, modelled on Lean, and translating Nucleoid programs and rules into
+Lean, so that Lean can check them. This is a goal, not a claim that Nucleoid
+already proves theorems or writes Lean. Querying or reasoning over a model's own
+facts stays Reasoning enhancement, and a Lean spelling of an accepted form is
+Language compatibility.
 
 The **token non-regression gate** requires each compared case to use the same
 or fewer lexer tokens than its accepted baseline. `/nuc-proposal`
@@ -202,9 +209,10 @@ Only continuous cycles use this matrix:
 | Utility enhancement | Required |
 | Reasoning enhancement | Required |
 | Language compatibility | Skipped entirely; additive aliases and equivalent familiar forms may use more lexer tokens |
+| Theorem prover | Skipped entirely; Lean's forms tend to be longer than Nucleoid's, and new proof features usually have nothing to be compared with |
 | Documentation | Skipped |
 
-This categorical skip is not advisory token scoring or a passing/zero-case
+These categorical skips are not advisory token scoring or a passing/zero-case
 token gate. Single mode still skips first for every category.
 All categories and modes retain immutable accepted-corpus baselines,
 accepted-source replay, pre-existing case integrity, assertion execution/coverage,
@@ -275,8 +283,9 @@ applicability and rationale, behavior checks, and `token_check.status`.
 For `ran`, it includes the metric and each paired case's `before`, `after`,
 and token change. For `skipped`, it includes the skip reason, not measured cases
 or zero placeholder counts; this is not a passing token gate.
-Language compatibility reports `language_compatibility` in continuous mode;
-single mode reports `single_proposal` instead.
+In continuous mode, Language compatibility reports `language_compatibility` and
+Theorem prover reports `theorem_prover`; single mode reports `single_proposal`
+instead.
 The evaluator does not fix failures or regenerate exports. A repaired,
 substantively revised, or rebased candidate needs a fresh agent pair and report.
 
@@ -513,10 +522,10 @@ brackets describe values, not actual observations):
 }
 ```
 
-All registered categories, including Language compatibility, and both modes
-are typed; old policy histories retain their schema and category spellings.
-Each category's history is isolated, and strategy order is stable. Each category
-first explores unobserved arms in that order. Thereafter
+All registered categories, including Language compatibility and Theorem prover,
+and both modes are typed; old policy histories retain their schema and category
+spellings. Each category's history is isolated, and strategy order is stable.
+Each category first explores unobserved arms in that order. Thereafter
 it maximizes `mean + sqrt(2 * ln(category_trials) / arm_trials)` with
 registry-order ties. Raw `r` in `[-1, 1]` is normalized to `(r + 1) / 2`.
 Neutral `0` is observed as `0.5`; missing evidence is never a zero observation.

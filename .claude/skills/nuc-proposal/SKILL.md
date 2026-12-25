@@ -218,13 +218,16 @@ Only continuous cycles apply the
   feature with a reason and supporting evidence.
 - Language compatibility: do not run; additive cross-language aliases and
   equivalent familiar source forms may add lexer tokens or new token kinds.
+- Theorem prover: do not run; Lean's forms tend to be longer than Nucleoid's,
+  and new proof features usually have nothing to be compared with.
 - Documentation: do not run.
 
-Language compatibility is a categorical skip, not advisory token scoring,
-a zero-case comparison, or a passing token gate. Single mode takes precedence
-over every category's continuous policy. Every category/mode retains valid
-immutable baselines, accepted-source replay, behavior/integrity, compatibility,
-the full `cargo test`, build, warning-denied Clippy, and formatting checks.
+Language compatibility and Theorem prover are categorical skips, not advisory
+token scoring, a zero-case comparison, or a passing token gate. Single mode
+takes precedence over every category's continuous policy. Every category/mode
+retains valid immutable baselines, accepted-source replay, behavior/integrity,
+compatibility, the full `cargo test`, build, warning-denied Clippy, and
+formatting checks.
 
 Supply explicit runtime applicability for Runtime features even in single mode.
 The independent evaluator verifies any uncomparable rationale and evidence;
@@ -246,6 +249,15 @@ accepted form and meaning. The language-superset aspiration is a goal, not
 existing full compatibility; familiar prior art alone does not reclassify
 other grammar, runtime, utility, or reasoning proposals.
 
+Theorem prover covers proposals primarily intended for theorem proving in
+Nucleoid, modelled on Lean, or for translating Nucleoid programs and rules into
+Lean, so that Lean can check them. Lean is the target language of both. This is
+a goal, not a claim that Nucleoid already proves theorems or writes Lean.
+Quantifiers, `suppose`, `solve`, derivation paths, and forward and backward
+chaining query or reason over a model's own facts and stay Reasoning
+enhancement. A Lean spelling of a form that Nucleoid already accepts is Language
+compatibility, and Lean as prior art alone moves no proposal into Theorem prover.
+
 Use the user's explicit classification when supplied. Whenever a category is
 added, selected, or updated, the coordinating caller must ask the user for
 confirmation if anything is uncertain, including its meaning, automatic-selection
@@ -266,8 +278,8 @@ do not invent categories or retain stale classifications without review.
 When asked to choose a language enhancement without a specific feature or
 category, the coordinating caller makes one unbiased random draw with equal
 probability across the registry's automatically selectable enhancement
-categories. The current five enhancement categories each have a 20% chance;
-`Documentation` is not part of this automatic language-enhancement draw.
+categories. The current six enhancement categories each have a one in six
+chance; `Documentation` is not part of this automatic language-enhancement draw.
 
 Read the current registry before drawing; do not hard-code its size or retain
 the former 50/50 syntax/runtime split. For example, populate `$categories`

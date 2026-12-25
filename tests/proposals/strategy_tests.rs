@@ -11,12 +11,13 @@ const GENESIS: &str = r#"{
   "history": []
 }"#;
 
-const CATEGORIES: [Category; 6] = [
+const CATEGORIES: [Category; 7] = [
     Category::Syntax,
     Category::Runtime,
     Category::Utility,
     Category::Reasoning,
     Category::LanguageCompatibility,
+    Category::TheoremProver,
     Category::Documentation,
 ];
 
@@ -410,11 +411,10 @@ fn categories_are_independent_and_neutral_is_an_observation_not_absence() {
     }
 }
 
-#[test]
-fn language_compatibility_extends_histories_without_changing_old_categories() {
+fn assert_category_extends_histories(added: Category, label: &str) {
     let mut legacy = genesis();
     for category in CATEGORIES {
-        if category != Category::LanguageCompatibility {
+        if category != added {
             synthetic_observation(&mut legacy, category, 0.0);
         }
     }
@@ -422,18 +422,12 @@ fn language_compatibility_extends_histories_without_changing_old_categories() {
     let mut restored: Policy = serde_json::from_value(legacy_json.clone()).unwrap();
     restored.validate().unwrap();
     assert_eq!(serde_json::to_value(&restored).unwrap(), legacy_json);
-    assert_eq!(
-        restored.select(Category::LanguageCompatibility).unwrap(),
-        Strategy::ReuseFirst
-    );
-    synthetic_observation(&mut restored, Category::LanguageCompatibility, 0.0);
+    assert_eq!(restored.select(added).unwrap(), Strategy::ReuseFirst);
+    synthetic_observation(&mut restored, added, 0.0);
     assert_eq!(restored.history[..legacy.history.len()], legacy.history);
-    assert_eq!(
-        restored.select(Category::LanguageCompatibility).unwrap(),
-        Strategy::EvidenceFirst
-    );
+    assert_eq!(restored.select(added).unwrap(), Strategy::EvidenceFirst);
     for category in CATEGORIES {
-        if category != Category::LanguageCompatibility {
+        if category != added {
             assert_eq!(
                 restored.select(category).unwrap(),
                 legacy.select(category).unwrap()
@@ -444,11 +438,49 @@ fn language_compatibility_extends_histories_without_changing_old_categories() {
     let updated = serde_json::to_value(&restored).unwrap();
     assert_eq!(
         updated["history"][legacy.history.len()]["selection"]["input"]["category"],
-        "Language compatibility"
+        label
     );
     let reloaded: Policy = serde_json::from_value(updated).unwrap();
     reloaded.validate().unwrap();
     assert_eq!(reloaded, restored);
+}
+
+#[test]
+fn language_compatibility_extends_histories_without_changing_old_categories() {
+    assert_category_extends_histories(Category::LanguageCompatibility, "Language compatibility");
+}
+
+#[test]
+fn theorem_prover_extends_histories_without_changing_old_categories() {
+    assert_category_extends_histories(Category::TheoremProver, "Theorem prover");
+}
+
+#[test]
+fn saved_theorem_prover_reports_keep_their_skip_and_teach_only_their_category()
+-> Result<(), GateError> {
+    let session = TestSession::new()?;
+    let parent = session.initial()?;
+    let inputs = session.selection(
+        &parent,
+        "theorem-prover",
+        Category::TheoremProver,
+        ExecutionMode::Continuous,
+    )?;
+    let evaluation = session.report("theorem-prover", Some(&inputs), Scenario::Useful)?;
+    assert!(matches!(
+        evaluation.input.gate.token_check,
+        TokenCheck::Skipped {
+            reason: TokenSkipReason::TheoremProver
+        }
+    ));
+    let head = session.update("theorem-prover", &inputs, &evaluation)?;
+    for category in CATEGORIES {
+        assert_eq!(
+            head.input.stats(category)?.trials,
+            u64::from(category == Category::TheoremProver)
+        );
+    }
+    Ok(())
 }
 
 #[test]

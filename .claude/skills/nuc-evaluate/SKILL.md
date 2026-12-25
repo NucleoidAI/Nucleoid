@@ -138,12 +138,16 @@ Only continuous cycles apply the
 - Language compatibility: skipped entirely; additive cross-language aliases and
   equivalent familiar forms may add lexer tokens or new token kinds while
   preserving every accepted form and meaning.
+- Theorem prover: skipped entirely; Lean's forms tend to be longer than
+  Nucleoid's, and new proof features usually have nothing to be compared with.
 - Documentation: skipped.
 
 Language compatibility advances a language-superset goal, not an assertion of
-existing full compatibility. Its `language_compatibility` skip is not advisory
-token scoring, a zero-case comparison, or a passing token gate. Single mode
-still takes precedence with `single_proposal`, regardless of category.
+existing full compatibility, and Theorem prover sets a goal, not an assertion
+that Nucleoid already proves theorems or writes Lean. Their
+`language_compatibility` and `theorem_prover` skips are not advisory token
+scoring, a zero-case comparison, or a passing token gate. Single mode still
+takes precedence with `single_proposal`, regardless of category.
 Every category/mode retains accepted-source replay, the full `cargo test`,
 build, warning-denied Clippy, formatting, and the other independent checks.
 

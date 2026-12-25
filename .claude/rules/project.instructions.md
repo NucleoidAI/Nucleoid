@@ -15,14 +15,19 @@ placeholders instead.
 
 Design a minimal core grammar with minimum tokenized syntax, while aspiring to
 be a superset of programming languages, including Python, JavaScript/TypeScript,
-Kotlin, Go, Rust, Java, C# and C/C++. These are examples, not a fixed boundary.
-This is a goal, not a claim of full compatibility with every language.
+Kotlin, Go, Rust, Java, C#, C/C++ and Lean. These are examples, not a fixed
+boundary. This is a goal, not a claim of full compatibility with every language.
 
 Welcome additive cross-language aliases and equivalent familiar source forms,
 such as the already accepted `this`/`self` and `=>`/`->`, under the Language
 compatibility category. They need not reduce or preserve lexer-token counts;
 new syntax and token kinds may be introduced when appropriate. Keep every
 accepted form and meaning. The superset aspiration is not a hard constraint.
+
+Welcome theorem proving in Nucleoid, modelled on Lean, and the translation of
+Nucleoid programs and rules into Lean, so that Lean can check them, under the
+Theorem prover category. This too is a goal, not a claim that Nucleoid already
+proves theorems or writes Lean.
 
 Build a Rust implementation of Nucleoid. The crate is at the repository root (`Cargo.toml`, `src/`), and `nucleoid.spec.md` defines the behaviour it must implement.
 

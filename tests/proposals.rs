@@ -48,6 +48,8 @@ enum Category {
     Reasoning,
     #[serde(rename = "Language compatibility")]
     LanguageCompatibility,
+    #[serde(rename = "Theorem prover")]
+    TheoremProver,
     Documentation,
 }
 
@@ -59,6 +61,7 @@ impl Category {
             "Utility enhancement" => Ok(Self::Utility),
             "Reasoning enhancement" => Ok(Self::Reasoning),
             "Language compatibility" => Ok(Self::LanguageCompatibility),
+            "Theorem prover" => Ok(Self::TheoremProver),
             "Documentation" => Ok(Self::Documentation),
             _ => Err(GateError::Proposal(format!(
                 "unsupported Category {label:?}; confirm its registry and policy before evaluation"
@@ -148,6 +151,7 @@ impl EvaluationPolicy {
         }
         match self.category {
             Category::LanguageCompatibility => Some(TokenSkipReason::LanguageCompatibility),
+            Category::TheoremProver => Some(TokenSkipReason::TheoremProver),
             Category::Documentation => Some(TokenSkipReason::Documentation),
             Category::Runtime => match self.runtime {
                 RuntimeApplicability::NewFeature => Some(TokenSkipReason::NewRuntimeFeature),
@@ -176,6 +180,7 @@ fn required_rationale(variable: &str, value: Option<&str>) -> Result<String, Gat
 enum TokenSkipReason {
     SingleProposal,
     LanguageCompatibility,
+    TheoremProver,
     Documentation,
     NewRuntimeFeature,
     UncomparableRuntimeFeature,
@@ -1858,6 +1863,12 @@ fn replay_accepted_baseline_without_evaluation() -> Result<(), GateError> {
     Ok(())
 }
 
+const SKIPPED_CATEGORIES: [Category; 3] = [
+    Category::LanguageCompatibility,
+    Category::TheoremProver,
+    Category::Documentation,
+];
+
 fn policy_matrix() -> Vec<(EvaluationPolicy, Option<TokenSkipReason>)> {
     let categories = [
         (Category::Syntax, None, None),
@@ -1867,6 +1878,11 @@ fn policy_matrix() -> Vec<(EvaluationPolicy, Option<TokenSkipReason>)> {
             Category::LanguageCompatibility,
             None,
             Some(TokenSkipReason::LanguageCompatibility),
+        ),
+        (
+            Category::TheoremProver,
+            None,
+            Some(TokenSkipReason::TheoremProver),
         ),
         (
             Category::Documentation,
@@ -1954,17 +1970,16 @@ fn complete_mode_category_matrix_enforces_required_token_increases() {
     }
 }
 
-#[test]
-fn language_compatibility_reports_a_skip_without_measurements_or_token_limits() {
+fn assert_categorical_skip(category: Category, label: &str, continuous_reason: &str) {
     let before = [fixture("paired", "a = 1\nassert(a, 1)")];
     let after = [fixture("paired", "a = (1)\nassert(a, 1)")];
     assert!(count_tokens(&after[0]).unwrap() > count_tokens(&before[0]).unwrap());
     for (mode, reason) in [
-        ("continuous", "language_compatibility"),
+        ("continuous", continuous_reason),
         ("single", "single_proposal"),
     ] {
         let policy = EvaluationPolicy::from_inputs(
-            Category::LanguageCompatibility,
+            category,
             PolicyInputs {
                 mode: Some(mode),
                 ..PolicyInputs::default()
@@ -1977,8 +1992,8 @@ fn language_compatibility_reports_a_skip_without_measurements_or_token_limits() 
         assert_eq!(report.behavior.legacy_cases_passed, 1);
         assert_eq!(report.behavior.candidate_cases_passed, 1);
         let json = serde_json::to_value(&report).unwrap();
-        assert_eq!(json["proposal"]["category"], "Language compatibility");
-        assert_eq!(json["policy"]["category"], "Language compatibility");
+        assert_eq!(json["proposal"]["category"], label);
+        assert_eq!(json["policy"]["category"], label);
         assert_eq!(json["policy"]["mode"], mode);
         assert_eq!(json["policy"]["runtime"]["kind"], "not_applicable");
         assert_eq!(
@@ -1990,6 +2005,20 @@ fn language_compatibility_reports_a_skip_without_measurements_or_token_limits() 
         let restored: TokenCheck = serde_json::from_value(skipped.clone()).unwrap();
         assert_eq!(serde_json::to_value(restored).unwrap(), skipped);
     }
+}
+
+#[test]
+fn language_compatibility_reports_a_skip_without_measurements_or_token_limits() {
+    assert_categorical_skip(
+        Category::LanguageCompatibility,
+        "Language compatibility",
+        "language_compatibility",
+    );
+}
+
+#[test]
+fn theorem_prover_reports_a_skip_without_measurements_or_token_limits() {
+    assert_categorical_skip(Category::TheoremProver, "Theorem prover", "theorem_prover");
 }
 
 #[test]
@@ -2051,7 +2080,7 @@ fn runtime_noncomparison_requires_validated_reason_and_evidence() {
 
 #[test]
 fn invalid_policy_inputs_never_select_a_skip() {
-    for category in [Category::Documentation, Category::LanguageCompatibility] {
+    for category in SKIPPED_CATEGORIES {
         for mode in [
             Some(""),
             Some("Single"),
@@ -2084,15 +2113,20 @@ fn invalid_policy_inputs_never_select_a_skip() {
                 .is_err()
             );
         }
-        for category in [Category::Documentation, Category::LanguageCompatibility] {
-            for runtime in [Some("new_feature"), Some("existing_comparable")] {
+        for category in SKIPPED_CATEGORIES {
+            for (runtime, reason, evidence) in [
+                (Some("new_feature"), None, None),
+                (Some("existing_comparable"), None, None),
+                (Some("existing_uncomparable"), Some("reason"), Some("trace")),
+            ] {
                 assert!(
                     EvaluationPolicy::from_inputs(
                         category,
                         PolicyInputs {
                             mode,
                             runtime,
-                            ..PolicyInputs::default()
+                            reason,
+                            evidence,
                         },
                     )
                     .is_err()
@@ -2124,6 +2158,7 @@ fn invalid_policy_inputs_never_select_a_skip() {
         (Category::Syntax, None),
         (Category::Documentation, None),
         (Category::LanguageCompatibility, None),
+        (Category::TheoremProver, None),
         (Category::Runtime, Some("new_feature")),
         (Category::Runtime, Some("existing_comparable")),
     ] {
@@ -2151,6 +2186,7 @@ fn registered_category_labels_round_trip_without_changing_legacy_spellings() {
         ("Utility enhancement", Category::Utility),
         ("Reasoning enhancement", Category::Reasoning),
         ("Language compatibility", Category::LanguageCompatibility),
+        ("Theorem prover", Category::TheoremProver),
         ("Documentation", Category::Documentation),
     ] {
         assert_eq!(Category::from_label(label).unwrap(), category);
@@ -2160,7 +2196,13 @@ fn registered_category_labels_round_trip_without_changing_legacy_spellings() {
         assert_eq!(serde_json::to_value(category).unwrap(), json);
         assert_eq!(serde_json::from_value::<Category>(json).unwrap(), category);
     }
-    for invalid in ["Language Compatibility", "language_compatibility", "Other"] {
+    for invalid in [
+        "Language Compatibility",
+        "language_compatibility",
+        "Theorem Prover",
+        "theorem_prover",
+        "Other",
+    ] {
         assert!(Category::from_label(invalid).is_err());
         assert!(serde_json::from_value::<Category>(serde_json::json!(invalid)).is_err());
     }
@@ -2231,7 +2273,7 @@ fn category_parsing_uses_complete_line_fences_not_inline_backticks() {
 fn a_policy_cannot_override_the_proposals_category() {
     let cases = [fixture("paired", "assert(1, 1)")];
     let baseline = capture(FIXTURE_REVISION.to_string(), &cases).unwrap();
-    for category in [Category::Documentation, Category::LanguageCompatibility] {
+    for category in SKIPPED_CATEGORIES {
         let policy = EvaluationPolicy::from_inputs(category, PolicyInputs::default()).unwrap();
         assert!(compare(&baseline, fixture_proposal(), policy, &cases, &cases).is_err());
     }
