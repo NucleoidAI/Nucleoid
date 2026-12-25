@@ -534,8 +534,11 @@ color that none of the dataset's pairs shows. Each of the three ends its rules
 with `if $Object.kind is unknown:` and the body `$Object.volume is 0`, so that
 object keeps its position, box, and color but no cell, as
 `dataset.25d8a9c8.json` empties a cleared row, and its output mask and the use
-case's output are empty. The rules of every other puzzle dataset compare no
-object's color with a training color, and none of them has a use case.
+case's output are empty. `dataset.b1948b0a.json` compares colors as well, to
+select each object's kind, and ends its rules the same way. It has no use
+case, which a dataset gets only at the user's request. The rules of every
+other puzzle dataset compare no object's color with a training color, and of
+those only `dataset.27a28665.json` has a use case.
 `document()` includes a puzzle's own dataset in that puzzle's
 runs, so a run of a puzzle that has a dataset receives its expected test
 output in the few-shot context. That is intended: the datasets are being
@@ -643,9 +646,9 @@ and the two counts of a band in `dataset.746b3537.json`, `color_count` and
 kinds below describe. In [the dataset grammar](arc.ebnf), a list literal in a
 constructor argument has at least two items, including in nested lists.
 
-This paragraph holds for thirty-five of the 37 datasets; the next ones
-describe `dataset.27a28665.json` and `dataset.746b3537.json`, whose rules
-select the kind.
+This paragraph holds for thirty-five of the 38 datasets; the next ones
+describe `dataset.27a28665.json`, `dataset.746b3537.json` and
+`dataset.b1948b0a.json`, whose rules select the kind.
 Every class takes `kind: str = 'default'` first. The constructor starts with
 `this.kind is kind`, then assigns `x`, `y`, `width`, `height`, `orientation`,
 `volume` and any descriptive properties in parameter order. The default names
@@ -710,11 +713,30 @@ $Object.kind is l9100 if $Object.color_count is 1 and $Object.piece_count is 1 e
 With a single kind, the selection and the fallback are the two branches of one
 conditional value. Neither has to come first, so the dataset's rules give the
 same states in every order, where those of `dataset.27a28665.json` depend on
-the fallback's place. No other dataset selects its kinds by rule.
+the fallback's place.
+
+`dataset.b1948b0a.json`, of 25-Dec-2026, selects its kinds by rule from the
+start. The user asked that an object's properties decide its kind and that
+validation rules follow, so its declarations decide the kind, validate it, and
+then transform the object by it. Each of its pairs holds two sorts of object, a
+region that the output repaints and one that it keeps. Only their color tells
+them apart, so the class asks for it, and after the fallback one selection for
+each kind reads it:
+
+```nuc
+if $Object.color@first is 6:
+    $Object.kind is l3397
+```
+
+The selection reads `color` with `@first` because the transformation rewrites
+it. The case that takes the cells of an `unknown` region has to follow both
+selections: every region is `unknown` until a selection has run, and a
+class-level `if` keeps its effect when its condition later turns false. No
+other dataset selects its kinds by rule.
 
 A dataset has a validation rule only when its transformation depends on an
 assumption that a correctly measured object can still break. Fourteen of the
-37 datasets have one. It opens their `declarations` as a class-level `if`
+38 datasets have one. It opens their `declarations` as a class-level `if`
 without a kind guard and throws when an input object breaks the assumption;
 only in `dataset.746b3537.json` does it follow the rules that settle the kind.
 For example, a block must reach the edge that its mirror image lies against:
@@ -742,7 +764,7 @@ third is a descriptive list that a rule reads: `dataset.25d8a9c8.json`,
 The solver measures `volume` from the object's cells but cannot measure these
 lists.
 
-The other twenty-three datasets, the four genesis datasets among them, have no
+The other twenty-four datasets, the four genesis datasets among them, have no
 validation rule, because a check there would state no such assumption. At the
 user's request, a dataset never gets a rule merely to have one. A check that
 could never fail is left out: the solver measures `x`, `y`, `width`, `height`
@@ -756,10 +778,10 @@ for an object of another kind, which otherwise keeps its input state or, as
 transforms each object on its own needs no relation between objects, and a
 property that no rule reads needs no bound.
 
-`dataset.27a28665.json`, one of the twenty-three, has a kind validation
+`dataset.27a28665.json`, one of the twenty-four, has a kind validation
 instead, since 24-Dec-2026. It is the second step of the user's idea to
-verify a description without its pixels, tried on this dataset alone, as the
-first step was: the model says what an object has, the rules decide what it
+verify a description without its pixels, begun on this dataset, as the first
+step was: the model says what an object has, the rules decide what it
 is, and the kind they find has to fit what the solver measures. The dataset's
 four kinds differ in nothing that the solver measures: every block is a 3 by
 3 box of 5 cells. So the class asks three counts of a block's cells that the
@@ -826,7 +848,26 @@ others. The first rule asks for `is not l9100` instead of `is unknown` because
 an implementation that leaves a count out gives the kind `null`, which is
 neither. The second holds a band to what the solver measures, so an object
 that is said to be one piece and is not is refused as well. The dataset's
-paragraph below says which mistakes the two rules find. No other dataset has a
+paragraph below says which mistakes the two rules find.
+
+`dataset.b1948b0a.json`, one of the twenty-four, has a kind validation between
+its selections and its transformation:
+
+```nuc
+if $Object.kind is not unknown and $Object.volume@first is canvas_width * canvas_height:
+    throw 'Region {{$Object.id}} of kind {{$Object.kind}} must leave part of the canvas to the other color'
+```
+
+Both of its kinds are regions of a mosaic of two colors that fills the canvas,
+so a region of either kind leaves some cells to the other. The recoloring needs
+that, because it gives all of an object's cells one color. An object that
+covers the whole canvas is the mosaic itself, described in the color of one of
+its regions, and without the rule that description turns every cell red, or
+none. The rule holds the volume against the canvas rather than against the
+object's own box, because a true region may fill its box, as a single cell
+does. `agentic` refuses the same object before any rule runs: it compares a
+`color` given as a number with the colors of the object's cells. A region that
+stays `unknown` is not validated, and it is not drawn. No other dataset has a
 kind validation.
 
 A validation rule checks the input value with `@first` if a later rule changes
@@ -860,8 +901,9 @@ the item words of [NUC 95](../docs/nuc-0095.md) read the same way, so every
 implementation that names its kind passes it as a bare word, as in
 `kind=l9100` or
 `kind=unknown`, which the kind guards compare as whole right operands, as in
-`if $Object.kind is l1707:`. The rules of `dataset.27a28665.json`, which
-select the kind, assign it as a bare word as well, as in
+`if $Object.kind is l1707:`. The rules of `dataset.27a28665.json` and
+`dataset.b1948b0a.json`, which select the kind, assign it as a bare word as
+well, as in
 `$Object.kind is l2404` and `$Object.kind is unknown`, and both branches of the
 conditional value in `dataset.746b3537.json` are bare words, which
 [NUC 94](../docs/nuc-0094.md) reads.
@@ -3038,6 +3080,75 @@ cells, the block, the T, and the C. The test pair follows the training pairs at
 the same level and is annotated by the same rules. The kinds of the guard and of
 the implementations are bare words, so the class default `'default'` is the
 dataset's only quote.
+
+`dataset.b1948b0a.json` annotates the three original training pairs from
+`data\training\b1948b0a.json`, in order, followed by its test pair, in the
+single canonical `dataset\dataset.b1948b0a.json`, eight region instances in
+total, two per pair. Every input and output retains its original canvas, colors,
+and positions: 3 by 4, 6 by 4, and 3 by 6 in the training pairs and 4 by 4 in
+the test pair, rows by columns, and no grid has a zero cell. Each input is a
+mosaic of the same two colors, 6 and 7, that fills its canvas. Each output turns
+every color-6 cell red, color 2, and keeps every color-7 cell. The whole mosaic,
+the figure seen first, does not change as one: a single mosaic object could
+state the change only as the change of one of its parts, and all objects would
+be of one sort. The objects are therefore the two color regions that the mosaic
+is made of, as in `dataset.c8f0f002.json`: each object is all the cells of one
+color, whether or not they touch, listed in reading order of each color's first
+cell: 6 and 6 cells of colors 6 and 7 in the first training pair; 13 and 11 of
+colors 7 and 6 in the second; 10 and 8 of colors 7 and 6 in the third; and 7
+and 9 of colors 6 and 7 in the test pair. The class takes no `kind`: it takes
+`x`, `y`, `width`, `height`, `orientation`, and `volume`, then `color` as its
+only descriptive scalar, with no parts list, output color, or canvas size. No
+implementation names a kind, as in
+`x=0, y=0, width=4, height=3, orientation=0, volume=6, color=6` for the color-6
+region of the first training input. The rules decide the kind from the region's
+color. After the fallback `$Object.kind is unknown`,
+`if $Object.color@first is 6:` selects `l3397`, the region that is repainted,
+and `if $Object.color@first is 7:` selects `l9389`, the region that stays.
+Nothing else tells the two apart. In every pair both have the same box, the
+whole canvas, and orientation 0. Both have 6 cells in the first training pair,
+so it is neither the smaller nor the larger region that changes. The first cell
+of the canvas belongs to the repainted region in the first training pair and to
+the other one in the second and third. The two kinds say what a region is in its
+mosaic, not its geometry, which is the same for both, so neither takes `l9100`,
+the kind of the regions in the original pairs of `dataset.c8f0f002.json`.
+The kind validation follows the selections: a region of either kind that covers
+the whole canvas throws
+`'Region {{$Object.id}} of kind {{$Object.kind}} must leave part of the canvas to the other color'`,
+as the paragraphs on validation above describe. In the training pairs a region
+leaves 6 to 13 cells to the other.
+Two cases transform the regions, and both read the live kind.
+`if $Object.kind is l3397:` with the body `$Object.color is 2` turns the
+repainted region red. The region that stays needs no case, because it keeps its
+color. A region in any other color, or one whose implementation leaves the color
+out, fits no selection and stays `unknown`. An unknown object is not drawn, so
+`if $Object.kind is unknown:` with the body `$Object.volume is 0` leaves it no
+cell. No pair holds such a region. That last case has to follow both selections,
+and the fallback has to precede them, while the validation and the recoloring
+may stand anywhere among the declarations. Each region changes on its own,
+whatever the other one is, so no population operation appears, and the states
+are the same in every instance order, with the rules declared before or after
+the instances. The training pairs alone also fit reading each edge-connected
+piece as an object, 5, 9, and 7 pieces, because the rules read only a piece's
+color, and, because every training grid holds the same two colors, turning red
+every region that is not color 7. The rules take each color as one region, the
+unit in which the output changes, and name the one color that changes, choices
+fixed from the training pairs before the test pair was read. The rules create
+one property, `kind`, and leave `x`, `y`, `width`, `height`, `orientation`, and
+`volume` unchanged, since a region keeps its cells when it is repainted, so an
+output state differs from its input state in `kind` and, for a repainted region,
+in `color`. Native snapshots start with the pair's `canvas_width` and
+`canvas_height`, and output snapshots are captured with all of the same pair's
+implementations together, followed by `Object[:]`. Input masks retain each
+pair's full-size input canvas and output masks the complete output, each padded
+with `0` outside its region; merging them reproduces each pair's input and
+output. `output_value.x` and `output_value.y` record the region's origin,
+unchanged from its input. `output_canvas` is `EXACT` because each output keeps
+its input's canvas; with no zero cell to crop, `FIT` would frame the same grids.
+Orientation is 0 in both states, because a region of scattered cells points
+nowhere and none is turned. The test pair follows the training pairs at the same
+level and is annotated by the same rules. The kinds are bare words and the class
+has no default, so the validation's message is the dataset's only quote.
 
 `dataset.c8f0f002.json` annotates the three original training pairs from
 `data\training\c8f0f002.json`, in order, followed by its test pair and, at
