@@ -28459,6 +28459,29 @@ fn preserves_small_changes_with_log1p_and_expm1() {
 # return: 1"#);
 }
 
+/// Nucleoid tracks input junctions through equal-valued rewiring
+#[rustfmt::skip]
+#[test]
+fn tracks_input_junctions_through_equal_valued_rewiring() {
+    let mut run = runner();
+    run("price = 7");
+    run("fee = 1");
+    run("total = price + fee");
+    run("receipt = total * 10");
+    run("joins = why receipt |> junctions |> nodes");
+    assert_eq!(run("joins"), serde_json::json!(["total"]));
+    run("total = price + 1");
+    assert_eq!(run("receipt"), 80);
+    assert_eq!(run("joins"), serde_json::json!([]));
+    run("receipt = total * 10 + fee");
+    assert_eq!(run("joins"), serde_json::json!(["receipt"]));
+    run("total = price + fee");
+    assert_eq!(run("joins"), serde_json::json!(["receipt", "total"]));
+    run(r#"1
+
+# return: 1"#);
+}
+
 /// Nucleoid keeps base ten exponentiation reactive
 #[rustfmt::skip]
 #[test]

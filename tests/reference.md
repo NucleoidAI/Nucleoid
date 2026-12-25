@@ -2201,6 +2201,23 @@ assert(steps, [])
 1
 # return: 1
 ---
+# Input junctions count dependencies beyond a depth limit
+
+units = 4
+price = 3
+cost = units * price
+tax = 2
+bill = cost + tax
+limit = 0
+groups = (why bill |> depth(limit) |> junctions).map(.from)
+assert(groups, [["cost", "tax"]])
+limit = 1
+assert(groups, [["cost", "tax"], ["units", "price"]])
+cost = units * 3
+assert(groups, [["cost", "tax"]])
+1
+# return: 1
+---
 # Nucleoid totals lists and populations with sum
 
 scores = [3, 4, 5]

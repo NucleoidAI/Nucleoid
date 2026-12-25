@@ -1667,6 +1667,35 @@ assert(trace, ["subtotal"])
   and distances. See the
   [root contract](nucleoid.spec.md#intermediate-steps-of-reasoning-selections).
 
+## Input junctions of reasoning selections
+
+**Trace charges that combine independent inputs**
+
+```nuc
+net = 100
+shipping = 5
+due = net + shipping
+pair = due + due
+tax = 2
+charge = pair + tax
+amounts = affects net |> junctions |> holds
+assert(amounts, [105, 212])
+shipping = 10
+assert(amounts, [110, 222])
+due = net + net
+assert(amounts, [402])
+1
+# return: 1
+```
+
+- `affects net |> junctions` keeps the calculations that combine at
+  least two recorded inputs. `shipping` and `tax` count even though
+  neither depends on `net`. Reading `due` twice gives `pair` only one
+  input.
+- When `due` starts reading only `net`, the live query drops it. `charge`
+  still combines `pair` and `tax`. See [NUC 263](docs/nuc-0263.md) and
+  the [root contract](nucleoid.spec.md#input-junctions-of-reasoning-selections).
+
 ## List and population sums
 
 **Sums keep totals live as instances change**

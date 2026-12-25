@@ -71,6 +71,7 @@ use crate::lang::ast::{
 use crate::reasoning::Stage;
 use at_variable::Rejection;
 use braces::{Memos, Origin};
+use expression::StageReading;
 use implicit::Targets;
 use is_assignment::Items;
 use list::ListSeparators;
@@ -178,11 +179,10 @@ enum Lists {
     Comprehensions,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Intermediates {
-    Absent,
-    Encountered,
-    Read,
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct StageReadings {
+    intermediates: StageReading,
+    junctions: StageReading,
 }
 
 struct Parser {
@@ -192,7 +192,7 @@ struct Parser {
     list_separators: ListSeparators,
     object_values: ObjectValues,
     additional_stage: Option<Stage>,
-    intermediates: Intermediates,
+    stage_readings: StageReadings,
     position: usize,
     depth: usize,
     context: ExpressionContext,
@@ -290,7 +290,7 @@ impl Parser {
             list_separators: ListSeparators::Commas,
             object_values: ObjectValues::Colons,
             additional_stage: None,
-            intermediates: Intermediates::Absent,
+            stage_readings: StageReadings::default(),
             position: 0,
             depth: 0,
             context: ExpressionContext::Ordinary,

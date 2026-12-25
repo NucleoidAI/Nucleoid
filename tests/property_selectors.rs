@@ -879,6 +879,7 @@ fn the_appended_cases_use_selectors_and_run_every_assertion() {
     let appended: Vec<&str> = SPEC_TITLES
         .into_iter()
         .chain([REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE])
+        .chain(["Input junctions count dependencies beyond a depth limit"])
         .collect();
     let mut cases = 0;
     let mut assertions = 0;
@@ -902,6 +903,6 @@ fn the_appended_cases_use_selectors_and_run_every_assertion() {
             .count();
         assert_eq!(matching, 1, "{title}");
     }
-    assert_eq!(assertions, 37);
-    assert_eq!(cases, 1801);
+    assert_eq!(assertions, 40);
+    assert_eq!(cases, 1804);
 }

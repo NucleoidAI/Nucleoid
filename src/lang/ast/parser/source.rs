@@ -1,10 +1,11 @@
 mod closing;
 
 use super::braces::Origin;
+use super::expression::StageReading;
 use super::primary::ObjectValues;
 use super::run::Run;
 use super::searches::Header;
-use super::{Intermediates, Parser, furthest};
+use super::{Parser, StageReadings, furthest};
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::lexer::Token;
 use crate::lang::ast::parser::list::ListSeparators;
@@ -17,18 +18,43 @@ impl Parser {
 
     pub(super) fn attempt<T>(&mut self, parse: impl Fn(&mut Self) -> Result<T>) -> Result<T> {
         let line_breaks = self.line_breaks.clone();
-        let failed = match self.attempt_sequence(&parse, &line_breaks) {
-            Err(error) if self.intermediates == Intermediates::Encountered => error,
-            result => return result,
+        let original = match self.attempt_sequence(&parse, &line_breaks) {
+            Ok(parsed) => return Ok(parsed),
+            Err(error) => error,
         };
+        if self.stage_readings.intermediates == StageReading::Encountered {
+            let readings = StageReadings {
+                intermediates: StageReading::Read,
+                ..self.stage_readings
+            };
+            if let Ok(parsed) = self.retry_stages(&parse, &line_breaks, readings) {
+                return Ok(parsed);
+            }
+        }
+        if self.stage_readings.junctions != StageReading::Encountered {
+            return Err(original);
+        }
+        let both = StageReadings {
+            intermediates: StageReading::Read,
+            junctions: StageReading::Read,
+        };
+        self.retry_stages(&parse, &line_breaks, both)
+            .map_err(|_| original)
+    }
+
+    fn retry_stages<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+        stage_readings: StageReadings,
+    ) -> Result<T> {
         *self = Parser {
-            line_breaks: line_breaks.clone(),
-            intermediates: Intermediates::Read,
+            line_breaks: line_breaks.to_vec(),
+            stage_readings,
             solve_header: Header::Absent,
             ..self.renewed()
         };
-        self.attempt_sequence(&parse, &line_breaks)
-            .map_err(|_| failed)
+        self.attempt_sequence(parse, line_breaks)
     }
 
     fn attempt_sequence<T>(

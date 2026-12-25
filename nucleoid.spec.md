@@ -41273,6 +41273,24 @@ assert(Math.round(growth * 1000), 649)
 1
 # return: 1
 ---
+# Nucleoid tracks input junctions through equal-valued rewiring
+
+price = 7
+fee = 1
+total = price + fee
+receipt = total * 10
+joins = why receipt |> junctions |> nodes
+assert(joins, ["total"])
+total = price + 1
+assert(receipt, 80)
+assert(joins, [])
+receipt = total * 10 + fee
+assert(joins, ["receipt"])
+total = price + fee
+assert(joins, ["receipt", "total"])
+1
+# return: 1
+---
 # Nucleoid keeps base ten exponentiation reactive
 power = 2
 scale = Math.exp10(power)
@@ -42809,6 +42827,43 @@ assert(solo.map(s -> s.node), ["alone"])
   once with that stage enabled, including in its probes and interpolations.
   A failed retry returns the original error. A `{{...}}` string group
   keeps its own earlier grammar: `"{{model |> intermediates}}"` is text.
+
+## Input junctions of reasoning selections
+
+- [NUC 263](docs/nuc-0263.md) adds `SELECTION |> junctions`. Select the
+  source once. Keep each step with at least two recorded direct inputs:
+  the length of its `from` list, as counted by
+  [indegrees](#input-counts-of-reasoning-selections), is at least two.
+  Count the whole list even when `depth`, a filter or the walk itself
+  leaves out the input steps.
+- Two input names with equal values count separately. Reading the same
+  input twice does not give it two entries. Do not count paths, transitive
+  dependencies or names in the text of the rule that it did not read.
+- Return a selection, not a projection. Keep the retained steps in order
+  with their identity, `node`, `holds`, `rule`, `state`, `from`, distance
+  and last walk direction. Subsequent stages operate on this selection.
+  A stored list of records stays data. An undefined selection, such as
+  one produced by `depth(null)`, stays undefined.
+- Preserve the source's value reads and shape observations, including
+  those of rejected steps. A live query can gain or lose junctions on
+  equal-valued rewiring, as in `Nucleoid tracks input junctions through
+  equal-valued rewiring`. An empty result, an empty model and a missing
+  property keep their subscriptions. Rollback restores the result and
+  its observations. The filter performs no additional graph walk.
+- `junctions` is an ordinary identifier except in the pipeline stage.
+  A local, parameter, variable, function or class binding shadows it with
+  `TypeError("junctions is not an operation")` before source selection.
+  The usual stage checks, source errors and projection boundaries apply:
+  `missing |> junctions` without a binding for `missing` raises
+  `ReferenceError("missing is not defined")`, and
+  `why e |> nodes |> junctions` raises `TypeError("Cannot explain e|>why|>nodes")`.
+- Keep every earlier successful parse, including run-time failures and
+  ignored trailing tokens. Only after the full sequence, including the
+  `intermediates` retry where applicable, fails having encountered
+  `junctions` as a stage, retry once with both filters enabled throughout
+  the sequence, probes and interpolations. If it fails, keep the original
+  diagnostic. Mustache groups keep their earlier grammar. There is no new
+  prefix, call, keyword, token kind or limit.
 
 ## Reusable compiled programs
 

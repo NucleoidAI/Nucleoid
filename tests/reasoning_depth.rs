@@ -26,6 +26,7 @@ const SPEC_TITLES: [&str; 8] = [
 const REFERENCE_TITLE: &str = "Nucleoid limits explanations to direct causes with depth";
 const README_TITLE: &str = "Depth keeps an alarm's explanation to its direct causes";
 const EXAMPLES_TITLE: &str = "Depth keeps the direct effects of a part's cost in view";
+const JUNCTION_TITLE: &str = "Input junctions count dependencies beyond a depth limit";
 
 const BANNER: &str = "🌿 Nucleoid - Logic Language for World Models\n🌎 Inspired by Nature\nType .help for available commands.\n";
 
@@ -192,7 +193,9 @@ fn documents() -> [Vec<common::Case>; 4] {
 }
 
 fn is_appended(title: &str) -> bool {
-    SPEC_TITLES.contains(&title) || [REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE].contains(&title)
+    SPEC_TITLES.contains(&title)
+        || [REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE].contains(&title)
+        || title == JUNCTION_TITLE
 }
 
 #[test]
@@ -203,6 +206,7 @@ fn appended_document_cases_run_every_assertion() {
         .map(|title| (&spec, *title, None))
         .chain([
             (&reference, REFERENCE_TITLE, Some("[41,36,5]")),
+            (&reference, JUNCTION_TITLE, Some("1")),
             (&readme, README_TITLE, None),
             (&examples, EXAMPLES_TITLE, Some("[2,17,30]")),
         ]);
@@ -220,7 +224,7 @@ fn appended_document_cases_run_every_assertion() {
             .unwrap_or_else(|reason| panic!("{title}: {reason}"));
         assertions += count;
     }
-    assert_eq!(assertions, 55);
+    assert_eq!(assertions, 58);
 }
 
 #[test]
@@ -249,8 +253,8 @@ fn no_earlier_document_case_writes_a_depth_stage() {
         assert_eq!(uses, is_appended(&case.title), "{}", case.title);
         with_depth += usize::from(uses);
     }
-    assert_eq!(with_depth, 11);
-    assert_eq!(cases, 1801);
+    assert_eq!(with_depth, 12);
+    assert_eq!(cases, 1804);
 }
 
 #[test]

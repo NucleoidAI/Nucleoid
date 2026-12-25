@@ -1,8 +1,8 @@
 use super::braces::MemberAssignments;
 use super::is_assignment::Branches;
 use super::{
-    CompoundOp, EXPRESSIONS_TOO_DEEP, ExpressionContext, Intermediates, MAX_CHAIN, MAX_NESTING,
-    Parser, PythonCondition,
+    CompoundOp, EXPRESSIONS_TOO_DEEP, ExpressionContext, MAX_CHAIN, MAX_NESTING, Parser,
+    PythonCondition,
 };
 use crate::error::{Error, Result};
 use crate::lang::ast::lexer::{Keyword, Token};
@@ -54,6 +54,24 @@ impl CompoundOp {
             },
             CompoundOp::Member => value,
         }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum StageReading {
+    #[default]
+    Absent,
+    Encountered,
+    Read,
+}
+
+impl StageReading {
+    fn encounter(&mut self, stage: Stage) -> Option<Stage> {
+        if *self == Self::Read {
+            return Some(stage);
+        }
+        *self = Self::Encountered;
+        None
     }
 }
 
@@ -351,11 +369,13 @@ impl Parser {
             return None;
         };
         if name == Stage::Intermediates.as_str() {
-            if self.intermediates == Intermediates::Read {
-                return Some(Stage::Intermediates);
-            }
-            self.intermediates = Intermediates::Encountered;
-            return None;
+            return self
+                .stage_readings
+                .intermediates
+                .encounter(Stage::Intermediates);
+        }
+        if name == Stage::Junctions.as_str() {
+            return self.stage_readings.junctions.encounter(Stage::Junctions);
         }
         pipeline_stage(name)
             .or_else(|| self.additional_stage.filter(|stage| stage.as_str() == name))

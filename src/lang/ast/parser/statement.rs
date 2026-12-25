@@ -400,7 +400,7 @@ impl Parser {
         self.line_starts = probe.line_starts;
         self.mustaches = probe.mustaches;
         self.memos = probe.memos;
-        self.intermediates = probe.intermediates;
+        self.stage_readings = probe.stage_readings;
         parsed
     }
 

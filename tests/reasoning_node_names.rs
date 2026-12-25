@@ -25,6 +25,7 @@ const INTERMEDIATE_TITLES: [&str; 2] = [
     "Nucleoid tracks intermediate steps as the ends of the model change",
     "An explanation can show just the intermediate calculations",
 ];
+const JUNCTION_TITLE: &str = "Nucleoid tracks input junctions through equal-valued rewiring";
 
 const CHAIN: &str = "a = 1\nb = a + 2\nc = b * 2\n";
 
@@ -227,6 +228,7 @@ fn is_appended(title: &str) -> bool {
     SPEC_TITLES.contains(&title)
         || [REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE].contains(&title)
         || INTERMEDIATE_TITLES.contains(&title)
+        || title == JUNCTION_TITLE
 }
 
 fn writes_nodes(source: &str) -> bool {
@@ -407,6 +409,7 @@ fn only_the_appended_cases_write_nodes_and_they_run_every_assertion() {
         .into_iter()
         .chain([REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE])
         .chain(INTERMEDIATE_TITLES)
+        .chain([JUNCTION_TITLE])
     {
         let matching = documents
             .iter()
@@ -415,8 +418,8 @@ fn only_the_appended_cases_write_nodes_and_they_run_every_assertion() {
             .count();
         assert_eq!(matching, 1, "{title}");
     }
-    assert_eq!(assertions, 32);
-    assert_eq!(cases, 1801);
+    assert_eq!(assertions, 37);
+    assert_eq!(cases, 1804);
 }
 
 #[test]

@@ -30,6 +30,7 @@ pub enum Stage {
     Isolated,
     Entries,
     Intermediates,
+    Junctions,
 }
 
 impl Stage {
@@ -60,7 +61,8 @@ impl Stage {
             | Stage::Distances
             | Stage::Isolated
             | Stage::Entries
-            | Stage::Intermediates => None,
+            | Stage::Intermediates
+            | Stage::Junctions => None,
         }
     }
 
@@ -80,7 +82,8 @@ impl Stage {
             | Stage::Origins
             | Stage::Outcomes
             | Stage::Isolated
-            | Stage::Intermediates => None,
+            | Stage::Intermediates
+            | Stage::Junctions => None,
         }
     }
 
@@ -102,6 +105,7 @@ impl Stage {
             Stage::Isolated => "isolated",
             Stage::Entries => "entries",
             Stage::Intermediates => "intermediates",
+            Stage::Junctions => "junctions",
         }
     }
 }
@@ -129,6 +133,12 @@ pub struct Step {
     pub rule: String,
     pub state: StepState,
     pub from: Vec<NodeKey>,
+}
+
+impl Step {
+    fn is_junction(&self) -> bool {
+        self.from.len() >= 2
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -331,6 +341,10 @@ impl Runtime {
             Stage::Outcomes => self.ended(selection, End::Outcomes),
             Stage::Isolated => self.ended(selection, End::Isolated),
             Stage::Intermediates => self.ended(selection, End::Intermediates),
+            Stage::Junctions => {
+                selection.steps.retain(Step::is_junction);
+                selection
+            }
             Stage::Nodes
             | Stage::Holds
             | Stage::Edges
@@ -354,6 +368,7 @@ impl Runtime {
             Stage::Outcomes => self.ranked_ends(ranked, End::Outcomes),
             Stage::Isolated => self.ranked_ends(ranked, End::Isolated),
             Stage::Intermediates => self.ranked_ends(ranked, End::Intermediates),
+            Stage::Junctions => ranked.retained(|step, _| step.is_junction()),
             Stage::Nodes
             | Stage::Holds
             | Stage::Edges
