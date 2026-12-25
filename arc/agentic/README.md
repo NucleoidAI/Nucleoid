@@ -14,14 +14,16 @@ by [Qwen Code](https://github.com/QwenLM/qwen-code):
   test objects as their output states describe them, and the program
   composes the prediction.
 
-Between learning and predicting, the agent can also **synthesize**: the
+Between learning and predicting, the agent also **synthesizes**: the
 workbench moves and turns the objects of a training pair, and the agent
-applies its world model to those copies as it will to the test input.
+applies its world model to those copies as it will to the test input. At
+least one such pair has to pass.
 
 The program no longer calls a model. It offers a **workbench**: eleven tools
 that hold the puzzle, run Nucleoid, measure, check, synthesize and compose.
 The agent decides which tool to use next, reads what does not agree with the
-puzzle yet, and goes back as far as it needs to.
+puzzle yet, and goes back as far as it needs to. The workbench keeps
+[the loop](#the-loop): the order of the steps, and how often each may fail.
 
 ```
  arc.ts ─► flow ─► conductor ─► coding agent ─► model
@@ -62,13 +64,14 @@ harness runs the agent; `conductor.use` in `arc.config.json` holds
 | `bun --no-env-file run lint`                        | Checks with ESLint and Prettier                       |
 | `bun --no-env-file run format`                      | Formats with Prettier                                 |
 
-| Option                    | Meaning                                                           |
-| ------------------------- | ----------------------------------------------------------------- |
-| `--config <file>`         | Another configuration file than `arc.config.json`                 |
-| `--conductor <name>`      | Another harness: `opencode`, `pi` or `qwen-code`                  |
-| `--model <provider/name>` | Another model, as the harness's file in `agent/` names it         |
-| `--agent <name>`          | Another agent file from `agent/agents/`                           |
-| `--only-puzzle-dataset`   | Offers the genesis examples and the puzzle's own, not all of them |
+| Option                    | Meaning                                                                                        |
+| ------------------------- | ---------------------------------------------------------------------------------------------- |
+| `--config <file>`         | Another configuration file than `arc.config.json`                                              |
+| `--conductor <name>`      | Another harness: `opencode`, `pi` or `qwen-code`                                               |
+| `--model <provider/name>` | Another model, as the harness's file in `agent/` names it                                      |
+| `--agent <name>`          | Another agent file from `agent/agents/`                                                        |
+| `--loop`, `--no-loop`     | With [the loop](#the-loop) or [without it](#without-the-loop), whatever the configuration says |
+| `--only-puzzle-dataset`   | Offers the genesis examples and the puzzle's own, not all of them                              |
 
 The solver exits with the number of cells in which the result differs from
 the expected output, at most 255, so `0` is an exact match. A run that fails
@@ -147,13 +150,15 @@ tools as `arc_<tool>`, and in Qwen Code as `mcp__arc__<tool>`.
 
 An accepted call answers `{"ok": true, …}`. Where it applies, the answer lists
 `checks`, what does not agree with the puzzle yet, and `remaining`, the
-operations that still have work. `remaining` is data, not an order: the agent
-decides. A submission does not wait for an operation marked `optional`.
+operations that come next in [the loop](#the-loop). Nothing waits for an
+operation marked `optional`.
 
 A refused call answers `{"ok": false, "error": …, "issues": [{"code", "path",
-"expected"?, "actual"?}]}` and changes nothing. When Nucleoid is what failed,
-the answer also carries its `diagnostic` and the `program` it ran, so the line
-and column of the diagnostic can be read.
+"expected"?, "actual"?}]}` and leaves the world model and the objects as they
+were, unless it ends [the loop](#the-loop). When Nucleoid is what failed, the
+answer also carries its `diagnostic` and the `program` it ran, so the line and
+column of the diagnostic can be read. A refusal that comes from the loop or uses
+up a try carries `remaining` too.
 
 ### Examples
 
@@ -198,6 +203,108 @@ dataset: in the rules, the implementations and the states. So the kind of
 - **The files** keep their codes. The run log holds every answer with the
   names of its run.
 
+### The loop
+
+The work goes through four steps, the same with every harness: the training
+pairs, a synthesized pair, the test input and the submission. The workbench
+keeps their order and counts what fails. A step that is not open yet is refused
+as `incomplete`, and its issues name what is missing.
+
+| Step               | It is done when                                                | When it fails                                                                                   |
+| ------------------ | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Training pairs     | the rules give every object the state its output cells measure | Up to 3 different sets of instances for the failed pair, then a different declaration           |
+| A synthesized pair | [at least one](#synthesis) passes                              | The pair is skipped and never tried again, and another training pair's variation takes its turn |
+| The test input     | every object has a state and its drawing                       | Up to 3 different sets of instances, then a different declaration                               |
+
+- **What a failure is.** A training pair and the test input fail when Nucleoid
+  refuses their objects or their run: `nucleoid_error`,
+  `invalid_object_state`, `invalid_object_states`. A training pair also fails
+  when an output state is not what the object's output cells measure
+  (`state_mismatch`). A matrix that does not fit its grid, or a statement that
+  does not measure its cells, is refused before the rules run and uses up no
+  try. The open checks that no run decides, such as `output_mismatch`, use up
+  none either and hold up no step but the submission.
+- **Instances first.** Under each declaration, every training pair and the test
+  input take `workbench.retries` different sets of instances after the first one
+  that failed. `remaining` says which pairs need them, how many are left and
+  what follows:
+
+  ```json
+  {
+    "operation": "instances",
+    "scope": "train",
+    "pairs": [1],
+    "reason": "failed",
+    "tries_left": 2,
+    "afterwards": "define"
+  }
+  ```
+
+  As long as every failed grid has a set left, `define` is refused as
+  `instances_first`, and its issues give the `tries_left` of each failed grid.
+  The declaration has not run then, so it can come again.
+
+- **Then a different declaration.** Once a failed grid has no set left, the
+  entry is `define` with the reason `tries_used_up`, and more instances for that
+  grid are refused. In training, `declarations_left` says how many different
+  declarations are left. The class and the rules make a declaration; their
+  comments and the `output_canvas` do not. A different one keeps the instances
+  and gives every grid its tries again. The training pairs and a synthesized
+  pair then have to pass under it before the test input opens again.
+- **Repeats.** What has failed is refused when it comes again, as
+  `already_failed`: the same instances, a run that has nothing new to run, or a
+  declaration that failed with the present instances. A refused repeat uses up a
+  try, and a `define` that comes too early uses up a set of every failed grid.
+  The one that uses up the last set is taken, unless its declaration has failed
+  already: then it is refused and counts as one of the declarations. So an agent
+  that insists still comes to the end of the loop. The present declaration, sent
+  again before it has failed, is taken and does not count.
+- **The end.** From the first failure in training on, `workbench.retries` also
+  counts the different declarations. When the last one has failed too, the
+  workbench takes back the declaration that came closest, the one with the
+  fewest `state_mismatch`, together with its instances and their states. The
+  answer carries it as `kept`, its checks stay open, and the work goes on with a
+  synthesized pair. In training, only the `output_canvas` can still change; any
+  other `define` is refused as `declarations_used_up`. The submission needs
+  `override: true`. A right model can end like this: the rules of `017c7c7b`
+  leave `volume` as it was, and the training cells contradict that. A
+  declaration under which Nucleoid refuses a pair cannot be taken back, so the
+  loop goes on as long as there is no other.
+- **The test input** has no expected states to come close to, so nothing is
+  taken back there. A different declaration after its last set starts again with
+  the training pairs, with tries and declarations counted anew.
+
+As long as nothing fails, the loop asks for nothing but the synthesized pair, and
+the agent chooses its steps. With `"instances_first": false` in `workbench`, it
+may also define a different declaration while sets are left; the entry then
+carries `"or": "define"`.
+
+`src/workbench/loop.ts` keeps the order, the tries and the end, and
+`src/workbench/attempts.ts` what has failed under each declaration.
+
+#### Without the loop
+
+`--no-loop` for one run, or `"loop": false` in `workbench`, leaves the loop out,
+with every harness. The [ARC Benchmark](../README.md#github-actions-reporting)
+workflow offers the same choice. The solver then works as it did before it had
+the loop:
+
+- **No order.** A call needs only what it works on, so the rules can run over the
+  test input at any time. Only the submission waits: for the states of every
+  grid and the drawings of the test objects.
+- **No tries.** What has failed can come again, and any declaration that
+  Nucleoid takes replaces the one before it. The workbench never goes back to an
+  earlier one, and a refused call changes nothing.
+- **Synthesis is optional.** No pair has to pass and none is skipped. Statements
+  that were refused can be sent again, and a copy can be drawn again.
+- **Other instructions.** The agent reads `solver-without-loop.md` instead of
+  `solver.md`, unless `--agent` or the configuration names a file. The run's
+  header and its log name the one it read.
+
+`retries`, `instances_first` and `synthesis.minimum` then have no effect. The
+[checks](#checks), the gate of the submission and
+[starting over](#circles) stay the same.
+
 ### Checks
 
 A **hard check** refuses the call. An **open check** lets the call through and
@@ -213,6 +320,7 @@ stays listed until it is resolved.
 | The `x`, `y`, `width`, `height` and `volume` an implementation gives are what the object's cells measure | `state_mismatch`                            | hard |
 | A `color` that an implementation gives as a number is the one color of the object's cells                | `state_mismatch`                            | hard |
 | The rules give every object a state, and no other object                                                 | `no_object`, `unknown_object`               | hard |
+| The rules put every test object that is drawn at a whole column and row, from 0 to 1000                  | `not_integer`, `out_of_range`               | hard |
 | Every nonzero cell of an input belongs to an object                                                      | `uncovered_cells`                           | open |
 | A training pair's output objects compose to the pair's output                                            | `output_mismatch`                           | open |
 | A training object's output state is what its output cells measure                                        | `state_mismatch`                            | open |
@@ -247,7 +355,7 @@ drawing, and only its volume is compared.
 
 A submission is always refused while a step is missing: objects that are not
 set, rules that have not run under the current world model, or a test object
-without its drawing. Synthesis is never such a step.
+without its drawing. So it is while a step of [the loop](#the-loop) is open.
 
 #### Turns
 
@@ -392,7 +500,7 @@ Synthesized copies get none of the three.
 
 `static` synthesizes pairs from the training pairs and shows them to the model
 before it predicts. Here that step is a tool the agent uses between learning
-and predicting:
+and predicting, and the test input waits until at least one pair has passed:
 
 1. **Copies.** `synthesize` with a `pair` makes a variation of that training
    pair: a copy of each of its objects, moved and then turned as a routine
@@ -408,19 +516,34 @@ and predicting:
 4. **The synthesized pair.** Once no copy waits for a drawing, the copies
    whose drawings agree with their output states make up a pair: their
    inputs merged, and their outputs merged and framed by the output canvas.
-   The terminal shows it, and the log keeps it under `synthesized`.
+   The pair has passed when at least one copy is left. The terminal shows it,
+   and the log keeps it under `synthesized`.
 
 | Check                                                                                            | Code                                                              | What follows                                 |
 | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | -------------------------------------------- |
-| Each copy has one statement, under the copy's name                                               | `unknown_instance`, `duplicate_instance_name`, `missing_instance` | The call is refused                          |
-| The `x`, `y`, `width`, `height` and `volume` a statement gives are what the copy's cells measure | `state_mismatch`                                                  | The call is refused                          |
-| A `color` that a statement gives as a number is the one color of the copy's cells                | `state_mismatch`                                                  | The call is refused                          |
-| Nucleoid takes the statements and the rules, and the rules give every copy a state               | `nucleoid_error`, `no_object`, `unknown_object`                   | The call is refused                          |
+| The routine can move and turn the pair's objects                                                 | `invalid_variation`                                               | The pair is skipped                          |
+| Each copy has one statement, under the copy's name                                               | `unknown_instance`, `duplicate_instance_name`, `missing_instance` | The pair is skipped                          |
+| The `x`, `y`, `width`, `height` and `volume` a statement gives are what the copy's cells measure | `state_mismatch`                                                  | The pair is skipped                          |
+| A `color` that a statement gives as a number is the one color of the copy's cells                | `state_mismatch`                                                  | The pair is skipped                          |
+| Nucleoid takes the statements and the rules, and the rules give every copy a state               | `nucleoid_error`, `no_object`, `unknown_object`                   | The pair is skipped                          |
+| A copy's output state puts it at a column and a row of the canvas                                | `not_integer`, `out_of_range`                                     | The copy is left out of its synthesized pair |
 | A copy's drawing is what its output state describes                                              | `drawing_mismatch`                                                | The copy is left out of its synthesized pair |
 | A copy's drawing shows the figure of its training twins, or the input figure its state keeps     | `drawing_mismatch`                                                | The copy is left out of its synthesized pair |
 
-Synthesis stands beside the puzzle: it opens no check, and `remaining` marks
-its steps `optional`. A copy has no expected output, so what a variation
+A pair gets one attempt. Its statements are taken once and each copy is drawn
+once, and a pair that keeps no copy is skipped like one whose statements are
+refused. The answer that ends the attempt says `"skipped": true`, every later
+call for the pair is refused as `synthesis_skipped`, and the next training pair
+takes its turn. `workbench.synthesis.minimum` says how many pairs have to pass,
+one by default; `required` in `remaining` counts those still missing, and any
+further pair is `optional`. When every training pair has been skipped, the test
+input opens all the same, so a synthesis that cannot pass never ends a run.
+Statements for copies that were not asked for yet (`copies_undefined`), the same
+statements again (`already_executed`) and a second drawing (`already_drawn`) are
+refused and cost nothing. [Without the loop](#without-the-loop), a pair can have
+any number of attempts, and none is needed.
+
+Synthesis opens no check. A copy has no expected output, so what a variation
 shows is whether the rules run over objects in other places and
 orientations, what they make of them, and whether the agent's drawings fit
 the states and the [figures](#figures) that the training objects show. The
@@ -428,9 +551,10 @@ the states and the [figures](#figures) that the training objects show. The
 variation, the copy's name, and what differs.
 
 A new world model makes a variation's states stale until its statements are
-handed in again. New objects for a training pair forget that pair's
-variations. A name that several objects share needs `pair`, and where
-needed `variation`, to say which copy `render` draws.
+handed in again, and new objects for a training pair forget that pair's
+variations. A skipped pair stays skipped either way. A name that several objects
+share needs `pair`, and where needed `variation`, to say which copy `render`
+draws.
 
 `workbench.synthesis.routines` lists the routines; a variation's number
 counts them from 1. The default is `static`'s one routine: one cell right, one
@@ -439,23 +563,26 @@ cell down, a quarter turn clockwise.
 ```json
 {
   "workbench": {
-    "synthesis": { "routines": [{ "x": 1, "y": 1, "rotation": 90 }] }
+    "synthesis": {
+      "routines": [{ "x": 1, "y": 1, "rotation": 90 }],
+      "minimum": 1
+    }
   }
 }
 ```
 
-A run without `synthesize` in `workbench.tools` offers none of this.
+A run without `synthesize` in `workbench.tools` offers none of this, and its
+test input waits for the training pairs alone.
 
 What differs from `static`:
 
-- The agent decides whether and when to synthesize, and it reads the
-  synthesized pairs in the tool's answers. `static` always synthesizes, and
-  adds the pairs to its prediction requests.
+- The agent decides which pairs to synthesize, and it reads the synthesized
+  pairs in the tool's answers. `static` synthesizes every pair, and adds what
+  is left to its prediction requests.
+- One pair has to pass as long as one can. `static` goes on without any.
 - A copy's name counts variations from 1, `<object>s1`. `static` counts from 0.
 - A statement must give the place and size of the copy. `static` accepts a
   statement that still gives those of the object it was copied from.
-- The agent may hand statements in again and draw again. `static` drops what
-  fails and goes on.
 
 ### Circles
 
@@ -465,9 +592,10 @@ when the agent has made the same call before in its session and the work stands
 as it did then. After `workbench.repeats` such calls in a row, by default five,
 the turn ends and the next one starts over: the harness opens a new session, the
 workbench is emptied, and the agent gets the task again. In the old session the
-model would read its own repetitions and go on with them. A turn that ends this
-way counts among the `turns`. With `null` as the setting, the agent never starts
-over.
+model would read its own repetitions and go on with them. A refusal that uses up
+a try in [the loop](#the-loop) is no such call, and starting over begins the
+loop anew. A turn that ends this way counts among the `turns`. With `null` as
+the setting, the agent never starts over.
 
 ### What stays with the program
 
@@ -477,8 +605,12 @@ The agent manages the flow. It does not get to decide the following.
   after the prediction is frozen.
 - **The answer grid.** No tool takes one. The prediction is composed from the
   drawings, each placed where the rules put its object.
-- **The state.** Only an accepted call changes it, a refused call changes
-  nothing, and nothing changes after `submit`.
+- **The state.** Only an accepted call changes the world model and the objects.
+  A refused one can use up a try, skip a synthesized pair or end the loop, no
+  more. Nothing changes after `submit`.
+- **The loop.** The order of the steps, the tries of each grid and the one
+  attempt of a synthesized pair, unless the run goes
+  [without it](#without-the-loop).
 - **The score.** The agent is told that the prediction is frozen, never
   whether it is right.
 
@@ -492,6 +624,8 @@ agent/
   pi.json                  Pi: the model
   qwen-code.json           Qwen Code: the model, the settings that leave it only the workbench
   agents/solver.md         The agent: its instructions, its steps and its permissions
+  agents/solver-without-loop.md
+                           The same, for a run without the loop
 src/
   app.ts                   Composition root: builds a run from a configuration
   flow.ts                  One run: workbench, conductor, milestones, score
@@ -509,7 +643,9 @@ src/
     attach.ts                Waits for an agent that is started elsewhere
   workbench/               What the agent works with
     workbench.ts             Dispatches calls, keeps the trace, answers refusals
-    progress.ts              The world model and the objects so far
+    progress.ts              The world model and the objects so far, and what is still missing
+    loop.ts                  The loop: the order of the steps, the tries, and what comes next
+    attempts.ts              The instances that have failed under each declaration
     findings.ts              The checks
     tool.ts                  The `@tool` decorator, `Rejection`
     toolset.ts               The base of a tool set, `open` and `defined`
@@ -537,18 +673,22 @@ ran last. A setting left out takes its default, an unknown key is an error, and
 `bun --no-env-file run start --print-config` prints what a run would use.
 Paths start from `arc/agentic/`.
 
-| Setting                        | Default             | Meaning                                                            |
-| ------------------------------ | ------------------- | ------------------------------------------------------------------ |
-| `puzzle_id`                    | `9af7a82c`          | The puzzle a run without an ID solves                              |
-| `paths`                        | see the file        | Puzzles, datasets, grammar, logs, environment files                |
-| `few_shot.scope`               | `all`               | `all` examples, or `puzzle`: the genesis ones and the puzzle's own |
-| `reporter`                     | `terminal`          | What shows the run                                                 |
-| `nucleoid`                     | `process`           | What runs Nucleoid: `executable`, `timeout` (seconds)              |
-| `conductor`                    | `opencode`          | Who manages the flow                                               |
-| `workbench.tools`              | all eleven          | The tools the agent is offered; `submit` must be among them        |
-| `workbench.gate`               | `override`          | What open checks mean for a submission                             |
-| `workbench.repeats`            | `5`                 | After how many [repeated calls](#circles) the agent starts over    |
-| `workbench.synthesis.routines` | one, as in `static` | How each variation moves and turns the objects of a training pair  |
+| Setting                        | Default             | Meaning                                                                                               |
+| ------------------------------ | ------------------- | ----------------------------------------------------------------------------------------------------- |
+| `puzzle_id`                    | `9af7a82c`          | The puzzle a run without an ID solves                                                                 |
+| `paths`                        | see the file        | Puzzles, datasets, grammar, logs, environment files                                                   |
+| `few_shot.scope`               | `all`               | `all` examples, or `puzzle`: the genesis ones and the puzzle's own                                    |
+| `reporter`                     | `terminal`          | What shows the run                                                                                    |
+| `nucleoid`                     | `process`           | What runs Nucleoid: `executable`, `timeout` (seconds)                                                 |
+| `conductor`                    | `opencode`          | Who manages the flow                                                                                  |
+| `workbench.tools`              | all eleven          | The tools the agent is offered; `submit` must be among them                                           |
+| `workbench.gate`               | `override`          | What open checks mean for a submission                                                                |
+| `workbench.loop`               | `true`              | Whether the run has [the loop](#the-loop); the next two settings and `synthesis.minimum` belong to it |
+| `workbench.retries`            | `3`                 | How many different sets of instances, and how many different declarations, may follow a failed one    |
+| `workbench.instances_first`    | `true`              | Whether a different declaration waits until a grid has no set of instances left                       |
+| `workbench.repeats`            | `5`                 | After how many [repeated calls](#circles) the agent starts over                                       |
+| `workbench.synthesis.routines` | one, as in `static` | How each variation moves and turns the objects of a training pair                                     |
+| `workbench.synthesis.minimum`  | `1`                 | How many synthesized pairs must pass before the rules run over the test input                         |
 
 `reporter`, `nucleoid` and `conductor` each select a registered
 implementation, by name alone or as `{"use": name, "options": {…}}`.
@@ -561,16 +701,16 @@ coding agent's program, through its SDK: one session a run, one message a turn.
 tell the model something else. All three take the same options, so
 `conductor.use`, or `--conductor` for one run, is all that changes the harness.
 
-| Option        | Default                         | Meaning                                                                           |
-| ------------- | ------------------------------- | --------------------------------------------------------------------------------- |
-| `agent`       | `solver`                        | The agent file, `<config>/agents/<agent>.md`                                      |
-| `model`       | `openrouter/qwen/qwen4-35b-a3b` | The model, `<provider>/<model>`; OpenCode also takes `#<variant>` after it        |
-| `config`      | `agent`                         | The directory with the agent files and each harness's own configuration           |
-| `home`        | `null`                          | Where the harness keeps its sessions and data; `null` picks `.<conductor>-home`   |
-| `workspace`   | `null`                          | Where each run gets its working directory; `null` picks a shared system directory |
-| `turns`       | `3`                             | How many messages the agent may get                                               |
-| `timeout`     | `3600`                          | Seconds the agent may take over all its turns                                     |
-| `environment` | `["OPENROUTER_API_KEY"]`        | The variables the harness inherits besides the system's own                       |
+| Option        | Default                         | Meaning                                                                                                      |
+| ------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `agent`       | `null`                          | The agent file, `<config>/agents/<agent>.md`; `null` picks the one for the [loop setting](#without-the-loop) |
+| `model`       | `openrouter/qwen/qwen4-35b-a3b` | The model, `<provider>/<model>`; OpenCode also takes `#<variant>` after it                                   |
+| `config`      | `agent`                         | The directory with the agent files and each harness's own configuration                                      |
+| `home`        | `null`                          | Where the harness keeps its sessions and data; `null` picks `.<conductor>-home`                              |
+| `workspace`   | `null`                          | Where each run gets its working directory; `null` picks a shared system directory                            |
+| `turns`       | `3`                             | How many messages the agent may get                                                                          |
+| `timeout`     | `3600`                          | Seconds the agent may take over all its turns                                                                |
+| `environment` | `["OPENROUTER_API_KEY"]`        | The variables the harness inherits besides the system's own                                                  |
 
 The harnesses differ in this:
 
@@ -660,14 +800,16 @@ conductor writes the tools into the request.
 
 `agent/agents/solver.md` holds the agent's instructions and `steps`, the
 number of model requests one message may take. Its `permissions` are for
-OpenCode alone.
+OpenCode alone. `solver-without-loop.md` holds the same for a run
+[without the loop](#without-the-loop). The two differ only in steps 5 to 7 of
+"How to work", so a change to anything else goes into both.
 
 ### What the model reads
 
 The agent reads instructions and tool descriptions alongside JSON data:
 
-- **Prose that `agentic` writes:** the instructions in
-  `agent/agents/solver.md`, and the descriptions of the tools and their
+- **Prose that `agentic` writes:** the instructions in the
+  [agent file](#the-agent), and the descriptions of the tools and their
   arguments. For Pi and Qwen Code it also writes the note that OpenCode adds
   after the instructions: the model's name, the date, the working directory
   and the platform.
@@ -739,17 +881,17 @@ opens one session and hands `serve` from `conductor/worker.ts` three functions:
 
 ## Differences from the reference solver
 
-|                    | `static`                                                       | `agentic`                                                |
-| ------------------ | -------------------------------------------------------------- | -------------------------------------------------------- |
-| Order of the steps | Fixed in `flow.ts`                                             | The agent's                                              |
-| Model calls        | The program's, one JSON answer each                            | The harness's; the program makes none                    |
-| Retries            | Separate budgets for learning and prediction                   | The agent reads a refusal or a check and goes back       |
-| Examples           | Selected by the program for each step                          | Read on demand                                           |
-| Kind names         | The codes of the dataset files                                 | Random, new in every run                                 |
-| Synthesized pairs  | Made of every training pair, sent with the prediction requests | Made when the agent calls `synthesize`                   |
-| Model settings     | `src/lib/openrouter.ts`                                        | The harness's file in `agent/`                           |
-| Model input        | Messages built by the program                                  | A prose agent file and tool descriptions; JSON otherwise |
-| Log                | The pipeline's stages                                          | The tool calls in order, then the final state            |
+|                    | `static`                                                       | `agentic`                                                            |
+| ------------------ | -------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Order of the steps | Fixed in `flow.ts`                                             | The agent's, within [the loop](#the-loop)                            |
+| Model calls        | The program's, one JSON answer each                            | The harness's; the program makes none                                |
+| Retries            | Separate budgets for learning and prediction                   | 3 more sets of instances a grid, then another declaration, 3 at most |
+| Examples           | Selected by the program for each step                          | Read on demand                                                       |
+| Kind names         | The codes of the dataset files                                 | Random, new in every run                                             |
+| Synthesized pairs  | Made of every training pair, sent with the prediction requests | At least one, made with `synthesize`                                 |
+| Model settings     | `src/lib/openrouter.ts`                                        | The harness's file in `agent/`                                       |
+| Model input        | Messages built by the program                                  | A prose agent file and tool descriptions; JSON otherwise             |
+| Log                | The pipeline's stages                                          | The tool calls in order, then the final state                        |
 
 The [batch runner](../README.md#parallel-local-run), which runs `agentic`, and
 the dataset PDF belong to the workspace, not to `agentic`.
@@ -795,8 +937,9 @@ the dataset PDF belong to the workspace, not to `agentic`.
   among them. The request that the end of the run cuts off is not in it,
   and the run cannot tell whether the provider bills that request.
 - **Loops.** The agent only starts over when its calls repeat
-  [exactly](#circles). A run that keeps trying new calls without getting further
-  goes on until its `steps`, its turns or its time are over.
+  [exactly](#circles), and [the loop](#the-loop) only counts what fails in
+  Nucleoid. A run that keeps trying new calls that are refused before the rules
+  run goes on until its `steps`, its turns or its time are over.
 - **Repaired arguments.** Before Qwen Code calls the workbench, it repairs
   arguments that are not valid JSON: single quotes, a code fence, an end that
   is cut off. No setting stops it, so a call that OpenCode and Pi refuse can
@@ -858,6 +1001,26 @@ Past offline checks called no model:
   files. The annotations of the 33 puzzle datasets, played through the tools
   with the files' codes and with random names, got the same answers up to the
   names, also where an object was given a wrong kind.
+- **The loop.** 177 scripted checks play the rules of [the loop](#the-loop):
+  each way a step can fail, each refusal, both orders, and limits from 0 to 3. In
+  74 games of random calls, 4,195 in all, a second implementation of the rules
+  that shares no code with the first followed the workbench from call to call:
+  which calls it had to refuse and why, how many tries were left, and when the
+  loop ended with which declaration. The two never differed, every game reached a
+  submission, and 32 loops ended. Of three errors built in on purpose, the games
+  found each. The annotations of the 37 datasets still get through: 34 predictions
+  match exactly, that of `017c7c7b` by way of the loop's end, and the other three
+  are the canvas limit above. As long as nothing fails, every answer is as before
+  except for the synthesized pair in `remaining`. With each harness, a scripted
+  model used up its sets of instances, insisted on a new declaration, reached the
+  end of the loop and had a synthesized pair skipped.
+- **Without the loop.** The same 5,293 calls went to the workbench without the
+  loop and to the solver as it was before the loop: 41 games of random calls, 43
+  games whose rules put objects outside the canvas, and the annotations of the 33
+  puzzle datasets. Every answer, every status and everything the run shows and
+  logs had the same text. With each harness, two whole runs of a scripted model
+  were the same too, down to the instructions and tools that the model got. With
+  the loop left on, the comparison failed at once.
 - **Circles.** The recorded calls of 64 whole runs with the default model were
   played through the workbench. The limit ended all 27 runs that had not
   matched, at call 16 in the median, which would have saved 4,476 calls. Of the
@@ -947,3 +1110,17 @@ the default model on 2026-12-25, over the 33 annotated puzzles. With the codes
 44 of 51 runs matched exactly, with random names 44 of 50. In 47 of these 50
 the agent took the name from the puzzle's own example, and no check found a
 wrong kind in any run.
+
+The loop was compared with the workbench without it on 2026-12-25, with the
+default model and each harness, one run per puzzle and version.
+
+- **Puzzles without a dataset.** Of 60 runs on 20 training puzzles, 15 matched
+  exactly with the loop and 14 without it, which is no clear difference. With
+  `"instances_first": false`, 12 matched. A run with the loop cost $0.064 instead
+  of $0.043. 17 runs with the loop and 12 without it never got as far as running
+  the rules over the training pairs, which the loop cannot change.
+- **Clearer refusals** came after these runs. The model had often read the
+  refusal of an early `define` as a judgement on its declaration: 47 of the 79
+  declarations refused that way never came back.
+- **The benchmark's puzzles.** 19 of 20 runs matched with the loop and 20 of 21
+  without it, before the key's daily limit ended the batch.

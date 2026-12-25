@@ -346,6 +346,30 @@ export class TerminalMilestones implements Milestones {
     this.checks(place, findings);
   }
 
+  instancesFailed({
+    pair_number,
+    tries_left,
+  }: Parameter<"instancesFailed">): void {
+    const place: string =
+      pair_number === undefined ? "Test" : `Train ${pair_number}`;
+    const sets: string = tries_left === 1 ? "set" : "sets";
+    this.terminal.alert(
+      tries_left === 0
+        ? `${place} failed · no other instances left · needs a different declaration`
+        : `${place} failed · ${tries_left} different ${sets} of instances left`,
+    );
+  }
+
+  modelKept({ revision, from }: Parameter<"modelKept">): void {
+    const model: string =
+      from === revision
+        ? `World model ${revision}`
+        : `World model ${from}, now ${revision}`;
+    this.terminal.alert(
+      `Training still fails · no declaration left to try · continuing with ${model}`,
+    );
+  }
+
   copiesSynthesized({
     pair_number,
     variation,
@@ -378,6 +402,7 @@ export class TerminalMilestones implements Milestones {
     variation,
     instances,
     objects,
+    findings,
   }: Parameter<"copiesExecuted">): void {
     const title: string = synthesized(pair_number, variation);
     const copies: string = instances.length === 1 ? "copy" : "copies";
@@ -415,6 +440,9 @@ export class TerminalMilestones implements Milestones {
       objects.map((instance): TableRow => instance),
       { key: "state", loop: true },
     );
+    if (findings.length > 0) {
+      this.rejected(title, findings);
+    }
   }
 
   copyRendered({
@@ -451,12 +479,7 @@ export class TerminalMilestones implements Milestones {
       ],
     );
     if (findings.length > 0) {
-      this.terminal.table(
-        `${instance_name} · Rejected`,
-        ["check", "at", "expected", "found"],
-        findingRows(findings),
-        { key: "copy_rejected", loop: true },
-      );
+      this.rejected(instance_name, findings);
       this.terminal.alert(
         `Synthesized ${instance_name} rejected · its drawing is not what its output state asks for · continuing`,
       );
@@ -469,10 +492,13 @@ export class TerminalMilestones implements Milestones {
     validated,
     rejected,
     kept,
+    skipped,
   }: Parameter<"pairSynthesized">): void {
     const title: string = synthesized(pair_number, variation);
     if (!kept) {
-      this.terminal.alert(`${title} kept no copy · continuing`);
+      this.terminal.alert(
+        `${title} kept no copy · ${skipped ? "skipped" : "continuing"}`,
+      );
       return;
     }
     this.terminal.panels(title, [
@@ -492,6 +518,15 @@ export class TerminalMilestones implements Milestones {
     this.terminal.step(
       `${title} · ${validated.length} of ${total} ${copies} validated`,
       { key: "pair_synthesized", loop: true },
+    );
+  }
+
+  synthesisSkipped({
+    pair_number,
+    variation,
+  }: Parameter<"synthesisSkipped">): void {
+    this.terminal.alert(
+      `${synthesized(pair_number, variation)} failed · skipped`,
     );
   }
 
@@ -611,6 +646,15 @@ export class TerminalMilestones implements Milestones {
 
   failure(error: unknown): void {
     this.terminal.failure(error);
+  }
+
+  private rejected(title: string, findings: readonly Finding[]): void {
+    this.terminal.table(
+      `${title} · Rejected`,
+      ["check", "at", "expected", "found"],
+      findingRows(findings),
+      { key: "copy_rejected", loop: true },
+    );
   }
 
   /** The open checks of one step, as a table of their own under the step's results. */

@@ -80,7 +80,10 @@ export function createFlow(
       puzzles: new PuzzleDirectory(resolve(root, config.paths.puzzles)),
       runtime,
       ...createWorkbenchServices(config, root, runtime),
-      conductor: conductors.create(config.conductor, { root }),
+      conductor: conductors.create(config.conductor, {
+        root,
+        loop: config.workbench.loop,
+      }),
       milestones,
       journal,
     },

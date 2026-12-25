@@ -57,6 +57,7 @@ export interface WorkbenchRecord {
     pair: number;
     variation: number;
     routine: Routine;
+    skipped?: boolean;
     input_matrix?: Grid;
     output_matrix?: Grid;
     instances: (SynthesizedInstance & { validated: boolean })[];
@@ -103,8 +104,7 @@ export function pathOf(slot: Slot): Path {
 /**
  * A variation of one training pair: copies of the pair's objects, each moved
  * and turned as a routine says. The agent works on it as on the test input,
- * and it stands beside the puzzle: it opens no check and no submission needs
- * it.
+ * and it stands beside the puzzle: it opens no check.
  */
 export interface SynthesizedPair {
   /** The training pair the variation is made from, counted from 1. */
@@ -135,6 +135,21 @@ export interface SynthesisOutcome {
   readonly kept: { input_matrix: Grid; output_matrix: Grid } | undefined;
 }
 
+export interface Snapshot {
+  readonly model: WorldModel;
+  readonly revision: number;
+  readonly pairs: readonly {
+    readonly instances: readonly TrainingInstance[];
+    readonly relabelling: readonly Finding[];
+  }[];
+}
+
+export interface Steering {
+  remaining(): Body[];
+  failedStatus(slot: Slot): Body;
+  skipped(synthesized: SynthesizedPair): boolean;
+}
+
 /** Where what is said about a synthesized pair points. */
 export function pathOfSynthesized({ pair, variation }: SynthesizedPair): Path {
   return ["synthesized", pair, variation];
@@ -159,7 +174,7 @@ export class Progress {
    */
   constructor(
     readonly task: Task,
-    private readonly routines = 0,
+    readonly routines = 0,
   ) {
     this.train = task.train.map(({ input, output }, index: number) => ({
       scope: "train",
@@ -208,6 +223,33 @@ export class Progress {
   define(model: WorldModel): void {
     this.worldModel = model;
     this.revisions += 1;
+  }
+
+  snapshot(): Snapshot | undefined {
+    const { worldModel } = this;
+    if (!worldModel || !this.train.every((slot) => this.executed(slot))) {
+      return undefined;
+    }
+    return {
+      model: worldModel,
+      revision: this.revisions,
+      pairs: this.train.map(({ instances = [], relabelling }) => ({
+        instances: instances.map((instance) => ({ ...instance })),
+        relabelling,
+      })),
+    };
+  }
+
+  restore({ model, pairs }: Snapshot): void {
+    this.define(model);
+    for (const [index, slot] of this.train.entries()) {
+      const { instances, relabelling } = pairs[index];
+      slot.instances = instances.map((instance) => ({ ...instance }));
+      slot.relabelling = relabelling;
+      slot.encodedAt = this.revisions;
+      slot.executedAt = this.revisions;
+      this.unsynthesize(slot.pair);
+    }
   }
 
   freeze(prediction: Prediction): void {
@@ -322,7 +364,7 @@ export class Progress {
   /**
    * What the drawings of a synthesized pair have come to under the current
    * world model. A copy whose drawing does not agree with its output state
-   * is left out of the pair, and nothing else follows from it.
+   * is left out of the pair.
    */
   outcome(synthesized: SynthesizedPair): SynthesisOutcome {
     const { worldModel } = this;
@@ -332,7 +374,9 @@ export class Progress {
 
     if (worldModel && this.applied(synthesized)) {
       for (const instance of synthesized.instances) {
-        if (!instance.output_instance_matrix) {
+        if (instance.misplaced) {
+          rejected.push(instance.instance_name);
+        } else if (!instance.output_instance_matrix) {
           undrawn.push(instance.instance_name);
         } else if (this.mismatches(synthesized, instance).length > 0) {
           rejected.push(instance.instance_name);
@@ -555,7 +599,7 @@ export class Progress {
   }
 
   /** What is done, what remains and every open check, as the agent reads it. */
-  status(): Body {
+  status(steering?: Steering): Body {
     const { test, worldModel } = this;
     const executed: boolean = this.executed(test);
 
@@ -573,10 +617,12 @@ export class Progress {
         pair: slot.pair,
         instances: slot.instances?.length ?? null,
         executed: this.executed(slot),
+        ...steering?.failedStatus(slot),
       })),
       test: {
         instances: test.instances?.length ?? null,
         executed,
+        ...steering?.failedStatus(test),
         rendered: (test.instances ?? [])
           .filter(
             ({ output_instance_matrix }) =>
@@ -593,6 +639,7 @@ export class Progress {
                 variation: synthesized.variation,
                 copies: synthesized.instances.length,
                 executed: this.applied(synthesized),
+                ...(steering ? { skipped: steering.skipped(synthesized) } : {}),
                 validated,
                 rejected,
               };
@@ -600,12 +647,12 @@ export class Progress {
           }
         : {}),
       checks: this.findings(),
-      remaining: this.remaining(),
+      remaining: (steering ?? this).remaining(),
     };
   }
 
   /** The world model and the objects as they stand, in the datasets' key order. */
-  record(): WorkbenchRecord {
+  record(steering?: Steering): WorkbenchRecord {
     return {
       model: this.worldModel,
       train: this.train.map(({ input_matrix, output_matrix, instances }) => ({
@@ -628,6 +675,7 @@ export class Progress {
           pair: synthesized.pair,
           variation: synthesized.variation,
           routine: synthesized.routine,
+          ...(steering ? { skipped: steering.skipped(synthesized) } : {}),
           ...(kept ?? {}),
           instances: synthesized.instances.map((instance) => ({
             instance_name: instance.instance_name,
@@ -664,7 +712,7 @@ export class Progress {
     };
   }
 
-  private slots(): Slot[] {
+  slots(): Slot[] {
     return [...this.train, this.test];
   }
 }

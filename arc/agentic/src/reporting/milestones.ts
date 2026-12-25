@@ -88,6 +88,11 @@ export interface Milestones {
     }[];
     findings: readonly Finding[];
   }): void;
+  instancesFailed(failure: {
+    pair_number: number | undefined;
+    tries_left: number;
+  }): void;
+  modelKept(model: { revision: number; from: number }): void;
   /** The solver made a variation of a training pair: its objects, moved and turned. */
   copiesSynthesized(synthesis: {
     pair_number: number;
@@ -105,6 +110,7 @@ export interface Milestones {
     variation: number;
     instances: readonly SynthesizedInstance[];
     objects: readonly ObjectState[];
+    findings: readonly Finding[];
   }): void;
   /** The agent drew a copy's output. No finding means the copy is validated. */
   copyRendered(rendering: {
@@ -127,7 +133,9 @@ export interface Milestones {
     rejected: readonly string[];
     kept:
       { input_matrix: ReadonlyGrid; output_matrix: ReadonlyGrid } | undefined;
+    skipped: boolean;
   }): void;
+  synthesisSkipped(synthesis: { pair_number: number; variation: number }): void;
   outputRendered(rendering: {
     instance_name: string;
     input_instance_matrix: ReadonlyGrid;

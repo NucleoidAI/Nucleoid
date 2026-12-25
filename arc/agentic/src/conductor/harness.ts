@@ -20,7 +20,8 @@ export const HarnessOptions = z.strictObject({
   agent: z
     .string()
     .regex(/^[A-Za-z0-9_.-]+$/)
-    .default("solver"),
+    .nullable()
+    .default(null),
   model: z
     .string()
     .regex(/^[^\s/#]+\/[^\s#]+$/, {
@@ -98,6 +99,10 @@ interface Setup {
   readonly deadline: AbortSignal;
 }
 
+function defaultAgent({ loop }: ConductorContext): string {
+  return loop ? "solver" : "solver-without-loop";
+}
+
 export abstract class HarnessConductor implements Conductor {
   readonly identity: AgentIdentity;
 
@@ -108,7 +113,7 @@ export abstract class HarnessConductor implements Conductor {
   ) {
     this.identity = {
       conductor: harness.conductor,
-      agent: options.agent,
+      agent: options.agent ?? defaultAgent(context),
       model: options.model,
     };
   }
@@ -132,7 +137,7 @@ export abstract class HarnessConductor implements Conductor {
             config,
             directory: join(workspace, "work"),
             home,
-            agent: options.agent,
+            agent: this.identity.agent,
             model: options.model,
           },
           this.environment(mission, home, join(workspace, "tmp")),

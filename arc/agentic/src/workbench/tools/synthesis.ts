@@ -10,12 +10,14 @@ import { drawn } from "../../domain/state.ts";
 import { movable, vary } from "../../domain/synthesis.ts";
 import { canvasOf, type World } from "../../nucleoid/world.ts";
 import type { Observer } from "../events.ts";
-import { misdescribed, type Finding } from "../findings.ts";
+import { misdescribed, unplaced, type Finding } from "../findings.ts";
+import type { Loop } from "../loop.ts";
 import { apply, diagnosed } from "../nucleoid.ts";
 import {
   pathOfSynthesized,
   type PairSlot,
   type Progress,
+  type SynthesisOutcome,
   type SynthesizedPair,
 } from "../progress.ts";
 import { SynthesizeInput } from "../schema.ts";
@@ -35,12 +37,13 @@ import { defined, open, Toolset } from "../toolset.ts";
 export class SynthesisTools extends Toolset {
   constructor(
     progress: Progress,
+    loop: Loop | undefined,
     private readonly world: World,
     /** One variation of a training pair per routine, numbered from 1. */
     private readonly routines: readonly Routine[],
     private readonly observe: Observer,
   ) {
-    super(progress);
+    super(progress, loop);
   }
 
   @tool({
@@ -56,15 +59,29 @@ export class SynthesisTools extends Toolset {
     variation,
     implementations,
   }: SynthesizeInput): Promise<Answer> {
-    const { progress } = this;
+    const { loop, progress } = this;
     const slot: PairSlot = progress.pair(pair);
-    const synthesized: SynthesizedPair = this.copies(slot, variation);
+    if (!loop && !slot.instances) {
+      throw new Rejection("instances_undefined", [
+        { code: "instances_undefined", path: ["train", pair] },
+      ]);
+    }
+    const routine: Routine = this.routine(variation);
+    loop?.requireTrained();
+    loop?.requireVariation(pair, variation, implementations !== undefined);
+    const synthesized: SynthesizedPair = this.copies(slot, variation, routine);
 
     if (implementations !== undefined) {
-      return this.execute(synthesized, implementations);
+      try {
+        return await this.execute(synthesized, implementations);
+      } catch (error) {
+        throw error instanceof Rejection
+          ? this.failed(pair, variation, error)
+          : error;
+      }
     }
 
-    const { routine, canvas, instances } = synthesized;
+    const { canvas, instances } = synthesized;
     const input_matrix: Grid = merge(
       blank(canvas.height, canvas.width),
       ...instances.map(({ input_instance_matrix }) => input_instance_matrix),
@@ -92,7 +109,7 @@ export class SynthesisTools extends Toolset {
             };
           },
         ),
-        remaining: progress.remaining(),
+        remaining: this.work.remaining(),
       },
       display: {
         kind: "copies_synthesized",
@@ -106,19 +123,15 @@ export class SynthesisTools extends Toolset {
     };
   }
 
-  /**
-   * The variation of a training pair, made when it is first asked for: a copy
-   * of each object, named after the object it is a copy of.
-   */
-  private copies(slot: PairSlot, variation: number): SynthesizedPair {
-    const { progress } = this;
-    const { pair, instances } = slot;
-    if (!instances) {
-      throw new Rejection("instances_undefined", [
-        { code: "instances_undefined", path: ["train", pair] },
-      ]);
-    }
+  private failed(
+    pair: number,
+    variation: number,
+    rejection: Rejection,
+  ): Rejection {
+    return this.loop?.skip(pair, variation, rejection) ?? rejection;
+  }
 
+  private routine(variation: number): Routine {
     const routine: Routine | undefined = this.routines.at(variation - 1);
     if (!routine) {
       throw new Rejection("unknown_variation", [
@@ -130,7 +143,20 @@ export class SynthesisTools extends Toolset {
         },
       ]);
     }
+    return routine;
+  }
 
+  /**
+   * The variation of a training pair, made when it is first asked for: a copy
+   * of each object, named after the object it is a copy of.
+   */
+  private copies(
+    slot: PairSlot,
+    variation: number,
+    routine: Routine,
+  ): SynthesizedPair {
+    const { progress } = this;
+    const { pair, instances = [] } = slot;
     const made: SynthesizedPair | undefined = progress.variation(
       pair,
       variation,
@@ -156,7 +182,11 @@ export class SynthesisTools extends Toolset {
             ],
     );
     if (blocked.length > 0) {
-      throw new Rejection("invalid_variation", blocked, { routine });
+      throw this.failed(
+        pair,
+        variation,
+        new Rejection("invalid_variation", blocked, { routine }),
+      );
     }
 
     const matrices: Grid[] = vary(
@@ -193,7 +223,7 @@ export class SynthesisTools extends Toolset {
     synthesized: SynthesizedPair,
     implementations: readonly string[],
   ): Promise<Answer> {
-    const { progress, world } = this;
+    const { loop, progress, world } = this;
     const model: WorldModel = progress.requireModel();
     const { pair, variation, canvas, instances } = synthesized;
 
@@ -279,6 +309,7 @@ export class SynthesisTools extends Toolset {
     const objects = await apply(world, canvas, model, constructed, path);
     this.observe({ type: "states", path, objects });
 
+    const findings: Finding[] = [];
     for (const [index, instance] of instances.entries()) {
       const { implementation, input_value } = constructed[index];
       const output_value: ObjectState | undefined = objects.find(
@@ -289,6 +320,11 @@ export class SynthesisTools extends Toolset {
       // The rules gave every copy a state, or the run was refused.
       if (output_value) {
         instance.output_value = output_value;
+        if (loop) {
+          const misplaced: Finding[] = unplaced([output_value], path);
+          instance.misplaced = misplaced.length > 0;
+          findings.push(...misplaced);
+        }
       }
       // A drawing belongs to the output state it was drawn for. A copy that
       // is not drawn needs none: its place in the output stays empty.
@@ -300,6 +336,8 @@ export class SynthesisTools extends Toolset {
     }
     synthesized.executedAt = progress.revision;
 
+    const outcome: SynthesisOutcome = progress.outcome(synthesized);
+    const skipped: boolean = loop?.judge(synthesized) ?? false;
     return {
       result: {
         pair,
@@ -307,9 +345,11 @@ export class SynthesisTools extends Toolset {
         objects: instances.map(({ instance_name, output_value }) => ({
           instance_name,
           output_value,
-          drawn: drawn(output_value),
+          drawn: outcome.undrawn.includes(instance_name),
         })),
-        remaining: progress.remaining(),
+        ...(findings.length > 0 ? { checks: findings } : {}),
+        ...(skipped ? { skipped } : {}),
+        remaining: this.work.remaining(),
       },
       display: {
         kind: "copies_executed",
@@ -317,7 +357,9 @@ export class SynthesisTools extends Toolset {
         variation,
         instances,
         objects,
-        outcome: progress.outcome(synthesized),
+        findings,
+        outcome,
+        skipped,
       },
     };
   }

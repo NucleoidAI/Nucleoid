@@ -1,3 +1,4 @@
+import type { Loop } from "./loop.ts";
 import type { Progress } from "./progress.ts";
 import { Rejection } from "./tool.ts";
 
@@ -7,7 +8,14 @@ import { Rejection } from "./tool.ts";
  * progress.
  */
 export abstract class Toolset {
-  constructor(readonly progress: Progress) {}
+  constructor(
+    readonly progress: Progress,
+    readonly loop: Loop | undefined,
+  ) {}
+
+  protected get work(): Loop | Progress {
+    return this.loop ?? this.progress;
+  }
 }
 
 /** Nothing changes once the prediction is frozen. */

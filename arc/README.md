@@ -21,7 +21,9 @@ or in the process environment. Existing process variables take precedence.
 
 OpenCode runs the agent of `agentic`. With `--conductor pi` or
 `--conductor qwen-code`, Pi or Qwen Code runs it instead, under the
-[same settings](agentic/README.md#conductors).
+[same settings](agentic/README.md#conductors). `--no-loop` runs it
+[without the loop](agentic/README.md#without-the-loop) that decides what follows
+a failure.
 
 The ARC agents run `agentic` without asking for approval and without a limit on
 number or cost. They never run `static` on a puzzle. Both rules are in the
@@ -210,13 +212,17 @@ automated ARC tests.
 The `version` input picks the solver that runs the listed puzzles: `agentic`,
 the default, or `static`. The `conductor` input, **Agent harness** in the form,
 picks the [harness](agentic/README.md#conductors) of `agentic`: `opencode`, the
-default, `pi` or `qwen-code`. The run's name and the heading of its table name
-both. A run of `static` ignores the harness. From the command line, these start
-a run of the agentic solver with OpenCode and one with Pi:
+default, `pi` or `qwen-code`. The `loop` input, **Retry loop** in the form, runs
+`agentic` `with loop`, the default, or `without loop`, which passes
+[`--no-loop`](agentic/README.md#without-the-loop). The run's name and the heading
+of its table name all three. A run of `static` ignores the harness and the loop.
+From the command line, these start a run of the agentic solver with OpenCode, one
+with Pi, and one with OpenCode and without the loop:
 
 ```powershell
 gh workflow run arc.yml
 gh workflow run arc.yml -f conductor=pi
+gh workflow run arc.yml -f "loop=without loop"
 ```
 
 The agentic solver allows a run one hour, so the workflow's thirty minutes end
@@ -4017,7 +4023,8 @@ We've found that using an intermediate, ubiquitous language is highly effective 
 ### Process Flow
 
 The reference solver goes through fixed stages. In the agentic solver, an
-agent chooses the order of its workbench calls. Both use `data/training`,
+agent chooses its workbench calls, and the workbench keeps the order of the
+steps and counts how often each fails. Both use `data/training`,
 `dataset/`, `arc.ebnf` and the same Nucleoid executable. The expected test
 grid is for scoring, not an input to a solver step.
 
@@ -4219,7 +4226,7 @@ flowchart LR
         subgraph CALL["One MCP request"]
             direction LR
             srv["MCP SERVER<br/><b>WorkbenchServer</b><br/>127.0.0.1, path /mcp, only<br/>with the token. tools/list:<br/>the tools and their schemas"]
-            disp["CODE · <b>Workbench.call</b><br/>One call at a time. Checks the tool's name, its JSON arguments and whether its step is possible now. Counts repeats"]
+            disp["CODE · <b>Workbench.call</b><br/>One call at a time. Checks the tool's name, its JSON arguments and whether its step is open now. Counts repeats"]
             srv --> disp
         end
         subgraph TOOLS["The tool runs"]
@@ -4228,12 +4235,27 @@ flowchart LR
             tnuc[["NUCLEOID<br/><b>define</b>: class, rules<br/><b>instances</b>:<br/>input states<br/><b>execute</b>:<br/>output states<br/><b>synthesize</b>: copies"]]
             tsub["CODE<br/><b>render</b>: one drawing<br/><b>submit</b>: every step<br/>done, no open check<br/>or override. Merges,<br/>frames and freezes<br/>the prediction"]
         end
+        subgraph LOOP["The loop · loop.ts, attempts.ts · left out with --no-loop"]
+            direction TB
+            learn["CODE · <b>1 · Training pairs</b><br/>instances, execute. After an error of Nucleoid or a wrong state: up to 3 different sets of instances"]
+            redo["CODE · <b>define</b><br/>A different declaration, in training at most 3: the tries start again"]
+            back["CODE · <b>The closest one</b><br/>The declaration with the fewest wrong states is in force again"]
+            copy["CODE · <b>2 · Synthesized pair</b><br/>synthesize, render. At least 1 must pass. A failed one is skipped for good, another is next"]
+            predict["CODE · <b>3 · Test input</b><br/>instances, execute, render. After an error of Nucleoid: up to 3 different sets of instances"]
+            last["CODE · <b>4 · submit</b>"]
+            learn --> copy --> predict --> last
+            learn -.->|"all sets<br/>failed"| redo
+            predict -.->|"all sets<br/>failed"| redo
+            redo --> learn
+            redo -.->|"3 failed in<br/>training"| back
+            back --> copy
+        end
         subgraph ANSWER["One JSON answer"]
             direction TB
             yes["CODE · <b>ok: true</b><br/>Result, open checks, remaining steps"]
-            no["CODE · <b>ok: false</b><br/>Refused: error, issues. Nothing changes"]
+            no["CODE · <b>ok: false</b><br/>Refused: error, issues. At most it uses up a try, skips a synthesized pair or ends the loop"]
         end
-        CALL --> TOOLS --> ANSWER
+        CALL --> TOOLS --> LOOP --> ANSWER
     end
 
     subgraph SOLVE["Solve · agentic/src/flow.ts, agentic/src/conductor/"]
@@ -4296,11 +4318,11 @@ flowchart LR
     class cmd start
     class ask,kmodel model
     class ver,tnuc,knuc nucleoid
-    class conf,jour,env,build,load,bench,host,msg,frozen,turns,stop,dif,disp,tcode,tsub,yes,no,kcode code
+    class conf,jour,env,build,load,bench,host,msg,frozen,turns,stop,dif,disp,tcode,tsub,learn,redo,back,copy,predict,last,yes,no,kcode code
     class srv,attach,tool,kmcp mcp
     class ok done
     class cfail,kfail failed
-    class START,SOLVE,TURN,BENCH,CALL,TOOLS,ANSWER,LEGEND group
+    class START,SOLVE,TURN,BENCH,CALL,TOOLS,LOOP,ANSWER,LEGEND group
 ```
 
 In the agentic solver, `src/flow.ts` forwards conductor and workbench events to
@@ -4308,8 +4330,8 @@ In the agentic solver, `src/flow.ts` forwards conductor and workbench events to
 `src/reporting/run-log.ts`, and turns display events into milestones in
 `src/reporting/terminal/milestones.ts`. The three turns, the 5 repeats, the 3600
 seconds and the 60 seconds of a Nucleoid run are settings in
-`agentic/arc.config.json`, and the 60 requests are the `steps` in
-`agentic/agent/agents/solver.md`.
+`agentic/arc.config.json`, and the 60 requests are the `steps` in the agent's
+file, `agentic/agent/agents/solver.md`.
 
 A harness's turn ends when the agent calls no more tools, when `submit` is
 accepted or when 5 calls in a row have brought
@@ -4327,6 +4349,22 @@ thread that has not ended after five more seconds is ended. The harness is
 closed the same way after the third turn and after a failed one, when no turn
 is under way. The 3600 seconds and a stop from within end the thread at once,
 and its session stays unfinished.
+
+The loop is the same for every harness, because the workbench keeps it:
+`src/workbench/loop.ts` says which step is open, and
+`src/workbench/attempts.ts` counts what has failed. The 3 sets of instances and
+the 3 declarations are the setting `workbench.retries`, and the one synthesized
+pair is `workbench.synthesis.minimum`. A different declaration has to wait until
+a failed grid has no set of instances left. When the third one has failed in
+training too, the declaration with the fewest wrong states comes back with its
+instances, and the submission then has to override the open checks. When no
+training pair is left to synthesize, the test input opens without one. See
+[the loop](agentic/README.md#the-loop).
+
+With `--no-loop`, or `workbench.loop` set to `false`, the workbench leaves the
+loop out, again for every harness: a tool's answer follows directly, nothing is
+counted, a synthesized pair is optional, and only `submit` waits for the other
+steps. The agent then reads `agentic/agent/agents/solver-without-loop.md`.
 
 The workbench separates a grid only when the agent calls `components`, and
 `synthesize` runs Nucleoid only for a call that constructs the copies.

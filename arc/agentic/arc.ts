@@ -17,7 +17,7 @@ import type { Milestones } from "./src/reporting/milestones.ts";
  *
  *     arc.ts [puzzle_id] [--config <file>] [--conductor <name>]
  *            [--model <provider/model>] [--agent <name>]
- *            [--only-puzzle-dataset]
+ *            [--loop | --no-loop] [--only-puzzle-dataset]
  *            [--print-config] [--print-tools]
  *
  * The exit status is the number of cells in which the result differs from the
@@ -36,11 +36,13 @@ async function main(): Promise<number> {
   } = parseArgs({
     args: process.argv.slice(2),
     allowPositionals: true,
+    allowNegative: true,
     options: {
       config: { type: "string" },
       conductor: { type: "string" },
       model: { type: "string" },
       agent: { type: "string" },
+      loop: { type: "boolean" },
       "only-puzzle-dataset": { type: "boolean", default: false },
       "print-config": { type: "boolean", default: false },
       "print-tools": { type: "boolean", default: false },
@@ -58,6 +60,10 @@ async function main(): Promise<number> {
     puzzle_id: puzzle_id ?? file.puzzle_id,
     few_shot: {
       scope: values["only-puzzle-dataset"] ? "puzzle" : file.few_shot.scope,
+    },
+    workbench: {
+      ...file.workbench,
+      loop: values.loop ?? file.workbench.loop,
     },
     // The model and the agent are options of the conductor that takes them.
     conductor: {

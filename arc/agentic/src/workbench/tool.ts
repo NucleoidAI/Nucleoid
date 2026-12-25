@@ -1,7 +1,7 @@
 import type * as z from "zod";
 import type { Method, MethodContext } from "../core/decorators/method.ts";
 import { issuesOf } from "../core/validation.ts";
-import type { Display } from "./events.ts";
+import type { Display, Failed, Kept } from "./events.ts";
 import type { Finding } from "./findings.ts";
 
 /** The fields of a JSON document that goes to the agent. */
@@ -15,7 +15,7 @@ export interface Answer {
 
 /**
  * Refuses a tool call. The agent receives the code, the issues and the
- * detail as one JSON document; nothing of the workbench changes.
+ * detail as one JSON document.
  */
 export class Rejection extends Error {
   static {
@@ -26,6 +26,8 @@ export class Rejection extends Error {
     readonly code: string,
     readonly issues: readonly Finding[] = [],
     readonly detail: Body = {},
+    readonly failed?: Failed,
+    readonly kept?: Kept,
   ) {
     super(code);
   }

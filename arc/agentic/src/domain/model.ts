@@ -93,4 +93,5 @@ export interface SynthesizedInstance {
   implementation?: string;
   input_value?: ObjectState;
   output_value?: ObjectState;
+  misplaced?: boolean;
 }

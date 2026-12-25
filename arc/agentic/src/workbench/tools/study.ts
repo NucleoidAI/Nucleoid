@@ -3,6 +3,7 @@ import type { Grammar } from "../../data/grammar.ts";
 import type { ExampleLibrary } from "../../data/library.ts";
 import { countChanges } from "../../domain/change.ts";
 import { measure, separate, type Grid } from "../../domain/matrix.ts";
+import type { Loop } from "../loop.ts";
 import type { Progress, Slot } from "../progress.ts";
 import {
   ComponentsInput,
@@ -32,12 +33,13 @@ function colorsOf(matrix: Grid): number[] {
 export class StudyTools extends Toolset {
   constructor(
     progress: Progress,
+    loop: Loop | undefined,
     private readonly sources: {
       readonly library: ExampleLibrary;
       readonly grammar: Grammar;
     },
   ) {
-    super(progress);
+    super(progress, loop);
   }
 
   @tool({
@@ -203,7 +205,7 @@ export class StudyTools extends Toolset {
   })
   status(): Answer {
     return {
-      result: this.progress.status(),
+      result: this.work.status(),
       display: { kind: "status_read" },
     };
   }

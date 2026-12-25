@@ -8,17 +8,26 @@ import type {
 } from "../../domain/model.ts";
 import { drawn } from "../../domain/state.ts";
 import { canvasOf, type Label, type World } from "../../nucleoid/world.ts";
-import type { Display, Execution, Observer } from "../events.ts";
+import type { Attempt } from "../attempts.ts";
+import type { Display, Execution, Kept, Observer } from "../events.ts";
 import {
   comparedKinds,
   foreign,
   misdescribed,
   relabelling,
+  replay,
   unfaithful,
+  unplaced,
   type Finding,
   type Path,
 } from "../findings.ts";
-import { apply, diagnosed, relabelled } from "../nucleoid.ts";
+import type { Loop } from "../loop.ts";
+import {
+  apply,
+  diagnosed,
+  NucleoidRejection,
+  relabelled,
+} from "../nucleoid.ts";
 import { pathOf, type Progress, type Slot } from "../progress.ts";
 import { DefineInput, ExecuteInput, InstancesInput } from "../schema.ts";
 import { Rejection, tool, type Answer } from "../tool.ts";
@@ -46,10 +55,11 @@ interface Run {
 export class ModelingTools extends Toolset {
   constructor(
     progress: Progress,
+    loop: Loop | undefined,
     private readonly world: World,
     private readonly observe: Observer,
   ) {
-    super(progress);
+    super(progress, loop);
   }
 
   @tool({
@@ -64,7 +74,12 @@ export class ModelingTools extends Toolset {
     declarations,
     output_canvas,
   }: DefineInput): Promise<Answer> {
-    const { progress } = this;
+    const { loop, progress } = this;
+    const model: WorldModel = {
+      class_declaration,
+      declarations,
+      output_canvas,
+    };
 
     // Every run ends by listing the objects of the class `Object`.
     if (!/^\s*class\s+Object\b/.test(class_declaration)) {
@@ -72,6 +87,7 @@ export class ModelingTools extends Toolset {
         { code: "class_not_object", path: ["class_declaration"] },
       ]);
     }
+    loop?.requireAnotherModel(model);
 
     // Without objects, the run only shows that Nucleoid takes the class and rules.
     await diagnosed([], () =>
@@ -83,10 +99,10 @@ export class ModelingTools extends Toolset {
       ),
     );
 
-    progress.define({ class_declaration, declarations, output_canvas });
+    this.work.define(model);
 
     return {
-      result: { revision: progress.revision, remaining: progress.remaining() },
+      result: { revision: progress.revision, remaining: this.work.remaining() },
       display: {
         kind: "model_defined",
         revision: progress.revision,
@@ -110,8 +126,9 @@ export class ModelingTools extends Toolset {
     pair,
     instances: drafts,
   }: InstancesInput): Promise<Answer> {
-    const { progress } = this;
+    const { loop, progress } = this;
     const slot: Slot = progress.slot(scope, pair);
+    loop?.requireDifferentInstances(slot, drafts);
     const outputs: Grid[] = [];
 
     const issues: Finding[] = drafts.flatMap((draft, index: number) => {
@@ -149,9 +166,9 @@ export class ModelingTools extends Toolset {
       throw new Rejection("invalid_instances", issues);
     }
 
-    const states: ObjectState[] = await this.encode(slot, drafts, [
-      "instances",
-    ]);
+    const states: ObjectState[] = await this.attempted(slot, drafts, () =>
+      this.encode(slot, drafts, ["instances"]),
+    );
 
     slot.encodedAt = progress.revision;
     slot.executedAt = undefined;
@@ -206,7 +223,7 @@ export class ModelingTools extends Toolset {
           input_value,
         })),
         checks: display.findings,
-        remaining: progress.remaining(),
+        remaining: this.work.remaining(),
       },
       display,
     };
@@ -221,16 +238,22 @@ export class ModelingTools extends Toolset {
   @requires(open)
   @requires(defined)
   async execute({ scope, pair }: ExecuteInput): Promise<Answer> {
-    const { progress } = this;
+    const { loop, progress } = this;
     const slots: readonly Slot[] =
       scope === "train" && pair === undefined
         ? progress.train
         : [progress.slot(scope, pair)];
+    if (scope === "test") {
+      loop?.requireSynthesized();
+    }
+    loop?.requireUntried(slots);
 
-    // Every slot runs before any takes its result: a refused call changes nothing.
+    // Every slot runs before any takes its result.
     const runs: Run[] = [];
     for (const slot of slots) {
-      runs.push(await this.run(slot));
+      runs.push(
+        await this.attempted(slot, slot.instances ?? [], () => this.run(slot)),
+      );
     }
     for (const run of runs) {
       this.settle(run);
@@ -239,22 +262,47 @@ export class ModelingTools extends Toolset {
     for (const run of runs) {
       executions.push(await this.checked(run));
     }
+    const kept: Kept | undefined = loop?.conclude();
 
     return {
       result: {
-        executions: executions.map(({ objects, findings, ...place }) => ({
-          ...place,
-          objects: objects.map((output_value: ObjectState) => ({
+        executions: executions.map((execution: Execution) => ({
+          scope: execution.scope,
+          ...(execution.scope === "train" ? { pair: execution.pair } : {}),
+          objects: execution.objects.map((output_value: ObjectState) => ({
             instance_name: output_value.id,
             output_value,
             ...(scope === "test" ? { drawn: drawn(output_value) } : {}),
           })),
-          checks: findings,
+          checks: execution.findings,
         })),
-        remaining: progress.remaining(),
+        ...(kept ? { kept: kept.model } : {}),
+        remaining: this.work.remaining(),
       },
-      display: { kind: "executed", executions },
+      display: { kind: "executed", executions, kept },
     };
+  }
+
+  private async attempted<Result>(
+    slot: Slot,
+    instances: readonly Attempt[],
+    step: () => Promise<Result>,
+  ): Promise<Result> {
+    const { loop } = this;
+    try {
+      return await step();
+    } catch (error) {
+      if (!loop || !(error instanceof NucleoidRejection)) {
+        throw error;
+      }
+      loop.fail(slot, instances, "refused");
+      throw loop.refusal(
+        error.code,
+        error.issues,
+        error.detail,
+        loop.failed(slot),
+      );
+    }
   }
 
   /**
@@ -339,6 +387,11 @@ export class ModelingTools extends Toolset {
     );
 
     this.observe({ type: "states", path, objects });
+    const issues: Finding[] =
+      this.loop && slot.scope === "test" ? unplaced(objects, path) : [];
+    if (issues.length > 0) {
+      throw new NucleoidRejection("invalid_object_states", issues);
+    }
     return { slot, input_values, objects };
   }
 
@@ -381,8 +434,9 @@ export class ModelingTools extends Toolset {
   }
 
   private async checked({ slot, objects }: Run): Promise<Execution> {
-    const { progress, world } = this;
+    const { loop, progress, world } = this;
     if (slot.scope === "test") {
+      loop?.pass(slot, slot.instances ?? []);
       return { scope: "test", objects, findings: progress.findingsOf(slot) };
     }
 
@@ -395,11 +449,19 @@ export class ModelingTools extends Toolset {
       (label?: Label) =>
         relabelled(world, canvasOf(slot.input_matrix), model, instances, label),
     );
+    if (loop) {
+      if (replay(instances, pathOf(slot)).length > 0) {
+        loop.fail(slot, instances, "mismatched");
+      } else {
+        loop.pass(slot, instances);
+      }
+    }
     return {
       scope: "train",
       pair: slot.pair,
       objects,
       findings: progress.findingsOf(slot),
+      failed: loop?.failure(slot) ? loop.failed(slot) : undefined,
     };
   }
 }

@@ -23,11 +23,17 @@ a finding to start from. Otherwise the evidence decides.
      training pairs. Then figure out the objects of each pair and run the
      rules over them.
   2. **Synthesize.** Move and turn copies of the training objects, and draw
-     what the rules make of them. This stays optional, and a copy that fails
-     never stops a run.
+     what the rules make of them. At least one training pair's copies have to
+     pass before the rules run over the test input. A pair that fails is
+     skipped, never tried again, and never stops a run.
   3. **Predict.** Figure out the objects of the test input, run the rules over
      them, draw each object and compose the drawings.
   4. **Score.** This is the first use of the expected output.
+
+  In `agentic`, [the loop](../../arc/agentic/README.md#the-loop) between these
+  parts is the user's decision too: when a training pair or the test input
+  fails in Nucleoid, up to three different sets of instances follow, and then a
+  different declaration.
 
   Improve how `agentic` carries out these parts. Report an idea that needs
   another algorithm, such as a model that writes the answer grid, a search
@@ -54,8 +60,12 @@ Paths start from `arc/agentic/`.
 
 - It is in `agent/agents/solver.md` (the working steps, the rules, and `steps`,
   the model requests of one turn), in `src/conductor/harness.ts` (the turns,
-  the time limit and the message that sends the agent on), and in `remaining`
-  and `status` of `src/workbench/progress.ts`.
+  the time limit and the message that sends the agent on), in
+  `src/workbench/loop.ts` (the order of the steps, `remaining` and `status`),
+  and in `src/workbench/attempts.ts` (the failed tries).
+- `--no-loop` runs a puzzle [without the loop](../../arc/agentic/README.md#without-the-loop),
+  with the instructions in `solver-without-loop.md`. A change to a part that both
+  files share goes into both.
 - Look for a call repeated unchanged, the same refusal twice, a turn that ends
   at the step limit, a step the agent skips and a submission over open checks.
 - A higher limit does not fix a loop that goes in circles.

@@ -44,6 +44,13 @@ const SIZE = ["width", "height", "volume"] as const;
 
 const PLACE: readonly string[] = ["id", "x", "y"];
 
+/**
+ * The farthest column or row an output state may put an object at. ARC grids
+ * have at most 30 cells a side; the limit only keeps a wild state from asking
+ * for a canvas that cannot be held.
+ */
+export const placementLimit = 1000;
+
 const POSE: readonly string[] = [...PLACE, "orientation"];
 
 const QUARTERS: readonly number[] = [90, 270];
@@ -514,6 +521,37 @@ function holds(
         ];
   });
   return shown.length > 0 && shown.every(Boolean);
+}
+
+export function unplaced(
+  states: readonly ObjectState[],
+  path: Path,
+): Finding[] {
+  return states.filter(drawn).flatMap((state: ObjectState) =>
+    ["x", "y"].flatMap((property: string): Finding[] => {
+      const { [property]: offset } = state;
+      const at: Path = [...path, state.id, property];
+      if (typeof offset !== "number" || !Number.isInteger(offset)) {
+        return [
+          {
+            code: "not_integer",
+            path: at,
+            ...(offset === undefined ? {} : { actual: offset }),
+          },
+        ];
+      }
+      return offset >= 0 && offset <= placementLimit
+        ? []
+        : [
+            {
+              code: "out_of_range",
+              path: at,
+              expected: { minimum: 0, maximum: placementLimit },
+              actual: offset,
+            },
+          ];
+    }),
+  );
 }
 
 /**

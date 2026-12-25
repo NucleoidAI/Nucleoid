@@ -5,6 +5,12 @@ import type { Canvas, Label, World } from "../nucleoid/world.ts";
 import type { Finding, Path } from "./findings.ts";
 import { Rejection } from "./tool.ts";
 
+export class NucleoidRejection extends Rejection {
+  static {
+    this.prototype.name = "NucleoidRejection";
+  }
+}
+
 /** Runs a Nucleoid step and turns its failure into a refusal that says where. */
 export async function diagnosed<Result>(
   path: Path,
@@ -14,7 +20,7 @@ export async function diagnosed<Result>(
     return await step();
   } catch (error) {
     if (error instanceof NucleoidError) {
-      throw new Rejection(
+      throw new NucleoidRejection(
         "nucleoid_error",
         [{ code: "nucleoid_error", path }],
         {
@@ -24,7 +30,7 @@ export async function diagnosed<Result>(
       );
     }
     if (error instanceof InvalidDataError) {
-      throw new Rejection(
+      throw new NucleoidRejection(
         error.code,
         error.issues.map(({ code, path: at }) => ({
           code,
@@ -79,7 +85,7 @@ export async function apply(
     ),
   ];
   if (issues.length > 0) {
-    throw new Rejection("invalid_object_states", issues);
+    throw new NucleoidRejection("invalid_object_states", issues);
   }
   return objects;
 }

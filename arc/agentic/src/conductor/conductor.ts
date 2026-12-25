@@ -74,6 +74,7 @@ export interface Conductor {
 export interface ConductorContext {
   /** The project directory that relative paths in options start from. */
   readonly root: string;
+  readonly loop: boolean;
 }
 
 export const conductors = new Registry<Conductor, ConductorContext>(

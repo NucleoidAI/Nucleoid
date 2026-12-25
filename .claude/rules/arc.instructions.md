@@ -123,7 +123,8 @@ evaluation intact; these are solver data and benchmarking, not automated tests.
   concatenate labels, raw source, Markdown, or pseudo-JSON around them.
 - An agent cannot work from JSON alone. These exceptions, and no others, are
   prose:
-  - the agent's instructions, `arc/agentic/agent/agents/solver.md`;
+  - the agent's instructions, `arc/agentic/agent/agents/solver.md`, or
+    `solver-without-loop.md` beside it for a run with `--no-loop`;
   - the descriptions of the workbench's tools and of their arguments;
   - what the harness that runs the agent writes itself: its note about the run,
     such as the model's name, the date and the working directory, and its own

@@ -11,7 +11,8 @@ import {
 import type { ObjectState, SynthesizedInstance } from "../../domain/model.ts";
 import { cells } from "../../domain/state.ts";
 import type { Canvas } from "../../nucleoid/world.ts";
-import type { Finding } from "../findings.ts";
+import { placementLimit, type Finding, type Path } from "../findings.ts";
+import type { Loop } from "../loop.ts";
 import {
   pathOfSynthesized,
   type Progress,
@@ -21,13 +22,6 @@ import { RenderInput, SubmitInput } from "../schema.ts";
 import type { Gate } from "../settings.ts";
 import { Rejection, tool, type Answer } from "../tool.ts";
 import { defined, open, Toolset } from "../toolset.ts";
-
-/**
- * The farthest column or row an output state may put an object at. ARC grids
- * have at most 30 cells a side; the limit only keeps a wild state from asking
- * for a canvas that cannot be held.
- */
-const placementLimit = 1000;
 
 /** A synthesized copy with the variation it belongs to. */
 interface Copy {
@@ -71,9 +65,10 @@ function place(state: ObjectState, drawing: Grid, canvas: Canvas): Grid {
 export class CompositionTools extends Toolset {
   constructor(
     progress: Progress,
+    loop: Loop | undefined,
     private readonly gate: Gate,
   ) {
-    super(progress);
+    super(progress, loop);
   }
 
   @tool({
@@ -142,15 +137,18 @@ export class CompositionTools extends Toolset {
   @requires(open)
   @requires(defined)
   submit({ override }: SubmitInput): Promise<Answer> {
-    const { progress, gate } = this;
+    const { loop, progress, gate } = this;
     const { output_canvas } = progress.requireModel();
     const { input_matrix, instances } = progress.test;
 
-    const missing: Finding[] = progress.missing();
+    const missing: Finding[] = this.work.missing();
     if (!instances || missing.length > 0) {
-      throw new Rejection("incomplete", missing, {
-        remaining: progress.remaining(),
-      });
+      throw (
+        loop?.refusal("incomplete", missing) ??
+        new Rejection("incomplete", missing, {
+          remaining: this.work.remaining(),
+        })
+      );
     }
 
     const findings: Finding[] = progress.findings();
@@ -219,7 +217,7 @@ export class CompositionTools extends Toolset {
         instance_name,
         placed: { x, y, width, height, volume },
         checks: findings,
-        remaining: progress.remaining(),
+        remaining: this.work.remaining(),
       },
       display: {
         kind: "output_rendered",
@@ -235,24 +233,25 @@ export class CompositionTools extends Toolset {
   /**
    * Draws a synthesized copy. The copy is validated when the drawing has the
    * place, size and figure its output state asks for; a drawing that has not
-   * leaves the copy out of its synthesized pair, and nothing else follows
-   * from it.
+   * leaves the copy out of its synthesized pair.
    */
   private renderCopy({ synthesized, instance }: Copy, drawing: Grid): Answer {
-    const { progress } = this;
+    const { loop, progress } = this;
     const { pair, variation, canvas } = synthesized;
     const { instance_name, output_value: state } = instance;
+    const path: Path = pathOfSynthesized(synthesized);
+    loop?.requireUnskipped(pair, variation);
     if (!state || !progress.applied(synthesized)) {
-      throw new Rejection("not_executed", [
-        { code: "not_executed", path: pathOfSynthesized(synthesized) },
-      ]);
+      throw new Rejection("not_executed", [{ code: "not_executed", path }]);
     }
+    loop?.requireUndrawn(synthesized, instance_name);
 
     instance.output_instance_matrix = place(state, drawing, canvas);
     const { x, y, width, height, volume } = measure(
       instance.output_instance_matrix,
     );
     const findings: Finding[] = progress.mismatches(synthesized, instance);
+    const skipped: boolean = loop?.judge(synthesized) ?? false;
 
     return {
       result: {
@@ -261,8 +260,9 @@ export class CompositionTools extends Toolset {
         variation,
         placed: { x, y, width, height, volume },
         validated: findings.length === 0,
+        ...(skipped ? { skipped } : {}),
         checks: findings,
-        remaining: progress.remaining(),
+        remaining: this.work.remaining(),
       },
       display: {
         kind: "copy_rendered",
@@ -274,6 +274,7 @@ export class CompositionTools extends Toolset {
         output_instance_matrix: instance.output_instance_matrix,
         findings,
         outcome: progress.outcome(synthesized),
+        skipped,
       },
     };
   }

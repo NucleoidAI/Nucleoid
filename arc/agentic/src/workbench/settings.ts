@@ -29,12 +29,16 @@ export type Gate = (typeof GATES)[number];
 export interface SynthesisSettings {
   /** One variation of a training pair per routine, numbered from 1. */
   readonly routines: readonly Routine[];
+  readonly minimum: number;
 }
 
 export interface WorkbenchSettings {
   /** The operations the agent may call. */
   readonly tools: readonly ToolName[];
   readonly gate: Gate;
+  readonly loop: boolean;
+  readonly retries: number;
+  readonly instances_first: boolean;
   readonly repeats: number | null;
   readonly synthesis: SynthesisSettings;
 }

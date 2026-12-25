@@ -6,6 +6,7 @@ import type {
   SynthesizedInstance,
   TestInstance,
   TrainingInstance,
+  WorldModel,
 } from "../domain/model.ts";
 import type { Finding, Path } from "./findings.ts";
 import type { SynthesizedPair, SynthesisOutcome } from "./progress.ts";
@@ -23,6 +24,17 @@ export interface ToolCall {
   duration: number;
 }
 
+export type Failed =
+  | { scope: "train"; pair: number; tries_left: number }
+  | { scope: "test"; tries_left: number }
+  | { scope: "synthesized"; pair: number; variation: number };
+
+export interface Kept {
+  readonly revision: number;
+  readonly from: number;
+  readonly model: WorldModel;
+}
+
 /** The rules' result for the objects of one training pair or of the test input. */
 export type Execution =
   | {
@@ -30,6 +42,7 @@ export type Execution =
       pair: number;
       objects: ObjectState[];
       findings: Finding[];
+      failed: Failed | undefined;
     }
   | { scope: "test"; objects: ObjectState[]; findings: Finding[] };
 
@@ -71,7 +84,7 @@ export type Display =
       instances: TestInstance[];
       findings: Finding[];
     }
-  | { kind: "executed"; executions: Execution[] }
+  | { kind: "executed"; executions: Execution[]; kept: Kept | undefined }
   | {
       /** The solver made a variation of a training pair. */
       kind: "copies_synthesized";
@@ -91,7 +104,9 @@ export type Display =
       variation: number;
       instances: SynthesizedInstance[];
       objects: ObjectState[];
+      findings: Finding[];
       outcome: SynthesisOutcome;
+      skipped: boolean;
     }
   | {
       /** The agent drew a copy's output. No finding means the copy is validated. */
@@ -104,6 +119,7 @@ export type Display =
       output_instance_matrix: Grid;
       findings: Finding[];
       outcome: SynthesisOutcome;
+      skipped: boolean;
     }
   | {
       kind: "output_rendered";
@@ -129,6 +145,8 @@ export interface Refusal {
   diagnostic: string | undefined;
   /** The program Nucleoid was given, when its run is what failed. */
   program: string | undefined;
+  failed: Failed | undefined;
+  kept: Kept | undefined;
 }
 
 export type WorkbenchEvent =

@@ -24,7 +24,7 @@
   "conductor": {
     "use": "opencode",
     "options": {
-      "agent": "solver",
+      "agent": null,
       "model": "openrouter/qwen/qwen4-35b-a3b",
       "config": "agent",
       "home": null,
@@ -49,9 +49,13 @@
       "status"
     ],
     "gate": "override",
+    "loop": true,
+    "retries": 3,
+    "instances_first": true,
     "repeats": 5,
     "synthesis": {
-      "routines": [{ "x": 1, "y": 1, "rotation": 90 }]
+      "routines": [{ "x": 1, "y": 1, "rotation": 90 }],
+      "minimum": 1
     }
   }
 }

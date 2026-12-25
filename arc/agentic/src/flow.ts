@@ -14,7 +14,12 @@ import type { NucleoidRuntime } from "./nucleoid/runtime.ts";
 import type { World } from "./nucleoid/world.ts";
 import type { Journal, RunRecord } from "./reporting/journal.ts";
 import type { Milestones, Stage } from "./reporting/milestones.ts";
-import type { Display, WorkbenchEvent } from "./workbench/events.ts";
+import type {
+  Display,
+  Failed,
+  Kept,
+  WorkbenchEvent,
+} from "./workbench/events.ts";
 import type { Prediction } from "./workbench/progress.ts";
 import { WorkbenchServer } from "./workbench/server.ts";
 import type { WorkbenchSettings } from "./workbench/settings.ts";
@@ -254,7 +259,7 @@ export class Flow {
       return;
     }
     if (event.type === "refused") {
-      const { error, issues, diagnostic } = event.refusal;
+      const { error, issues, diagnostic, failed, kept } = event.refusal;
       this.enter(this.stage ?? "study");
       milestones.callRefused({
         tool: event.call.tool,
@@ -262,6 +267,7 @@ export class Flow {
         issues,
         diagnostic,
       });
+      this.fallBack(failed, kept);
       return;
     }
 
@@ -333,6 +339,12 @@ export class Flow {
           })),
           findings: display.executions.flatMap(({ findings }) => findings),
         });
+        for (const execution of display.executions) {
+          if (execution.scope === "train" && !display.kept) {
+            this.fallBack(execution.failed);
+          }
+        }
+        this.fallBack(undefined, display.kept);
         break;
       }
       case "copies_synthesized":
@@ -353,6 +365,7 @@ export class Flow {
           variation: display.variation,
           instances: display.instances,
           objects: display.objects,
+          findings: display.findings,
         });
         this.settle(display);
         break;
@@ -389,6 +402,7 @@ export class Flow {
     pair,
     variation,
     outcome,
+    skipped,
   }: Extract<Display, { kind: "copies_executed" | "copy_rendered" }>): void {
     if (outcome.undrawn.length === 0) {
       this.services.milestones.pairSynthesized({
@@ -397,7 +411,36 @@ export class Flow {
         validated: outcome.validated,
         rejected: outcome.rejected,
         kept: outcome.kept,
+        skipped,
       });
+    }
+  }
+
+  private fallBack(failed: Failed | undefined, kept?: Kept): void {
+    const { milestones } = this.services;
+    if (kept) {
+      milestones.modelKept({ revision: kept.revision, from: kept.from });
+      return;
+    }
+    switch (failed?.scope) {
+      case "train":
+        milestones.instancesFailed({
+          pair_number: failed.pair,
+          tries_left: failed.tries_left,
+        });
+        break;
+      case "test":
+        milestones.instancesFailed({
+          pair_number: undefined,
+          tries_left: failed.tries_left,
+        });
+        break;
+      case "synthesized":
+        milestones.synthesisSkipped({
+          pair_number: failed.pair,
+          variation: failed.variation,
+        });
+        break;
     }
   }
 

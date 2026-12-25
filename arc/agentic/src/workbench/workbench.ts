@@ -7,7 +7,7 @@ import type { ExampleLibrary } from "../data/library.ts";
 import type { WorldModel } from "../domain/model.ts";
 import type { World } from "../nucleoid/world.ts";
 import type { Display, Observer, Refusal, ToolCall } from "./events.ts";
-import type { Finding } from "./findings.ts";
+import { Loop } from "./loop.ts";
 import {
   Progress,
   type Prediction,
@@ -36,11 +36,13 @@ export interface WorkbenchServices {
 type Outcome =
   { result: Body; display: Display } | { result: Body; refusal: Refusal };
 
-function refusal(
-  error: string,
-  issues: readonly Finding[],
-  detail: Body,
-): Outcome {
+function refusal({
+  code: error,
+  issues,
+  detail,
+  failed,
+  kept,
+}: Rejection): Outcome {
   const { diagnostic, program } = detail;
   return {
     result: { ok: false, error, issues, ...detail },
@@ -49,6 +51,8 @@ function refusal(
       issues,
       diagnostic: typeof diagnostic === "string" ? diagnostic : undefined,
       program: typeof program === "string" ? program : undefined,
+      failed,
+      kept,
     },
   };
 }
@@ -66,6 +70,7 @@ function refusal(
  */
 export class Workbench {
   private progress: Progress;
+  private loop: Loop | undefined;
   /** The tools the run offers the agent, by name, in their listed order. */
   private offered: ReadonlyMap<string, Tool>;
   private readonly trace: ToolCall[] = [];
@@ -78,7 +83,7 @@ export class Workbench {
     private readonly settings: WorkbenchSettings,
     private readonly observe: Observer,
   ) {
-    [this.progress, this.offered] = this.open();
+    [this.progress, this.loop, this.offered] = this.open();
   }
 
   get tools(): readonly ToolDefinition[] {
@@ -106,12 +111,12 @@ export class Workbench {
 
   /** The world model and the objects as they stand. */
   record(): WorkbenchRecord {
-    return this.progress.record();
+    return this.work.record();
   }
 
   /** The status document, as the agent would read it from the status tool. */
   status(): Body {
-    return { ok: true, ...this.progress.status() };
+    return { ok: true, ...this.work.status() };
   }
 
   /**
@@ -144,27 +149,38 @@ export class Workbench {
 
   @serialized
   restart(): Promise<void> {
-    [this.progress, this.offered] = this.open();
+    [this.progress, this.loop, this.offered] = this.open();
     this.made.clear();
     this.repeated = 0;
     return Promise.resolve();
   }
 
-  private open(): [Progress, ReadonlyMap<string, Tool>] {
+  private get work(): Loop | Progress {
+    return this.loop ?? this.progress;
+  }
+
+  private open(): [Progress, Loop | undefined, ReadonlyMap<string, Tool>] {
     const { task, settings, observe } = this;
     const { world, library, grammar } = this.services;
-    const { routines } = settings.synthesis;
+    const { routines, minimum } = settings.synthesis;
     const progress = new Progress(
       task,
       // Synthesis is open work only where the run offers its tool.
       settings.tools.includes("synthesize") ? routines.length : 0,
     );
+    const loop: Loop | undefined = settings.loop
+      ? new Loop(progress, {
+          retries: settings.retries,
+          instancesFirst: settings.instances_first,
+          minimum,
+        })
+      : undefined;
     const tools = new Map<string, Tool>(
       [
-        new StudyTools(progress, { library, grammar }),
-        new ModelingTools(progress, world, observe),
-        new SynthesisTools(progress, world, routines, observe),
-        new CompositionTools(progress, settings.gate),
+        new StudyTools(progress, loop, { library, grammar }),
+        new ModelingTools(progress, loop, world, observe),
+        new SynthesisTools(progress, loop, world, routines, observe),
+        new CompositionTools(progress, loop, settings.gate),
       ].flatMap((toolset) => [...toolsOf(toolset)]),
     );
     const offered = new Map(
@@ -176,13 +192,13 @@ export class Workbench {
         return [name, found];
       }),
     );
-    return [progress, offered];
+    return [progress, loop, offered];
   }
 
   private count({ tool, arguments: args }: ToolCall): void {
     const made: string = hash(
       "sha1",
-      JSON.stringify([tool, args, this.record(), this.progress.remaining()]),
+      JSON.stringify([tool, args, this.record(), this.work.remaining()]),
     );
     this.repeated = this.made.has(made) ? this.repeated + 1 : 0;
     this.made.add(made);
@@ -205,19 +221,21 @@ export class Workbench {
 
   private refuse(error: unknown): Outcome {
     if (error instanceof Rejection) {
-      return refusal(error.code, error.issues, error.detail);
+      return refusal(error);
     }
     if (error instanceof InvalidDataError) {
-      return refusal(error.code, error.issues, {});
+      return refusal(new Rejection(error.code, error.issues));
     }
     if (error instanceof NucleoidError) {
-      return refusal("nucleoid_error", [], {
-        diagnostic: error.report.diagnostic ?? error.message,
-        program: error.report.program,
-      });
+      return refusal(
+        new Rejection("nucleoid_error", [], {
+          diagnostic: error.report.diagnostic ?? error.message,
+          program: error.report.program,
+        }),
+      );
     }
     // Anything else is a defect of the workbench, not of the call.
     this.observe({ type: "fault", error });
-    return refusal("internal_error", [], {});
+    return refusal(new Rejection("internal_error"));
   }
 }
