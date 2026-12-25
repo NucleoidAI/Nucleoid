@@ -13,6 +13,7 @@ use crate::nuc::object::Object;
 use crate::nuc::{Nuc, Outcome};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
+use crate::stack::Fact;
 use crate::state::DeclarationKey;
 use crate::value::{ObjectId, Value};
 
@@ -185,7 +186,7 @@ impl Property {
             kind,
             Some(Nuc::Property(self.clone())),
             dependencies,
-            Some(object.clone()),
+            Some(object),
             shapes,
         )
     }
@@ -205,12 +206,11 @@ impl Property {
         )
     }
 
-    pub(super) fn assign(&mut self, runtime: &mut Runtime, value: Value) -> bool {
+    pub(super) fn assign(&mut self, runtime: &mut Runtime, value: Value) {
         self.changed = match &self.owner {
             Owner::Object(object) => runtime.assign_property(object, &self.name, value),
             Owner::Class(_) => false,
         };
-        self.changed
     }
 
     pub(super) fn file(&mut self, value: &Value) -> Result<()> {
@@ -226,10 +226,14 @@ impl Property {
         Ok(())
     }
 
-    pub fn after(&self, runtime: &mut Runtime) -> Result<()> {
-        match self.key() {
-            Some(key) => runtime.propagate_change(&key, self.changed),
-            None => Ok(()),
+    pub(super) fn queue(&self, runtime: &mut Runtime) {
+        if let Owner::Object(object) = &self.owner {
+            runtime.queue_change(Fact::Property(object, &self.name), self.changed);
         }
+    }
+
+    pub fn after(&self, runtime: &mut Runtime) -> Result<()> {
+        self.queue(runtime);
+        runtime.drain_pending()
     }
 }

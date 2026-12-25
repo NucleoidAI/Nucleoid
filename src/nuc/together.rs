@@ -47,7 +47,7 @@ impl Together {
 enum Change {
     Variable(Variable, Value),
     Property(Property, Value),
-    Withheld,
+    Withheld(Property),
 }
 
 impl Change {
@@ -55,23 +55,38 @@ impl Change {
         match self {
             Change::Variable(variable, value) => variable.file(value),
             Change::Property(property, value) => property.file(value),
-            Change::Withheld => Ok(()),
+            Change::Withheld(_) => Ok(()),
         }
     }
 
-    fn make(self, runtime: &mut Runtime) -> Result<bool> {
+    fn make(self, runtime: &mut Runtime) -> Result<Made> {
         match self {
             Change::Variable(mut variable, value) => {
-                let changed = variable.assign(runtime, value);
+                variable.assign(runtime, value);
                 variable.graph(runtime, IndexSet::new())?;
-                Ok(changed)
+                Ok(Made::Variable(variable))
             }
             Change::Property(mut property, value) => {
-                let changed = property.assign(runtime, value);
+                property.assign(runtime, value);
                 property.graph(runtime, IndexSet::new())?;
-                Ok(changed)
+                Ok(Made::Property(property))
             }
-            Change::Withheld => Ok(false),
+            Change::Withheld(property) => Ok(Made::Property(property)),
+        }
+    }
+}
+
+#[derive(Debug)]
+enum Made {
+    Variable(Variable),
+    Property(Property),
+}
+
+impl Made {
+    fn queue(&self, runtime: &mut Runtime) {
+        match self {
+            Made::Variable(variable) => variable.queue(runtime),
+            Made::Property(property) => property.queue(runtime),
         }
     }
 }
@@ -303,7 +318,7 @@ impl Event {
         property.check_name()?;
         let evaluated = property.evaluate(runtime, scope, &object)?;
         let change = if evaluated.pending_anchor {
-            Change::Withheld
+            Change::Withheld(property)
         } else {
             Change::Property(property, evaluated.value.clone())
         };
@@ -318,11 +333,11 @@ impl Event {
             }
         }
         let mut made = Vec::with_capacity(self.changes.len());
-        for (key, change) in self.changes {
-            made.push((key, change.make(runtime)?));
+        for change in self.changes.into_values() {
+            made.push(change.make(runtime)?);
         }
-        for (key, changed) in &made {
-            runtime.queue_change(key, *changed);
+        for change in &made {
+            change.queue(runtime);
         }
         Ok(())
     }

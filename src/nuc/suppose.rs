@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::builtins;
-use crate::error::{Error, Position, Result};
+use crate::error::{Error, Result};
 use crate::lang::ast::{Expr, Stmt, literal};
 use crate::lang::evaluation::Flow;
 use crate::nuc::Outcome;
@@ -97,7 +97,7 @@ struct Escaped {
 enum Escape {
     Normal(Escaped),
     Return(Escaped),
-    Thrown(Escaped, Option<Position>),
+    Thrown(Escaped, Error),
     Failed(Error),
 }
 
@@ -128,8 +128,8 @@ impl Runtime {
                 Ok(Flow::Normal(value)) if valued => Escape::Normal(runtime.escape(&value)),
                 Ok(Flow::Normal(_)) => Escape::Normal(runtime.escape(&Value::Null)),
                 Ok(Flow::Return(value)) => Escape::Return(runtime.escape(&value)),
-                Err(error) => match error.thrown_value() {
-                    Some(value) => Escape::Thrown(runtime.escape(value), error.position()),
+                Err(error) => match error.thrown_value().map(|value| runtime.escape(value)) {
+                    Some(escaped) => Escape::Thrown(escaped, error),
                     None => Escape::Failed(error),
                 },
             },
@@ -138,13 +138,7 @@ impl Runtime {
         match escape {
             Escape::Normal(escaped) => Ok(Flow::Normal(self.thaw(escaped))),
             Escape::Return(escaped) => Ok(Flow::Return(self.thaw(escaped))),
-            Escape::Thrown(escaped, position) => {
-                let error = Error::thrown(self.thaw(escaped));
-                Err(match position {
-                    Some(position) => error.at(position),
-                    None => error,
-                })
-            }
+            Escape::Thrown(escaped, error) => Err(error.with_thrown(self.thaw(escaped))),
             Escape::Failed(error) => Err(error),
         }
     }

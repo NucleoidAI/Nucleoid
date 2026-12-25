@@ -147,7 +147,7 @@ impl If {
             NodeKind::If,
             Some(Nuc::If(self.clone())),
             dependencies,
-            self.instance.clone(),
+            self.instance.as_ref(),
             shapes,
         )
     }

@@ -11,6 +11,7 @@ use rustyline::error::ReadlineError;
 use rustyline::{Cmd, DefaultEditor, EventHandler, KeyCode, KeyEvent, Modifiers};
 
 use super::continuation::Pending;
+use super::diagnostics::traced;
 use super::{INDENT, Origin, REPL_TAGLINE, REPL_TITLE, ReadError, listing, logic_graph, render};
 pub(super) use save::Save;
 use undo_history::Input;
@@ -224,7 +225,7 @@ fn print_outcome(runtime: &mut Runtime, result: nucleoid::Result<Value>, json: b
             Ok(rendered) => println!("{rendered}"),
             Err(error) => eprintln!("{error}"),
         },
-        Err(error) => eprintln!("{error}"),
+        Err(error) => eprintln!("{}", traced(&error)),
     }
 
     if graph {

@@ -2,6 +2,7 @@
 //! after another through its four execution phases.
 
 mod deferred;
+pub(crate) mod error_traces;
 mod fixed_time;
 pub(super) mod step_limit;
 
@@ -23,6 +24,7 @@ use crate::statement;
 use crate::transaction::Transaction;
 use crate::value::{ObjectId, Value};
 
+use error_traces::ErrorTraces;
 use step_limit::StepUsage;
 
 /// A failed `assert` recorded during a run.
@@ -61,6 +63,7 @@ pub struct Runtime {
     last_step_usage: Option<StepUsage>,
     steps: u64,
     fixed_time: Option<SystemTime>,
+    traces: ErrorTraces,
 }
 
 impl Default for Runtime {
@@ -95,6 +98,7 @@ impl Runtime {
             last_step_usage: None,
             steps: 0,
             fixed_time: None,
+            traces: ErrorTraces::default(),
         }
     }
 
@@ -173,6 +177,7 @@ impl Runtime {
         debug_assert!(!self.transaction.is_active());
         let run_limit = self.step_limit;
         self.steps = 0;
+        self.forget_changes();
         self.transaction.start();
 
         let result = execute(self);
@@ -321,6 +326,7 @@ impl Runtime {
     pub(crate) fn process(&mut self, node: &mut Nuc, scope: &mut Scope) -> Result<Flow> {
         let (outcome, shapes) = self.with_shape_tracking(TrackingMode::Inherited, |runtime| {
             node.before(runtime, scope)?;
+            runtime.name_prepared_rule(node, scope);
             node.run(runtime, scope)
         })?;
 

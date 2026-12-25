@@ -14,7 +14,9 @@ use crate::lang::evaluation::TrackingMode;
 use crate::nuc::Outcome;
 use crate::nuc::object::Object;
 use crate::runtime::Runtime;
+use crate::runtime::error_traces::Occasion;
 use crate::scope::Scope;
+use crate::stack::Fact;
 use crate::state::{ClassData, Declaration, DeclarationKey};
 use crate::value::ObjectId;
 
@@ -86,7 +88,7 @@ impl Class {
     }
 
     pub fn after(&self, runtime: &mut Runtime) -> Result<()> {
-        runtime.propagate(&NodeKey::class("Class"))
+        runtime.propagate_population("Class", Fact::Unvalued(&self.key()))
     }
 }
 
@@ -175,7 +177,7 @@ impl Runtime {
         let instances = self.instances_for_class(class);
 
         for instance in instances {
-            self.apply_declaration(&statement, &instance)?;
+            self.apply_declaration(&statement, &instance, Occasion::Declaration)?;
         }
 
         Ok(())
@@ -322,7 +324,9 @@ impl Runtime {
         &mut self,
         statement: &Stmt,
         instance: &ObjectId,
+        occasion: Occasion,
     ) -> Result<()> {
+        let evaluating = self.begin_application(statement, instance, occasion);
         let mut scope = Scope::new();
         scope.set_instance(Some(instance.clone()));
 
@@ -337,7 +341,7 @@ impl Runtime {
         debug_assert_eq!(applied.as_ref(), Some(instance));
         self.restore_imperative(nested);
 
-        result.map(|_| ())
+        self.end_evaluation(evaluating, result).map(|_| ())
     }
 
     /// Every rule that applies to a class, its parents' first, in the order

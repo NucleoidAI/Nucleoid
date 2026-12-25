@@ -10,6 +10,7 @@ use crate::nuc::object::Object;
 use crate::nuc::{Nuc, Outcome};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
+use crate::stack::Fact;
 use crate::value::{ObjectId, Value};
 
 #[derive(Debug, Clone)]
@@ -111,8 +112,13 @@ impl Variable {
         )
     }
 
+    pub(super) fn queue(&self, runtime: &mut Runtime) {
+        runtime.queue_change(Fact::Variable(&self.name), self.changed);
+    }
+
     pub fn after(&self, runtime: &mut Runtime) -> Result<()> {
-        runtime.propagate_change(&self.key(), self.changed)
+        self.queue(runtime);
+        runtime.drain_pending()
     }
 
     pub(crate) fn hold(&mut self, value: &Value) -> Result<()> {
@@ -122,9 +128,8 @@ impl Variable {
         Ok(())
     }
 
-    pub(super) fn assign(&mut self, runtime: &mut Runtime, value: Value) -> bool {
+    pub(super) fn assign(&mut self, runtime: &mut Runtime, value: Value) {
         self.changed = runtime.assign(&self.name, value);
-        self.changed
     }
 
     pub(super) fn file(&mut self, value: &Value) -> Result<()> {

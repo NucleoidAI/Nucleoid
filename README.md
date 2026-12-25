@@ -356,6 +356,7 @@ Two parts of this repository work on that connection:
 | `--max-steps N` | [Ends and undoes](docs/README.md#execution-step-limits-rust-library-and-command-line) a run that needs more than `N` steps |
 | `--now TIME` | [Fixes the clock](docs/README.md#fixed-runtime-clock-rust-library-and-command-line) that programs read |
 | `--error-format json` | Prints each error and failed assertion as a [JSON line](docs/README.md#json-diagnostics) |
+| `--error-trace` | Prints, below an error, the [rules and changes](docs/README.md#error-traces) that led to it |
 
 ## Rust library embedding
 

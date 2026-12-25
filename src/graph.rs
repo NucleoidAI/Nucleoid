@@ -70,6 +70,11 @@ impl NodeKey {
     }
 
     #[must_use]
+    pub(crate) fn from_name(name: &str) -> Self {
+        NodeKey(name.to_owned())
+    }
+
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }

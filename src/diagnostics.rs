@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::{self, Display};
+use std::iter;
 
 use clap::ValueEnum;
-use nucleoid::{AssertionFailure, Error, ErrorKind, Position, Runtime, Value};
+use nucleoid::{AssertionFailure, Error, ErrorKind, Position, Runtime, TraceStep, Value};
 
 use super::{Naming, Origin, ReadError};
 
@@ -47,10 +48,11 @@ impl Diagnostics {
 
     pub(super) fn run(self, runtime: &Runtime, origin: Origin<'_>, error: &Error) {
         match self.format {
-            ErrorFormat::Human => self.naming.report(origin, error),
+            ErrorFormat::Human => self.naming.report(origin, traced(error)),
             ErrorFormat::Json => {
                 let record = Record::new(Kind::Error(error.kind()), origin, error.message())
-                    .at(error.position());
+                    .at(error.position())
+                    .with_trace(runtime, error);
                 match error.thrown_value() {
                     Some(value) => record.with("value", runtime, value),
                     None => record,
@@ -86,6 +88,33 @@ impl Diagnostics {
                 .print(),
         }
     }
+}
+
+#[must_use]
+pub(super) fn traced(error: &Error) -> String {
+    let steps = error.trace().iter().map(|step| format!("\n  {step}"));
+    iter::once(error.to_string()).chain(steps).collect()
+}
+
+#[must_use]
+fn trace_json(trace: &[TraceStep]) -> String {
+    let steps: Vec<String> = trace.iter().map(step_json).collect();
+    format!("[{}]", steps.join(","))
+}
+
+#[must_use]
+fn step_json(step: &TraceStep) -> String {
+    let mut record = Record(BTreeMap::from([
+        ("node", json_string(step.node().as_str())),
+        ("step", json_string(step.kind().as_str())),
+    ]));
+    if let Some(value) = step.value() {
+        record.insert("holds", value.to_owned());
+    }
+    if let Some(rule) = step.rule() {
+        record.insert("rule", json_string(rule));
+    }
+    record.to_string()
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -147,6 +176,14 @@ impl Record {
     fn with(mut self, name: &'static str, runtime: &Runtime, value: &Value) -> Self {
         if let Some(json) = serialize(runtime, value) {
             self.insert(name, json);
+        }
+        self
+    }
+
+    #[must_use]
+    fn with_trace(mut self, runtime: &Runtime, error: &Error) -> Self {
+        if runtime.error_traces() {
+            self.insert("trace", trace_json(error.trace()));
         }
         self
     }

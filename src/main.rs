@@ -113,6 +113,9 @@ struct Cli {
     #[arg(long, value_name = "N")]
     max_steps: Option<NonZeroU64>,
 
+    #[arg(long, help = "Print the rules and changes that led to an error")]
+    error_trace: bool,
+
     #[arg(
         long,
         value_name = "TIME",
@@ -198,6 +201,7 @@ fn main() -> ExitCode {
     let mut runtime = Runtime::new();
     runtime.set_step_limit(cli.max_steps);
     runtime.set_fixed_time(cli.now);
+    runtime.set_error_traces(cli.error_trace);
 
     let origins: Vec<Origin<'_>> = cli.origins().collect();
     if origins.is_empty() {

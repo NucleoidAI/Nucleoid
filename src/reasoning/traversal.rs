@@ -3,7 +3,6 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use indexmap::IndexSet;
 
-use super::rules::rule_of;
 use super::{Direction, End, Selection, Step, StepState};
 use crate::graph::{NodeKey, ShapeKey};
 use crate::runtime::Runtime;
@@ -223,16 +222,12 @@ impl Runtime {
             .filter(|node| self.selectable(node))?;
 
         let from: Vec<NodeKey> = node.dependencies.iter().cloned().collect();
-        let governed = node.instance.clone();
-        let state = if from.is_empty() && governed.is_none() {
+        let state = if from.is_empty() && node.instance.is_none() {
             StepState::Stated
         } else {
             StepState::Derived
         };
-        let rule = match &governed {
-            Some(instance) => self.class_rule(instance, node.node.as_ref(), key),
-            None => rule_of(node.node.as_ref(), key),
-        };
+        let rule = self.rule_text(key);
         let kind = node.kind;
 
         let value = self.node_value(key, kind);

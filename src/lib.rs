@@ -105,7 +105,7 @@ pub mod value;
 
 #[doc(inline)]
 pub use compiled_program::CompiledProgram;
-pub use error::{Error, ErrorKind, Position, Result};
+pub use error::{Error, ErrorKind, Position, Result, TraceStep, TraceStepKind};
 #[doc(inline)]
 pub use runtime::step_limit::StepUsage;
 pub use runtime::{AssertionFailure, Runtime};

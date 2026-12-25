@@ -10155,9 +10155,10 @@ This document is licensed under the Apache License, Version 2.0. See
   exits with status 1, and so does a file that cannot be read.
 - Errors raised while a program runs, run-time `SyntaxError`s such as
   `Cannot assign to [a,b]` included, are out of its reach. `--json`,
-  `--graph`, `--plain`, `--max-steps` and `--now` are accepted and have no
-  effect, `--check` without a file, `-e` or `--stdin` is a usage error with
-  exit status 2, and runs without `--check` are unchanged. The
+  `--graph`, `--plain`, `--max-steps`, `--now` and
+  [`--error-trace`](#error-traces) are accepted and have no effect,
+  `--check` without a file, `-e` or `--stdin` is a usage error with exit
+  status 2, and runs without `--check` are unchanged. The
   [normative contract](../nucleoid.spec.md#command-line-syntax-check)
   describes the errors it reports.
 
@@ -10248,8 +10249,9 @@ This document is licensed under the Apache License, Version 2.0. See
 - The run's output comes first, then the session's, starting with the line
   REPL's banner; the workspace opens on the alternate screen, so the run's
   output is in view again when it closes. The session's `.json` and
-  `.graph` settings start from `--json` and `--graph`, and `--max-steps`
-  and `--now` apply to the run and to every submission.
+  `.graph` settings start from `--json` and `--graph`, and `--max-steps`,
+  `--now` and [`--error-trace`](#error-traces) apply to the run and to
+  every submission.
 - The exit status is 1 when the run fails, whatever the session does, and
   otherwise the session's, 0 when it ends normally. `-i` without a source
   opens the session exactly as `nucleoid` does, and with `--check` or
@@ -10287,8 +10289,9 @@ This document is licensed under the Apache License, Version 2.0. See
   [`.save`](#interactive-session-saving) writes. The transcript,
   the input history,
   the `.json`, `.table` and `.graph` settings, the editor and chat modes,
-  `--max-steps` and `--now` stay, and `.undo` runs nothing and reads no
-  clock. The workspace's editor and chat modes share one history, and with
+  `--max-steps`, `--now` and [`--error-trace`](#error-traces) stay, and
+  `.undo` runs nothing and reads no clock. The workspace's editor and chat
+  modes share one history, and with
   [`-i`](#interactive-sessions-after-runs) `.undo` stops at the state the
   run left.
 - The history keeps the last 50 steps and drops older ones while the steps
@@ -10425,7 +10428,9 @@ This document is licensed under the Apache License, Version 2.0. See
   `assert("2", 2)` reports `"actual":"2","expected":2.0` where the text
   reads `expected 2, got 2`. A value without a faithful JSON, such as a
   circular structure or an object that the failed run rolled back, is left
-  out, and the message keeps its text.
+  out, and the message keeps its text. With
+  [`--error-trace`](#error-traces), an error that a run raises carries its
+  `trace` too.
 - The option applies to file, `--stdin` and `-e` runs, to `--check` and to
   the run before an [`-i`](#interactive-sessions-after-runs) session; the
   session itself reports as before. Standard output and exit statuses do
@@ -10433,6 +10438,50 @@ This document is licensed under the Apache License, Version 2.0. See
   line printed. `--help` lists the option under `Diagnostics:`.
   The [normative contract](../nucleoid.spec.md#json-diagnostics) gives the
   members, the kinds and an example of each.
+
+## Error traces
+
+- [NUC 258](nuc-0258.md) shows how a statement led to the error of a rule,
+  as Excel's tracer arrows lead from a cell's error to the cells behind it.
+  A rule runs because something that it read changed, so its error carries
+  the position of a statement that may never mention it. With
+  `nucleoid --error-trace rooms.nuc`, the rule and the changes that led to
+  it follow the error. For a `rooms.nuc` that holds
+  `class Room(this.temp)`, `every Room.hot = .temp > 30`,
+  `if any Room.hot: throw "too hot"`, `lab = Room(25)` and
+  `lab.temp = 35`, it prints:
+
+  ```text
+  too hot (line 5, column 1)
+    in if($Room.hot)@lab
+    after lab.hot = true ($Room.hot = $Room.temp>30)
+    after lab.temp = 35.0
+  ```
+
+- Each line explains the one above it. `in` names the rule that was being
+  evaluated, and `after` the change that had queued it: the fact, the value
+  that the change gave it and, in parentheses, the rule that made the
+  change. A change without parentheses is what the running statement did,
+  and ends the trace.
+- Nodes are named as `--graph` names them, rules are written as `why` writes
+  them, and values as `--json` prints them. A class-level rule that fails for
+  a new instance is explained by its creation, as
+  `after a = {"balance":-5.0,"id":"a"}`. A value that is circular, deeper than
+  124 levels or longer than 10,000 characters is left out.
+- The trace follows one path, the change that put the rule into the queue,
+  and lists a repeated step once, so rules that keep feeding each other show
+  as a loop of a few lines. The functions that a rule calls, and what else
+  it read, are not in it.
+- With `--error-format json`, the steps are the member `trace` of the error's
+  line, such as `{"holds":35.0,"node":"lab.temp","step":"change"}`. An error
+  that the statement raises itself has no steps.
+- The option applies to file, `--stdin` and `-e` runs, to every input and
+  every `.load` of the line REPL and the workspace, and has no effect with
+  `--check`. Results, exit statuses and what a `catch` binds do not change.
+- In Rust, `runtime.set_error_traces(true)` asks for the traces, and
+  `error.trace()` gives the steps, each with its kind, node, value and rule.
+  The [normative contract](../nucleoid.spec.md#error-traces) gives every step,
+  the values that are left out and the errors that have a trace.
 
 ## State output after runs
 

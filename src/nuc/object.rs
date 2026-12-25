@@ -11,7 +11,9 @@ use crate::lang::ast::parser::initializer;
 use crate::lang::ast::{Expr, Parameter, Stmt};
 use crate::lang::evaluation::TrackingMode;
 use crate::runtime::Runtime;
+use crate::runtime::error_traces::Occasion;
 use crate::scope::Scope;
+use crate::stack::Fact;
 use crate::state::ClassData;
 use crate::value::{ObjectData, ObjectId, Value};
 
@@ -241,7 +243,7 @@ impl Object {
         runtime.run_constructor(&self.class, arguments, &self.id)?;
 
         for declaration in runtime.declarations_for(&self.class) {
-            runtime.apply_declaration(&declaration.statement, &self.id)?;
+            runtime.apply_declaration(&declaration.statement, &self.id, Occasion::Creation)?;
         }
 
         self.after(runtime)?;
@@ -257,7 +259,7 @@ impl Object {
     /// Wakes everything that reads the class, since it now has one more
     /// instance.
     fn after(&self, runtime: &mut Runtime) -> Result<()> {
-        runtime.propagate(&NodeKey::class(&self.class))
+        runtime.propagate_population(&self.class, Fact::Instance(self.id.as_str()))
     }
 }
 

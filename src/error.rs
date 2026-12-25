@@ -1,6 +1,11 @@
+mod trace;
+
 use crate::value::Value;
 use std::fmt;
 use thiserror::Error as ThisError;
+
+pub(crate) use trace::{Trace, TraceEnd};
+pub use trace::{TraceStep, TraceStepKind};
 
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -46,6 +51,7 @@ enum Detail {
 pub struct Error {
     detail: Detail,
     position: Option<Position>,
+    trace: Option<Box<Trace>>,
 }
 
 impl Error {
@@ -53,6 +59,7 @@ impl Error {
         Error {
             detail,
             position: None,
+            trace: None,
         }
     }
 
@@ -103,6 +110,29 @@ impl Error {
     #[must_use]
     pub fn position(&self) -> Option<Position> {
         self.position
+    }
+
+    #[must_use]
+    pub fn trace(&self) -> &[TraceStep] {
+        self.trace.as_ref().map_or(&[], |trace| &trace.steps)
+    }
+
+    #[must_use]
+    pub(crate) fn take_trace(&mut self) -> Option<Trace> {
+        self.trace.take().map(|trace| *trace)
+    }
+
+    #[must_use]
+    pub(crate) fn with_trace(mut self, trace: Trace) -> Self {
+        self.trace = Some(Box::new(trace));
+        self
+    }
+
+    #[must_use]
+    pub(crate) fn with_thrown(mut self, value: Value) -> Self {
+        debug_assert!(self.thrown_value().is_some());
+        self.detail = Detail::Thrown(value);
+        self
     }
 
     #[must_use]

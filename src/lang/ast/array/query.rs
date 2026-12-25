@@ -11,11 +11,11 @@ use super::transpose::transpose_items;
 use super::windows::window_items;
 use crate::builtins;
 use crate::error::{Error, Result};
-use crate::graph::NodeKey;
 use crate::lang::ast::{Expr, Function};
 use crate::number;
 use crate::runtime::Runtime;
 use crate::scope::Scope;
+use crate::stack::Fact;
 use crate::value::Value;
 
 pub(super) fn expect_function(predicate: Option<Value>, label: &str) -> Result<Arc<Function>> {
@@ -419,9 +419,7 @@ impl Runtime {
                 }
 
                 let changed = self.assign(name, value);
-                let key = NodeKey::variable(name.clone());
-                self.propagate_change(&key, changed)?;
-                Ok(())
+                self.propagate_change(Fact::Variable(name), changed)
             }
 
             Expr::Member { object, property } => {

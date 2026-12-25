@@ -2768,3 +2768,81 @@ fn other_dot_lines_hold_no_digraph_and_an_input_of_several_lines_is_source() {
         );
     }
 }
+
+const ROOMS: &str = "class Room(this.temp)
+every Room.hot = .temp > 30
+if any Room.hot: throw \"too hot\"
+lab = Room(25)";
+const TOO_HOT: [&str; 4] = [
+    "too hot (line 1, column 1)",
+    "  in if($Room.hot)@lab",
+    "  after lab.hot = true ($Room.hot = $Room.temp>30)",
+    "  after lab.temp = 35.0",
+];
+
+#[test]
+fn the_workspace_shows_the_trace_of_an_error_in_its_block() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, ROOMS);
+    run(&mut app, &mut runtime, "lab.temp = 35");
+    assert_eq!(last_text(&app), TOO_HOT[0]);
+
+    runtime.set_error_traces(true);
+    run(&mut app, &mut runtime, "lab.temp = 35");
+    let failed = app.entries.last().unwrap();
+    assert_eq!(failed.diagnostics, "");
+    for view in View::ALL {
+        assert!(failed.output.is_error(view));
+        assert_eq!(failed.output.text(view), TOO_HOT.join("\n"));
+    }
+    for mode in [Mode::Editor, Mode::Chat] {
+        app.set_mode(mode);
+        for view in View::ALL {
+            app.set_view(view);
+            let mut terminal = Terminal::new(TestBackend::new(90, 60)).unwrap();
+            terminal.draw(|frame| app.draw(frame)).unwrap();
+            let lines: Vec<String> = (0..60).map(|row| screen_line(&terminal, row)).collect();
+            let last = lines
+                .iter()
+                .rposition(|line| line.contains(TOO_HOT[0]))
+                .unwrap();
+            for (line, expected) in lines[last..].iter().zip(TOO_HOT) {
+                assert!(line.contains(expected), "{}: {line:?}", view.label());
+            }
+        }
+    }
+
+    run(&mut app, &mut runtime, "missing");
+    assert_eq!(
+        last_text(&app),
+        "ReferenceError: missing is not defined (line 1, column 1)"
+    );
+    run(&mut app, &mut runtime, ".undo");
+    assert!(last_text(&app).starts_with("Undid 'class Room"));
+}
+
+#[test]
+fn a_loaded_file_shows_its_trace_and_clearing_keeps_the_setting() {
+    let files = LoadFiles::new("traces");
+    let rooms = files.file("rooms.nuc", format!("{ROOMS}\nlab.temp = 35\n").as_bytes());
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    runtime.set_error_traces(true);
+    run(&mut app, &mut runtime, "y = 1");
+    for command in [".help", ".undo", ".redo", ".clear"] {
+        run(&mut app, &mut runtime, command);
+        run(&mut app, &mut runtime, &format!(".load {rooms}"));
+        assert_eq!(
+            last_text(&app),
+            TOO_HOT.join("\n").replace("line 1", "line 5"),
+            "after {command}"
+        );
+    }
+    run(&mut app, &mut runtime, "x = 0\nif x != 0: throw \"a\\tb\"");
+    run(&mut app, &mut runtime, "x = \"c\\td\"");
+    assert_eq!(
+        last_text(&app),
+        "a\\tb (line 1, column 1)\n  in if(x!=0)\n  after x = \"c\\td\""
+    );
+}

@@ -2,6 +2,8 @@ use indexmap::IndexSet;
 use nucleoid::{Runtime, Value};
 use serde_json::Value as Json;
 
+use crate::diagnostics::traced;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum View {
     Text,
@@ -197,7 +199,7 @@ impl Entry {
     ) -> Self {
         let output = match result {
             Ok(value) => Output::value(runtime, &value),
-            Err(error) => Output::Error(visible(&error.to_string(), true)),
+            Err(error) => Output::Error(visible(&traced(&error), true)),
         };
         let mut diagnostics = Vec::new();
         for failure in runtime.take_assertions() {

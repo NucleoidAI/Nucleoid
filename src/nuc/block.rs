@@ -89,7 +89,7 @@ impl Block {
             NodeKind::Block,
             Some(Nuc::Block(self.clone())),
             dependencies,
-            self.instance.clone(),
+            self.instance.as_ref(),
             shapes,
         )
     }

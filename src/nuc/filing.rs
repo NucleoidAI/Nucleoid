@@ -4,6 +4,7 @@ use super::Nuc;
 use crate::error::{Error, Result};
 use crate::graph::{GraphNode, NodeKey, NodeKind, ShapeKey};
 use crate::runtime::Runtime;
+use crate::stack::Fact;
 use crate::value::ObjectId;
 
 impl Runtime {
@@ -17,7 +18,7 @@ impl Runtime {
         kind: NodeKind,
         nuc: Option<Nuc>,
         dependencies: IndexSet<NodeKey>,
-        instance: Option<ObjectId>,
+        instance: Option<&ObjectId>,
     ) -> Result<()> {
         self.file_observed(key, kind, nuc, dependencies, instance, IndexSet::new())
     }
@@ -28,7 +29,7 @@ impl Runtime {
         kind: NodeKind,
         nuc: Option<Nuc>,
         dependencies: IndexSet<NodeKey>,
-        instance: Option<ObjectId>,
+        instance: Option<&ObjectId>,
         shapes: IndexSet<ShapeKey>,
     ) -> Result<()> {
         let existing = self.graph.retrieve(key).cloned();
@@ -44,7 +45,7 @@ impl Runtime {
         };
         let mut node = GraphNode::new(key.clone(), kind, sequence);
         node.node = nuc;
-        node.instance = instance;
+        node.instance = instance.cloned();
         node.dependencies.clone_from(&dependencies);
 
         match &existing {
@@ -70,7 +71,8 @@ impl Runtime {
             });
 
         if (was_visible || is_visible) && shape_changed {
-            self.queue_shape_change(&ShapeKey::Node(key.clone()));
+            let filed = Fact::filed(key, kind, instance);
+            self.queue_shape_change(&ShapeKey::Node(key.clone()), filed);
 
             let mut sources = IndexSet::new();
             if was_visible {
@@ -82,11 +84,11 @@ impl Runtime {
                 sources.extend(dependencies);
             }
             for source in sources {
-                self.queue_shape_change(&ShapeKey::Node(source));
+                self.queue_shape_change(&ShapeKey::Node(source), filed);
             }
 
             if was_visible != is_visible {
-                self.queue_shape_change(&ShapeKey::Model);
+                self.queue_shape_change(&ShapeKey::Model, filed);
             }
         }
 
@@ -237,12 +239,13 @@ impl Runtime {
             self.graph.insert(placeholder);
             self.replace_shape_dependencies(key, IndexSet::new());
 
-            self.queue_shape_change(&ShapeKey::Node(key.clone()));
+            let removed = Fact::Removed(key);
+            self.queue_shape_change(&ShapeKey::Node(key.clone()), removed);
             if was_visible {
                 for source in node.dependencies {
-                    self.queue_shape_change(&ShapeKey::Node(source));
+                    self.queue_shape_change(&ShapeKey::Node(source), removed);
                 }
-                self.queue_shape_change(&ShapeKey::Model);
+                self.queue_shape_change(&ShapeKey::Model, removed);
             }
         }
     }

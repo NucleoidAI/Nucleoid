@@ -4,15 +4,21 @@
 //! Propagation is a queue rather than recursion, so the length of a dependency
 //! chain is not limited by the call stack.
 
+mod fact;
+
 use indexmap::{IndexMap, IndexSet};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
+use std::sync::Arc;
 
 use crate::error::{Error, Result};
 use crate::graph::{Graph, NodeKey, ShapeKey};
 use crate::lang::evaluation::TrackingMode;
 use crate::runtime::Runtime;
+use crate::runtime::error_traces::Change;
 use crate::scope::Scope;
+
+pub(crate) use fact::Fact;
 
 /// How many statements one change may re-evaluate before the runtime decides it
 /// is not settling. The dependency graph is acyclic apart from cycles of fixed
@@ -43,6 +49,7 @@ pub struct Stack {
     /// writes while running is its own doing, not news to it.
     running: IndexSet<NodeKey>,
     draining: bool,
+    causes: IndexMap<NodeKey, Arc<Change>>,
 }
 
 impl Stack {
@@ -77,11 +84,43 @@ impl Stack {
         self.queued.is_empty()
     }
 
-    fn push(&mut self, sequence: u64, key: NodeKey) {
+    fn push(&mut self, sequence: u64, key: NodeKey, cause: Option<&Arc<Change>>) {
+        if let Some(cause) = cause {
+            self.keep_cause(&key, cause);
+        }
         if self.queued.insert(key.clone()) {
             self.pending.push(Reverse((sequence, key)));
         }
         debug_assert!(self.queued.len() >= self.pending.len());
+    }
+
+    fn keep_cause(&mut self, key: &NodeKey, cause: &Arc<Change>) {
+        match self.causes.get_mut(key) {
+            Some(known) if known.has_the_fact_of(cause) => known.clone_from(cause),
+            Some(_) => {}
+            None => {
+                self.causes.insert(key.clone(), Arc::clone(cause));
+            }
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn take_cause(&mut self, key: &NodeKey) -> Option<Arc<Change>> {
+        self.causes.swap_remove(key)
+    }
+
+    pub(crate) fn forget_causes(&mut self) {
+        self.causes.clear();
+    }
+
+    #[must_use]
+    fn earliest_waiting(&self) -> Option<NodeKey> {
+        self.waiting
+            .values()
+            .flatten()
+            .map(|Reverse(entry)| entry)
+            .min()
+            .map(|(_, key)| key.clone())
     }
 
     pub(crate) fn rewired(&mut self, key: &NodeKey) {
@@ -166,20 +205,26 @@ impl Stack {
         self.pending.clear();
         self.waiting.clear();
         self.queued.clear();
+        self.forget_causes();
     }
 }
 
 impl Runtime {
     /// Explicit assignments still trigger their rules. Inside a cascade, an
     /// unchanged value must not keep feedback rules waking each other.
-    pub(crate) fn queue_change(&mut self, key: &NodeKey, changed: bool) {
+    pub(crate) fn queue_change(&mut self, fact: Fact<'_>, changed: bool) {
         if changed || !self.stack.is_draining() {
-            self.queue_dependents(key);
+            self.queue_readers(&fact.node(), fact);
         }
     }
 
-    pub(crate) fn propagate_change(&mut self, key: &NodeKey, changed: bool) -> Result<()> {
-        self.queue_change(key, changed);
+    pub(crate) fn propagate_change(&mut self, fact: Fact<'_>, changed: bool) -> Result<()> {
+        self.queue_change(fact, changed);
+        self.drain_pending()
+    }
+
+    pub(crate) fn propagate_population(&mut self, class: &str, member: Fact<'_>) -> Result<()> {
+        self.queue_readers(&NodeKey::class(class), member);
         self.drain_pending()
     }
 
@@ -192,15 +237,26 @@ impl Runtime {
     }
 
     fn queue_dependents(&mut self, key: &NodeKey) {
-        for dependent in self.graph.dependents_in_order(key) {
-            self.enqueue(dependent);
-        }
+        self.queue_readers(key, Fact::Unvalued(key));
     }
 
-    pub(crate) fn queue_shape_change(&mut self, source: &ShapeKey) {
-        let observers: Vec<NodeKey> = self.graph.shape_dependents(source).cloned().collect();
-        for observer in observers {
-            self.enqueue(observer);
+    fn queue_readers(&mut self, key: &NodeKey, fact: Fact<'_>) {
+        let readers = self.graph.dependents_in_order(key);
+        self.enqueue_all(readers, fact);
+    }
+
+    pub(crate) fn queue_shape_change(&mut self, source: &ShapeKey, fact: Fact<'_>) {
+        let observers = self.graph.shape_dependents(source).cloned().collect();
+        self.enqueue_all(observers, fact);
+    }
+
+    fn enqueue_all(&mut self, keys: Vec<NodeKey>, fact: Fact<'_>) {
+        if keys.is_empty() {
+            return;
+        }
+        let cause = self.traced_change(fact);
+        for key in keys {
+            self.enqueue(key, cause.as_ref());
         }
     }
 
@@ -222,7 +278,7 @@ impl Runtime {
         result
     }
 
-    fn enqueue(&mut self, key: NodeKey) {
+    fn enqueue(&mut self, key: NodeKey, cause: Option<&Arc<Change>>) {
         if self.stack.is_running(&key) {
             return;
         }
@@ -232,7 +288,7 @@ impl Runtime {
             .retrieve(&key)
             .map_or(u64::MAX, |node| node.sequence);
 
-        self.stack.push(sequence, key);
+        self.stack.push(sequence, key, cause);
     }
 
     /// Re-evaluates ready work in declaration order, waiting for queued upstream
@@ -241,47 +297,65 @@ impl Runtime {
     fn drain(&mut self) -> Result<()> {
         let mut steps = 0usize;
 
-        while let Some(dependent) = self.stack.pop(&self.graph)? {
+        while let Some(dependent) = self.next_queued()? {
             steps += 1;
 
-            if steps > MAX_PROPAGATION {
-                return Err(Error::type_error("Propagation did not settle"));
-            }
-
-            let Some(node) = self.graph.retrieve(&dependent) else {
-                continue;
+            let evaluating = self.begin_rerun(&dependent);
+            let result = if steps > MAX_PROPAGATION {
+                Err(Error::type_error("Propagation did not settle"))
+            } else {
+                self.rerun_queued(&dependent)
             };
-
-            let Some(mut nuc) = node.node.clone() else {
-                continue;
-            };
-            let instance = node.instance.clone();
-
-            let started = self.stack.running.insert(dependent.clone());
-            debug_assert!(started);
-
-            let mut scope = Scope::new();
-            scope.set_instance(instance.clone());
-
-            let nested = self.suspend_imperative();
-            if let Some(instance) = &instance {
-                self.instances.push(instance.clone());
-            }
-            let result = self.with_tracking(TrackingMode::Isolated, |runtime| {
-                runtime.rerun(&mut nuc, &mut scope)
-            });
-            if instance.is_some() {
-                let applied = self.instances.pop();
-                debug_assert_eq!(applied, instance);
-            }
-            self.restore_imperative(nested);
-
-            let finished = self.stack.running.shift_remove(&dependent);
-            debug_assert!(finished);
-            result?;
+            self.end_evaluation(evaluating, result)?;
         }
 
         Ok(())
+    }
+
+    fn next_queued(&mut self) -> Result<Option<NodeKey>> {
+        let next = self.stack.pop(&self.graph);
+        if next.is_ok() {
+            return next;
+        }
+        let evaluating = self
+            .stack
+            .earliest_waiting()
+            .and_then(|key| self.begin_rerun(&key));
+        self.end_evaluation(evaluating, next)
+    }
+
+    fn rerun_queued(&mut self, dependent: &NodeKey) -> Result<()> {
+        let Some(node) = self.graph.retrieve(dependent) else {
+            return Ok(());
+        };
+
+        let Some(mut nuc) = node.node.clone() else {
+            return Ok(());
+        };
+        let instance = node.instance.clone();
+
+        let started = self.stack.running.insert(dependent.clone());
+        debug_assert!(started);
+
+        let mut scope = Scope::new();
+        scope.set_instance(instance.clone());
+
+        let nested = self.suspend_imperative();
+        if let Some(instance) = &instance {
+            self.instances.push(instance.clone());
+        }
+        let result = self.with_tracking(TrackingMode::Isolated, |runtime| {
+            runtime.rerun(&mut nuc, &mut scope)
+        });
+        if instance.is_some() {
+            let applied = self.instances.pop();
+            debug_assert_eq!(applied, instance);
+        }
+        self.restore_imperative(nested);
+
+        let finished = self.stack.running.shift_remove(dependent);
+        debug_assert!(finished);
+        result.map(|_| ())
     }
 
     /// Re-runs everything that read what was just removed. Each dependent finds
@@ -290,7 +364,7 @@ impl Runtime {
     pub(crate) fn cascade_removal(&mut self, key: &NodeKey) -> Result<()> {
         self.deleted.insert(key.clone());
         let outermost = !self.stack.is_draining();
-        let result = self.propagate(key);
+        let result = self.propagate_change(Fact::Removed(key), true);
 
         // Only the run that actually drained the queue is finished with it; a
         // nested deletion leaves the name undefined until the outer drain ends.

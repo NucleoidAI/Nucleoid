@@ -71,22 +71,28 @@ impl fmt::Display for Bound<'_> {
 }
 
 impl Runtime {
-    pub(super) fn class_rule(
-        &self,
-        instance: &ObjectId,
-        node: Option<&Nuc>,
-        key: &NodeKey,
-    ) -> String {
+    #[must_use]
+    pub(crate) fn rule_text(&self, key: &NodeKey) -> String {
+        let Some(node) = self.graph.retrieve(key) else {
+            return key.to_string();
+        };
+        match (&node.instance, &node.node) {
+            (Some(instance), Some(Nuc::Property(property))) => {
+                self.property_rule(instance, &property.name, &property.value)
+            }
+            (_, nuc) => rule_of(nuc.as_ref(), key),
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn property_rule(&self, instance: &ObjectId, name: &str, value: &Expr) -> String {
         let class = self
             .state
             .object(instance)
-            .and_then(|data| data.class.clone());
-
-        match (class, node) {
-            (Some(class), Some(Nuc::Property(property))) => {
-                format!("${}.{}{}", class, property.name, Bound(&property.value))
-            }
-            _ => rule_of(node, key),
+            .and_then(|data| data.class.as_ref());
+        match class {
+            Some(class) => format!("${class}.{name}{}", Bound(value)),
+            None => format!("{instance}.{name}{}", Bound(value)),
         }
     }
 

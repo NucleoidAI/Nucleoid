@@ -42847,9 +42847,10 @@ assert(solo.map(s -> s.node), ["alone"])
 - Copy every field: `State`, `Graph`, `Transaction`, `Stack`, assertion
   failures, `assertions_run`, dependency `Tracking`, execution `depth`,
   `null_read`, `undefined_read`, imperative nesting, active instance IDs,
-  deleted-node tracking, the step limit, [last step usage](#execution-step-usage)
-  and the clock setting. Preserve live declarations, dependency and shape
-  edges, histories, objects, classes, functions and pending work.
+  deleted-node tracking, the step limit,
+  [last step usage](#execution-step-usage), the clock setting and the
+  [error trace](#error-traces) setting. Preserve live declarations, dependency
+  and shape edges, histories, objects, classes, functions and pending work.
 - Cloning executes or replays no source, drains no propagation queue,
   re-evaluates no rule and clears or consumes no diagnostic. Assertion
   failures and their actual/expected values, and the executed-assertion
@@ -43329,11 +43330,11 @@ assert(solo.map(s -> s.node), ["alone"])
   and step limits, and run-time `SyntaxError`s such as
   `Cannot assign to [a,b]` from `[a, b] = pair` and
   `Invalid regular expression: ...` from an invalid regex literal.
-- `--json`, `--graph`, `--plain`, `--max-steps N` and `--now TIME` only
-  configure a run or an interactive session, so with `--check` they are
-  accepted and have no effect. Clap still validates their values and its
-  other usage rules, and fails with its usage error and exit status 2
-  before the file is read.
+- `--json`, `--graph`, `--plain`, `--max-steps N`, `--now TIME` and
+  [`--error-trace`](#error-traces) only configure a run or an interactive
+  session, so with `--check` they are accepted and have no effect. Clap
+  still validates their values and its other usage rules, and fails with
+  its usage error and exit status 2 before the file is read.
 - `--check` needs a source: a file, an inline text given with `-e` under
   [NUC 205](docs/nuc-0205.md), or standard input given with `--stdin` under
   [NUC 215](docs/nuc-0215.md). Without one, clap fails with
@@ -43559,9 +43560,10 @@ assert(solo.map(s -> s.node), ["alone"])
     the session reports none of them;
   - after a source that cannot be read or does not compile, nothing has
     run, so the session starts on an empty runtime.
-- **Settings.** `--max-steps N` and `--now TIME` configure the runtime, so
-  they apply to every source's run and to every submission of the session;
-  `.clear` clears the run's state and keeps them. The session's `.json` and
+- **Settings.** `--max-steps N`, `--now TIME` and
+  [`--error-trace`](#error-traces) configure the runtime, so they apply to
+  every source's run and to every submission of the session; `.clear`
+  clears the run's state and keeps them. The session's `.json` and
   `.graph` settings start from `--json` and `--graph`, as they do without a
   source.
 - **Exit status.** The invocation exits with status 1 when the run fails, as
@@ -43644,7 +43646,8 @@ assert(solo.map(s -> s.node), ["alone"])
   [interactive session saving](#interactive-session-saving) specifies.
   The transcript and the output
   already printed, the input history, the `.json`, `.table` and `.graph`
-  settings, the editor and chat modes, `--max-steps`, `--now` and the
+  settings, the editor and chat modes, `--max-steps`, `--now`,
+  [`--error-trace`](#error-traces) and the
   executed-assertion count stay as they are. A failed assertion is
   reported with the input that ran it; `.undo` neither reports it again
   nor withdraws it. `.undo` runs no source and reads no clock: a value an
@@ -43755,7 +43758,8 @@ assert(solo.map(s -> s.node), ["alone"])
 - **What it keeps.** As for `.undo`, nothing else changes, apart from the
   program that `.save` writes. The transcript and the output already
   printed, the input history, the `.json`, `.table` and `.graph`
-  settings, the editor and chat modes, `--max-steps`, `--now` and the
+  settings, the editor and chat modes, `--max-steps`, `--now`,
+  [`--error-trace`](#error-traces) and the
   executed-assertion count stay as they are, and a failed assertion is
   not reported again. `.redo` runs no source, reads no clock and reads no
   file: a value an input read from the clock comes back as the input read
@@ -44177,6 +44181,9 @@ assert(solo.map(s -> s.node), ["alone"])
     never `null`, when the position is unknown.
   - `value`, in a `Thrown` object, and `expected` and `actual`, in an
     `AssertionFailure` object: the values as JSON.
+  - `trace`, only with `--error-trace` and only in the object of an error
+    that a run raises: the steps that led to the error, as
+    [error traces](#error-traces) specify.
 - **The kinds.** Each kind, the diagnostic it reports and how `human` prints
   it; with several sources, every human line but a `ReadError`'s starts
   with the source's name and `: `, and ` (line L, column C)` follows a
@@ -44251,6 +44258,202 @@ assert(solo.map(s -> s.node), ["alone"])
   No syntax, keyword, lexer token, built-in, library API or dependency is
   added.
 
+## Error traces
+
+- [NUC 258](docs/nuc-0258.md) shows how a statement led to the error of a
+  rule. The runtime evaluates rules on its own when something that they read
+  changes, so an error often comes from a rule that the running statement
+  never mentions, while its position is that of the statement.
+  `nucleoid --error-trace FILE` runs the program exactly as `nucleoid FILE`
+  runs it and prints, below the error that ends the run, the rule whose
+  evaluation the error ended and each change on the way back to the
+  statement.
+- **The option.** `--error-trace` takes no value and may stand anywhere among
+  the options, before, between or after the sources. It needs no source and
+  conflicts with no option.
+  - It applies to every run of the command line, of file arguments, one or
+    several, [JSON fact sources](#json-fact-sources) included, of `--stdin`
+    and of `-e` texts, and to the run that `-i` performs before its session.
+  - It applies to every input of the line REPL and of the workspace, and to
+    every `.load`, the session after `-i` included.
+  - With `--check` nothing runs, so the option is accepted and has no
+    effect.
+  - Given twice, it is clap's usage error
+    `error: the argument '--error-trace' cannot be used multiple times`, and
+    with a value, as in `--error-trace=yes`, it is
+    `error: unexpected value 'yes' for '--error-trace' found; no more were expected`,
+    each with exit status 2 before any source is read.
+- **Rules and changes.** Here a *rule* is anything that the runtime evaluates
+  on its own: a derived fact such as `y = x * 2`, a standing `if`, a block,
+  and a class-level declaration, condition or block for one of its instances.
+  A *change* is the assignment, creation, deletion or declaration that puts a
+  rule into the queue. An assignment by a statement queues the rules that read
+  the fact even when the value stays the same, so a change can show the value
+  that the fact already had.
+- **The trace.** A trace is a list of steps that leads from an error back to
+  the statement that was running. Each step explains the one before it. There
+  are two kinds:
+  - an *evaluation*, `in NODE`: what precedes it happened while this rule was
+    evaluated;
+  - a *change*, `after FACT = VALUE (RULE)`: the rule before it was evaluated
+    because this change had queued it. `(RULE)` names the rule whose
+    evaluation made the change, and is left out when the running statement
+    made it.
+
+  The trace of an error that a rule's evaluation raised starts with that
+  evaluation, goes on with the change that had queued the rule, then with the
+  change that had queued the rule that made this one, and so on. It ends with
+  a change that the running statement made, or with a rule that the running
+  statement was declaring. A rule that a failed input of a session has left in
+  the queue was queued by no change of the input that evaluates it, so its
+  trace ends with the rule.
+- **Class-level rules.** A class-level rule is evaluated for an instance
+  because the instance was created, because the rule is being declared, or
+  because something that it read for the instance changed.
+  - For a new instance the change is the creation. It names the instance, with
+    its properties as the value, and the rule that created it, if one did.
+  - A rule that is being declared follows no change, so the trace ends there,
+    or goes on with `in NODE` when another rule's evaluation declares it.
+- **What a change names.**
+  - A variable, or a property, as `lab.temp`, or as `obj:0.b` for a plain
+    object. Assignments in loops, functions, constructors and `together`
+    blocks, and methods that change a list in place, name the fact in the
+    same way.
+  - For a rule that reads the population of a class, such as `Room.length`,
+    the instance that was created or removed, not the class.
+  - For a rule that lists the entries of an object, such as `{...base}`, the
+    property that came or went, or the object when it was created again or
+    removed.
+  - For a rule that reads the logic graph itself, the node that was declared
+    or removed.
+  - For a rule that calls a function which is declared again, the function,
+    and for a rule that reads `Class`, the class that was declared, as
+    `$Room`.
+- **One path.** When several facts that a rule reads have changed, the trace
+  follows the change that put the rule into the queue and does not mention the
+  others. When that same fact changes again before the rule has run, the later
+  change, with its value and its rule, takes the place of the earlier one.
+- **Repeated steps.** A step with the kind, the node and the rule of an
+  earlier one is left out, whatever its value, and the trace goes on. Rules
+  that feed each other are listed once, with the values of their latest
+  changes. Nothing else limits the number of steps.
+- **Which errors.** Every error that ends a rule's evaluation has such a
+  trace, whatever its kind: a thrown value, a `ReferenceError`, a `TypeError`,
+  a run-time `SyntaxError`, `Step limit exceeded`, a depth limit, and a
+  circular dependency that is found when a rule files what it read.
+  - The trace of `Propagation did not settle` starts with the rule that was
+    about to run, and that of a `Circular Dependency` raised because the
+    queued rules wait for each other with the one of them that was declared
+    first.
+  - An error that the running statement raises itself has an empty trace. A
+    top-level rule that fails as it is declared belongs there, because its
+    declaration is the running statement.
+  - A source that cannot be read or does not compile, a result that cannot be
+    rendered, and a failed assertion, even one that a rule evaluates, have
+    none.
+  - The trace of an error that a `catch` handles, or of a candidate that
+    `solve` rejects, is dropped with the error. An error that is raised later
+    has its own. A trace passes unchanged through `suppose`, `defer`,
+    `finally`, functions, methods and constructors.
+- **Names and rules.** Nodes are named as `--graph` names them, such as
+  `total`, `lab.hot`, `if($Room.hot)@lab` and `block(y=x+1)`, and a plain
+  object or an instance without a name as `obj:0`. Rules are written as `why`
+  writes `rule`, such as `total = price*2` and `$Room.hot = $Room.temp>30`; a
+  condition's or a block's rule is its node's name. As in `why`, most
+  grouping parentheses are left out, so `total = price * (1 - discount)`
+  reads `total = price*1-discount`. An evaluation shows its rule in
+  parentheses only when it says more than the name, as in
+  `in a.ok ($Account.ok = check($Account.balance))`.
+- **Values.** A value is the JSON that `--json` prints, with the text of
+  `Runtime::serialize_json`: `2` as `2.0`, NaN and the infinities as `null`, a
+  list with its items, and an object or an instance with its properties. It is
+  the value that the change gave the fact. The properties of an object or an
+  instance are those that it has when the error ends the rule, before the run
+  is undone. A deleted or removed fact is `null`. What a `suppose`, a `defer` or
+  a `try` inside a rule undoes is undone before the error ends that rule, so
+  the steps that led to the rule show objects and instances without it.
+- **Values left out.** The step names the fact alone:
+  - when the node has no value: a class, a function, a condition or a block;
+  - when the value has no faithful JSON: a circular structure, or an object
+    that the state no longer holds;
+  - when its JSON nests more than 124 levels of arrays and objects, or is
+    longer than 10,000 characters;
+  - when its objects have more than 10,000 properties in all, counting an
+    object each time it occurs. Only undefined properties, which the JSON does
+    not show, can add up to that many.
+- **The text form.** The error's line stays as it is, and each step follows on
+  a line of its own, indented by two spaces. An empty trace adds nothing.
+  - A step is always one line. A control character in a name, a value or a
+    rule, U+007F to U+009F included, and U+2028 and U+2029 are written as JSON
+    escapes, such as `\n` and `\u2028`.
+  - With several sources, only the error's line starts with the source's name
+    and `: `.
+- **The JSON form.** With `--error-format json`, the line of every error that
+  a run raises gains the member `trace`, between `source` and `value`: an
+  array of the steps in the same order, `[]` when it is empty. No other
+  diagnostic has it, and without `--error-trace` no line has it. Each step is
+  an object, its members in alphabetical order:
+  - `holds`, the value, in a change whose value is not left out;
+  - `node`, a string, always;
+  - `rule`, a string, in every evaluation, even when it equals `node`, and in
+    a change that a rule made;
+  - `step`, a string, `evaluation` or `change`, always.
+
+  Strings are escaped as in the rest of the line, and a line nests at most 127
+  levels, as before.
+- **Sessions.** The line REPL prints the text form on standard error, and the
+  workspace shows it inside the error's block, also while results are shown as
+  JSON. No command, help text or completion changes.
+- **Examples.**
+  - After `class Room(this.temp)`, `every Room.hot = .temp > 30`,
+    `if any Room.hot: throw "too hot"` and `lab = Room(25)`, the statement
+    `lab.temp = 35` on line 5 prints `too hot (line 5, column 1)`,
+    `  in if($Room.hot)@lab`,
+    `  after lab.hot = true ($Room.hot = $Room.temp>30)` and
+    `  after lab.temp = 35.0`. With `--error-format json`, the line's `trace`
+    is
+    `[{"node":"if($Room.hot)@lab","rule":"if($Room.hot)@lab","step":"evaluation"},{"holds":true,"node":"lab.hot","rule":"$Room.hot = $Room.temp>30","step":"change"},{"holds":35.0,"node":"lab.temp","step":"change"}]`.
+  - After `class Account(this.balance)` and
+    `if any Account.balance < 0: throw "overdrawn"`, the statement
+    `a = Account(-5)` on line 3 prints `overdrawn (line 3, column 1)`,
+    `  in if($Account.balance<0)@a` and
+    `  after a = {"balance":-5.0,"id":"a"}`.
+  - After `a = 0`, `b = 0`, `if a > 0: b = a + 1` and `if b > 0: a = b + 1`,
+    the statement `a = 1` on line 5 prints
+    `TypeError: Propagation did not settle (line 5, column 1)`,
+    `  in if(a>0)`, `  after a = 100001.0 (if(b>0))`,
+    `  after b = 100000.0 (if(a>0))` and `  after a = 1.0`.
+- **Library.** `Runtime::set_error_traces(&mut self, enabled: bool)` asks the
+  runtime to record traces, and `Runtime::error_traces(&self) -> bool` tells
+  whether it does. It is off by default, `clear()` keeps it, and
+  `Runtime::clone()` copies it. It applies to every method that runs a
+  program: `run`, `run_compiled`, `run_compiled_batch` and their `_undoable`
+  counterparts.
+  - `Error::trace(&self) -> &[TraceStep]` gives the steps, the nearest to the
+    error first, and is empty when the runtime records no traces.
+  - A `TraceStep` gives its `kind()`, `TraceStepKind::Evaluation` or
+    `TraceStepKind::Change`, its `node()`, its `value()`, the JSON text of a
+    change's value when it is not left out, and its `rule()`, as the JSON form
+    gives them. Its `Display` is the line of the text form without the
+    indentation.
+  - The `Display`, message, kind, position and thrown value of `Error` do not
+    change.
+- **Left out of a trace.** The functions, methods and constructors that a rule
+  or a statement calls, the other facts that a failing rule read, the
+  positions of rules, and the path of a circular dependency.
+- **Help.** `--help` and `-h` list the option after `--max-steps`:
+  `--error-trace    Print the rules and changes that led to an error`. Every
+  other line keeps its text and place.
+- With the option, evaluation and its order, what rules read, edges, state
+  versions, step counts, depth limits, results, what a `catch` binds, the state
+  after a rollback, messages, positions, standard output and exit statuses are
+  the same as without it. No program can see a trace or the setting.
+- Every command line without the option behaves exactly as before, apart from
+  the line that `--help` and `-h` gain; at the accepted revision
+  `--error-trace` was the usage error
+  `error: unexpected argument '--error-trace' found` with exit status 2. No
+  syntax, keyword, lexer token, built-in or dependency is added.
+
 ## State output after runs
 
 - [NUC 238](docs/nuc-0238.md) prints the state that a program leaves.
@@ -44286,9 +44489,10 @@ assert(solo.map(s -> s.node), ["alone"])
     [interactive state listing](#interactive-state-listing) specifies, and
     after a run error, which prints no listing, it opens exactly as it does
     without the option.
-  - `--plain`, `--max-steps`, `--now` and `--error-format` keep their
-    meaning: the listing shows the state of the run that they govern, and
-    the diagnostics on standard error do not change.
+  - `--plain`, `--max-steps`, `--now`, `--error-format` and
+    [`--error-trace`](#error-traces) keep their meaning: the listing shows
+    the state of the run that they govern, and the diagnostics on standard
+    error do not change.
   - Without a program, that is without a file, `--stdin` or `-e`, the
     option is clap's usage error
     `error: the following required arguments were not provided:`, with
@@ -44533,8 +44737,9 @@ assert(solo.map(s -> s.node), ["alone"])
     that cannot be read or does not compile, an error that a source raises
     and nothing catches, and the step limit of `--max-steps`.
   - With `--check` nothing runs and nothing prints, as with `--graph`.
-  - `--plain`, `--max-steps`, `--now` and `--error-format` keep their
-    meaning: the digraph shows the graph of the run that they govern.
+  - `--plain`, `--max-steps`, `--now`, `--error-format` and
+    [`--error-trace`](#error-traces) keep their meaning: the digraph shows
+    the graph of the run that they govern.
 - **Usage errors.** `--dot` together with `--graph`, `--state`, `--json`
   or `-i` (`--interactive`), in either order, is clap's usage error
   `error: the argument '<first>' cannot be used with '<second>'`, naming
@@ -44793,7 +44998,7 @@ assert(solo.map(s -> s.node), ["alone"])
   any order.
   - It is read, compiled, named, run and reported as any source is, under
     `--check`, `--json`, `--graph`, `--state`, `--dot`, `--error-format`,
-    `--max-steps`, `--now` and `-i` alike.
+    [`--error-trace`](#error-traces), `--max-steps`, `--now` and `-i` alike.
   - In a session, `.load FILE` takes one in both front ends, as
     [interactive file loading](#interactive-file-loading) specifies.
   - An input typed into a session is always a program: `{"a": 1}` keeps its

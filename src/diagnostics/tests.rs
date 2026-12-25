@@ -199,3 +199,30 @@ fn each_kind_names_its_diagnostic_once() {
         assert_eq!(Kind::Error(kind).as_str(), kind.to_string());
     }
 }
+
+fn traced_record(source: &str) -> Record {
+    let mut runtime = Runtime::new();
+    runtime.set_error_traces(true);
+    let error = runtime.run(source).unwrap_err();
+    Record::new(Kind::Error(error.kind()), Origin::Stdin, error.message())
+        .with_trace(&runtime, &error)
+}
+
+#[test]
+fn the_deepest_value_of_a_trace_fills_a_line_to_its_nesting_limit() {
+    for (levels, nested) in [(124, MAX_LINE_NESTING), (125, 3)] {
+        let source = format!(
+            "deep = []\nrepeat {}: deep = [deep]\nx = \"none\"\nif x != \"none\": throw 1\nx = deep",
+            levels - 1
+        );
+        assert_eq!(nesting(&line(&traced_record(&source))), nested, "{levels}");
+    }
+}
+
+#[test]
+fn a_step_holds_the_digits_that_json_output_prints() {
+    let number = "941.3004193968255";
+    let record = traced_record(&format!("x = 0\nif x != 0: throw 1\nx = {number}"));
+    let holds = format!("{{\"holds\":{number},\"node\":\"x\",\"step\":\"change\"}}");
+    assert!(record.to_string().contains(&holds), "{record}");
+}

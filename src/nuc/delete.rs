@@ -7,6 +7,7 @@ use crate::lang::ast::Expr;
 use crate::nuc::Outcome;
 use crate::runtime::Runtime;
 use crate::scope::Scope;
+use crate::stack::Fact;
 use crate::state::DeclarationKey;
 use crate::value::{ObjectId, Value};
 
@@ -233,7 +234,7 @@ impl Runtime {
             if self.state.property(&instance, property).is_some() {
                 self.assign_property(&instance, property, Value::Null);
             }
-            self.propagate(&node)?;
+            self.propagate_change(Fact::Removed(&node), true)?;
         }
 
         Ok(Value::Bool(true))
@@ -266,7 +267,7 @@ impl Runtime {
         self.remove_object(id);
 
         if let Some(class_name) = data_class {
-            self.propagate(&NodeKey::class(&class_name))?;
+            self.propagate_population(&class_name, Fact::Removed(&NodeKey::object(id)))?;
         }
 
         Ok(())

@@ -6,6 +6,7 @@ use crate::graph::{NodeKey, ShapeKey};
 use crate::history::{History, HistoryKey};
 use crate::lang::ast::Function;
 use crate::runtime::Runtime;
+use crate::stack::Fact;
 use crate::value::{ObjectData, ObjectId, Value};
 
 /// Every write to the state.
@@ -65,7 +66,7 @@ impl Runtime {
     ) -> Result<()> {
         self.ensure_writable(object)?;
         let changed = self.assign_property(object, property, value);
-        self.propagate_change(&NodeKey::property(object, property), changed)
+        self.propagate_change(Fact::Property(object, property), changed)
     }
 
     pub(crate) fn assign_property(
@@ -100,13 +101,13 @@ impl Runtime {
             data.properties.insert(property.to_string(), value);
         }
         if added {
-            self.queue_entries_change(object);
+            self.queue_entries_change(object, Fact::Property(object, property));
         }
         changed
     }
 
-    fn queue_entries_change(&mut self, object: &ObjectId) {
-        self.queue_shape_change(&ShapeKey::Entries(object.clone()));
+    fn queue_entries_change(&mut self, object: &ObjectId, fact: Fact<'_>) {
+        self.queue_shape_change(&ShapeKey::Entries(object.clone()), fact);
     }
 
     /// `state.delete` for a top-level name, reporting what was there.
@@ -128,7 +129,7 @@ impl Runtime {
         let before = if let Some((index, _, value)) = removed {
             self.transaction
                 .record_property_removed(object, property, index, value.clone());
-            self.queue_entries_change(object);
+            self.queue_entries_change(object, Fact::Property(object, property));
             Some(value)
         } else {
             self.transaction.record_property(object, property, None);
@@ -161,7 +162,7 @@ impl Runtime {
             .keys()
             .any(|property| self.state.property(&id, property).is_none());
         if added || !removed.is_empty() {
-            self.queue_entries_change(&id);
+            self.queue_entries_change(&id, Fact::Instance(id.as_str()));
         }
         for property in removed {
             self.remove_history(HistoryKey::Property(id.clone(), property));
@@ -187,7 +188,7 @@ impl Runtime {
                 self.remove_history(HistoryKey::Property(id.clone(), property.clone()));
             }
             if !data.properties.is_empty() {
-                self.queue_entries_change(id);
+                self.queue_entries_change(id, Fact::Removed(&NodeKey::object(id)));
             }
         }
         before
