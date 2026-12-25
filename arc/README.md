@@ -86,6 +86,13 @@ directories: `data/`, `dataset/` with its loader `dataset/dataset.ts`,
 `dataset/catalog.ts` is not a solver: it uses the reference solver's terminal
 and PDF writers and runs through `static`'s `dataset:pdf` script.
 
+[`decision-search/`](decision-search/README.md) is an npm package of its own,
+which is to move to a repository of its own. It finds passages by navigating
+a hierarchy of documents with a decision model. It is not part of the Bun
+workspace: it has its own `package.json`, lock file and checks, which
+`npm install`, `npm run typecheck`, `npm run lint` and `npm run build` run in
+its directory. It imports nothing from the solvers, and no solver uses it yet.
+
 The [arc-improver](../.claude/agents/arc-improver.agent.md) agent improves the
 agentic solver: its loop, its data flow, its validation and its use of
 Nucleoid. It keeps the main algorithm that both solvers share and changes no
