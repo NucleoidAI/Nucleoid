@@ -27,7 +27,7 @@
       "agent": "solver",
       "model": "openrouter/qwen/qwen4-35b-a3b",
       "config": "agent",
-      "home": ".opencode-home",
+      "home": null,
       "workspace": null,
       "turns": 3,
       "timeout": 3600,

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "openrouter": {
+      "compat": {
+        "supportsStrictMode": true
+      },
+      "models": [
+        {
+          "id": "qwen/qwen4-35b-a3b",
+          "name": "Qwen4 35B A3B",
+          "input": ["text"],
+          "contextWindow": 500000,
+          "maxTokens": 65536,
+          "cost": {
+            "input": 0.06,
+            "output": 0.36,
+            "cacheRead": 0.003,
+            "cacheWrite": 0.06
+          },
+          "samplingParams": {
+            "temperature": 0,
+            "top_p": 1,
+            "top_k": 1,
+            "seed": 42,
+            "frequency_penalty": 0,
+            "presence_penalty": 0,
+            "reasoning": {
+              "enabled": false
+            },
+            "provider": {
+              "only": ["coreweave/bf16"],
+              "allow_fallbacks": false
+            }
+          }
+        }
+      ]
+    }
+  }
+}

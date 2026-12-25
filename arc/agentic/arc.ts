@@ -15,8 +15,9 @@ import type { Milestones } from "./src/reporting/milestones.ts";
 /**
  * Solves one ARC puzzle with an agent managing the flow:
  *
- *     arc.ts [puzzle_id] [--config <file>] [--model <provider/model>]
- *            [--agent <name>] [--only-puzzle-dataset]
+ *     arc.ts [puzzle_id] [--config <file>] [--conductor <name>]
+ *            [--model <provider/model>] [--agent <name>]
+ *            [--only-puzzle-dataset]
  *            [--print-config] [--print-tools]
  *
  * The exit status is the number of cells in which the result differs from the
@@ -37,6 +38,7 @@ async function main(): Promise<number> {
     allowPositionals: true,
     options: {
       config: { type: "string" },
+      conductor: { type: "string" },
       model: { type: "string" },
       agent: { type: "string" },
       "only-puzzle-dataset": { type: "boolean", default: false },
@@ -59,7 +61,7 @@ async function main(): Promise<number> {
     },
     // The model and the agent are options of the conductor that takes them.
     conductor: {
-      ...file.conductor,
+      use: values.conductor ?? file.conductor.use,
       options: {
         ...file.conductor.options,
         ...(values.model === undefined ? {} : { model: values.model }),

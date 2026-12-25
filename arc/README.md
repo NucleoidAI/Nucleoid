@@ -8,7 +8,7 @@ the [printable version](process.pdf).
 
 | Command in `arc/`                          | Solver                                                                                                | Run logs        |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------- | --------------- |
-| `bun start <id>` or `bun run agentic <id>` | [agentic](agentic/README.md), the default solver: an OpenCode agent chooses workbench tools           | `agentic/logs/` |
+| `bun start <id>` or `bun run agentic <id>` | [agentic](agentic/README.md), the default solver: a coding agent chooses workbench tools              | `agentic/logs/` |
 | `bun run static <id>`                      | [static](static/), the reference solver, kept to be read: fixed pipeline with direct OpenRouter calls | `logs/`         |
 
 **Solving a puzzle makes paid model requests.** Omit the ID to use the
@@ -18,6 +18,10 @@ solver's default puzzle: `puzzle_id` in
 `static` in [`arc.config.json`](arc.config.json). Each solver also has a local
 `start` script. Both use `arc/.env` by default. Set `OPENROUTER_API_KEY` there
 or in the process environment. Existing process variables take precedence.
+
+OpenCode runs the agent of `agentic`. With `--conductor pi` or
+`--conductor qwen-code`, Pi or Qwen Code runs it instead, under the
+[same settings](agentic/README.md#conductors).
 
 The ARC agents run `agentic` without asking for approval and without a limit on
 number or cost. They never run `static` on a puzzle. Both rules are in the
@@ -171,7 +175,7 @@ setup and [settings](agentic/arc.config.json) as
 `bun --no-env-file run agentic`. These are live, paid OpenRouter calls.
 
 Each puzzle's standard output and standard error go to separate files in a
-new `arc\agentic\logs\batch-*` directory. It also holds the OpenCode home of
+new `arc\agentic\logs\batch-*` directory. It also holds the harness's home for
 each run and the configuration that names it, because runs at the same time
 must not [share a home](agentic/README.md#the-agent). After all runs finish, a
 table shows each puzzle's result, exit code, and elapsed seconds. `PASS` means
@@ -204,11 +208,15 @@ puzzles are listed. These are live, paid OpenRouter solver benchmarks, not
 automated ARC tests.
 
 The `version` input picks the solver that runs the listed puzzles: `agentic`,
-the default, or `static`. The run's name and the heading of its table name
-the version. From the command line, this starts a run of the agentic solver:
+the default, or `static`. The `conductor` input, **Agent harness** in the form,
+picks the [harness](agentic/README.md#conductors) of `agentic`: `opencode`, the
+default, `pi` or `qwen-code`. The run's name and the heading of its table name
+both. A run of `static` ignores the harness. From the command line, these start
+a run of the agentic solver with OpenCode and one with Pi:
 
 ```powershell
 gh workflow run arc.yml
+gh workflow run arc.yml -f conductor=pi
 ```
 
 The agentic solver allows a run one hour, so the workflow's thirty minutes end
@@ -3749,7 +3757,7 @@ to take one training puzzle through the workflow in its
    proposal-strategy learner. The dataset is then written with the frozen
    candidate's runtime.
 3. The default solver, `agentic`, runs the puzzle once, with that candidate's
-   runtime when there is one and with an OpenCode home and log directory of its
+   runtime when there is one and with a harness home and log directory of its
    own, while the workflow waits up to 30 minutes for it. Exit status `0` is an
    exact match; a run still going at 30 minutes is killed and does not pass.
    The workflow never runs `static`.
@@ -4120,19 +4128,19 @@ flowchart LR
     subgraph SOLVE["Solve · agentic/src/flow.ts, agentic/src/conductor/"]
         direction TB
         attach["MCP CLIENT · <b>Another agent</b><br/>With conductor <b>attach</b>: the run prints URL and token and waits up to 3600 s for submit"]
-        host["CODE · <b>OpenCode.conduct</b><br/>Default: OpenCode in a worker thread, one session. Waits up to 30 s for the tools"]
+        host["CODE<br/><b>HarnessConductor.conduct</b><br/>OpenCode, the default, Pi or Qwen Code in a worker thread, one session. Waits up to 30 s for the tools"]
         subgraph TURN["One turn, at most 60 requests"]
             direction TB
             msg["CODE · <b>Conversation.solve</b><br/>First: operation solve, puzzle_id. Later: operation continue, reason, status"]
             ask("MODEL · <b>One request</b><br/>The agent solver calls tools, or stops")
-            tool["MCP CLIENT · <b>OpenCode</b><br/>arc_&lt;tool&gt; calls, one by one"]
+            tool["MCP CLIENT · <b>The harness</b><br/>arc_&lt;tool&gt; calls, one by one"]
             msg --> ask
             ask -->|calls| tool
             tool -->|answers| ask
         end
         frozen{{"Prediction submitted?"}}
         turns{{"Third turn?"}}
-        stop["CODE · <b>OpenCodeHost.close</b><br/>Interrupts the session, which cuts off a request under way, and closes OpenCode"]
+        stop["CODE · <b>HarnessHost.close</b><br/>Interrupts the session, which cuts off a request under way, and closes the harness"]
         cfail(["RUN FAILS"])
         dif["CODE · <b>difference</b><br/>First use of the expected grid: the wrong cells. journal.complete saves them"]
         ok(["Exit status: wrong cells, at<br/>most 255. 0: exact match"])
@@ -4145,12 +4153,12 @@ flowchart LR
         dif --> ok
         turns -->|"no: next<br/>turn"| TURN
         turns -->|yes| cfail
-        TURN -.->|"3600 s are over,<br/>OpenCode failed,<br/>internal_error"| cfail
+        TURN -.->|"3600 s are over,<br/>harness failed,<br/>internal_error"| cfail
     end
 
     subgraph LEGEND["Who does a step"]
         direction TB
-        kmodel("MODEL · One request,<br/>which OpenCode repeats<br/>when it fails")
+        kmodel("MODEL · One request,<br/>which the harness<br/>repeats when it fails")
         knuc[["NUCLEOID · One run<br/>of the executable,<br/>at most 60 s"]]
         kcode["CODE · Plain<br/>TypeScript"]
         kmcp["MCP · Model Context<br/>Protocol over HTTP,<br/>also the thick arrows"]
@@ -4191,17 +4199,18 @@ In the agentic solver, `src/flow.ts` forwards conductor and workbench events to
 the 60 seconds of a Nucleoid run are settings in `agentic/arc.config.json`,
 and the 60 requests are the `steps` in `agentic/agent/agents/solver.md`.
 
-A turn of the conductor `opencode` ends when the agent calls no more tools or
-when `submit` is accepted, whichever comes first. After an accepted `submit`,
-`src/conductor/opencode.ts` waits until the request that submitted has
-reported its usage, at most five seconds, so the run's totals include it.
-`src/conductor/opencode-worker.ts` then interrupts the session before it
-closes OpenCode. That cuts off a request that is under way, which the totals
-leave out, and leaves no unfinished session in OpenCode's home. A thread that
-has not ended after five more seconds is ended. OpenCode is closed the same
-way after the third turn and after a failed one, when no turn is under way.
-The 3600 seconds and a stop from within end the thread at once, and its
-session stays unfinished.
+A harness's turn ends when the agent calls no more tools or when `submit` is
+accepted, whichever comes first. OpenCode reports a request's usage only after
+its calls, so after an accepted `submit`, `src/conductor/harness.ts` waits for
+the usage of the request that submitted, at most five seconds, and the run's
+totals include it. Pi and Qwen Code have reported it by then.
+`src/conductor/worker.ts`, in the harness's thread, then interrupts the session
+before it closes the harness. That cuts off a request that is under way, which
+the totals leave out, and leaves no unfinished session in the harness's home. A
+thread that has not ended after five more seconds is ended. The harness is
+closed the same way after the third turn and after a failed one, when no turn
+is under way. The 3600 seconds and a stop from within end the thread at once,
+and its session stays unfinished.
 
 The workbench separates a grid only when the agent calls `components`, and
 `synthesize` runs Nucleoid only for a call that constructs the copies.
@@ -4223,11 +4232,11 @@ path (404), another method than `POST` (405) or a body that is not JSON (400).
 A tool call that the workbench refuses is still an ordinary MCP result: one
 text item, whose JSON says `ok: false`.
 
-`agentic/agent/opencode.jsonc` names the server `arc`, so the model sees the
-tools as `arc_<tool>`, and takes the URL and the token from
+The model sees the tools as `arc_<tool>`, and in Qwen Code as
+`mcp__arc__<tool>`. The harness takes the server's URL and token from
 `ARC_WORKBENCH_URL` and `ARC_WORKBENCH_TOKEN`. With the
 [conductor](agentic/README.md#conductors) `attach`, any other MCP client, such
-as another coding agent, does the agent's work: the run starts no OpenCode,
+as another coding agent, does the agent's work: the run starts no harness,
 sends no messages and has one turn.
 
 `--print-config` and `--print-tools` print, open no log and exit with `0`.

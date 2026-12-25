@@ -1,5 +1,5 @@
 name: ARC Benchmark
-run-name: ARC Benchmark ${{ inputs.version }}
+run-name: ARC Benchmark ${{ inputs.version }}${{ inputs.version == 'agentic' && format(' {0}', inputs.conductor) || '' }}
 
 on:
   workflow_dispatch:
@@ -11,12 +11,21 @@ on:
         options:
           - agentic
           - static
+      conductor:
+        description: Agent harness (agentic only)
+        type: choice
+        default: opencode
+        options:
+          - opencode
+          - pi
+          - qwen-code
 
 permissions:
   contents: read
 
 env:
   ARC_VERSION: ${{ inputs.version }}
+  ARC_CONDUCTOR: ${{ inputs.version == 'agentic' && inputs.conductor || '' }}
   ARC_CONCURRENCY: "5"
   ARC_PUZZLES: >-
     3aa6fb7a
@@ -167,6 +176,7 @@ jobs:
           started_at=$SECONDS
           exit_code=0
           timeout --signal=TERM --kill-after=30s 30m bun --no-env-file run "$ARC_VERSION" "$PUZZLE_ID" \
+            ${ARC_CONDUCTOR:+--conductor "$ARC_CONDUCTOR"} \
             > "reports/$PUZZLE_ID.log" 2>&1 || exit_code=$?
           duration=$(( SECONDS - started_at ))
           printf '%s\t%s\n' "$exit_code" "$duration" > "reports/$PUZZLE_ID.tsv"
@@ -201,7 +211,7 @@ jobs:
           fail_count=0
           not_run_count=0
           {
-            echo "## ARC Benchmark $ARC_VERSION"
+            echo "## ARC Benchmark $ARC_VERSION${ARC_CONDUCTOR:+ $ARC_CONDUCTOR}"
             echo
             echo 'PASS means an exact grid match. FAIL means a mismatch, error, or timeout. NOT RUN means no completed solver result was recorded.'
             echo

@@ -1,13 +1,8 @@
+import { mkdirSync } from "node:fs";
 import { registerHooks } from "node:module";
-import { parentPort, workerData } from "node:worker_threads";
-import { messageOf } from "../core/errors.ts";
+import { join } from "node:path";
 import { describe, EventReader, PROGRESS_EVENTS } from "./opencode-events.ts";
-import type { HostReport, HostRequest, HostSettings } from "./opencode-host.ts";
-
-/**
- * The thread that hosts OpenCode for `OpenCodeHost`: one OpenCode, one
- * session, and one message after another.
- */
+import { report, serve, settings } from "./worker.ts";
 
 registerHooks({
   resolve(specifier, context, next) {
@@ -28,20 +23,17 @@ const workbench = "arc";
 /** How many seconds OpenCode may take to reach the workbench. */
 const connectLimit = 30;
 
-if (!parentPort) {
-  throw new Error("This module runs in a worker thread");
-}
-const run = parentPort;
-const { config, directory, database, agent, model } =
-  workerData as HostSettings;
+const { config, directory, home, agent, model } = settings;
 const location = { directory };
+const data: string = join(home, "data", "opencode");
+mkdirSync(data, { recursive: true });
 
 const opencode = await OpenCode.create({
   // Only the agent's directory configures OpenCode: neither the working
   // directory nor Claude Code's files do.
   config: { directory: config, project: false, claude: false },
   instructions: { claude: false },
-  database: { path: database },
+  database: { path: join(data, "opencode.db") },
   // The configuration names the model, and the agent has no files to watch.
   models: { fetch: false },
   fs: { filewatcher: false },
@@ -55,40 +47,24 @@ const { id: sessionID } = await opencode.sessions.create({
   model: { id, providerID, ...(variant === undefined ? {} : { variant }) },
   location,
 });
-report({ type: "event", event: { type: "session", session: sessionID } });
+report({ type: "session", session: sessionID });
 
 const reader = new EventReader();
 let connected = false;
-let turn: Promise<void> | undefined;
 
-run.on("message", (request: HostRequest) => {
-  if (request.type === "prompt") {
-    turn = answer(request.text);
-  } else {
-    void close();
-  }
-});
-
-async function answer(text: string): Promise<void> {
-  let error: string | undefined;
-  try {
+serve({
+  converse: async (text: string) => {
     if (!connected) {
       await connect();
       connected = true;
     }
     await converse(text);
-  } catch (reason) {
-    error = messageOf(reason);
-  }
-  report({ type: "stopped", error });
-}
-
-async function close(): Promise<void> {
-  await opencode.sessions.interrupt({ sessionID }).catch(() => undefined);
-  await turn;
-  await opencode.close();
-  run.close();
-}
+  },
+  interrupt: async () => {
+    await opencode.sessions.interrupt({ sessionID });
+  },
+  close: () => opencode.close(),
+});
 
 /**
  * Waits until OpenCode has the workbench's tools. Left to itself it waits two
@@ -162,7 +138,7 @@ async function converse(text: string): Promise<void> {
       default: {
         const progress = reader.read(event);
         if (progress) {
-          report({ type: "event", event: progress });
+          report(progress);
         }
       }
     }
@@ -187,8 +163,4 @@ function inOrder(address: string | undefined): typeof fetch {
     last = response.catch(() => undefined);
     return response;
   };
-}
-
-function report(message: HostReport): void {
-  run.postMessage(message);
 }

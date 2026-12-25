@@ -53,7 +53,7 @@ Paths start from `arc/agentic/`.
 **Loop:** how the agent gets from one call to the next.
 
 - It is in `agent/agents/solver.md` (the working steps, the rules, and `steps`,
-  the model requests of one turn), in `src/conductor/opencode.ts` (the turns,
+  the model requests of one turn), in `src/conductor/harness.ts` (the turns,
   the time limit and the message that sends the agent on), and in `remaining`
   and `status` of `src/workbench/progress.ts`.
 - Look for a call repeated unchanged, the same refusal twice, a turn that ends

@@ -5,5 +5,7 @@
  */
 import "./conductor/attach.ts";
 import "./conductor/opencode.ts";
+import "./conductor/pi.ts";
+import "./conductor/qwen-code.ts";
 import "./nucleoid/process.ts";
 import "./reporting/terminal/milestones.ts";

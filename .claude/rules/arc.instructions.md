@@ -8,9 +8,10 @@ These rules apply when working on `arc/`, its LLM exchanges, or its associated
 ARC records. The solver in `arc/agentic/` is the default solver: every run uses
 it, and wherever no solver is named, `agentic` is meant. It lets an agent
 manage its flow: `arc/agentic/src/flow.ts` opens a workbench of tools on the
-puzzle, and an OpenCode agent, whose instructions are
-`arc/agentic/agent/agents/solver.md`, decides which tool comes next.
-[arc/README.md](../../arc/README.md) describes it.
+puzzle, and a coding agent, whose instructions are
+`arc/agentic/agent/agents/solver.md`, decides which tool comes next. OpenCode
+runs that agent by default, and Pi or Qwen Code when `conductor.use` or
+`--conductor` names it. [arc/README.md](../../arc/README.md) describes it.
 
 The solver in `arc/static/` is the reference solver, a fixed pipeline whose
 code decides each step and calls the model itself. **It is frozen, and it is
@@ -124,8 +125,10 @@ evaluation intact; these are solver data and benchmarking, not automated tests.
   prose:
   - the agent's instructions, `arc/agentic/agent/agents/solver.md`;
   - the descriptions of the workbench's tools and of their arguments;
-  - what OpenCode writes itself: the model's name, the date, the working
-    directory, and its own answers when a call never reaches the workbench.
+  - what the harness that runs the agent writes itself: its note about the run,
+    such as the model's name, the date and the working directory, and its own
+    answers when a call never reaches the workbench. For Pi and Qwen Code, the
+    conductor adds the note that OpenCode writes.
 - Cover everything else that reaches the model: the task message, the message
   that tells the agent to go on, instruction datasets, few-shot examples, tool
   answers, control IDs, and refusals.

@@ -1,0 +1,116 @@
+{
+  "$version": 4,
+  "providerProtocol": {
+    "openrouter": "openai"
+  },
+  "modelProviders": {
+    "openrouter": [
+      {
+        "id": "qwen/qwen4-35b-a3b",
+        "name": "Qwen4 35B A3B",
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "envKey": "OPENROUTER_API_KEY",
+        "generationConfig": {
+          "contextWindowSize": 500000,
+          "toolResultContentFormat": "string",
+          "samplingParams": {
+            "temperature": 0,
+            "top_p": 1,
+            "top_k": 1,
+            "frequency_penalty": 0,
+            "presence_penalty": 0,
+            "max_tokens": 65536
+          },
+          "extra_body": {
+            "seed": 42,
+            "reasoning": {
+              "enabled": false
+            },
+            "provider": {
+              "only": ["coreweave/bf16"],
+              "allow_fallbacks": false
+            }
+          }
+        }
+      }
+    ]
+  },
+  "modelPricing": {
+    "qwen/qwen4-35b-a3b": {
+      "inputPerMillionTokens": 0.06,
+      "cachedInputPerMillionTokens": 0.003,
+      "outputPerMillionTokens": 0.36
+    }
+  },
+  "security": {
+    "auth": {
+      "selectedType": "openai"
+    }
+  },
+  "model": {
+    "catalogRefresh": false
+  },
+  "context": {
+    "clearContextOnIdle": {
+      "toolResultsThresholdMinutes": -1,
+      "toolResultsTotalCharsThreshold": -1
+    }
+  },
+  "tools": {
+    "approvalMode": "default",
+    "toolSearch": {
+      "enabled": false
+    },
+    "truncateToolOutputThreshold": -1,
+    "toolOutputBatchBudget": -1,
+    "disabled": [
+      "agent",
+      "ask_user_question",
+      "edit",
+      "enter_worktree",
+      "exit_worktree",
+      "get_goal",
+      "glob",
+      "grep_search",
+      "list_agents",
+      "manage_memory",
+      "monitor",
+      "notebook_edit",
+      "prune_tool_result",
+      "read_file",
+      "read_mcp_resource",
+      "report_findings",
+      "run_shell_command",
+      "search_memory",
+      "send_message",
+      "skill",
+      "task_stop",
+      "update_goal",
+      "web_fetch",
+      "write_file",
+      "zoom_image"
+    ]
+  },
+  "mcp": {
+    "toolIdleTimeoutMs": 3600000
+  },
+  "memory": {
+    "enableManagedAutoMemory": false,
+    "enableManagedAutoDream": false
+  },
+  "agents": {
+    "crossSessionMessaging": false
+  },
+  "experimental": {
+    "artifact": false,
+    "cron": false,
+    "emitToolUseSummaries": false,
+    "generatedUi": false
+  },
+  "general": {
+    "enableAutoUpdate": false
+  },
+  "privacy": {
+    "usageStatisticsEnabled": false
+  }
+}

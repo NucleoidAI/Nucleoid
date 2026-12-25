@@ -2,7 +2,7 @@
   "name": "nuc-arc-agentic",
   "version": "0.0.0",
   "private": true,
-  "description": "ARC solver on Nucleoid world models whose flow an OpenCode agent manages",
+  "description": "ARC solver on Nucleoid world models whose flow a coding agent manages",
   "type": "module",
   "main": "arc.ts",
   "scripts": {
@@ -17,8 +17,10 @@
     "node": ">=24.11.1"
   },
   "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.11.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@opencode/sdk": "2.4.5",
+    "@qwen-code/sdk": "0.1.61",
     "dotenv": "^16.4.5",
     "string-width": "^4.2.3",
     "tsx": "^4.20.0",

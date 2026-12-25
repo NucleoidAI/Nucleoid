@@ -2,8 +2,9 @@
 
 In the [ARC workspace](../README.md), the reference solver [static](../static/)
 runs a fixed pipeline: the program decides which step comes next and asks a
-model for one answer at a time. In `agentic` an
-[OpenCode](https://opencode.ai) agent chooses the steps:
+model for one answer at a time. In `agentic` a coding agent chooses the steps,
+run by [OpenCode](https://opencode.ai), the default, by [Pi](https://pi.dev) or
+by [Qwen Code](https://github.com/QwenLM/qwen-code):
 
 - **Generalize.** The agent states a world model: the Nucleoid class `Object`
   and declarative rules over `$Object`.
@@ -23,7 +24,7 @@ The agent decides which tool to use next, reads what does not agree with the
 puzzle yet, and goes back as far as it needs to.
 
 ```
- arc.ts ─► flow ─► conductor ─► OpenCode agent ─► model
+ arc.ts ─► flow ─► conductor ─► coding agent ─► model
              │                        │
              │                  tool calls (JSON)
              │                        ▼
@@ -34,7 +35,8 @@ puzzle yet, and goes back as far as it needs to.
 ## Run
 
 A run needs Node 24.11.1 or newer and an OpenRouter key. The workspace
-includes `@opencode/sdk`, so no `opencode` program has to be installed.
+includes the SDKs of OpenCode, Pi and Qwen Code, so none of these programs has
+to be installed.
 **Solving a puzzle calls a paid model**, as many times as the agent takes
 steps. From the repository root:
 
@@ -47,7 +49,9 @@ bun --no-env-file run agentic 25ff71a9
 
 `agentic` is the default solver of the workspace, so `bun start` in `arc/` runs
 it too. Both commands take the same arguments as the local `start` script in
-`arc/agentic/`.
+`arc/agentic/`. With `--conductor pi` or `--conductor qwen-code`, another
+harness runs the agent; `conductor.use` in `arc.config.json` holds
+[the default](#conductors), `opencode`.
 
 | Command in `arc/agentic/`                           | What it does                                          |
 | --------------------------------------------------- | ----------------------------------------------------- |
@@ -61,7 +65,8 @@ it too. Both commands take the same arguments as the local `start` script in
 | Option                    | Meaning                                                           |
 | ------------------------- | ----------------------------------------------------------------- |
 | `--config <file>`         | Another configuration file than `arc.config.json`                 |
-| `--model <provider/name>` | Another model, as OpenCode names it                               |
+| `--conductor <name>`      | Another harness: `opencode`, `pi` or `qwen-code`                  |
+| `--model <provider/name>` | Another model, as the harness's file in `agent/` names it         |
 | `--agent <name>`          | Another agent file from `agent/agents/`                           |
 | `--only-puzzle-dataset`   | Offers the genesis examples and the puzzle's own, not all of them |
 
@@ -74,7 +79,7 @@ of time, or its model could not be reached.
 
 | Variable              | Meaning                                                          |
 | --------------------- | ---------------------------------------------------------------- |
-| `OPENROUTER_API_KEY`  | The key OpenCode sends to OpenRouter                             |
+| `OPENROUTER_API_KEY`  | The key the harness sends to OpenRouter                          |
 | `NUCLEOID_EXECUTABLE` | The Nucleoid executable, instead of the configured one           |
 | `DOTENV_CONFIG_PATH`  | The one environment file to read, instead of the configured ones |
 
@@ -88,7 +93,7 @@ them; `DOTENV_CONFIG_PATH` replaces that list.
 Relative to `arc/agentic/`, the defaults are `../data/training` for puzzles,
 `../dataset` for instruction datasets, `../arc.ebnf` for their grammar and
 `../../target/debug/nucleoid` for the executable. The agent configuration
-(`agent/`), OpenCode home (`.opencode-home/`) and run logs
+(`agent/`), the harnesses' homes (`.<conductor>-home/`) and run logs
 (`logs/<puzzle_id>.log.json`) stay in `arc/agentic/`. So does all the code the
 solver runs: it imports nothing from another solver's directory.
 
@@ -107,7 +112,7 @@ solver runs: it imports nothing from another solver's directory.
 5. When the agent stops without a prediction, it gets one more message:
    `{"operation":"continue","reason":"prediction_not_submitted","status":{…}}`.
 6. `submit` freezes the prediction, and the run ends there: the conductor
-   waits no longer for the agent, and `opencode` ends the agent's turn. Only
+   waits no longer for the agent, and a harness ends the agent's turn. Only
    then does the flow read the expected output, compare, and finish the log
    with `outcome.difference`.
 
@@ -122,8 +127,8 @@ A failed run records `outcome.error` and the exception instead of a score.
 
 ## The workbench
 
-Every tool takes JSON and answers with one JSON document. OpenCode shows the
-tools to the agent as `arc_<tool>`.
+Every tool takes JSON and answers with one JSON document. The agent knows the
+tools as `arc_<tool>`, and in Qwen Code as `mcp__arc__<tool>`.
 
 | Tool         | Arguments                                                                                              | What it does                                                                                                                           |
 | ------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -471,17 +476,23 @@ arc.ts                     Entry point: arguments, exit status, failure box
 arc.config.json            The default configuration, every setting spelled out
 agent/
   opencode.jsonc           OpenCode: the model, the tool server, the tool policy
-  agents/solver.md         The agent: its instructions and its permissions
+  pi.json                  Pi: the model
+  qwen-code.json           Qwen Code: the model, the settings that leave it only the workbench
+  agents/solver.md         The agent: its instructions, its steps and its permissions
 src/
   app.ts                   Composition root: builds a run from a configuration
   flow.ts                  One run: workbench, conductor, milestones, score
   builtins.ts              Imports every built-in implementation
   conductor/               Who manages the flow
     conductor.ts             The contract, the agent events, the registry
-    opencode.ts              Runs an OpenCode agent, turn by turn
-    opencode-host.ts         Starts the thread that hosts OpenCode, and talks to it
-    opencode-worker.ts       That thread: one OpenCode, one session
-    opencode-events.ts       Reads OpenCode's events
+    harness.ts               What the harnesses share: options, home, environment, turns
+    host.ts                  Starts the thread that hosts a harness, and talks to it
+    worker.ts                That thread's side of the conversation with the host
+    agent.ts                 Reads the agent file; composes the prompt for Pi and Qwen Code
+    workbench.ts             Reaches the workbench from that thread
+    opencode*.ts             OpenCode: its environment, its thread with one session, its events
+    pi*.ts                   Pi, likewise
+    qwen-code*.ts            Qwen Code, likewise
     attach.ts                Waits for an agent that is started elsewhere
   workbench/               What the agent works with
     workbench.ts             Dispatches calls, keeps the trace, answers refusals
@@ -530,35 +541,48 @@ implementation, by name alone or as `{"use": name, "options": {…}}`.
 
 ### Conductors
 
-**`opencode`** runs the agent with OpenCode's SDK: one session a run, one
-message a turn. `package.json` names the exact version of the SDK, because
-another one may tell the model something else.
+**`opencode`**, **`pi`** and **`qwen-code`** each run the agent in a harness, a
+coding agent's program, through its SDK: one session a run, one message a turn.
+`package.json` names the exact version of each SDK, because another one may
+tell the model something else. All three take the same options, so
+`conductor.use`, or `--conductor` for one run, is all that changes the harness.
 
 | Option        | Default                         | Meaning                                                                           |
 | ------------- | ------------------------------- | --------------------------------------------------------------------------------- |
 | `agent`       | `solver`                        | The agent file, `<config>/agents/<agent>.md`                                      |
-| `model`       | `openrouter/qwen/qwen4-35b-a3b` | The model, as OpenCode names it                                                   |
-| `config`      | `agent`                         | The directory OpenCode reads its configuration and agents from                    |
-| `home`        | `.opencode-home`                | Where OpenCode keeps the sessions and data of these runs                          |
+| `model`       | `openrouter/qwen/qwen4-35b-a3b` | The model, `<provider>/<model>`; OpenCode also takes `#<variant>` after it        |
+| `config`      | `agent`                         | The directory with the agent files and each harness's own configuration           |
+| `home`        | `null`                          | Where the harness keeps its sessions and data; `null` picks `.<conductor>-home`   |
 | `workspace`   | `null`                          | Where each run gets its working directory; `null` picks a shared system directory |
 | `turns`       | `3`                             | How many messages the agent may get                                               |
 | `timeout`     | `3600`                          | Seconds the agent may take over all its turns                                     |
-| `environment` | `["OPENROUTER_API_KEY"]`        | The variables OpenCode inherits besides the system's own                          |
+| `environment` | `["OPENROUTER_API_KEY"]`        | The variables the harness inherits besides the system's own                       |
+
+The harnesses differ in this:
+
+|                                   | `opencode`             | `pi`                              | `qwen-code`                          |
+| --------------------------------- | ---------------------- | --------------------------------- | ------------------------------------ |
+| SDK                               | `@opencode/sdk`        | `@earendil-works/pi-coding-agent` | `@qwen-code/sdk`                     |
+| Runs in                           | The conductor's thread | The conductor's thread            | A program that the thread starts     |
+| Its file in `agent/`              | `opencode.jsonc`       | `pi.json`                         | `qwen-code.json`                     |
+| Arguments that are not valid JSON | Refused                | Refused                           | [Repaired](#limits) where it can     |
+| Cost in the summary               | What OpenRouter bills  | What OpenRouter bills             | Computed from the prices in its file |
 
 A turn lasts until the agent calls no more tools or its prediction is frozen,
 whichever comes first. Once `submit` is accepted, the conductor waits until
 the request that called it has reported its usage, at most five seconds, then
-interrupts the session and closes OpenCode. The interruption cuts off a
+interrupts the session and closes the harness. The interruption cuts off a
 request that is under way, which is at most one, and ends the session for
-good: the next OpenCode in that home does not continue it. A call that such
-a request had already started fails with `Tool execution interrupted`, which
-the run shows as an alert.
+good: the next run in that home does not continue it. In OpenCode, a call that
+such a request had already started fails with `Tool execution interrupted`,
+which the run shows as an alert.
 
 **`attach`** starts no agent. It prints where the workbench listens and the
 `Authorization` header a request must carry, and waits until some agent has
 submitted. Any client of the Model Context Protocol can attach: Streamable
 HTTP, JSON answers, no session. Its options are `agent` and `model`, the
-names the header and the log show, and `timeout`.
+names the header and the log show, and `timeout`. It refuses the harnesses'
+other options, so it needs a configuration of its own instead of `--conductor`.
 
 ```json
 { "conductor": { "use": "attach", "options": { "timeout": 600 } } }
@@ -566,44 +590,62 @@ names the header and the log show, and `timeout`.
 
 ### The agent
 
-`agent/` is all OpenCode reads. It runs in a thread of this process, and yet
-apart from everything else on the machine:
+`agent/` is all a harness reads. The harness runs in a thread of this process,
+or, with Qwen Code, in a program that the thread starts, and yet apart from
+everything else on the machine:
 
-- **Its own configuration.** Only `agent/` applies. Project and global
-  OpenCode configuration, and Claude Code's files, are switched off.
-- **Its own home.** Sessions, data, cache and state go to `.opencode-home/`,
-  so a run sees no login or session of an OpenCode of your own. The key comes
-  from the environment. Runs at the same time each need a `home` of their own,
-  as the [batch runner](../README.md#parallel-local-run) gives them: when
-  OpenCode starts, it continues every unfinished session in its home, even one
-  that another run is working on, and runs that create the home's database at
-  the same moment can fail.
+- **Its own configuration.** Only `agent/` applies. In OpenCode, project and
+  global configuration and Claude Code's files are switched off. Pi loads no
+  extensions, skills, prompts or context files. Qwen Code takes
+  `qwen-code.json` as its system settings, which overrule all others, and an
+  empty environment file in the working directory keeps it from reading one in
+  a directory above.
+- **Its own home.** Sessions, data, cache and state go to
+  `.<conductor>-home/`, so a run sees no login or session of a harness of your
+  own. The key comes from the environment. Runs at the same time each need a
+  `home` of their own, as the [batch runner](../README.md#parallel-local-run)
+  gives them: when OpenCode starts, it continues every unfinished session in
+  its home, even one that another run is working on, and runs that create the
+  home's database at the same moment can fail. Pi and Qwen Code start each run
+  with a new session.
 - **An empty working directory**, made for the run under a path that names
-  nothing private and removed afterwards. OpenCode tells the model this path.
+  nothing private and removed afterwards. The model is told this path. In
+  Qwen Code it holds a `.qwen` folder with two empty files.
 - **A short environment.** The thread sees the system's variables, the proxy
   ones, and those named in `environment`. Nothing else of this process's
   environment reaches it.
-- **Only the workbench's tools.** The agent's permissions and the
-  configuration's policy both deny everything but `arc_*`: no files, no
-  shell, no web. A call that a changed agent file leaves to a person is
-  refused, since nobody is there to ask.
-- **The tools first.** The model is asked nothing before OpenCode has the
+- **Only the workbench's tools:** no files, no shell, no web. In OpenCode, the
+  agent's permissions and the configuration's policy both deny everything but
+  `arc_*`, and a call that a changed agent file leaves to a person is refused,
+  since nobody is there to ask. Pi gets no other tools. Qwen Code's own tools
+  are switched off by name in `qwen-code.json`, and a run fails before its first
+  request when one of them is still offered.
+- **The tools first.** The model is asked nothing before the harness has the
   workbench's tools. Without them after 30 seconds, the run fails.
-- **Nothing left behind.** OpenCode opens no port, and its thread ends with
-  the run. A run that ends at its submission interrupts its session first,
-  so the home keeps no unfinished session of it.
+- **Nothing left behind.** The thread ends with the run, and Qwen Code's
+  program ends with the thread. OpenCode opens no port. A run that ends at its
+  submission interrupts its session first, so the home keeps no unfinished
+  session of it.
 - **No file finder.** The thread keeps OpenCode from loading its file finder.
   The agent has no files to search, and on Linux the finder's native module
   crashed the process, with exit code 139, when the thread ended.
 
-`agent/opencode.jsonc` declares the default model with the request fields
-`static` pins: temperature `0`, `top_p` `1`, `top_k` `1`, seed `42`, no
+Each harness's file in `agent/` declares the default model with the request
+fields `static` pins: temperature `0`, `top_p` `1`, `top_k` `1`, seed `42`, no
 reasoning, and the one provider `coreweave/bf16` without fallbacks.
-Another model needs an entry there, then `--model`. The prices in the entry
-only feed the cost that the summary shows.
+Another model needs an entry in the file of the harness that is to run it, then
+`--model`. The prices in the entry only feed the cost that the summary shows.
+OpenCode and Pi use them when OpenRouter reports no cost, and Qwen Code always.
+
+Every request also marks each tool with `"strict": false`. Without it, this
+provider lets an answer with several calls run on to its limit of 65,536
+tokens, which happened in each of 20 runs. OpenCode sends the field itself,
+`supportsStrictMode` in `pi.json` makes Pi send it, and for Qwen Code the
+conductor writes the tools into the request.
 
 `agent/agents/solver.md` holds the agent's instructions and `steps`, the
-number of model requests one message may take.
+number of model requests one message may take. Its `permissions` are for
+OpenCode alone.
 
 ### What the model reads
 
@@ -611,14 +653,25 @@ The agent reads instructions and tool descriptions alongside JSON data:
 
 - **Prose that `agentic` writes:** the instructions in
   `agent/agents/solver.md`, and the descriptions of the tools and their
-  arguments.
-- **Prose that OpenCode writes:** the model's name, the date, the working
-  directory, and its own answers when a call never reaches the workbench:
-  an unknown tool, arguments that do not match a tool's schema, or the step
-  limit.
+  arguments. For Pi and Qwen Code it also writes the note that OpenCode adds
+  after the instructions: the model's name, the date, the working directory
+  and the platform.
+- **Prose that the harness writes:** in OpenCode, that note. In Pi, the
+  model's name and the working directory once more. In Qwen Code, the date,
+  its version, the operating system, the working directory and a paragraph
+  about permissions. Each also answers in prose when a call never reaches the
+  workbench: an unknown tool, arguments that do not match a tool's schema, or,
+  in OpenCode, the step limit.
 - **JSON, as before:** the task message, the message that tells the agent to
   go on, and every answer of the workbench, with error codes and field
   paths instead of explanations.
+
+The note does more than inform. The model runs without reasoning, so the
+remarks it writes between its calls are all it works out in words. With the
+note it says before most steps what it is about to do, and it corrects a
+refused call. Without the note it only calls tools, and such a silent run often
+repeats one refused call until its turns are over. The counts are under
+[Verification](#verification).
 
 The examples follow `static`'s rule for the shared few-shot context: the agent
 may read every instruction dataset, the running puzzle's own included.
@@ -632,7 +685,7 @@ Unlike the fixed pipeline, it reads only the ones it asks for.
 | `@requires(check)`         | every tool but `status`         | States a precondition: `open`, `defined`                      |
 | `@serialized`              | `Workbench.call`                | Runs the calls an agent sends at once one at a time, in order |
 | `@recover(handler)`        | `Workbench.dispatch`            | Turns a refused call into the answer the agent reads          |
-| `@retry(policy)`           | the OpenCode conversation       | Gives the agent another turn while it has not submitted       |
+| `@retry(policy)`           | the harness's conversation      | Gives the agent another turn while it has not submitted       |
 | `@timed(report)`           | `Flow.solve`                    | Measures the run for the summary                              |
 | `@memoize`                 | the examples, the grammar       | Reads a file once                                             |
 | `@registry.register(name)` | conductors, runtimes, reporters | Makes a class selectable by name in the configuration         |
@@ -664,17 +717,22 @@ export class MyAgent implements Conductor { … }
 A conductor displays nothing. It reports `AgentEvent`s, and `flow.ts` calls
 the milestones.
 
+**A harness.** Extend `HarnessConductor` with the harness's name, the module of
+its thread, and the variables that keep its files in the run's home. The module
+opens one session and hands `serve` from `conductor/worker.ts` three functions:
+`converse`, `interrupt` and `close`.
+
 ## Differences from the reference solver
 
 |                    | `static`                                                       | `agentic`                                                |
 | ------------------ | -------------------------------------------------------------- | -------------------------------------------------------- |
 | Order of the steps | Fixed in `flow.ts`                                             | The agent's                                              |
-| Model calls        | The program's, one JSON answer each                            | OpenCode's; the program makes none                       |
+| Model calls        | The program's, one JSON answer each                            | The harness's; the program makes none                    |
 | Retries            | Separate budgets for learning and prediction                   | The agent reads a refusal or a check and goes back       |
 | Examples           | Selected by the program for each step                          | Read on demand                                           |
 | Kind names         | The codes of the dataset files                                 | Random, new in every run                                 |
 | Synthesized pairs  | Made of every training pair, sent with the prediction requests | Made when the agent calls `synthesize`                   |
-| Model settings     | `src/lib/openrouter.ts`                                        | `agent/opencode.jsonc`                                   |
+| Model settings     | `src/lib/openrouter.ts`                                        | The harness's file in `agent/`                           |
 | Model input        | Messages built by the program                                  | A prose agent file and tool descriptions; JSON otherwise |
 | Log                | The pipeline's stages                                          | The tool calls in order, then the final state            |
 
@@ -721,6 +779,13 @@ the dataset PDF belong to the workspace, not to `agentic`.
   answered and had their calls carried out, the one that called `submit`
   among them. The request that the end of the run cuts off is not in it,
   and the run cannot tell whether the provider bills that request.
+- **Silent runs.** With every harness, the model writes no
+  [remarks](#what-the-model-reads) in some runs, and such a run can repeat one
+  refused call until its turns are over.
+- **Repaired arguments.** Before Qwen Code calls the workbench, it repairs
+  arguments that are not valid JSON: single quotes, a code fence, an end that
+  is cut off. No setting stops it, so a call that OpenCode and Pi refuse can
+  reach the workbench there.
 
 ## Verification
 
@@ -796,7 +861,18 @@ Past offline checks called no model:
   failed the run no more. Of two runs in a row on one home, the second was
   asked nothing for the session of the first, even with the first run's
   working directory put back. Closed without the interruption, that session
-  took one request of the second run's model there.
+  took one request of the second run's model there. Sharing code with the
+  other harnesses did not change what OpenCode sends: all 41 requests of three
+  runs are the same as before.
+- **Pi and Qwen Code.** Runs went end to end through their SDKs, versions
+  1.11.0 and 0.1.61, against such a stand-in, on Windows and on Linux. They
+  covered a puzzle solved exactly, refused calls, a second turn, an agent that
+  never submits, the step limit, an unknown agent, an unknown model, a
+  rejected key, a model that fails and recovers, the time limit, two answers
+  of 195 KB at once, and a workbench that cannot be reached, stops or refuses
+  the token. Nothing reached outside the machine, and an environment file in a
+  directory above the run was not read. No process was left behind, not even
+  by a run that the workflow's `timeout` killed.
 - **`attach`.** A protocol client listed the tools, solved a puzzle, and was
   refused without the token, with a browser's `Origin` header, on another
   path and with `GET`.
@@ -806,6 +882,23 @@ workspace describes under
 [GitHub Actions reporting](../README.md#github-actions-reporting). The checks
 of "Checks" and "Figures" above that were added after its run of 2026-12-23,
 and the end of a run at its submission, are not measured with a real model.
+
+Pi and Qwen Code were compared with OpenCode in local runs of the default model
+on 2026-12-25. The benchmark as a whole is not measured with either.
+
+- **Remarks.** On `3aa6fb7a` and `0ca9ddb6`, eight runs each were cut off after
+  five steps. The model wrote a remark in at least half of its steps in 6 runs
+  with OpenCode, 8 with Pi and 6 with Qwen Code. Without the
+  [note](#what-the-model-reads) and Qwen Code's own startup context, it did so
+  in none of 8 runs with Pi and none of 8 with Qwen Code.
+- **Whole runs without the note.** On the six puzzles of the
+  [batch runner](../README.md#parallel-local-run), OpenCode matched all six
+  exactly, Pi and Qwen Code four each. In three more runs each on `3aa6fb7a`
+  and `0ca9ddb6`, OpenCode matched in 5 of 6, Pi and Qwen Code in 1 of 6 each.
+- **Whole runs with the note.** On `3aa6fb7a`, with a single turn, Pi matched
+  in 4 of 4 runs, against 0 of 4 without the note, and Qwen Code in 2 of 4. Its
+  startup context, which it now gets as well, was still switched off then, so
+  its present setup is not measured in whole runs.
 
 Random kind names were compared with the files' codes in 101 local runs of
 the default model on 2026-12-25, over the 33 annotated puzzles. With the codes
