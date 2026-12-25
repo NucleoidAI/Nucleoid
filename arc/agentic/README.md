@@ -865,7 +865,14 @@ Past offline checks called no model:
   the others, at most 3 calls in a row brought nothing new. With each harness, a
   scripted model that repeated a read, a refused call, three calls in turn, two
   world models in turn or the status started over and was solved exactly, and
-  one that never stopped repeating failed after its three turns.
+  one that never stopped repeating failed after its three turns. With the
+  default model, the ARC Benchmark of 2026-12-25 ran its 34 puzzles once with
+  each harness within one hour, without the limit and with it: 88 and 91 of 102
+  matched, which one run each does not tell apart. With the limit, 11 runs
+  started over and 8 of them then matched. Only 1 run instead of 7 took more
+  than 60 requests, all runs together took 1,649 instead of 1,948, and the
+  longest 213 seconds instead of 684. `0ca9ddb6` went round in circles in turn
+  after turn, so starting over does not always help.
 - **OpenCode.** Runs went end to end through the SDK, version 2.4.5,
   against a scripted stand-in for the model, with every outbound connection
   refused and recorded. They covered two puzzles solved exactly, refused
