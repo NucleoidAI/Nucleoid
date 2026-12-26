@@ -270,7 +270,7 @@ fn only_the_new_cases_call_leading_runs_and_they_run_every_assertion() {
     assert_eq!(written, 6);
     assert_eq!(calls, 7);
     assert_eq!(assertions, 9);
-    assert_eq!(cases, 1819);
+    assert_eq!(cases, 1822);
 }
 
 #[test]

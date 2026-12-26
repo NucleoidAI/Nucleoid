@@ -1727,6 +1727,38 @@ assert(amounts, [12, 20])
   starts reading `price` directly, it joins. See [NUC 267](docs/nuc-0267.md)
   and the [root contract](nucleoid.spec.md#input-frontiers-of-reasoning-selections).
 
+## Nearest and farthest steps of reasoning selections
+
+**Find the most distant effects of a change**
+
+```nuc
+units = 1
+cost = units + 1
+price = cost * 2
+retail = price + 1
+exported = price + 2
+stock = units + 7
+ends = affects units |> farthest |> nodes
+assert(ends, ["retail", "exported"])
+retail = units + 4
+assert(ends, ["exported"])
+exported = units + 5
+assert(ends, ["price"])
+price = units + 3
+assert(ends, ["cost", "stock", "retail", "exported", "price"])
+1
+# return: 1
+```
+
+- A change to `units` reaches `retail` and `exported` through `cost`
+  and `price`, three steps away. `stock` is a final result too, but
+  only one step away. `farthest` keeps both three-step effects.
+- Each edit leaves the amounts unchanged but shortens a path. Once
+  every calculation reads `units` directly, all five tie at one step.
+  `nearest` keeps the closest steps instead. Both filters keep ties
+  in selection order. See [NUC 269](docs/nuc-0269.md) and the
+  [root contract](nucleoid.spec.md#nearest-and-farthest-steps-of-reasoning-selections).
+
 ## List and population sums
 
 **Sums keep totals live as instances change**

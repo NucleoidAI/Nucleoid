@@ -28641,6 +28641,30 @@ fn tracks_omitted_inputs_through_equal_valued_rewiring() {
 # return: 1"#);
 }
 
+/// Nucleoid follows the nearest stated facts when a rule changes
+#[rustfmt::skip]
+#[test]
+fn follows_the_nearest_stated_facts_when_a_rule_changes() {
+    let mut run = runner();
+    run("rate = 3");
+    run("hours = 4");
+    run("labor = rate * hours");
+    run("fee = 2");
+    run("bill = labor + fee");
+    run("facts = why bill |> stated |> nearest |> nodes");
+    assert_eq!(run("facts"), serde_json::json!(["fee"]));
+    run("bill = labor + 2");
+    assert_eq!(run("bill"), 14);
+    assert_eq!(run("facts"), serde_json::json!(["rate", "hours"]));
+    run("bill = labor + rate - 1");
+    assert_eq!(run("facts"), serde_json::json!(["rate"]));
+    run("bill = 14");
+    assert_eq!(run("facts"), serde_json::json!(["bill"]));
+    run(r#"1
+
+# return: 1"#);
+}
+
 /// Nucleoid keeps base ten exponentiation reactive
 #[rustfmt::skip]
 #[test]

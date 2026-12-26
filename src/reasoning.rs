@@ -32,6 +32,8 @@ pub enum Stage {
     Intermediates,
     Junctions,
     Frontier,
+    Nearest,
+    Farthest,
 }
 
 impl Stage {
@@ -64,7 +66,9 @@ impl Stage {
             | Stage::Entries
             | Stage::Intermediates
             | Stage::Junctions
-            | Stage::Frontier => None,
+            | Stage::Frontier
+            | Stage::Nearest
+            | Stage::Farthest => None,
         }
     }
 
@@ -86,7 +90,9 @@ impl Stage {
             | Stage::Isolated
             | Stage::Intermediates
             | Stage::Junctions
-            | Stage::Frontier => None,
+            | Stage::Frontier
+            | Stage::Nearest
+            | Stage::Farthest => None,
         }
     }
 
@@ -110,6 +116,8 @@ impl Stage {
             Stage::Intermediates => "intermediates",
             Stage::Junctions => "junctions",
             Stage::Frontier => "frontier",
+            Stage::Nearest => "nearest",
+            Stage::Farthest => "farthest",
         }
     }
 }
@@ -268,6 +276,13 @@ impl Ranked {
         self.retained(|_, distance| distance <= limit)
     }
 
+    fn extreme(self, choose: impl Fn(usize, usize) -> usize) -> Self {
+        let Some(bound) = self.distances.iter().copied().reduce(choose) else {
+            return self;
+        };
+        self.retained(|_, distance| distance == bound)
+    }
+
     pub(crate) fn into_selection(self) -> Selection {
         self.selection
     }
@@ -375,7 +390,9 @@ impl Runtime {
                 retain_marked(&mut selection.steps, &mask);
                 selection
             }
-            Stage::Nodes
+            Stage::Nearest
+            | Stage::Farthest
+            | Stage::Nodes
             | Stage::Holds
             | Stage::Edges
             | Stage::Indegrees
@@ -392,14 +409,16 @@ impl Runtime {
                 let origin = self.origin()?;
                 ranked.retained(|step, _| self.changed(&origin, step))
             }
-            Stage::Why => self.walk(&ranked.selection, Direction::Dependencies),
-            Stage::Affects => self.walk(&ranked.selection, Direction::Dependents),
+            Stage::Why => self.walk(&ranked.selection, Direction::Dependencies)?,
+            Stage::Affects => self.walk(&ranked.selection, Direction::Dependents)?,
             Stage::Origins => self.ranked_ends(ranked, End::Origins),
             Stage::Outcomes => self.ranked_ends(ranked, End::Outcomes),
             Stage::Isolated => self.ranked_ends(ranked, End::Isolated),
             Stage::Intermediates => self.ranked_ends(ranked, End::Intermediates),
             Stage::Junctions => ranked.retained(|step, _| step.is_junction()),
             Stage::Frontier => ranked.frontier(),
+            Stage::Nearest => ranked.extreme(usize::min),
+            Stage::Farthest => ranked.extreme(usize::max),
             Stage::Nodes
             | Stage::Holds
             | Stage::Edges
@@ -444,27 +463,6 @@ impl Runtime {
             Start::Unchanged => self.graph.retrieve(key)?.kind,
         };
         (kind != NodeKind::Pending && !origin.observed(key)).then_some(kind)
-    }
-
-    fn walk(&mut self, input: &Selection, direction: Direction) -> Ranked {
-        let selection = self.traverse(input, direction);
-        let shortest = self.distances(input, direction);
-        debug_assert!(
-            selection
-                .steps
-                .iter()
-                .all(|step| shortest.contains_key(&step.node))
-        );
-        let distances = selection
-            .steps
-            .iter()
-            .map(|step| shortest.get(&step.node).copied().unwrap_or_default())
-            .collect();
-        Ranked {
-            selection,
-            distances,
-            direction,
-        }
     }
 
     pub(crate) fn apply_path(

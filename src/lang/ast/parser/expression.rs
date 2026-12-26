@@ -380,6 +380,11 @@ impl Parser {
         if name == Stage::Frontier.as_str() {
             return self.stage_readings.frontier.encounter(Stage::Frontier);
         }
+        for stage in [Stage::Nearest, Stage::Farthest] {
+            if name == stage.as_str() {
+                return self.stage_readings.distance_extremes.encounter(stage);
+            }
+        }
         pipeline_stage(name)
             .or_else(|| self.additional_stage.filter(|stage| stage.as_str() == name))
     }

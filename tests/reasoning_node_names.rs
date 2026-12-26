@@ -27,6 +27,10 @@ const INTERMEDIATE_TITLES: [&str; 2] = [
 ];
 const JUNCTION_TITLE: &str = "Nucleoid tracks input junctions through equal-valued rewiring";
 const FRONTIER_TITLE: &str = "Nucleoid tracks omitted inputs through equal-valued rewiring";
+const EXTREME_TITLES: [&str; 2] = [
+    "Nucleoid follows the nearest stated facts when a rule changes",
+    "Find the most distant effects of a change",
+];
 
 const CHAIN: &str = "a = 1\nb = a + 2\nc = b * 2\n";
 
@@ -230,6 +234,7 @@ fn is_appended(title: &str) -> bool {
         || [REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE].contains(&title)
         || INTERMEDIATE_TITLES.contains(&title)
         || [JUNCTION_TITLE, FRONTIER_TITLE].contains(&title)
+        || EXTREME_TITLES.contains(&title)
 }
 
 fn writes_nodes(source: &str) -> bool {
@@ -411,6 +416,7 @@ fn only_the_appended_cases_write_nodes_and_they_run_every_assertion() {
         .chain([REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE])
         .chain(INTERMEDIATE_TITLES)
         .chain([JUNCTION_TITLE, FRONTIER_TITLE])
+        .chain(EXTREME_TITLES)
     {
         let matching = documents
             .iter()
@@ -419,8 +425,8 @@ fn only_the_appended_cases_write_nodes_and_they_run_every_assertion() {
             .count();
         assert_eq!(matching, 1, "{title}");
     }
-    assert_eq!(assertions, 42);
-    assert_eq!(cases, 1819);
+    assert_eq!(assertions, 51);
+    assert_eq!(cases, 1822);
 }
 
 #[test]

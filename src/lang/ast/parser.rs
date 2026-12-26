@@ -184,6 +184,7 @@ struct StageReadings {
     intermediates: StageReading,
     junctions: StageReading,
     frontier: StageReading,
+    distance_extremes: StageReading,
 }
 
 struct Parser {

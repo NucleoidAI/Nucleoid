@@ -200,7 +200,7 @@ fn accepted_documents_use_value_assignments_only_in_the_appended_cases() {
     let mut cases = 0;
     for case in documents
         .iter()
-        .zip([33, 8, 2, 2])
+        .zip([34, 8, 2, 2])
         .flat_map(|(cases, added)| &cases[..cases.len() - added])
     {
         cases += 1;
@@ -216,7 +216,7 @@ fn accepted_documents_use_value_assignments_only_in_the_appended_cases() {
         assert_eq!(uses, new, "{}", case.title);
     }
     assert_eq!(with_operator, 12);
-    assert_eq!(cases, 1774);
+    assert_eq!(cases, 1776);
 }
 
 #[test]

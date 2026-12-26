@@ -1,4 +1,6 @@
 mod common;
+#[path = "reasoning_distances/extremes.rs"]
+mod extremes;
 
 use std::io::Write as _;
 use std::path::PathBuf;
@@ -1197,7 +1199,7 @@ fn only_the_new_cases_write_distances_and_they_run_every_assertion() {
     }
     assert_eq!(writing, 8);
     assert_eq!(assertions, 31);
-    assert_eq!(cases, 1819);
+    assert_eq!(cases, 1822);
 }
 
 #[test]

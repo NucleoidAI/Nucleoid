@@ -3,7 +3,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use indexmap::IndexSet;
 
-use super::{Direction, End, Selection, Step, StepState};
+use super::{Direction, End, Ranked, Selection, Step, StepState};
+use crate::error::{Error, Result};
 use crate::graph::{NodeKey, ShapeKey};
 use crate::runtime::Runtime;
 
@@ -170,11 +171,30 @@ impl Runtime {
         self.selection_of(reached.into_iter().collect())
     }
 
-    pub(super) fn distances(
-        &self,
-        input: &Selection,
-        direction: Direction,
-    ) -> HashMap<NodeKey, usize> {
+    pub(super) fn walk(&mut self, input: &Selection, direction: Direction) -> Result<Ranked> {
+        let selection = self.traverse(input, direction);
+        let shortest = self.distances(input, direction);
+        debug_assert!(
+            selection
+                .steps
+                .iter()
+                .all(|step| shortest.contains_key(&step.node))
+        );
+        let mut distances = Vec::with_capacity(selection.steps.len());
+        for step in &selection.steps {
+            let &distance = shortest.get(&step.node).ok_or_else(|| {
+                Error::type_error(format!("Missing walk distance for {}", step.node))
+            })?;
+            distances.push(distance);
+        }
+        Ok(Ranked {
+            selection,
+            distances,
+            direction,
+        })
+    }
+
+    fn distances(&self, input: &Selection, direction: Direction) -> HashMap<NodeKey, usize> {
         let mut shortest: HashMap<NodeKey, usize> = HashMap::new();
         let mut queued: HashSet<NodeKey> = HashSet::new();
         let mut pending: VecDeque<(NodeKey, usize)> = VecDeque::new();

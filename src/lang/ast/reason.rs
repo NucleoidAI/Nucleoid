@@ -43,8 +43,11 @@ pub(crate) enum Link<'a> {
 }
 
 impl Link<'_> {
-    fn is_depth(self) -> bool {
-        matches!(self, Link::Depth(_))
+    fn needs_distances(self) -> bool {
+        matches!(
+            self,
+            Link::Depth(_) | Link::Stage(Stage::Nearest | Stage::Farthest)
+        )
     }
 
     fn ends_pipeline(self) -> bool {
@@ -75,6 +78,8 @@ impl Link<'_> {
                 | Stage::Intermediates
                 | Stage::Junctions
                 | Stage::Frontier
+                | Stage::Nearest
+                | Stage::Farthest
                 | Stage::Entries),
             ) => Some(stage.as_str()),
             Link::Stage(Stage::Why | Stage::Affects) => None,
@@ -123,7 +128,7 @@ impl Runtime {
         scope: &mut Scope,
     ) -> Result<Option<Selection>> {
         let (links, selection) = self.selected(expression, scope)?;
-        if links.iter().copied().any(Link::is_depth) {
+        if links.iter().copied().any(Link::needs_distances) {
             return Ok(self
                 .ranked(&links, selection, scope)?
                 .map(Ranked::into_selection));

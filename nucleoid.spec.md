@@ -5648,8 +5648,8 @@ statement positions; caught values and transaction recovery are unchanged.
   is frozen when the declaration is stored.
 - The stage renders as `SOURCE|>depth(LIMIT)` in graph keys, block keys,
   conditions and `rule` text, with its source and limit rendered once each.
-  Programs without the stage select, walk and filter exactly as before and
-  compute no distances.
+  Pipelines without `depth`, `distances`, `nearest` or `farthest` need
+  no distances.
 - The eight appended entries from
   `Nucleoid narrows explanations to a reasoning depth` through
   `Nucleoid restores depth selections after failed changes` specify the
@@ -41668,6 +41668,25 @@ assert(gaps, ["paid"])
 1
 # return: 1
 ---
+# Nucleoid follows the nearest stated facts when a rule changes
+
+rate = 3
+hours = 4
+labor = rate * hours
+fee = 2
+bill = labor + fee
+facts = why bill |> stated |> nearest |> nodes
+assert(facts, ["fee"])
+bill = labor + 2
+assert(bill, 14)
+assert(facts, ["rate", "hours"])
+bill = labor + rate - 1
+assert(facts, ["rate"])
+bill = 14
+assert(facts, ["bill"])
+1
+# return: 1
+---
 # Nucleoid keeps base ten exponentiation reactive
 power = 2
 scale = Math.exp10(power)
@@ -42027,26 +42046,28 @@ assert(solo.map(s -> s.node), ["alone"])
 - Steps that no walk produced, the one-step selection of a reference and
   `model`, are at distance 0, so `total |> distances` is `[0]` and
   `model |> distances` gives a 0 for every node of the model. `stated`,
-  `derived`, `depth`, `diff`, `path`, `intersect`, `except`, `origins` and
-  `outcomes` keep the distances of the steps they keep, `union` and `xor`
-  keep each side's own, and a later `why` or `affects` measures from its
-  own input, as for `depth`. So `total |> why |> stated |> distances` is
+  `derived`, `depth`, `diff`, `path`, `intersect`, `except`, `origins`,
+  `outcomes`, `isolated`, `intermediates`, `junctions`, `frontier`,
+  `nearest` and `farthest` keep the distances of the steps they keep,
+  `union` and `xor` keep each side's own, and a later `why` or `affects`
+  measures from its own input, as for `depth`. So
+  `total |> why |> stated |> distances` is
   `[2, 2]`, how far each fact lies from the conclusion,
   `total |> why |> depth(1) |> distances` is `[0, 1, 1]`, and
   `price |> affects |> union(qty |> affects) |> distances` is `[1, 2, 2]`.
 - `SELECTION` is written as the source of a pipeline is: a reference, which
   selects its own step; `model`; a prefix stage, as in
-  `why total |> distances`; or a pipeline of the stages `why`, `affects`,
-  `stated`, `derived`, `depth`, `path`, `intersect`, `except`, `union`,
-  `xor`, `diff`, `origins` and `outcomes`. The steps and their order are
-  exactly those of `SELECTION |> nodes`. An empty selection gives `[]`. A
-  selection that a `depth` stage with a `null` or undefined limit makes
+  `why total |> distances`; or a pipeline of walks, filters and set
+  operations, as in `why total |> stated |> nearest |> distances`.
+  The steps and their order are exactly those of `SELECTION |> nodes`.
+  An empty selection gives `[]`. A selection that a `depth` stage
+  with a `null` or undefined limit makes
   undefined gives undefined, which a declaration stores as `null`, as a
   read from that selection does.
 - The selection is evaluated with its distances, as a pipeline that holds a
   `depth` stage is, and observes exactly what it observes without them.
-  Programs without the stage select, walk and filter exactly as before and
-  compute no distances.
+  The same distances serve `depth`, `nearest` and `farthest` without
+  requiring a final `distances` stage.
 - The stage ends the pipeline, as `nodes`, `holds`, `edges` and `indegrees`
   do: its result is a list of numbers, not a selection. A stage written
   after it has that list as its source, which is neither a reference nor a
@@ -43282,6 +43303,54 @@ assert(solo.map(s -> s.node), ["alone"])
   interpolations. On failure report the original diagnostic. Mustache
   groups keep their own grammar. There is no new keyword, token kind,
   prefix, call alias or limit.
+
+## Nearest and farthest steps of reasoning selections
+
+- [NUC 269](docs/nuc-0269.md) adds the filters `SELECTION |> nearest`
+  and `SELECTION |> farthest`. Evaluate `SELECTION` once. Among the steps
+  still selected, keep **all** those at the smallest distance for
+  `nearest` or at the largest distance for `farthest`. An empty selection
+  stays empty. An undefined selection, as from `depth(null)`, stays
+  undefined.
+- Use the [distances](#distances-of-reasoning-selections) already
+  measured by the walk, not discovery order or longest paths. `why`
+  counts the shortest path from any input, including zero edges for
+  the inputs themselves. `affects` counts the shortest positive number
+  of edges, even on a cycle back to an input. A reference or `model`
+  without a walk has all steps tied at zero.
+- Compare the distances left by earlier stages. `depth`, `path` and
+  other filters do not renumber steps. `intersect` and `except` keep
+  left distances, `union` keeps the left steps and the right-only
+  steps with their own distances, and `xor` keeps each surviving
+  side's distances. Compare across both sides, not separately.
+- Return a selection in its original order. Keep each step's identity,
+  `node`, `holds`, `rule`, `state`, full `from` list and distance.
+  Keep the last walk direction for `path` (the left direction for a
+  set operation). A later `why` or `affects` starts a new walk from the
+  retained steps. Storing a list of records does not store a selection.
+- Do not repeat an input expression, walk the graph again or sort.
+  Preserve every source value and shape observation, including discarded
+  steps, a missing property and an empty model. In `Nucleoid follows the
+  nearest stated facts when a rule changes`, replacing `fee` by `2` leaves
+  `bill` unchanged but makes two more distant facts the nearest. Rollback
+  restores both the result and its subscriptions.
+- A local, parameter, variable, function or class binding shadows the
+  corresponding stage with `TypeError("nearest is not an operation")` or
+  `TypeError("farthest is not an operation")`. As usual, later stages
+  check their bindings first, before source selection. Without shadowing,
+  `missing |> farthest` for an unbound name raises
+  `ReferenceError("missing is not defined")`, and `1 |> nearest` raises
+  `TypeError("Cannot explain 1")`. A projection ends the pipeline:
+  `why x |> holds |> nearest` raises `TypeError("Cannot explain x|>why|>holds")`.
+- Both words remain ordinary identifiers outside their pipeline stages.
+  Keep every earlier successful parse, even one that ignores a suffix or
+  fails at run time. Only after the previous sequence, including applicable
+  retries through `frontier`, fails having encountered either stage,
+  repeat the sequence through membership abbreviations once with both
+  and all earlier stages enabled. Probes and template interpolations
+  inherit the readings; mustache groups keep their own grammar. If the
+  retry fails, report the original diagnostic. No prefix, call alias,
+  token kind, precedence or limit changes.
 
 ## Reusable compiled programs
 

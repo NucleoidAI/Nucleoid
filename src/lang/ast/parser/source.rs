@@ -11,6 +11,24 @@ use crate::lang::ast::lexer::Token;
 use crate::lang::ast::parser::list::ListSeparators;
 use crate::reasoning::Stage;
 
+impl StageReadings {
+    fn next_retry(mut self) -> Option<Self> {
+        let readings = [
+            &mut self.intermediates,
+            &mut self.junctions,
+            &mut self.frontier,
+            &mut self.distance_extremes,
+        ];
+        let next = readings
+            .iter()
+            .position(|reading| **reading == StageReading::Encountered)?;
+        for reading in readings.into_iter().take(next + 1) {
+            *reading = StageReading::Read;
+        }
+        Some(self)
+    }
+}
+
 impl Parser {
     pub(super) fn from_source(source: &str) -> Result<Self> {
         Self::from_source_within(source, Origin::default())
@@ -22,49 +40,18 @@ impl Parser {
             Ok(parsed) => return Ok(parsed),
             Err(error) => error,
         };
-        if self.stage_readings.intermediates == StageReading::Encountered {
-            let readings = StageReadings {
-                intermediates: StageReading::Read,
-                ..self.stage_readings
+        while let Some(stage_readings) = self.stage_readings.next_retry() {
+            *self = Parser {
+                line_breaks: line_breaks.clone(),
+                stage_readings,
+                solve_header: Header::Absent,
+                ..self.renewed()
             };
-            if let Ok(parsed) = self.retry_stages(&parse, &line_breaks, readings) {
+            if let Ok(parsed) = self.attempt_sequence(&parse, &line_breaks) {
                 return Ok(parsed);
             }
         }
-        let readings = StageReadings {
-            intermediates: StageReading::Read,
-            junctions: StageReading::Read,
-            ..self.stage_readings
-        };
-        if self.stage_readings.junctions == StageReading::Encountered {
-            if let Ok(parsed) = self.retry_stages(&parse, &line_breaks, readings) {
-                return Ok(parsed);
-            }
-        }
-        if self.stage_readings.frontier != StageReading::Encountered {
-            return Err(original);
-        }
-        let all = StageReadings {
-            frontier: StageReading::Read,
-            ..readings
-        };
-        self.retry_stages(&parse, &line_breaks, all)
-            .map_err(|_| original)
-    }
-
-    fn retry_stages<T>(
-        &mut self,
-        parse: &impl Fn(&mut Self) -> Result<T>,
-        line_breaks: &[Position],
-        stage_readings: StageReadings,
-    ) -> Result<T> {
-        *self = Parser {
-            line_breaks: line_breaks.to_vec(),
-            stage_readings,
-            solve_header: Header::Absent,
-            ..self.renewed()
-        };
-        self.attempt_sequence(parse, line_breaks)
+        Err(original)
     }
 
     fn attempt_sequence<T>(

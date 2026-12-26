@@ -2234,6 +2234,22 @@ assert(inputs, [])
 1
 # return: 1
 ---
+# Farthest steps use the shortest paths through an explanation
+
+a = 3
+b = 4
+x = a + b
+y = x + a
+z = y + b
+values = why z |> farthest |> holds
+assert(values, [7, 3])
+z = y + 4
+assert(values, [4])
+z = x + b
+assert(values, [3])
+1
+# return: 1
+---
 # Nucleoid totals lists and populations with sum
 
 scores = [3, 4, 5]

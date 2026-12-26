@@ -7563,6 +7563,9 @@ route.shift()
   inputs, whether or not those inputs are selected ([NUC 263](nuc-0263.md)).
 - `selection |> frontier` keeps steps with at least one recorded direct
   input outside that selection ([NUC 267](nuc-0267.md)).
+- `selection |> nearest` and `selection |> farthest` keep all steps at
+  the smallest and largest remaining walk distances, respectively
+  ([NUC 269](nuc-0269.md)).
 - `selection |> nodes` lists the steps' `node` names, as
   `(selection).map(step => step.node)` does for the selection the pipeline
   denotes ([NUC 112](nuc-0112.md)).
@@ -8224,8 +8227,9 @@ levels.length
   explanation.
 - `why` keeps its inputs at distance 0, and every `affects` step is at 1 or
   more. A reference's own step and `model` are at 0. `stated`, `derived`,
-  `depth`, `diff`, `path`, `intersect`, `except`, `origins` and `outcomes`
-  keep the distances of the steps they keep, `union` and `xor` keep each
+  `depth`, `diff`, `path`, `intersect`, `except`, `origins`, `outcomes`,
+  `isolated`, `intermediates`, `junctions`, `frontier`, `nearest` and
+  `farthest` retain original distances. `union` and `xor` keep each
   side's own, and a later walk measures from its own input. An empty
   selection gives `[]`, and a selection that a `depth(null)` makes
   undefined gives undefined.
@@ -9732,6 +9736,8 @@ selection |> isolated                 steps that are both ends of the original s
 selection |> intermediates            steps at neither end of the original selection (NUC 260)
 selection |> junctions                steps with at least two inputs in their from list (NUC 263)
 selection |> frontier                 steps that read an input outside the selection (NUC 267)
+selection |> nearest                  all steps tied at the smallest remaining distance (NUC 269)
+selection |> farthest                 all steps tied at the largest remaining distance (NUC 269)
 reference |> why |> nodes             the node names of an explanation, in its order (NUC 112)
 reference |> why |> stated |> nodes   the names of the facts an explanation rests on (NUC 112)
 reference |> affects |> nodes         the names of what a change of the reference reaches (NUC 112)
@@ -10078,6 +10084,42 @@ assert(inputs, [])
   it with `TypeError("frontier is not an operation")`.
 - See [NUC 267](nuc-0267.md) and the
   [normative contract](../nucleoid.spec.md#input-frontiers-of-reasoning-selections).
+
+## Nearest and farthest steps of reasoning selections (NUC 269)
+
+```
+a = 3
+b = 4
+x = a + b
+y = x + a
+z = y + b
+values = why z |> farthest |> holds
+assert(values, [7, 3])
+z = y + 4
+assert(values, [4])
+z = x + b
+assert(values, [3])
+1
+```
+
+- `why z` visits `z`, `y`, `b`, `x`, `a` with distances `0, 1, 1, 2, 2`.
+  Both `x` and `a` are farthest. The longer route to `a` through `x`
+  does not count: `y` already reads `a` directly.
+- Replacing `b` with `4` leaves `z` at `14` but moves `b` three
+  edges away. When `z` reads `x` and `b` directly, only `a` is two
+  steps away.
+- `nearest` keeps every step at the least distance left by earlier
+  stages. Initially `why z |> nearest` keeps `z` itself, whereas
+  `why z |> stated |> nearest` keeps `b`. A reference or `model` with
+  no walk has all steps tied at zero.
+- Both stages select once and keep records in order with their distances,
+  direction and all source observations. Empty selections stay empty;
+  undefined selections stay undefined. Both names remain ordinary
+  identifiers. A binding shadows the corresponding stage with
+  `TypeError("nearest is not an operation")` or
+  `TypeError("farthest is not an operation")`.
+- See [NUC 269](nuc-0269.md) and the
+  [normative contract](../nucleoid.spec.md#nearest-and-farthest-steps-of-reasoning-selections).
 
 ## Copyright
 
