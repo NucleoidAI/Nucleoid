@@ -26,11 +26,13 @@ pulling before it starts.
     `/nuc-evaluate` coordinates.
   - `/arc-dataset`, under the
     [arc-dataset skill](../skills/arc-dataset/SKILL.md#commit-and-push),
-    commits its own ARC changes once, when it is done: the puzzle's dataset,
-    README paragraph, dataset PDF, reporting-list entry, solver default,
-    dataset grammar and progress record, as far as the invocation changed and
-    kept them. When the user asked only for the dataset, an audit or a repair,
-    it commits nothing.
+    commits its own ARC changes once per round, when the round is done: the
+    puzzle's dataset, README paragraph, dataset PDF, reporting-list entry,
+    solver default, dataset grammar and progress record, as far as the round
+    changed and kept them. It is
+    [continuous](../skills/arc-dataset/SKILL.md#repeat-the-rounds) by default,
+    and the next round starts only after that push. When the user asked only
+    for the dataset, an audit or a repair, it commits nothing.
 - Each of them also commits the merges its own pulls need, and pushes every
   commit it makes.
 - No other agent or flow commits, pushes, or makes a merge commit:

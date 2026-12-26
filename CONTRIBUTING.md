@@ -659,7 +659,11 @@ Supply `--strategy-policy <absolute-json-path>` before any trailing `--hint`,
 or reuse the caller's latest retained session head. For a new chain, explicitly
 supply the genesis schema above; a resumed chain needs its latest checkpoint
 and all ancestors/evidence. A genesis is never created or reset automatically.
-Missing/invalid policy state pauses before NUC drafting or the solver run.
+Missing/invalid policy state blocks the NUC before its drafting. For a
+requested NUC it also ends the round, without a solver run, and a
+[continuous](.claude/skills/arc-dataset/SKILL.md#repeat-the-rounds) invocation,
+the default, goes on with another puzzle. The supplied policy starts only the
+first trial; every later round continues from the retained head.
 A dataset-only invocation has no bandit trial.
 
 The [ARC caller](.claude/skills/arc-dataset/SKILL.md#learn-the-nuc-proposal-strategy)

@@ -387,10 +387,11 @@ exactly once to the workflow-level `env.ARC_PUZZLES` in
 `.github/workflows/arc.yml`, preserving the existing IDs and their order.
 Each listed puzzle runs as its own matrix job under its own thirty-minute
 limit, at most `ARC_CONCURRENCY` at a time, so no timeout depends on the
-list's length; leave every `timeout-minutes` unchanged. Report a list that
-would exceed 256 puzzles, GitHub Actions' matrix limit, as a blocker.
-Verify the ID is registered and include the workflow path and
-whether this invocation added the ID in your handoff. Do not change the
+list's length; leave every `timeout-minutes` unchanged. Once the list holds 256
+puzzles, GitHub Actions' matrix limit, leave it as it is: write the dataset all
+the same, hand it off as `written`, and report that the workflow does not run
+its puzzle. Otherwise verify the ID is registered and include the workflow path
+and whether this invocation added the ID in your handoff. Do not change the
 workflow's triggers, credentials, solver command, provider settings, or
 scoring, and do not dispatch it. A blocked or enhancement-required handoff
 introduces no dataset and does not change the reporting list.
@@ -409,8 +410,9 @@ offline checks pass, make as many solver runs as help to verify the dataset or
 an idea about it. They need no approval and have no limit on number or cost,
 under the ARC instructions'
 [rule](../rules/arc.instructions.md#paid-runs-need-no-approval). Run `agentic`,
-the default solver, and never `static`. Make each run in a scratch copy of
-`arc/`, and report it with its result:
+the default solver, with `--conductor opencode`, and never `static` or
+[another harness](../rules/arc.instructions.md#opencode-is-the-only-harness).
+Make each run in a scratch copy of `arc/`, and report it with its result:
 
 - Copy no environment file, nor anything else that Git ignores. Name a copy of
   the Nucleoid executable in `NUCLEOID_EXECUTABLE`, since the copied code does

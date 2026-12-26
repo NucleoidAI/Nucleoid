@@ -193,9 +193,10 @@ whatever the policy checks found: `Accepted` when every policy check passes,
 evaluator rejection), with the policy results recorded in the NUC's
 documentation. Only a failed hard criterion rejects a NUC.
 
-A NUC that `/arc-dataset` requests is a single-proposal request whose outcome
-waits for the puzzle's solver run; when the hard criteria pass, an exact match
-makes it Accepted regardless of the evaluator's decision. Follow the
+A NUC that `/arc-dataset` requests is a single-proposal request, also when that
+command repeats its rounds, and its outcome waits for the puzzle's solver run;
+when the hard criteria pass, an exact match makes it Accepted regardless of the
+evaluator's decision. Follow the
 [ARC-requested proposal rule](../../rules/proposals.instructions.md#arc-requested-proposals-caller-only).
 
 A NUC the user requests directly is Accepted when its frozen candidate meets
@@ -514,7 +515,7 @@ coordinated through `/nuc-evaluate`, and pushes each right after, pulling
 first, under the
 [git synchronization policy](../../rules/git.instructions.md). No worker agent
 or `/nuc-evaluate` commits or pushes; `/arc-dataset` commits and pushes only
-its own ARC changes, separately, once it is done.
+its own ARC changes, separately, once each of its rounds is done.
 
 ## Record rejected outcomes (caller only)
 
@@ -567,7 +568,9 @@ advance, so do it without asking.
 - **Report:** list each cleared directory with the space it freed, and any
   that could not be cleared, in the final report.
 
-Continuous cycles do not clear caches under this rule.
+The continuous cycles of `/nuc-proposal` do not clear caches under this rule.
+The NUCs of a continuous `/arc-dataset` do, since each one is a single-proposal
+round.
 
 ## Continue with the next NUC (caller only)
 

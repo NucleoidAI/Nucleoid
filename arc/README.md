@@ -32,7 +32,8 @@ before each answer and shows the chain of thought in the terminal. It is off by
 default.
 
 The ARC agents run `agentic` without asking for approval and without a limit on
-number or cost. They never run `static` on a puzzle. Both rules are in the
+number or cost. They run it with OpenCode only, never with another harness, and
+they never run `static` on a puzzle. These rules are in the
 [ARC instructions](../.claude/rules/arc.instructions.md#paid-runs-need-no-approval).
 
 The former `arc/` solver, later `ref/` and then `v0/`, now lives in `static/`,
@@ -272,10 +273,11 @@ expire after one day. Logs may contain expected held-out grids and must never
 feed back into datasets, prompts, or NUC candidates.
 
 Whenever `/arc-dataset` introduces a new dataset, it also adds that puzzle ID
-exactly once to the workflow-level `env.ARC_PUZZLES` list. Dataset and
-agent-configuration changes alone do not dispatch the workflow. If
-`/arc-dataset` withdraws a candidate dataset, it also removes only the
-reporting entry that invocation added.
+exactly once to the workflow-level `env.ARC_PUZZLES` list, until the list holds
+256 puzzles. Later datasets are written all the same, but the workflow does not
+run their puzzles. Dataset and agent-configuration changes alone do not dispatch
+the workflow. If `/arc-dataset` withdraws a candidate dataset, it also removes
+only the reporting entry that its round added.
 
 ## Terminal presentation
 
@@ -3883,9 +3885,10 @@ level and is annotated by the same rules.
 
 ## ARC dataset command
 
-Run `/arc-dataset [<puzzle-id>] [--strategy-policy <absolute-json-path>]`
-to take one training puzzle through the workflow in its
-[skill](../.claude/skills/arc-dataset/SKILL.md), from the dataset to the commit:
+Run `/arc-dataset [<puzzle-id>] [--continuous <true|false>] [--strategy-policy <absolute-json-path>]`
+to take one training puzzle after another through the workflow in its
+[skill](../.claude/skills/arc-dataset/SKILL.md), from the dataset to the commit.
+One puzzle is one round:
 
 1. The [arc-dataset](../.claude/agents/arc-dataset.agent.md) agent writes the
    puzzle's instruction dataset, using any dataset in `dataset` as a
@@ -3907,7 +3910,8 @@ to take one training puzzle through the workflow in its
    runtime when there is one and with a harness home and log directory of its
    own, while the workflow waits up to 30 minutes for it. Exit status `0` is an
    exact match; a run still going at 30 minutes is killed and does not pass.
-   The workflow never runs `static`.
+   The workflow never runs `static`, or `agentic` with another harness than
+   OpenCode.
 4. The requested NUC follows the automatic acceptance rule. A compile error, a
    failing test or a backward-compatibility break rejects it. Otherwise an
    exact match or an evaluator acceptance makes it Accepted, and any other
@@ -3933,26 +3937,41 @@ to take one training puzzle through the workflow in its
    [ARC-NUC-0ca9ddb6](docs/ARC-NUC-0ca9ddb6.md): a gestalt overview of the
    puzzle zoomed out to its figures, their relations, and its whole change,
    the dataset, any NUC and its outcome, every run's exit status and
-   difference, and the open items. Every invocation brings the gestalt
+   difference, and the open items. Every round brings the gestalt
    overview up to date, and the record keeps earlier runs.
-8. Finally, the workflow commits its own changes in one commit and pushes it:
-   the dataset, its README paragraph, the regenerated `dataset.pdf`, its
-   reporting-list entry, the default `puzzle_id`, the
+8. At the end of the round, the workflow commits its own changes in one commit
+   and pushes it: the dataset, its README paragraph, the regenerated
+   `dataset.pdf`, its reporting-list entry, the default `puzzle_id`, the
    [dataset grammar](arc.ebnf), and the progress record, as far as it changed
    and kept them, never another session's changes. A requested NUC's outcome has
    its own `NUC <number> <Title>` commit, pushed when the outcome is decided.
 
+Then the workflow starts over with another puzzle, without asking, until no
+puzzle is left to take. `--continuous` is `true` by default; `--continuous false`
+stops the workflow after one round.
+
+- A puzzle ID and a hint belong to the first round. Every later round chooses
+  its own puzzle, and no round takes a puzzle that an earlier one took.
+- A run that does not pass and a rejected NUC do not stop the loop. Neither does
+  a puzzle that ends without a dataset, for example because it needs an
+  enhancement and there is no strategy policy. The workflow reports it and takes
+  the next one.
+- The loop pauses only on a blocker that the next round would meet as well, such
+  as a runtime that does not build, a model that a run cannot reach, or a push
+  that cannot be completed.
+
 To get only the dataset, say so in the request. The workflow then stops after
-the first step and leaves the files uncommitted. An audit or a repair of
-existing datasets works the same way.
+the first step, leaves the files uncommitted and starts no other round. An audit
+or a repair of existing datasets works the same way.
 
 Until 24-Dec-2026 the whole workflow had a command of its own,
 `/arc-purposal`, and `/arc-dataset` wrote only the dataset. Older progress
 records in `docs` still name both that way.
 
-Without a puzzle ID, the workflow chooses one from `data\training`. It skips
-the [genesis puzzle](#genesis-puzzle) and every puzzle that already has a
-`dataset.<puzzle_id>.json`, then takes the puzzle whose largest training
+Without a puzzle ID, and in every round after the first, the workflow chooses a
+puzzle from `data\training`. It skips the [genesis puzzle](#genesis-puzzle),
+every puzzle that already has a `dataset.<puzzle_id>.json`, and every puzzle
+that an earlier round took. It then takes the puzzle whose largest training
 matrix has the fewest cells, breaking ties by the fewest total training cells
 and then by the lowest ID. Only training pairs are measured.
 
@@ -3960,18 +3979,21 @@ Every requested NUC requires a retained strategy-policy checkpoint, or an
 explicit `--strategy-policy <absolute-json-path>` outside the repository.
 For an initial trial, supply the empty-history policy from the
 [existing NUC bandit contract](../CONTRIBUTING.md#reward-driven-proposal-strategies).
-There is no automatic initialization/reset; missing or invalid state pauses
-before drafting or a solver run. A dataset-only invocation needs no policy.
+There is no automatic initialization/reset; missing or invalid state ends the
+round before drafting or a solver run. A dataset-only invocation needs no
+policy, and neither does a puzzle that needs no enhancement. The policy given
+with the command starts the first NUC only, and later rounds continue from the
+latest checkpoint.
 Selection happens before drafting, and the independent evaluator updates
 from verified NUC usefulness/cost evidence before the ARC run. The session
 learning result retains the latest checkpoint for the next authorized NUC;
 unscored trials keep the prior head. ARC answers, scores and acceptance never
 train this learner, which does not train LLM weights or authorize extra runs.
 
-Append `--hint <text>` to suggest the puzzle's objects, their roles, or its
-transformation, placing `--strategy-policy` before it when supplied. Only the
-arc-dataset agent receives the hint, and it keeps only what the training pairs
-confirm.
+Append `--hint <text>` to suggest the objects of the first round's puzzle, their
+roles, or its transformation, placing `--continuous` and `--strategy-policy`
+before it when supplied. Only the arc-dataset agent receives the hint, and it
+keeps only what the training pairs confirm.
 
 The scored run makes paid OpenRouter calls, which need no approval, and shows
 the expected test grid, so it runs once, is never repeated to obtain a pass,

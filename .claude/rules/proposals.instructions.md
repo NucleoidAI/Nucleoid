@@ -75,7 +75,7 @@ Then decide:
 - **Rejected:** any hard criterion fails. Record the failing criterion as the
   reason under the [rejection workflow](#record-rejected-outcomes-caller-only).
 - **Blocked:** a prerequisite is missing, so the hard criteria cannot be
-  verified; the NUC stays Draft and the cycle pauses.
+  verified; the NUC stays Draft and a `/nuc-proposal` cycle pauses.
 
 Record the policy results in the documentation of every Accepted and
 Automatic-Accepted NUC: in its Evaluation section, the evaluator's overall
@@ -391,7 +391,7 @@ to that evaluation and must not recursively launch another agent.
   right after it, under the [git synchronization policy](git.instructions.md).
   `/nuc-evaluate` and every worker agent commit and push nothing, and
   `/arc-dataset` commits and pushes only its own ARC changes, separately,
-  once it is done.
+  once each of its rounds is done.
 - State the outcome in the body: `Accepted`, `Automatic-Accepted` or
   `Rejected`, its basis, the hard-criteria evidence, every failed policy check
   for Automatic-Accepted, and for a rejection the failing hard criterion that
@@ -410,9 +410,10 @@ to that evaluation and must not recursively launch another agent.
 
 ## ARC-requested proposals (caller only)
 
-`/arc-dataset <puzzle-id>` may request one NUC when the handoff of its
-`arc-dataset` agent requires a Nucleoid enhancement. Prepare and evaluate it
-as a single-proposal request: fresh proposal and evaluation agents, a pinned
+Each round of `/arc-dataset` may request one NUC when the handoff of its
+`arc-dataset` agent requires a Nucleoid enhancement. The command's
+`--continuous` flag repeats puzzles, not proposals, so prepare and evaluate the
+NUC as a single-proposal request: fresh proposal and evaluation agents, a pinned
 baseline, an isolated candidate that changes nothing under `arc/`, the Rust
 improvement pass when required, and no token comparison. Hold its outcome until
 the puzzle's one solver run against the frozen candidate, as the
@@ -425,13 +426,16 @@ under the [automatic acceptance rule](#automatic-acceptance-caller-only):
 - Otherwise, any other exit status, a timeout at the skill's 30-minute limit,
   or no run: Accepted when the evaluator's overall decision is Accepted, and
   Automatic-Accepted when it is not.
+- Hard criteria that cannot be verified: Blocked. The NUC stays Draft, and the
+  command's [next round](../skills/arc-dataset/SKILL.md#repeat-the-rounds)
+  starts all the same.
 
-This exact-match basis covers only the NUC that the same invocation requested,
+This exact-match basis covers only the NUC that the same round requested,
 frozen before its run and integrated unchanged; every other NUC follows the
-automatic acceptance rule directly. That includes the quote-free NUC that an
-invocation prepares after its run, under the
+automatic acceptance rule directly. That includes the quote-free NUC that a
+round prepares after its run, under the
 [arc-dataset skill](../skills/arc-dataset/SKILL.md#propose-quote-free-spellings),
-for quotes in `arc/src/dataset/` that accepted Nucleoid cannot drop: it is
+for quotes in `arc/dataset/` that accepted Nucleoid cannot drop: it is
 prepared and evaluated like the requested NUC, with the strategy learner, but
 never run against the puzzle. Its bare words are always on, and the user
 accepts in advance the one compatibility break they bring. A bare word in a
@@ -444,7 +448,7 @@ evaluator's decision
 and report, and the run's evidence with the outcome, and never hide the
 evaluator's failures. The run is scored once: never rerun it, or revise the
 dataset or candidate from its output, to reach a pass. The `/nuc-proposal`
-caller steps commit and push that outcome. When the invocation is done,
+caller steps commit and push that outcome. When the round is done,
 `/arc-dataset` commits and pushes its own ARC changes, among them the dataset
 and progress record, in a separate commit under the
 [arc-dataset skill](../skills/arc-dataset/SKILL.md#commit-and-push).
@@ -532,7 +536,7 @@ each marked by its `CACHEDIR.TAG`, and reports each one with the space it
 freed. It keeps the primary checkout's `target`, other sessions' build output,
 anything still in use, the caches of a Blocked or paused NUC, and everything
 that is not build output, such as worktrees, baselines, reports, receipts and
-strategy checkpoints. Continuous cycles do not clear caches under this rule.
-The
+strategy checkpoints. The continuous cycles of `/nuc-proposal` do not clear
+caches under this rule; the NUCs of a continuous `/arc-dataset` do. The
 [nuc-proposal skill](../skills/nuc-proposal/SKILL.md#clear-build-caches-after-a-single-round-caller-only)
 has the steps.

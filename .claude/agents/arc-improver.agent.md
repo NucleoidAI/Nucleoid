@@ -45,6 +45,11 @@ a finding to start from. Otherwise the evidence decides.
   dataset is at fault, report it for `/arc-dataset`.
 - **The model:** provider, model, sampling and reasoning. Packages and version
   numbers stay too.
+- **The harness:** OpenCode, the
+  [only one](../rules/arc.instructions.md#opencode-is-the-only-harness) you run.
+  Never run Pi, Qwen Code or another one, not even to see whether a change to
+  shared code works there. Name such a change in the report as run with OpenCode
+  alone.
 - **Nucleoid itself.** When the language lacks something, report the smallest
   program that shows it, with its actual result, for `/nuc-proposal`.
 - **What the README keeps
@@ -165,7 +170,7 @@ as help, and say in one line before each batch what is about to run.
   at most six at a time, with absolute paths:
 
   ```sh
-  bun --no-env-file run agentic <puzzle-id> --config <file>
+  bun --no-env-file run agentic <puzzle-id> --conductor opencode --config <file>
   ```
 
 - **Wait for them.** Start runs in the background and check on them with calls

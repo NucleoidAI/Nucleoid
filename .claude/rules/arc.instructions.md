@@ -11,7 +11,9 @@ manage its flow: `arc/agentic/src/flow.ts` opens a workbench of tools on the
 puzzle, and a coding agent, whose instructions are
 `arc/agentic/agent/agents/solver.md`, decides which tool comes next. OpenCode
 runs that agent by default, and Pi or Qwen Code when `conductor.use` or
-`--conductor` names it. [arc/README.md](../../arc/README.md) describes it.
+`--conductor` names it. Agents use
+[OpenCode only](#opencode-is-the-only-harness).
+[arc/README.md](../../arc/README.md) describes the solver.
 
 The solver in `arc/static/` is the reference solver, a fixed pipeline whose
 code decides each step and calls the model itself. **It is frozen, and it is
@@ -31,8 +33,11 @@ The scripts that solve no puzzle, such as `dataset:pdf`, type checking and
 linting, still use its files.
 
 Run an ARC proposal with `/arc-dataset [<puzzle-id>]`, which selects a default
-puzzle when the ID is omitted. The
-[`arc-dataset` agent](../agents/arc-dataset.agent.md) that it launches writes
+puzzle when the ID is omitted. One puzzle is one round, and the command is
+[continuous](../skills/arc-dataset/SKILL.md#repeat-the-rounds) by default:
+after each round it commits and pushes, then starts over with another puzzle,
+until no puzzle is left to take. `--continuous false` stops it after one round.
+The [`arc-dataset` agent](../agents/arc-dataset.agent.md) that it launches writes
 the puzzle's instruction dataset, any Nucleoid enhancement that dataset
 requires goes through the NUC stages, and its outcome follows the automatic
 acceptance rule, with one `agentic` run whose exact match makes it Accepted.
@@ -48,8 +53,8 @@ the code fields in `arc/dataset/` use, and it stays minimal: whenever a
 dataset introduces new syntax, `/arc-dataset` adds that syntax to it under the
 [skill's grammar step](../skills/arc-dataset/SKILL.md#keep-the-dataset-grammar),
 and a form leaves it once no dataset uses it. Afterwards it
-documents the puzzle's progress in `arc/docs/ARC-NUC-<puzzle-id>.md`. When it
-is done, it commits and pushes its own changes under the
+documents the puzzle's progress in `arc/docs/ARC-NUC-<puzzle-id>.md`. At the
+end of each round, it commits and pushes that round's changes under the
 [git synchronization policy](git.instructions.md). When the user asks only for
 [the dataset, an audit or a repair](../skills/arc-dataset/SKILL.md#do-only-the-dataset-on-request),
 it does just that and commits nothing.
@@ -59,7 +64,7 @@ in `arc/agentic/arc.config.json` to the puzzle it runs; that default only
 selects the puzzle for a bare `bun start` and is not solver logic. It
 orchestrates its approach between the `arc-dataset` agent and `/nuc-proposal`
 and, when the solver would need a change, suggests that change at the end of
-the process. Agent-configuration changes alone do not launch a solver run.
+the round. Agent-configuration changes alone do not launch a solver run.
 
 The [`arc-improver` agent](../agents/arc-improver.agent.md) improves the
 solver in `arc/agentic/`: its loop, its data flow, its validation and its use
@@ -110,9 +115,10 @@ Require a retained policy head or explicit `--strategy-policy <absolute-json-pat
 before drafting; never initialize/reset history automatically. Select before
 dispatch, preserve the pinned rubric and attribution through both NUC agents,
 and persist the independent evaluator's checkpoint or legitimate unscored skip
-before the ARC run. Missing/invalid learning state pauses the NUC; a
-dataset-only invocation needs no policy. ARC results and eventual acceptance
-are never learning rewards and do not change the existing NUC reward formula.
+before the ARC run. Missing/invalid learning state blocks the NUC and ends its
+round; a dataset-only invocation needs no policy. ARC results and eventual
+acceptance are never learning rewards and do not change the existing NUC reward
+formula.
 
 ## No automated ARC tests
 
@@ -261,6 +267,24 @@ Do not read or expose credentials, or alter provider/model settings merely to
 manufacture a passing result. Paid runs of `agentic` need no approval and have
 no limit, under the section below.
 
+## OpenCode is the only harness
+
+Every agent that does ARC work runs `agentic` with the harness OpenCode, and
+runs nothing with another one, such as Pi or Qwen Code:
+
+- **No run of any kind:** no scored, further or batch run, no comparison, no
+  check of whether it works, and no dispatch of the ARC Benchmark workflow with
+  another **Agent harness**.
+- **Name it.** Pass `--conductor opencode` with each run, so that a changed
+  `conductor.use` in `arc/agentic/arc.config.json` selects no other harness. A
+  batch such as `smoke.ps1` takes its harness from that file, so check there
+  that it is `opencode` before starting one.
+- **`attach` starts no agent.** It stays available for offline checks with a
+  scripted client, and never for another agent.
+
+The code of the other harnesses stays, and type checking and linting still
+cover it.
+
 ## Paid runs need no approval
 
 Every ARC agent makes paid runs of `agentic` without asking the user:
@@ -269,8 +293,9 @@ other agent that does ARC work under these rules. The user authorizes these
 runs in advance. No agent asks for approval before one, waits for it, or
 hands the question back to its caller.
 
-- **Run `agentic` only.** The approval covers no run of `static`, which no
-  agent runs on a puzzle.
+- **Run `agentic` only, with OpenCode only.** The approval covers no run of
+  `static`, which no agent runs on a puzzle, and none with
+  [another harness](#opencode-is-the-only-harness).
 - **Make as many as possible.** The user sets no limit on the number of paid
   runs or on what they cost. Never ration them, stop early to save them, or
   set a budget of your own. Make every run that helps to verify the proposal or
@@ -285,10 +310,10 @@ hands the question back to its caller.
   log records.
 - **A run verifies; it never selects.** Never repeat a run to reach a pass or
   a better score, and never report only the best of several: every run counts.
-  The NUC of an `/arc-dataset` invocation is still decided from its one
-  scored run, which no later run changes. Expected test grids, and the solver
-  output that shows them, still guide no change to a dataset, a candidate, a
-  prompt or the solver.
+  The NUC that a round of `/arc-dataset` requests is still decided from that
+  round's one scored run, which no later run changes. Expected test grids, and
+  the solver output that shows them, still guide no change to a dataset, a
+  candidate, a prompt or the solver.
 - **A flow keeps its own order of runs.** This rule removes the approval, not
   the order: the `arc-dataset` agent leaves the scored run to the
   `/arc-dataset` caller that launched it.
