@@ -1759,6 +1759,36 @@ assert(ends, ["cost", "stock", "retail", "exported", "price"])
   in selection order. See [NUC 269](docs/nuc-0269.md) and the
   [root contract](nucleoid.spec.md#nearest-and-farthest-steps-of-reasoning-selections).
 
+## Sibling steps of reasoning selections
+
+**Find calculations that share a direct input**
+
+```nuc
+units = 4
+net = units * 3
+tax = net / 2
+total = net + tax
+stock = units + 1
+linked = affects units |> siblings |> nodes
+assert(linked, ["net", "stock", "tax", "total"])
+total = tax + 12
+assert(total, 18)
+assert(linked, ["net", "stock"])
+stock = 5
+assert(linked, [])
+1
+# return: 1
+```
+
+- `net` and `stock` both read `units`, even though `affects units`
+  leaves `units` itself out. `tax` and `total` both read `net`.
+  `siblings` keeps the four readers in the order of the walk.
+- Replacing the direct read of `net` with `12` leaves `total` at `18`.
+  It still depends on `net` through `tax`, but that indirect link does
+  not make them siblings. Once `stock` stops reading `units`, no pair
+  remains. See [NUC 271](docs/nuc-0271.md) and the
+  [root contract](nucleoid.spec.md#sibling-steps-of-reasoning-selections).
+
 ## List and population sums
 
 **Sums keep totals live as instances change**

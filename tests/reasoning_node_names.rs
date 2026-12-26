@@ -31,6 +31,10 @@ const EXTREME_TITLES: [&str; 2] = [
     "Nucleoid follows the nearest stated facts when a rule changes",
     "Find the most distant effects of a change",
 ];
+const SIBLING_TITLES: [&str; 2] = [
+    "Nucleoid tracks sibling steps when equal inputs are rewired",
+    "Find calculations that share a direct input",
+];
 
 const CHAIN: &str = "a = 1\nb = a + 2\nc = b * 2\n";
 
@@ -235,6 +239,7 @@ fn is_appended(title: &str) -> bool {
         || INTERMEDIATE_TITLES.contains(&title)
         || [JUNCTION_TITLE, FRONTIER_TITLE].contains(&title)
         || EXTREME_TITLES.contains(&title)
+        || SIBLING_TITLES.contains(&title)
 }
 
 fn writes_nodes(source: &str) -> bool {
@@ -417,6 +422,7 @@ fn only_the_appended_cases_write_nodes_and_they_run_every_assertion() {
         .chain(INTERMEDIATE_TITLES)
         .chain([JUNCTION_TITLE, FRONTIER_TITLE])
         .chain(EXTREME_TITLES)
+        .chain(SIBLING_TITLES)
     {
         let matching = documents
             .iter()
@@ -425,8 +431,8 @@ fn only_the_appended_cases_write_nodes_and_they_run_every_assertion() {
             .count();
         assert_eq!(matching, 1, "{title}");
     }
-    assert_eq!(assertions, 51);
-    assert_eq!(cases, 1822);
+    assert_eq!(assertions, 60);
+    assert_eq!(cases, 1825);
 }
 
 #[test]

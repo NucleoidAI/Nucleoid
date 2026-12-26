@@ -41687,6 +41687,25 @@ assert(facts, ["bill"])
 1
 # return: 1
 ---
+# Nucleoid tracks sibling steps when equal inputs are rewired
+
+base = 4
+backup = 4
+tax = base + 1
+fee = base + 2
+bill = tax + fee
+peers = why bill |> siblings |> nodes
+assert(peers, ["tax", "fee"])
+fee = backup + 2
+assert(bill, 11)
+assert(peers, [])
+bill = tax + fee + base - 4
+assert(peers, ["bill", "tax"])
+fee = base + 2
+assert(peers, ["bill", "tax", "fee"])
+1
+# return: 1
+---
 # Nucleoid keeps base ten exponentiation reactive
 power = 2
 scale = Math.exp10(power)
@@ -42048,7 +42067,7 @@ assert(solo.map(s -> s.node), ["alone"])
   `model |> distances` gives a 0 for every node of the model. `stated`,
   `derived`, `depth`, `diff`, `path`, `intersect`, `except`, `origins`,
   `outcomes`, `isolated`, `intermediates`, `junctions`, `frontier`,
-  `nearest` and `farthest` keep the distances of the steps they keep,
+  `nearest`, `farthest` and `siblings` retain the original distances.
   `union` and `xor` keep each side's own, and a later `why` or `affects`
   measures from its own input, as for `depth`. So
   `total |> why |> stated |> distances` is
@@ -43351,6 +43370,50 @@ assert(solo.map(s -> s.node), ["alone"])
   inherit the readings; mustache groups keep their own grammar. If the
   retry fails, report the original diagnostic. No prefix, call alias,
   token kind, precedence or limit changes.
+
+## Sibling steps of reasoning selections
+
+- [NUC 271](docs/nuc-0271.md) adds `SELECTION |> siblings`. Evaluate
+  `SELECTION` once. Keep a step if and only if at least one recorded
+  direct input in its `from` list also occurs in the `from` list of a
+  **different** step in that selection. Compare [node identities](#intersect-and-except-reasoning-selections),
+  not values. Reading the same input twice in one step does not suffice.
+- Test all steps against the same source selection, after preceding
+  filters, walks and set operations. Both readers must be selected;
+  the shared input need not be. Use the [recorded edges](#edge-lists-of-reasoning-selections),
+  not rule text, counts of readers elsewhere in the model or transitive
+  ancestry. A step without inputs never qualifies.
+- Keep each qualifying step once, in selection order, even if it shares
+  several inputs or has several siblings. Preserve identity, `node`,
+  `holds`, `rule`, `state`, the full `from` list, distance and last walk
+  direction. A later `path` uses that direction; a new walk starts from
+  the retained steps. A later `siblings` tests the selection then present.
+- A reference selects its own step; `model` selects the model. A stored
+  list of records stays data, not a saved selection. An empty selection
+  stays empty and an undefined selection, as from `depth(null)`, stays
+  undefined.
+- Make no further graph walk or read of outside inputs. Keep every
+  source value and shape observation, even for excluded steps, a missing
+  property or an empty result. In `Nucleoid tracks sibling steps when
+  equal inputs are rewired`, switching `fee` to `backup` removes both
+  siblings without changing `bill`. Rollback restores the result and
+  its observations.
+- Only the pipeline stage gives `siblings` special meaning. A local,
+  parameter, variable, function or class binding shadows it with
+  `TypeError("siblings is not an operation")` before source selection.
+  Later stages check their bindings first. Without shadowing, an unbound
+  `missing` in `missing |> siblings` raises `ReferenceError("missing is not defined")`.
+  `1 |> siblings` raises `TypeError("Cannot explain 1")`. A projection
+  still ends a pipeline: `why e |> nodes |> siblings` raises
+  `TypeError("Cannot explain e|>why|>nodes")`.
+- Preserve every prior successful parse, including ignored suffixes
+  and run-time failures. Only after the full sequence, including the
+  applicable retries through `nearest` and `farthest`, fails having
+  encountered `siblings` in stage position, repeat the sequence through
+  membership abbreviations once with this and the earlier filters
+  enabled. Probes and interpolations inherit the readings; mustache
+  groups keep their own grammar. On failure keep the original diagnostic.
+  No keyword, token kind, prefix, call alias, precedence or limit changes.
 
 ## Reusable compiled programs
 

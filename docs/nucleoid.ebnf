@@ -1122,7 +1122,8 @@ stage
       | JUNCTIONS
       | FRONTIER
       | NEAREST
-      | FARTHEST                                            /* Expr::Reason */
+      | FARTHEST
+      | SIBLINGS                                             /* Expr::Reason */
       | DEPTH LPAREN expression RPAREN                       /* Expr::Depth */
       | PATH LPAREN expression RPAREN                        /* Expr::Path */
       | (INTERSECT | EXCEPT) LPAREN expression RPAREN        /* Expr::Combine */
@@ -2799,6 +2800,7 @@ enumName
       | FRONTIER
       | NEAREST
       | FARTHEST
+      | SIBLINGS
       | MODEL
       | FIRST
       | LAST
@@ -2905,6 +2907,7 @@ JUNCTIONS        ::= 'junctions'
 FRONTIER         ::= 'frontier'
 NEAREST          ::= 'nearest'
 FARTHEST         ::= 'farthest'
+SIBLINGS         ::= 'siblings'
 MODEL            ::= 'model'
 FIRST            ::= 'first'
 LAST             ::= 'last'
@@ -2996,7 +2999,7 @@ WORD_TOKEN
       | MODE | WHY | AFFECTS | STATED | DERIVED | DIFF | DEPTH | PATH
       | INTERSECT | EXCEPT | EXCEPTION | AS | UNION | XOR | NODES | HOLDS
       | EDGES | INDEGREES | DISTANCES | ENTRIES | ORIGINS | OUTCOMES | ISOLATED
-      | INTERMEDIATES | JUNCTIONS | FRONTIER | NEAREST | FARTHEST | MODEL
+      | INTERMEDIATES | JUNCTIONS | FRONTIER | NEAREST | FARTHEST | SIBLINGS | MODEL
       | FIRST | LAST | PREVIOUS | INIT | PYTHON_INIT
 
 NEWLINE
@@ -3802,6 +3805,16 @@ REGEX_ESCAPE
  * Keep earlier successes, even ignored suffixes and run-time failures.
  * If this retry fails, report the original error. Both words are lexer
  * Identifiers, with no new prefix, call alias, precedence or limit.
+ * Only after all earlier runs fail, including applicable retries through
+ * NEAREST and FARTHEST, and a stage parser encountered SIBLINGS after
+ * PIPE, repeat the sequence through the membership abbreviation run once
+ * with INTERMEDIATES, JUNCTIONS, FRONTIER, NEAREST, FARTHEST and SIBLINGS
+ * enabled (NUC 271). Use the original tokens and physical-line metadata.
+ * Restarts, probes, tentative statements, ISOLATED runs and template
+ * interpolations inherit the readings. Keep every earlier success, even
+ * one ignoring a suffix or failing at run time. On failure report the
+ * original diagnostic. SIBLINGS remains a lexer Identifier; there is no
+ * prefix, call alias, precedence or limit change.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -3832,8 +3845,8 @@ REGEX_ESCAPE
  * argument-row run, the assignment run, the ordinal run, the tally run,
  * the abbreviation run, the operator runs, the uniqueness runs, the equal
  * runs, the solve runs, the consecutive runs, the maximize runs, the
- * membership abbreviation run or the INTERMEDIATES, JUNCTIONS, FRONTIER
- * or NEAREST and FARTHEST retries, even in a program that those runs
+ * membership abbreviation run or the INTERMEDIATES, JUNCTIONS, FRONTIER,
+ * NEAREST and FARTHEST or SIBLINGS retries, even in a program that those runs
  * read, so a group such as
  * '{{(none x in xs: x)}}' is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
@@ -3859,7 +3872,8 @@ REGEX_ESCAPE
  * '{{model |> intermediates}}' (NUC 260) and
  * '{{model |> junctions}}' (NUC 263) and
  * '{{model |> frontier}}' (NUC 267) and
- * '{{model |> nearest}}' and '{{model |> farthest}}' (NUC 269), while
+ * '{{model |> nearest}}' and '{{model |> farthest}}' (NUC 269) and
+ * '{{model |> siblings}}' (NUC 271), while
  * '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -4157,6 +4171,13 @@ REGEX_ESCAPE
  *                             Keep order, records, distances, direction
  *                             and observations. Both stages are nonterminal
  *                             and shadowed by bindings like FRONTIER.
+ * s |> siblings            -> Expr::Reason with Stage::Siblings. Select s
+ *                             once. Keep each step once if another step
+ *                             of s shares a recorded direct input by node
+ *                             identity. The input need not be in s. Keep
+ *                             order, records, distances, direction and all
+ *                             source observations. No further graph walk.
+ *                             Nonterminal and shadowed like FRONTIER.
  * An object containing spread uses Expr::SpreadObject, with later entries
  * winning; otherwise it uses Expr::ObjectLiteral. Numeric keys become text,
  * and a shorthand entry 'name' is the entry 'name: name'.

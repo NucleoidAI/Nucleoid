@@ -28665,6 +28665,30 @@ fn follows_the_nearest_stated_facts_when_a_rule_changes() {
 # return: 1"#);
 }
 
+/// Nucleoid tracks sibling steps when equal inputs are rewired
+#[rustfmt::skip]
+#[test]
+fn tracks_sibling_steps_when_equal_inputs_are_rewired() {
+    let mut run = runner();
+    run("base = 4");
+    run("backup = 4");
+    run("tax = base + 1");
+    run("fee = base + 2");
+    run("bill = tax + fee");
+    run("peers = why bill |> siblings |> nodes");
+    assert_eq!(run("peers"), serde_json::json!(["tax", "fee"]));
+    run("fee = backup + 2");
+    assert_eq!(run("bill"), 11);
+    assert_eq!(run("peers"), serde_json::json!([]));
+    run("bill = tax + fee + base - 4");
+    assert_eq!(run("peers"), serde_json::json!(["bill", "tax"]));
+    run("fee = base + 2");
+    assert_eq!(run("peers"), serde_json::json!(["bill", "tax", "fee"]));
+    run(r#"1
+
+# return: 1"#);
+}
+
 /// Nucleoid keeps base ten exponentiation reactive
 #[rustfmt::skip]
 #[test]

@@ -2250,6 +2250,28 @@ assert(values, [3])
 1
 # return: 1
 ---
+# Sibling steps can share inputs outside a depth limit
+
+left = 3
+right = 5
+a = left * 2
+b = left + right
+c = right * 2
+total = a + b + c
+limit = 1
+values = why total |> depth(limit) |> siblings |> holds
+assert(values, [6, 8, 10])
+b = right + 3
+assert(values, [8, 10])
+c = 10
+assert(values, [])
+b = left + 5
+assert(values, [6, 8])
+limit = 0
+assert(values, [])
+1
+# return: 1
+---
 # Nucleoid totals lists and populations with sum
 
 scores = [3, 4, 5]

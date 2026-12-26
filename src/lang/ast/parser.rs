@@ -71,7 +71,6 @@ use crate::lang::ast::{
 use crate::reasoning::Stage;
 use at_variable::Rejection;
 use braces::{Memos, Origin};
-use expression::StageReading;
 use implicit::Targets;
 use is_assignment::Items;
 use list::ListSeparators;
@@ -83,6 +82,7 @@ use run::Run;
 use searches::Header;
 use section::Sections;
 use self_parameter::Selves;
+use source::StageReadings;
 use tentative::Prefixes;
 use together::Events;
 
@@ -177,14 +177,6 @@ enum ExpressionContext {
 enum Lists {
     Literals,
     Comprehensions,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct StageReadings {
-    intermediates: StageReading,
-    junctions: StageReading,
-    frontier: StageReading,
-    distance_extremes: StageReading,
 }
 
 struct Parser {

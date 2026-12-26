@@ -490,7 +490,7 @@ fn only_the_new_cases_choose_and_they_run_every_assertion() {
     }
     assert_eq!(written, 6);
     assert_eq!(assertions, 5);
-    assert_eq!(cases, 1832);
+    assert_eq!(cases, 1835);
 }
 
 #[test]

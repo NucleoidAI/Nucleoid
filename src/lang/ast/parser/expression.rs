@@ -57,24 +57,6 @@ impl CompoundOp {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum StageReading {
-    #[default]
-    Absent,
-    Encountered,
-    Read,
-}
-
-impl StageReading {
-    fn encounter(&mut self, stage: Stage) -> Option<Stage> {
-        if *self == Self::Read {
-            return Some(stage);
-        }
-        *self = Self::Encountered;
-        None
-    }
-}
-
 impl Parser {
     pub(super) fn expression(&mut self) -> Result<Expr> {
         self.expression_in(ExpressionContext::Ordinary)
@@ -349,8 +331,7 @@ impl Parser {
 
         let mut chain = 0;
 
-        while self.check(&Token::Pipe) {
-            self.advance();
+        while self.eat(&Token::Pipe) {
             chain += 1;
 
             if chain > MAX_CHAIN {
@@ -365,33 +346,17 @@ impl Parser {
     }
 
     fn simple_stage(&mut self) -> Option<Stage> {
-        let Token::Identifier(name) = self.peek() else {
+        let Token::Identifier(name) = &self.tokens.get(self.position)?.token else {
             return None;
         };
-        if name == Stage::Intermediates.as_str() {
-            return self
-                .stage_readings
-                .intermediates
-                .encounter(Stage::Intermediates);
-        }
-        if name == Stage::Junctions.as_str() {
-            return self.stage_readings.junctions.encounter(Stage::Junctions);
-        }
-        if name == Stage::Frontier.as_str() {
-            return self.stage_readings.frontier.encounter(Stage::Frontier);
-        }
-        for stage in [Stage::Nearest, Stage::Farthest] {
-            if name == stage.as_str() {
-                return self.stage_readings.distance_extremes.encounter(stage);
-            }
-        }
         pipeline_stage(name)
             .or_else(|| self.additional_stage.filter(|stage| stage.as_str() == name))
+            .or_else(|| self.stage_readings.encounter(name))
     }
 
     fn stage(&mut self, source: Expr) -> Result<Expr> {
         if let Some(stage) = self.simple_stage() {
-            self.advance();
+            self.position += 1;
             return Ok(Expr::Reason {
                 stage,
                 source: Box::new(source),

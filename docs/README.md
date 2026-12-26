@@ -7566,6 +7566,9 @@ route.shift()
 - `selection |> nearest` and `selection |> farthest` keep all steps at
   the smallest and largest remaining walk distances, respectively
   ([NUC 269](nuc-0269.md)).
+- `selection |> siblings` keeps steps that share a recorded direct input
+  with another selected step, even when that input is outside the
+  selection ([NUC 271](nuc-0271.md)).
 - `selection |> nodes` lists the steps' `node` names, as
   `(selection).map(step => step.node)` does for the selection the pipeline
   denotes ([NUC 112](nuc-0112.md)).
@@ -8228,9 +8231,9 @@ levels.length
 - `why` keeps its inputs at distance 0, and every `affects` step is at 1 or
   more. A reference's own step and `model` are at 0. `stated`, `derived`,
   `depth`, `diff`, `path`, `intersect`, `except`, `origins`, `outcomes`,
-  `isolated`, `intermediates`, `junctions`, `frontier`, `nearest` and
-  `farthest` retain original distances. `union` and `xor` keep each
-  side's own, and a later walk measures from its own input. An empty
+  `isolated`, `intermediates`, `junctions`, `frontier`, `nearest`,
+  `farthest` and `siblings` retain original distances. `union` and `xor`
+  keep each side's own, and a later walk measures from its own input. An empty
   selection gives `[]`, and a selection that a `depth(null)` makes
   undefined gives undefined.
 - The stage ends the pipeline, as `nodes`, `holds`, `edges` and
@@ -9738,6 +9741,7 @@ selection |> junctions                steps with at least two inputs in their fr
 selection |> frontier                 steps that read an input outside the selection (NUC 267)
 selection |> nearest                  all steps tied at the smallest remaining distance (NUC 269)
 selection |> farthest                 all steps tied at the largest remaining distance (NUC 269)
+selection |> siblings                 steps sharing a direct input with another selected step (NUC 271)
 reference |> why |> nodes             the node names of an explanation, in its order (NUC 112)
 reference |> why |> stated |> nodes   the names of the facts an explanation rests on (NUC 112)
 reference |> affects |> nodes         the names of what a change of the reference reaches (NUC 112)
@@ -10120,6 +10124,46 @@ assert(values, [3])
   `TypeError("farthest is not an operation")`.
 - See [NUC 269](nuc-0269.md) and the
   [normative contract](../nucleoid.spec.md#nearest-and-farthest-steps-of-reasoning-selections).
+
+## Sibling steps of reasoning selections (NUC 271)
+
+```
+left = 3
+right = 5
+a = left * 2
+b = left + right
+c = right * 2
+total = a + b + c
+limit = 1
+values = why total |> depth(limit) |> siblings |> holds
+assert(values, [6, 8, 10])
+b = right + 3
+assert(values, [8, 10])
+c = 10
+assert(values, [])
+b = left + 5
+assert(values, [6, 8])
+limit = 0
+assert(values, [])
+1
+```
+
+- At depth one the explanation contains `total`, `a`, `b` and `c`.
+  The inputs `left` and `right` lie outside it. `a` and `b` share
+  `left`; `b` and `c` share `right`. `b` appears once, not twice.
+- Replacing `left` with `3` in `b` removes `a` from the result.
+  Stating `c` directly removes the second pair. The next edit restores
+  the first pair. At depth zero only `total` is selected, so it has
+  no sibling.
+- Both readers must belong to the selection at the start of `siblings`.
+  Compare their recorded direct inputs by node identity, not by value
+  or indirect ancestry. The filter evaluates its source once and keeps
+  the records in order with their distances, direction and all source
+  observations. An undefined selection stays undefined.
+- `siblings` is an ordinary name outside the stage. A binding shadows
+  the stage with `TypeError("siblings is not an operation")`.
+  See [NUC 271](nuc-0271.md) and the
+  [normative contract](../nucleoid.spec.md#sibling-steps-of-reasoning-selections).
 
 ## Copyright
 

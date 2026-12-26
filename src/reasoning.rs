@@ -1,3 +1,4 @@
+mod inputs;
 mod rules;
 mod traversal;
 
@@ -34,6 +35,7 @@ pub enum Stage {
     Frontier,
     Nearest,
     Farthest,
+    Siblings,
 }
 
 impl Stage {
@@ -68,7 +70,8 @@ impl Stage {
             | Stage::Junctions
             | Stage::Frontier
             | Stage::Nearest
-            | Stage::Farthest => None,
+            | Stage::Farthest
+            | Stage::Siblings => None,
         }
     }
 
@@ -92,7 +95,8 @@ impl Stage {
             | Stage::Junctions
             | Stage::Frontier
             | Stage::Nearest
-            | Stage::Farthest => None,
+            | Stage::Farthest
+            | Stage::Siblings => None,
         }
     }
 
@@ -118,6 +122,7 @@ impl Stage {
             Stage::Frontier => "frontier",
             Stage::Nearest => "nearest",
             Stage::Farthest => "farthest",
+            Stage::Siblings => "siblings",
         }
     }
 }
@@ -239,20 +244,6 @@ impl Selection {
     fn members(&self) -> HashSet<&NodeKey> {
         self.steps.iter().map(|step| &step.node).collect()
     }
-
-    fn frontier_mask(&self) -> Vec<bool> {
-        let selected = self.members();
-        self.steps
-            .iter()
-            .map(|step| step.from.iter().any(|input| !selected.contains(input)))
-            .collect()
-    }
-}
-
-fn retain_marked<T>(items: &mut Vec<T>, mask: &[bool]) {
-    debug_assert_eq!(items.len(), mask.len());
-    let mut keep = mask.iter().copied();
-    items.retain(|_| keep.next() == Some(true));
 }
 
 #[derive(Debug, Clone)]
@@ -309,13 +300,6 @@ impl Ranked {
 
     fn filtered(self, state: StepState) -> Self {
         self.retained(|step, _| step.state == state)
-    }
-
-    fn frontier(mut self) -> Self {
-        let mask = self.selection.frontier_mask();
-        retain_marked(&mut self.selection.steps, &mask);
-        retain_marked(&mut self.distances, &mask);
-        self
     }
 
     fn retained(self, keep: impl Fn(&Step, usize) -> bool) -> Self {
@@ -385,11 +369,8 @@ impl Runtime {
                 selection.steps.retain(Step::is_junction);
                 selection
             }
-            Stage::Frontier => {
-                let mask = selection.frontier_mask();
-                retain_marked(&mut selection.steps, &mask);
-                selection
-            }
+            Stage::Frontier => selection.masked(Selection::frontier_mask),
+            Stage::Siblings => selection.masked(Selection::sibling_mask),
             Stage::Nearest
             | Stage::Farthest
             | Stage::Nodes
@@ -416,9 +397,10 @@ impl Runtime {
             Stage::Isolated => self.ranked_ends(ranked, End::Isolated),
             Stage::Intermediates => self.ranked_ends(ranked, End::Intermediates),
             Stage::Junctions => ranked.retained(|step, _| step.is_junction()),
-            Stage::Frontier => ranked.frontier(),
+            Stage::Frontier => ranked.masked(Selection::frontier_mask),
             Stage::Nearest => ranked.extreme(usize::min),
             Stage::Farthest => ranked.extreme(usize::max),
+            Stage::Siblings => ranked.masked(Selection::sibling_mask),
             Stage::Nodes
             | Stage::Holds
             | Stage::Edges

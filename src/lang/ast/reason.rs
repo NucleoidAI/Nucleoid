@@ -80,6 +80,7 @@ impl Link<'_> {
                 | Stage::Frontier
                 | Stage::Nearest
                 | Stage::Farthest
+                | Stage::Siblings
                 | Stage::Entries),
             ) => Some(stage.as_str()),
             Link::Stage(Stage::Why | Stage::Affects) => None,

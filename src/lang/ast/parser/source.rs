@@ -1,31 +1,57 @@
 mod closing;
 
 use super::braces::Origin;
-use super::expression::StageReading;
 use super::primary::ObjectValues;
 use super::run::Run;
 use super::searches::Header;
-use super::{Parser, StageReadings, furthest};
+use super::{Parser, furthest};
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::lexer::Token;
 use crate::lang::ast::parser::list::ListSeparators;
 use crate::reasoning::Stage;
 
+const STAGE_RETRIES: &[&[Stage]] = &[
+    &[Stage::Intermediates],
+    &[Stage::Junctions],
+    &[Stage::Frontier],
+    &[Stage::Nearest, Stage::Farthest],
+    &[Stage::Siblings],
+];
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum StageReading {
+    #[default]
+    Absent,
+    Encountered,
+    Read,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct StageReadings([StageReading; STAGE_RETRIES.len()]);
+
 impl StageReadings {
-    fn next_retry(mut self) -> Option<Self> {
-        let readings = [
-            &mut self.intermediates,
-            &mut self.junctions,
-            &mut self.frontier,
-            &mut self.distance_extremes,
-        ];
-        let next = readings
-            .iter()
-            .position(|reading| **reading == StageReading::Encountered)?;
-        for reading in readings.into_iter().take(next + 1) {
-            *reading = StageReading::Read;
+    pub(super) fn encounter(&mut self, name: &str) -> Option<Stage> {
+        for (stages, reading) in STAGE_RETRIES.iter().zip(&mut self.0) {
+            let Some(&stage) = stages.iter().find(|stage| stage.as_str() == name) else {
+                continue;
+            };
+            if *reading == StageReading::Read {
+                return Some(stage);
+            }
+            *reading = StageReading::Encountered;
+            return None;
         }
-        Some(self)
+        None
+    }
+
+    fn next_retry(mut self) -> Option<Self> {
+        for reading in &mut self.0 {
+            let previous = std::mem::replace(reading, StageReading::Read);
+            if previous == StageReading::Encountered {
+                return Some(self);
+            }
+        }
+        None
     }
 }
 
