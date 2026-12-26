@@ -995,7 +995,8 @@ the dataset PDF belong to the workspace, not to `agentic`.
   nothing reports a misplaced test object.
 - **The search.** It compares grids, not rules, so a dataset can look alike and
   yet not help. For 7 of 48 puzzles without a dataset, none of the five found was
-  [related](#verification). The agent is told so and has the whole list.
+  [related](#verification). The agent is told so and has the whole list. The
+  search has not been shown to solve more puzzles.
 - **Lenient Nucleoid.** A rule that misspells a property often runs without
   an error and yields a wrong state. The checks catch what the training
   pairs can show, not more.
@@ -1265,6 +1266,10 @@ average.
   48 puzzles, and it came first for 24. A random order would give about 15 and 3.
   On the 34 annotated puzzles, the puzzle's own dataset always came first. A
   search read 35,000 tokens, cost $0.0007 and took 0.8 seconds.
+- **How much it varies.** Equal requests get slightly different probabilities.
+  Second searches for the 31 random puzzles moved a `relevance` by 4 points in the
+  median and by 22 at most. A related dataset was then among the five for 26 of
+  them instead of 27, but first for 10 instead of 15.
 - **Which model.** Six decision models of OpenRouter made the same searches, with
   another wording than the final one:
 
@@ -1287,7 +1292,17 @@ average.
   48, with the first two pairs of each dataset alone 34, and with the names of
   patterns that a program finds in the grids 33. The order of the datasets in the
   request hardly mattered: 42 and 40 in two others.
-- **Whole runs.** With the default model and the loop, all 34 annotated puzzles
-  matched in one run each. The agent read two examples in the median. One more run,
-  on `b1948b0a`, missed: the output state had the new color, the model drew the old
-  one, and no check compares them.
+- **Whole runs, new puzzles.** Each of the 31 random puzzles ran once with the
+  search and once without it, with the default model and the loop. With it, 8 were
+  solved, without it 11. Of the 9 puzzles with different results, 3 were solved
+  only with it and 6 only without it, which can be chance (p = 0.51). So the search
+  has not been shown to solve more puzzles, or fewer. The runs with it cost $2.04
+  in all instead of $3.08, and took 207 seconds in the median instead of 352.
+- **What holds these runs back.** It is rarely a missing example. The agent opened
+  a related dataset in 28 of the 31 runs with the search and failed in 22 of them.
+  Without the search it opened one in 24 and failed in 16.
+- **Whole runs, annotated puzzles.** With the search, 65 of 68 runs matched: 34 of
+  34 on one computer and 31 of 34 in the ARC Benchmark workflow. The agent read
+  two examples in the median. Two more runs gave a match and, on `b1948b0a`, a miss:
+  the output state had the new color, the model drew the old one, and no check
+  compares them.
