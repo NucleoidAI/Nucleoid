@@ -85,6 +85,7 @@ impl Runtime {
             .as_ref()
             .is_none_or(|before| !before.same_value(&value));
         let added = before.is_none();
+        let emptied = changed && value.is_undefined();
         if added {
             self.transaction.record_property_added(object, property);
         } else {
@@ -102,6 +103,8 @@ impl Runtime {
         }
         if added {
             self.queue_entries_change(object, Fact::Property(object, property));
+        } else if emptied {
+            self.queue_name_removal(object, property);
         }
         changed
     }

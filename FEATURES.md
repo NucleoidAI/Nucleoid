@@ -2440,6 +2440,35 @@ catch problem:
   the clause. See the
   [root contract](nucleoid.spec.md#bare-rethrow-in-catch-clauses).
 
+## Object keys, values, and entries
+
+**Object.entries keeps the rows of a settings page live**
+
+```nuc
+settings = {sort: "size", size: null}
+rows = Object.entries(settings)
+assert: rows, [["sort", "size"], ["size", null]]
+delete settings.sort
+settings.size = settings.zoom = 2
+assert: rows, [["size", 2], ["zoom", 2]]
+settings = null
+rows ?? "no settings"
+# return: "no settings"
+```
+
+- [NUC 268](docs/nuc-0268.md) adds `Object.keys(object)`,
+  `Object.values(object)` and `Object.entries(object)`, which list the names
+  of an object, its values, and a `[name, value]` pair for each entry. They
+  list what a spread `{...object}` copies, in the same order: an instance's
+  `id` first, `null` values included.
+- `rows` is a declaration, so the deleted `sort`, the added `zoom` and the new
+  value of `size` each list the settings again. Once the object is let go,
+  `rows` waits as `null`, and the last line gives its own text instead. A list
+  of names alone is evaluated again only when the names change.
+- A value that is not an object raises `TypeError`, such as
+  `TypeError("sizes is not an object")` for a list. See the
+  [root contract](nucleoid.spec.md#object-keys-values-and-entries).
+
 ## Initializing constructor parameters
 
 **Constructor parameters can assign the properties they name**

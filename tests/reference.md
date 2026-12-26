@@ -2710,6 +2710,18 @@ assert(charge([4, 6]), 20)
 try: charge("none") catch: [error, charge([1])]
 # return: ["TypeError: none.reduce is not a function",2]
 ---
+# Nucleoid lists ingredient swaps with Object keys, values, and entries
+
+swaps = {flour: null, butter: "oil"}
+names = Object.keys(swaps)
+assert: names, ["flour", "butter"]
+swaps.oil = "lard"
+delete swaps.butter
+assert: names, ["flour", "oil"]
+names = null
+[names, Object.values(swaps), Object.entries(swaps)]
+# return: [null,[null,"lard"],[["flour",null],["oil","lard"]]]
+---
 # Nucleoid initializes properties from constructor parameters
 
 class Point(this.x, this.y)

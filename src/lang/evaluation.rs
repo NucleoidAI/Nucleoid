@@ -40,6 +40,7 @@ pub(crate) enum TrackingMode {
 struct TrackingFrame {
     keys: IndexSet<NodeKey>,
     shapes: IndexSet<ShapeKey>,
+    names: Vec<ObjectId>,
     mode: TrackingMode,
     target: Option<NodeKey>,
     anchored: bool,
@@ -91,11 +92,25 @@ impl Tracking {
         }
     }
 
+    pub(crate) fn track_names(&mut self, object: &ObjectId) {
+        for frame in self.reachable_mut() {
+            if frame.names.last() != Some(object) {
+                frame.names.push(object.clone());
+            }
+        }
+    }
+
     pub(crate) fn declares(&self, key: &NodeKey) -> bool {
         self.reachable()
             .iter()
             .any(|frame| frame.target.as_ref() == Some(key))
     }
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Observed {
+    pub shapes: IndexSet<ShapeKey>,
+    pub names: Vec<ObjectId>,
 }
 
 pub(crate) struct PropertyEvaluation {
@@ -150,9 +165,14 @@ impl Runtime {
         &mut self,
         mode: TrackingMode,
         operation: impl FnOnce(&mut Self) -> Result<T>,
-    ) -> Result<(T, IndexSet<ShapeKey>)> {
-        self.tracked(mode, operation)
-            .map(|(value, frame)| (value, frame.shapes))
+    ) -> Result<(T, Observed)> {
+        self.tracked(mode, operation).map(|(value, frame)| {
+            let observed = Observed {
+                shapes: frame.shapes,
+                names: frame.names,
+            };
+            (value, observed)
+        })
     }
 
     fn tracked<T>(
@@ -174,6 +194,7 @@ impl Runtime {
         self.tracking.frames.push(TrackingFrame {
             keys: IndexSet::new(),
             shapes: IndexSet::new(),
+            names: Vec::new(),
             mode,
             target,
             anchored,
@@ -224,6 +245,10 @@ impl Runtime {
 
     pub(crate) fn track_shape(&mut self, key: &ShapeKey) {
         self.tracking.track_shape(key);
+    }
+
+    pub(crate) fn track_names(&mut self, object: &ObjectId) {
+        self.tracking.track_names(object);
     }
 
     pub(crate) fn declares(&self, key: &NodeKey) -> bool {
@@ -366,6 +391,7 @@ mod tests {
         TrackingFrame {
             keys: IndexSet::new(),
             shapes: IndexSet::new(),
+            names: Vec::new(),
             mode,
             target: Some(NodeKey::variable(target)),
             anchored,

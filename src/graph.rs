@@ -202,6 +202,7 @@ pub struct Graph {
     nodes: IndexMap<NodeKey, GraphNode>,
     shape_dependencies: IndexMap<NodeKey, IndexSet<ShapeKey>>,
     shape_dependents: IndexMap<ShapeKey, IndexSet<NodeKey>>,
+    name_readers: IndexMap<ObjectId, IndexSet<u64>>,
     sequence: u64,
 }
 
@@ -250,6 +251,7 @@ impl Graph {
         self.nodes.clear();
         self.shape_dependencies.clear();
         self.shape_dependents.clear();
+        self.name_readers.clear();
     }
 
     pub fn keys(&self) -> impl Iterator<Item = &NodeKey> {
@@ -280,6 +282,21 @@ impl Graph {
 
     pub(crate) fn shape_dependents(&self, source: &ShapeKey) -> impl Iterator<Item = &NodeKey> {
         self.shape_dependents.get(source).into_iter().flatten()
+    }
+
+    pub(crate) fn note_name_reader(&mut self, object: ObjectId, declaration: u64) {
+        self.name_readers
+            .entry(object)
+            .or_default()
+            .insert(declaration);
+    }
+
+    #[must_use]
+    pub(crate) fn is_name_reader(&self, object: &ObjectId, key: &NodeKey) -> bool {
+        self.name_readers
+            .get(object)
+            .zip(self.nodes.get(key))
+            .is_some_and(|(declarations, node)| declarations.contains(&node.sequence))
     }
 
     pub(crate) fn add_shape_dependency(&mut self, source: &ShapeKey, target: &NodeKey) -> bool {

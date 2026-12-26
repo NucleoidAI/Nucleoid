@@ -1,8 +1,10 @@
 //! Object literals, and the structural comparison objects are matched by.
 //! Comparison uses the runtime state to resolve object identities.
 
+mod entries;
 mod equality;
 
+pub(crate) use entries::EntryPart;
 pub(crate) use equality::{Kept, holds_object};
 
 use std::collections::HashMap;
@@ -10,13 +12,13 @@ use std::collections::HashMap;
 use indexmap::IndexMap;
 
 use crate::error::{Error, Result};
-use crate::graph::{NodeKey, ShapeKey};
 use crate::lang::ast::identifier::{SNAPSHOT, snapshot};
 use crate::lang::ast::operator::Membership;
 use crate::lang::ast::{EnumMember, Expr, ObjectEntry};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
 use crate::value::{ObjectData, ObjectId, Value};
+use entries::entry_source;
 
 #[derive(Debug)]
 pub struct Object<'a> {
@@ -127,64 +129,18 @@ impl Runtime {
                 ObjectEntry::Spread(source) => {
                     let value = self.evaluate(source, scope)?;
                     let replaced = |key: &str| keyed.get(key).is_some_and(|&last| last > index);
-                    self.spread_entries(source, &value, &mut properties, replaced)?;
+                    if let Some(object) = entry_source(source, &value)? {
+                        properties.extend(self.tracked_entries(
+                            object,
+                            |key, _| !replaced(key),
+                            |key, stored| (key.to_owned(), stored.clone()),
+                        ));
+                    }
                 }
             }
         }
 
         Ok(self.create_anonymous(properties))
-    }
-
-    fn spread_entries(
-        &mut self,
-        source: &Expr,
-        value: &Value,
-        properties: &mut IndexMap<String, Value>,
-        replaced: impl Fn(&str) -> bool,
-    ) -> Result<()> {
-        let id = match value {
-            Value::Object(id) => id,
-            Value::Null | Value::Undefined => return Ok(()),
-            Value::Bool(_)
-            | Value::Number(_)
-            | Value::String(_)
-            | Value::List(_)
-            | Value::Class(_)
-            | Value::Date(_)
-            | Value::Regex(_)
-            | Value::Function(_) => {
-                return Err(Error::type_error(format!("{source} is not an object")));
-            }
-        };
-
-        self.track_shape(&ShapeKey::Entries(id.clone()));
-
-        let entries: Vec<(String, Value)> = self
-            .state
-            .object(id)
-            .map(|object| {
-                object
-                    .properties
-                    .iter()
-                    .map(|(key, entry)| (key.clone(), entry.clone()))
-                    .collect()
-            })
-            .unwrap_or_default();
-
-        for (key, entry) in entries {
-            let slot = NodeKey::property(id, &key);
-            if self.declares(&slot) {
-                continue;
-            }
-            if !replaced(&key) {
-                self.track(&slot);
-            }
-            if !entry.is_undefined() {
-                properties.insert(key, entry);
-            }
-        }
-
-        Ok(())
     }
 
     /// Creates an object that belongs to no class, used for object literals and

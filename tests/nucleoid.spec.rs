@@ -23483,6 +23483,77 @@ assert(copy, ReferenceError("missing is not defined"))
 # return: ["TypeError: number.trim is not a function","ReferenceError: first is not defined","ReferenceError: missing is not defined"]"#);
 }
 
+/// Nucleoid keeps the names and values of an object live with Object keys and values
+#[rustfmt::skip]
+#[test]
+fn keeps_the_names_and_values_of_an_object_live_with_object_keys_and_values() {
+    runner()("menu = {news: 2, help: null}\nnames = Object.keys(menu)\npages = Object.values(menu)\nsuppose menu.home = menu: assert: [names, pages], [[\"news\", \"help\", \"home\"], [2, null, menu]]\ndelete menu.help\nmenu.news = 3\nassert: [names, pages], [[\"news\"], [3]]\nmenu = null\n[names, pages]\n# return: [null,null]");
+    let mut run = runner();
+    run(r#"menu = {news: 2, help: null}
+names = Object.keys(menu)
+pages = Object.values(menu)
+suppose menu.home = menu: assert: [names, pages], [["news", "help", "home"], [2, null, menu]]
+delete menu.help
+menu.news = 3
+assert: [names, pages], [["news"], [3]]
+menu = null
+[names, pages]
+# return: [null,null]"#);
+}
+
+/// Nucleoid lists the entries of each instance's own object in a class level rule and waits for one that is unknown
+#[rustfmt::skip]
+#[test]
+fn lists_the_entries_of_each_instance_s_own_object_in_a_class_level_rule_and_waits_for_one_that_is_unknown() {
+    let mut run = runner();
+    run(r#"class Team
+$Team.fixtures = Object.entries($Team.opponents)
+a = Team(opponents={may: null})
+b = Team()
+assert: [a.fixtures, b.fixtures], [[["may", null]], null]
+a.opponents.june = b
+b.opponents = {june: a}
+assert: [a.fixtures, b.fixtures], [[["may", null], ["june", b]], [["june", a]]]
+$Team.fixtures = null
+[a.fixtures, Object.keys(a.opponents)]
+# return: [null,["may","june"]]"#);
+}
+
+/// Nucleoid lists an instance's id and derived properties but not the property that the rule declares
+#[rustfmt::skip]
+#[test]
+fn lists_an_instance_s_id_and_derived_properties_but_not_the_property_that_the_rule_declares() {
+    let mut run = runner();
+    run(r#"class Page
+p = Page(visits=3)
+p.popular = p.visits > 9
+p.row = Object.values(p)
+assert: p.row, ["p", 3, false]
+p.visits = 20
+p.next = p
+assert: p.row, ["p", 20, true, p]
+delete p.row
+Object.keys(p)
+# return: ["id","visits","popular","next"]"#);
+}
+
+/// Nucleoid refuses to list a value that is not an object and restores the object
+#[rustfmt::skip]
+#[test]
+fn refuses_to_list_a_value_that_is_not_an_object_and_restores_the_object() {
+    runner()("folder = {files: {notes: 2}}\nnames = Object.keys(folder.files)\nassert: names, [\"notes\"]\nfolder.files.up = folder\ntry: folder.files = 3 catch: note = error\nassert: names, [\"notes\", \"up\"]\nfolder.files = null\n[names, note]\n# return: [null,\"TypeError: folder.files is not an object\"]");
+    let mut run = runner();
+    run(r#"folder = {files: {notes: 2}}
+names = Object.keys(folder.files)
+assert: names, ["notes"]
+folder.files.up = folder
+try: folder.files = 3 catch: note = error
+assert: names, ["notes", "up"]
+folder.files = null
+[names, note]
+# return: [null,"TypeError: folder.files is not an object"]"#);
+}
+
 /// Nucleoid computes floating point absolute values with fabs
 #[rustfmt::skip]
 #[test]

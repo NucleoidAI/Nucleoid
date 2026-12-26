@@ -3,6 +3,7 @@ use indexmap::IndexSet;
 use super::Nuc;
 use crate::error::{Error, Result};
 use crate::graph::{GraphNode, NodeKey, NodeKind, ShapeKey};
+use crate::lang::evaluation::Observed;
 use crate::runtime::Runtime;
 use crate::stack::Fact;
 use crate::value::ObjectId;
@@ -20,7 +21,7 @@ impl Runtime {
         dependencies: IndexSet<NodeKey>,
         instance: Option<&ObjectId>,
     ) -> Result<()> {
-        self.file_observed(key, kind, nuc, dependencies, instance, IndexSet::new())
+        self.file_observed(key, kind, nuc, dependencies, instance, Observed::default())
     }
 
     pub(crate) fn file_observed(
@@ -30,7 +31,7 @@ impl Runtime {
         nuc: Option<Nuc>,
         dependencies: IndexSet<NodeKey>,
         instance: Option<&ObjectId>,
-        shapes: IndexSet<ShapeKey>,
+        observed: Observed,
     ) -> Result<()> {
         let existing = self.graph.retrieve(key).cloned();
         let was_visible = existing
@@ -61,7 +62,7 @@ impl Runtime {
             self.direct(dependency, key);
         }
 
-        self.replace_shape_dependencies(key, shapes);
+        self.file_observations(key, sequence, observed);
 
         let is_visible = kind != NodeKind::Pending && !self.graph.is_observer(key);
         let shape_changed = !self.stack.is_running(key)
@@ -135,6 +136,19 @@ impl Runtime {
         }
 
         Ok(())
+    }
+
+    fn file_observations(&mut self, key: &NodeKey, sequence: u64, observed: Observed) {
+        debug_assert!(
+            observed
+                .names
+                .iter()
+                .all(|object| observed.shapes.contains(&ShapeKey::Entries(object.clone())))
+        );
+        self.replace_shape_dependencies(key, observed.shapes);
+        for object in observed.names {
+            self.graph.note_name_reader(object, sequence);
+        }
     }
 
     fn replace_shape_dependencies(&mut self, key: &NodeKey, mut shapes: IndexSet<ShapeKey>) {

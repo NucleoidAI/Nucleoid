@@ -3838,6 +3838,34 @@ assert(failure, "primary offline")
   error trace. See [NUC 270](nuc-0270.md) and the
   [root contract](../nucleoid.spec.md#bare-rethrow-in-catch-clauses).
 
+## Object keys, values, and entries
+
+**Object.values keeps each person's circle of friends live**
+
+```nuc
+class Person
+$Person.circle = Object.values($Person.friends)
+a = Person(friends={school: null})
+b = Person()
+assert: [a.circle, b.circle], [[null], null]
+a.friends.work = b
+b.friends = {work: a}
+assert: [a.circle, b.circle], [[null, b], [a]]
+$Person.circle = null
+[a.circle, Object.keys(a.friends)]
+# return: [null,["school","work"]]
+```
+
+- `friends` names where each friend comes from, and nobody knows those names
+  in advance: `$Person.circle` lists the friends themselves for every person,
+  whatever the names are. A friend who is not known yet is listed as `null`.
+- `b` has no `friends` at first, so that circle waits as `null`. The rule is
+  evaluated again when `a` gains a friend from work and when `b` gets an object
+  of its own. Every listed friend is the person, not a copy.
+- `$Person.circle = null` ends the rule, and `Object.keys(a.friends)` lists
+  once where the friends of `a` come from. See [NUC 268](nuc-0268.md) and the
+  [root contract](../nucleoid.spec.md#object-keys-values-and-entries).
+
 ## Initializing constructor parameters
 
 **Initializing parameters keep a fleet's service schedule live**

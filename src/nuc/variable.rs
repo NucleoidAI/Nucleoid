@@ -3,9 +3,9 @@
 use indexmap::IndexSet;
 
 use crate::error::Result;
-use crate::graph::{NodeKey, NodeKind, ShapeKey};
+use crate::graph::{NodeKey, NodeKind};
 use crate::lang::ast::{Expr, literal};
-use crate::lang::evaluation::Flow;
+use crate::lang::evaluation::{Flow, Observed};
 use crate::nuc::object::Object;
 use crate::nuc::{Nuc, Outcome};
 use crate::runtime::Runtime;
@@ -89,14 +89,14 @@ impl Variable {
     }
 
     pub fn graph(&self, runtime: &mut Runtime, dependencies: IndexSet<NodeKey>) -> Result<()> {
-        self.graph_observed(runtime, dependencies, IndexSet::new())
+        self.graph_observed(runtime, dependencies, Observed::default())
     }
 
     pub(crate) fn graph_observed(
         &self,
         runtime: &mut Runtime,
         dependencies: IndexSet<NodeKey>,
-        shapes: IndexSet<ShapeKey>,
+        observed: Observed,
     ) -> Result<()> {
         let Some(kind) = self.kind else {
             return Ok(());
@@ -108,7 +108,7 @@ impl Variable {
             Some(Nuc::Variable(self.clone())),
             dependencies,
             None,
-            shapes,
+            observed,
         )
     }
 

@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::fmt::Display;
 
 use nucleoid::Runtime;
 use nucleoid::graph::NodeKind;
@@ -111,6 +112,7 @@ const LIST_MEMBERS: &[&str] = &[
 ];
 /// Members only a class's instance list has.
 const INSTANCE_LIST_MEMBERS: &[&str] = &["list", "all"];
+const OBJECT_MEMBERS: &[&str] = &["entries", "keys", "values"];
 
 pub(super) struct Completion {
     pub candidates: Vec<String>,
@@ -247,18 +249,13 @@ fn add_members(runtime: &Runtime, owner: &str, candidates: &mut BTreeSet<String>
     }
     if let Some(nucleoid::Value::Object(id)) = value {
         if let Some(object) = runtime.state.object(id) {
-            candidates.extend(
-                object
-                    .properties
-                    .keys()
-                    .map(|name| format!("{owner}.{name}")),
-            );
+            offer(candidates, owner, object.properties.keys());
             if let Some(class) = object
                 .class
                 .as_deref()
                 .and_then(|name| runtime.state.class(name))
             {
-                candidates.extend(class.methods.keys().map(|name| format!("{owner}.{name}")));
+                offer(candidates, owner, class.methods.keys());
             }
         }
     }
@@ -289,14 +286,25 @@ fn add_members(runtime: &Runtime, owner: &str, candidates: &mut BTreeSet<String>
             _ => &[],
         },
     };
-    candidates.extend(members.iter().map(|name| format!("{owner}.{name}")));
+    offer(candidates, owner, members);
     if instance_list {
-        candidates.extend(
-            INSTANCE_LIST_MEMBERS
-                .iter()
-                .map(|name| format!("{owner}.{name}")),
-        );
+        offer(candidates, owner, INSTANCE_LIST_MEMBERS);
     }
+    if owner == "Object" && value.is_none() {
+        offer(candidates, owner, OBJECT_MEMBERS);
+    }
+}
+
+fn offer(
+    candidates: &mut BTreeSet<String>,
+    owner: &str,
+    members: impl IntoIterator<Item: Display>,
+) {
+    candidates.extend(
+        members
+            .into_iter()
+            .map(|member| format!("{owner}.{member}")),
+    );
 }
 
 #[cfg(test)]

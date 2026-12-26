@@ -4,9 +4,9 @@
 use indexmap::IndexSet;
 
 use crate::error::Result;
-use crate::graph::{NodeKey, NodeKind, ShapeKey};
+use crate::graph::{NodeKey, NodeKind};
 use crate::lang::ast::{Expr, Stmt};
-use crate::lang::evaluation::{Flow, TrackingMode};
+use crate::lang::evaluation::{Flow, Observed, TrackingMode};
 use crate::nuc::{Nuc, Outcome};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
@@ -125,14 +125,14 @@ impl If {
     }
 
     pub fn graph(&self, runtime: &mut Runtime, dependencies: IndexSet<NodeKey>) -> Result<()> {
-        self.graph_observed(runtime, dependencies, IndexSet::new())
+        self.graph_observed(runtime, dependencies, Observed::default())
     }
 
     pub(crate) fn graph_observed(
         &self,
         runtime: &mut Runtime,
         dependencies: IndexSet<NodeKey>,
-        shapes: IndexSet<ShapeKey>,
+        observed: Observed,
     ) -> Result<()> {
         if runtime.is_imperative() {
             return Ok(());
@@ -148,7 +148,7 @@ impl If {
             Some(Nuc::If(self.clone())),
             dependencies,
             self.instance.as_ref(),
-            shapes,
+            observed,
         )
     }
 }

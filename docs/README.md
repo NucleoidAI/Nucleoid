@@ -1332,6 +1332,55 @@ settings.size
   [double-star spread entries](../nucleoid.spec.md#double-star-spread-entries)
   sections.
 
+### Object keys, values, and entries
+
+```
+swaps = {flour: null, butter: "oil"}
+names = Object.keys(swaps)
+assert: names, ["flour", "butter"]
+swaps.oil = "lard"
+delete swaps.butter
+assert: names, ["flour", "oil"]
+names = null
+[names, Object.values(swaps), Object.entries(swaps)]
+```
+
+- This is the complete
+  `Nucleoid lists ingredient swaps with Object keys, values, and entries`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns
+  `[null,[null,"lard"],[["flour",null],["oil","lard"]]]`.
+- [NUC 268](nuc-0268.md) adds three calls that list the entries of an object:
+  `Object.keys(object)` their names as texts, `Object.values(object)` their
+  values, and `Object.entries(object)` a list `[name, value]` for each. They
+  list what the spread `{...object}` copies, in the same order: an instance's
+  `id` first, `null` values included, undefined slots left out. Every call
+  makes a new list, and a listed object is the same object, not a copy.
+- A declaration that lists an object stays live. An added or deleted entry and
+  a new object evaluate it again. `Object.values` and `Object.entries` also
+  follow every value that they list, while a list of names is not evaluated
+  again for a new value under a known name.
+- Without an argument, or for `null` or an undefined value, a call gives
+  undefined, so a declaration waits as `null` until its object exists. Any
+  other value raises `TypeError("<argument> is not an object")`.
+- While a property declaration evaluates its value, the calls leave out that
+  property, as a spread does: `p.size = Object.keys(p).length` counts every
+  other entry of `p`. Two rules that write into one object from its values
+  read each other and raise `TypeError("Circular Dependency")`.
+- The calls answer under `Object` as `Math.max` does under `Math`: a variable
+  or parameter named `Object` hides them, and a class or function of that name
+  does not. They are not values to pass around, so write
+  `rows.map(row -> Object.keys(row))`.
+- To act once on every entry, use an entry loop: `for name, count of stock:`
+  is what JavaScript writes as
+  `for (const [name, count] of Object.entries(stock))`. A loop with one name
+  visits only the instances in a list, so `for name of Object.keys(stock):`
+  never runs its body. A comprehension visits every item:
+  `[name for name in Object.keys(stock) if stock[name] > 2]`.
+- The authoritative contract is the
+  [Object keys, values, and entries](../nucleoid.spec.md#object-keys-values-and-entries)
+  section.
+
 ### Property picks
 
 ```
@@ -4714,7 +4763,7 @@ assert(copied, -3)
 
 | Object | Members |
 | --- | --- |
-| `Object` | `Object()` -- a plain object, not an instance of any type |
+| `Object` | `Object()` -- a plain object, not an instance of any type; `Object.keys(object)`, `Object.values(object)` and `Object.entries(object)`, the names, the values and the `[name, value]` lists of an object's entries ([NUC 268](nuc-0268.md)) |
 | `Boolean` | `Boolean(value)`; instance `toString()`, `ToString()` and `to_string()`, exactly `String(value)` ([NUC 219](nuc-0219.md)); instance `equals(other)` and `Equals(other)`, exactly `value === other` ([NUC 261](nuc-0261.md)) |
 | `Number` | `Number.MAX_INTEGER`; instance `toString()`, `ToString()` and `to_string()`, exactly `String(number)` ([NUC 219](nuc-0219.md)); instance `equals(other)` and `Equals(other)`, exactly `number === other` ([NUC 261](nuc-0261.md)); instance `coerceIn(lower, upper)`, `coerceAtLeast(lower)` and `coerceAtMost(upper)`, exactly `Math.clamp(number, lower, upper)`, `Math.max(number, lower)` and `Math.min(number, upper)` ([NUC 266](nuc-0266.md)) |
 | `Math` | `pow`, `sqrt`, `floor`, `round`, `max`, `min`, `clamp` ([NUC 21](nuc-0021.md)), `lerp` ([NUC 22](nuc-0022.md)), `saturate` ([NUC 23](nuc-0023.md)), `smoothstep(lower, upper, value)` (accepted [NUC 33](nuc-0033.md)), `smootherstep(lower, upper, value)` (accepted [NUC 35](nuc-0035.md)), `remap(start, end, targetStart, targetEnd, value)` (accepted [NUC 39](nuc-0039.md)), `copySign(value, sign)` ([NUC 142](nuc-0142.md)), `hypot(value, ...)` ([NUC 159](nuc-0159.md)) |
@@ -9662,6 +9711,9 @@ Math.atanh(value)                        static inverse hyperbolic tangent; NaN 
 Math.floorMod(dividend, divisor)         static floored modulo with the sign of the divisor; NaN for a zero divisor (NUC 246)
 Math.log1p(value)                        static natural logarithm of one plus the value (NUC 262)
 Math.expm1(value)                        static exponential of the value minus one (NUC 262)
+Object.keys(object)                      live names of an object's entries, as texts (NUC 268)
+Object.values(object)                    live values of an object's entries (NUC 268)
+Object.entries(object)                   live [name, value] list for each entry of an object (NUC 268)
 Name[0]  Name["id"]  Name.find(...)    address an instance
 value[start:end]  value[-n:]           slice, negative counts from the end
 Name[start:end]  Name[:]  Name[-n:]    instance list range (NUC 61)

@@ -497,7 +497,7 @@ fn only_the_appended_cases_call_math_gcd_or_math_lcm_and_they_run_every_check() 
     }
     assert_eq!(assertions, 6);
     assert_eq!(returns, 7);
-    assert_eq!(cases, 1831);
+    assert_eq!(cases, 1838);
 }
 
 #[test]

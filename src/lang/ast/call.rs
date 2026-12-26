@@ -9,6 +9,7 @@ use crate::builtins::Global;
 use crate::error::{Error, Result};
 use crate::graph::NodeKey;
 use crate::lang::ast::array::ListSource;
+use crate::lang::ast::object::EntryPart;
 use crate::lang::ast::{BinaryOp, Expr, operator};
 use crate::nuc::object::Object;
 use crate::runtime::{AssertionFailure, Runtime};
@@ -376,6 +377,12 @@ impl Runtime {
         arguments: &[Expr],
         scope: &mut Scope,
     ) -> Result<Option<Value>> {
+        if global == Global::Object {
+            if let Some(part) = EntryPart::from_name(property) {
+                return self.list_entries(part, arguments, scope).map(Some);
+            }
+        }
+
         let Some(statics) = Statics::of(global) else {
             return Ok(None);
         };

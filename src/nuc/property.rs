@@ -5,10 +5,10 @@
 use indexmap::IndexSet;
 
 use crate::error::{Error, Result};
-use crate::graph::{NodeKey, NodeKind, ShapeKey};
+use crate::graph::{NodeKey, NodeKind};
 use crate::lang::ast::identifier::SNAPSHOT;
 use crate::lang::ast::{Expr, Stmt, literal};
-use crate::lang::evaluation::{Flow, PropertyEvaluation};
+use crate::lang::evaluation::{Flow, Observed, PropertyEvaluation};
 use crate::nuc::object::Object;
 use crate::nuc::{Nuc, Outcome};
 use crate::runtime::Runtime;
@@ -168,14 +168,14 @@ impl Property {
     }
 
     pub fn graph(&self, runtime: &mut Runtime, dependencies: IndexSet<NodeKey>) -> Result<()> {
-        self.graph_observed(runtime, dependencies, IndexSet::new())
+        self.graph_observed(runtime, dependencies, Observed::default())
     }
 
     pub(crate) fn graph_observed(
         &self,
         runtime: &mut Runtime,
         dependencies: IndexSet<NodeKey>,
-        shapes: IndexSet<ShapeKey>,
+        observed: Observed,
     ) -> Result<()> {
         let (Some(kind), Owner::Object(object)) = (self.kind, &self.owner) else {
             return Ok(());
@@ -187,7 +187,7 @@ impl Property {
             Some(Nuc::Property(self.clone())),
             dependencies,
             Some(object),
-            shapes,
+            observed,
         )
     }
 

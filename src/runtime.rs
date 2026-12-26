@@ -327,13 +327,13 @@ impl Runtime {
     /// Prepares the node's expressions, executes it, files its dependencies,
     /// then wakes whatever was reading what it wrote.
     pub(crate) fn process(&mut self, node: &mut Nuc, scope: &mut Scope) -> Result<Flow> {
-        let (outcome, shapes) = self.with_shape_tracking(TrackingMode::Inherited, |runtime| {
+        let (outcome, observed) = self.with_shape_tracking(TrackingMode::Inherited, |runtime| {
             node.before(runtime, scope)?;
             runtime.name_prepared_rule(node, scope);
             node.run(runtime, scope)
         })?;
 
-        node.graph_observed(self, outcome.dependencies, shapes)?;
+        node.graph_observed(self, outcome.dependencies, observed)?;
         node.after(self)?;
         self.drain_pending()?;
 

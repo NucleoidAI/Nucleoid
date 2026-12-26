@@ -589,3 +589,62 @@ fn completion_treats_f_strings_and_string_templates_as_strings() {
         assert_eq!(completion.candidates, ["Math.sqrt"], "{source:?}");
     }
 }
+
+#[test]
+fn completion_offers_the_entry_lists_of_object_unless_a_variable_hides_them() {
+    let mut runtime = Runtime::new();
+    for (program, expected) in [
+        (
+            "stock = {rice: 3}\nentrance = 2",
+            &[
+                ("Object.k", &["Object.keys"][..]),
+                ("Object.v", &["Object.values"]),
+                ("Object.ent", &["Object.entries"]),
+                ("stock.r", &["stock.rice"]),
+                ("entr", &["entrance"]),
+                ("Object.keys.value", &[]),
+                ("Math.value", &[]),
+                ("other.", &[]),
+            ][..],
+        ),
+        (
+            "class Object\nclass Shop",
+            &[
+                ("Object.ent", &["Object.entries"]),
+                ("Object.ev", &["Object.every"]),
+                ("Object.value", &["Object.values"]),
+                ("Shop.ev", &["Shop.every"]),
+                ("Shop.value", &[]),
+            ],
+        ),
+        (
+            "Object = {keys: 1, size: 2}",
+            &[("Object.", &["Object.keys", "Object.size"])],
+        ),
+        ("Object = null", &[("Object.", &[])]),
+    ] {
+        runtime.run(program).unwrap();
+        for (prefix, names) in expected {
+            let candidates = Completion::find(&runtime, &editor::new(prefix), false)
+                .map(|completion| completion.candidates)
+                .unwrap_or_default();
+            assert_eq!(candidates, *names, "{program}: {prefix}");
+        }
+    }
+}
+
+#[test]
+fn completion_offers_the_properties_of_an_instance_and_the_methods_of_its_class() {
+    let mut runtime = Runtime::new();
+    runtime
+        .run("class Shop:\n    def stocked() => this.size > 0\nshop = Shop(size=3)\nplain = {size: 3}")
+        .unwrap();
+    for (prefix, names) in [
+        ("shop.si", ["shop.size"]),
+        ("shop.st", ["shop.stocked"]),
+        ("plain.si", ["plain.size"]),
+    ] {
+        let completion = Completion::find(&runtime, &editor::new(prefix), false).unwrap();
+        assert_eq!(completion.candidates, names, "{prefix}");
+    }
+}

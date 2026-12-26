@@ -5,9 +5,9 @@
 use indexmap::IndexSet;
 
 use crate::error::{Error, Result};
-use crate::graph::{NodeKey, NodeKind, ShapeKey};
+use crate::graph::{NodeKey, NodeKind};
 use crate::lang::ast::{Expr, Stmt, collect_assigned_names, collect_read_roots};
-use crate::lang::evaluation::TrackingMode;
+use crate::lang::evaluation::{Observed, TrackingMode};
 use crate::nuc::{Nuc, Outcome};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
@@ -67,14 +67,14 @@ impl Block {
     }
 
     pub fn graph(&self, runtime: &mut Runtime, dependencies: IndexSet<NodeKey>) -> Result<()> {
-        self.graph_observed(runtime, dependencies, IndexSet::new())
+        self.graph_observed(runtime, dependencies, Observed::default())
     }
 
     pub(crate) fn graph_observed(
         &self,
         runtime: &mut Runtime,
         dependencies: IndexSet<NodeKey>,
-        shapes: IndexSet<ShapeKey>,
+        observed: Observed,
     ) -> Result<()> {
         if runtime.is_imperative() {
             return Ok(());
@@ -90,7 +90,7 @@ impl Block {
             Some(Nuc::Block(self.clone())),
             dependencies,
             self.instance.as_ref(),
-            shapes,
+            observed,
         )
     }
 

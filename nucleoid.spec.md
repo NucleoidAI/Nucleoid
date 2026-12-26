@@ -15903,6 +15903,8 @@ t.promote(bob)
   each observation under `observes` as `{...<object id>}`. Programs that
   neither spread nor render an object as JSON in an interpolation, as
   [Interpolated lists and objects as JSON](#interpolated-lists-and-objects-as-json)
+  specifies, nor list its entries, as
+  [Object keys, values, and entries](#object-keys-values-and-entries)
   specifies, record none and propagate exactly as before. Two class-level rules
   that spread the same receiver read each other and raise
   `TypeError("Circular Dependency")` when an instance applies them.
@@ -15972,6 +15974,79 @@ t.promote(bob)
   [NUC 81](docs/nuc-0081.md) keeps spread entries to its own cases; the
   synthesized records from `synth-196-0001` and
   `tests/double_star_spread_entries.rs` run the behavior.
+
+## Object keys, values, and entries
+
+- [NUC 268](docs/nuc-0268.md) adds three built-in calls that list the
+  entries of an object: `Object.keys(OBJECT)` gives their names as texts,
+  `Object.values(OBJECT)` gives their values, and `Object.entries(OBJECT)`
+  gives a two-item list `[name, value]` for each. After
+  `stock = {rice: 3, oil: null}`, `Object.entries(stock)` is
+  `[["rice", 3], ["oil", null]]`. No syntax, keyword, token or error type is
+  added.
+- **Entries.** The calls list the entries that a spread of the object
+  copies, in the same order, as
+  [Object spread entries](#object-spread-entries) specifies: insertion
+  order, with an instance's `id` first, the properties that rules derive and
+  `null` values included, and slots whose value is undefined left out. The
+  object may be a literal, an instance, `Object()`, an enum's object, a
+  [property pick](#property-picks), or what a `.value` or version read
+  gives. Entries of an object inside it are not listed.
+- **Lists.** Every evaluation makes a new list, so changing a list changes
+  neither the object nor another list. An object among the values is the
+  same object, not a copy.
+- **Arguments.** Each argument is evaluated once, from left to right, and
+  those after the first are ignored. Without an argument, or when the first
+  one is `null` or undefined, a call gives undefined, so a declaration holds
+  `null` and lists the object once there is one. Every other value raises
+  `TypeError("<argument> is not an object")`, with the argument in canonical
+  form, as spreads and entry loops do: a list, a string, a number, a
+  boolean, a class, a function, a date and a regular expression. After
+  `sizes = [1, 2]`, `Object.keys(sizes)` raises
+  `TypeError("sizes is not an object")`.
+- **Live.** A declaration that calls one of the three stays live. It
+  observes the set of the object's entries, as a spread does, so adding an
+  entry, deleting one and replacing the object each evaluate it again.
+  - With `Object.values` and `Object.entries` it also depends on each entry
+    it lists, so a changed value evaluates it again.
+  - With `Object.keys` it depends on no entry that it lists, so a new value
+    under a listed name does not evaluate it again. A slot whose value is
+    undefined adds its name once it holds a value, and a listed slot that
+    becomes undefined loses its name.
+- **The declared property.** While a property declaration evaluates its
+  value, the calls leave that property out when the object they list owns it,
+  as a spread does. After `p.size = Object.keys(p).length`, `p.size` counts
+  every other entry of `p`, and the class-level rule
+  `$Order.names = Object.keys($Order)` lists every other entry of each order.
+  Two rules that write into one object from its values or its entries read
+  each other and raise `TypeError("Circular Dependency")`, as two spreads do;
+  two rules that write into it from its names do not.
+- **The name `Object`.** The calls answer under `Object` as `Math.max` does
+  under `Math`. A variable, a parameter or another local named `Object` hides
+  them, while a class or a function of that name does not, nor does a method
+  such as `keys` of that class, which its instances keep. A declaration
+  evaluated before a variable of that name is assigned keeps its list until
+  it is evaluated again. A class named `Object` keeps its constructor and its
+  population queries, and every other name on `Object` keeps its result or
+  its error. The three are calls only: `Object.keys` without parentheses
+  stays undefined.
+- `why`, `affects`, `model` and the reasoning stages show the entries that a
+  declaration depends on, as they do for a spread, and not the observation
+  of the set, which `--graph` shows under `observes` as `{...<object id>}`.
+  Rollback restores the entries, their order and the observations together.
+- A call reads every entry of its object, so a declaration that lists an
+  object of `n` entries takes time in proportion to `n` at every change of
+  the entries it follows.
+- Only calls that raised an error change: without a declared class or
+  function named `Object`, `Object.keys(stock)` raised
+  `ReferenceError("Object is not defined")`, and with one it raised
+  `TypeError("Object.keys is not a function")` or
+  `TypeError("function.keys is not a function")`. The four entries beginning
+  `Nucleoid keeps the names and values of an object live with Object keys and values`
+  through
+  `Nucleoid refuses to list a value that is not an object and restores the object`
+  specify the executable behavior. `tests/object_keys_values_entries.rs`
+  executes the rest.
 
 ## Property picks
 
@@ -37959,6 +38034,67 @@ catch e:
 assert(copy, ReferenceError("missing is not defined"))
 [found, outer, copy]
 # return: ["TypeError: number.trim is not a function","ReferenceError: first is not defined","ReferenceError: missing is not defined"]
+
+---
+
+# Nucleoid keeps the names and values of an object live with Object keys and values
+
+menu = {news: 2, help: null}
+names = Object.keys(menu)
+pages = Object.values(menu)
+suppose menu.home = menu: assert: [names, pages], [["news", "help", "home"], [2, null, menu]]
+delete menu.help
+menu.news = 3
+assert: [names, pages], [["news"], [3]]
+menu = null
+[names, pages]
+# return: [null,null]
+
+---
+
+# Nucleoid lists the entries of each instance's own object in a class level rule and waits for one that is unknown
+
+class Team
+$Team.fixtures = Object.entries($Team.opponents)
+a = Team(opponents={may: null})
+b = Team()
+assert: [a.fixtures, b.fixtures], [[["may", null]], null]
+a.opponents.june = b
+b.opponents = {june: a}
+assert: [a.fixtures, b.fixtures], [[["may", null], ["june", b]], [["june", a]]]
+$Team.fixtures = null
+[a.fixtures, Object.keys(a.opponents)]
+# return: [null,["may","june"]]
+
+---
+
+# Nucleoid lists an instance's id and derived properties but not the property that the rule declares
+
+class Page
+p = Page(visits=3)
+p.popular = p.visits > 9
+p.row = Object.values(p)
+assert: p.row, ["p", 3, false]
+p.visits = 20
+p.next = p
+assert: p.row, ["p", 20, true, p]
+delete p.row
+Object.keys(p)
+# return: ["id","visits","popular","next"]
+
+---
+
+# Nucleoid refuses to list a value that is not an object and restores the object
+
+folder = {files: {notes: 2}}
+names = Object.keys(folder.files)
+assert: names, ["notes"]
+folder.files.up = folder
+try: folder.files = 3 catch: note = error
+assert: names, ["notes", "up"]
+folder.files = null
+[names, note]
+# return: [null,"TypeError: folder.files is not an object"]
 
 ---
 

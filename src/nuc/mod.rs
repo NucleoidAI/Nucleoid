@@ -52,9 +52,9 @@ mod search;
 use indexmap::IndexSet;
 
 use crate::error::{Error, Result};
-use crate::graph::{NodeKey, ShapeKey};
+use crate::graph::NodeKey;
 use crate::lang::ast::{Direction, Expr, Stmt, Unknown};
-use crate::lang::evaluation::{Flow, TrackingMode};
+use crate::lang::evaluation::{Flow, Observed, TrackingMode};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
 use crate::value::Value;
@@ -329,21 +329,21 @@ impl Nuc {
     /// Files the node and wires edges to its dependencies. Kinds that hold no
     /// standing declaration do nothing.
     pub fn graph(&self, runtime: &mut Runtime, dependencies: IndexSet<NodeKey>) -> Result<()> {
-        self.graph_observed(runtime, dependencies, IndexSet::new())
+        self.graph_observed(runtime, dependencies, Observed::default())
     }
 
     pub(crate) fn graph_observed(
         &self,
         runtime: &mut Runtime,
         dependencies: IndexSet<NodeKey>,
-        shapes: IndexSet<ShapeKey>,
+        observed: Observed,
     ) -> Result<()> {
         match self {
-            Nuc::Variable(node) => node.graph_observed(runtime, dependencies, shapes),
-            Nuc::Property(node) => node.graph_observed(runtime, dependencies, shapes),
+            Nuc::Variable(node) => node.graph_observed(runtime, dependencies, observed),
+            Nuc::Property(node) => node.graph_observed(runtime, dependencies, observed),
             Nuc::Class(node) => node.graph(runtime),
-            Nuc::Block(node) => node.graph_observed(runtime, dependencies, shapes),
-            Nuc::If(node) => node.graph_observed(runtime, dependencies, shapes),
+            Nuc::Block(node) => node.graph_observed(runtime, dependencies, observed),
+            Nuc::If(node) => node.graph_observed(runtime, dependencies, observed),
             Nuc::Function(node) => node.graph(runtime),
             Nuc::ValueAssign(node) => node.graph(runtime),
             _ => Ok(()),

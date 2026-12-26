@@ -17,6 +17,7 @@ use crate::lang::evaluation::TrackingMode;
 use crate::runtime::Runtime;
 use crate::runtime::error_traces::Change;
 use crate::scope::Scope;
+use crate::value::ObjectId;
 
 pub(crate) use fact::Fact;
 
@@ -248,6 +249,17 @@ impl Runtime {
     pub(crate) fn queue_shape_change(&mut self, source: &ShapeKey, fact: Fact<'_>) {
         let observers = self.graph.shape_dependents(source).cloned().collect();
         self.enqueue_all(observers, fact);
+    }
+
+    pub(crate) fn queue_name_removal(&mut self, object: &ObjectId, property: &str) {
+        let slot = NodeKey::property(object, property);
+        let readers = self
+            .graph
+            .shape_dependents(&ShapeKey::Entries(object.clone()))
+            .filter(|observer| **observer != slot && self.graph.is_name_reader(object, observer))
+            .cloned()
+            .collect();
+        self.enqueue_all(readers, Fact::Property(object, property));
     }
 
     fn enqueue_all(&mut self, keys: Vec<NodeKey>, fact: Fact<'_>) {
