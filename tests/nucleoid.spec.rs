@@ -23378,6 +23378,111 @@ catch:
 # return: [80,0,"rolled back"]"#);
 }
 
+/// Nucleoid re-raises the caught error with a bare throw in a catch clause
+#[rustfmt::skip]
+#[test]
+fn re_raises_the_caught_error_with_a_bare_throw_in_a_catch_clause() {
+    let mut run = runner();
+    run(r#"try:
+    total = price * count
+catch e:
+    if e.startsWith("ReferenceError"):
+        total = 0
+    else:
+        throw
+assert(total, 0)
+unit = "kg"
+try:
+    try:
+        total = unit.scale(2)
+    catch e:
+        if e.startsWith("ReferenceError"):
+            total = 0
+        else:
+            throw
+catch outer:
+    seen = outer
+assert(seen, TypeError("kg.scale is not a function"))
+assert(total, 0)
+[total, seen]
+# return: [0,"TypeError: kg.scale is not a function"]"#);
+}
+
+/// Nucleoid re-raises from a rule filed in a catch clause only while a clause runs
+#[rustfmt::skip]
+#[test]
+fn re_raises_from_a_rule_filed_in_a_catch_clause_only_while_a_clause_runs() {
+    let mut run = runner();
+    run(r#"limit = 10
+try:
+    reading = sensor.level
+catch e:
+    if limit > 100:
+        throw
+try:
+    limit = 500
+catch e:
+    late = e
+assert(late, TypeError("No caught error to rethrow"))
+assert(limit, 10)
+try:
+    try:
+        reading = probe.level
+    catch e:
+        limit = 200
+catch outer:
+    during = outer
+assert(during, ReferenceError("probe is not defined"))
+assert(limit, 10)
+limit = 50
+[limit, late, during]
+# return: [50,"TypeError: No caught error to rethrow","ReferenceError: probe is not defined"]"#);
+}
+
+/// Nucleoid uses a bare throw in function clauses and nested try statements
+#[rustfmt::skip]
+#[test]
+fn uses_a_bare_throw_in_function_clauses_and_nested_try_statements() {
+    let mut run = runner();
+    run(r#"def parse(text):
+    try:
+        return text.trim()
+    catch e:
+        if e.startsWith("ReferenceError"):
+            return ""
+        throw
+assert(parse("  ok "), "ok")
+try:
+    parse(5)
+catch problem:
+    found = problem
+assert(found, TypeError("number.trim is not a function"))
+log = []
+try:
+    try:
+        y = first
+    catch e:
+        try:
+            z = second
+        catch f:
+            log.push(f)
+        throw
+catch g:
+    outer = g
+assert(outer, ReferenceError("first is not defined"))
+assert(log, [])
+try:
+    y = missing
+catch e:
+    try:
+        throw
+    catch again:
+        copy = again
+assert(copy, ReferenceError("missing is not defined"))
+[found, outer, copy]
+# return: ["TypeError: number.trim is not a function","ReferenceError: first is not defined","ReferenceError: missing is not defined"]"#);
+}
+
 /// Nucleoid computes floating point absolute values with fabs
 #[rustfmt::skip]
 #[test]

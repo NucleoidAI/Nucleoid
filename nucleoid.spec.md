@@ -4611,6 +4611,94 @@ statement positions; caught values and transaction recovery are unchanged.
   specify the executable behavior. `tests/throw_expressions.rs` executes
   the rest, the native REPL's buffering included.
 
+## Bare rethrow in catch clauses
+
+- [NUC 270](docs/nuc-0270.md) lets a catch clause re-raise the error it is
+  handling with a bare `throw`, as Python's bare `raise` does: in
+  `catch e:` with `if e.startsWith("ReferenceError"): total = 0` and
+  `else: throw`, a ReferenceError sets `total` and every other error leaves
+  the clause as it came. No token or keyword is added, and the one new
+  message is `TypeError("No caught error to rethrow")`.
+- **Syntax.** `throw` followed by the end of a statement is the bare throw
+  statement in the body of a catch clause: the suite of `catch:`,
+  `catch NAME:` and `catch (NAME):`, with or without the colon of
+  [Colon-free indented exception suites](#colon-free-indented-exception-suites),
+  and of the headers of
+  [Python-style except clauses](#python-style-except-clauses), as an
+  indented block, on the clause's line or in a braced block. It is a
+  statement of every block nested in that body too: `if`, `elif` and
+  `else` suites, loops, plain and braced blocks, `together:`, `suppose`
+  and `defer:` suites, and the body, the clause and the `finally:` suite of
+  a `try` statement nested there. The bodies of functions, lambdas, arrows,
+  methods, constructors and classes defined in the clause are not part of
+  it, since they run at other times, and neither is the `finally:` suite of
+  the clause's own `try` statement, which belongs to the block that holds
+  that statement.
+- **The end of the statement** after `throw` is a line break, `;`, the end
+  of an indented block, the `}` that closes a braced block, the end of the
+  input, `else`, `catch`, or a whole except header, `except:`,
+  `except Exception:` or `except Exception as NAME:`. A comment after
+  `throw` is skipped as everywhere. Anything else that follows `throw`
+  begins its operand, as before, so `throw e`, `throw "x"` and
+  `throw except` keep their accepted reading, the last with `except` as a
+  name, and the line after a bare `throw` reads as it reads after `pass`.
+- **Meaning.** A bare `throw` raises the error of the innermost catch
+  clause that is running: the error that clause caught, with its kind, its
+  message, its thrown value and its error trace. A runtime error leaves as
+  the same ReferenceError, TypeError or SyntaxError and a thrown value as
+  the same value, so `--error-format json`, `--error-trace` and a host's
+  `Error::kind()` report the original failure, and an outer clause binds
+  what it would have bound without the inner one. On its way out the error
+  gains positions and trace steps as any error does. It fails as every
+  error raised in a clause fails: the transaction rolls back, `finally:`
+  suites run, and an enclosing `try` statement catches it.
+- **The innermost clause.** Catch clauses run nested. A clause that runs
+  while another one runs, in a `try` statement nested in its body or in a
+  function that it calls, is the innermost until it finishes, and then the
+  outer clause is again. A deferred suite runs at the end of the statement
+  list that declares it, so a `defer:` suite in a clause, or in a block
+  nested there, runs while the clause runs, and its bare `throw` raises the
+  clause's error; as every error of a deferred suite, it replaces an error
+  that is already leaving the list.
+- **Rules.** A rule runs where the statement that makes it run runs. A bare
+  `throw` in an `if` or a class-level rule that a clause files raises that
+  clause's error while the clause runs, and when the rule runs again later,
+  the error of the clause that runs then, a clause of another `try`
+  statement included. A bare `throw` that runs while no catch clause runs,
+  as such a rule does after its clause has finished, raises
+  `TypeError("No caught error to rethrow")`, which rolls back the change
+  that made the rule run, as every failing rule does.
+- `throw e` keeps its meaning: it throws the bound value, which for a
+  runtime error is the error's text, of kind `Thrown` and without the
+  trace, and in a rule that runs after the clause `e` is not defined.
+- **Steps and rendering.** A bare `throw` is a statement: it spends one
+  execution step and enters the statement depth as `pass` does, so
+  `--max-steps` counts it as it counts `pass`. It renders as `throw`, in a
+  function's or method's source and wherever a statement is rendered, and
+  that rendering reads back as the same statement.
+- **Kept readings.** Everywhere else a bare `throw` keeps its accepted
+  SyntaxError, whose message names what follows it, such as
+  `SyntaxError("Unexpected end of line")`: at the top level and in a `try`
+  body outside every clause, in the bodies that a clause does not include,
+  in the clause's own `finally:` suite, and as an expression, such as
+  `r = throw` and `x ?? throw`.
+- **REPL and terminal.** The native REPL buffers a `try` statement through
+  its clause until a blank line, as before, and the terminal workspace
+  completes `throw` as before.
+- **Differences from Python.** Python's bare `raise` is a statement
+  everywhere: it re-raises the exception that the innermost running
+  `except` clause handles, from the functions that the clause calls too,
+  and raises a `RuntimeError` where none is handled. Nucleoid reads a bare
+  `throw` only in the bodies above, so the clause that it re-raises for
+  stands around it, and raises a TypeError, its error for an operation
+  used where it does not apply, when no clause runs.
+- The three entries beginning
+  `Nucleoid re-raises the caught error with a bare throw in a catch clause`
+  through
+  `Nucleoid uses a bare throw in function clauses and nested try statements`
+  specify the executable behavior. `tests/bare_rethrow.rs` executes the
+  rest.
+
 ## Comma-separated return values
 
 - [NUC 210](docs/nuc-0210.md) lets a return statement give back several
@@ -37772,6 +37860,105 @@ catch:
     failure = "rolled back"
 [large.size, large.level, failure]
 # return: [80,0,"rolled back"]
+
+---
+
+# Nucleoid re-raises the caught error with a bare throw in a catch clause
+
+try:
+    total = price * count
+catch e:
+    if e.startsWith("ReferenceError"):
+        total = 0
+    else:
+        throw
+assert(total, 0)
+unit = "kg"
+try:
+    try:
+        total = unit.scale(2)
+    catch e:
+        if e.startsWith("ReferenceError"):
+            total = 0
+        else:
+            throw
+catch outer:
+    seen = outer
+assert(seen, TypeError("kg.scale is not a function"))
+assert(total, 0)
+[total, seen]
+# return: [0,"TypeError: kg.scale is not a function"]
+
+---
+
+# Nucleoid re-raises from a rule filed in a catch clause only while a clause runs
+
+limit = 10
+try:
+    reading = sensor.level
+catch e:
+    if limit > 100:
+        throw
+try:
+    limit = 500
+catch e:
+    late = e
+assert(late, TypeError("No caught error to rethrow"))
+assert(limit, 10)
+try:
+    try:
+        reading = probe.level
+    catch e:
+        limit = 200
+catch outer:
+    during = outer
+assert(during, ReferenceError("probe is not defined"))
+assert(limit, 10)
+limit = 50
+[limit, late, during]
+# return: [50,"TypeError: No caught error to rethrow","ReferenceError: probe is not defined"]
+
+---
+
+# Nucleoid uses a bare throw in function clauses and nested try statements
+
+def parse(text):
+    try:
+        return text.trim()
+    catch e:
+        if e.startsWith("ReferenceError"):
+            return ""
+        throw
+assert(parse("  ok "), "ok")
+try:
+    parse(5)
+catch problem:
+    found = problem
+assert(found, TypeError("number.trim is not a function"))
+log = []
+try:
+    try:
+        y = first
+    catch e:
+        try:
+            z = second
+        catch f:
+            log.push(f)
+        throw
+catch g:
+    outer = g
+assert(outer, ReferenceError("first is not defined"))
+assert(log, [])
+try:
+    y = missing
+catch e:
+    try:
+        throw
+    catch again:
+        copy = again
+assert(copy, ReferenceError("missing is not defined"))
+[found, outer, copy]
+# return: ["TypeError: number.trim is not a function","ReferenceError: first is not defined","ReferenceError: missing is not defined"]
 
 ---
 

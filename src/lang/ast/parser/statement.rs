@@ -203,10 +203,7 @@ impl Parser {
                 Ok(Stmt::Pass)
             }
             Token::Keyword(Keyword::Return) => self.return_statement(),
-            Token::Keyword(Keyword::Throw) => {
-                self.advance();
-                Ok(Stmt::Throw(self.expression()?))
-            }
+            Token::Keyword(Keyword::Throw) => self.throw_statement(),
             Token::Keyword(Keyword::Delete) => {
                 self.advance();
                 Ok(Stmt::Delete(self.expression()?))
@@ -388,6 +385,7 @@ impl Parser {
             lists: self.lists,
             enclosed: self.enclosed,
             in_class: self.in_class,
+            handler: self.handler,
             dots: self.dots.probed(),
             receiver: self.receiver.clone(),
             class: self.class.clone(),

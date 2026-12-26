@@ -1,4 +1,5 @@
 use super::statement::heads_suppose;
+use super::throws::Handler;
 use super::{LoopCondition, Parser};
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Token};
@@ -333,7 +334,7 @@ impl Parser {
         self.skip_newlines();
 
         let parameter = self.clause_parameter()?;
-        let catch = self.clause_suite()?;
+        let catch = self.with_handler(Handler::Catch, Self::clause_suite)?;
 
         Ok(match self.finally_suite()? {
             Some(finally) => Stmt::TryFinally {

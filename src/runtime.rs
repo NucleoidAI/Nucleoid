@@ -1,6 +1,7 @@
 //! The runtime: what holds the state and the graph, and drives one statement
 //! after another through its four execution phases.
 
+mod caught;
 mod deferred;
 pub(crate) mod error_traces;
 mod fixed_time;
@@ -64,6 +65,7 @@ pub struct Runtime {
     steps: u64,
     fixed_time: Option<SystemTime>,
     traces: ErrorTraces,
+    caught: Vec<Error>,
 }
 
 impl Default for Runtime {
@@ -99,6 +101,7 @@ impl Runtime {
             steps: 0,
             fixed_time: None,
             traces: ErrorTraces::default(),
+            caught: Vec::new(),
         }
     }
 

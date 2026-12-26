@@ -1,7 +1,9 @@
+use std::mem;
+
 use super::{ExpressionContext, Parser};
 use crate::error::Result;
-use crate::lang::ast::Expr;
 use crate::lang::ast::lexer::{Keyword, Spanned, Token};
+use crate::lang::ast::{Expr, Stmt};
 
 const THROW: Token = Token::Keyword(Keyword::Throw);
 
@@ -9,6 +11,12 @@ const THROW: Token = Token::Keyword(Keyword::Throw);
 pub(super) enum Throws {
     Accepted,
     Read,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Handler {
+    Absent,
+    Catch,
 }
 
 fn opens_throw(token: &Token) -> bool {
@@ -61,5 +69,28 @@ impl Parser {
     pub(super) fn expression_body(&mut self) -> Result<Expr> {
         let context = self.context;
         self.thrown_or(context, |body| body.expression_in(context))
+    }
+
+    pub(super) fn throw_statement(&mut self) -> Result<Stmt> {
+        self.advance();
+        if self.handler == Handler::Catch && self.ends_rethrow() {
+            return Ok(Stmt::Rethrow);
+        }
+        self.expression().map(Stmt::Throw)
+    }
+
+    fn ends_rethrow(&self) -> bool {
+        self.ends_line_statement() || self.starts_except_header()
+    }
+
+    pub(super) fn with_handler<T>(
+        &mut self,
+        handler: Handler,
+        parse: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let outer = mem::replace(&mut self.handler, handler);
+        let parsed = parse(self);
+        self.handler = outer;
+        parsed
     }
 }

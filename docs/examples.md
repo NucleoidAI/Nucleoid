@@ -3800,6 +3800,44 @@ scout.charge = 45
   [NUC 266](nuc-0266.md) and the
   [root contract](../nucleoid.spec.md#kotlin-coercion-method-aliases).
 
+## Bare rethrow in catch clauses
+
+**A bare throw reports the first failure when a backup cannot serve a key**
+
+```nuc
+def primary(key):
+    throw "primary offline"
+def backup(key):
+    if key == "spare":
+        return "from backup"
+    throw "backup has no " + key
+def load(key):
+    try:
+        return primary(key)
+    catch first:
+        try:
+            return backup(key)
+        catch:
+            pass
+        throw
+assert(load("spare"), "from backup")
+try:
+    load("main")
+catch problem:
+    failure = problem
+assert(failure, "primary offline")
+[load("spare"), failure]
+# return: ["from backup","primary offline"]
+```
+
+- `load` tries the backup in the clause that caught the primary's
+  failure. When the backup fails too, its nested clause has finished, so
+  the bare `throw` re-raises the error of the innermost clause still
+  running: the primary's `"primary offline"`, not the backup's.
+- The error leaves unchanged, with its kind, message, thrown value and
+  error trace. See [NUC 270](nuc-0270.md) and the
+  [root contract](../nucleoid.spec.md#bare-rethrow-in-catch-clauses).
+
 ## Initializing constructor parameters
 
 **Initializing parameters keep a fleet's service schedule live**

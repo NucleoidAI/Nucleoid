@@ -122,6 +122,7 @@ pub enum Stmt {
     },
     Return(Option<Expr>),
     Throw(Expr),
+    Rethrow,
     Delete(Expr),
     Try {
         body: Vec<Stmt>,

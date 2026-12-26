@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use super::throws::Handler;
 use super::{ParameterList, Parser};
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Token};
@@ -150,8 +151,10 @@ impl Parser {
 
     fn class_body(&mut self, declaration: &mut ClassDecl) -> Result<()> {
         let outer = std::mem::replace(&mut self.in_class, true);
-        let result = self.with_class(None, |parser| {
-            parser.with_instance(|parser| parser.class_contents(declaration))
+        let result = self.with_handler(Handler::Absent, |parser| {
+            parser.with_class(None, |parser| {
+                parser.with_instance(|parser| parser.class_contents(declaration))
+            })
         });
         self.in_class = outer;
         result

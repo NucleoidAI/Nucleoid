@@ -38,7 +38,7 @@ impl Try {
             Err(error) if runtime.step_limit_exceeded() => return Err(error),
             Err(error) => {
                 runtime.rollback_to(savepoint);
-                self.recover(runtime, scope, &error)
+                self.recover(runtime, scope, error)
             }
         };
 
@@ -51,12 +51,12 @@ impl Try {
         }
     }
 
-    fn recover(&self, runtime: &mut Runtime, scope: &mut Scope, error: &Error) -> Result<Flow> {
+    fn recover(&self, runtime: &mut Runtime, scope: &mut Scope, error: Error) -> Result<Flow> {
         let savepoint = self.finally.is_some().then(|| runtime.savepoint());
 
         scope.push();
-        scope.declare(self.parameter.clone(), throw::caught(error));
-        let result = runtime.execute_all(&self.catch, scope);
+        scope.declare(self.parameter.clone(), throw::caught(&error));
+        let result = runtime.catching(error, |runtime| runtime.execute_all(&self.catch, scope));
         scope.pop();
 
         if let (Err(_), Some(savepoint)) = (&result, savepoint) {

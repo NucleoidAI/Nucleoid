@@ -119,7 +119,7 @@ fn statement_assertions(statement: &Stmt, assertions: &mut Vec<String>) {
             }
             expression_assertions(value, assertions);
         }
-        Stmt::Return(None) | Stmt::Declaration { .. } | Stmt::Pass => {}
+        Stmt::Return(None) | Stmt::Declaration { .. } | Stmt::Pass | Stmt::Rethrow => {}
     }
 }
 

@@ -3,6 +3,7 @@ use std::mem;
 use super::Parser;
 use super::expression::PathTarget;
 use super::receiver::{Dots, Receiver, receiver_dot};
+use super::throws::Handler;
 use crate::error::{Error, Result};
 use crate::expression::Expression;
 use crate::lang::ast::lexer::Token;
@@ -48,7 +49,7 @@ impl Parser {
     pub(super) fn function_body<T>(&mut self, parse: impl FnOnce(&mut Self) -> T) -> T {
         let outer = self.class.take();
         self.events.enter_body();
-        let parsed = self.without_instance(parse);
+        let parsed = self.with_handler(Handler::Absent, |parser| parser.without_instance(parse));
         self.events.leave_body();
         self.class = outer;
         parsed

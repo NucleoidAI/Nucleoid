@@ -35,6 +35,7 @@ pub fn generate(statement: &Stmt) -> String {
         Stmt::Return(Some(expression)) => format!("return {expression}"),
         Stmt::Return(None) => "return".to_string(),
         Stmt::Throw(expression) => format!("throw {expression}"),
+        Stmt::Rethrow => "throw".to_string(),
         Stmt::Delete(expression) => format!("delete {expression}"),
         Stmt::Class(declaration)
             if has_binding_metadata(&declaration.parameters)

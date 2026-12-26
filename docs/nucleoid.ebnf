@@ -181,6 +181,7 @@ statement
       | togetherStmt
       | PASS                              /* Stmt::Pass */
       | returnStmt
+      | rethrowStmt                       /* in a clause body (NUC 270) */
       | THROW expression                  /* Stmt::Throw */
       | DELETE expression                 /* Stmt::Delete */
       | block                             /* Stmt::Block */
@@ -204,6 +205,29 @@ statement
    return-values contract (NUC 210). */
 returnStmt
     ::= RETURN ( expression returnValues? )?   /* Stmt::Return */
+
+/*
+ * Rethrow contract (NUC 270):
+ * - THROW followed by NEWLINE, ';', DEDENT, '}', EOF, ELSE, CATCH or a whole
+ *   except header, EXCEPT COLON, EXCEPT EXCEPTION COLON or
+ *   EXCEPT EXCEPTION AS name COLON, is a rethrowStmt in a clause body: the
+ *   body of a catchClause or an exceptClause and every suite, block and
+ *   statement nested there, the body, the clause and the finallyClause of a
+ *   nested tryStmt, a deferStmt, a togetherStmt and a supposeStmt included.
+ *   Any other token after THROW begins the operand of 'THROW expression'.
+ * - The bodies of functionDecl, lambdas, arrows, methods, constructors and
+ *   classStmt start outside every clause body, and so does the
+ *   finallyClause of the clause's own tryStmt. There, and everywhere outside
+ *   a clause body, THROW always takes its operand, so a bare THROW keeps its
+ *   accepted SyntaxError, which names the token after it, and so does a
+ *   bare throwExpression such as 'x ?? throw'.
+ * - It builds Stmt::Rethrow, which renders as 'throw'; the parser tracks
+ *   the clause body in parser\throws.rs. At run time it raises the error
+ *   that the innermost running clause caught, unchanged, or
+ *   TypeError("No caught error to rethrow") while no clause runs.
+ */
+rethrowStmt
+    ::= THROW                             /* Stmt::Rethrow */
 
 /*
  * Return-values contract (NUC 210):
@@ -776,6 +800,7 @@ eventStatement
       | repeatStmt
       | repeatAsStmt
       | PASS                              /* Stmt::Pass */
+      | rethrowStmt                       /* in a clause body (NUC 270) */
       | THROW expression                  /* Stmt::Throw */
       | assertStmt
       | nullishValueAssignment
@@ -4742,5 +4767,17 @@ REGEX_ESCAPE
  * and builds the TypeError of a node it cannot evaluate with
  * Error::not_a_quantifier in src\error.rs, which the fallback of
  * Quantified::resolve also uses.
+ * Bare rethrow: Handler, throw_statement, ends_rethrow and with_handler in
+ * parser\throws.rs, with the clause suites set to Handler::Catch in
+ * try_statement of parser\control.rs, the resets to Handler::Absent for
+ * function bodies in parser\implicit.rs and for class bodies in
+ * parser\class.rs, the handler carried into the accepted probe in
+ * parser\statement.rs, and Handler::Absent at the start of every parse run
+ * in src\lang\ast\parser.rs; Stmt::Rethrow in src\lang\ast\mod.rs, its
+ * rendering in generator\statement.rs and its admission into together
+ * suites in src\lang\ast\together.rs; and the caught errors in
+ * src\runtime\caught.rs, which src\nuc\try.rs pushes around each clause
+ * and Nuc::convert in src\nuc\mod.rs and carry_out in src\nuc\together.rs
+ * raise.
  * The native REPL's header scan in src\continuation.rs is unchanged.
  */

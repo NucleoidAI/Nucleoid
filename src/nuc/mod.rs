@@ -187,6 +187,7 @@ impl Nuc {
             Stmt::RepeatAs { count, name, body } => repeat_as(count, name, body),
             Stmt::Return(value) => Nuc::Return(Return::new(value.clone())),
             Stmt::Throw(exception) => Nuc::Throw(Throw::new(exception.clone())),
+            Stmt::Rethrow => return Err(runtime.rethrown()),
             Stmt::Delete(target) => Nuc::Delete(Delete::new(target.clone())),
             Stmt::Try {
                 body,

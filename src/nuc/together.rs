@@ -201,6 +201,7 @@ impl Event {
             }
             Stmt::Expression(expression) => runtime.evaluate(expression, scope),
             Stmt::Throw(exception) => Err(runtime.thrown(exception, scope)),
+            Stmt::Rethrow => Err(runtime.rethrown()),
             Stmt::Pass => Ok(Value::Null),
             _ => Err(refusal("this statement")),
         }

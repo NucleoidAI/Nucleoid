@@ -3957,7 +3957,10 @@ Full detail: [NUC 8](nuc-0008.md), [NUC 12](nuc-0012.md), [NUC 18](nuc-0018.md),
 - If anything throws, the whole transaction is rolled back and the state is exactly as before.
 - `throw` raises a value: a string, a number, or a resolved reference. It
   is a statement, and under [NUC 200](nuc-0200.md) also an operand in the
-  positions of [Throw expressions](#throw-expressions).
+  positions of [Throw expressions](#throw-expressions). In a catch clause,
+  a bare `throw` re-raises the error being handled, under
+  [NUC 270](nuc-0270.md); see
+  [Bare rethrow in catch clauses](#bare-rethrow-in-catch-clauses).
 - Blocks, including nested blocks, are single transactions.
 - An instance rejected at creation is not registered and its name is not bound.
 - Instances created earlier in a failing loop are rolled back too.
@@ -4194,7 +4197,44 @@ try: inverse(0) catch: [error, inverse(4)]
   statement, and mustache groups keep their text. See the
   [root contract](../nucleoid.spec.md#throw-expressions).
 
-Full detail: [NUC 9](nuc-0009.md), [NUC 46](nuc-0046.md), [NUC 119](nuc-0119.md), [NUC 122](nuc-0122.md), [NUC 147](nuc-0147.md), [NUC 200](nuc-0200.md).
+### Bare rethrow in catch clauses
+
+```
+def charge(prices):
+    try:
+        return prices.reduce((sum, price) -> sum + price, 0) * rate
+    catch e:
+        if e.startsWith("ReferenceError"):
+            return 0
+        throw
+assert(charge([4, 6]), 0)
+rate = 2
+assert(charge([4, 6]), 20)
+try: charge("none") catch: [error, charge([1])]
+```
+
+- This is the complete
+  `Nucleoid re-raises a caught error unchanged with a bare throw` program
+  in `tests/reference.md`, without its title and expected-return metadata;
+  it returns `["TypeError: none.reduce is not a function", 2]`.
+- [NUC 270](nuc-0270.md) reads `throw` followed by the end of a statement
+  as a bare throw in the body of a catch clause, under every `catch` and
+  `except` header and in the blocks, loops, `try` statements, `together:`,
+  `suppose` and `defer:` suites nested there. It raises the error that the
+  innermost running clause caught, unchanged: the same kind, message,
+  thrown value and error trace, so the `TypeError` of `"none".reduce`
+  leaves `charge` as a `TypeError`, where `throw e` would throw its text
+  as a thrown value without the trace.
+- The bodies of functions, lambdas, methods and classes defined in a
+  clause, and the clause's own `finally:` suite, keep the accepted
+  `SyntaxError`, as a bare `throw` does at the top level and as an
+  expression. An `if` that a clause files raises that clause's error while
+  the clause runs; when it runs again later, it raises the error of the
+  clause that runs then, or `TypeError("No caught error to rethrow")` when
+  none does. See the
+  [root contract](../nucleoid.spec.md#bare-rethrow-in-catch-clauses).
+
+Full detail: [NUC 9](nuc-0009.md), [NUC 46](nuc-0046.md), [NUC 119](nuc-0119.md), [NUC 122](nuc-0122.md), [NUC 147](nuc-0147.md), [NUC 200](nuc-0200.md), [NUC 270](nuc-0270.md).
 
 ---
 
@@ -9309,6 +9349,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | A repeated constructor binding, including positional plus named | `Duplicate constructor argument '<name>' for <class>` |
 | A positional constructor argument following a label | `Positional constructor argument after named arguments for <class>` |
 | A label targeting a rest formal | `Rest parameter '<name>' cannot be a named constructor argument for <class>` |
+| A bare `throw` that runs while no catch clause runs, such as an `if` that a clause filed and that runs again after the clause | `No caught error to rethrow` |
 
 ### SyntaxError
 
@@ -9578,6 +9619,7 @@ try:                                   run the body; a failure rolls it back
     statement
 catch name:                            then runs this suite with the error bound
     statement
+    throw                              in that suite, re-raises the caught error unchanged (NUC 270)
 except Exception as name:              Python's spelling of catch name: (NUC 122)
     statement
 except:                                Python's spelling of catch:, binding error (NUC 122)

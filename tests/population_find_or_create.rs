@@ -1281,7 +1281,7 @@ fn only_the_new_cases_call_find_or_create_and_they_run_every_assertion() {
     assert_eq!(written, 6);
     assert_eq!(found, 6);
     assert_eq!(assertions, 1);
-    assert_eq!(cases, 1825);
+    assert_eq!(cases, 1831);
 }
 
 #[test]

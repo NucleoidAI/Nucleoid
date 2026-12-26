@@ -19,6 +19,7 @@ pub(crate) fn excluded(statement: &Stmt) -> Option<&'static str> {
         | Stmt::Repeat { .. }
         | Stmt::RepeatAs { .. }
         | Stmt::Throw(_)
+        | Stmt::Rethrow
         | Stmt::Pass => return None,
         Stmt::Block(_) => "a block",
         Stmt::Defer(_) => "'defer'",

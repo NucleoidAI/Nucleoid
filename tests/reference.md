@@ -2695,6 +2695,21 @@ maximum = 24
 [setpoint, heating, cooling]
 # return: [16,20,16]
 ---
+# Nucleoid re-raises a caught error unchanged with a bare throw
+
+def charge(prices):
+    try:
+        return prices.reduce((sum, price) -> sum + price, 0) * rate
+    catch e:
+        if e.startsWith("ReferenceError"):
+            return 0
+        throw
+assert(charge([4, 6]), 0)
+rate = 2
+assert(charge([4, 6]), 20)
+try: charge("none") catch: [error, charge([1])]
+# return: ["TypeError: none.reduce is not a function",2]
+---
 # Nucleoid initializes properties from constructor parameters
 
 class Point(this.x, this.y)

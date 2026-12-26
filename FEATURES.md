@@ -2399,6 +2399,47 @@ speed = 5
   number of arguments keeps the error of an unknown method. See the
   [root contract](nucleoid.spec.md#kotlin-coercion-method-aliases).
 
+## Bare rethrow in catch clauses
+
+**A bare throw lets a checkout handle a missing tax and re-raise every other error**
+
+```nuc
+class Cart(prices):
+    this.prices = prices
+    def subtotal():
+        return this.prices.reduce((sum, price) -> sum + price, 0)
+def checkout(cart):
+    try:
+        return cart.subtotal() * (1 + tax)
+    catch e:
+        if not e.startsWith("ReferenceError"):
+            throw
+        return cart.subtotal()
+basket = Cart([20, 30])
+assert(checkout(basket), 50)
+tax = 0.25
+assert(checkout(basket), 62.5)
+try:
+    checkout("basket")
+catch problem:
+    refused = problem
+[checkout(basket), refused]
+# return: [62.5,"TypeError: basket.subtotal is not a function"]
+```
+
+- [NUC 270](docs/nuc-0270.md) lets a catch clause re-raise the error it is
+  handling with a bare `throw`, as Python's bare `raise` does. The error
+  leaves unchanged: the same kind, message, thrown value and error trace,
+  where `throw e` throws the error's text as a thrown value.
+- `checkout` handles only the ReferenceError of a tax that is not defined
+  yet. The string `"basket"` has no `subtotal`, so its `TypeError` passes
+  through the clause and reaches the caller as a `TypeError`. A bare
+  `throw` stands in the body of a catch or except clause and the blocks
+  nested there, not in the functions defined there; a rule that a clause
+  files raises `TypeError("No caught error to rethrow")` when it runs after
+  the clause. See the
+  [root contract](nucleoid.spec.md#bare-rethrow-in-catch-clauses).
+
 ## Initializing constructor parameters
 
 **Constructor parameters can assign the properties they name**
