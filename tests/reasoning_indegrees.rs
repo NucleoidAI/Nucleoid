@@ -206,19 +206,19 @@ fn exactly_two_paired_document_cases_keep_all_six_assertions_and_returns() {
             SPEC_TITLE,
             "counts = total |> why |> indegrees",
             "counts = (total |> why).map(step -> step.from.length)",
-            1152,
+            1153,
         ),
         (
             include_str!("reference.md"),
             REFERENCE_TITLE,
             "impact = source |> affects |> indegrees",
             "impact = (source |> affects).map(step -> step.from.length)",
-            256,
+            257,
         ),
     ] {
         let cases = common::cases(document);
         assert_eq!(cases.len(), count);
-        let tail = 7 + 23 * usize::from(title == SPEC_TITLE);
+        let tail = 7 + 24 * usize::from(title == SPEC_TITLE);
         assert_eq!(cases.get(cases.len() - tail).unwrap().title, title);
         assert_eq!(cases.iter().filter(|case| case.title == title).count(), 1);
         let case = cases.get(cases.len() - tail).unwrap();

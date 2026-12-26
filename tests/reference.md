@@ -2004,6 +2004,22 @@ assert(Task.lastIndexOf(build), 1)
 everyone.map(task => task.title)
 # return: ["plan","build","ship"]
 ---
+# The last dot in each label follows edits to its text
+
+class Label(text):
+    this.text = text
+$Label.cut = $Label.text.lastIndexOf(".")
+short = Label("note")
+long = Label("day.one.txt")
+assert(short.cut, -1)
+assert(long.cut, 7)
+short.text = "a.b"
+assert(short.cut, 1)
+long.text = "draft"
+assert(long.cut, -1)
+1
+# return: 1
+---
 # Nucleoid states live facts with all and any
 
 class Check

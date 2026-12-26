@@ -1300,6 +1300,34 @@ assert(Task.findLastIndex(task => task.title.length == 4), 2)
   list, the population and what their callbacks read. See the
   [root contract](nucleoid.spec.md#instance-list-ranges-and-list-queries).
 
+## Reactive rightmost substring search
+
+**Find the final separator in a routing topic**
+
+```nuc
+topic = "local::tasks::open"
+cut = topic.lastIndexOf("::")
+leaf = topic[cut + 2:]
+assert(cut, 12)
+assert(leaf, "open")
+topic = "archive::closed"
+assert(cut, 7)
+assert(leaf, "closed")
+topic = "draft::"
+assert(cut, 5)
+assert(leaf, "")
+1
+# return: 1
+```
+
+- Each topic here contains `::`. The last separator starts at `cut`;
+  skipping its two characters gives the leaf, even when the leaf is empty.
+  Both declarations follow edits to `topic`.
+- `lastIndexOf` counts Unicode scalar values and returns `-1` for a
+  missing separator. Matches can overlap: `"ababa".lastIndexOf("aba")`
+  is `2`. See [NUC 272](docs/nuc-0272.md) and the
+  [root contract](nucleoid.spec.md#reactive-rightmost-substring-search).
+
 ## Quantifiers
 
 **Quantifiers keep claims about every instance live**

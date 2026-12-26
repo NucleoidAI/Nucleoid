@@ -556,6 +556,32 @@ operator-chain diagnostics and source positions are preserved.
   the design; the five appended literal-replacement entries specify executable
   results, Unicode boundaries, live inputs, class rules and rollback/recovery.
 
+## Reactive rightmost substring search
+
+- [NUC 272](docs/nuc-0272.md) adds `text.lastIndexOf(needle)` on strings.
+  Return the greatest zero-based position where the entire needle matches,
+  or `-1` if absent. Match literally and case-sensitively, without Unicode
+  normalization. Matches may overlap: `"ababa".lastIndexOf("aba")` is `2`.
+- Count Unicode scalar values before the match, as for `indexOf`, not
+  bytes or UTF-16 code units. The empty needle matches at `text.length`,
+  including `0` for `""`. `indexOf` and `find` still give the first match.
+- Evaluate the receiver first. For a string, evaluate all supplied arguments
+  once, left to right, before converting only the first to text as for
+  `indexOf`. Omission supplies Undefined, spelled `"undefined"`. The source
+  literals `undefined` and `null` both give `"null"`. Extra values do not
+  limit the search. Errors propagate in evaluation order, even for extras.
+- Declarations and class rules follow reads in the receiver and arguments,
+  including extras. Reading a null binding can defer a declaration; a null
+  or Undefined receiver skips the arguments and gives Undefined. Failed
+  updates restore values and dependencies.
+- Only string calls that raised `TypeError("<text>.lastIndexOf is not a function")`
+  change. A `try` that caught this error now continues with the index, so
+  earlier writes need not roll back. Property reads, user methods, list
+  and population searches and static `String` calls are unchanged.
+- `Nucleoid tracks the rightmost overlapping substring in scalar positions`
+  changes both inputs. `tests/string_last_index_of.rs` covers conversion,
+  evaluation order, dispatch and rollback.
+
 ## Python string method aliases
 
 - [NUC 110](docs/nuc-0110.md) adds Python's names for three accepted string
@@ -42026,6 +42052,23 @@ bill = tax + fee + base - 4
 assert(peers, ["bill", "tax"])
 fee = base + 2
 assert(peers, ["bill", "tax", "fee"])
+1
+# return: 1
+---
+# Nucleoid tracks the rightmost overlapping substring in scalar positions
+
+text = "🪁ababa"
+part = "aba"
+last = text.lastIndexOf(part)
+assert(last, 3)
+part = "ba"
+assert(last, 4)
+text = "abc"
+assert(last, -1)
+part = ""
+assert(last, 3)
+text = ""
+assert(last, 0)
 1
 # return: 1
 ---

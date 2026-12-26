@@ -28865,6 +28865,28 @@ fn tracks_sibling_steps_when_equal_inputs_are_rewired() {
 # return: 1"#);
 }
 
+/// Nucleoid tracks the rightmost overlapping substring in scalar positions
+#[rustfmt::skip]
+#[test]
+fn tracks_the_rightmost_overlapping_substring_in_scalar_positions() {
+    let mut run = runner();
+    run(r#"text = "🪁ababa""#);
+    run(r#"part = "aba""#);
+    run("last = text.lastIndexOf(part)");
+    assert_eq!(run("last"), 3);
+    run(r#"part = "ba""#);
+    assert_eq!(run("last"), 4);
+    run(r#"text = "abc""#);
+    assert_eq!(run("last"), -1);
+    run(r#"part = """#);
+    assert_eq!(run("last"), 3);
+    run(r#"text = """#);
+    assert_eq!(run("last"), 0);
+    run(r#"1
+
+# return: 1"#);
+}
+
 /// Nucleoid keeps base ten exponentiation reactive
 #[rustfmt::skip]
 #[test]

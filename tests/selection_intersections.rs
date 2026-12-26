@@ -283,7 +283,7 @@ fn no_earlier_document_case_writes_a_set_stage() {
         with_stage += usize::from(uses);
     }
     assert_eq!(with_stage, 10);
-    assert_eq!(cases, 1834);
+    assert_eq!(cases, 1837);
 }
 
 #[test]

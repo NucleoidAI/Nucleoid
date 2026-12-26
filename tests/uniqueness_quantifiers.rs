@@ -450,7 +450,7 @@ fn only_the_new_cases_write_uniqueness_quantifiers_and_they_run_every_assertion(
     }
     assert_eq!(written, 6);
     assert_eq!(assertions, 19);
-    assert_eq!(cases, 1848);
+    assert_eq!(cases, 1851);
 }
 
 #[test]

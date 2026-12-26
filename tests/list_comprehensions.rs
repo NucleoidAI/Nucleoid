@@ -756,7 +756,7 @@ fn only_the_appended_cases_use_comprehensions_and_run_every_assertion() {
         assert_eq!(matching, 1, "{title}");
     }
     assert_eq!(assertions, 49);
-    assert_eq!(cases, 1838);
+    assert_eq!(cases, 1841);
     assert!(uses_comprehension("y = f([x for x in xs])"));
     assert!(!uses_comprehension("y = f(x for x in xs)"));
     assert!(!uses_comprehension("for x in xs:\n    pass"));

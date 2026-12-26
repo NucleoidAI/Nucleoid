@@ -55,18 +55,8 @@ fn string_query(receiver: &str, name: &str, first: &Value) -> Option<Value> {
                 None => Value::Number(f64::NAN),
             }
         }
-        "indexOf" | "find" => {
-            let needle = first.to_string();
-            match receiver.find(&needle) {
-                Some(index) => Value::Number(number::from_usize(
-                    receiver
-                        .char_indices()
-                        .take_while(|&(offset, _)| offset < index)
-                        .count(),
-                )),
-                None => Value::Number(-1.0),
-            }
-        }
+        "indexOf" | "find" => string_index_of(receiver, first, Side::Start),
+        "lastIndexOf" => string_index_of(receiver, first, Side::End),
         "includes" | "contains" => Value::Bool(string_contains(receiver, first)),
         "startsWith" | "startswith" | "starts_with" | "hasPrefix" => {
             Value::Bool(receiver.starts_with(&first.to_string()))
@@ -208,6 +198,23 @@ fn string_repeat(receiver: &str, count: usize) -> Result<String> {
 enum Side {
     Start,
     End,
+}
+
+#[must_use]
+fn string_index_of(receiver: &str, first: &Value, from: Side) -> Value {
+    let needle: &str = if let Value::String(text) = first {
+        text
+    } else {
+        &first.to_string()
+    };
+    let byte_offset = match from {
+        Side::Start => receiver.find(needle),
+        Side::End => receiver.rfind(needle),
+    };
+    match byte_offset.and_then(|offset| receiver.get(..offset)) {
+        Some(prefix) => Value::Number(number::from_usize(prefix.chars().count())),
+        None => Value::Number(-1.0),
+    }
 }
 
 fn string_pad(receiver: &str, length: &Value, fill: Option<&Value>, side: Side) -> Result<String> {
