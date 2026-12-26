@@ -253,8 +253,8 @@ gh workflow run arc.yml -f reasoning=true
 The agentic solver allows a run one hour, so the workflow's thirty minutes end
 a longer run of it first. When reasoning was
 [measured](agentic/README.md#verification), 3 of 12 runs with it on puzzles
-without a dataset were still going after thirty minutes. Those on annotated
-puzzles, the only ones that the workflow lists, took three minutes at most.
+without a dataset were still going after thirty minutes. The workflow lists only
+annotated puzzles, and in its own run with reasoning the longest took 400 seconds.
 
 After every puzzle job ends, the `report` job publishes a run summary with a
 table of each puzzle's result, exit code, and elapsed seconds. `PASS` means an

@@ -905,9 +905,10 @@ offers the same choice.
   answers back with the next request, so the conversation
   [grows faster](#limits).
 - **What it costs.** Reasoning is billed as output and counts against the 65,536
-  tokens of an answer. When it was [measured](#verification), a run cost twice as
-  much and took about twice as long. The terminal and the log count the reasoning
-  apart from the output, except with Qwen Code, whose SDK counts the two together.
+  tokens of an answer. When it was [measured](#verification), a run cost two to
+  three times as much and took two to three times as long. The terminal and the log
+  count the reasoning apart from the output, except with Qwen Code, whose SDK counts
+  the two together.
 - **What a run shows.** Its header and its log say that the model reasons. The
   text of the reasoning is in neither.
 - **`attach`** refuses the option, because the agent's own program decides.
@@ -1362,10 +1363,14 @@ thirty minutes was ended, as the ARC Benchmark workflow does.
   A run took 543 seconds in the median instead of 217 and cost $0.12 instead of
   $0.06. Three of the runs with reasoning were ended after thirty minutes, and none
   of the others.
-- **Together**, 20 of 24 runs matched with reasoning and 17 without it. Of the 7
-  puzzles with different results, 5 were solved only with it and 2 only without it,
-  which can be chance (p = 0.45). So reasoning has not been shown to solve more
-  puzzles.
+- **The benchmark.** The ARC Benchmark workflow then ran its 34 annotated puzzles
+  once each way. With reasoning, all 34 matched, without it all but `aedd82e4`. A
+  run took 76 seconds in the median instead of 22, at most 400 instead of 100, and
+  cost $0.013 instead of $0.005.
+- **Together**, 54 of 58 runs matched with reasoning and 50 without it. Of the 8
+  pairs of runs with different results, 6 were solved only with it and 2 only
+  without it, which can be chance (p = 0.29). So reasoning has not been shown to
+  solve more puzzles.
 - **The sampling.** With the pinned sampling, the model went round in circles in 7
   of 12 long thoughts, those of more than 20,000 characters, until the answer was
   cut off at 65,536 tokens. With the sampling of its card, it did so in 7 of 109, in
