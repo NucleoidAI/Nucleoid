@@ -626,8 +626,8 @@ export class TerminalMilestones implements Milestones {
     );
     this.terminal.panels("", [
       [
-        this.terminal.gridPanel("Expected", test_output_matrix),
-        this.terminal.gridPanel("Result", result_matrix),
+        this.terminal.gridPanel("Expected crop", crop(test_output_matrix)),
+        this.terminal.gridPanel("Result crop", crop(result_matrix)),
       ],
     ]);
   }

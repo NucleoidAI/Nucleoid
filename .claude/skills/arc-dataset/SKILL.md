@@ -383,7 +383,8 @@ the background and wait on the printed runner ID with further calls, such as
 invocation to await a notification. At the limit, the command kills the whole
 process tree.
 
-- `exit 0`: exact match; the test passed.
+- `exit 0`: exact match of the expected output and the result, both cropped to
+  their nonzero cells; the test passed.
 - Any other exit status: not passed. The status is the difference score, capped
   at 255. `1` can also mean a failed run, so report the log's difference or
   error.

@@ -74,9 +74,11 @@ harness runs the agent; `conductor.use` in `arc.config.json` holds
 | `--only-puzzle-dataset`   | Offers the genesis examples and the puzzle's own, not all of them                              |
 
 The solver exits with the number of cells in which the result differs from
-the expected output, at most 255, so `0` is an exact match. A run that fails
-prints a failure box and exits with `1`: the agent never submitted, ran out
-of time, or its model could not be reached.
+the expected output, at most 255, so `0` is an exact match. Both grids are
+first [cropped](../README.md#9-compare-the-result) to their nonzero cells,
+because the composed [canvas](#limits) cannot always give an output its blank
+edges. A run that fails prints a failure box and exits with `1`: the agent
+never submitted, ran out of time, or its model could not be reached.
 
 ### Environment
 
@@ -117,8 +119,9 @@ solver runs: it imports nothing from another solver's directory.
    When it goes [round in circles](#circles), it starts over instead.
 6. `submit` freezes the prediction, and the run ends there: the conductor
    waits no longer for the agent, and a harness ends the agent's turn. Only
-   then does the flow read the expected output, compare, and finish the log
-   with `outcome.difference`.
+   then does the flow read the expected output, crop it and the result to
+   their nonzero cells, compare the two, and finish the log with
+   `outcome.difference`. The log keeps both grids whole.
 
 `src/reporting/journal.ts` checkpoints `current_call` before dispatch and
 adds answered calls to `calls`, including refusals. It writes through
@@ -322,7 +325,7 @@ stays listed until it is resolved.
 | The rules give every object a state, and no other object                                                 | `no_object`, `unknown_object`               | hard |
 | The rules put every test object that is drawn at a whole column and row, from 0 to 1000                  | `not_integer`, `out_of_range`               | hard |
 | Every nonzero cell of an input belongs to an object                                                      | `uncovered_cells`                           | open |
-| A training pair's output objects compose to the pair's output                                            | `output_mismatch`                           | open |
+| A training pair's output objects compose to the pair's output, blank edges aside                         | `output_mismatch`                           | open |
 | A training object's output state is what its output cells measure                                        | `state_mismatch`                            | open |
 | A training object's `orientation` turns as its cells do, where they show a turn                          | `state_mismatch`                            | open |
 | A training object has a `kind` under which the rules give the state its output cells measure             | `kind_mismatch`                             | open |
@@ -337,6 +340,12 @@ output side, the objects are compared in the order of the call: a later
 object covers what earlier ones put under it, as in the composed output, so
 a cell under a later object's cell may differ from the output's. An output
 instance may be empty, for an object that leaves the output.
+
+`output_mismatch` crops the composed output and the pair's output to their
+nonzero cells, as the [score](../README.md#9-compare-the-result) does, and
+counts the cells in which the crops differ. So it finds an output cell that no
+object holds. It does not find a wrong `output_canvas`, which changes only blank
+edges. `uncovered_cells` compares the whole input grid.
 
 `state_mismatch` at `color` carries in `expected` the one color of the
 object's cells, or the list of their colors when they have several. Only a
@@ -891,6 +900,7 @@ opens one session and hands `serve` from `conductor/worker.ts` three functions:
 | Synthesized pairs  | Made of every training pair, sent with the prediction requests | At least one, made with `synthesize`                                 |
 | Model settings     | `src/lib/openrouter.ts`                                        | The harness's file in `agent/`                                       |
 | Model input        | Messages built by the program                                  | A prose agent file and tool descriptions; JSON otherwise             |
+| Score              | The whole grids                                                | Both grids cropped to their nonzero cells                            |
 | Log                | The pipeline's stages                                          | The tool calls in order, then the final state                        |
 
 The [batch runner](../README.md#parallel-local-run), which runs `agentic`, and
@@ -900,10 +910,17 @@ the dataset PDF belong to the workspace, not to `agentic`.
 
 - **The canvas.** The output is composed on a canvas that starts as large as
   the input and grows where an object reaches past it; `FIT` crops it to
-  what is drawn. A blank row or column at the edge of an expected output is
-  out of reach either way. With their own annotations, the datasets of
-  `8be77c9e` and `fafffa47` therefore do not compose to an exact match.
-  The reference solver shares this limit.
+  what is drawn. A blank row or column at the edge of an expected output can
+  be out of reach either way, as in `0520fde7`, `8be77c9e` and `fafffa47`.
+  The [score](../README.md#9-compare-the-result) and the check
+  `output_mismatch` leave blank edges out, so these three can match, and
+  nothing tells the agent that it chose the wrong canvas. The reference solver
+  shares this limit and scores the whole grids.
+- **The place of the figure.** The two crops do not show where a figure stands
+  in its grid, so the right figure in a wrong place scores `0`. In `25ff71a9`,
+  whose figure only moves down, the unchanged test input would match. The check
+  `state_mismatch` still finds rules that misplace a training object, but
+  nothing reports a misplaced test object.
 - **Lenient Nucleoid.** A rule that misspells a property often runs without
   an error and yields a wrong state. The checks catch what the training
   pairs can show, not more.
@@ -1069,6 +1086,21 @@ Past offline checks called no model:
   the token. Nothing reached outside the machine, and an environment file in a
   directory above the run was not read. No process was left behind, not even
   by a run that the workflow's `timeout` killed.
+- **The score.** The annotations of the 34 puzzle datasets, played through
+  `arc.ts` with `attach`, all ended at difference `0`. With one cell in another
+  color, or with an inner `0` filled, `fafffa47` ended at `1`, and with its
+  objects erased at `4`, the size of the expected crop. The 554 results that the
+  ARC Benchmark recorded from 2026-12-23 to 2026-12-25 were scored again: 491
+  match as whole grids, 539 as crops, and none is lost. Of the 48 new matches, 47
+  are right figures of `0520fde7`, `8be77c9e` and `fafffa47`, and one, of
+  `ed36ccf7`, is the right figure in a wrong place.
+- **The training outputs.** Before `output_mismatch` cropped the two grids, it
+  stayed open on 7 of the 135 annotated training pairs, all of `0520fde7` and
+  `fafffa47`; now it stays open on none. Played through `arc.ts`, with and
+  without the loop, both puzzles are submitted without `override`. The check
+  still found every output object (215) and every output cell (927) that was
+  taken out of the annotations, one at a time. The other `output_canvas`, which
+  it had found on 75 pairs, opens nothing.
 - **`attach`.** A protocol client listed the tools, solved a puzzle, and was
   refused without the token, with a browser's `Origin` header, on another
   path and with `GET`.
@@ -1078,6 +1110,21 @@ workspace describes under
 [GitHub Actions reporting](../README.md#github-actions-reporting). The checks
 of "Checks" and "Figures" above that were added after its run of 2026-12-23,
 and the end of a run at its submission, were not part of that run.
+
+The counts of matching runs in this section compare whole grids, as the score did
+until 2026-12-25, so `0520fde7`, `8be77c9e` and `fafffa47` could not match. A
+benchmark scored by crops counts up to three more for the same answers.
+
+Both crops were measured on 2026-12-26 (UTC) in 43 local runs with the default
+model and the loop: one on each of the 34 annotated puzzles, and nine more on
+`0520fde7`, `0ca9ddb6`, `8be77c9e` and `fafffa47`. 41 of the 43 matched, among
+them 32 of the 34 first runs; as whole grids, 32 of the 43 would have. All eight
+runs on `0520fde7` and `fafffa47` matched and were submitted without `override`,
+where whole grids would have left `output_mismatch` open every time. No run chose
+another `output_canvas` than its puzzle's dataset. In the two misses, one on
+`28bf18c6` and one on `8be77c9e`, the test object's output state was right, and
+the model drew the right size and number of cells in the wrong places, which no
+check finds.
 
 Pi and Qwen Code were compared with OpenCode on 2026-12-25, with the default
 model.

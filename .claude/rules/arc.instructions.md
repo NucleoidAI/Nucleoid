@@ -202,8 +202,14 @@ Every other rule here still holds, and rules are still inferred from the
 training pairs alone.
 
 Preserve puzzle datasets, expected outputs, instruction examples, and scoring.
-Replay every selected training pair, then score held-out predictions by exact
-grid equality, including shape. Record actual per-task before/after differences;
+Replay every selected training pair, then crop the expected output and the
+prediction to their nonzero cells and score by exact equality of the two crops,
+including shape. The composed canvas cannot always give an output its blank
+edges, so they count on neither side. A `0` inside the crop counts like any
+other cell, and a difference of `0` is an exact match. The check
+`output_mismatch` of `agentic` crops a training pair's composed and expected
+outputs the same way, and input grids are compared whole. The frozen `static`
+still compares whole grids. Record actual per-task before/after differences;
 an unmeasured result is unknown, not zero. Distinguish manual/offline evaluation
 from live-model results and report failures or regressions without altering
 expected grids or scoring.

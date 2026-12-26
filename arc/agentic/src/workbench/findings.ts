@@ -1,6 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
 import type { JsonValue } from "../core/json.ts";
-import { frame } from "../domain/canvas.ts";
 import { outline, turnsOf } from "../domain/change.ts";
 import {
   blank,
@@ -15,7 +14,6 @@ import {
 } from "../domain/matrix.ts";
 import type {
   ObjectState,
-  OutputCanvas,
   SynthesizedInstance,
   TestInstance,
   TrainingInstance,
@@ -453,24 +451,22 @@ export function unseen(
 
 /**
  * The output objects of a training pair, composed as a prediction is, laid
- * over each other on the input's canvas and framed as the output canvas
- * asks, against the pair's output.
+ * over each other on the input's canvas, against the pair's output. Both are
+ * cropped to their nonzero cells, as the score crops them.
  */
 export function composition(
-  output_matrix: ReadonlyGrid,
+  pair: { input_matrix: ReadonlyGrid; output_matrix: ReadonlyGrid },
   instances: readonly TrainingInstance[],
-  canvas: { output_canvas: OutputCanvas; input_matrix: ReadonlyGrid },
   path: Path,
 ): Finding[] {
   const cells: number = difference(
-    frame(
+    crop(
       compose(
-        canvas.input_matrix,
+        pair.input_matrix,
         instances.map(({ output_instance_matrix }) => output_instance_matrix),
       ),
-      canvas.output_canvas,
     ),
-    output_matrix,
+    crop(pair.output_matrix),
   );
   return cells === 0
     ? []

@@ -21,7 +21,8 @@ import type { Milestones } from "./src/reporting/milestones.ts";
  *            [--print-config] [--print-tools]
  *
  * The exit status is the number of cells in which the result differs from the
- * expected output, so `0` is an exact match, and `1` for a run that failed.
+ * expected output, both cropped to their nonzero cells, so `0` is an exact
+ * match, and `1` for a run that failed.
  */
 
 // The terminal shows a failure until the configuration names its reporter.

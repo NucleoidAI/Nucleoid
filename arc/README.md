@@ -188,8 +188,9 @@ new `arc\agentic\logs\batch-*` directory. It also holds the harness's home for
 each run and the configuration that names it, because runs at the same time
 must not [share a home](agentic/README.md#the-agent). After all runs finish, a
 table shows each puzzle's result, exit code, and elapsed seconds. `PASS` means
-an exact grid match; `FAIL` means a mismatch or execution error; `NOT RUN`
-means the process could not start. A failed puzzle does not cancel the others.
+an [exact match](#9-compare-the-result); `FAIL` means a mismatch or execution
+error; `NOT RUN` means the process could not start. A failed puzzle does not
+cancel the others.
 The script exits with `0` only when all pass, and otherwise exits with `1`.
 
 ### Genesis puzzle
@@ -236,8 +237,8 @@ The agentic solver allows a run one hour, so the workflow's thirty minutes end
 a longer run of it first.
 
 After every puzzle job ends, the `report` job publishes a run summary with a
-table of each puzzle's result, exit code, and elapsed seconds. `PASS` means
-exact grid equality, including shape; `FAIL`
+table of each puzzle's result, exit code, and elapsed seconds. `PASS` means an
+[exact match](#9-compare-the-result) as the chosen solver compares; `FAIL`
 means a nonzero exit from a mismatch, execution error, or timeout. Missing
 exit records, such as after a setup failure, report `NOT RUN` instead of
 inventing a score. A summary table at the bottom counts the `PASS`, `FAIL`,
@@ -4282,7 +4283,7 @@ flowchart LR
         turns{{"Third turn?"}}
         stop["CODE · <b>HarnessHost.close</b><br/>Interrupts the session, which cuts off a request under way, and closes the harness"]
         cfail(["RUN FAILS"])
-        dif["CODE · <b>difference</b><br/>First use of the expected grid: the wrong cells. journal.complete saves them"]
+        dif["CODE · <b>crop</b>, <b>difference</b><br/>First use of the expected grid: it and the result are cropped, then the wrong cells. journal.complete saves them"]
         ok(["Exit status: wrong cells, at<br/>most 255. 0: exact match"])
         host --> TURN
         attach ----->|submit| dif
@@ -4903,15 +4904,33 @@ matrices, and it does not modify the input.
 
 The same prediction path replays every training pair before predicting the
 held-out input. A training mismatch stops the run. Held-out predictions are
-frozen before expected outputs are accessed for exact-grid scoring, including
-shape. Each object executes with the learned declarations in a fresh Nucleoid
-process, so no training instance state carries into prediction.
+frozen before expected outputs are accessed for scoring. Each object executes
+with the learned declarations in a fresh Nucleoid process, so no training
+instance state carries into prediction.
+
+##### 9. Compare the result
+
+`agentic` crops the expected test output and the result to their nonzero cells
+and compares the two crops, shape included. The composed canvas starts at the
+input's size and grows only to hold an object, so a world model cannot always
+give an output the blank rows and columns at its edges. They count on neither
+side:
+
+- A `0` inside the crop is compared like any other cell.
+- The crop does not show where the figure stands in its grid, so the right
+  figure in a wrong place counts as a match.
+- The terminal shows the two crops, and the run log keeps both grids whole.
+- The workbench compares the composed output of a training pair with the
+  pair's output in the same way, in its [check](agentic/README.md#checks)
+  `output_mismatch`. It compares the input grids whole.
+
+`static` is frozen and still compares the whole grids, so a blank row or column
+at an edge counts there.
 
 The run summary displays `Difference` as keycap digit emojis after the expected
-and result matrices. Each
-different, missing, or extra cell adds one to the score: `0` means an exact
-match, and higher scores are worse. An extra empty row counts as one shape
-mismatch.
+and result matrices. Each different, missing, or extra cell adds one to the
+score: `0` means an exact match, and higher scores are worse. In `static`, an
+extra empty row counts as one shape mismatch.
 
 A run exits with the same score, so a caller can check the exit
 status: `0` means an exact match. Exit statuses keep only eight bits, so scores

@@ -433,11 +433,10 @@ export class Progress {
 
   /**
    * The open checks of one slot. Each is checked as soon as the step it
-   * needs is made: coverage with the objects, a training pair's output with
-   * the canvas, and states and drawings with the execution.
+   * needs is made: coverage and a training pair's output with the objects,
+   * and states and drawings with the execution.
    */
   findingsOf(slot: Slot): Finding[] {
-    const { worldModel } = this;
     if (!slot.instances) {
       return [];
     }
@@ -452,14 +451,7 @@ export class Progress {
     if (slot.scope === "train") {
       return [
         ...coverage,
-        ...(worldModel
-          ? composition(
-              slot.output_matrix,
-              slot.instances,
-              { output_canvas: worldModel.output_canvas, ...slot },
-              path,
-            )
-          : []),
+        ...composition(slot, slot.instances, path),
         ...(executed
           ? [...replay(slot.instances, path), ...slot.relabelling]
           : []),

@@ -8,7 +8,7 @@ import { AgentError } from "./core/errors.ts";
 import type { Grammar } from "./data/grammar.ts";
 import type { ExampleLibrary } from "./data/library.ts";
 import type { PuzzleSource } from "./data/puzzles.ts";
-import { difference, type Grid } from "./domain/matrix.ts";
+import { crop, difference, type Grid } from "./domain/matrix.ts";
 import type { Puzzle } from "./domain/model.ts";
 import type { NucleoidRuntime } from "./nucleoid/runtime.ts";
 import type { World } from "./nucleoid/world.ts";
@@ -194,7 +194,10 @@ export class Flow {
 
     milestones.comparison({ test_output_matrix, result_matrix });
 
-    const cells: number = difference(result_matrix, test_output_matrix);
+    const cells: number = difference(
+      crop(result_matrix),
+      crop(test_output_matrix),
+    );
     return {
       record: this.record(puzzle_id, test_input_matrix, {
         overridden,

@@ -11,7 +11,7 @@ the solver and Nucleoid changes it needed, its runs, and what is still open.
 | Nucleoid enhancements | None requested, so no proposal strategy was selected and strategy learning did not apply; the rules use the quantifier `any` of [NUC 62](../../docs/nuc-0062.md), the deep-equality `includes` of [NUC 61](../../docs/nuc-0061.md), and the list extremes of [NUC 69](../../docs/nuc-0069.md); the quote-free NUC that the datasets' quotes call for was not started, because the invocation had no strategy policy (`strategy_policy_required`) |
 | Solver changes | None applied; two are suggested, not applied: an output canvas that frames one panel, and a check that training objects add up to their pair |
 | Solver runs | 1 local run of `static` on 24-Dec-2026: exit 9, difference 9, not an exact match |
-| Updated | 24-Dec-2026 |
+| Updated | 25-Dec-2026 |
 
 ## Puzzle
 
@@ -180,9 +180,9 @@ lockfile. It completed and was scored, without a failed attempt. The hashes of
 the runtime, the solver, and all 36 datasets were the same before and after it.
 The solver offers its model every instruction dataset, this one with its
 annotated test pair included, as the ARC instructions intend at this stage. The
-invocation authorizes one run, so it was not repeated. The `agentic` solver has
-not run this puzzle, and the puzzle has not been in an **ARC Benchmark**
-workflow run.
+invocation authorizes one run, so it was not repeated. At that time the
+`agentic` solver had not run this puzzle, and the puzzle had not been in an
+**ARC Benchmark** workflow run.
 
 ## Open items
 
@@ -199,10 +199,16 @@ workflow run.
     `src/domain/canvas.ts`, and the descriptions in `src/workbench/schema.ts`
     and `agent/agents/solver.md`. This dataset and `dataset.fafffa47.json`
     would then use it.
-  - The same limit reaches `agentic` earlier: its `composition` check in
-    `src/workbench/findings.ts` compares each framed training output with the
-    pair's output, so it reports `output_mismatch` for every training pair of
-    this puzzle, whichever mode the agent chooses.
+  - Until 25-Dec-2026 the same limit reached `agentic` earlier: its
+    `composition` check in `src/workbench/findings.ts` compared each framed
+    training output with the pair's output, so it reported `output_mismatch`
+    for every training pair of this puzzle, whichever mode the agent chose.
+  - Since 25-Dec-2026 `agentic` crops the expected output and the result to
+    their nonzero cells before it compares them, both for the score and in
+    the `output_mismatch` check of the training pairs. An empty edge no
+    longer costs a match there or keeps that check open. The composed canvas
+    is unchanged, and `static` still compares whole grids. Four local runs of
+    `agentic` on 26-Dec-2026 (UTC) all matched and needed no `override`.
 - **`static` keeps training objects that do not add up to their pair.** In this
   run the learned class, rules, and output canvas were exactly the dataset's,
   but the solver kept a single object for each training pair: one without any

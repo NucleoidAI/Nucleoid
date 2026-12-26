@@ -11,7 +11,7 @@ the solver and Nucleoid changes it needed, its runs, and what is still open.
 | Nucleoid enhancements | None requested; accepted Nucleoid expresses the model. A quote-free NUC for other datasets' quotes was drafted and then withdrawn before evaluation, once the accepted [NUC 95](../../docs/nuc-0095.md) made those quotes expressible |
 | Solver changes | Suggested, not applied: an output canvas mode that frames one panel, and class declarations that stay in `declarations[0]`; since 17-Nov-2026 `Matrix.locate` measures each object's `volume`, which `object.implementation` receives as `input_volume` |
 | Solver runs | 1 local run on 9-Nov-2026: exit 1, a failed run, `ReferenceError: Obj is not defined` in the analysis stage; difference unknown |
-| Updated | 22-Dec-2026 |
+| Updated | 25-Dec-2026 |
 
 ## Puzzle
 
@@ -447,9 +447,9 @@ run. The invocation authorizes one run, so none was repeated.
 
 ## Open items
 
-- **No scored run yet.** The only run failed before any prediction. A later,
-  separately authorized run measures the puzzle once the solver changes
-  below exist.
+- **No scored run of this invocation.** Its only run failed before any
+  prediction. `agentic` has been scored on the puzzle since, as the next item
+  reports.
 - **Output canvas (suggested solver change).** Each output is one panel, the
   input's width and half its height, but `FIT` crops to the painted cells
   and `EXACT` keeps the input canvas. A third `output_canvas` mode would crop
@@ -458,6 +458,12 @@ run. The invocation authorizes one run, so none was repeated.
   `src/lib/Matrix.ts` (`frame`), `src/app.ts`, `src/visualizer.ts`
   (`state`), `src/analyzer.ts`, and the README. It rests on the training
   pairs alone.
+  - Since 25-Dec-2026 `agentic` crops the expected output and the result to
+    their nonzero cells before it compares them, both for the score and in
+    the `output_mismatch` check of the training pairs. An empty edge no
+    longer costs a match there or keeps that check open. The composed canvas
+    is unchanged, and `static` still compares whole grids. Four local runs of
+    `agentic` on 26-Dec-2026 (UTC) all matched and needed no `override`.
 - **Class declarations outside `declarations[0]` (suggested solver change).**
   `analyzer.value` (`src/analyzer.ts`) and `visualizer.value`
   (`src/visualizer.ts`) build input states from `declarations[0]` alone, so

@@ -11,7 +11,7 @@ the solver and Nucleoid changes it needed, its runs, and what is still open.
 | Nucleoid enhancements | None requested, so no proposal strategy was selected and strategy learning did not apply; the rules use the class-level `@first` anchor of [NUC 55](../../docs/nuc-0055.md), built on the state versions of [NUC 53](../../docs/nuc-0053.md) |
 | Solver changes | None applied; one suggested and not applied, the output canvas framed on the world model's canvas size that [ARC-NUC-8be77c9e](ARC-NUC-8be77c9e.md) also suggests; the JSON-only message question carried over from earlier records stays open; since 8-Nov-2026 every respelled dataset needs `is` assignments, which `src/lib/nucleoid.ts` enabled with `--is-assignment` until `d945213` made them the default; since 17-Nov-2026 `Matrix.locate` measures each object's `volume`, which `object.implementation` receives as `input_volume` |
 | Solver runs | 1 local run on 6-Nov-2026: exit 0, difference 0; none of the current version; none of the 8-Nov-2026 `is` version |
-| Updated | 22-Dec-2026 |
+| Updated | 25-Dec-2026 |
 
 ## Puzzle
 
@@ -545,6 +545,10 @@ zero.
   `src/analyzer.ts`, and the README's output-canvas description. `EXACT` and
   `FIT` would stay unchanged, and this dataset could adopt the new form in a
   later invocation.
+  - Since 25-Dec-2026 `agentic` crops the expected output and the result to
+    their nonzero cells before it compares them, so an empty edge no longer
+    costs a match there. The composed canvas is unchanged, and `static` still
+    compares whole grids.
 - **Messages are not JSON-only.** Carried over from
   [ARC-NUC-8be77c9e](ARC-NUC-8be77c9e.md): `src/lib/llm.ts` sends its system
   messages as JSON, but the user and assistant messages that
