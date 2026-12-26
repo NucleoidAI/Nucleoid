@@ -2218,6 +2218,22 @@ assert(groups, [["cost", "tax"]])
 1
 # return: 1
 ---
+# Input frontiers move with the depth of an explanation
+
+a = 4
+b = 3
+part = a * b
+due = part + a
+d = 0
+inputs = [s.from for s in why due |> depth(d) |> frontier]
+assert(inputs, [["part", "a"]])
+d = 1
+assert(inputs, [["a", "b"]])
+d = 2
+assert(inputs, [])
+1
+# return: 1
+---
 # Nucleoid totals lists and populations with sum
 
 scores = [3, 4, 5]

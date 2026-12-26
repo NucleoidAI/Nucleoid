@@ -23,6 +23,7 @@ const README_TITLE: &str =
     "Holds lists the readings behind a frost warning and what the wind moves";
 const EXAMPLES_TITLE: &str = "Holds shows the figures behind an invoice and the totals on the way";
 const JUNCTION_TITLE: &str = "Trace charges that combine independent inputs";
+const FRONTIER_TITLE: &str = "Find calculations that use inputs outside a change";
 
 const CHAIN: &str = "a = 1\nb = a + 2\nc = b * 2\n";
 const SIX: &str = "a = 1\nb = a + 1\nc = b * 2\nd = a + 3\ne = 7\nf = e + d\n";
@@ -233,7 +234,7 @@ fn documents() -> [(&'static str, Vec<common::Case>); 4] {
 fn is_appended(title: &str) -> bool {
     SPEC_TITLES.contains(&title)
         || [REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE].contains(&title)
-        || title == JUNCTION_TITLE
+        || [JUNCTION_TITLE, FRONTIER_TITLE].contains(&title)
 }
 
 fn writes_holds(source: &str) -> bool {
@@ -421,7 +422,7 @@ fn only_the_appended_cases_write_holds_and_they_run_every_assertion() {
     for title in SPEC_TITLES
         .into_iter()
         .chain([REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE])
-        .chain([JUNCTION_TITLE])
+        .chain([JUNCTION_TITLE, FRONTIER_TITLE])
     {
         let matching = documents
             .iter()
@@ -430,8 +431,8 @@ fn only_the_appended_cases_write_holds_and_they_run_every_assertion() {
             .count();
         assert_eq!(matching, 1, "{title}");
     }
-    assert_eq!(assertions, 30);
-    assert_eq!(cases, 1810);
+    assert_eq!(assertions, 34);
+    assert_eq!(cases, 1813);
 }
 
 #[test]

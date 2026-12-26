@@ -730,6 +730,7 @@ fn only_the_appended_cases_use_comprehensions_and_run_every_assertion() {
     let appended: Vec<&str> = SPEC_TITLES
         .into_iter()
         .chain([REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE])
+        .chain(["Input frontiers move with the depth of an explanation"])
         .collect();
     let mut cases = 0;
     let mut assertions = 0;
@@ -754,8 +755,8 @@ fn only_the_appended_cases_use_comprehensions_and_run_every_assertion() {
             .count();
         assert_eq!(matching, 1, "{title}");
     }
-    assert_eq!(assertions, 46);
-    assert_eq!(cases, 1810);
+    assert_eq!(assertions, 49);
+    assert_eq!(cases, 1813);
     assert!(uses_comprehension("y = f([x for x in xs])"));
     assert!(!uses_comprehension("y = f(x for x in xs)"));
     assert!(!uses_comprehension("for x in xs:\n    pass"));

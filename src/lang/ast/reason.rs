@@ -74,6 +74,7 @@ impl Link<'_> {
                 | Stage::Isolated
                 | Stage::Intermediates
                 | Stage::Junctions
+                | Stage::Frontier
                 | Stage::Entries),
             ) => Some(stage.as_str()),
             Link::Stage(Stage::Why | Stage::Affects) => None,

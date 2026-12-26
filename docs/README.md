@@ -7514,6 +7514,8 @@ route.shift()
   isolated nor intermediate.
 - `selection |> junctions` keeps steps with at least two recorded direct
   inputs, whether or not those inputs are selected ([NUC 263](nuc-0263.md)).
+- `selection |> frontier` keeps steps with at least one recorded direct
+  input outside that selection ([NUC 267](nuc-0267.md)).
 - `selection |> nodes` lists the steps' `node` names, as
   `(selection).map(step => step.node)` does for the selection the pipeline
   denotes ([NUC 112](nuc-0112.md)).
@@ -9679,6 +9681,7 @@ selection |> outcomes                 steps that no step of the selection rests 
 selection |> isolated                 steps that are both ends of the original selection (NUC 170)
 selection |> intermediates            steps at neither end of the original selection (NUC 260)
 selection |> junctions                steps with at least two inputs in their from list (NUC 263)
+selection |> frontier                 steps that read an input outside the selection (NUC 267)
 reference |> why |> nodes             the node names of an explanation, in its order (NUC 112)
 reference |> why |> stated |> nodes   the names of the facts an explanation rests on (NUC 112)
 reference |> affects |> nodes         the names of what a change of the reference reaches (NUC 112)
@@ -9993,6 +9996,38 @@ assert(groups, [["cost", "tax"]])
 - Only the stage gives `junctions` special meaning. A binding shadows it
   with `TypeError("junctions is not an operation")`. See [NUC 263](nuc-0263.md)
   and the [normative contract](../nucleoid.spec.md#input-junctions-of-reasoning-selections).
+
+## Input frontiers of reasoning selections (NUC 267)
+
+```
+a = 4
+b = 3
+part = a * b
+due = part + a
+d = 0
+inputs = [s.from for s in why due |> depth(d) |> frontier]
+assert(inputs, [["part", "a"]])
+d = 1
+assert(inputs, [["a", "b"]])
+d = 2
+assert(inputs, [])
+1
+```
+
+- At depth zero, `due` is the only step and both its inputs are missing.
+  At depth one, `part` and `a` are present, so `due` drops out. `part`
+  still reads `b` outside the selection. Its record shows **both** `a`
+  and `b`. At depth two the explanation includes every input.
+- `frontier` compares direct input identities with the nodes selected
+  before it drops any steps. It does not follow paths or count inputs.
+  At depth one `origins` excludes `part` and `junctions` keeps both
+  `part` and `due`, but only `part` is on the frontier.
+- The stage selects its source once and keeps records in order with
+  their distances and walk direction. The result stays live even when
+  empty. Only the stage treats `frontier` specially. A binding shadows
+  it with `TypeError("frontier is not an operation")`.
+- See [NUC 267](nuc-0267.md) and the
+  [normative contract](../nucleoid.spec.md#input-frontiers-of-reasoning-selections).
 
 ## Copyright
 

@@ -28538,6 +28538,30 @@ fn tracks_input_junctions_through_equal_valued_rewiring() {
 # return: 1"#);
 }
 
+/// Nucleoid tracks omitted inputs through equal-valued rewiring
+#[rustfmt::skip]
+#[test]
+fn tracks_omitted_inputs_through_equal_valued_rewiring() {
+    let mut run = runner();
+    run("net = 8");
+    run("fee = 2");
+    run("total = net + fee");
+    run("tax = total + 1");
+    run("paid = tax + fee");
+    run("gaps = why paid |> except(fee) |> frontier |> nodes");
+    assert_eq!(run("gaps"), serde_json::json!(["paid", "total"]));
+    run("paid = tax + 2");
+    assert_eq!(run("paid"), 13);
+    assert_eq!(run("gaps"), serde_json::json!(["total"]));
+    run("total = net + 2");
+    assert_eq!(run("gaps"), serde_json::json!([]));
+    run("paid = tax + fee");
+    assert_eq!(run("gaps"), serde_json::json!(["paid"]));
+    run(r#"1
+
+# return: 1"#);
+}
+
 /// Nucleoid keeps base ten exponentiation reactive
 #[rustfmt::skip]
 #[test]

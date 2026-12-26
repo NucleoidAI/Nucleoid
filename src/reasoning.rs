@@ -31,6 +31,7 @@ pub enum Stage {
     Entries,
     Intermediates,
     Junctions,
+    Frontier,
 }
 
 impl Stage {
@@ -62,7 +63,8 @@ impl Stage {
             | Stage::Isolated
             | Stage::Entries
             | Stage::Intermediates
-            | Stage::Junctions => None,
+            | Stage::Junctions
+            | Stage::Frontier => None,
         }
     }
 
@@ -83,7 +85,8 @@ impl Stage {
             | Stage::Outcomes
             | Stage::Isolated
             | Stage::Intermediates
-            | Stage::Junctions => None,
+            | Stage::Junctions
+            | Stage::Frontier => None,
         }
     }
 
@@ -106,6 +109,7 @@ impl Stage {
             Stage::Entries => "entries",
             Stage::Intermediates => "intermediates",
             Stage::Junctions => "junctions",
+            Stage::Frontier => "frontier",
         }
     }
 }
@@ -227,6 +231,20 @@ impl Selection {
     fn members(&self) -> HashSet<&NodeKey> {
         self.steps.iter().map(|step| &step.node).collect()
     }
+
+    fn frontier_mask(&self) -> Vec<bool> {
+        let selected = self.members();
+        self.steps
+            .iter()
+            .map(|step| step.from.iter().any(|input| !selected.contains(input)))
+            .collect()
+    }
+}
+
+fn retain_marked<T>(items: &mut Vec<T>, mask: &[bool]) {
+    debug_assert_eq!(items.len(), mask.len());
+    let mut keep = mask.iter().copied();
+    items.retain(|_| keep.next() == Some(true));
 }
 
 #[derive(Debug, Clone)]
@@ -276,6 +294,13 @@ impl Ranked {
 
     fn filtered(self, state: StepState) -> Self {
         self.retained(|step, _| step.state == state)
+    }
+
+    fn frontier(mut self) -> Self {
+        let mask = self.selection.frontier_mask();
+        retain_marked(&mut self.selection.steps, &mask);
+        retain_marked(&mut self.distances, &mask);
+        self
     }
 
     fn retained(self, keep: impl Fn(&Step, usize) -> bool) -> Self {
@@ -345,6 +370,11 @@ impl Runtime {
                 selection.steps.retain(Step::is_junction);
                 selection
             }
+            Stage::Frontier => {
+                let mask = selection.frontier_mask();
+                retain_marked(&mut selection.steps, &mask);
+                selection
+            }
             Stage::Nodes
             | Stage::Holds
             | Stage::Edges
@@ -369,6 +399,7 @@ impl Runtime {
             Stage::Isolated => self.ranked_ends(ranked, End::Isolated),
             Stage::Intermediates => self.ranked_ends(ranked, End::Intermediates),
             Stage::Junctions => ranked.retained(|step, _| step.is_junction()),
+            Stage::Frontier => ranked.frontier(),
             Stage::Nodes
             | Stage::Holds
             | Stage::Edges

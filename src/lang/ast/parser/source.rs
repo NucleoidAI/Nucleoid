@@ -31,14 +31,24 @@ impl Parser {
                 return Ok(parsed);
             }
         }
-        if self.stage_readings.junctions != StageReading::Encountered {
-            return Err(original);
-        }
-        let both = StageReadings {
+        let readings = StageReadings {
             intermediates: StageReading::Read,
             junctions: StageReading::Read,
+            ..self.stage_readings
         };
-        self.retry_stages(&parse, &line_breaks, both)
+        if self.stage_readings.junctions == StageReading::Encountered {
+            if let Ok(parsed) = self.retry_stages(&parse, &line_breaks, readings) {
+                return Ok(parsed);
+            }
+        }
+        if self.stage_readings.frontier != StageReading::Encountered {
+            return Err(original);
+        }
+        let all = StageReadings {
+            frontier: StageReading::Read,
+            ..readings
+        };
+        self.retry_stages(&parse, &line_breaks, all)
             .map_err(|_| original)
     }
 

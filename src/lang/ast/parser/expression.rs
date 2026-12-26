@@ -377,6 +377,9 @@ impl Parser {
         if name == Stage::Junctions.as_str() {
             return self.stage_readings.junctions.encounter(Stage::Junctions);
         }
+        if name == Stage::Frontier.as_str() {
+            return self.stage_readings.frontier.encounter(Stage::Frontier);
+        }
         pipeline_stage(name)
             .or_else(|| self.additional_stage.filter(|stage| stage.as_str() == name))
     }

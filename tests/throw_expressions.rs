@@ -403,7 +403,7 @@ fn only_the_new_cases_write_throw_expressions_and_they_run_every_assertion() {
     assert_eq!(written, 6);
     assert_eq!(assertions, 4);
     assert_eq!(returns, 6);
-    assert_eq!(cases, 1810);
+    assert_eq!(cases, 1813);
 }
 
 #[test]

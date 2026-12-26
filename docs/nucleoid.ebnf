@@ -1119,7 +1119,8 @@ stage
       | OUTCOMES
       | ISOLATED
       | INTERMEDIATES
-      | JUNCTIONS                                           /* Expr::Reason */
+      | JUNCTIONS
+      | FRONTIER                                            /* Expr::Reason */
       | DEPTH LPAREN expression RPAREN                       /* Expr::Depth */
       | PATH LPAREN expression RPAREN                        /* Expr::Path */
       | (INTERSECT | EXCEPT) LPAREN expression RPAREN        /* Expr::Combine */
@@ -2793,6 +2794,7 @@ enumName
       | ISOLATED
       | INTERMEDIATES
       | JUNCTIONS
+      | FRONTIER
       | MODEL
       | FIRST
       | LAST
@@ -2896,6 +2898,7 @@ OUTCOMES         ::= 'outcomes'
 ISOLATED         ::= 'isolated'
 INTERMEDIATES    ::= 'intermediates'
 JUNCTIONS        ::= 'junctions'
+FRONTIER         ::= 'frontier'
 MODEL            ::= 'model'
 FIRST            ::= 'first'
 LAST             ::= 'last'
@@ -2987,7 +2990,7 @@ WORD_TOKEN
       | MODE | WHY | AFFECTS | STATED | DERIVED | DIFF | DEPTH | PATH
       | INTERSECT | EXCEPT | EXCEPTION | AS | UNION | XOR | NODES | HOLDS
       | EDGES | INDEGREES | DISTANCES | ENTRIES | ORIGINS | OUTCOMES | ISOLATED
-      | INTERMEDIATES | JUNCTIONS | MODEL
+      | INTERMEDIATES | JUNCTIONS | FRONTIER | MODEL
       | FIRST | LAST | PREVIOUS | INIT | PYTHON_INIT
 
 NEWLINE
@@ -3775,6 +3778,15 @@ REGEX_ESCAPE
  * earlier success, including ignored suffixes and run-time errors, and
  * return the original diagnostic if the final sequence fails. JUNCTIONS
  * is an Identifier, not a keyword, prefix or call alias. No limit changes.
+ * Only if every earlier run fails, including the INTERMEDIATES and
+ * JUNCTIONS retries when applicable, and a stage parser encountered
+ * FRONTIER after PIPE, repeat the sequence through the membership
+ * abbreviation run once with all three stages enabled (NUC 267). Start
+ * with the original tokens and physical-line metadata. Restarts, probes,
+ * tentative statements, ISOLATED runs and template interpolations inherit
+ * these readings. Earlier successes, even those that ignore trailing
+ * tokens or fail at run time, win. On failure keep the original diagnostic.
+ * FRONTIER remains an Identifier; no prefix, call alias or limit changes.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -3805,8 +3817,8 @@ REGEX_ESCAPE
  * argument-row run, the assignment run, the ordinal run, the tally run,
  * the abbreviation run, the operator runs, the uniqueness runs, the equal
  * runs, the solve runs, the consecutive runs, the maximize runs, the
- * membership abbreviation run, the INTERMEDIATES or JUNCTIONS retry, even in
- * a program that those runs read, so a group such as
+ * membership abbreviation run or the INTERMEDIATES, JUNCTIONS or FRONTIER
+ * retries, even in a program that those runs read, so a group such as
  * '{{(none x in xs: x)}}' is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
  * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
@@ -3829,7 +3841,8 @@ REGEX_ESCAPE
  * '{{(() -> { maximize x in xs: x; return x })()}}' (NUC 252) and
  * '{{x in xs or in ys}}' (NUC 255) and
  * '{{model |> intermediates}}' (NUC 260) and
- * '{{model |> junctions}}' (NUC 263), while
+ * '{{model |> junctions}}' (NUC 263) and
+ * '{{model |> frontier}}' (NUC 267), while
  * '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -4113,6 +4126,13 @@ REGEX_ESCAPE
  *                             Retain order, records, distances, direction
  *                             and source observations. This nonterminal
  *                             stage is shadowed like INTERMEDIATES.
+ * s |> frontier            -> Expr::Reason with Stage::Frontier. Select s
+ *                             once. Retain a step iff some recorded direct
+ *                             input in its from list is not a node of s
+ *                             before filtering. No further graph walk.
+ *                             Keep records, order, distances, direction and
+ *                             observations. Like JUNCTIONS, the stage is
+ *                             nonterminal and a binding shadows it.
  * An object containing spread uses Expr::SpreadObject, with later entries
  * winning; otherwise it uses Expr::ObjectLiteral. Numeric keys become text,
  * and a shorthand entry 'name' is the entry 'name: name'.

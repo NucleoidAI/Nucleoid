@@ -26,6 +26,7 @@ const SPEC_TITLES: [&str; 6] = [
 const REFERENCE_TITLE: &str = "Nucleoid compares two explanations with intersect and except";
 const README_TITLE: &str = "Intersect and except tell apart what two symptoms rest on";
 const EXAMPLES_TITLE: &str = "Except shows what a steel delay moves and a glass delay does not";
+const FRONTIER_TITLE: &str = "Nucleoid tracks omitted inputs through equal-valued rewiring";
 
 const BANNER: &str = "🌿 Nucleoid - Logic Language for World Models\n🌎 Inspired by Nature\nType .help for available commands.\n";
 
@@ -192,7 +193,9 @@ fn documents() -> [Vec<common::Case>; 4] {
 }
 
 fn is_appended(title: &str) -> bool {
-    SPEC_TITLES.contains(&title) || [REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE].contains(&title)
+    SPEC_TITLES.contains(&title)
+        || [REFERENCE_TITLE, README_TITLE, EXAMPLES_TITLE].contains(&title)
+        || title == FRONTIER_TITLE
 }
 
 fn graph(seed: u64, size: usize) -> String {
@@ -224,6 +227,7 @@ fn appended_document_cases_run_every_assertion() {
         .iter()
         .map(|title| (&spec, *title, None))
         .chain([
+            (&spec, FRONTIER_TITLE, Some("1")),
             (
                 &reference,
                 REFERENCE_TITLE,
@@ -246,7 +250,7 @@ fn appended_document_cases_run_every_assertion() {
             .unwrap_or_else(|reason| panic!("{title}: {reason}"));
         assertions += count;
     }
-    assert_eq!(assertions, 39);
+    assert_eq!(assertions, 44);
 }
 
 #[test]
@@ -278,8 +282,8 @@ fn no_earlier_document_case_writes_a_set_stage() {
         assert_eq!(uses, is_appended(&case.title), "{}", case.title);
         with_stage += usize::from(uses);
     }
-    assert_eq!(with_stage, 9);
-    assert_eq!(cases, 1806);
+    assert_eq!(with_stage, 10);
+    assert_eq!(cases, 1809);
 }
 
 #[test]

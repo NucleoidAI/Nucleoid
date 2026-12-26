@@ -1696,6 +1696,37 @@ assert(amounts, [402])
   still combines `pair` and `tax`. See [NUC 263](docs/nuc-0263.md) and
   the [root contract](nucleoid.spec.md#input-junctions-of-reasoning-selections).
 
+## Input frontiers of reasoning selections
+
+**Find calculations that use inputs outside a change**
+
+```nuc
+price = 6
+fee = 1
+cost = price * 2
+net = cost + fee
+bill = net + cost
+amounts = affects price |> frontier |> holds
+assert(amounts, [12, 13])
+fee = 2
+assert(amounts, [12, 14])
+net = cost + 2
+assert(amounts, [12])
+bill = net + price
+assert(amounts, [12, 20])
+1
+# return: 1
+```
+
+- `affects price` selects `cost`, `net` and `bill`. `cost` reads
+  `price` itself, outside that selection. `net` reads `fee` from
+  outside too, even though its other input, `cost`, is inside.
+  `bill` initially reads only selected steps.
+- `frontier` keeps the calculations that read an outside input.
+  When `net` stops reading `fee`, it leaves the frontier. When `bill`
+  starts reading `price` directly, it joins. See [NUC 267](docs/nuc-0267.md)
+  and the [root contract](nucleoid.spec.md#input-frontiers-of-reasoning-selections).
+
 ## List and population sums
 
 **Sums keep totals live as instances change**

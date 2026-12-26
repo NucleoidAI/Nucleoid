@@ -41452,6 +41452,25 @@ assert(joins, ["receipt", "total"])
 1
 # return: 1
 ---
+# Nucleoid tracks omitted inputs through equal-valued rewiring
+
+net = 8
+fee = 2
+total = net + fee
+tax = total + 1
+paid = tax + fee
+gaps = why paid |> except(fee) |> frontier |> nodes
+assert(gaps, ["paid", "total"])
+paid = tax + 2
+assert(paid, 13)
+assert(gaps, ["total"])
+total = net + 2
+assert(gaps, [])
+paid = tax + fee
+assert(gaps, ["paid"])
+1
+# return: 1
+---
 # Nucleoid keeps base ten exponentiation reactive
 power = 2
 scale = Math.exp10(power)
@@ -43027,6 +43046,45 @@ assert(solo.map(s -> s.node), ["alone"])
   the sequence, probes and interpolations. If it fails, keep the original
   diagnostic. Mustache groups keep their earlier grammar. There is no new
   prefix, call, keyword, token kind or limit.
+
+## Input frontiers of reasoning selections
+
+- [NUC 267](docs/nuc-0267.md) adds `SELECTION |> frontier`. Evaluate the
+  source once. Keep a step exactly when at least one direct input in its
+  recorded `from` list is absent from the nodes of that selection. Use
+  node identity, as for [except](#intersect-and-except-reasoning-selections),
+  not held values, rule text or paths. A step with no inputs never qualifies.
+- Test all steps against the same membership before filtering. A step
+  discarded by this stage still counts as present for every other step.
+  Earlier stages can omit an input. A step with both a selected input
+  and an omitted input qualifies. Return the step, not its missing inputs.
+- Preserve selection order, identity, `node`, `holds`, `rule`, `state`,
+  the **whole** `from` list, distances and the last walk direction.
+  Subsequent stages use the retained selection. A reference selects its
+  own step; `model` selects the model. A materialized list stays data.
+  An undefined selection, such as one from `depth(null)`, stays undefined.
+- Make no further graph walk. Keep every value and shape observation
+  of the source, even for discarded steps, an empty model, a missing
+  property or an empty result. In `Nucleoid tracks omitted inputs through
+  equal-valued rewiring`, replacing reads of `fee` by `2` moves the
+  frontier without changing `paid`. Rollback restores the result and
+  its observations.
+- Only the pipeline stage gives `frontier` special meaning. A local,
+  parameter, variable, function or class binding shadows it with
+  `TypeError("frontier is not an operation")` before source selection.
+  Later stages check their bindings first. An unbound `missing` in
+  `missing |> frontier` raises `ReferenceError("missing is not defined")`.
+  `1 |> frontier` raises `TypeError("Cannot explain 1")`. Projections
+  still end a pipeline: `why e |> nodes |> frontier` raises
+  `TypeError("Cannot explain e|>why|>nodes")`.
+- Keep every earlier successful parse, including ignored suffixes and
+  run-time failures. Only if the whole sequence, including the applicable
+  `intermediates` and `junctions` retries, fails having encountered
+  `frontier` as a stage, repeat the sequence through membership
+  abbreviations once with all three enabled, including in probes and
+  interpolations. On failure report the original diagnostic. Mustache
+  groups keep their own grammar. There is no new keyword, token kind,
+  prefix, call alias or limit.
 
 ## Reusable compiled programs
 

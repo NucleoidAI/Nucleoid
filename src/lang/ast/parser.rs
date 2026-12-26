@@ -183,6 +183,7 @@ enum Lists {
 struct StageReadings {
     intermediates: StageReading,
     junctions: StageReading,
+    frontier: StageReading,
 }
 
 struct Parser {
