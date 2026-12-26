@@ -58,6 +58,7 @@ export interface AgentIdentity {
   conductor: string;
   agent: string;
   model: string;
+  reasoning?: boolean;
 }
 
 /**

@@ -11,7 +11,12 @@ import {
 import * as z from "zod";
 import { messageOf } from "../core/errors.ts";
 import { parse } from "../core/validation.ts";
-import { composePrompt, parseModel, readAgent } from "./agent.ts";
+import {
+  composePrompt,
+  parseModel,
+  readAgent,
+  readReasoning,
+} from "./agent.ts";
 import { EventReader } from "./qwen-code-events.ts";
 import { callLimit, connect } from "./workbench.ts";
 import { report, serve, settings } from "./worker.ts";
@@ -45,7 +50,7 @@ const Configuration = z.looseObject({
     .default({}),
 });
 
-const { config, directory, agent, model } = settings;
+const { config, directory, agent, model, reasoning } = settings;
 const { steps, instructions } = readAgent(config, agent);
 
 const file: string = join(config, "qwen-code.json");
@@ -75,6 +80,10 @@ known.generationConfig.extra_body.tools = tools.map(
     },
   }),
 );
+
+if (reasoning) {
+  Object.assign(known.generationConfig.extra_body, readReasoning(config));
+}
 
 const project: string = join(directory, ".qwen");
 const systemSettings: string = join(tmpdir(), "qwen-code.json");

@@ -9,7 +9,12 @@ import {
   type ResourceLoader,
 } from "@earendil-works/pi-coding-agent";
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
-import { composePrompt, parseModel, readAgent } from "./agent.ts";
+import {
+  composePrompt,
+  parseModel,
+  readAgent,
+  readReasoning,
+} from "./agent.ts";
 import { readEvent } from "./pi-events.ts";
 import { callLimit, connect } from "./workbench.ts";
 import { report, serve, settings } from "./worker.ts";
@@ -18,7 +23,7 @@ const toolPrefix = "arc_";
 
 const retries = 6;
 
-const { config, directory, home, agent, model } = settings;
+const { config, directory, home, agent, model, reasoning } = settings;
 const { steps, instructions } = readAgent(config, agent);
 
 const modelRuntime = await ModelRuntime.create({
@@ -65,7 +70,15 @@ const { session } = await createAgentSession({
   cwd: directory,
   agentDir: home,
   modelRuntime,
-  model: known,
+  model: reasoning
+    ? {
+        ...known,
+        samplingParams: {
+          ...known.samplingParams,
+          ...readReasoning(config),
+        },
+      }
+    : known,
   thinkingLevel: "off",
   resourceLoader,
   sessionManager: SessionManager.create(directory, join(home, "sessions")),

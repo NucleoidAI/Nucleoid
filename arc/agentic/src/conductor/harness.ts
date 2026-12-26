@@ -28,6 +28,7 @@ export const HarnessOptions = z.strictObject({
       error: "The model must be <provider>/<model>",
     })
     .default(defaultModel),
+  reasoning: z.boolean().default(false),
   config: z.string().min(1).default("agent"),
   home: z.string().min(1).nullable().default(null),
   workspace: z.string().min(1).nullable().default(null),
@@ -115,6 +116,7 @@ export abstract class HarnessConductor implements Conductor {
       conductor: harness.conductor,
       agent: options.agent ?? defaultAgent(context),
       model: options.model,
+      reasoning: options.reasoning,
     };
   }
 
@@ -139,6 +141,7 @@ export abstract class HarnessConductor implements Conductor {
             home,
             agent: this.identity.agent,
             model: options.model,
+            reasoning: options.reasoning,
           },
           this.environment(mission, home, join(workspace, "tmp")),
           (event: AgentEvent) => {

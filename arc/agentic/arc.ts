@@ -17,8 +17,8 @@ import type { Milestones } from "./src/reporting/milestones.ts";
  *
  *     arc.ts [puzzle_id] [--config <file>] [--conductor <name>]
  *            [--model <provider/model>] [--agent <name>]
- *            [--loop | --no-loop] [--only-puzzle-dataset]
- *            [--print-config] [--print-tools]
+ *            [--reasoning | --no-reasoning] [--loop | --no-loop]
+ *            [--only-puzzle-dataset] [--print-config] [--print-tools]
  *
  * The exit status is the number of cells in which the result differs from the
  * expected output, both cropped to their nonzero cells, so `0` is an exact
@@ -43,6 +43,7 @@ async function main(): Promise<number> {
       conductor: { type: "string" },
       model: { type: "string" },
       agent: { type: "string" },
+      reasoning: { type: "boolean" },
       loop: { type: "boolean" },
       "only-puzzle-dataset": { type: "boolean", default: false },
       "print-config": { type: "boolean", default: false },
@@ -67,12 +68,16 @@ async function main(): Promise<number> {
       ...file.workbench,
       loop: values.loop ?? file.workbench.loop,
     },
-    // The model and the agent are options of the conductor that takes them.
+    // The model, its reasoning and the agent are options of the conductor that
+    // takes them.
     conductor: {
       use: values.conductor ?? file.conductor.use,
       options: {
         ...file.conductor.options,
         ...(values.model === undefined ? {} : { model: values.model }),
+        ...(values.reasoning === undefined
+          ? {}
+          : { reasoning: values.reasoning }),
         ...(values.agent === undefined ? {} : { agent: values.agent }),
       },
     },

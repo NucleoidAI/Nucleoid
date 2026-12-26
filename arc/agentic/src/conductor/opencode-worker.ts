@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { join } from "node:path";
+import { readReasoning } from "./agent.ts";
 import { describe, EventReader, PROGRESS_EVENTS } from "./opencode-events.ts";
 import { report, serve, settings } from "./worker.ts";
 
@@ -23,15 +24,21 @@ const workbench = "arc";
 /** How many seconds OpenCode may take to reach the workbench. */
 const connectLimit = 30;
 
-const { config, directory, home, agent, model } = settings;
+const { config, directory, home, agent, model, reasoning } = settings;
+const { id, providerID, variant } = Model.Ref.parse(model);
 const location = { directory };
 const data: string = join(home, "data", "opencode");
 mkdirSync(data, { recursive: true });
 
 const opencode = await OpenCode.create({
-  // Only the agent's directory configures OpenCode: neither the working
-  // directory nor Claude Code's files do.
-  config: { directory: config, project: false, claude: false },
+  // Only the agent's directory and the run's settings configure OpenCode:
+  // neither the working directory nor Claude Code's files do.
+  config: {
+    directory: config,
+    project: false,
+    claude: false,
+    ...(reasoning ? { content: JSON.stringify(reasoningModel()) } : {}),
+  },
   instructions: { claude: false },
   database: { path: join(data, "opencode.db") },
   // The configuration names the model, and the agent has no files to watch.
@@ -40,7 +47,9 @@ const opencode = await OpenCode.create({
   fetch: inOrder(process.env.ARC_WORKBENCH_URL),
 });
 
-const { id, providerID, variant } = Model.Ref.parse(model);
+if (reasoning && !(await declaresModel())) {
+  throw new Error(`it does not know the model ${model}`);
+}
 const { id: sessionID } = await opencode.sessions.create({
   title,
   agent,
@@ -65,6 +74,21 @@ serve({
   },
   close: () => opencode.close(),
 });
+
+function reasoningModel(): object {
+  const body = readReasoning(config);
+  return { providers: { [providerID]: { models: { [id]: { body } } } } };
+}
+
+async function declaresModel(): Promise<boolean> {
+  const sources = await opencode.config.get({ location });
+  return sources.some(
+    (source) =>
+      source.type === "document" &&
+      source.path !== undefined &&
+      source.info.providers?.[providerID]?.models?.[id] !== undefined,
+  );
+}
 
 /**
  * Waits until OpenCode has the workbench's tools. Left to itself it waits two

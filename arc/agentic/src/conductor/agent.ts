@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import * as z from "zod";
 import { messageOf } from "../core/errors.ts";
+import { parse } from "../core/validation.ts";
 
 export interface AgentFile {
   readonly steps: number;
@@ -32,6 +34,15 @@ export function readAgent(config: string, agent: string): AgentFile {
     steps: Number(stepLimit.exec(header)?.[1] ?? Number.POSITIVE_INFINITY),
     instructions: source.replace(frontMatter, "").trim(),
   };
+}
+
+export function readReasoning(config: string): Record<string, unknown> {
+  const file: string = join(config, "reasoning.json");
+  return parse(
+    z.record(z.string(), z.unknown()),
+    JSON.parse(readFileSync(file, "utf8")),
+    file,
+  );
 }
 
 export function parseModel(model: string): { provider: string; id: string } {

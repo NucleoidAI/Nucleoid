@@ -69,14 +69,15 @@ harness runs the agent; `conductor.use` in `arc.config.json` holds
 | `bun --no-env-file run lint`                        | Checks with ESLint and Prettier                       |
 | `bun --no-env-file run format`                      | Formats with Prettier                                 |
 
-| Option                    | Meaning                                                                                        |
-| ------------------------- | ---------------------------------------------------------------------------------------------- |
-| `--config <file>`         | Another configuration file than `arc.config.json`                                              |
-| `--conductor <name>`      | Another harness: `opencode`, `pi` or `qwen-code`                                               |
-| `--model <provider/name>` | Another model, as the harness's file in `agent/` names it                                      |
-| `--agent <name>`          | Another agent file from `agent/agents/`                                                        |
-| `--loop`, `--no-loop`     | With [the loop](#the-loop) or [without it](#without-the-loop), whatever the configuration says |
-| `--only-puzzle-dataset`   | Offers the genesis examples and the puzzle's own, not all of them                              |
+| Option                          | Meaning                                                                                        |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `--config <file>`               | Another configuration file than `arc.config.json`                                              |
+| `--conductor <name>`            | Another harness: `opencode`, `pi` or `qwen-code`                                               |
+| `--model <provider/name>`       | Another model, as the harness's file in `agent/` names it                                      |
+| `--agent <name>`                | Another agent file from `agent/agents/`                                                        |
+| `--reasoning`, `--no-reasoning` | With the model's own [reasoning](#reasoning) or without it, whatever the configuration says    |
+| `--loop`, `--no-loop`           | With [the loop](#the-loop) or [without it](#without-the-loop), whatever the configuration says |
+| `--only-puzzle-dataset`         | Offers the genesis examples and the puzzle's own, not all of them                              |
 
 The solver exits with the number of cells in which the result differs from
 the expected output, at most 255, so `0` is an exact match. Both grids are
@@ -698,6 +699,7 @@ agent/
   opencode.jsonc           OpenCode: the model, the tool server, the tool policy
   pi.json                  Pi: the model
   qwen-code.json           Qwen Code: the model, the settings that leave it only the workbench
+  reasoning.json           All three: what a request asks for when the model reasons
   agents/solver.md         The agent: its instructions, its steps and its permissions
   agents/solver-without-loop.md
                            The same, for a run without the loop
@@ -782,6 +784,7 @@ tell the model something else. All three take the same options, so
 | ------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `agent`       | `null`                          | The agent file, `<config>/agents/<agent>.md`; `null` picks the one for the [loop setting](#without-the-loop) |
 | `model`       | `openrouter/qwen/qwen4-35b-a3b` | The model, `<provider>/<model>`; OpenCode also takes `#<variant>` after it                                   |
+| `reasoning`   | `false`                         | Whether the model [reasons](#reasoning) before it answers                                                    |
 | `config`      | `agent`                         | The directory with the agent files and each harness's own configuration                                      |
 | `home`        | `null`                          | Where the harness keeps its sessions and data; `null` picks `.<conductor>-home`                              |
 | `workspace`   | `null`                          | Where each run gets its working directory; `null` picks a shared system directory                            |
@@ -864,7 +867,8 @@ everything else on the machine:
 
 Each harness's file in `agent/` declares the default model with the request
 fields `static` pins: temperature `0`, `top_p` `1`, `top_k` `1`, seed `42`, no
-reasoning, and the one provider `coreweave/bf16` without fallbacks.
+reasoning, and the one provider `coreweave/bf16` without fallbacks. A run
+[with reasoning](#reasoning) replaces some of them.
 Another model needs an entry in the file of the harness that is to run it, then
 `--model`. The prices in the entry only feed the cost that the summary shows.
 OpenCode and Pi use them when OpenRouter reports no cost, and Qwen Code always.
@@ -880,6 +884,33 @@ number of model requests one message may take. Its `permissions` are for
 OpenCode alone. `solver-without-loop.md` holds the same for a run
 [without the loop](#without-the-loop). The two differ only in steps 5 to 7 of
 "How to work", so a change to anything else goes into both.
+
+### Reasoning
+
+With reasoning, the model works out a chain of thought before each answer, a
+[feature of OpenRouter](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens).
+It is off by default. `--reasoning` turns it on for one run and `"reasoning": true`
+in the conductor's options for all, with every harness; `--no-reasoning` turns it
+off again. The [ARC Benchmark](../README.md#github-actions-reporting) workflow
+offers the same choice.
+
+- **What changes.** The fields in `agent/reasoning.json` replace the model's own in
+  every request: reasoning is on, and the sampling is what the
+  [model's card](https://huggingface.co/Qwen/Qwen4-35B-A3B) recommends for it,
+  temperature `1`, `top_p` `0.95` and `top_k` `20`. With the pinned sampling, the
+  model often repeats itself until its answer is cut off, and with this one
+  [much less often](#verification). The instructions, the tools, the seed and the
+  provider stay the same.
+- **What the model sees again.** Each harness sends the reasoning of all earlier
+  answers back with the next request, so the conversation
+  [grows faster](#limits).
+- **What it costs.** Reasoning is billed as output and counts against the 65,536
+  tokens of an answer. When it was [measured](#verification), a run cost twice as
+  much and took about twice as long. The terminal and the log count the reasoning
+  apart from the output, except with Qwen Code, whose SDK counts the two together.
+- **What a run shows.** Its header and its log say that the model reasons. The
+  text of the reasoning is in neither.
+- **`attach`** refuses the option, because the agent's own program decides.
 
 ### What the model reads
 
@@ -900,12 +931,12 @@ The agent reads instructions and tool descriptions alongside JSON data:
   go on, and every answer of the workbench, with error codes and field
   paths instead of explanations.
 
-The note does more than inform. The model runs without reasoning, so the
-remarks it writes between its calls are all it works out in words. With the
-note it says before most steps what it is about to do, and it corrects a
-refused call. Without the note it only calls tools, and such a silent run often
-repeats one refused call until its turns are over. The counts are under
-[Verification](#verification).
+The note does more than inform. By default the model runs without
+[reasoning](#reasoning), so the remarks it writes between its calls are all it
+works out in words. With the note it says before most steps what it is about to
+do, and it corrects a refused call. Without the note it only calls tools, and
+such a silent run often repeats one refused call until its turns are over. The
+counts are under [Verification](#verification).
 
 The examples follow `static`'s rule for the shared few-shot context: the agent
 may read every instruction dataset, the running puzzle's own included.
@@ -1031,6 +1062,11 @@ the dataset PDF belong to the workspace, not to `agentic`.
   and the run cannot tell whether the provider bills that request. The search,
   less than a tenth of a cent, is not in it either: its usage stands in its own
   section and under `search` in the log.
+- **Long conversations.** Every request sends the whole conversation again.
+  When it grows past about 400,000 tokens, OpenCode and Qwen Code have the model
+  summarize it, with a prose prompt of their own, and go on from the summary. Pi
+  did not at 490,000. On puzzles without a dataset, OpenCode did so in 4 of 12
+  runs with [reasoning](#reasoning) and in 1 of 12 without it.
 - **Loops.** The agent only starts over when its calls repeat
   [exactly](#circles), and [the loop](#the-loop) only counts what fails in
   Nucleoid. A run that keeps trying new calls that are refused before the rules
@@ -1123,6 +1159,13 @@ Past offline checks called no model:
   logs had the same text. With each harness, two whole runs of a scripted model
   were the same too, down to the instructions and tools that the model got. With
   the loop left on, the comparison failed at once.
+- **Reasoning.** With each harness, a scripted run without
+  [reasoning](#reasoning) sent the same requests as the solver before it had the
+  option, byte for byte apart from the random names of a run: 21 with OpenCode and
+  20 each with Pi and Qwen Code. With reasoning, only `temperature`, `top_p`,
+  `top_k` and `reasoning` differed, and the last request held the reasoning of
+  every earlier answer. An unknown model and a missing or broken
+  `agent/reasoning.json` ended the run before it sent the model anything.
 - **Circles.** The recorded calls of 64 whole runs with the default model were
   played through the workbench. The limit ended all 27 runs that had not
   matched, at call 16 in the median, which would have saved 4,476 calls. Of the
@@ -1306,3 +1349,24 @@ average.
   two examples in the median. Two more runs gave a match and, on `b1948b0a`, a miss:
   the output state had the new color, the model drew the old one, and no check
   compares them.
+
+[Reasoning](#reasoning) was measured on 2026-12-26 (UTC) with the default model, the
+loop and OpenCode. 12 annotated puzzles and 12 training puzzles without a dataset,
+all drawn at random, ran once with it and once without it. A run still going after
+thirty minutes was ended, as the ARC Benchmark workflow does.
+
+- **Annotated puzzles.** With reasoning, all 12 runs matched, without it 10. A run
+  took 69 seconds in the median instead of 40 and cost $0.009 instead of $0.004.
+  With reasoning, Pi and Qwen Code matched too, in 3 runs of 3 each.
+- **Puzzles without a dataset.** With reasoning, 8 of 12 runs matched, without it 7.
+  A run took 543 seconds in the median instead of 217 and cost $0.12 instead of
+  $0.06. Three of the runs with reasoning were ended after thirty minutes, and none
+  of the others.
+- **Together**, 20 of 24 runs matched with reasoning and 17 without it. Of the 7
+  puzzles with different results, 5 were solved only with it and 2 only without it,
+  which can be chance (p = 0.45). So reasoning has not been shown to solve more
+  puzzles.
+- **The sampling.** With the pinned sampling, the model went round in circles in 7
+  of 12 long thoughts, those of more than 20,000 characters, until the answer was
+  cut off at 65,536 tokens. With the sampling of its card, it did so in 7 of 109, in
+  3 of the 24 runs.

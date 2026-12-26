@@ -8,6 +8,7 @@ export interface HostSettings {
   readonly home: string;
   readonly agent: string;
   readonly model: string;
+  readonly reasoning: boolean;
 }
 
 export type HostRequest =

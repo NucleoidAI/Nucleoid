@@ -30,6 +30,7 @@
     "options": {
       "agent": null,
       "model": "openrouter/qwen/qwen4-35b-a3b",
+      "reasoning": false,
       "config": "agent",
       "home": null,
       "workspace": null,

@@ -1,5 +1,5 @@
 name: ARC Benchmark
-run-name: ARC Benchmark ${{ inputs.version }}${{ inputs.version == 'agentic' && format(' {0} {1}', inputs.conductor, inputs.loop) || '' }}
+run-name: ARC Benchmark ${{ inputs.version }}${{ inputs.version == 'agentic' && format(' {0} {1} {2}', inputs.conductor, inputs.loop, inputs.reasoning && 'with reasoning' || 'without reasoning') || '' }}
 
 on:
   workflow_dispatch:
@@ -26,6 +26,10 @@ on:
         options:
           - with loop
           - without loop
+      reasoning:
+        description: Model reasoning, chain of thought (agentic only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,6 +38,7 @@ env:
   ARC_VERSION: ${{ inputs.version }}
   ARC_CONDUCTOR: ${{ inputs.version == 'agentic' && inputs.conductor || '' }}
   ARC_LOOP: ${{ inputs.version == 'agentic' && inputs.loop || '' }}
+  ARC_REASONING: ${{ inputs.version == 'agentic' && (inputs.reasoning && 'with reasoning' || 'without reasoning') || '' }}
   ARC_CONCURRENCY: "5"
   ARC_PUZZLES: >-
     3aa6fb7a
@@ -189,9 +194,15 @@ jobs:
             'with loop') loop_option=--loop ;;
             'without loop') loop_option=--no-loop ;;
           esac
+          reasoning_option=
+          case "$ARC_REASONING" in
+            'with reasoning') reasoning_option=--reasoning ;;
+            'without reasoning') reasoning_option=--no-reasoning ;;
+          esac
           timeout --signal=TERM --kill-after=30s 30m bun --no-env-file run "$ARC_VERSION" "$PUZZLE_ID" \
             ${ARC_CONDUCTOR:+--conductor "$ARC_CONDUCTOR"} \
             ${loop_option:+"$loop_option"} \
+            ${reasoning_option:+"$reasoning_option"} \
             > "reports/$PUZZLE_ID.log" 2>&1 || exit_code=$?
           duration=$(( SECONDS - started_at ))
           printf '%s\t%s\n' "$exit_code" "$duration" > "reports/$PUZZLE_ID.tsv"
@@ -226,7 +237,7 @@ jobs:
           fail_count=0
           not_run_count=0
           {
-            echo "## ARC Benchmark $ARC_VERSION${ARC_CONDUCTOR:+ $ARC_CONDUCTOR}${ARC_LOOP:+ $ARC_LOOP}"
+            echo "## ARC Benchmark $ARC_VERSION${ARC_CONDUCTOR:+ $ARC_CONDUCTOR}${ARC_LOOP:+ $ARC_LOOP}${ARC_REASONING:+ $ARC_REASONING}"
             echo
             echo 'PASS means an exact match; agentic first crops the expected output and the result to their nonzero cells. FAIL means a mismatch, error, or timeout. NOT RUN means no completed solver result was recorded.'
             echo

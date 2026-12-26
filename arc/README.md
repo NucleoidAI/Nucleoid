@@ -27,7 +27,8 @@ OpenCode runs the agent of `agentic`. With `--conductor pi` or
 `--conductor qwen-code`, Pi or Qwen Code runs it instead, under the
 [same settings](agentic/README.md#conductors). `--no-loop` runs it
 [without the loop](agentic/README.md#without-the-loop) that decides what follows
-a failure.
+a failure. `--reasoning` lets its model [reason](agentic/README.md#reasoning)
+before each answer, which is off by default.
 
 The ARC agents run `agentic` without asking for approval and without a limit on
 number or cost. They never run `static` on a puzzle. Both rules are in the
@@ -233,19 +234,27 @@ the default, or `static`. The `conductor` input, **Agent harness** in the form,
 picks the [harness](agentic/README.md#conductors) of `agentic`: `opencode`, the
 default, `pi` or `qwen-code`. The `loop` input, **Retry loop** in the form, runs
 `agentic` `with loop`, the default, or `without loop`, which passes
-[`--no-loop`](agentic/README.md#without-the-loop). The run's name and the heading
-of its table name all three. A run of `static` ignores the harness and the loop.
-From the command line, these start a run of the agentic solver with OpenCode, one
-with Pi, and one with OpenCode and without the loop:
+[`--no-loop`](agentic/README.md#without-the-loop). The `reasoning` input,
+**Model reasoning** in the form, is a checkbox and off by default. Ticked, it
+passes [`--reasoning`](agentic/README.md#reasoning), so the model works out a
+chain of thought before each answer. The run's name and the heading of its table
+name all four. A run of `static` ignores the harness, the loop and the
+reasoning. From the command line, these start a run of the agentic solver with
+OpenCode, one with Pi, one with OpenCode and without the loop, and one with
+OpenCode and reasoning:
 
 ```powershell
 gh workflow run arc.yml
 gh workflow run arc.yml -f conductor=pi
 gh workflow run arc.yml -f "loop=without loop"
+gh workflow run arc.yml -f reasoning=true
 ```
 
 The agentic solver allows a run one hour, so the workflow's thirty minutes end
-a longer run of it first.
+a longer run of it first. When reasoning was
+[measured](agentic/README.md#verification), 3 of 12 runs with it on puzzles
+without a dataset were still going after thirty minutes. Those on annotated
+puzzles, the only ones that the workflow lists, took three minutes at most.
 
 After every puzzle job ends, the `report` job publishes a run summary with a
 table of each puzzle's result, exit code, and elapsed seconds. `PASS` means an
@@ -4396,6 +4405,10 @@ With `--no-loop`, or `workbench.loop` set to `false`, the workbench leaves the
 loop out, again for every harness: a tool's answer follows directly, nothing is
 counted, a synthesized pair is optional, and only `submit` waits for the other
 steps. The agent then reads `agentic/agent/agents/solver-without-loop.md`.
+
+With `--reasoning`, or the conductor's option `reasoning` set to `true`, the model
+reasons before it answers a request. The steps stay the same. See
+[reasoning](agentic/README.md#reasoning).
 
 The workbench separates a grid only when the agent calls `components`, and
 `synthesize` runs Nucleoid only for a call that constructs the copies.

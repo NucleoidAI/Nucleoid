@@ -91,6 +91,7 @@ export class TerminalMilestones implements Milestones {
     conductor,
     agent,
     model,
+    reasoning = false,
     train,
     test_input_matrix,
   }: Parameter<"start">): void {
@@ -98,7 +99,12 @@ export class TerminalMilestones implements Milestones {
     this.terminal.header({
       version,
       puzzle_id,
-      agent: `${conductor} · ${agent} · ${model}`,
+      agent: [
+        conductor,
+        agent,
+        model,
+        ...(reasoning ? ["reasoning"] : []),
+      ].join(" · "),
     });
     this.terminal.puzzle({ train, testInput: test_input_matrix });
   }
@@ -675,13 +681,17 @@ export class TerminalMilestones implements Milestones {
   }
 
   summary({ difference, duration, calls, usage }: Parameter<"summary">): void {
+    const thought: string =
+      usage && usage.reasoning > 0 ? ` / ${usage.reasoning} reasoning` : "";
     const cost: string =
       usage && usage.cost > 0 ? ` · $${usage.cost.toFixed(4)}` : "";
     this.terminal.summary(difference, duration, [
       `Tool calls  ${calls}`,
       // An agent whose harness counts nothing used an unknown amount, not none.
       ...(usage
-        ? [`Tokens      ${usage.input} input / ${usage.output} output${cost}`]
+        ? [
+            `Tokens      ${usage.input} input / ${usage.output} output${thought}${cost}`,
+          ]
         : []),
     ]);
   }
