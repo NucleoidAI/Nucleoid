@@ -1,6 +1,6 @@
 //! Function, method and constructor calls.
 
-use std::mem;
+use std::{iter, mem};
 
 use indexmap::IndexMap;
 
@@ -207,6 +207,12 @@ impl Runtime {
             (self.evaluate(object, scope)?, None)
         };
 
+        if let Value::Number(number) = receiver {
+            if let Some(coercion) = Coercion::of(property, arguments.len()) {
+                return self.coerce(number, coercion, arguments, scope);
+            }
+        }
+
         match receiver {
             value if arguments.is_empty() && converts_to_text(&value, property) => {
                 Ok(Value::String(value.to_string()))
@@ -252,6 +258,18 @@ impl Runtime {
                 other.type_name()
             ))),
         }
+    }
+
+    fn coerce(
+        &mut self,
+        number: f64,
+        coercion: Coercion,
+        arguments: &[Expr],
+        scope: &mut Scope,
+    ) -> Result<Value> {
+        let bounds = self.evaluate_all(arguments, scope)?;
+        let values: Vec<Value> = iter::once(Value::Number(number)).chain(bounds).collect();
+        builtins::math(coercion.operation(), &values)
     }
 
     fn call_string_method(
@@ -389,6 +407,34 @@ fn compares_equal(receiver: &Value, property: &str) -> bool {
             receiver,
             Value::Number(_) | Value::String(_) | Value::Bool(_) | Value::List(_)
         )
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Coercion {
+    In,
+    AtLeast,
+    AtMost,
+}
+
+impl Coercion {
+    #[must_use]
+    fn of(property: &str, arity: usize) -> Option<Coercion> {
+        match (property, arity) {
+            ("coerceIn", 2) => Some(Coercion::In),
+            ("coerceAtLeast", 1) => Some(Coercion::AtLeast),
+            ("coerceAtMost", 1) => Some(Coercion::AtMost),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    fn operation(self) -> &'static str {
+        match self {
+            Coercion::In => "clamp",
+            Coercion::AtLeast => "max",
+            Coercion::AtMost => "min",
+        }
+    }
 }
 
 #[must_use]

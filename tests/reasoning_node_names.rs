@@ -420,7 +420,7 @@ fn only_the_appended_cases_write_nodes_and_they_run_every_assertion() {
         assert_eq!(matching, 1, "{title}");
     }
     assert_eq!(assertions, 42);
-    assert_eq!(cases, 1813);
+    assert_eq!(cases, 1819);
 }
 
 #[test]

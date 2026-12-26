@@ -2740,6 +2740,146 @@ statement positions; caught values and transaction recovery are unchanged.
   All accepted signatures and runtime programs remain available; no new
   closure capture or change to inherited resource/scope limitations is implied.
 
+## Kotlin coercion method aliases
+
+- [NUC 266](docs/nuc-0266.md) adds the three methods that Kotlin uses to
+  keep a number within bounds, `coerceIn(minimum, maximum)`,
+  `coerceAtLeast(minimum)` and `coerceAtMost(maximum)`, as aliases of the
+  accepted `Math.clamp`, `Math.max` and `Math.min` on numbers. No token,
+  keyword, global name, error type or message is added.
+- **Meaning.** On a number, `RECEIVER.coerceIn(A, B)` gives what
+  `Math.clamp(RECEIVER, A, B)` gives, `RECEIVER.coerceAtLeast(A)` what
+  `Math.max(RECEIVER, A)` gives and `RECEIVER.coerceAtMost(B)` what
+  `Math.min(RECEIVER, B)` gives: the receiver is the first value. The
+  bounds convert as those operations convert them, so `"6"` and `" 9 "`
+  are `6` and `9`, `[8]` is `8`, `Date(2)` is `2`, literal `null` is `0`,
+  `true` is `1`, and `"abc"`, `[1, 2]` and `{}` are `NaN`. `NaN` in the
+  receiver or a bound gives `NaN`, reversed bounds give the upper bound,
+  so `(5).coerceIn(3, 1)` is `1`, and equal bounds, the infinities and
+  signed zeros follow the same composition
+  `Math.min(Math.max(RECEIVER, A), B)`. A call of an alias is the accepted
+  operation: the same result, Undefined gate, null and deferred-read
+  assignment handling, reads, dependencies, liveness and rollback, and the
+  same reading under `.value`, `:=`, `suppose`, `why` and `affects`.
+- **Native operations.** The aliases reach the native operations directly,
+  never through the name `Math`. A state variable or a local binding such
+  as a parameter named `Math`, which `Math.clamp` follows, leaves them
+  unchanged: after `Math = {clamp: (v, low, high) -> "shadowed"}`,
+  `(5).coerceIn(0, 4)` is still `4` while `Math.clamp(5, 0, 4)` is
+  `"shadowed"`.
+- **Receivers.** A number, however it is reached, including a literal such
+  as `5.coerceIn(1, 3)` or `(-5).coerceAtLeast(0)`, a name, a property
+  such as `xs.length`, an index, a call or query result such as `f()` or
+  `xs.map(v -> v * 2)[0]`, a `.value` snapshot, a version such as `x@first`, a parameter and a property of
+  `this`, written `this.raw` or, in a class body, `.raw`. `NaN`, the
+  infinities and `-0` are numbers too.
+- **Arguments.** `coerceIn` takes exactly two arguments, and
+  `coerceAtLeast` and `coerceAtMost` exactly one. Calls take no spread
+  arguments, so a call's arguments are its argument expressions, counted
+  in each row of a call with argument rows: `x.coerceIn(1, 3; 4, 6)` is
+  `[x.coerceIn(1, 3), x.coerceIn(4, 6)]`, and a trailing comma adds none.
+  The receiver is evaluated first and then the arguments from left to
+  right, as in any method call, and their errors propagate unchanged:
+  `(5).coerceIn(1, missing)` raises
+  `ReferenceError("missing is not defined")`. A call with another number of
+  arguments keeps its accepted reading, as **Unchanged** states.
+- **Live.** A declaration or class-level rule that holds an alias depends on
+  what its receiver and its bounds read, as one holding the Math call does:
+  `level = raw.coerceIn(low, high)` follows `raw`, `low` and `high`, and
+  `$Tank.level = $Tank.raw.coerceIn(0, $Tank.size)` follows each tank's
+  `raw` and `size`. A bound that reads a missing property makes the call
+  undefined, so a declaration holds `null` until the property exists.
+  Errors roll back through the existing transaction.
+- **Per evaluation.** The receiver decides the reading each time a call is
+  evaluated. When a later write replaces a held number with another kind
+  of value, the re-evaluated call reads its name on that value, as it reads
+  any other method name: after `y = x.coerceIn(1, 3)` over a number,
+  writing `x = "a"` raises `TypeError("a.coerceIn is not a function")` and
+  rolls back, writing an object makes `y` `null`, as the object has no such
+  member, writing a number makes `y` follow it again, and writing `null`
+  makes `y` `null`.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys show
+  the call as written, so `why level` after
+  `level = raw.coerceIn(low, high)` shows the rule
+  `level = raw.coerceIn(low,high)` and `level` read from `raw`, `low` and
+  `high`. As for every method call, a negated receiver renders without its
+  parentheses, so the rule of `y = (-n).coerceAtLeast(0)` shows as
+  `y = -n.coerceAtLeast(0)`.
+- **Unchanged.** Only calls of the three names on a number with their
+  numbers of arguments change, and each raised
+  `TypeError("number.<name> is not a function")` without evaluating its
+  arguments.
+  - Strings, lists and booleans keep the error of an unknown method:
+    `TypeError("a.coerceIn is not a function")` for `"a".coerceIn(1, 3)`,
+    `TypeError("xs.coerceIn is not a function")` for a list `xs` and
+    `TypeError("boolean.coerceAtMost is not a function")` for
+    `true.coerceAtMost(1)`.
+  - Objects and instances keep their routing: a missing member stays
+    undefined, so after `o = {}`, `o.coerceIn(1, 3)` is `null`; a class's
+    own method named like an alias keeps running, and so does a callable
+    property such as `{coerceIn: (a, b) -> 42}`.
+  - A class name keeps `TypeError("P.coerceIn is not a function")`, since a
+    method call on a class reads its population. Dates keep
+    `TypeError("Date.coerceIn is not a function")`, functions
+    `TypeError("function.coerceAtLeast is not a function")` and regular
+    expressions `TypeError("coerceAtMost is not a function")`. The
+    namespaces keep their readings: `Math.coerceIn(5, 1, 3)` raises
+    `TypeError("Math.coerceIn is not a function")`,
+    `Number.coerceIn(5, 1, 3)` raises
+    `TypeError("Number.coerceIn is not a function")` and
+    `Boolean.coerceIn(5, 1, 3)` raises
+    `ReferenceError("Boolean is not defined")`.
+  - A `null` or undefined receiver stays undefined without evaluating the
+    arguments. Reads without a call stay undefined, among them
+    `x.coerceIn`, so `typeof x.coerceIn` is `"undefined"`, and
+    `x.coerceIn = 7` keeps raising
+    `TypeError("Cannot assign 'coerceIn' on number")`. Functions and
+    variables named like the aliases keep their readings,
+    `coerceIn(5, 1, 3)` keeps raising
+    `ReferenceError("coerceIn is not defined")`, `xs.map(.coerceIn)` keeps
+    reading a missing member of each item, and `x |> coerceIn` keeps
+    raising `TypeError("coerceIn is not an operation")`.
+  - Other names keep the error of an unknown method, among them
+    `CoerceIn`, `coerce_in`, `coerce` and the `clamp`, `max` and `min`
+    methods of Rust and Ruby.
+  - Other numbers of arguments keep
+    `TypeError("number.<name> is not a function")`, such as
+    `TypeError("number.coerceIn is not a function")` for `(5).coerceIn(1)`.
+    A range is one argument, since `0..<10` and `0..=10` build lists, so
+    `x.coerceIn(0..<10)` keeps that error too, and `0..10` is not a range
+    but a `SyntaxError`.
+- **Source-language differences.**
+  - Bounds are not validated: Kotlin's `coerceIn` raises
+    `IllegalArgumentException` when the minimum is greater than the
+    maximum, where reversed bounds give the upper bound here, as
+    `Math.clamp` gives it.
+  - `NaN` propagates. In Kotlin every comparison with `NaN` is false, so a
+    `NaN` bound is ignored and the other bound still applies:
+    `20.0.coerceIn(Double.NaN, 10.0)` is `10.0` and
+    `5.0.coerceIn(Double.NaN, 10.0)` is `5.0`, where
+    `(20).coerceIn(Number.NaN, 10)` and `(5).coerceIn(Number.NaN, 10)` are
+    `NaN` here. A `NaN` receiver stays `NaN` in both.
+  - Bounds convert as the Math operations convert them, so
+    `(5).coerceAtLeast("7")` is `7`, where Kotlin takes bounds of the
+    receiver's type only. Kotlin's other `Comparable` receivers, such as
+    strings, keep their accepted reading here.
+  - Kotlin's named arguments are assignments here:
+    `x.coerceIn(maximumValue = 10, minimumValue = 0)` assigns
+    `maximumValue` and `minimumValue` and passes `10` and `0` in that
+    order, so it is `Math.clamp(x, 10, 0)`, `0`, where Kotlin reorders the
+    arguments by their names.
+  - Nucleoid has one number type, and a tie between `0` and `-0` gives the
+    zero that `Math.max` or `Math.min` gives, which may differ from
+    Kotlin's.
+  - Kotlin's range overloads, such as `x.coerceIn(0..10)`, have no
+    counterpart, as **Unchanged** states.
+- The three entries beginning
+  `Nucleoid keeps a reading within live bounds with coerceIn coerceAtLeast and coerceAtMost`
+  through
+  `Nucleoid uses coerceIn in class level rules functions and lambdas and rolls back failed updates`
+  specify the executable behavior. `tests/kotlin_coercion_aliases.rs`
+  executes the rest.
+
 ## Reactive numeric interpolation
 
 - `Math.lerp(start, end, weight)` is one static numeric runtime operation.
@@ -37575,6 +37715,63 @@ b.name = "admin"
 q.y = 3
 [b.admin, admins.length, p.equals(q), [p.x, p.y].equals([q.x, q.y])]
 # return: [true,2,false,false]
+
+---
+
+# Nucleoid keeps a reading within live bounds with coerceIn coerceAtLeast and coerceAtMost
+
+reading = 140
+low = 0
+high = 100
+level = reading.coerceIn(low, high)
+floor = reading.coerceAtLeast(low)
+cap = reading.coerceAtMost(high)
+assert: [level, floor, cap], [100, 140, 100]
+reading = -20
+assert: [level, floor, cap], [0, 0, -20]
+high = 50
+reading = 70
+[level, floor, cap]
+# return: [50,70,50]
+
+---
+
+# Nucleoid coerces numbers exactly as Math.clamp Math.max and Math.min do
+
+xs = [12, -3, 5, 0.5]
+assert: xs.map(v -> v.coerceIn(0, 10)), xs.map(v -> Math.clamp(v, 0, 10))
+assert: xs.map(v -> v.coerceAtLeast(1)), xs.map(v -> Math.max(v, 1))
+assert: xs.map(v -> v.coerceAtMost(1)), xs.map(v -> Math.min(v, 1))
+x = 5
+assert: [x.coerceIn(3, 1), x.coerceIn("6", " 9 "), x.coerceAtLeast([8]), x.coerceAtMost(Date(2))], [1, 6, 8, 2]
+assert: [String(x.coerceIn(Number.NaN, 9)), String(Number.NaN.coerceAtLeast(1))], ["NaN", "NaN"]
+assert: [(1 / 0).coerceAtMost(3), (-1 / 0).coerceIn(-2, 2)], [3, -2]
+Math = {clamp: (v, low, high) -> "shadowed"}
+[x.coerceIn(0, 4), Math.clamp(x, 0, 4)]
+# return: [4,"shadowed"]
+
+---
+
+# Nucleoid uses coerceIn in class level rules functions and lambdas and rolls back failed updates
+
+class Tank
+def limit(size):
+    if size <= 0:
+        throw "a tank needs room"
+    return size
+$Tank.level = $Tank.raw.coerceIn(0, limit($Tank.size))
+small = Tank(raw=120, size=100)
+large = Tank(raw=-5, size=80)
+assert: [small.level, large.level], [100, 0]
+small.raw = 40
+def fill(tank, amount) => (tank.level + amount).coerceAtMost(tank.size)
+assert: [small.level, fill(small, 75), Tank.map(t -> t.raw.coerceAtLeast(0))], [40, 100, [40, 0]]
+try:
+    large.size = 0
+catch:
+    failure = "rolled back"
+[large.size, large.level, failure]
+# return: [80,0,"rolled back"]
 
 ---
 

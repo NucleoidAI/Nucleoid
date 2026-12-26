@@ -1,0 +1,12 @@
+{"id":"synth-266-0001","description":"coerceIn keeps a number between two bounds, as Kotlin writes it","code":"percent = 140\npercent.coerceIn(0, 100)","return":"100"}
+{"id":"synth-266-0002","description":"coerceAtLeast raises a number to a minimum","code":"count = -3\ncount.coerceAtLeast(0)","return":"0"}
+{"id":"synth-266-0003","description":"coerceAtMost lowers a number to a maximum","code":"speed = 130\nlimit = 120\nspeed.coerceAtMost(limit)","return":"120"}
+{"id":"synth-266-0004","description":"A number within its bounds stays as it is","code":"[(5).coerceIn(1, 9), (5).coerceAtLeast(2), (5).coerceAtMost(8)]","return":"[5,5,5]"}
+{"id":"synth-266-0005","description":"Reversed bounds give the upper bound, as Math.clamp gives it","code":"x = 5\nx.coerceIn(9, 1)","return":"1"}
+{"id":"synth-266-0006","description":"Bounds convert to numbers as Math.clamp, Math.max and Math.min convert them","code":"[(5).coerceIn(\"6\", \"9\"), (5).coerceAtLeast([8]), (5).coerceAtMost(true)]","return":"[6,8,1]"}
+{"id":"synth-266-0007","description":"A NaN receiver or a NaN bound gives NaN","code":"[String(Number.NaN.coerceIn(0, 10)), String((5).coerceAtLeast(Number.NaN))]","return":"[\"NaN\",\"NaN\"]"}
+{"id":"synth-266-0008","description":"A declaration that holds coerceIn follows its receiver and its bounds","code":"level = 12\nhigh = 10\nshown = level.coerceIn(0, high)\nhigh = 8\nlevel = 9\nshown","return":"8"}
+{"id":"synth-266-0009","description":"A class-level rule keeps each instance's reading within bounds","code":"class Gauge\n$Gauge.shown = $Gauge.raw.coerceIn(0, 100)\nGauge(raw=-5)\nGauge(raw=150)\nGauge.map(g -> g.shown)","return":"[0,100]"}
+{"id":"synth-266-0010","description":"coerceAtLeast inside a map lambda floors every item at zero","code":"[3, -2, 7, -9].map(v -> v.coerceAtLeast(0))","return":"[3,0,7,0]"}
+{"id":"synth-266-0011","description":"The aliases do not read the name Math, so a Math variable changes only the Math calls","code":"Math = {max: (a, b) -> \"shadowed\"}\n[(5).coerceAtLeast(7), Math.max(5, 7)]","return":"[7,\"shadowed\"]"}
+{"id":"synth-266-0012","description":"A failed update through coerceIn rolls back","code":"def limit(v) => v > 0 ? v : throw \"no room\"\nsize = 10\nlevel = (15).coerceIn(0, limit(size))\ntry:\n    size = 0\nexcept:\n    r = \"rolled back\"\n[size, level, r]","return":"[10,10,\"rolled back\"]"}

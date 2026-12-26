@@ -3773,6 +3773,33 @@ s2.scanned = [5]
   See [NUC 261](nuc-0261.md) and the
   [root contract](../nucleoid.spec.md#equals-method-aliases).
 
+## Kotlin coercion method aliases
+
+**Coercion names keep every drone's reserve charge within live limits**
+
+```nuc
+class Drone
+minimum = 20
+$Drone.reserve = $Drone.charge.coerceIn(minimum, 100)
+$Drone.spare = ($Drone.charge - minimum).coerceAtLeast(0)
+scout = Drone(charge=12)
+carrier = Drone(charge=140)
+assert: [scout.reserve, scout.spare, carrier.reserve, carrier.spare], [20, 0, 100, 120]
+minimum = 30
+scout.charge = 45
+[scout.reserve, scout.spare, carrier.spare]
+# return: [45,15,110]
+```
+
+- `$Drone.reserve` keeps each drone's charge between the minimum and 100,
+  and `$Drone.spare` keeps what it holds above the minimum, never less
+  than zero.
+- The class-level rules are declarations, so raising the minimum and
+  charging the scout coerce both drones again: the carrier's spare charge
+  falls to 110 and the scout's reserve rises to 45. See
+  [NUC 266](nuc-0266.md) and the
+  [root contract](../nucleoid.spec.md#kotlin-coercion-method-aliases).
+
 ## Initializing constructor parameters
 
 **Initializing parameters keep a fleet's service schedule live**

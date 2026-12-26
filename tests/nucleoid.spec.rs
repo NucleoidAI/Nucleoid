@@ -23299,6 +23299,85 @@ q.y = 3
 # return: [true,2,false,false]"#);
 }
 
+/// Nucleoid keeps a reading within live bounds with coerceIn coerceAtLeast and coerceAtMost
+#[rustfmt::skip]
+#[test]
+fn keeps_a_reading_within_live_bounds_with_coercein_coerceatleast_and_coerceatmost() {
+    runner()("reading = 140\nlow = 0\nhigh = 100\nlevel = reading.coerceIn(low, high)\nfloor = reading.coerceAtLeast(low)\ncap = reading.coerceAtMost(high)\nassert: [level, floor, cap], [100, 140, 100]\nreading = -20\nassert: [level, floor, cap], [0, 0, -20]\nhigh = 50\nreading = 70\n[level, floor, cap]\n# return: [50,70,50]");
+    let mut run = runner();
+    run("reading = 140");
+    run("low = 0");
+    run("high = 100");
+    run("level = reading.coerceIn(low, high)");
+    run("floor = reading.coerceAtLeast(low)");
+    run("cap = reading.coerceAtMost(high)");
+    assert_eq!(run("[level, floor, cap]"), serde_json::json!([100, 140, 100]));
+    run("reading = -20");
+    assert_eq!(run("[level, floor, cap]"), serde_json::json!([0, 0, -20]));
+    run("high = 50");
+    run("reading = 70");
+    run(r#"[level, floor, cap]
+
+# return: [50,70,50]"#);
+}
+
+/// Nucleoid coerces numbers exactly as Math.clamp Math.max and Math.min do
+#[rustfmt::skip]
+#[test]
+fn coerces_numbers_exactly_as_math_clamp_math_max_and_math_min_do() {
+    runner()("xs = [12, -3, 5, 0.5]\nassert: xs.map(v -> v.coerceIn(0, 10)), xs.map(v -> Math.clamp(v, 0, 10))\nassert: xs.map(v -> v.coerceAtLeast(1)), xs.map(v -> Math.max(v, 1))\nassert: xs.map(v -> v.coerceAtMost(1)), xs.map(v -> Math.min(v, 1))\nx = 5\nassert: [x.coerceIn(3, 1), x.coerceIn(\"6\", \" 9 \"), x.coerceAtLeast([8]), x.coerceAtMost(Date(2))], [1, 6, 8, 2]\nassert: [String(x.coerceIn(Number.NaN, 9)), String(Number.NaN.coerceAtLeast(1))], [\"NaN\", \"NaN\"]\nassert: [(1 / 0).coerceAtMost(3), (-1 / 0).coerceIn(-2, 2)], [3, -2]\nMath = {clamp: (v, low, high) -> \"shadowed\"}\n[x.coerceIn(0, 4), Math.clamp(x, 0, 4)]\n# return: [4,\"shadowed\"]");
+    let mut run = runner();
+    run("xs = [12, -3, 5, 0.5]");
+    {
+        let actual = run("xs.map(v -> v.coerceIn(0, 10))");
+        let expected = run("(xs.map(v -> Math.clamp(v, 0, 10)))");
+        assert_eq!(actual, expected);
+    }
+    {
+        let actual = run("xs.map(v -> v.coerceAtLeast(1))");
+        let expected = run("(xs.map(v -> Math.max(v, 1)))");
+        assert_eq!(actual, expected);
+    }
+    {
+        let actual = run("xs.map(v -> v.coerceAtMost(1))");
+        let expected = run("(xs.map(v -> Math.min(v, 1)))");
+        assert_eq!(actual, expected);
+    }
+    run("x = 5");
+    assert_eq!(run(r#"[x.coerceIn(3, 1), x.coerceIn("6", " 9 "), x.coerceAtLeast([8]), x.coerceAtMost(Date(2))]"#), serde_json::json!([1, 6, 8, 2]));
+    assert_eq!(run("[String(x.coerceIn(Number.NaN, 9)), String(Number.NaN.coerceAtLeast(1))]"), serde_json::json!(["NaN", "NaN"]));
+    assert_eq!(run("[(1 / 0).coerceAtMost(3), (-1 / 0).coerceIn(-2, 2)]"), serde_json::json!([3, -2]));
+    run(r#"Math = {clamp: (v, low, high) -> "shadowed"}"#);
+    run(r#"[x.coerceIn(0, 4), Math.clamp(x, 0, 4)]
+
+# return: [4,"shadowed"]"#);
+}
+
+/// Nucleoid uses coerceIn in class level rules functions and lambdas and rolls back failed updates
+#[rustfmt::skip]
+#[test]
+fn uses_coercein_in_class_level_rules_functions_and_lambdas_and_rolls_back_failed_updates() {
+    let mut run = runner();
+    run(r#"class Tank
+def limit(size):
+    if size <= 0:
+        throw "a tank needs room"
+    return size
+$Tank.level = $Tank.raw.coerceIn(0, limit($Tank.size))
+small = Tank(raw=120, size=100)
+large = Tank(raw=-5, size=80)
+assert: [small.level, large.level], [100, 0]
+small.raw = 40
+def fill(tank, amount) => (tank.level + amount).coerceAtMost(tank.size)
+assert: [small.level, fill(small, 75), Tank.map(t -> t.raw.coerceAtLeast(0))], [40, 100, [40, 0]]
+try:
+    large.size = 0
+catch:
+    failure = "rolled back"
+[large.size, large.level, failure]
+# return: [80,0,"rolled back"]"#);
+}
+
 /// Nucleoid computes floating point absolute values with fabs
 #[rustfmt::skip]
 #[test]

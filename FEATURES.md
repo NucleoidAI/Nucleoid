@@ -2307,6 +2307,36 @@ chosen.push("sms")
   call with no argument, or with two, keeps the error of an unknown method.
   See the [root contract](nucleoid.spec.md#equals-method-aliases).
 
+## Kotlin coercion method aliases
+
+**Coercion names keep a game's health bar and speed within live limits**
+
+```nuc
+health = 130
+maxHealth = 100
+speed = -4
+shown = health.coerceIn(0, maxHealth)
+moving = speed.coerceAtLeast(0)
+capped = (speed * 3).coerceAtMost(10)
+assert: [shown, moving, capped], [100, 0, -12]
+maxHealth = 150
+speed = 5
+[shown, moving, capped]
+# return: [130,5,10]
+```
+
+- [NUC 266](docs/nuc-0266.md) adds Kotlin's `coerceIn(minimum, maximum)`,
+  `coerceAtLeast(minimum)` and `coerceAtMost(maximum)` to numbers, as
+  names of the accepted `Math.clamp(value, minimum, maximum)`,
+  `Math.max(value, minimum)` and `Math.min(value, maximum)`, with the
+  number as the value.
+- `shown`, `moving` and `capped` are declarations, so the raised maximum
+  and the new speed coerce again: the health bar shows all 130 points once
+  the maximum allows it. Reversed bounds give the upper bound and a `NaN`
+  bound gives `NaN`, as in the Math operations, and a call with another
+  number of arguments keeps the error of an unknown method. See the
+  [root contract](nucleoid.spec.md#kotlin-coercion-method-aliases).
+
 ## Initializing constructor parameters
 
 **Constructor parameters can assign the properties they name**

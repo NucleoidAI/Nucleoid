@@ -280,7 +280,7 @@ fn only_the_new_cases_hold_a_suite_and_they_run_every_assertion() {
         assert_eq!(matching, 1, "{title}");
     }
     assert_eq!((written, assertions), (6, 4));
-    assert_eq!(cases, 1823);
+    assert_eq!(cases, 1829);
 }
 
 #[test]

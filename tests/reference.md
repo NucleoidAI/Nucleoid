@@ -2643,6 +2643,20 @@ roles.push("editor")
 [admin, editor, roles.length.equals(2)]
 # return: [true,true,true]
 ---
+# Nucleoid keeps a thermostat setpoint within live limits with coerceIn
+
+requested = 30
+minimum = 16
+maximum = 26
+setpoint = requested.coerceIn(minimum, maximum)
+heating = setpoint.coerceAtLeast(20)
+cooling = setpoint.coerceAtMost(22)
+assert: [setpoint, heating, cooling], [26, 26, 22]
+requested = 12
+maximum = 24
+[setpoint, heating, cooling]
+# return: [16,20,16]
+---
 # Nucleoid initializes properties from constructor parameters
 
 class Point(this.x, this.y)

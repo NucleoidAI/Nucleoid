@@ -256,7 +256,7 @@ fn no_earlier_document_case_writes_a_depth_stage() {
         with_depth += usize::from(uses);
     }
     assert_eq!(with_depth, 13);
-    assert_eq!(cases, 1813);
+    assert_eq!(cases, 1819);
 }
 
 #[test]

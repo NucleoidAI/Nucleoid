@@ -4676,7 +4676,7 @@ assert(copied, -3)
 | --- | --- |
 | `Object` | `Object()` -- a plain object, not an instance of any type |
 | `Boolean` | `Boolean(value)`; instance `toString()`, `ToString()` and `to_string()`, exactly `String(value)` ([NUC 219](nuc-0219.md)); instance `equals(other)` and `Equals(other)`, exactly `value === other` ([NUC 261](nuc-0261.md)) |
-| `Number` | `Number.MAX_INTEGER`; instance `toString()`, `ToString()` and `to_string()`, exactly `String(number)` ([NUC 219](nuc-0219.md)); instance `equals(other)` and `Equals(other)`, exactly `number === other` ([NUC 261](nuc-0261.md)) |
+| `Number` | `Number.MAX_INTEGER`; instance `toString()`, `ToString()` and `to_string()`, exactly `String(number)` ([NUC 219](nuc-0219.md)); instance `equals(other)` and `Equals(other)`, exactly `number === other` ([NUC 261](nuc-0261.md)); instance `coerceIn(lower, upper)`, `coerceAtLeast(lower)` and `coerceAtMost(upper)`, exactly `Math.clamp(number, lower, upper)`, `Math.max(number, lower)` and `Math.min(number, upper)` ([NUC 266](nuc-0266.md)) |
 | `Math` | `pow`, `sqrt`, `floor`, `round`, `max`, `min`, `clamp` ([NUC 21](nuc-0021.md)), `lerp` ([NUC 22](nuc-0022.md)), `saturate` ([NUC 23](nuc-0023.md)), `smoothstep(lower, upper, value)` (accepted [NUC 33](nuc-0033.md)), `smootherstep(lower, upper, value)` (accepted [NUC 35](nuc-0035.md)), `remap(start, end, targetStart, targetEnd, value)` (accepted [NUC 39](nuc-0039.md)), `copySign(value, sign)` ([NUC 142](nuc-0142.md)), `hypot(value, ...)` ([NUC 159](nuc-0159.md)) |
 | `String` | `String.fromCharCode`; instance `charAt`, `length`, `lower`, `trim` and `strip`, their C# alias `Trim()` ([NUC 160](nuc-0160.md)), the one-sided trims `trimStart()` and `trimEnd()` ([NUC 253](nuc-0253.md)), `replace`, `replaceAll` (accepted [NUC 42](nuc-0042.md)), `repeat`, `split`, `padStart` and `padEnd` ([NUC 111](nuc-0111.md)), their padding aliases `rjust` and `PadLeft` of `padStart` and `ljust` and `PadRight` of `padEnd` ([NUC 157](nuc-0157.md)), Python's `startswith`, `endswith` and `join(items)`, with the separator as the receiver ([NUC 110](nuc-0110.md)), Rust's `starts_with(prefix)` and `ends_with(suffix)` ([NUC 132](nuc-0132.md)), Swift's `hasPrefix(prefix)` and `hasSuffix(suffix)` ([NUC 186](nuc-0186.md)), the size and emptiness methods `length()`, `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the case conversion aliases `uppercase()`, `to_uppercase()` and `uppercased()` of `toUpperCase()`, and `lowercase()`, `to_lowercase()` and `lowercased()` of `toLowerCase()` ([NUC 118](nuc-0118.md)), the reversals `reverse()` and `reversed()`, exactly `text[::-1]` ([NUC 131](nuc-0131.md)), the character lists `chars()`, `toCharArray()` and `ToCharArray()`, exactly `text.split("")` without an argument ([NUC 225](nuc-0225.md)), and the conversions `toString()`, `ToString()` and `to_string()`, exactly `String(text)` ([NUC 219](nuc-0219.md)); the equality aliases `equals(other)` and `Equals(other)`, exactly `text === other` ([NUC 261](nuc-0261.md)) |
 | `Date` | `Date()`, `Date(string)`, `Date(number)`, `Date.now()`, `Date.parse()`; instance `getTime`, `getYear`, `toDateString` |
@@ -5446,6 +5446,53 @@ assert(bounded, 8)
   behavior; [NUC 21](nuc-0021.md) explains the deliberately ordered contract.
 
 Full detail: [NUC 10](nuc-0010.md).
+
+### Kotlin coercion method aliases
+
+```
+requested = 30
+minimum = 16
+maximum = 26
+setpoint = requested.coerceIn(minimum, maximum)
+heating = setpoint.coerceAtLeast(20)
+cooling = setpoint.coerceAtMost(22)
+assert: [setpoint, heating, cooling], [26, 26, 22]
+requested = 12
+maximum = 24
+[setpoint, heating, cooling]
+```
+
+- [NUC 266](nuc-0266.md) adds Kotlin's `coerceIn(minimum, maximum)`,
+  `coerceAtLeast(minimum)` and `coerceAtMost(maximum)` to numbers, as names
+  of the accepted `Math.clamp(value, minimum, maximum)`,
+  `Math.max(value, minimum)` and `Math.min(value, maximum)`: the receiver
+  is the value, and the bounds convert, propagate `NaN` and give the upper
+  bound when reversed, as those operations do.
+- `coerceIn` takes exactly two arguments, and `coerceAtLeast` and
+  `coerceAtMost` exactly one. Another number of arguments keeps the error
+  of an unknown method, and so does `x.coerceIn(0..<10)`, since a range is
+  one list. `setpoint`, `heating` and `cooling` are declarations, so the
+  new request and the lower maximum coerce again, and the last line holds
+  `[16, 20, 16]`.
+- A call of an alias is the accepted operation: the same result, reads,
+  liveness and rollback. It does not read the name `Math`, so a variable
+  named `Math` changes `Math.clamp` calls but never `coerceIn`. Calls
+  render as written: after `setpoint = requested.coerceIn(minimum, maximum)`,
+  the rule that `why` shows is
+  `setpoint = requested.coerceIn(minimum,maximum)`.
+- Only numbers change. Objects and instances keep their routing, so a
+  class's own `coerceIn` method still runs and a missing member still reads
+  undefined; strings, lists, booleans, class names, dates, functions and
+  regular expressions keep their errors; and reads such as `x.coerceIn`
+  without a call stay undefined.
+- These are Kotlin's names with Nucleoid's Math operations: reversed bounds
+  give the upper bound, where Kotlin raises `IllegalArgumentException`, and
+  a `NaN` bound gives `NaN`, where Kotlin ignores it.
+- This is the executable entry
+  `Nucleoid keeps a thermostat setpoint within live limits with coerceIn`
+  in `tests/reference.md`. The
+  [root contract](../nucleoid.spec.md#kotlin-coercion-method-aliases) and
+  its three entries define the results, liveness and rollback.
 
 ### Numeric interpolation keeps endpoints and weights live
 
@@ -9640,6 +9687,9 @@ text.chars()  text.toCharArray()       Rust, Ruby, Java and Kotlin spellings: ex
 text.ToCharArray()                     C# spelling: exactly text.split(""); a call with an argument keeps its error (NUC 225)
 items.mean()  Name.mean(f)             NumPy and pandas spellings: exactly items.average(), Name.average(f) (NUC 239)
 items.prod(f)  items.unique()          NumPy and pandas spellings: exactly items.product(f), items.distinct(); unique(f) is distinct(f) (NUC 239)
+value.coerceIn(lower, upper)           Kotlin spelling on numbers: exactly Math.clamp(value, lower, upper), with two arguments only (NUC 266)
+value.coerceAtLeast(lower)             Kotlin spelling on numbers: exactly Math.max(value, lower), with one argument only (NUC 266)
+value.coerceAtMost(upper)              Kotlin spelling on numbers: exactly Math.min(value, upper), with one argument only (NUC 266)
 mode of items  sum of Name.map(f)      noun query: exactly items.mode(), Name.map(f).sum() (NUC 75)
 sum of items ** 2                      a noun query applies to the whole power: sum of (items ** 2) (NUC 75)
 
