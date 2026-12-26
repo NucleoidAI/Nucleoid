@@ -29,6 +29,8 @@ const NOTHING_TO_UNDO: &str = "Nothing to undo.";
 
 const LOAD: &str = ".load";
 
+const TRACE: &str = ".trace";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Load {
     Usage,
@@ -175,6 +177,7 @@ fn repl_command(
         ".dot" => logic_graph::print_dot(runtime),
         _ if command.starts_with(".json") => update_repl_setting(command, ".json", json),
         _ if command.starts_with(".graph") => update_repl_setting(command, ".graph", graph),
+        _ if command.starts_with(TRACE) => update_trace_setting(command, runtime),
         _ => {
             if let Some(load) = Load::parse(command) {
                 load_file(runtime, undo, command, &load, *json, *graph);
@@ -277,6 +280,12 @@ fn update_repl_setting(command: &str, name: &str, setting: &mut bool) {
     }
 }
 
+fn update_trace_setting(command: &str, runtime: &mut Runtime) {
+    let mut traces = runtime.error_traces();
+    update_repl_setting(command, TRACE, &mut traces);
+    runtime.set_error_traces(traces);
+}
+
 pub(super) fn setting_value(argument: &str, current: bool) -> Option<bool> {
     match argument {
         "" => Some(!current),
@@ -292,6 +301,7 @@ fn print_repl_help() {
 .help            Show this help
 .json [on|off]   Toggle JSON result output
 .graph [on|off]  Toggle logic graph output
+.trace [on|off]  Toggle error traces
 .state           List the variables and instances in runtime state
 .dot             Print the logic graph as a Graphviz DOT digraph
 .save FILE       Save the inputs that changed runtime state to a file

@@ -44368,10 +44368,11 @@ assert(solo.map(s -> s.node), ["alone"])
     run, so the session starts on an empty runtime.
 - **Settings.** `--max-steps N`, `--now TIME` and
   [`--error-trace`](#error-traces) configure the runtime, so they apply to
-  every source's run and to every submission of the session; `.clear`
-  clears the run's state and keeps them. The session's `.json` and
-  `.graph` settings start from `--json` and `--graph`, as they do without a
-  source.
+  every source's run and to every submission of the session, the traces
+  until [`.trace`](#interactive-error-trace-toggle) changes them; `.clear`
+  clears the run's state and keeps them. The session's `.json`, `.graph`
+  and `.trace` settings start from `--json`, `--graph` and
+  `--error-trace`, as they do without a source.
 - **Exit status.** The invocation exits with status 1 when the run fails, as
   `nucleoid FILE` would exit with status 1, whatever the session does.
   Otherwise it exits with the session's status: 0 when the session ends at
@@ -44451,9 +44452,9 @@ assert(solo.map(s -> s.node), ["alone"])
   `.save` writes, which follows the state as
   [interactive session saving](#interactive-session-saving) specifies.
   The transcript and the output
-  already printed, the input history, the `.json`, `.table` and `.graph`
-  settings, the editor and chat modes, `--max-steps`, `--now`,
-  [`--error-trace`](#error-traces) and the
+  already printed, the input history, the `.json`, `.table`, `.graph` and
+  [`.trace`](#interactive-error-trace-toggle) settings, the editor and chat
+  modes, `--max-steps`, `--now` and the
   executed-assertion count stay as they are. A failed assertion is
   reported with the input that ran it; `.undo` neither reports it again
   nor withdraws it. `.undo` runs no source and reads no clock: a value an
@@ -44563,9 +44564,9 @@ assert(solo.map(s -> s.node), ["alone"])
   `.undo` as `c, b` again.
 - **What it keeps.** As for `.undo`, nothing else changes, apart from the
   program that `.save` writes. The transcript and the output already
-  printed, the input history, the `.json`, `.table` and `.graph`
-  settings, the editor and chat modes, `--max-steps`, `--now`,
-  [`--error-trace`](#error-traces) and the
+  printed, the input history, the `.json`, `.table`, `.graph` and
+  [`.trace`](#interactive-error-trace-toggle) settings, the editor and chat
+  modes, `--max-steps`, `--now` and the
   executed-assertion count stay as they are, and a failed assertion is
   not reported again. `.redo` runs no source, reads no clock and reads no
   file: a value an input read from the clock comes back as the input read
@@ -45080,8 +45081,9 @@ assert(solo.map(s -> s.node), ["alone"])
   - It applies to every run of the command line, of file arguments, one or
     several, [JSON fact sources](#json-fact-sources) included, of `--stdin`
     and of `-e` texts, and to the run that `-i` performs before its session.
-  - It applies to every input of the line REPL and of the workspace, and to
-    every `.load`, the session after `-i` included.
+  - In the line REPL and the workspace, the session after `-i` included, it
+    turns on the traces of every input and every `.load` from the start,
+    until [`.trace`](#interactive-error-trace-toggle) turns them off.
   - With `--check` nothing runs, so the option is accepted and has no
     effect.
   - Given twice, it is clap's usage error
@@ -45209,7 +45211,8 @@ assert(solo.map(s -> s.node), ["alone"])
   levels, as before.
 - **Sessions.** The line REPL prints the text form on standard error, and the
   workspace shows it inside the error's block, also while results are shown as
-  JSON. No command, help text or completion changes.
+  JSON. [`.trace`](#interactive-error-trace-toggle) turns the traces on or off
+  for the inputs that follow.
 - **Examples.**
   - After `class Room(this.temp)`, `every Room.hot = .temp > 30`,
     `if any Room.hot: throw "too hot"` and `lab = Room(25)`, the statement
@@ -45259,6 +45262,103 @@ assert(solo.map(s -> s.node), ["alone"])
   `--error-trace` was the usage error
   `error: unexpected argument '--error-trace' found` with exit status 2. No
   syntax, keyword, lexer token, built-in or dependency is added.
+
+## Interactive error trace toggle
+
+- [NUC 273](docs/nuc-0273.md) adds the `.trace` command to both interactive
+  front ends, the full-screen workspace and the line REPL. `.trace on` and
+  `.trace off` turn the [error traces](#error-traces) of the inputs that
+  follow on and off, and a bare `.trace` turns them off when they are on and
+  on when they are off.
+- **The setting.** `.trace` sets the runtime's trace, the one that
+  `--error-trace` sets before the session starts and that
+  `Runtime::set_error_traces` sets in the library. A session starts with
+  the setting of `--error-trace`: off without the option and on with it,
+  the session after `-i` included. The setting applies from the next input
+  on, to every input and every `.load`, until `.trace` changes it again.
+- **Replies.** `.trace on` replies `trace on.` and `.trace off` replies
+  `trace off.`, also when the trace already was so, and a bare `.trace`
+  replies with the setting that it leaves. The line REPL prints the reply
+  on standard output, as it prints those of `.json` and `.graph`, in plain
+  text whatever `.json` says, and no graph follows it. The workspace adds
+  one transcript entry, in either mode, whose source is the command's line
+  and which shows the reply as a message, not as an error, without
+  diagnostics.
+- **What it reports.** After `.trace on`, every input and every `.load` of
+  the session reports exactly what it reports in a session that started
+  with `--error-trace`, and after `.trace off` exactly what it reports in a
+  session without the option: the same lines, on the same streams, in the
+  same order. A rule that a failed input left in the queue is traced as the
+  setting stands when the input that evaluates it runs, whatever it was when
+  the rule was queued. Output already printed and transcript entries
+  already shown keep their text.
+- **What it changes.** Only the reports of the errors that the following
+  inputs raise. Evaluation, results, what a `catch` binds, the rollback of a
+  failed input, step counts, positions, messages, standard output apart
+  from the reply, the session's exit status, and the run that `-i` performs
+  before the session, which follows `--error-trace` alone, stay as they
+  are. An error that has no trace under the option has none either way: a
+  syntax error of an input that does not compile, a failed assertion, and
+  an error that the running statement raises itself, such as
+  `Step limit exceeded` in a loop at the top level. `--error-format json`
+  changes nothing in a session, which prints the text form.
+- **Session history.** `.trace` changes neither the state, nor the graph,
+  nor the program that `.save` writes, and it makes no undo step: `.undo`
+  right after it undoes the input before it, and it keeps the steps that
+  `.redo` can bring back. `.clear`, `.undo`, `.redo`, `.load` and `.save`
+  keep the setting, and the input history keeps the line, as it keeps every
+  command.
+- **Spelling.** `.trace` takes `on`, `off` or nothing. Whitespace around the
+  command and between it and its argument is ignored, as in
+  `  .trace   on  ` or with a tab between them. Any other argument, as in
+  `.trace yes`, `.trace ON` or `.trace on off`, makes the usage error
+  `Usage: .trace [on|off]`, which changes nothing: the line REPL prints it
+  on standard error and the workspace shows it as an error. As for `.json`
+  and `.graph`, the two front ends read the rest of the line differently:
+  - the line REPL takes every command line that begins with `.trace` as the
+    command, so `.tracex`, `.traces` and `.trace:on` make the usage error
+    too;
+  - the workspace takes the first word of the line, so `.tracex` and
+    `.trace:on` are unknown commands.
+
+  Commands are case-sensitive, so `.Trace` and `.TRACE on` are unknown
+  commands in both front ends. While a multi-line block is pending in the
+  line REPL, a `.trace` line belongs to the block, as every command line
+  does, and a workspace input of several lines is source. A `.trace` line
+  in a file that `.load` or `-i` runs is source too, a syntax error.
+- **Examples.**
+  - After `class Room(this.temp)`, `every Room.hot = .temp > 30`,
+    `if any Room.hot: throw "too hot"` and `lab = Room(25)` in a session
+    without `--error-trace`, `lab.temp = 35` prints
+    `too hot (line 1, column 1)` alone. After `.trace on`, which replies
+    `trace on.`, the same input prints `too hot (line 1, column 1)`,
+    `  in if($Room.hot)@lab`,
+    `  after lab.hot = true ($Room.hot = $Room.temp>30)` and
+    `  after lab.temp = 35.0`. After `.trace off`, or a bare `.trace`, which
+    reply `trace off.`, it prints the first line alone again.
+  - In the session that `nucleoid -i --error-trace rooms.nuc` opens, for a
+    `rooms.nuc` that holds those four statements, `lab.temp = 35` prints the
+    error with its three steps. A bare `.trace` replies `trace off.`, and
+    `lab.temp = 35` then prints the error alone.
+- **Help and completion.** `.help` lists
+  `.trace [on|off]  Toggle error traces` right after the `.graph [on|off]`
+  line in both front ends, and every other line keeps its text and place.
+  The workspace completes `.trace` from `.tr`, `.tra` and `.trac`, and
+  offers it after `.table` among the commands that it completes from `.`
+  and `.t`; `.t` still completes `.table`.
+- A session that never types `.trace` prints what it printed, apart from
+  the line that `.help` gains and the workspace's completion of `.trace`.
+  In a session that types it, every other input prints what it prints in
+  the same session without its `.trace` lines, started with the setting in
+  force when the input runs. At the accepted revision every command line of
+  the line REPL that begins with `.trace`, outside a pending block, and
+  every workspace input of one line whose first word is `.trace`, was an
+  unknown command, such as
+  `Unknown command '.trace on'. Type .help for commands.`, printed on
+  standard error by the line REPL and shown as an error by the workspace.
+  No syntax, keyword, lexer token, built-in, command-line option, library
+  API or dependency is added, and everything that the binary prints outside
+  an interactive session stays as it is.
 
 ## State output after runs
 

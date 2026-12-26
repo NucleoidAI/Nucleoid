@@ -272,7 +272,9 @@ impl App {
             }
             ".state" if words.next().is_none() => Output::listing(runtime),
             ".dot" if words.next().is_none() => Output::digraph(runtime),
-            name @ (".json" | ".table" | ".graph") => self.setting(name, command),
+            name @ (".json" | ".table" | ".graph" | ".trace") => {
+                self.setting(name, command, runtime)
+            }
             _ => Output::Error(format!(
                 "Unknown command '{}'. Type .help for commands.",
                 output::visible(command, false)
@@ -280,11 +282,12 @@ impl App {
         })
     }
 
-    fn setting(&mut self, name: &str, command: &str) -> Output {
+    fn setting(&mut self, name: &str, command: &str, runtime: &mut Runtime) -> Output {
         let argument = command.strip_prefix(name).unwrap_or_default().trim();
         let current = match name {
             ".json" => self.view == View::Json,
             ".table" => self.view == View::Table,
+            ".trace" => runtime.error_traces(),
             _ => self.graph,
         };
         let Some(enabled) = crate::interactive::setting_value(argument, current) else {
@@ -294,6 +297,7 @@ impl App {
             ".json" if enabled => self.set_view(View::Json),
             ".table" if enabled => self.set_view(View::Table),
             ".graph" => self.graph = enabled,
+            ".trace" => runtime.set_error_traces(enabled),
             _ if current => self.set_view(View::Text),
             _ => {}
         }

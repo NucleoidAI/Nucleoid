@@ -2846,3 +2846,244 @@ fn a_loaded_file_shows_its_trace_and_clearing_keeps_the_setting() {
         "a\\tb (line 1, column 1)\n  in if(x!=0)\n  after x = \"c\\td\""
     );
 }
+
+const TRACE_HELP: &str = ".trace [on|off]  Toggle error traces";
+const TRACE_KINDS: [&str; 8] = [
+    "lab.temp = 35",
+    "lab.temp = 20",
+    "x = [1,, 2]",
+    "assert(lab.temp, 99)",
+    "y = missing",
+    "try:\n    lab.temp = 40\ncatch e:\n    e",
+    "lab.temp",
+    "lab.temp = 36",
+];
+const QUEUED_RULE: [&str; 12] = [
+    "class Room(temp):\n    if temp > 30: throw \"too hot\"\n    this.temp = temp",
+    "class Hall(this.seats)",
+    "main = Hall(3)",
+    "class Yard()",
+    "every Yard.seats = 5",
+    "limit = 10",
+    "def low() => limit.value < 5",
+    "lab = Room(20)",
+    "def ask(steps):\n    if low(): throw \"asked\"\n    return steps.length",
+    "known = ask(why lab)",
+    "limit = 1",
+    "lab = Room(35)",
+];
+
+#[derive(Debug, PartialEq, Eq)]
+struct Shown {
+    source: String,
+    views: Vec<(String, bool)>,
+    diagnostics: String,
+}
+
+fn shown(entry: &Entry) -> Shown {
+    Shown {
+        source: entry.source.clone(),
+        views: View::ALL
+            .into_iter()
+            .map(|view| {
+                (
+                    entry.output.text(view).to_owned(),
+                    entry.output.is_error(view),
+                )
+            })
+            .collect(),
+        diagnostics: entry.diagnostics.clone(),
+    }
+}
+
+fn shown_session(inputs: &[&str], traced: bool) -> Vec<Shown> {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    runtime.set_error_traces(traced);
+    for input in inputs {
+        run(&mut app, &mut runtime, input);
+    }
+    app.entries.iter().map(shown).collect()
+}
+
+#[test]
+fn trace_turns_the_traces_of_the_following_inputs_on_and_off_in_both_modes() {
+    for mode in [Mode::Editor, Mode::Chat] {
+        let mut app = App::new(false, false);
+        app.set_mode(mode);
+        let mut runtime = Runtime::new();
+        run(&mut app, &mut runtime, ROOMS);
+        for (command, reply, traced) in [
+            (".trace on", "trace on.", true),
+            (".trace on", "trace on.", true),
+            (".trace", "trace off.", false),
+            (".trace", "trace on.", true),
+            (".trace off", "trace off.", false),
+            (".trace off", "trace off.", false),
+            ("  .trace   on  ", "trace on.", true),
+            (".trace\toff", "trace off.", false),
+        ] {
+            run(&mut app, &mut runtime, command);
+            let entry = app.entries.last().unwrap();
+            assert_eq!(entry.source.trim(), command.trim(), "{command}");
+            assert_eq!(entry.diagnostics, "", "{command}");
+            for view in View::ALL {
+                assert!(!entry.output.is_error(view), "{command}");
+                assert_eq!(entry.output.text(view), reply, "{command}");
+            }
+            assert_eq!(runtime.error_traces(), traced, "{command}");
+            run(&mut app, &mut runtime, "lab.temp = 35");
+            let expected = if traced {
+                TOO_HOT.join("\n")
+            } else {
+                TOO_HOT[0].to_owned()
+            };
+            assert_eq!(last_text(&app), expected, "{command}");
+        }
+    }
+}
+
+#[test]
+fn trace_starts_from_the_runtime_setting_and_is_no_step() {
+    let inputs = [
+        ROOMS,
+        "x = 1",
+        ".trace",
+        ".undo",
+        ".trace",
+        ".redo",
+        ".trace",
+        ".clear",
+        ".undo",
+        "lab.temp = 35",
+    ];
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    runtime.set_error_traces(true);
+    for input in inputs {
+        run(&mut app, &mut runtime, input);
+    }
+    let mut untoggled = App::new(false, false);
+    let mut untoggled_runtime = Runtime::new();
+    for input in inputs
+        .into_iter()
+        .filter(|input| !input.starts_with(".trace"))
+    {
+        run(&mut untoggled, &mut untoggled_runtime, input);
+    }
+    let (replies, others): (Vec<Shown>, Vec<Shown>) = app
+        .entries
+        .iter()
+        .map(shown)
+        .partition(|entry| entry.source.starts_with(".trace"));
+    let replies: Vec<&str> = replies
+        .iter()
+        .map(|reply| reply.views[0].0.as_str())
+        .collect();
+    assert_eq!(replies, ["trace off.", "trace on.", "trace off."]);
+    assert_eq!(
+        others,
+        untoggled.entries.iter().map(shown).collect::<Vec<_>>()
+    );
+    assert_eq!(world(&runtime), world(&untoggled_runtime));
+    assert!(!runtime.error_traces());
+}
+
+#[test]
+fn after_the_toggle_the_workspace_shows_what_the_setting_shows_from_the_start() {
+    let kinds = [&[ROOMS][..], &TRACE_KINDS[..]].concat();
+    let commands = [
+        ROOMS,
+        "lab.temp = 35",
+        "x = 1",
+        ".undo",
+        "lab.temp = 36",
+        ".redo",
+        "lab.temp = 37",
+        ".clear",
+        ROOMS,
+        "lab.temp = 38",
+        ".graph on",
+        "lab.temp = 39",
+        ".json on",
+        "lab.temp = 40",
+        ".table",
+        "lab.temp = 41",
+    ];
+    let mut sessions = vec![(kinds, 0), (commands.to_vec(), 0)];
+    for reaching in ["y = 1", "lab = Room(20)", "side = Hall(9)"] {
+        let queued = [&QUEUED_RULE[..], &[reaching][..]].concat();
+        sessions.push((queued, QUEUED_RULE.len() - 2));
+    }
+    for (inputs, from) in sessions {
+        let plain = shown_session(&inputs, false);
+        let traced = shown_session(&inputs, true);
+        assert_ne!(plain, traced, "{inputs:?}");
+        for at in from..=inputs.len() {
+            for (toggle, from_traced) in [
+                (".trace on", false),
+                (".trace", false),
+                (".trace off", true),
+                (".trace", true),
+            ] {
+                let toggled = [&inputs[..at], &[toggle][..], &inputs[at..]].concat();
+                let mut entries = shown_session(&toggled, from_traced);
+                let reply = entries.remove(at);
+                let (first, then, text) = if from_traced {
+                    (&traced, &plain, "trace off.")
+                } else {
+                    (&plain, &traced, "trace on.")
+                };
+                assert_eq!(reply.source, toggle);
+                assert_eq!(reply.views, vec![(text.to_owned(), false); View::ALL.len()]);
+                assert_eq!(reply.diagnostics, "");
+                let expected: Vec<&Shown> = first[..at].iter().chain(&then[at..]).collect();
+                assert_eq!(
+                    entries.iter().collect::<Vec<_>>(),
+                    expected,
+                    "{toggle} before input {at} of {inputs:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn trace_completes_from_its_prefixes_and_is_in_the_help_once_after_graph() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    for prefix in [".tr", ".tra", ".trac"] {
+        app.editor = editor::new(prefix);
+        key(&mut app, &mut runtime, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(app.editor.lines(), [".trace"], "{prefix}");
+    }
+    app.editor = editor::new(".t");
+    key(&mut app, &mut runtime, KeyCode::Tab, KeyModifiers::NONE);
+    assert_eq!(app.editor.lines(), [".table"]);
+    for prefix in [".", ".t"] {
+        let commands = Completion::find(&runtime, &editor::new(prefix), false).unwrap();
+        assert_eq!(
+            commands
+                .candidates
+                .iter()
+                .filter(|name| *name == ".trace")
+                .count(),
+            1,
+            "{prefix}"
+        );
+    }
+    run(&mut app, &mut runtime, ".help");
+    let help: Vec<&str> = last_text(&app).lines().collect();
+    let trace = help.iter().position(|line| *line == TRACE_HELP).unwrap();
+    let graph = help
+        .iter()
+        .position(|line| line.starts_with(".graph "))
+        .unwrap();
+    assert!(graph < trace, "{help:?}");
+    assert_eq!(
+        help.iter()
+            .filter(|line| line.starts_with(".trace"))
+            .count(),
+        1
+    );
+}

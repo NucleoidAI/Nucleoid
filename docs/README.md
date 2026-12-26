@@ -148,7 +148,7 @@ suggestions appear inside those regions, even with Ctrl-Space; code after
 closed literals and comments completes normally. Incomplete text after the
 cursor does not affect suggestions before it.
 Click/drag positions/selects editor text. `.help` documents all controls;
-`.json`, `.table` and `.graph` accept optional `on` / `off` arguments.
+`.json`, `.table`, `.graph` and `.trace` accept optional `on` / `off` arguments.
 `.undo`, in either mode and in the plain REPL, takes back the last input that
 changed runtime state, while Ctrl-Z only undoes edits to the input; see
 [Interactive session undo](#interactive-session-undo). `.redo` brings back
@@ -161,7 +161,9 @@ the inputs that built the session's state to a file; see
 the variables and instances that the session holds; see
 [Interactive state listing](#interactive-state-listing). `.dot` prints the
 session's logic graph as a Graphviz DOT digraph; see
-[Interactive Graphviz output](#interactive-graphviz-output).
+[Interactive Graphviz output](#interactive-graphviz-output). `.trace` turns
+the error traces of the inputs that follow on or off; see
+[Interactive error trace toggle](#interactive-error-trace-toggle).
 
 Use `--plain` for the previous line-oriented REPL. Non-terminal stdin or stdout
 automatically uses that interface, preserving piped input, blank-line/EOF
@@ -10579,9 +10581,10 @@ This document is licensed under the Apache License, Version 2.0. See
   read or does not compile, nothing has run and the session starts empty.
 - The run's output comes first, then the session's, starting with the line
   REPL's banner; the workspace opens on the alternate screen, so the run's
-  output is in view again when it closes. The session's `.json` and
-  `.graph` settings start from `--json` and `--graph`, and `--max-steps`,
-  `--now` and [`--error-trace`](#error-traces) apply to the run and to
+  output is in view again when it closes. The session's `.json`,
+  `.graph` and [`.trace`](#interactive-error-trace-toggle) settings start
+  from `--json`, `--graph` and [`--error-trace`](#error-traces), which also
+  applies to the run, and `--max-steps` and `--now` apply to the run and to
   every submission.
 - The exit status is 1 when the run fails, whatever the session does, and
   otherwise the session's, 0 when it ends normally. `-i` without a source
@@ -10619,8 +10622,9 @@ This document is licensed under the Apache License, Version 2.0. See
 - Only the state and the graph go back, with the program that
   [`.save`](#interactive-session-saving) writes. The transcript,
   the input history,
-  the `.json`, `.table` and `.graph` settings, the editor and chat modes,
-  `--max-steps`, `--now` and [`--error-trace`](#error-traces) stay, and
+  the `.json`, `.table`, `.graph` and
+  [`.trace`](#interactive-error-trace-toggle) settings, the editor and chat
+  modes, `--max-steps` and `--now` stay, and
   `.undo` runs nothing and reads no clock. The workspace's editor and chat
   modes share one history, and with
   [`-i`](#interactive-sessions-after-runs) `.undo` stops at the state the
@@ -10806,13 +10810,64 @@ This document is licensed under the Apache License, Version 2.0. See
 - With `--error-format json`, the steps are the member `trace` of the error's
   line, such as `{"holds":35.0,"node":"lab.temp","step":"change"}`. An error
   that the statement raises itself has no steps.
-- The option applies to file, `--stdin` and `-e` runs, to every input and
-  every `.load` of the line REPL and the workspace, and has no effect with
-  `--check`. Results, exit statuses and what a `catch` binds do not change.
+- The option applies to file, `--stdin` and `-e` runs, and has no effect
+  with `--check`. In the line REPL and the workspace it turns on the traces
+  of every input and every `.load`, which
+  [`.trace`](#interactive-error-trace-toggle) turns on or off for the inputs
+  that follow. Results, exit statuses and what a `catch` binds do not
+  change.
 - In Rust, `runtime.set_error_traces(true)` asks for the traces, and
   `error.trace()` gives the steps, each with its kind, node, value and rule.
   The [normative contract](../nucleoid.spec.md#error-traces) gives every step,
   the values that are left out and the errors that have a trace.
+
+## Interactive error trace toggle
+
+- [NUC 273](nuc-0273.md) adds `.trace` to the line REPL and the full-screen
+  workspace. `.trace on` and `.trace off` turn the
+  [error traces](#error-traces) of the inputs that follow on and off, and a
+  bare `.trace` toggles them, so a session can show how an error that it
+  has just met came about without leaving the session:
+
+  ```text
+  > class Room(this.temp)
+  null
+  > every Room.hot = .temp > 30
+  null
+  > if any Room.hot: throw "too hot"
+  null
+  > lab = Room(25)
+  {"hot":false,"id":"lab","temp":25.0}
+  > lab.temp = 35
+  too hot (line 1, column 1)
+  > .trace on
+  trace on.
+  > lab.temp = 35
+  too hot (line 1, column 1)
+    in if($Room.hot)@lab
+    after lab.hot = true ($Room.hot = $Room.temp>30)
+    after lab.temp = 35.0
+  ```
+
+- A session starts with the traces that [`--error-trace`](#error-traces)
+  asks for, off without it, also after `-i`. After `.trace on`, every input
+  and every `.load` reports what it reports in a session started with the
+  option, and after `.trace off` what it reports in one started without it,
+  a rule that a failed input left in the queue included. The line REPL
+  prints `trace on.` or `trace off.` on standard output, as `.json` and
+  `.graph` print theirs, and the workspace shows the reply as a message in
+  either mode.
+- `.trace` changes nothing but these reports: results, what a `catch`
+  binds, exit statuses and the run that `-i` performs before the session
+  stay as they are. It is not a step that
+  [`.undo`](#interactive-session-undo) takes back or that
+  [`.save`](#interactive-session-saving) writes, and `.clear`, `.undo`,
+  `.redo` and `.load` keep the setting. Any other argument, as in
+  `.trace yes`, prints `Usage: .trace [on|off]` and changes nothing.
+  `.help` lists the command after `.graph`, and the workspace completes it
+  from `.tr`. The
+  [normative contract](../nucleoid.spec.md#interactive-error-trace-toggle)
+  gives the replies, the spelling in each front end and the reports.
 
 ## State output after runs
 

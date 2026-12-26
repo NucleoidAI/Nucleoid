@@ -34,6 +34,7 @@ const HELP: &str = "\
 .json [on|off]   Toggle the JSON result view
 .table [on|off]  Toggle the table result view
 .graph [on|off]  Include the logic graph with subsequent results
+.trace [on|off]  Toggle error traces
 .state           List the variables and instances in runtime state
 .dot             Print the logic graph as a Graphviz DOT digraph
 .editor          Switch to editor mode
