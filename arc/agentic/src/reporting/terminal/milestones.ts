@@ -46,6 +46,13 @@ function firstLine(text: string): string {
   return text.split("\n", 1)[0].trim();
 }
 
+function linesOf(text: string): string[] {
+  return text
+    .split("\n")
+    .map((line: string) => line.trimEnd())
+    .filter((line: string) => line !== "");
+}
+
 /** A variation's name: the training pair it is made from and, past the first, its number. */
 function synthesized(pair_number: number, variation: number): string {
   const title = `Synthesized · Train ${pair_number}`;
@@ -158,11 +165,15 @@ export class TerminalMilestones implements Milestones {
     this.terminal.note(`Agent turn ${turn_number}`);
   }
 
+  agentReasoning({ step, text }: Parameter<"agentReasoning">): void {
+    if (step === 1) {
+      this.terminal.note("Reasoning");
+    }
+    this.terminal.item(step, linesOf(text));
+  }
+
   agentRemark({ text }: Parameter<"agentRemark">): void {
-    const lines: string[] = text
-      .split("\n")
-      .map((line: string) => line.trimEnd())
-      .filter((line: string) => line !== "");
+    const lines: string[] = linesOf(text);
     for (const line of lines.slice(0, remarkLines)) {
       this.terminal.note(`Agent  ${line}`);
     }

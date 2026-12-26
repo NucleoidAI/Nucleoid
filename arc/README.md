@@ -28,7 +28,8 @@ OpenCode runs the agent of `agentic`. With `--conductor pi` or
 [same settings](agentic/README.md#conductors). `--no-loop` runs it
 [without the loop](agentic/README.md#without-the-loop) that decides what follows
 a failure. `--reasoning` lets its model [reason](agentic/README.md#reasoning)
-before each answer, which is off by default.
+before each answer and shows the chain of thought in the terminal. It is off by
+default.
 
 The ARC agents run `agentic` without asking for approval and without a limit on
 number or cost. They never run `static` on a puzzle. Both rules are in the
@@ -237,8 +238,9 @@ default, `pi` or `qwen-code`. The `loop` input, **Retry loop** in the form, runs
 [`--no-loop`](agentic/README.md#without-the-loop). The `reasoning` input,
 **Model reasoning** in the form, is a checkbox and off by default. Ticked, it
 passes [`--reasoning`](agentic/README.md#reasoning), so the model works out a
-chain of thought before each answer. The run's name and the heading of its table
-name all four. A run of `static` ignores the harness, the loop and the
+chain of thought before each answer. Each puzzle's job shows it with the rest of
+the terminal output once the run has ended. The run's name and the heading of its
+table name all four. A run of `static` ignores the harness, the loop and the
 reasoning. From the command line, these start a run of the agentic solver with
 OpenCode, one with Pi, one with OpenCode and without the loop, and one with
 OpenCode and reasoning:
@@ -4407,7 +4409,9 @@ counted, a synthesized pair is optional, and only `submit` waits for the other
 steps. The agent then reads `agentic/agent/agents/solver-without-loop.md`.
 
 With `--reasoning`, or the conductor's option `reasoning` set to `true`, the model
-reasons before it answers a request. The steps stay the same. See
+reasons before it answers a request. The steps stay the same. `src/flow.ts` turns
+the reasoning into milestones as it arrives and does not forward it to the
+journal, so the terminal shows it and the log does not keep it. See
 [reasoning](agentic/README.md#reasoning).
 
 The workbench separates a grid only when the agent calls `components`, and

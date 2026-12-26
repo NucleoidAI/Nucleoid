@@ -48,6 +48,7 @@ export interface Milestones {
   /** The run waits for an agent that is started elsewhere. */
   agentAwaited(endpoint: { url: string; token: string }): void;
   agentTurn(turn: { turn_number: number }): void;
+  agentReasoning(reasoning: { step: number; text: string }): void;
   agentRemark(remark: { text: string }): void;
   agentUnfinished(turn: { turn_number: number; stuck: boolean }): void;
   agentRetrying(retry: { attempt: number; error: string }): void;

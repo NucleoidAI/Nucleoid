@@ -180,8 +180,8 @@ brings the tests to that goal in the same change.
   operations explicitly; never strip text to manufacture success. One exception
   is accepted: Qwen Code itself repairs arguments that are not valid JSON before
   it calls the workbench, and no setting stops it. What the agent writes besides
-  its tool calls is shown and never acted on. Its reasoning, in a run with
-  `--reasoning`, is counted instead of shown.
+  its tool calls is shown and never acted on, its reasoning in a run with
+  `--reasoning` included.
 - Keep errors visible. A refused call, and any other model-facing retry, uses
   JSON error codes and field paths, stays within the caller's budget, and never
   supplies test answers. Nucleoid's own diagnostic has a JSON field of its own.
@@ -321,8 +321,9 @@ is generated:
   `Rendering the output object` box shows the object's `Input` and
   `Output state` beside its `Output`. Each synthesized pair's box, the merged
   `Input` and `Output` of its validated copies, follows its last copy.
-- One-line progress steps, the agent's remarks, model usage lines, alerts,
-  refused calls and the failure box stay outside the groups.
+- One-line progress steps, the agent's remarks and the steps of its reasoning,
+  model usage lines, alerts, refused calls and the failure box stay outside the
+  groups.
 
 ## Milestones at the flow level
 

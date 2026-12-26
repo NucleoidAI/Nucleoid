@@ -15,7 +15,7 @@ import {
   readAgent,
   readReasoning,
 } from "./agent.ts";
-import { readEvent } from "./pi-events.ts";
+import { EventReader } from "./pi-events.ts";
 import { callLimit, connect } from "./workbench.ts";
 import { report, serve, settings } from "./worker.ts";
 
@@ -114,10 +114,15 @@ const { session } = await createAgentSession({
 });
 report({ type: "session", session: session.sessionId });
 
+const reader = new EventReader();
 let requests = 0;
 let interrupted = false;
 session.subscribe((event) => {
-  readEvent(event)
+  if (event.type === "message_update" && !reasoning) {
+    return;
+  }
+  reader
+    .read(event)
     .filter(({ type }) => !interrupted || type !== "tool_failed")
     .forEach(report);
   if (

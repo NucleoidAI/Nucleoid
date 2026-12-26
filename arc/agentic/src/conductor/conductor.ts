@@ -23,6 +23,7 @@ export type AgentEvent =
   | { type: "session"; session: string }
   /** The agent received a message: the task, or a reminder to finish it. */
   | { type: "turn"; turn_number: number }
+  | { type: "reasoning"; step: number; text: string }
   /** Something the agent said beside its tool calls. */
   | { type: "remark"; text: string }
   /** One model request ended. */

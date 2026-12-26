@@ -317,6 +317,21 @@ export class Terminal {
     }
   }
 
+  item(number: number, lines: readonly string[]): void {
+    const label = `${String(number).padStart(2)}  `;
+    const columns: number = width() - 4 - label.length;
+    lines
+      .flatMap((line: string) =>
+        wrap(stripVTControlCharacters(line), columns).map((part, index) =>
+          index === 0 ? part : part.trimStart(),
+        ),
+      )
+      .forEach((line: string, index: number) => {
+        const margin: string = index === 0 ? label : " ".repeat(label.length);
+        console.log(`      ${styleText("gray", margin + line)}`);
+      });
+  }
+
   alert(message: string): void {
     for (const line of wrap(`⚠ ${message}`, width() - 2)) {
       console.warn(`    ${styleText(["bold", "yellow"], line)}`);

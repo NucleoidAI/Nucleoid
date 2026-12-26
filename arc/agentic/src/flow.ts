@@ -495,6 +495,11 @@ export class Flow {
         this.turns = event.turn_number;
         milestones.agentTurn({ turn_number: event.turn_number });
         break;
+      case "reasoning":
+        if (!this.workbench?.prediction) {
+          milestones.agentReasoning({ step: event.step, text: event.text });
+        }
+        return;
       case "remark":
         milestones.agentRemark({ text: event.text });
         break;

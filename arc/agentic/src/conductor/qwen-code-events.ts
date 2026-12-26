@@ -1,10 +1,12 @@
 import type {
   SDKAssistantMessage,
   SDKMessage,
+  SDKPartialAssistantMessage,
   SDKUserMessage,
 } from "@qwen-code/sdk";
 import * as z from "zod";
 import type { AgentEvent } from "./conductor.ts";
+import { ChainOfThought } from "./reasoning.ts";
 
 export interface Pricing {
   readonly inputPerMillionTokens: number;
@@ -17,6 +19,7 @@ const Retry = z.object({ attempt: z.number(), reason: z.string() });
 export class EventReader {
   private requests = 0;
   private readonly calls = new Map<string, string>();
+  private readonly thought = new ChainOfThought();
 
   constructor(
     private readonly steps: number,
@@ -34,6 +37,8 @@ export class EventReader {
 
   read(message: SDKMessage): AgentEvent[] {
     switch (message.type) {
+      case "stream_event":
+        return this.readProgress(message);
       case "assistant":
         return this.readAnswer(message);
       case "user":
@@ -43,6 +48,13 @@ export class EventReader {
       default:
         return [];
     }
+  }
+
+  private readProgress({ event }: SDKPartialAssistantMessage): AgentEvent[] {
+    return event.type === "content_block_delta" &&
+      event.delta.type === "thinking_delta"
+      ? this.thought.read(event.delta.thinking)
+      : this.thought.end();
   }
 
   private readAnswer({

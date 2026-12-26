@@ -2,7 +2,12 @@ import { mkdirSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { join } from "node:path";
 import { readReasoning } from "./agent.ts";
-import { describe, EventReader, PROGRESS_EVENTS } from "./opencode-events.ts";
+import {
+  describe,
+  EventReader,
+  PROGRESS_EVENTS,
+  REASONING_EVENTS,
+} from "./opencode-events.ts";
 import { report, serve, settings } from "./worker.ts";
 
 registerHooks({
@@ -124,6 +129,7 @@ async function converse(text: string): Promise<void> {
   const events = opencode.events.subscribe({
     types: [
       ...PROGRESS_EVENTS,
+      ...(reasoning ? REASONING_EVENTS : []),
       "permission.asked",
       "session.execution.succeeded",
       "session.execution.failed",
@@ -159,12 +165,8 @@ async function converse(text: string): Promise<void> {
           message: "permission_not_granted",
         });
         break;
-      default: {
-        const progress = reader.read(event);
-        if (progress) {
-          report(progress);
-        }
-      }
+      default:
+        reader.read(event).forEach(report);
     }
   }
   throw new Error("it ended the conversation's events early");

@@ -124,7 +124,9 @@ beside it in the workspace.
    `{"operation":"solve","puzzle_id":"25ff71a9"}`.
 6. The agent calls tools. The terminal shows each call as it is carried out,
    and opens a new section each time the agent turns to another kind of work:
-   **Study**, **Learn** or **Predict**, numbered as they come.
+   **Study**, **Learn** or **Predict**, numbered as they come. With
+   [reasoning](#reasoning), it also shows what the model thinks between its
+   calls, step by step.
 7. When the agent stops without a prediction, it gets one more message:
    `{"operation":"continue","reason":"prediction_not_submitted","status":{…}}`.
    When it goes [round in circles](#circles), it starts over instead.
@@ -138,8 +140,9 @@ beside it in the workspace.
 adds answered calls to `calls`, including refusals. It writes through
 `src/reporting/run-log.ts`, which archives the previous log and replaces the
 file at each checkpoint. `events` retains the
-agent's reported activity and intermediate objects, states and synthesized
-copies, even when a later object fails or the agent replaces a model.
+agent's reported activity, without the text of its [reasoning](#reasoning),
+and intermediate objects, states and synthesized copies, even when a later
+object fails or the agent replaces a model.
 `train`, `synthesized` and `test_instances` show the latest workbench state.
 A failed run records `outcome.error` and the exception instead of a score.
 
@@ -714,6 +717,7 @@ src/
     worker.ts                That thread's side of the conversation with the host
     agent.ts                 Reads the agent file; composes the prompt for Pi and Qwen Code
     workbench.ts             Reaches the workbench from that thread
+    reasoning.ts             Splits a chain of thought into its steps as it arrives
     opencode*.ts             OpenCode: its environment, its thread with one session, its events
     pi*.ts                   Pi, likewise
     qwen-code*.ts            Qwen Code, likewise
@@ -908,9 +912,28 @@ offers the same choice.
   tokens of an answer. When it was [measured](#verification), a run cost two to
   three times as much and took two to three times as long. The terminal and the log
   count the reasoning apart from the output, except with Qwen Code, whose SDK counts
-  the two together.
+  the two together. When an answer is cut off at its limit, Qwen Code asks again
+  without reporting it: the terminal then shows the lost chain of thought, but no
+  count includes its tokens.
 - **What a run shows.** Its header and its log say that the model reasons. The
-  text of the reasoning is in neither.
+  terminal shows each chain of thought in full, where it happens. Every paragraph
+  is a step, and it appears as soon as the model has written it, while the model
+  is still thinking:
+
+  ```
+      ↳ Reasoning
+         1  Let's analyze the puzzle.
+         2  Training pairs:
+            1. Input: `[[1,1,1],[0,0,0],[0,0,0]]` → Output: `[[0,0,0],[1,1,1],[0,0,0]]` — the object moved down by one row.
+            …
+         3  So the transformation is: move the object down by one cell.
+  ```
+
+  The numbers start again with each chain of thought. Qwen Code reports a tool
+  call only when it is complete, so the last step before a call appears with it.
+  The log leaves the text out and keeps the number of tokens: one chain of
+  thought can have thousands of steps, and the log is written anew at every event.
+
 - **`attach`** refuses the option, because the agent's own program decides.
 
 ### What the model reads
@@ -1167,6 +1190,18 @@ Past offline checks called no model:
   `top_k` and `reasoning` differed, and the last request held the reasoning of
   every earlier answer. An unknown model and a missing or broken
   `agent/reasoning.json` ended the run before it sent the model anything.
+- **The chain of thought in the terminal.** With each harness, the solver played
+  ten scripted runs, nine of them with [reasoning](#reasoning), as it was before it
+  showed the reasoning and as it is now. Up to the submission, the requests were the
+  same byte for byte, and so were the log and everything else in the terminal, apart
+  from random names and times. In some of these runs a request failed, a connection
+  broke or an answer reached its limit in the middle of a thought, or the agent took
+  a second turn or started over. A step appeared at most 0.13 seconds after the blank
+  line that ends it. On Linux, the workflow's own step printed the same steps as on
+  Windows, and a run that `timeout` ended kept those it had printed. In 21 runs with
+  the default model, seven with each harness, 34,469 steps in the terminal were the
+  thoughts that the harness had stored. The other 13,302 were one chain of thought
+  whose answer was cut off at its limit, which Qwen Code does not store.
 - **Circles.** The recorded calls of 64 whole runs with the default model were
   played through the workbench. The limit ended all 27 runs that had not
   matched, at call 16 in the median, which would have saved 4,476 calls. Of the

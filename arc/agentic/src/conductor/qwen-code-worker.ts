@@ -101,6 +101,7 @@ const conversation = query({
     env: { QWEN_CODE_SYSTEM_SETTINGS_PATH: systemSettings },
     model: id,
     permissionMode: "default",
+    includePartialMessages: reasoning,
     systemPrompt: composePrompt(
       instructions.replaceAll("arc_", toolPrefix),
       { provider, id, name: known.name ?? id },
