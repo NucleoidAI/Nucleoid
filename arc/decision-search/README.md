@@ -806,18 +806,34 @@ above, each document also showed the start of its abstract.
 npm install --no-workspaces
 npm run typecheck
 npm run lint
+npm test
 npm run build
 npm run example
 ```
 
 `npm run build` writes `dist/`, which is all that is published. The sources
-are TypeScript that Node.js runs as it is, so the examples need no build.
-There is no automated test suite: the package lives in the ARC project, which
-keeps none. It is checked by the type checker, the linter, the build and runs
-against real decision models.
+are TypeScript that Node.js 22.18 or newer runs as it is, so the tests and the
+examples need no build.
 
 A change to the package also updates its diagrams and [process.pdf](process.pdf),
 see [Printable version](#printable-version).
+
+### Tests
+
+`npm test` runs the suite in `test/` with Node's own test runner and measures
+what it covers. The goal is always 100% of the lines, branches and functions in
+`src/`. `npm test` fails below that, and its last table names the lines that are
+missing. A change to the package brings the tests to that goal as well: with
+tests of what the package promises, and without code that no input can reach.
+
+No test calls a real decision model or needs a key. A scripted model answers the
+searches after it has checked each request, and a local HTTP server stands in for
+the endpoint of the clients. The suite also runs both examples, so it fails when
+`examples/offline.ts` no longer prints what [process.pdf](process.pdf) shows.
+
+GitHub Actions runs the type checker, the linter and the tests with Node.js 22,
+24 and 26 on every push to `main` and every pull request that changes the
+package. The workflow is `.github/workflows/decision-search.yml`.
 
 ## License
 

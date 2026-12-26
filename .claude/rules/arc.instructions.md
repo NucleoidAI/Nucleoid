@@ -120,10 +120,30 @@ Do not add tests for the ARC project. Remove existing ARC-related automated
 tests wherever they live, including shared Rust suites outside `arc/`.
 Do not replace them with new test files, embedded automated cases, test-only
 fixtures, test runners, or test-framework configuration. Preserve non-ARC tests.
+The package `arc/decision-search` is
+[the one exception](#tests-of-arcdecision-search).
 
 Use type checking, linting, builds, and manual/offline inspection to verify ARC
 changes. Keep puzzle datasets, instruction examples, and training/held-out
 evaluation intact; these are solver data and benchmarking, not automated tests.
+
+### Tests of `arc/decision-search`
+
+The package `arc/decision-search` solves no puzzle and moves to a repository of
+its own later, so it keeps a test suite, in `arc/decision-search/test/`.
+**Whenever its tests are updated, the goal is 100% test coverage**: every line,
+branch and function of `arc/decision-search/src/`. Whoever changes those sources
+brings the tests to that goal in the same change.
+
+- `npm test` in the package's directory runs the suite and fails below 100%.
+  GitHub Actions runs it with `.github/workflows/decision-search.yml` on every
+  push to `main` and every pull request that changes the package.
+- Cover what is missing with tests of what the package promises, each of which
+  fails when that promise breaks. Remove code that no input can reach.
+- Never reach the goal by lowering a threshold, leaving a source file out,
+  skipping a test, or turning coverage off in a comment.
+- No test calls a real decision model or needs a key. A scripted model or a
+  local server stands in for it.
 
 ## JSON data in, JSON data out
 

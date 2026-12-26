@@ -1,3 +1,4 @@
+import { defined } from "./defined.ts";
 import { DecisionSearchError } from "./errors.ts";
 import type { Json } from "./json.ts";
 import type { Limiter } from "./limiter.ts";
@@ -139,7 +140,7 @@ function pack<T>(runs: readonly Run<T>[], limit: RequestLimit): Run<T>[][] {
     let even = Math.ceil(members.length / partsLeft);
     let part: Node<T>[] = [];
     for (const [index, member] of members.entries()) {
-      const extent = widths[index] ?? 0;
+      const extent = defined(widths[index]);
       if (part.length >= even || (part.length > 0 && !fits(1, extent))) {
         flush();
         part = [];

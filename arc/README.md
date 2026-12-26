@@ -97,9 +97,11 @@ passages by navigating a hierarchy of documents with a decision model.
 `agentic` searches the datasets with it. It is to move to a repository of its
 own, so it imports nothing from the solvers and keeps its own lock file and
 checks: in its directory, run `npm install --no-workspaces`,
-`npm run typecheck`, `npm run lint` and `npm run build`. Until it moves, it is
-a member of the Bun workspace. The solver runs its build, `dist/`, so build it
-again after a change to its sources.
+`npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. Its
+[tests](decision-search/README.md#tests) cover 100% of its sources, and GitHub
+Actions runs them whenever the package changes. Until it moves, it is a member
+of the Bun workspace. The solver runs its build, `dist/`, so build it again
+after a change to its sources.
 
 The [arc-improver](../.claude/agents/arc-improver.agent.md) agent improves the
 agentic solver: its loop, its data flow, its validation and its use of
@@ -124,7 +126,8 @@ shapes, such as non-negative offsets and rectangular rows, without repeating
 type checks like `typeof`, `Array.isArray`, or `Number.isSafeInteger`. Sources
 declare no interfaces, type aliases, or generics, and the TypeScript check uses
 non-strict inference.
-Do not add or retain automated ARC tests, including outside this directory.
+Do not add or retain automated ARC tests, including outside this directory. The
+package `decision-search/` is the one exception.
 Use type checking, linting, builds, and manual/offline evaluation instead.
 Keep puzzle datasets, instruction examples, and training/held-out scoring intact.
 

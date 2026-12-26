@@ -49,7 +49,10 @@ which digests them for the crate and records its deliberate divergences.
 The ARC project does not keep automated tests, including ARC-related cases in
 shared Rust suites. Follow the [ARC testing policy](.claude/rules/arc.instructions.md#no-automated-arc-tests):
 use type checking, linting, builds, and manual/offline evaluation instead.
-Preserve non-ARC tests, puzzle datasets, and instruction examples.
+Preserve non-ARC tests, puzzle datasets, and instruction examples. The npm
+package `arc/decision-search` is the one exception: `npm test` there runs its
+[tests](arc/decision-search/README.md#tests), which must cover 100% of its
+sources, and GitHub Actions runs them whenever the package changes.
 
 ### Adding a behaviour
 

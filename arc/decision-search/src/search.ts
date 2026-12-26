@@ -1,4 +1,5 @@
 import { keeper, type Budget, type Judged, type Keep } from "./budget.ts";
+import { defined } from "./defined.ts";
 import { DecisionSearchError, positiveInteger } from "./errors.ts";
 import type { Json } from "./json.ts";
 import {
@@ -219,8 +220,8 @@ function byChoice<T>(
   }
   return head.toSorted(
     (first, second) =>
-      (probabilities.get(second.node) ?? 0) -
-      (probabilities.get(first.node) ?? 0),
+      defined(probabilities.get(second.node)) -
+      defined(probabilities.get(first.node)),
   );
 }
 

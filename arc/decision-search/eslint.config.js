@@ -35,5 +35,18 @@ export default tseslint.config(
     files: ["examples/**"],
     rules: { "no-console": "off" },
   },
+  {
+    files: ["test/**"],
+    rules: {
+      "@typescript-eslint/no-floating-promises": [
+        "error",
+        {
+          allowForKnownSafeCalls: [
+            { from: "package", name: ["describe", "it"], package: "node:test" },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
 );

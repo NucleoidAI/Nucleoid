@@ -1,3 +1,4 @@
+import { defined } from "./defined.ts";
 import { DecisionSearchError, positiveInteger } from "./errors.ts";
 import type { Json } from "./json.ts";
 import { limiter } from "./limiter.ts";
@@ -75,10 +76,7 @@ function vectorsOf(
 }
 
 function pick<V>(items: readonly V[], indices: readonly number[]): V[] {
-  return indices.flatMap((index) => {
-    const item = items[index];
-    return item === undefined ? [] : [item];
-  });
+  return indices.map((index) => defined(items[index]));
 }
 
 function chunks(indices: readonly number[], length: number): number[][] {
@@ -90,17 +88,17 @@ function chunks(indices: readonly number[], length: number): number[][] {
 function distance(first: Vector, second: Vector): number {
   let total = 0;
   for (const [index, value] of first.entries()) {
-    const difference = value - (second[index] ?? 0);
+    const difference = value - defined(second[index]);
     total += difference * difference;
   }
   return total;
 }
 
 function mean(vectors: readonly Vector[]): Vector {
-  const centre = new Float64Array(vectors[0]?.length ?? 0);
+  const centre = new Float64Array(defined(vectors[0]).length);
   for (const vector of vectors) {
     for (const [index, value] of vector.entries()) {
-      centre[index] = (centre[index] ?? 0) + value;
+      centre[index] = defined(centre[index]) + value;
     }
   }
   return centre.map((value) => value / vectors.length);
@@ -124,8 +122,7 @@ function seeds(
   count: number,
   random: () => number,
 ): Vector[] {
-  const first = points[Math.floor(random() * points.length)];
-  if (first === undefined) return [];
+  const first = defined(points[Math.floor(random() * points.length)]);
   const centres = [first];
   const spread = points.map((point) => distance(point, first));
   for (let chosen = 1; chosen < count; chosen++) {
@@ -136,11 +133,11 @@ function seeds(
       return target < 0;
     });
     const most = spread.reduce((best, far) => Math.max(best, far), 0);
-    const centre = points[drawn === -1 ? spread.indexOf(most) : drawn];
-    if (total === 0 || centre === undefined) break;
+    if (total === 0) break;
+    const centre = defined(points[drawn === -1 ? spread.indexOf(most) : drawn]);
     centres.push(centre);
     for (const [index, point] of points.entries()) {
-      spread[index] = Math.min(spread[index] ?? 0, distance(point, centre));
+      spread[index] = Math.min(defined(spread[index]), distance(point, centre));
     }
   }
   return centres;
@@ -153,7 +150,7 @@ function membersOf<V>(
 ): V[][] {
   const members: V[][] = Array.from({ length: count }, () => []);
   for (const [at, item] of items.entries()) {
-    members[assigned[at] ?? 0]?.push(item);
+    defined(members[defined(assigned[at])]).push(item);
   }
   return members;
 }
@@ -165,7 +162,7 @@ function centresOf(
 ): Vector[] {
   const members = membersOf(points, assigned, previous.length);
   return previous.map((centre, cluster) => {
-    const own = members[cluster] ?? [];
+    const own = defined(members[cluster]);
     return own.length === 0 ? centre : mean(own);
   });
 }
@@ -245,9 +242,7 @@ export async function cluster<T = unknown>(
   };
 
   const centreOf = (member: Member): Vector =>
-    typeof member === "number"
-      ? (vectors[member] ?? new Float64Array())
-      : member.centre;
+    typeof member === "number" ? defined(vectors[member]) : member.centre;
 
   const build = async (member: Member): Promise<Node<T>[]> => {
     if (typeof member === "number") return pick(nodes, [member]);
