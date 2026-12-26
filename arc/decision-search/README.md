@@ -99,6 +99,239 @@ a stand-in model that counts shared words.
 This is Algorithm 1 of the paper. Steps 1 to 4 use parallel binary judgments,
 and step 5 the multiple-choice judgment.
 
+### Process flow
+
+The first diagram shows these steps. Every box begins with who does the step, and
+its color and shape repeat that:
+
+- `MODEL`, purple with round corners: the decision model.
+- `CODE`, gray with square corners: TypeScript. The hexagon is its decision.
+
+A dashed arrow is the way that an error takes.
+
+```mermaid
+---
+title: "decision-search · Go down the tree and keep the best of each level"
+config:
+  flowchart:
+    wrappingWidth: 240
+    padding: 8
+    nodeSpacing: 20
+    rankSpacing: 18
+    titleTopMargin: 14
+    subGraphTitleMargin:
+      top: 2
+      bottom: 8
+---
+flowchart TB
+    subgraph FLOW[" "]
+        direction LR
+        subgraph DOWN["Steps 1 to 3 · once for each level · src/search.ts"]
+            direction TB
+            start(["<b>search(query)</b><br/>The corpus is a tree, such as topics, documents and passages, or a flat list of passages. Each node has a description"])
+            level{{"Topics or documents<br/>on this level?"}}
+            judge("MODEL · <b>1 · Judge the level</b><br/>Reads the query and the description of every candidate, and answers one yes/no question for each: is it relevant?")
+            keep["CODE · <b>2 · Keep the best</b><br/>Sorts them by the probability of yes and keeps the best, by default 10. The rest is dropped with all that is under it, so the model never reads that"]
+            down["CODE · <b>3 · Go down</b><br/>The children of the kept ones are the next level. Passages among them wait for step 4"]
+            start --> level
+            level -->|yes| judge
+            judge --> keep --> down
+            down -->|next level| level
+        end
+
+        subgraph FIND["Steps 4 and 5 · once · src/search.ts"]
+            direction TB
+            passages("MODEL · <b>4 · Judge the passages</b><br/>Reads the query and all passages that were reached, and answers one yes/no question for each")
+            results["CODE · <b>Keep the results</b><br/>The passages with the highest probability of yes, by default 20"]
+            rerank("MODEL · <b>5 · Rerank</b><br/>One multiple-choice question about the best 20: which one is the most relevant? Their shares add up to 100%")
+            order["CODE · <b>Sort by share</b><br/>The highest share comes first. Results outside the choice stay below, in their old order"]
+            done(["<b>hits</b>: the passages, best first<br/><b>stages</b>: what each step kept<br/><b>spending</b>: requests, tokens, cost"])
+            passages --> results --> rerank --> order --> done
+        end
+
+        subgraph INSIDE["Inside every MODEL step · src/judge.ts, src/client.ts"]
+            direction TB
+            pack["CODE · <b>Split</b><br/>Steps 1 and 4, when a limit is set and the candidates exceed it: several requests, by default at most 8 at a time"]
+            send["CODE · <b>Send</b><br/>JSON over HTTP: <b>state</b> has the query and the numbered candidates, <b>questions</b> one question for each, or the choice"]
+            answer("MODEL · <b>Answer</b><br/>Reads everything once and answers all questions together, with probabilities and no text")
+            check["CODE · <b>Check</b><br/>Every question has its answer, and every probability is between 0 and 1"]
+            fails(["SEARCH FAILS<br/>DecisionSearchError"])
+            pack --> send --> answer --> check
+            answer -.->|"no connection, no<br/>answer in 60 s, 429 or<br/>5xx: at most 2 more tries"| send
+            answer -.-> fails
+            check -.-> fails
+        end
+
+        DOWN --->|"no: only<br/>passages<br/>left"| FIND
+        FIND ~~~ INSIDE
+    end
+
+    subgraph LEGEND["Who does a step"]
+        direction LR
+        kmodel("MODEL · The decision model")
+        kcode["CODE · TypeScript in src/"]
+        kfail["Dashed arrow: an error"]
+        kmodel ~~~ kcode ~~~ kfail
+    end
+
+    FLOW ~~~ LEGEND
+
+    classDef start fill:#e4f1ff,stroke:#3468a3,color:#162a42
+    classDef model fill:#d9c8f5,stroke:#6a3fb0,color:#2a1650
+    classDef code fill:#f5f8fc,stroke:#70869e,color:#162a42
+    classDef done fill:#def7ec,stroke:#158361,color:#10503e
+    classDef failed fill:#fff0eb,stroke:#bc4933,color:#7e291b
+    classDef note fill:none,stroke:none,color:#162a42
+    classDef group fill:none,stroke:#70869e
+    classDef bare fill:none,stroke:none
+    class start start
+    class judge,passages,rerank,answer,kmodel model
+    class level,keep,down,results,order,pack,send,check,kcode code
+    class done done
+    class fails failed
+    class kfail note
+    class DOWN,FIND,INSIDE,LEGEND group
+    class FLOW bare
+```
+
+The numbers are the defaults. Step 5 is left out with `rerank: false`, and when
+there are fewer than two results. The drawing leaves out what is optional, such as
+`rescore` and `inherit` from the [settings](#settings) and `include` from the
+[search options](#search-options).
+
+The second diagram follows one search: the one that `npm run example` runs over a
+small help center, with a stand-in for the decision model. `examples/offline.ts`
+has its corpus and its settings.
+
+```mermaid
+---
+title: "decision-search · The same steps on an example (npm run example)"
+config:
+  flowchart:
+    wrappingWidth: 196
+    padding: 8
+    nodeSpacing: 16
+    rankSpacing: 34
+    titleTopMargin: 14
+    subGraphTitleMargin:
+      top: 2
+      bottom: 8
+---
+flowchart TB
+    subgraph FLOW[" "]
+        direction LR
+        query(["<b>Query</b><br/>How do I change the Wi-Fi password of my router?"])
+
+        subgraph ONE["Steps 1 to 3 · Topics"]
+            ask1("MODEL · <b>Request 1</b><br/>Is each of the 3 topics relevant?")
+            router["<b>20%</b><br/>Router"]
+            thermostat["<b>0%</b><br/>Thermostat"]
+            camera["<b>0%</b><br/>Camera"]
+            keep1["CODE · <b>Keep</b><br/>The best one, and the next one too when the best is below 80%. Of equal ones, the first in the tree"]
+        end
+
+        subgraph TWO["Steps 1 to 3 · Documents"]
+            ask2("MODEL · <b>Request 2</b><br/>Is each of the 4 documents in the kept topics relevant?")
+            wifi["<b>80%</b><br/>Change the Wi-Fi password"]
+            restart["<b>20%</b><br/>Restart the router"]
+            schedule["<b>0%</b><br/>Set a heating schedule"]
+            account["<b>40%</b><br/>Change the thermostat password"]
+            keep2["CODE · <b>Keep</b><br/>The best two"]
+        end
+
+        subgraph THREE["Step 4 · Passages"]
+            ask3("MODEL · <b>Request 3</b><br/>Is each of the 3 passages in the kept documents relevant?")
+            sign["<b>20%</b> × 80% = 16%<br/>Open the router page at 192.168.1.1 and sign in as admin."]
+            type["<b>60%</b> × 80% = 48%<br/>Under Wireless, type a new Wi-Fi password and press Save."]
+            choose["<b>40%</b> × 40% = 16%<br/>Open Account in the app and choose Change password."]
+            keep3["CODE · <b>Keep</b><br/>The best three, after multiplying by the probability of their document"]
+        end
+
+        subgraph FOUR["Step 5 · Rerank"]
+            ask4("MODEL · <b>Request 4</b><br/>Which of the 3 is the most relevant?")
+            hits["<b>1st, 50%</b><br/>Under Wireless, type …<br/><br/><b>2nd, 33%</b><br/>Open Account in the app …<br/><br/><b>3rd, 17%</b><br/>Open the router page …"]
+            keep4["CODE · <b>Sort by share</b>"]
+        end
+
+        query ~~~ ask1
+        ask1 ~~~ ask2 ~~~ ask3 ~~~ ask4
+        query --> router
+        query --> thermostat
+        query --> camera
+        router --> wifi
+        router --> restart
+        thermostat --> schedule
+        thermostat --> account
+        wifi --> sign
+        wifi --> type
+        account --> choose
+        sign --> hits
+        type --> hits
+        choose --> hits
+        query ~~~ keep1
+        keep1 ~~~ keep2 ~~~ keep3 ~~~ keep4
+    end
+
+    subgraph KEY["How to read it"]
+        direction LR
+        kkept["Kept"]
+        kdropped["Dropped, with<br/>all that is under it"]
+        kwords["A stand-in answers here instead of the decision model. It counts how many words of the query a description has"]
+        kcount["Without small words, the query has 5: change, wi, fi, password and router. “Change the Wi-Fi password” has 4 of them, so 80%"]
+        kread["Of the 17 nodes in the tree, the model read 10. Of the 9 passages, it read only 3"]
+        kkept ~~~ kdropped ~~~ kwords ~~~ kcount ~~~ kread
+    end
+
+    FLOW ~~~ KEY
+
+    classDef start fill:#e4f1ff,stroke:#3468a3,color:#162a42
+    classDef model fill:#d9c8f5,stroke:#6a3fb0,color:#2a1650
+    classDef code fill:#f5f8fc,stroke:#70869e,color:#162a42
+    classDef kept fill:#def7ec,stroke:#158361,color:#10503e
+    classDef dropped fill:#ffffff,stroke:#9aa7b5,color:#5b6773,stroke-dasharray:4
+    classDef done fill:#def7ec,stroke:#158361,color:#10503e,stroke-width:3px
+    classDef note fill:none,stroke:none,color:#162a42
+    classDef group fill:none,stroke:#70869e
+    classDef bare fill:none,stroke:none
+    class query start
+    class ask1,ask2,ask3,ask4 model
+    class keep1,keep2,keep3,keep4 code
+    class router,thermostat,wifi,account,sign,type,choose,kkept kept
+    class camera,restart,schedule,kdropped dropped
+    class hits done
+    class kwords,kcount,kread note
+    class ONE,TWO,THREE,FOUR,KEY group
+    class FLOW bare
+```
+
+#### Printable version
+
+The two diagrams are the source of [process.pdf](process.pdf), one page for each.
+Whenever the package changes, the same change brings them in step with it and
+regenerates the PDF. The PDF stays as it is only when both diagrams still show the
+package correctly. Never edit it by hand. Run this in this directory in
+PowerShell 7, with Mermaid CLI 11.12.0, Chromium and PyMuPDF installed locally:
+
+````powershell
+$fence = '(?ms)^```mermaid[ \t]*\r?\n(.*?)^```[ \t]*\r?$'
+$charts = [regex]::Matches((Get-Content -Raw -Encoding utf8 README.md), $fence)
+if ($charts.Count -ne 2) { throw 'Expected two Mermaid diagrams.' }
+$pages = foreach ($index in 0..1) {
+  $page = Join-Path ([IO.Path]::GetTempPath()) "decision-search-$index.pdf"
+  $charts[$index].Groups[1].Value |
+    mmdc -i - -o $page --pdfFit --width 1240 | Out-Host
+  if ($LASTEXITCODE) { throw "Mermaid CLI drew no page for diagram $index." }
+  $page
+}
+python -m pymupdf join -output process.pdf $pages
+Remove-Item $pages
+````
+
+In the sources, longer arrows and invisible links (`~~~`) only set where the
+parts stand on the page. For the second page, `npm run example` prints the results
+and what each step kept. The probabilities of the topics and documents come from
+counting the words, as the page explains.
+
 ## The corpus tree
 
 A corpus is a tree of nodes:
@@ -582,6 +815,9 @@ are TypeScript that Node.js runs as it is, so the examples need no build.
 There is no automated test suite: the package lives in the ARC project, which
 keeps none. It is checked by the type checker, the linter, the build and runs
 against real decision models.
+
+A change to the package also updates its diagrams and [process.pdf](process.pdf),
+see [Printable version](#printable-version).
 
 ## License
 

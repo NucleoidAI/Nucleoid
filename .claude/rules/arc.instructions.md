@@ -92,6 +92,18 @@ regenerate the PDF with the
 it is only when the diagram still shows the changed code correctly, and the
 report then says so. A new default `puzzle_id` changes no diagram.
 
+`arc/decision-search/process.pdf` explains the steps of a search in the package
+`arc/decision-search`, one page for the steps and one that follows them through
+the package's offline example. It is drawn from the two Mermaid diagrams under
+[Process flow](../../arc/decision-search/README.md#process-flow) and never
+edited by hand. Whenever anything in `arc/decision-search/` changes, the same
+change also updates this PDF, whoever makes it: bring both diagrams and their
+notes in step with the code, its defaults and `examples/offline.ts`, then
+regenerate the PDF with the
+[package's procedure](../../arc/decision-search/README.md#printable-version).
+The PDF stays as it is only when both diagrams still show the package correctly,
+and the report then says so.
+
 Every ARC-requested NUC uses the existing proposal-strategy UCB1 bandit under
 the [arc-dataset skill](../skills/arc-dataset/SKILL.md#learn-the-nuc-proposal-strategy).
 Require a retained policy head or explicit `--strategy-policy <absolute-json-path>`
