@@ -43,7 +43,7 @@ fn relative_index(index: f64, length: usize) -> Option<usize> {
 #[must_use]
 pub fn slice(base: &Value, start: Option<&Value>, end: Option<&Value>) -> Value {
     match base {
-        Value::String(string) => Value::String(builtins::string_slice(
+        Value::String(string) => Value::string(builtins::string_slice(
             string,
             start.map_or(0.0, Value::to_number),
             end.map(Value::to_number),

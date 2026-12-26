@@ -43781,6 +43781,27 @@ assert(solo.map(s -> s.node), ["alone"])
   groups keep their own grammar. On failure keep the original diagnostic.
   No keyword, token kind, prefix, call alias, precedence or limit changes.
 
+## Borrowed Unicode string slices
+
+- [NUC 276](docs/nuc-0276.md) exposes the Rust function
+  `nucleoid::builtins::string_slice(text: &str, start: f64, end: Option<f64>) -> &str`.
+  It borrows a contiguous part of `text` without allocation, copying or
+  normalization. It needs no runtime and raises no error.
+- Count Unicode scalar values, not bytes, UTF-16 units or grapheme clusters.
+  For scalar length `n`, resolve each supplied bound with
+  `builtins::slice_index(bound, n)`. Add `n` to a negative bound before
+  truncating toward zero and clamping to `0` through `n`. NaN, either zero
+  and negative infinity resolve to `0`; positive infinity resolves to `n`.
+  An end of `None` means `n`.
+- Include the start and exclude the end. If the end is at or before the
+  start, borrow zero bytes at the resolved start, including at the end of
+  the input. Slicing an empty input preserves its pointer.
+- Nucleoid's one-colon string slice and the methods `slice`, `substring`
+  and `substr` use this selection after their own conversions and still
+  return owned strings. An omitted start means zero. Brackets convert
+  every supplied bound to a number; the methods treat a nullish end as
+  omitted. This adds no Nucleoid name, syntax or method.
+
 ## Reusable compiled programs
 
 - The Rust library exposes

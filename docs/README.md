@@ -10297,6 +10297,22 @@ Copyright 2020 Nucleoid
 This document is licensed under the Apache License, Version 2.0. See
 [LICENSE](../LICENSE) for the full text.
 
+## Borrowed Unicode string slices (Rust library)
+
+- [NUC 276](nuc-0276.md) lets a host call
+  `nucleoid::builtins::string_slice(text: &str, start: f64, end: Option<f64>) -> &str`.
+  The result borrows the original UTF-8 bytes. It needs no `Runtime` or
+  allocation.
+- Positions count Unicode scalar values. `builtins::slice_index` resolves
+  both bounds, counting negative positions from the end before truncation.
+  The end is exclusive. `None` means the length, whereas `Some(f64::NAN)`
+  means zero. An end at or before the start gives an empty view at that
+  start.
+- Nucleoid's [ordinary slices](#indexing-slicing-and-length) and string
+  methods still return owned values. See the
+  [Rust example](../FEATURES.md#borrowed-unicode-string-slices-from-rust)
+  and [normative contract](../nucleoid.spec.md#borrowed-unicode-string-slices).
+
 ## Reusable compiled programs (Rust library)
 
 - [NUC 171](nuc-0171.md) adds the opaque owned

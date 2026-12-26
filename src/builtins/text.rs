@@ -125,7 +125,7 @@ fn string_transform(
                 .get(1)
                 .filter(|value| !value.is_nullish())
                 .map(Value::to_number);
-            Value::String(string_slice(receiver, first.to_number(), end))
+            Value::string(string_slice(receiver, first.to_number(), end))
         }
         "toString" => Value::String(receiver.to_string()),
         _ => return Ok(None),
@@ -288,16 +288,22 @@ pub(crate) fn string_contains(receiver: &str, needle: &Value) -> bool {
 }
 
 /// Slices by Unicode scalar indices without allocating a character buffer.
-pub(crate) fn string_slice(receiver: &str, start: f64, end: Option<f64>) -> String {
-    let length = receiver.chars().count();
+#[must_use]
+pub fn string_slice(text: &str, start: f64, end: Option<f64>) -> &str {
+    let length = text.chars().count();
     let start = slice_index(start, length);
-    let end = end.map_or(length, |end| slice_index(end, length));
+    let end = end
+        .map_or(length, |end| slice_index(end, length))
+        .max(start);
 
-    receiver
-        .chars()
-        .skip(start)
-        .take(end.saturating_sub(start))
-        .collect()
+    let mut selected = text.chars();
+    if start > 0 {
+        let _: Option<char> = selected.nth(start - 1);
+    }
+    if end < length {
+        let _: Option<char> = selected.nth_back(length - end - 1);
+    }
+    selected.as_str()
 }
 
 /// Resolves a possibly negative index against a length, the way slicing does.

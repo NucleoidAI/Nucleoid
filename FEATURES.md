@@ -5390,3 +5390,28 @@ fn main() -> Result<()> {
   one report, not one per program. See the
   [library reference](docs/README.md#execution-step-usage-rust-library)
   and [normative contract](nucleoid.spec.md#execution-step-usage).
+
+## Borrowed Unicode string slices from Rust
+
+Select the two middle characters of a label, then borrow the last
+character of that selection. Neither operation copies the text.
+
+```rust
+use nucleoid::builtins;
+
+fn main() {
+    let label = String::from("Aé🪁Z");
+    let middle = builtins::string_slice(&label, 1.0, Some(3.0));
+    assert_eq!(middle, "é🪁");
+    assert_eq!(builtins::string_slice(middle, -1.0, None), "🪁");
+
+    let caret = builtins::string_slice(&label, 1.0, Some(0.0));
+    assert!(caret.is_empty());
+    assert_eq!(caret.as_ptr(), middle.as_ptr());
+}
+```
+
+- [NUC 276](docs/nuc-0276.md) counts Unicode scalar values, not bytes.
+  A reversed range leaves the caret at the start of the selection.
+  See the [library reference](docs/README.md#borrowed-unicode-string-slices-rust-library)
+  and [normative contract](nucleoid.spec.md#borrowed-unicode-string-slices).
