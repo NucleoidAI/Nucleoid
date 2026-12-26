@@ -4,6 +4,7 @@ import { NucleoidError } from "../core/errors.ts";
 import { InvalidDataError } from "../core/validation.ts";
 import type { Grammar } from "../data/grammar.ts";
 import type { ExampleLibrary } from "../data/library.ts";
+import type { RelatedExample } from "../data/search.ts";
 import type { WorldModel } from "../domain/model.ts";
 import type { World } from "../nucleoid/world.ts";
 import type { Display, Observer, Refusal, ToolCall } from "./events.ts";
@@ -31,6 +32,7 @@ export interface WorkbenchServices {
   readonly world: World;
   readonly library: ExampleLibrary;
   readonly grammar: Grammar;
+  readonly related: readonly RelatedExample[];
 }
 
 type Outcome =
@@ -161,7 +163,7 @@ export class Workbench {
 
   private open(): [Progress, Loop | undefined, ReadonlyMap<string, Tool>] {
     const { task, settings, observe } = this;
-    const { world, library, grammar } = this.services;
+    const { world, library, grammar, related } = this.services;
     const { routines, minimum } = settings.synthesis;
     const progress = new Progress(
       task,
@@ -177,7 +179,7 @@ export class Workbench {
       : undefined;
     const tools = new Map<string, Tool>(
       [
-        new StudyTools(progress, loop, { library, grammar }),
+        new StudyTools(progress, loop, { library, grammar, related }),
         new ModelingTools(progress, loop, world, observe),
         new SynthesisTools(progress, loop, world, routines, observe),
         new CompositionTools(progress, loop, settings.gate),

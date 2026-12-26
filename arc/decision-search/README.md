@@ -25,9 +25,10 @@ npm install decision-search
 ```
 
 The package is ESM and needs Node.js 22 or newer. It has one dependency,
-`zod`. Until it is published, build it in this directory with `npm install` and
-`npm run build`, then install the directory in your project with
-`npm install <path>/arc/decision-search`.
+`zod`. Until it is published, run `npm install --no-workspaces` in this
+directory, which also builds it, then install the directory in your project
+with `npm install <path>/arc/decision-search`. The flag keeps npm out of the
+Bun workspace in `arc/` that the package belongs to for now.
 
 ## Quick start
 
@@ -543,6 +544,11 @@ measures Jev, the paper's model.
 Eighteen queries and one small model are little to go by. Measure on your own
 corpus before you set budgets.
 
+Since 2026-12-26 the agentic ARC solver searches its datasets with
+`typesafe/jev-1.16` through `openRouter`. Its
+[README](../agentic/README.md#verification) compares six hosted models on that
+search.
+
 ## Examples
 
 | File                   | Shows                                                                                                       |
@@ -564,7 +570,7 @@ above, each document also showed the start of its abstract.
 ## Development
 
 ```sh
-npm install
+npm install --no-workspaces
 npm run typecheck
 npm run lint
 npm run build

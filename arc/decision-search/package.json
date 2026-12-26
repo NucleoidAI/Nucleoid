@@ -34,7 +34,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "example": "node examples/offline.ts",
-    "prepack": "npm run build"
+    "prepare": "npm run build"
   },
   "dependencies": {
     "zod": "^4"

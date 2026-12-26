@@ -6,6 +6,9 @@ model for one answer at a time. In `agentic` a coding agent chooses the steps,
 run by [OpenCode](https://opencode.ai), the default, by [Pi](https://pi.dev) or
 by [Qwen Code](https://github.com/QwenLM/qwen-code):
 
+- **Search.** Before the agent starts, a decision model finds the solved
+  puzzles that are most like this one. The terminal lists them, and the agent
+  begins with them.
 - **Generalize.** The agent states a world model: the Nucleoid class `Object`
   and declarative rules over `$Object`.
 - **Figure out instances.** It names the objects of every training pair and
@@ -19,14 +22,16 @@ workbench moves and turns the objects of a training pair, and the agent
 applies its world model to those copies as it will to the test input. At
 least one such pair has to pass.
 
-The program no longer calls a model. It offers a **workbench**: eleven tools
+After [the search](#the-search), the program itself calls no model. It offers a **workbench**: eleven tools
 that hold the puzzle, run Nucleoid, measure, check, synthesize and compose.
 The agent decides which tool to use next, reads what does not agree with the
 puzzle yet, and goes back as far as it needs to. The workbench keeps
 [the loop](#the-loop): the order of the steps, and how often each may fail.
 
 ```
- arc.ts ─► flow ─► conductor ─► coding agent ─► model
+ arc.ts ─► flow ─► search ─► decision model
+             │
+             ├───► conductor ─► coding agent ─► model
              │                        │
              │                  tool calls (JSON)
              │                        ▼
@@ -39,8 +44,8 @@ puzzle yet, and goes back as far as it needs to. The workbench keeps
 A run needs Node 24.11.1 or newer and an OpenRouter key. The workspace
 includes the SDKs of OpenCode, Pi and Qwen Code, so none of these programs has
 to be installed.
-**Solving a puzzle calls a paid model**, as many times as the agent takes
-steps. From the repository root:
+**Solving a puzzle calls paid models**: a decision model twice, then a language
+model as many times as the agent takes steps. From the repository root:
 
 ```sh
 cargo build
@@ -84,7 +89,7 @@ never submitted, ran out of time, or its model could not be reached.
 
 | Variable              | Meaning                                                          |
 | --------------------- | ---------------------------------------------------------------- |
-| `OPENROUTER_API_KEY`  | The key the harness sends to OpenRouter                          |
+| `OPENROUTER_API_KEY`  | The key that the search and the harness send to OpenRouter       |
 | `NUCLEOID_EXECUTABLE` | The Nucleoid executable, instead of the configured one           |
 | `DOTENV_CONFIG_PATH`  | The one environment file to read, instead of the configured ones |
 
@@ -99,25 +104,30 @@ Relative to `arc/agentic/`, the defaults are `../data/training` for puzzles,
 `../dataset` for instruction datasets, `../arc.ebnf` for their grammar and
 `../../target/debug/nucleoid` for the executable. The agent configuration
 (`agent/`), the harnesses' homes (`.<conductor>-home/`) and run logs
-(`logs/<puzzle_id>.log.json`) stay in `arc/agentic/`. So does all the code the
-solver runs: it imports nothing from another solver's directory.
+(`logs/<puzzle_id>.log.json`) stay in `arc/agentic/`. So does the solver's own
+code: it imports nothing from another solver's directory. The package
+[`decision-search`](../decision-search/README.md), which it depends on, stands
+beside it in the workspace.
 
 ## How a run goes
 
-1. The CLI starts a [run log](../README.md#run-logs-and-retries).
-   `flow.ts` loads the puzzle and opens a workbench with the training pairs
-   and the test input. The expected test output stays in the flow.
-2. The workbench is served on `127.0.0.1`, on a port the system picks, to
+1. The CLI starts a [run log](../README.md#run-logs-and-retries), and
+   `flow.ts` loads the puzzle.
+2. [The search](#the-search) finds the datasets that are most like the puzzle.
+   The terminal lists them in its first section, **Search**.
+3. `flow.ts` opens a workbench with the training pairs, the test input and the
+   datasets found. The expected test output stays in the flow.
+4. The workbench is served on `127.0.0.1`, on a port the system picks, to
    requests that carry the run's random token.
-3. The conductor starts the agent and gives it the task as one JSON document:
+5. The conductor starts the agent and gives it the task as one JSON document:
    `{"operation":"solve","puzzle_id":"25ff71a9"}`.
-4. The agent calls tools. The terminal shows each call as it is carried out,
+6. The agent calls tools. The terminal shows each call as it is carried out,
    and opens a new section each time the agent turns to another kind of work:
    **Study**, **Learn** or **Predict**, numbered as they come.
-5. When the agent stops without a prediction, it gets one more message:
+7. When the agent stops without a prediction, it gets one more message:
    `{"operation":"continue","reason":"prediction_not_submitted","status":{…}}`.
    When it goes [round in circles](#circles), it starts over instead.
-6. `submit` freezes the prediction, and the run ends there: the conductor
+8. `submit` freezes the prediction, and the run ends there: the conductor
    waits no longer for the agent, and a harness ends the agent's turn. Only
    then does the flow read the expected output, crop it and the result to
    their nonzero cells, compare the two, and finish the log with
@@ -131,6 +141,54 @@ agent's reported activity and intermediate objects, states and synthesized
 copies, even when a later object fails or the agent replaces a model.
 `train`, `synthesized` and `test_instances` show the latest workbench state.
 A failed run records `outcome.error` and the exception instead of a score.
+
+### The search
+
+Which solved puzzles help with this one is a question of what happens to the
+objects, and no word in the datasets says it. So a decision model compares the
+grids. Such a model answers questions with probabilities instead of text.
+`src/data/search.ts` asks it twice, through the package
+[`decision-search`](../decision-search/README.md):
+
+1. **Yes or no, for every dataset:** is it relevant to the puzzle? One request
+   carries the puzzle's training pairs, the pairs of all datasets that
+   `few_shot.scope` offers, and one question for each dataset. The answers are
+   the `relevance`.
+2. **One choice among the ten most relevant:** which is the closest? The shares
+   that the model gives them, `closest`, set the order.
+
+The terminal lists the first `few_shot.search.results` of them, here for
+`53b68214`, which has no dataset of its own:
+
+```
+┌───────────────────────────────────────────────┐
+│ 1.2 Related datasets                          │
+├─────────┬───────┬─────────┬───────────────────┤
+│dataset  │closest│relevance│changes            │
+├─────────┼───────┼─────────┼───────────────────┤
+│017c7c7b │44%    │71%      │grown 4            │
+│line     │34%    │66%      │grown 10           │
+│25ff71a9 │9%     │38%      │moved 6            │
+│extension│3%     │33%      │grown 12, removed 1│
+│6fa7a44f │3%     │32%      │grown 5            │
+└─────────┴───────┴─────────┴───────────────────┘
+```
+
+- **The agent** gets the same datasets at the top of its [examples](#examples),
+  marked with their rank. The others stay on the list below them, so a wrong
+  find hides nothing.
+- **What the model sees** is JSON with grids alone: no rules, no names, and not
+  the test input. The puzzle's own dataset is searched like the others, and
+  where there is one, it comes first.
+- **When it fails,** without a key or after 30 seconds, the terminal says why
+  and the run goes on without it.
+- **The log** keeps the model, the datasets it searched, those it found, and
+  the usage under `search`.
+- **To leave it out,** set `few_shot.search` to `null`.
+
+The probabilities rank the datasets of one run. They do not say how well a
+dataset fits: among the first five, related datasets had a median `relevance`
+of 51 %, the others of 39 %.
 
 ## The workbench
 
@@ -166,12 +224,18 @@ up a try carries `remaining` too.
 ### Examples
 
 The agent picks its few-shot examples itself. `examples` lists every
-instruction dataset that `few_shot.scope` offers. The `changes` of an entry
-count what becomes of its objects between the input and the output, over all
-its pairs. One entry, shortened:
+instruction dataset that `few_shot.scope` offers. Those that
+[the search](#the-search) found stand first, and `related` is their rank. The
+`changes` of an entry count what becomes of its objects between the input and
+the output, over all its pairs. One entry, shortened:
 
 ```json
-{ "id": "dae9d2b5", "changes": { "moved": 7, "recolored": 14 }, "pairs": 7 }
+{
+  "id": "dae9d2b5",
+  "related": 1,
+  "changes": { "moved": 7, "recolored": 14 },
+  "pairs": 7
+}
 ```
 
 | Change               | The object                                  |
@@ -186,9 +250,11 @@ its pairs. One entry, shortened:
 
 The workbench computes them from the annotated matrices, so a new dataset
 needs no description. Step 2 of `agent/agents/solver.md` tells the agent how
-to use the list: choose several related examples, not only the closest one,
-read their world models, read the closest ones in full, and come back for
-more whenever a rule, a refused call or an open check calls for it.
+to use the list: begin with the ones that the search found, and go on to the
+others when their world models do not fit; choose several related examples, not
+only the closest one, read their world models, read the closest ones in full,
+and come back for more whenever a rule, a refused call or an open check calls
+for it.
 
 #### Kind names
 
@@ -668,7 +734,7 @@ src/
     events.ts, settings.ts   What a call shows; the tool names and gates
   nucleoid/                Runs Nucleoid programs; composes them from a world model
   domain/                  Grids, the world model, object states, changes, variations, schemas
-  data/                    Puzzles, the grammar, instruction datasets and the names of their kinds
+  data/                    Puzzles, the grammar, instruction datasets, the names of their kinds, and the search
   config/                  The configuration schema, loader and environment files
   core/                    Registry, decorators, validation, errors
   reporting/               Milestones, the terminal reporter, the run log
@@ -687,6 +753,8 @@ Paths start from `arc/agentic/`.
 | `puzzle_id`                    | `9af7a82c`          | The puzzle a run without an ID solves                                                                 |
 | `paths`                        | see the file        | Puzzles, datasets, grammar, logs, environment files                                                   |
 | `few_shot.scope`               | `all`               | `all` examples, or `puzzle`: the genesis ones and the puzzle's own                                    |
+| `few_shot.search.model`        | `typesafe/jev-1.16` | The decision model of [the search](#the-search), by its OpenRouter name; `search: null` for no search |
+| `few_shot.search.results`      | `5`                 | How many datasets the search finds                                                                    |
 | `reporter`                     | `terminal`          | What shows the run                                                                                    |
 | `nucleoid`                     | `process`           | What runs Nucleoid: `executable`, `timeout` (seconds)                                                 |
 | `conductor`                    | `opencode`          | Who manages the flow                                                                                  |
@@ -843,6 +911,10 @@ The examples follow `static`'s rule for the shared few-shot context: the agent
 may read every instruction dataset, the running puzzle's own included.
 Unlike the fixed pipeline, it reads only the ones it asks for.
 
+The decision model of [the search](#the-search) reads JSON alone: the grids as
+its context, and an operation such as `{"operation":"is_relevant",…}` for each
+question.
+
 ## Decorators
 
 | Decorator                  | Where                           | What it does                                                  |
@@ -893,9 +965,9 @@ opens one session and hands `serve` from `conductor/worker.ts` three functions:
 |                    | `static`                                                       | `agentic`                                                            |
 | ------------------ | -------------------------------------------------------------- | -------------------------------------------------------------------- |
 | Order of the steps | Fixed in `flow.ts`                                             | The agent's, within [the loop](#the-loop)                            |
-| Model calls        | The program's, one JSON answer each                            | The harness's; the program makes none                                |
+| Model calls        | The program's, one JSON answer each                            | The harness's, after two of the program's for the search             |
 | Retries            | Separate budgets for learning and prediction                   | 3 more sets of instances a grid, then another declaration, 3 at most |
-| Examples           | Selected by the program for each step                          | Read on demand                                                       |
+| Examples           | Selected by the program for each step                          | Searched first, then read on demand                                  |
 | Kind names         | The codes of the dataset files                                 | Random, new in every run                                             |
 | Synthesized pairs  | Made of every training pair, sent with the prediction requests | At least one, made with `synthesize`                                 |
 | Model settings     | `src/lib/openrouter.ts`                                        | The harness's file in `agent/`                                       |
@@ -921,6 +993,9 @@ the dataset PDF belong to the workspace, not to `agentic`.
   whose figure only moves down, the unchanged test input would match. The check
   `state_mismatch` still finds rules that misplace a training object, but
   nothing reports a misplaced test object.
+- **The search.** It compares grids, not rules, so a dataset can look alike and
+  yet not help. For 7 of 48 puzzles without a dataset, none of the five found was
+  [related](#verification). The agent is told so and has the whole list.
 - **Lenient Nucleoid.** A rule that misspells a property often runs without
   an error and yields a wrong state. The checks catch what the training
   pairs can show, not more.
@@ -952,7 +1027,9 @@ the dataset PDF belong to the workspace, not to `agentic`.
   conversation so far. The usage of a run sums the requests that were
   answered and had their calls carried out, the one that called `submit`
   among them. The request that the end of the run cuts off is not in it,
-  and the run cannot tell whether the provider bills that request.
+  and the run cannot tell whether the provider bills that request. The search,
+  less than a tenth of a cent, is not in it either: its usage stands in its own
+  section and under `search` in the log.
 - **Loops.** The agent only starts over when its calls repeat
   [exactly](#circles), and [the loop](#the-loop) only counts what fails in
   Nucleoid. A run that keeps trying new calls that are refused before the rules
@@ -970,6 +1047,13 @@ the dataset PDF belong to the workspace, not to `agentic`.
 The repository keeps no automated ARC tests. In `arc/agentic/`, use
 `bun --no-env-file run typecheck` and `bun --no-env-file run lint`.
 Past offline checks called no model:
+
+- **The search.** A stand-in answered the requests of whole runs. With an
+  answer, the terminal, the log and `examples` had the same datasets in the same
+  order, also after the agent [started over](#circles). Without a key, and when
+  the model could not be reached, refused the key, answered nonsense or did not
+  answer for 30 seconds, one line said so and the run went on. With
+  `search: null` it asked nothing.
 
 - **The workbench.** The annotations of all 30 puzzle datasets were played
   through the tools, as an agent with their answers would. Every call was
@@ -1171,3 +1255,39 @@ default model and each harness, one run per puzzle and version.
   declarations refused that way never came back.
 - **The benchmark's puzzles.** 19 of 20 runs matched with the loop and 20 of 21
   without it, before the key's daily limit ended the batch.
+
+[The search](#the-search) was measured on 2026-12-26 (UTC). For 48 training
+puzzles without a dataset, 31 of them drawn at random, the datasets that show the
+same kind of transformation had been noted before any search ran: 2.7 of the 38 on
+average.
+
+- **What it finds.** At least one related dataset was among the five for 41 of the
+  48 puzzles, and it came first for 24. A random order would give about 15 and 3.
+  On the 34 annotated puzzles, the puzzle's own dataset always came first. A
+  search read 35,000 tokens, cost $0.0007 and took 0.8 seconds.
+- **Which model.** Six decision models of OpenRouter made the same searches, with
+  another wording than the final one:
+
+  | Model                           | Related one first | Among the five | 100 searches |
+  | ------------------------------- | ----------------- | -------------- | ------------ |
+  | `typesafe/jev-1.16`             | 20 of 48          | 44 of 48       | $0.07        |
+  | `typesafe/jev-1.13`             | 22                | 41             | $0.15        |
+  | `perplexity/pplx-decider-v1.2`  | 21                | 39             | $0.08        |
+  | `google/gemini-decision-2`      | 24                | 38             | $0.28        |
+  | `perplexity/guardian-1-decider` | 15                | 30             | $0.08        |
+  | `openai/gpt-6-luna-decisions`   | 15                | 25             | $0.32        |
+
+  With a standard error of about three puzzles, the first four do not differ
+  clearly, and `jev-1.16` is the cheapest of them. It was picked on these
+  puzzles, so expect a little less on others. `nvidia/nemotron-3.5-decision-8b`
+  answered none of 20 searches within two minutes.
+
+- **What it reads.** Whole grids did best. With each row as a string of digits, 42
+  of 47 puzzles had a related dataset among the five, with the rules added 41 of
+  48, with the first two pairs of each dataset alone 34, and with the names of
+  patterns that a program finds in the grids 33. The order of the datasets in the
+  request hardly mattered: 42 and 40 in two others.
+- **Whole runs.** With the default model and the loop, all 34 annotated puzzles
+  matched in one run each. The agent read two examples in the median. One more run,
+  on `b1948b0a`, missed: the output state had the new color, the model drew the old
+  one, and no check compares them.

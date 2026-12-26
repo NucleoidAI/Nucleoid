@@ -6,6 +6,7 @@ import type { Selection } from "./core/registry.ts";
 import { GrammarFile } from "./data/grammar.ts";
 import { DatasetDirectory } from "./data/library.ts";
 import { PuzzleDirectory } from "./data/puzzles.ts";
+import { DecisionModelSearch, type ExampleSearch } from "./data/search.ts";
 import { Flow } from "./flow.ts";
 import { runtimes, type NucleoidRuntime } from "./nucleoid/runtime.ts";
 import { World } from "./nucleoid/world.ts";
@@ -50,7 +51,7 @@ function createWorkbenchServices(
   config: Config,
   root: string,
   runtime: NucleoidRuntime,
-): WorkbenchServices {
+): Omit<WorkbenchServices, "related"> {
   const { paths } = config;
   return {
     world: new World(runtime),
@@ -60,6 +61,12 @@ function createWorkbenchServices(
     ),
     grammar: new GrammarFile(resolve(root, paths.grammar)),
   };
+}
+
+function createSearch({ few_shot }: Config): ExampleSearch | undefined {
+  return few_shot.search
+    ? new DecisionModelSearch(few_shot.search, process.env.OPENROUTER_API_KEY)
+    : undefined;
 }
 
 /**
@@ -80,6 +87,7 @@ export function createFlow(
       puzzles: new PuzzleDirectory(resolve(root, config.paths.puzzles)),
       runtime,
       ...createWorkbenchServices(config, root, runtime),
+      search: createSearch(config),
       conductor: conductors.create(config.conductor, {
         root,
         loop: config.workbench.loop,
@@ -98,11 +106,14 @@ export function createFlow(
 export function describeTools(config: Config, root: string): ToolListing[] {
   const workbench = new Workbench(
     { puzzle_id: config.puzzle_id, train: [], test_input_matrix: [[0]] },
-    createWorkbenchServices(
-      config,
-      root,
-      runtimes.create(config.nucleoid, { root }),
-    ),
+    {
+      ...createWorkbenchServices(
+        config,
+        root,
+        runtimes.create(config.nucleoid, { root }),
+      ),
+      related: [],
+    },
     config.workbench,
     () => undefined,
   );

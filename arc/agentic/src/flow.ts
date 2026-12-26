@@ -4,12 +4,17 @@ import {
   type Conductor,
 } from "./conductor/conductor.ts";
 import { timed } from "./core/decorators/index.ts";
-import { AgentError } from "./core/errors.ts";
+import { AgentError, messageOf } from "./core/errors.ts";
 import type { Grammar } from "./data/grammar.ts";
-import type { ExampleLibrary } from "./data/library.ts";
+import type { Example, ExampleLibrary } from "./data/library.ts";
 import type { PuzzleSource } from "./data/puzzles.ts";
+import type {
+  ExampleSearch,
+  RelatedExample,
+  SearchResult,
+} from "./data/search.ts";
 import { crop, difference, type Grid } from "./domain/matrix.ts";
-import type { Puzzle } from "./domain/model.ts";
+import type { ArcPair, Puzzle } from "./domain/model.ts";
 import type { NucleoidRuntime } from "./nucleoid/runtime.ts";
 import type { World } from "./nucleoid/world.ts";
 import type { Journal, RunRecord } from "./reporting/journal.ts";
@@ -32,6 +37,7 @@ export interface FlowServices {
   readonly world: World;
   readonly library: ExampleLibrary;
   readonly grammar: Grammar;
+  readonly search: ExampleSearch | undefined;
   readonly conductor: Conductor;
   readonly milestones: Milestones;
   readonly journal: Journal;
@@ -134,10 +140,12 @@ export class Flow {
       test_input_matrix,
     });
 
+    const related = await this.findRelated(puzzle.train);
+
     // The workbench gets the training pairs and the test input, and nothing else.
     const workbench = new Workbench(
       { puzzle_id, train: puzzle.train, test_input_matrix },
-      { world, library, grammar },
+      { world, library, grammar, related },
       this.settings,
       (event: WorkbenchEvent) => {
         try {
@@ -208,6 +216,31 @@ export class Flow {
       }),
       difference: cells,
     };
+  }
+
+  private async findRelated(
+    train: readonly ArcPair[],
+  ): Promise<readonly RelatedExample[]> {
+    const { library, search, milestones, journal } = this.services;
+    if (!search) return [];
+    const { model } = search;
+    const examples: readonly Example[] = await library.examples();
+    if (examples.length < 2) return [];
+    const searched = { model, examples: examples.map(({ id }) => id) };
+    milestones.stage("search");
+    milestones.examplesSearched({ model, count: examples.length });
+    journal.checkpoint("search", { search: searched });
+    try {
+      const result: SearchResult = await search.search(train, examples);
+      journal.checkpoint("search", { search: { ...searched, ...result } });
+      milestones.relatedFound(result);
+      return result.related;
+    } catch (error) {
+      const message: string = messageOf(error);
+      journal.checkpoint("search", { search: { ...searched, error: message } });
+      milestones.searchFailed({ error: message });
+      return [];
+    }
   }
 
   private agent(): RunRecord["agent"] {

@@ -54,6 +54,13 @@ export const ConfigSchema = z.strictObject({
        * datasets and the running puzzle's own.
        */
       scope: z.enum(FEW_SHOT_SCOPES).default("all"),
+      search: z
+        .strictObject({
+          model: z.string().min(1).default("typesafe/jev-1.16"),
+          results: z.int().min(1).default(5),
+        })
+        .nullable()
+        .prefault({}),
     })
     .prefault({}),
 

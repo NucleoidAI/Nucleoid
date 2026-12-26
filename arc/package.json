@@ -1,7 +1,7 @@
 {
   "name": "nuc-arc",
   "private": true,
-  "workspaces": ["static", "agentic"],
+  "workspaces": ["static", "agentic", "decision-search"],
   "scripts": {
     "start": "bun --no-env-file run --cwd agentic start",
     "agentic": "bun --no-env-file run --cwd agentic start",

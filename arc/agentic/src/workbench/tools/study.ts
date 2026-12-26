@@ -1,6 +1,7 @@
 import { requires } from "../../core/decorators/index.ts";
 import type { Grammar } from "../../data/grammar.ts";
 import type { ExampleLibrary } from "../../data/library.ts";
+import type { RelatedExample } from "../../data/search.ts";
 import { countChanges } from "../../domain/change.ts";
 import { measure, separate, type Grid } from "../../domain/matrix.ts";
 import type { Loop } from "../loop.ts";
@@ -37,6 +38,7 @@ export class StudyTools extends Toolset {
     private readonly sources: {
       readonly library: ExampleLibrary;
       readonly grammar: Grammar;
+      readonly related: readonly RelatedExample[];
     },
   ) {
     super(progress, loop);
@@ -68,7 +70,7 @@ export class StudyTools extends Toolset {
   @tool({
     name: "examples",
     description:
-      "Without `id`, lists the solved example puzzles; `changes` counts what becomes of the objects of each. With `id`, returns that example: its world model and, unless `view` is `model`, its annotated pairs.",
+      "Without `id`, lists the solved example puzzles; `changes` counts what becomes of the objects of each. The examples that a search found closest to this puzzle come first, ranked by `related`. With `id`, returns that example: its world model and, unless `view` is `model`, its annotated pairs.",
     input: ExamplesInput,
   })
   @requires(open)
@@ -76,13 +78,27 @@ export class StudyTools extends Toolset {
     const examples = await this.sources.library.examples();
 
     if (id === undefined) {
+      const ranks = new Map(
+        this.sources.related.map(({ id: found }, index): [string, number] => [
+          found,
+          index + 1,
+        ]),
+      );
+      const last = examples.length + 1;
+      const listed = examples.toSorted(
+        (first, second) =>
+          (ranks.get(first.id) ?? last) - (ranks.get(second.id) ?? last),
+      );
       return {
         result: {
-          examples: examples.map(({ id: example_id, dataset }) => {
+          examples: listed.map(({ id: example_id, dataset }) => {
             const [first] = dataset.dataset;
             const instances = dataset.dataset.flatMap((pair) => pair.instances);
             return {
               id: example_id,
+              ...(ranks.has(example_id)
+                ? { related: ranks.get(example_id) }
+                : {}),
               changes: countChanges(instances),
               pairs: dataset.dataset.length,
               instances: instances.length,

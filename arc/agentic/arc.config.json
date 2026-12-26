@@ -8,7 +8,11 @@
     "env": ["../.env"]
   },
   "few_shot": {
-    "scope": "all"
+    "scope": "all",
+    "search": {
+      "model": "typesafe/jev-1.16",
+      "results": 5
+    }
   },
   "reporter": {
     "use": "terminal",

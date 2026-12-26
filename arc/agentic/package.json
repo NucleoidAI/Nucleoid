@@ -21,6 +21,7 @@
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@opencode/sdk": "2.4.5",
     "@qwen-code/sdk": "0.1.61",
+    "decision-search": "workspace:*",
     "dotenv": "^16.4.5",
     "string-width": "^4.2.3",
     "tsx": "^4.20.0",

@@ -60,6 +60,7 @@ async function main(): Promise<number> {
     ...file,
     puzzle_id: puzzle_id ?? file.puzzle_id,
     few_shot: {
+      ...file.few_shot,
       scope: values["only-puzzle-dataset"] ? "puzzle" : file.few_shot.scope,
     },
     workbench: {

@@ -19,6 +19,10 @@ solver's default puzzle: `puzzle_id` in
 `start` script. Both use `arc/.env` by default. Set `OPENROUTER_API_KEY` there
 or in the process environment. Existing process variables take precedence.
 
+As its first step, `agentic` [searches](agentic/README.md#the-search) the
+instruction datasets for the ones most like the puzzle and lists them in the
+terminal. Its agent then starts with them.
+
 OpenCode runs the agent of `agentic`. With `--conductor pi` or
 `--conductor qwen-code`, Pi or Qwen Code runs it instead, under the
 [same settings](agentic/README.md#conductors). `--no-loop` runs it
@@ -69,14 +73,16 @@ bun --no-env-file run typecheck
 bun --no-env-file run lint
 ```
 
-One `bun.lock` covers both packages. The checks run across them,
-including the shared dataset loader and PDF generator. `NUCLEOID_EXECUTABLE`
+One `bun.lock` covers both solvers and the package `decision-search`, which
+the install also builds. The checks run across the solvers, including the
+shared dataset loader and PDF generator. `NUCLEOID_EXECUTABLE`
 overrides the repository's `target/debug/nucleoid` executable.
 `bun --no-env-file run agentic --print-config` prints the agentic solver's
 resolved settings without solving a puzzle. `bun --no-env-file run dataset:pdf`
 rebuilds the catalog without calling a model.
 
-Each solver holds all the code it runs. No file in `static/` or `agentic/`
+Each solver holds all the code it runs, apart from the packages it depends
+on. No file in `static/` or `agentic/`
 imports from the other solver's directory, and no TypeScript, lint or format
 setting or package script of one names a path in the other. The agentic
 solver's `src/reporting/run-log.ts` began as a copy, so a change to one
@@ -86,12 +92,14 @@ directories: `data/`, `dataset/` with its loader `dataset/dataset.ts`,
 `dataset/catalog.ts` is not a solver: it uses the reference solver's terminal
 and PDF writers and runs through `static`'s `dataset:pdf` script.
 
-[`decision-search/`](decision-search/README.md) is an npm package of its own,
-which is to move to a repository of its own. It finds passages by navigating
-a hierarchy of documents with a decision model. It is not part of the Bun
-workspace: it has its own `package.json`, lock file and checks, which
-`npm install`, `npm run typecheck`, `npm run lint` and `npm run build` run in
-its directory. It imports nothing from the solvers, and no solver uses it yet.
+[`decision-search/`](decision-search/README.md) is a package that finds
+passages by navigating a hierarchy of documents with a decision model.
+`agentic` searches the datasets with it. It is to move to a repository of its
+own, so it imports nothing from the solvers and keeps its own lock file and
+checks: in its directory, run `npm install --no-workspaces`,
+`npm run typecheck`, `npm run lint` and `npm run build`. Until it moves, it is
+a member of the Bun workspace. The solver runs its build, `dist/`, so build it
+again after a change to its sources.
 
 The [arc-improver](../.claude/agents/arc-improver.agent.md) agent improves the
 agentic solver: its loop, its data flow, its validation and its use of
@@ -478,8 +486,8 @@ The synchronous `document()` function in `dataset\dataset.ts` reads every
 regular JSON file directly in that directory on each call, independently of
 the working directory. Files are sorted by filename; extension matching is
 case-insensitive, and `.env` files are excluded. `static` uses this loader
-with all datasets. The agentic solver's separate
-[example library](agentic/README.md#examples) reads the same files on demand.
+with all datasets. The agentic solver reads the same files through an
+[example library](agentic/README.md#examples) of its own.
 Passing `true` as the second argument to
 `document(puzzle_id, only_puzzle_dataset)` keeps the genesis datasets and
 `dataset.<puzzle_id>.json`, the same selection `agentic` offers with
@@ -4030,8 +4038,9 @@ We've found that using an intermediate, ubiquitous language is highly effective 
 
 ### Process Flow
 
-The reference solver goes through fixed stages. In the agentic solver, an
-agent chooses its workbench calls, and the workbench keeps the order of the
+The reference solver goes through fixed stages. The agentic solver first
+searches the datasets for the ones most like the puzzle. Then an agent
+chooses its workbench calls, and the workbench keeps the order of the
 steps and counts how often each fails. Both use `data/training`,
 `dataset/`, `arc.ebnf` and the same Nucleoid executable. The expected test
 grid is for scoring, not an input to a solver step.
@@ -4040,7 +4049,8 @@ Each version has a diagram of its own, from its command, a script in
 `arc/package.json`, to its exit status. Every step begins with who does it,
 and its color and shape repeat that:
 
-- `MODEL`, purple with round corners: a request to the language model.
+- `MODEL`, purple with round corners: a request to the language model, or in
+  the search of `agentic` to a decision model.
 - `NUCLEOID`, orange with double sides: a run of the Nucleoid executable.
 - `CODE`, gray with square corners: TypeScript. Hexagons are its decisions.
 - `MCP CLIENT` and `MCP SERVER`, teal with a thick border, only in `agentic`:
@@ -4225,8 +4235,9 @@ flowchart LR
         build["CODE · <b>createFlow</b><br/>agentic/src/app.ts builds the parts that the settings name"]
         load["CODE · <b>puzzles.load</b><br/>data/training/&lt;id&gt;.json:<br/>all training pairs,<br/>the first test pair"]
         ver[["NUCLEOID<br/><b>runtime.version</b>"]]
-        bench["CODE · <b>new Workbench</b><br/>Gets the training pairs and the test input. Its MCP server starts on a free port with a new token"]
-        cmd --> conf --> jour --> env --> build --> load --> ver --> bench
+        find("MODEL · <b>Flow.findRelated</b><br/>Asks a decision model, in two requests, which datasets are most like the training pairs, and lists the 5 closest. If that fails, the run goes on without them")
+        bench["CODE · <b>new Workbench</b><br/>Gets the training pairs, the test input and the datasets found. Its MCP server starts on a free port with a new token"]
+        cmd --> conf --> jour --> env --> build --> load --> ver --> find --> bench
     end
 
     subgraph BENCH["Workbench · agentic/src/workbench/"]
@@ -4299,7 +4310,7 @@ flowchart LR
 
     subgraph LEGEND["Who does a step"]
         direction TB
-        kmodel("MODEL · One request,<br/>which the harness<br/>repeats when it fails")
+        kmodel("MODEL · One request,<br/>repeated when it fails.<br/>The search makes two")
         knuc[["NUCLEOID · One run<br/>of the executable,<br/>at most 60 s"]]
         kcode["CODE · Plain<br/>TypeScript"]
         kmcp["MCP · Model Context<br/>Protocol over HTTP,<br/>also the thick arrows"]
@@ -4324,7 +4335,7 @@ flowchart LR
     classDef failed fill:#fff0eb,stroke:#bc4933,color:#7e291b
     classDef group fill:none,stroke:#70869e
     class cmd start
-    class ask,kmodel model
+    class find,ask,kmodel model
     class ver,tnuc,knuc nucleoid
     class conf,jour,env,build,load,bench,host,msg,frozen,turns,stop,dif,disp,tcode,tsub,learn,redo,back,copy,predict,last,yes,no,kcode code
     class srv,attach,tool,kmcp mcp
@@ -4340,6 +4351,15 @@ In the agentic solver, `src/flow.ts` forwards conductor and workbench events to
 seconds and the 60 seconds of a Nucleoid run are settings in
 `agentic/arc.config.json`, and the 60 requests are the `steps` in the agent's
 file, `agentic/agent/agents/solver.md`.
+
+Before the workbench opens, `src/flow.ts` lets `src/data/search.ts` find the
+datasets that are most like the training pairs, through the package
+[`decision-search`](decision-search/README.md). The first request asks for
+each dataset whether it is relevant, the second which of the ten most relevant
+is the closest. The flow lists the datasets found, the log keeps them, and
+`examples` puts them first. The decision model and the 5 datasets are settings
+too, and `"search": null` leaves the step out. See
+[the search](agentic/README.md#the-search).
 
 A harness's turn ends when the agent calls no more tools, when `submit` is
 accepted or when 5 calls in a row have brought

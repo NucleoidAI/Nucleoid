@@ -1,6 +1,7 @@
 import { inspect, stripVTControlCharacters, styleText } from "node:util";
 import stringWidth from "string-width";
 import type { AgentUsage } from "../../conductor/conductor.ts";
+import type { SearchUsage } from "../../data/search.ts";
 import type { ReadonlyGrid } from "../../domain/matrix.ts";
 import type { ArcPair } from "../../domain/model.ts";
 import { block } from "./box.ts";
@@ -295,6 +296,16 @@ export class Terminal {
     const thought: string = reasoning > 0 ? ` / ${reasoning} reasoning` : "";
     this.note(
       `Model usage  ${input} input${cached} / ${output} output${thought} tokens`,
+    );
+  }
+
+  searchUsage({ requests, input, cost }: SearchUsage): void {
+    this.note(
+      [
+        `Decision model usage  ${input ?? "unknown"} input tokens`,
+        `${requests} ${requests === 1 ? "request" : "requests"}`,
+        ...(cost === undefined ? [] : [`$${cost.toFixed(4)}`]),
+      ].join(" · "),
     );
   }
 

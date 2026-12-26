@@ -1,5 +1,6 @@
 import type { AgentIdentity, AgentUsage } from "../conductor/conductor.ts";
 import { Registry } from "../core/registry.ts";
+import type { SearchResult } from "../data/search.ts";
 import type { ReadonlyGrid } from "../domain/matrix.ts";
 import type {
   ArcPair,
@@ -17,7 +18,7 @@ import type { Finding } from "../workbench/findings.ts";
  * examples, generalizing from the training pairs, and applying the world
  * model to the test input. The agent decides when it does which.
  */
-export type Stage = "study" | "learning" | "prediction";
+export type Stage = "search" | "study" | "learning" | "prediction";
 
 /**
  * What a run shows as it goes. `flow.ts` calls each milestone as the event
@@ -39,6 +40,10 @@ export interface Milestones {
 
   /** The agent turned to another kind of work. */
   stage(stage: Stage): void;
+
+  examplesSearched(search: { model: string; count: number }): void;
+  relatedFound(result: SearchResult): void;
+  searchFailed(failure: { error: string }): void;
 
   /** The run waits for an agent that is started elsewhere. */
   agentAwaited(endpoint: { url: string; token: string }): void;

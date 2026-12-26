@@ -12,6 +12,10 @@ type Parameter<Milestone extends keyof Milestones> = Parameters<
 >[0];
 
 const stages: Record<Stage, { title: string; detail: string }> = {
+  search: {
+    title: "Search",
+    detail: "Find the solved puzzles most like this one",
+  },
   study: {
     title: "Study",
     detail: "Read the puzzle, the examples and the grammar",
@@ -32,6 +36,10 @@ const remarkLines = 12;
 function oriented(title: string, degrees: unknown): string {
   const direction: string | undefined = orientation(degrees);
   return direction ? `${title} · ${direction}` : title;
+}
+
+function percent(probability: number): string {
+  return `${Math.round(probability * 100)}%`;
 }
 
 function firstLine(text: string): string {
@@ -99,6 +107,40 @@ export class TerminalMilestones implements Milestones {
     const { title, detail } = stages[stage];
     this.sections += 1;
     this.terminal.section(this.sections, title, detail);
+  }
+
+  examplesSearched({ model, count }: Parameter<"examplesSearched">): void {
+    const datasets: string = count === 1 ? "dataset" : "datasets";
+    this.terminal.step(`Searching ${count} ${datasets} · ${model}`, {
+      key: "examples_searched",
+    });
+  }
+
+  relatedFound({ related, usage }: Parameter<"relatedFound">): void {
+    this.terminal.searchUsage(usage);
+    this.terminal.table(
+      "Related datasets",
+      ["dataset", "closest", "relevance", "changes"],
+      related.map(({ id, closest, relevance, changes }): TableRow => ({
+        dataset: new Label(id),
+        ...(closest === undefined
+          ? {}
+          : { closest: new Label(percent(closest)) }),
+        relevance: new Label(percent(relevance)),
+        changes: new Label(
+          Object.entries(changes)
+            .map(([change, count]) => `${change} ${count}`)
+            .join(", "),
+        ),
+      })),
+      { key: "related_found" },
+    );
+  }
+
+  searchFailed({ error }: Parameter<"searchFailed">): void {
+    this.terminal.alert(
+      `Search failed · ${firstLine(error)} · continuing without it`,
+    );
   }
 
   agentAwaited({ url, token }: Parameter<"agentAwaited">): void {
