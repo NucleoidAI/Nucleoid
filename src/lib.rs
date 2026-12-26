@@ -107,6 +107,8 @@ pub mod value;
 pub use compiled_program::CompiledProgram;
 pub use error::{Error, ErrorKind, Position, Result, TraceStep, TraceStepKind};
 #[doc(inline)]
+pub use runtime::batch::BatchError;
+#[doc(inline)]
 pub use runtime::step_limit::StepUsage;
 pub use runtime::{AssertionFailure, Runtime};
 pub use value::{ObjectId, Value};

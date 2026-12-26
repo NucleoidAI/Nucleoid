@@ -1,6 +1,7 @@
 //! The runtime: what holds the state and the graph, and drives one statement
 //! after another through its four execution phases.
 
+pub(super) mod batch;
 mod caught;
 mod deferred;
 pub(crate) mod error_traces;
@@ -129,43 +130,6 @@ impl Runtime {
         self.run_program(program.program())
     }
 
-    pub fn run_compiled_batch(&mut self, programs: &[CompiledProgram]) -> Result<Vec<Value>> {
-        if programs.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        let results = self.execute_batch(programs)?;
-        self.transaction.commit();
-        Ok(results)
-    }
-
-    pub fn run_compiled_batch_undoable(
-        &mut self,
-        programs: &[CompiledProgram],
-    ) -> Result<(Vec<Value>, Transaction)> {
-        if programs.is_empty() {
-            return Ok((Vec::new(), Transaction::new()));
-        }
-
-        let results = self.execute_batch(programs)?;
-        Ok((results, self.transaction.commit_and_take()))
-    }
-
-    fn execute_batch(&mut self, programs: &[CompiledProgram]) -> Result<Vec<Value>> {
-        debug_assert!(!programs.is_empty());
-        let mut results = Vec::new();
-        results
-            .try_reserve_exact(programs.len())
-            .map_err(|_| Error::type_error("Cannot allocate compiled batch results"))?;
-
-        self.execute_top_level(|runtime| {
-            for program in programs {
-                results.push(runtime.execute_in_transaction(program.program())?);
-            }
-            Ok(results)
-        })
-    }
-
     fn run_program(&mut self, program: &Program) -> Result<Value> {
         let value = self.execute_program(program)?;
         self.transaction.commit();
@@ -176,7 +140,10 @@ impl Runtime {
         self.execute_top_level(|runtime| runtime.execute_in_transaction(program))
     }
 
-    fn execute_top_level<T>(&mut self, execute: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+    fn execute_top_level<T, E>(
+        &mut self,
+        execute: impl FnOnce(&mut Self) -> std::result::Result<T, E>,
+    ) -> std::result::Result<T, E> {
         debug_assert!(!self.transaction.is_active());
         let run_limit = self.step_limit;
         self.steps = 0;
@@ -184,6 +151,7 @@ impl Runtime {
         self.transaction.start();
 
         let result = execute(self);
+        debug_assert_eq!(self.transaction.is_active(), result.is_ok());
         self.last_step_usage = run_limit.map(|limit| StepUsage::new(limit, self.steps));
         result
     }

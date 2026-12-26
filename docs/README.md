@@ -10381,15 +10381,34 @@ This document is licensed under the Apache License, Version 2.0. See
 - See the [Rust example](../FEATURES.md#undoable-compiled-batches-from-rust)
   and the [normative contract](../nucleoid.spec.md#undoable-compiled-program-batches).
 
+## Indexed compiled batch errors (Rust library)
+
+- [NUC 277](nuc-0277.md) adds
+  `Runtime::run_compiled_batch_indexed(&mut self, programs: &[CompiledProgram])`
+  returning `std::result::Result<Vec<Value>, BatchError>`. It runs the same
+  [atomic batch](#atomic-compiled-program-batches-rust-library), with the
+  same ordered results, shared step limit and whole-batch rollback.
+- On failure, `nucleoid::BatchError::program_index()` gives the zero-based
+  index of the program whose error escaped. If a JSON update triggers a
+  rule from an earlier program, the index identifies the JSON source and
+  the position still points to the entry. Only a failure to reserve results
+  before execution gives `None`.
+- `error()` borrows the original `Error`, including its thrown value and
+  [trace](#error-traces). `into_error()` gives it back by value. The wrapper
+  displays the batch context and exposes that same error as its source.
+  See the [Rust example](../FEATURES.md#indexed-compiled-batch-errors-from-rust)
+  and [normative contract](../nucleoid.spec.md#indexed-compiled-batch-errors).
+
 ## Execution step limits (Rust library and command line)
 
 - [NUC 185](nuc-0185.md) lets a host bound programs it did not write.
   `Runtime::set_step_limit(&mut self, limit: Option<NonZeroU64>)` sets an
   optional limit and `Runtime::step_limit(&self)` reads it; there is none by
   default.
-- `run`, `run_compiled`, `run_compiled_batch` and their `_undoable`
-  counterparts start a fresh count for each execution; a nonempty batch
-  keeps one count for all its programs. On the command line,
+- `run`, `run_compiled`, `run_compiled_batch`, their `_undoable`
+  counterparts and `run_compiled_batch_indexed` start a fresh count for
+  each execution; a nonempty batch keeps one count for all its programs.
+  On the command line,
   `nucleoid --max-steps N` limits a file run and every submission in the
   line REPL and the full-screen workspace.
 - A step is each statement the runtime starts, wherever it runs, each
@@ -11000,7 +11019,8 @@ This document is licensed under the Apache License, Version 2.0. See
 - In the Rust library, `CompiledProgram::from_json` compiles a JSON object,
   `CompiledProgram::to_source` returns the program text that `.save`
   writes, and `Runtime::run_compiled_undoable` runs a compiled program as
-  `run_undoable` runs its source. An [undoable batch](#undoable-compiled-program-batches-rust-library)
-  can combine fact sources with programs. No syntax, option or command is added.
+  `run_undoable` runs its source. Both [undoable](#undoable-compiled-program-batches-rust-library)
+  and [indexed](#indexed-compiled-batch-errors-rust-library) batches can mix
+  fact sources and programs. No syntax, option or command is added.
   The [normative contract](../nucleoid.spec.md#json-fact-sources) gives the
   values, the errors, the saved text and the limits.

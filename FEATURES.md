@@ -5352,6 +5352,38 @@ fn main() -> Result<()> {
   with the same two arguments. See the [library reference](docs/README.md#undoable-compiled-program-batches-rust-library)
   and [normative contract](nucleoid.spec.md#undoable-compiled-program-batches).
 
+## Indexed compiled batch errors from Rust
+
+The first program installs a price rule. The second triggers it, so the
+index is `1` and the position points to the JSON key. Both writes roll back.
+
+```rust
+use nucleoid::{CompiledProgram, Position, Result, Runtime, Value};
+
+fn main() -> Result<()> {
+    let mut runtime = Runtime::new();
+    runtime.run("price = 2")?;
+    let programs = [
+        CompiledProgram::new("price = 4\nif price > 5: throw price")?,
+        CompiledProgram::from_json(r#"{"price": 6}"#)?,
+    ];
+    let failure = runtime
+        .run_compiled_batch_indexed(&programs)
+        .expect_err("the rule rejects a price of 6");
+    assert_eq!(failure.program_index(), Some(1));
+    assert_eq!(failure.error().position(), Some(Position::new(1, 2)));
+    assert_eq!(failure.into_error().thrown_value(), Some(&Value::number(6)));
+    assert_eq!(runtime.run("price")?, Value::number(2));
+    Ok(())
+}
+```
+
+- [NUC 277](docs/nuc-0277.md) reports the index from the original batch,
+  without replaying it. Only a failure to reserve results before execution
+  has no index. Success returns the same ordered values as `run_compiled_batch`.
+- See the [library reference](docs/README.md#indexed-compiled-batch-errors-rust-library)
+  and [normative contract](nucleoid.spec.md#indexed-compiled-batch-errors).
+
 ## Execution step usage from Rust
 
 Updating `units` spends one step on the assignment and one recomputing

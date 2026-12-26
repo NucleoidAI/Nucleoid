@@ -43926,16 +43926,47 @@ assert(solo.map(s -> s.node), ["alone"])
   or rereading the clock. Both rollback methods leave the applied log empty
   and inactive. The host keeps the logs; no interactive history is created.
 
+## Indexed compiled batch errors
+
+- [NUC 277](docs/nuc-0277.md) adds
+  `Runtime::run_compiled_batch_indexed(&mut self, programs: &[CompiledProgram]) -> std::result::Result<Vec<Value>, BatchError>`.
+  It runs the same [atomic batch](#atomic-compiled-program-batches) as
+  `run_compiled_batch`, with one transaction and one step budget. Success
+  commits once and returns the same ordered values. An empty slice returns
+  an empty vector without touching the runtime.
+- `nucleoid::BatchError` owns the original `Error`. `error(&self) -> &Error`
+  borrows it and `into_error(self) -> Error` returns it by value. Its kind,
+  message, display, thrown value, position and [trace](#error-traces) are
+  unchanged. The index belongs to the wrapper, not to `Error` or `Runtime`.
+- `program_index(&self) -> Option<usize>` returns `Some(i)` for an error
+  that escapes program `i` after its handlers and deferred suites finish.
+  Count from zero in the input slice, including empty programs. If a change
+  triggers a rule installed elsewhere, report the program making the change,
+  not the one that declared the rule. A [JSON fact source](#json-fact-sources)
+  counts as one program and keeps its entry positions.
+- Stop at that error and roll back the entire batch. Return no partial
+  results. Do not replay any program. Reached assertions keep their count
+  and diagnostics; a failed assertion is not an execution error.
+- Only failure to reserve the result vector gives `None`. The error is
+  `TypeError("Cannot allocate compiled batch results")` without a position.
+  Nothing has run and the previous [step usage](#execution-step-usage) and
+  all other runtime fields are unchanged.
+- `BatchError` implements `std::error::Error` with the original `Error` as
+  its source. Its own display is `compiled batch failed at program index i`
+  with the decimal index in place of `i`, or
+  `compiled batch failed before execution` for `None`. The ordinary and
+  undoable batch methods still return the original `Error` directly.
+
 ## Execution step limits
 
 - [NUC 185](docs/nuc-0185.md) gives the Rust library's `Runtime` an optional
   step limit. `set_step_limit(&mut self, limit: Option<NonZeroU64>)` sets it
   and `step_limit(&self) -> Option<NonZeroU64>` reads it. `None`, the
   default, means no limit.
-- Each execution by `run`, `run_compiled`, `run_compiled_batch` or their
-  `_undoable` counterparts starts a fresh count at zero. A nonempty batch
-  keeps one count for all its programs; an empty batch changes nothing.
-  Compiling spends no step.
+- Each execution by `run`, `run_compiled`, `run_compiled_batch`, their
+  `_undoable` counterparts or `run_compiled_batch_indexed` starts a fresh
+  count at zero. A nonempty batch keeps one count for all its programs;
+  an empty batch changes nothing. Compiling spends no step.
 - A step is spent before the work it counts:
   - each statement the runtime starts, wherever it runs: at the top level,
     in blocks and `if` branches, in loop, function, method and constructor
@@ -44003,12 +44034,12 @@ assert(solo.map(s -> s.node), ["alone"])
   This includes propagation, deferred work and work inside a savepoint.
   A refused step and any further refusals add nothing to `spent()`.
   A different error on the last available step is not a refusal.
-- A run starts when `run`, `run_compiled`, `run_compiled_batch` or one of
-  their `_undoable` counterparts starts a transaction. Save usage once when
-  execution ends. A nonempty batch shares one count through the last program
-  reached, even on whole-batch rollback. Executing an empty program spends
-  zero steps. An empty slice starts no transaction and preserves the previous
-  report.
+- A run starts when `run`, `run_compiled`, `run_compiled_batch`, one of
+  their `_undoable` counterparts or `run_compiled_batch_indexed` starts a
+  transaction. Save usage once when execution ends. A nonempty batch shares
+  one count through the last program reached, even on whole-batch rollback.
+  Executing an empty program spends zero steps. An empty slice starts no
+  transaction and preserves the previous report.
 - Direct AST evaluation and calls to `Nuc::run` outside a top-level run
   can still spend steps and hit the current limit. They do not start a new
   run or change the saved usage.
@@ -44050,8 +44081,9 @@ assert(solo.map(s -> s.node), ["alone"])
     is, and `suppose` blocks read it;
   - `clear()` keeps it, `Runtime::clone()` copies it and `clone_from` takes
     the source's;
-  - `run`, `run_compiled`, `run_compiled_batch` and their `_undoable`
-    counterparts read it when they run, not when a program is compiled;
+  - `run`, `run_compiled`, `run_compiled_batch`, their `_undoable`
+    counterparts and `run_compiled_batch_indexed` read it when they run,
+    not when a program is compiled;
   - no graph node or edge, `--graph` line, `why` or `affects` step or
     canonical rendering shows it. Only the values that readings return carry
     it, as `stamp := Date()` renders as `stamp = Date(n)`.
@@ -45201,8 +45233,8 @@ assert(solo.map(s -> s.node), ["alone"])
   runtime to record traces, and `Runtime::error_traces(&self) -> bool` tells
   whether it does. It is off by default, `clear()` keeps it, and
   `Runtime::clone()` copies it. It applies to every method that runs a
-  program: `run`, `run_compiled`, `run_compiled_batch` and their `_undoable`
-  counterparts.
+  program: `run`, `run_compiled`, `run_compiled_batch`, their `_undoable`
+  counterparts and `run_compiled_batch_indexed`.
   - `Error::trace(&self) -> &[TraceStep]` gives the steps, the nearest to the
     error first, and is empty when the runtime records no traces.
   - A `TraceStep` gives its `kind()`, `TraceStepKind::Evaluation` or
@@ -45800,8 +45832,8 @@ assert(solo.map(s -> s.node), ["alone"])
     included, to the program above, with the errors above. A text that
     begins with anything else fails with
     `SyntaxError("Invalid JSON: expected an object")`. `run_compiled`,
-    `run_compiled_batch` and their `_undoable` counterparts run the result
-    as any compiled program.
+    `run_compiled_batch`, their `_undoable` counterparts and
+    `run_compiled_batch_indexed` run the result as any compiled program.
   - `CompiledProgram::to_source(&self) -> Option<String>` returns the text
     that a session keeps, also for a program that `new` compiled, when every
     statement assigns a literal to a variable with `=` or `is`: `null`,
