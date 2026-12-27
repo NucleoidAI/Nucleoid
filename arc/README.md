@@ -684,9 +684,10 @@ and the two counts of a band in `dataset.746b3537.json`, `color_count` and
 kinds below describe. In [the dataset grammar](arc.ebnf), a list literal in a
 constructor argument has at least two items, including in nested lists.
 
-This paragraph holds for thirty-five of the 38 datasets; the next ones
-describe `dataset.27a28665.json`, `dataset.746b3537.json` and
-`dataset.b1948b0a.json`, whose rules select the kind.
+This paragraph holds for thirty-five of the 39 datasets; the next ones
+describe `dataset.27a28665.json`, `dataset.746b3537.json`,
+`dataset.b1948b0a.json` and `dataset.4c4377d9.json`, whose rules select the
+kind.
 Every class takes `kind: str = 'default'` first. The constructor starts with
 `this.kind is kind`, then assigns `x`, `y`, `width`, `height`, `orientation`,
 `volume` and any descriptive properties in parameter order. The default names
@@ -769,14 +770,26 @@ if $Object.color@first is 6:
 The selection reads `color` with `@first` because the transformation rewrites
 it. The case that takes the cells of an `unknown` region has to follow both
 selections: every region is `unknown` until a selection has run, and a
-class-level `if` keeps its effect when its condition later turns false. No
-other dataset selects its kinds by rule.
+class-level `if` keeps its effect when its condition later turns false.
+
+`dataset.4c4377d9.json`, of 26-Dec-2026, follows the same order and asks for
+nothing beyond the standard entries. Every object of its pairs is a solid block,
+so one conditional value holds the block's volume against its box:
+
+```nuc
+$Object.kind is l9100 if $Object.volume@first is $Object.width * $Object.height@first else unknown
+```
+
+The solver measures all three numbers, and a single wrong one also leaves the
+block `unknown`. The rule reads the volume and the height with `@first` because
+the transformation doubles them. No other dataset selects its kinds by rule.
 
 A dataset has a validation rule only when its transformation depends on an
-assumption that a correctly measured object can still break. Fourteen of the
-38 datasets have one. It opens their `declarations` as a class-level `if`
+assumption that a correctly measured object can still break. Fifteen of the
+39 datasets have one. It opens their `declarations` as a class-level `if`
 without a kind guard and throws when an input object breaks the assumption;
-only in `dataset.746b3537.json` does it follow the rules that settle the kind.
+only in `dataset.746b3537.json` and `dataset.4c4377d9.json` does it follow the
+rules that settle the kind, and only in the second does it carry a kind guard.
 For example, a block must reach the edge that its mirror image lies against:
 
 ```nuc
@@ -784,9 +797,10 @@ if $Object.x + $Object.width@first is not canvas_width:
     throw 'Object {{$Object.id}} must reach the right edge of the canvas'
 ```
 
-The fourteen rules state assumptions of three sorts. The first is a relation
-between objects: `dataset.746b3537.json` requires all bands to start in one row
-or one column, `dataset.9565186b.json` one region per input color,
+The fifteen rules state assumptions of three sorts. The first is a relation
+between objects: `dataset.4c4377d9.json` requires a block to be the only object
+on its canvas, `dataset.746b3537.json` all bands to start in one row or one
+column, `dataset.9565186b.json` one region per input color,
 `dataset.9af7a82c.json` a volume of its own for each region, and
 `dataset.a85d4709.json` a row of its own for each marker. The second is a
 relation between an object and its box or the canvas that the rules'
@@ -834,7 +848,7 @@ if $Object.kind is not unknown and ($Object.width@first is not 3 or $Object.heig
 
 The rule follows the selections in the dataset's `declarations`, and it gives
 the same result before them or after the other rules. Unlike a validation
-rule, it states no assumption of the transformation and carries a kind guard,
+rule, it states no assumption of the transformation. It carries a kind guard
 because it says what the four kinds require: a block that stays `unknown`
 claims no shape and breaks nothing. It restates the kind in what the solver
 measures, which the paragraph above leaves out wherever the implementation
@@ -868,7 +882,7 @@ and a wrong count passed unrefused in three runs. The
 and three variants that give the rules a second fact to hold a count
 against, none of them adopted.
 
-`dataset.746b3537.json`, one of the fourteen, has a kind validation beside its
+`dataset.746b3537.json`, one of the fifteen, has a kind validation beside its
 validation rule, and it also refuses an object whose kind the rules cannot
 find:
 
@@ -943,8 +957,8 @@ implementation that names its kind passes it as a bare word, as in
 `dataset.b1948b0a.json`, which select the kind, assign it as a bare word as
 well, as in
 `$Object.kind is l2404` and `$Object.kind is unknown`, and both branches of the
-conditional value in `dataset.746b3537.json` are bare words, which
-[NUC 94](../docs/nuc-0094.md) reads.
+conditional value in `dataset.746b3537.json` and in `dataset.4c4377d9.json` are
+bare words, which [NUC 94](../docs/nuc-0094.md) reads.
 Only the default of the `kind` parameter keeps its
 quotes, `kind: str = 'default'`: accepted Nucleoid takes only a literal as a
 parameter default and rejects the bare `kind: str = default` with
@@ -1880,6 +1894,77 @@ the training pairs at the same level and are annotated by the same rules.
 The validation rule `if $Object.points.length is not $Object.volume@first:`
 requires one point per input cell for the symmetry rule. The output volume
 is one, so the check uses the input volume.
+
+`dataset.4c4377d9.json` annotates the four exact original training pairs from
+`data\training\4c4377d9.json`, in order, followed by its test pair at the same
+level, in the single canonical `dataset\dataset.4c4377d9.json`, five block
+instances in total, one per pair. Every input retains its original 3 by 4 canvas
+and every output its original 6 by 4 canvas, rows by columns, with their colors
+and positions. No cell is zero: each grid is one solid block of two colors, 9
+and 5, 4 and 1, 9 and 4, and 3 and 5 in the training pairs and 4 and 9 in the
+test pair, so each object is that whole block, the figure seen first, and its
+box is the whole canvas. Each output sets the block under its top-bottom mirror
+image: the input reappears unchanged in the bottom three rows, and its row r
+reappears as row 2 - r, so the output reads the same from the bottom up as from
+the top down. The block's own top edge is the mirror line, where
+`dataset.6fa7a44f.json` mirrors a block across its bottom edge. Either half of
+an output could be the block as it is, its top-bottom or left-right mirror
+image, or its half turn. Of these 16 ways to stack two blocks, only this one
+reproduces every training output. The fourth training pair alone also fits the
+left-right mirror image above the block, because that block is a half turn of
+itself. The class takes no `kind`. It takes only the standard entries `x`, `y`,
+`width`, `height`, `orientation`, and `volume`, with no color, parts list, or
+canvas size, because the block's cells travel in its masks. No implementation
+names a kind, and all of them state the same numbers, as in
+`ofe12332b8c02 is Object(x=0, y=0, width=4, height=3, orientation=0, volume=12)`
+for the first training input. The rules decide the kind from what makes the grid
+one figure: its cells fill its box, so its volume is its width times its height.
+Such a block is of the kind `l9100`, a single shape, as in
+`dataset.6fa7a44f.json` and `dataset.6d0aefbc.json`. The other figures that
+these grids show are their two regions of one color. In the training pairs each
+region leaves 2 to 7 cells of its box to the other, so a region stays `unknown`.
+One case, `if $Object.kind is l9100:`, turns the block into the figure it forms
+with its mirror image. `$Object.mirror_direction is up` says on which side the
+mirror image lies, and `$Object.height is $Object.height@first * 2` and
+`$Object.volume is $Object.volume@first * 2` count the figure's rows and cells.
+The direction has to be stated: the canvas grows by the block's height and the
+figure starts in its top row, so `x` and `y` stay 0, and without the direction
+the output state would be that of a block whose mirror image lies below. A last
+case, `if $Object.kind is not l9100:` with the body `$Object.volume is 0`,
+leaves any other object no cell, so it is not drawn. It asks for `is not l9100`
+instead of `is unknown` because an implementation that leaves out the volume,
+the width, or the height gives the kind `null`. No pair holds such an object.
+The rules create two properties, `kind` and `mirror_direction`, and leave `x`,
+`y`, `width`, and `orientation` unchanged. They give the same states in every
+order, declared before or after the instance. Native snapshots start with the
+pair's `canvas_width` and `canvas_height`, and output snapshots are captured
+with the pair's implementation followed by `Object[:]`. Input masks retain each
+pair's full 3 by 4 input canvas and output masks the complete 6 by 4 output;
+with one object per grid, each mask equals its pair's grid, and merging them
+reproduces each pair's input and output. `output_canvas` is `EXACT`: the
+composed canvas starts at the input's dimensions and grows down to hold the
+figure, as in `dataset.6fa7a44f.json`; with no zero cell to crop, `FIT` would
+frame the same grids. Orientation is 0 in both states, because a solid block is
+neither a line, a corner, nor a chevron, and its mirror image is part of the
+figure, not a turn. These choices were fixed from the training pairs before the
+test pair was read. The test block is top-bottom symmetric, so its output is
+also the block set twice, and the same rules annotate it. The kind and the
+direction are bare words and the class has no default, so the message of the
+validation rule is the dataset's only quote.
+
+The validation rule `if $Object.kind is l9100 and Object.length > 1:` follows
+the rule that decides the kind and requires a block to be the only object on its
+canvas. A block doubles its height from its own top row, so its top edge is the
+mirror line of the grid only when the block is the whole grid. The rows of a
+grid, each described as a block, would each gain a mirror image of their own and
+overlap. A block that is not alone triggers
+`throw 'Block {{$Object.id}} must be the only object on its canvas'`. The rule
+opens with the kind because an `unknown` object is not drawn and overlaps
+nothing. Offline, it refuses all 3,163 ways to cut a 3 by 4 grid into two or
+more rectangles. Of 1,000 random cuts into any sets of cells, it refuses the 542
+in which a part fills its box, and the rules draw nothing of the other 458. A
+rectangular part described without the rest of its grid passes, because no rule
+knows what is left out; `agentic` reports the cells that no object covers.
 
 `dataset.5582e5ca.json` annotates the three original training pairs from
 `data\training\5582e5ca.json`, in order, followed by its test pair, four
