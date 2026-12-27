@@ -39,6 +39,7 @@ primary              ::= quantified
                        | arrowFunction
                        | INTEGER
                        | quotedString
+                       | 'null'
                        | NAME
                        | CLASS_REF
                        | '(' expression ')'
@@ -55,8 +56,8 @@ objectDisplay        ::= '{' objectEntry ( ',' objectEntry )+ '}'
 objectEntry          ::= ( NAME | INTEGER ) ':' expression
 
 NAME                 ::= ( [A-Za-z_] [A-Za-z0-9_]* ) - RESERVED
-RESERVED             ::= 'and' | 'class' | 'else' | 'if' | 'in' | 'not' | 'of' | 'or'
-                       | 'this' | 'throw'
+RESERVED             ::= 'and' | 'class' | 'else' | 'if' | 'in' | 'not' | 'null' | 'of'
+                       | 'or' | 'this' | 'throw'
 CLASS_REF            ::= '$' NAME
 INTEGER              ::= [0-9]+
 STRING               ::= "'" [^']* "'"
