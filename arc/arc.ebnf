@@ -10,7 +10,8 @@ type                 ::= 'int' | 'str' | 'list'
 classBody            ::= ( NEWLINE INDENT fieldAssignment )+
 fieldAssignment      ::= 'this' '.' NAME assign NAME
 
-ifStmt               ::= 'if' expression ':' ruleBody
+ifStmt               ::= 'if' expression ':' ruleBody elseClause?
+elseClause           ::= NEWLINE 'else' ':' ruleBody
 ruleBody             ::= ( NEWLINE INDENT ( classRule | 'throw' expression ) )+
 classRule            ::= CLASS_REF '.' NAME assign expression
 
@@ -21,7 +22,7 @@ expression           ::= logicalOr ( 'if' logicalOr 'else' expression )?
 logicalOr            ::= logicalAnd ( 'or' logicalAnd )*
 logicalAnd           ::= equality ( 'and' equality )*
 equality             ::= relational ( 'is' 'not'? relational )?
-relational           ::= additive ( ( '<' | '>' | '>=' ) additive | 'not' 'in' range )?
+relational           ::= additive ( ( '<' | '>' | '>=' | 'in' ) additive | 'not' 'in' range )?
 range                ::= additive ( '..<' | '..=' ) additive
 additive             ::= term ( ( '+' | '-' ) term )*
 term                 ::= unary ( ( '*' | '/' | '%' ) unary )*
@@ -35,6 +36,7 @@ subscript            ::= '[' expression ']'
 call                 ::= '(' expression? ')'
 primary              ::= quantified
                        | definiteDescription
+                       | pluralDescription
                        | countDescription
                        | arrowFunction
                        | INTEGER
@@ -45,9 +47,11 @@ primary              ::= quantified
                        | '(' ( expression | range ) ')'
                        | listDisplay
                        | objectDisplay
-quantified           ::= ( 'all' | 'any' ) NAME 'in' expression ':' expression
+quantified           ::= ( 'all' | 'any' ) NAME 'in' expression quantifierGuard? ':' expression
+quantifierGuard      ::= 'if' expression
 countingQuantifier   ::= 'exactly' INTEGER NAME 'in' expression ':' expression
 definiteDescription  ::= 'the' NAME 'in' expression ':' expression
+pluralDescription    ::= 'those' NAME 'in' expression ':' expression
 countDescription     ::= 'count' NAME 'in' expression ':' expression
 arrowFunction        ::= NAME '=>' expression
 quotedString         ::= "'" ( STRING_TEXT '{{' postfix '}}' )+ STRING_TEXT "'"
