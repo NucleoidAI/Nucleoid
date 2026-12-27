@@ -1,0 +1,178 @@
+{
+  "class_declaration": "class Object(x: int, y: int, width: int, height: int, orientation: int, volume: int):\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume",
+  "declarations": [
+    "$Object.kind is l9100 if canvas_width >= $Object.x@first + $Object.width@first and canvas_height >= $Object.y@first + $Object.height@first else unknown",
+    "if $Object.kind is l9100:\n    $Object.mirror_directions is [left, up, down]\n    $Object.x is canvas_width - $Object.x@first - $Object.width@first\n    $Object.y is canvas_height - $Object.y@first - $Object.height@first\n    $Object.width is 2 * ($Object.x@first + $Object.width@first)\n    $Object.height is 2 * canvas_height + $Object.height@first\n    $Object.orientation is 0\n    $Object.volume is 6 * $Object.volume@first\nelse:\n    $Object.volume is 0"
+  ],
+  "output_canvas": "EXACT",
+  "dataset": [
+    {
+      "input_matrix": [
+        [0, 8],
+        [0, 0],
+        [0, 8]
+      ],
+      "output_matrix": [
+        [8, 0, 0, 8],
+        [0, 0, 0, 0],
+        [8, 0, 0, 8],
+        [8, 0, 0, 8],
+        [0, 0, 0, 0],
+        [8, 0, 0, 8],
+        [8, 0, 0, 8],
+        [0, 0, 0, 0],
+        [8, 0, 0, 8]
+      ],
+      "instances": [
+        {
+          "instance_name": "o7f5d51ea375a",
+          "input_instance_matrix": [
+            [0, 8],
+            [0, 0],
+            [0, 8]
+          ],
+          "output_instance_matrix": [
+            [8, 0, 0, 8],
+            [0, 0, 0, 0],
+            [8, 0, 0, 8],
+            [8, 0, 0, 8],
+            [0, 0, 0, 0],
+            [8, 0, 0, 8],
+            [8, 0, 0, 8],
+            [0, 0, 0, 0],
+            [8, 0, 0, 8]
+          ],
+          "implementation": "o7f5d51ea375a is Object(x=1, y=0, width=1, height=3, orientation=0, volume=2)",
+          "input_value": {"height":3,"id":"o7f5d51ea375a","orientation":0,"volume":2,"width":1,"x":1,"y":0},
+          "output_value": {"height":9,"id":"o7f5d51ea375a","kind":"l9100","mirror_directions":["left","up","down"],"orientation":0,"volume":12,"width":4,"x":0,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [2, 0],
+        [2, 2],
+        [2, 0]
+      ],
+      "output_matrix": [
+        [0, 2, 2, 0],
+        [2, 2, 2, 2],
+        [0, 2, 2, 0],
+        [0, 2, 2, 0],
+        [2, 2, 2, 2],
+        [0, 2, 2, 0],
+        [0, 2, 2, 0],
+        [2, 2, 2, 2],
+        [0, 2, 2, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "ofb9a796538a5",
+          "input_instance_matrix": [
+            [2, 0],
+            [2, 2],
+            [2, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 2, 2, 0],
+            [2, 2, 2, 2],
+            [0, 2, 2, 0],
+            [0, 2, 2, 0],
+            [2, 2, 2, 2],
+            [0, 2, 2, 0],
+            [0, 2, 2, 0],
+            [2, 2, 2, 2],
+            [0, 2, 2, 0]
+          ],
+          "implementation": "ofb9a796538a5 is Object(x=0, y=0, width=2, height=3, orientation=0, volume=4)",
+          "input_value": {"height":3,"id":"ofb9a796538a5","orientation":0,"volume":4,"width":2,"x":0,"y":0},
+          "output_value": {"height":9,"id":"ofb9a796538a5","kind":"l9100","mirror_directions":["left","up","down"],"orientation":0,"volume":24,"width":4,"x":0,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [0, 0],
+        [0, 5],
+        [5, 0]
+      ],
+      "output_matrix": [
+        [0, 5, 5, 0],
+        [5, 0, 0, 5],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [5, 0, 0, 5],
+        [0, 5, 5, 0],
+        [0, 5, 5, 0],
+        [5, 0, 0, 5],
+        [0, 0, 0, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "o6beadb75e22b",
+          "input_instance_matrix": [
+            [0, 0],
+            [0, 5],
+            [5, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 5, 5, 0],
+            [5, 0, 0, 5],
+            [0, 0, 0, 0],
+            [0, 0, 0, 0],
+            [5, 0, 0, 5],
+            [0, 5, 5, 0],
+            [0, 5, 5, 0],
+            [5, 0, 0, 5],
+            [0, 0, 0, 0]
+          ],
+          "implementation": "o6beadb75e22b is Object(x=0, y=1, width=2, height=2, orientation=45, volume=2)",
+          "input_value": {"height":2,"id":"o6beadb75e22b","orientation":45,"volume":2,"width":2,"x":0,"y":1},
+          "output_value": {"height":8,"id":"o6beadb75e22b","kind":"l9100","mirror_directions":["left","up","down"],"orientation":0,"volume":12,"width":4,"x":0,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [3, 3],
+        [3, 0],
+        [3, 3]
+      ],
+      "output_matrix": [
+        [3, 3, 3, 3],
+        [0, 3, 3, 0],
+        [3, 3, 3, 3],
+        [3, 3, 3, 3],
+        [0, 3, 3, 0],
+        [3, 3, 3, 3],
+        [3, 3, 3, 3],
+        [0, 3, 3, 0],
+        [3, 3, 3, 3]
+      ],
+      "instances": [
+        {
+          "instance_name": "oa7efb820134d",
+          "input_instance_matrix": [
+            [3, 3],
+            [3, 0],
+            [3, 3]
+          ],
+          "output_instance_matrix": [
+            [3, 3, 3, 3],
+            [0, 3, 3, 0],
+            [3, 3, 3, 3],
+            [3, 3, 3, 3],
+            [0, 3, 3, 0],
+            [3, 3, 3, 3],
+            [3, 3, 3, 3],
+            [0, 3, 3, 0],
+            [3, 3, 3, 3]
+          ],
+          "implementation": "oa7efb820134d is Object(x=0, y=0, width=2, height=3, orientation=0, volume=5)",
+          "input_value": {"height":3,"id":"oa7efb820134d","orientation":0,"volume":5,"width":2,"x":0,"y":0},
+          "output_value": {"height":9,"id":"oa7efb820134d","kind":"l9100","mirror_directions":["left","up","down"],"orientation":0,"volume":30,"width":4,"x":0,"y":0}
+        }
+      ]
+    }
+  ]
+}
