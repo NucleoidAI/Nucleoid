@@ -164,6 +164,8 @@ session's logic graph as a Graphviz DOT digraph; see
 [Interactive Graphviz output](#interactive-graphviz-output). `.trace` turns
 the error traces of the inputs that follow on or off; see
 [Interactive error trace toggle](#interactive-error-trace-toggle).
+`.steps` sets or shows the step limit of the inputs that follow; see
+[Interactive step limits](#interactive-step-limits).
 
 Use `--plain` for the previous line-oriented REPL. Non-terminal stdin or stdout
 automatically uses that interface, preserving piped input, blank-line/EOF
@@ -10412,7 +10414,9 @@ This document is licensed under the Apache License, Version 2.0. See
   each execution; a nonempty batch keeps one count for all its programs.
   On the command line,
   `nucleoid --max-steps N` limits a file run and every submission in the
-  line REPL and the full-screen workspace.
+  line REPL and the full-screen workspace, where
+  [`.steps`](#interactive-step-limits) changes the limit of the inputs that
+  follow.
 - A step is each statement the runtime starts, wherever it runs, each
   re-evaluation propagation makes, each call of a function, method, lambda,
   callback or constructor, each loop iteration and each member a quantifier
@@ -10446,9 +10450,66 @@ This document is licensed under the Apache License, Version 2.0. See
 - Evaluating an AST or calling `Nuc::run` directly can still spend steps
   under the current limit without changing the saved report.
 - Changing the limit, `clear`, undo and redo do not change usage. Clones
-  start with the same report and then run independently. See the
+  start with the same report and then run independently. In a session, a
+  bare [`.steps`](#interactive-step-limits) prints it. See the
   [Rust example](../FEATURES.md#execution-step-usage-from-rust) and
   [normative contract](../nucleoid.spec.md#execution-step-usage).
+
+## Interactive step limits
+
+- [NUC 280](nuc-0280.md) adds `.steps` to the line REPL and the full-screen
+  workspace. `.steps N` gives each input that follows a
+  [step limit](#execution-step-limits-rust-library-and-command-line) of `N`
+  steps, `.steps off` lifts it, and a bare `.steps` shows the limit and how
+  many steps the last run spent, so a session can bound a loop that might
+  run away, or find out what an input costs, without leaving the session:
+
+  ```text
+  > n = 0
+  0
+  > .steps 50
+  steps 50.
+  > while n < 100: n = n + 1
+  TypeError: Step limit exceeded (line 1, column 1)
+  > .steps
+  steps 50.
+  Last run spent 50 of 50 steps and ran out.
+  > n
+  0
+  > .steps off
+  steps off.
+  > while n < 100: n = n + 1
+  null
+  > n
+  100
+  ```
+
+- A session starts with the limit that `--max-steps` sets, none without
+  it, also after `-i`. `N` is a positive integer, read as `--max-steps`
+  reads it. After `.steps N`, every input and every `.load` runs under a
+  limit of `N` steps of its own, as under `--max-steps N`, and after
+  `.steps off` without a limit, so a session that begins with `.steps N`
+  prints what it prints when started with `--max-steps N`. The line REPL
+  prints `steps N.` or `steps off.` on standard output, as `.json`,
+  `.graph` and `.trace` print theirs, and the workspace shows the reply as
+  a message in either mode.
+- A bare `.steps` adds the line `Last run spent S of L steps.`, or
+  `... and ran out.`, once a run has had a limit. It reads
+  [`Runtime::step_usage()`](#execution-step-usage-rust-library), so `L` is
+  the limit that the last run started with, and inputs that do not compile,
+  `.load`s that cannot read or compile their file, and commands leave it as
+  it was.
+- `.steps` changes nothing but the limit: how steps are counted, the
+  error, the rollback, results, exit statuses and the run that `-i`
+  performs before the session stay as they are. It is not a step that
+  [`.undo`](#interactive-session-undo) takes back or that
+  [`.save`](#interactive-session-saving) writes, and `.clear`, `.undo`,
+  `.redo` and `.load` keep the limit. Any other argument, as in
+  `.steps 0` or `.steps on`, prints `Usage: .steps [N|off]` and changes
+  nothing. `.help` lists the command after `.trace`, and the workspace
+  completes it from `.ste`. The
+  [normative contract](../nucleoid.spec.md#interactive-step-limits) gives
+  the replies, the report, the spelling in each front end and the history.
 
 ## Fixed runtime clock (Rust library and command line)
 
@@ -10584,8 +10645,9 @@ This document is licensed under the Apache License, Version 2.0. See
   output is in view again when it closes. The session's `.json`,
   `.graph` and [`.trace`](#interactive-error-trace-toggle) settings start
   from `--json`, `--graph` and [`--error-trace`](#error-traces), which also
-  applies to the run, and `--max-steps` and `--now` apply to the run and to
-  every submission.
+  applies to the run, the [`.steps`](#interactive-step-limits) limit starts
+  from `--max-steps`, which also applies to the run, and `--now` applies to
+  the run and to every submission.
 - The exit status is 1 when the run fails, whatever the session does, and
   otherwise the session's, 0 when it ends normally. `-i` without a source
   opens the session exactly as `nucleoid` does, and with `--check` or
@@ -10624,7 +10686,8 @@ This document is licensed under the Apache License, Version 2.0. See
   the input history,
   the `.json`, `.table`, `.graph` and
   [`.trace`](#interactive-error-trace-toggle) settings, the editor and chat
-  modes, `--max-steps` and `--now` stay, and
+  modes, the step limit that `--max-steps` and
+  [`.steps`](#interactive-step-limits) set, and `--now` stay, and
   `.undo` runs nothing and reads no clock. The workspace's editor and chat
   modes share one history, and with
   [`-i`](#interactive-sessions-after-runs) `.undo` stops at the state the
@@ -10735,7 +10798,9 @@ This document is licensed under the Apache License, Version 2.0. See
 - Running the file rebuilds the session's state, except where one file
   differs from separate inputs: a top-level `return` or `defer:` acts on
   the whole file, clock reads without `--now` read the clock again,
-  `--max-steps` counts the whole file, failed assertions fail again,
+  `--max-steps` counts the whole file, whatever limits
+  [`.steps`](#interactive-step-limits) set for its inputs, failed
+  assertions fail again,
   anonymous instances are named from `obj:0` again, after inputs whose
   changes were rolled back `.graph` can list `updates` in another order,
   and a class header with a parent and no body that ends an indented

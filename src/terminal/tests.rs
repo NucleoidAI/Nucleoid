@@ -3087,3 +3087,404 @@ fn trace_completes_from_its_prefixes_and_is_in_the_help_once_after_graph() {
         1
     );
 }
+
+const STEPS_HELP: &str = ".steps [N|off]   Set or show the step limit of each input";
+const COUNTING_LOOP: &str = "while n < 100: n = n + 1";
+const LIMIT_EXCEEDED: &str = "TypeError: Step limit exceeded";
+
+#[track_caller]
+fn assert_message(app: &App, text: &str) {
+    let entry = app.entries.last().unwrap();
+    assert_eq!(entry.diagnostics, "", "{text}");
+    for view in View::ALL {
+        assert!(!entry.output.is_error(view), "{text}");
+        assert_eq!(entry.output.text(view), text);
+    }
+}
+
+fn limit(steps: Option<u64>) -> Option<std::num::NonZeroU64> {
+    steps.and_then(std::num::NonZeroU64::new)
+}
+
+fn stepped_session(
+    inputs: &[&str],
+    start: Option<u64>,
+    change: Option<(usize, Option<u64>)>,
+) -> Vec<Shown> {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    runtime.set_step_limit(limit(start));
+    for (index, input) in inputs.iter().enumerate() {
+        if let Some((at, steps)) = change {
+            if at == index {
+                runtime.set_step_limit(limit(steps));
+            }
+        }
+        run(&mut app, &mut runtime, input);
+    }
+    app.entries.iter().map(shown).collect()
+}
+
+fn smallest_passing_limit(source: &str) -> u64 {
+    let fits = |steps: u64| {
+        let mut runtime = Runtime::new();
+        runtime.set_step_limit(limit(Some(steps)));
+        runtime.run(source).map_or_else(
+            |error| !error.to_string().starts_with(LIMIT_EXCEEDED),
+            |_| true,
+        )
+    };
+    let mut high = 1;
+    while !fits(high) {
+        assert!(high < 1 << 20, "{source}");
+        high *= 2;
+    }
+    let mut low = high / 2 + 1;
+    while low < high {
+        let middle = low + (high - low) / 2;
+        if fits(middle) {
+            high = middle;
+        } else {
+            low = middle + 1;
+        }
+    }
+    high
+}
+
+#[test]
+fn steps_sets_reports_and_lifts_the_limit_in_both_modes() {
+    for mode in [Mode::Editor, Mode::Chat] {
+        let mut app = App::new(false, false);
+        app.set_mode(mode);
+        let mut runtime = Runtime::new();
+        run(&mut app, &mut runtime, ".steps");
+        assert_message(&app, "steps off.");
+        run(&mut app, &mut runtime, "n = 0");
+        run(&mut app, &mut runtime, ".steps 50");
+        assert_message(&app, "steps 50.");
+        assert_eq!(runtime.step_limit(), limit(Some(50)));
+        run(&mut app, &mut runtime, COUNTING_LOOP);
+        assert!(app.entries.last().unwrap().output.is_error(View::Text));
+        assert_eq!(
+            last_text(&app),
+            "TypeError: Step limit exceeded (line 1, column 1)"
+        );
+        run(&mut app, &mut runtime, ".steps");
+        assert_message(
+            &app,
+            "steps 50.\nLast run spent 50 of 50 steps and ran out.",
+        );
+        run(&mut app, &mut runtime, ".steps off");
+        assert_message(&app, "steps off.");
+        assert_eq!(runtime.step_limit(), None);
+        run(&mut app, &mut runtime, ".steps");
+        assert_message(
+            &app,
+            "steps off.\nLast run spent 50 of 50 steps and ran out.",
+        );
+        run(&mut app, &mut runtime, "n");
+        assert_eq!(last_text(&app), "0");
+        run(&mut app, &mut runtime, COUNTING_LOOP);
+        assert_eq!(last_text(&app), "null");
+        run(&mut app, &mut runtime, "n");
+        assert_eq!(last_text(&app), "100");
+        run(&mut app, &mut runtime, ".steps");
+        assert_message(&app, "steps off.");
+        for (command, steps) in [
+            ("  .steps   7  ", 7),
+            (".steps\t+8", 8),
+            (".steps 09", 9),
+            (".steps 18446744073709551615", u64::MAX),
+        ] {
+            run(&mut app, &mut runtime, command);
+            assert_eq!(app.entries.last().unwrap().source.trim(), command.trim());
+            assert_message(&app, &format!("steps {steps}."));
+            assert_eq!(runtime.step_limit(), limit(Some(steps)));
+        }
+    }
+}
+
+#[test]
+fn steps_completes_from_its_prefixes_and_is_in_the_help_once_after_trace() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    for prefix in [".ste", ".step"] {
+        app.editor = editor::new(prefix);
+        key(&mut app, &mut runtime, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(app.editor.lines(), [".steps"], "{prefix}");
+    }
+    app.editor = editor::new(".st");
+    key(&mut app, &mut runtime, KeyCode::Tab, KeyModifiers::NONE);
+    assert_eq!(app.editor.lines(), [".state"]);
+    for prefix in [".", ".s", ".st"] {
+        let commands = Completion::find(&runtime, &editor::new(prefix), false).unwrap();
+        assert_eq!(
+            commands
+                .candidates
+                .iter()
+                .filter(|name| *name == ".steps")
+                .count(),
+            1,
+            "{prefix}"
+        );
+    }
+    run(&mut app, &mut runtime, ".help");
+    let help: Vec<&str> = last_text(&app).lines().collect();
+    let steps = help.iter().position(|line| *line == STEPS_HELP).unwrap();
+    let trace = help
+        .iter()
+        .position(|line| line.starts_with(".trace "))
+        .unwrap();
+    assert!(trace < steps, "{help:?}");
+    assert_eq!(
+        help.iter()
+            .filter(|line| line.starts_with(".steps"))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn steps_is_no_step_and_clear_undo_and_redo_keep_the_limit() {
+    let inputs = [
+        "x = 1",
+        "x = 2",
+        ".undo",
+        ".redo",
+        ".clear",
+        ".undo",
+        "y = x + 1",
+        ".undo",
+        ".redo",
+        "x",
+    ];
+    let reference = stepped_session(&inputs, None, None);
+    for (command, reply, steps) in [
+        (".steps 1000", "steps 1000.", Some(1000)),
+        (".steps off", "steps off.", None),
+    ] {
+        for at in 0..=inputs.len() {
+            let toggled = [&inputs[..at], &[command][..], &inputs[at..]].concat();
+            let mut app = App::new(false, false);
+            let mut runtime = Runtime::new();
+            runtime.set_step_limit(limit(Some(50)));
+            for input in &toggled {
+                run(&mut app, &mut runtime, input);
+            }
+            let mut entries: Vec<Shown> = app.entries.iter().map(shown).collect();
+            let entry = entries.remove(at);
+            assert_eq!(entry.source, command);
+            assert_eq!(
+                entry.views,
+                vec![(reply.to_owned(), false); View::ALL.len()]
+            );
+            assert_eq!(entries, reference, "{command} before input {at}");
+            assert_eq!(
+                runtime.step_limit(),
+                limit(steps),
+                "{command} before input {at}"
+            );
+        }
+    }
+}
+
+#[test]
+fn after_steps_the_workspace_shows_what_a_limit_from_the_start_shows() {
+    let failing =
+        "try:\n    n = 0\n    while n < 50: n = n + 1\n    done = true\ncatch e:\n    caught = e";
+    let sessions: [Vec<&str>; 4] = [
+        vec![
+            "n = 0",
+            COUNTING_LOOP,
+            "n",
+            "k = 0\nrepeat 3:\n    k = k + 1",
+            "k",
+            ".steps",
+        ],
+        vec![
+            ROOMS,
+            "lab.temp = 35",
+            "lab.hot",
+            "lab.temp = 20",
+            "lab.hot",
+            ".steps",
+        ],
+        vec![
+            "a = 1",
+            "y = missing",
+            "assert(a, 2)",
+            "x = [1,, 2]",
+            failing,
+            "done",
+            "caught",
+            ".steps",
+        ],
+        vec![
+            "a = 1",
+            "b = a + 1",
+            ".clear",
+            ".undo",
+            "b",
+            ".redo",
+            "a = 2",
+            ".undo",
+            ".state",
+            ".dot",
+            ".json on",
+            ".table",
+            ".json off",
+            ".graph on",
+            "n = 0",
+            ".graph off",
+            ".trace on",
+            COUNTING_LOOP,
+            ".trace off",
+            "n",
+            ".steps",
+        ],
+    ];
+    for inputs in &sessions {
+        let unlimited = stepped_session(inputs, None, None);
+        let mut differs = false;
+        for steps in [1, 2, 4, 5, 9, 50, 201, 1000] {
+            let command = format!(".steps {steps}");
+            let reply = (format!("steps {steps}."), false);
+            let uniform = stepped_session(inputs, Some(steps), None);
+            differs |= uniform != unlimited;
+
+            let mut set = stepped_session(&[&[command.as_str()][..], inputs].concat(), None, None);
+            let entry = set.remove(0);
+            assert_eq!(entry.views, vec![reply.clone(); View::ALL.len()]);
+            assert_eq!(set, uniform, "{inputs:?} under {steps}");
+
+            let mut lifted =
+                stepped_session(&[&[".steps off"][..], inputs].concat(), Some(steps), None);
+            lifted.remove(0);
+            assert_eq!(lifted, unlimited, "{inputs:?} from {steps}");
+
+            if ![4, 50].contains(&steps) {
+                continue;
+            }
+            for at in 0..=inputs.len() {
+                let (before, after) = inputs.split_at(at);
+                let mut typed = stepped_session(
+                    &[before, &[command.as_str()][..], after].concat(),
+                    None,
+                    None,
+                );
+                let entry = typed.remove(at);
+                assert_eq!(entry.views, vec![reply.clone(); View::ALL.len()]);
+                let direct = stepped_session(inputs, None, Some((at, Some(steps))));
+                assert_eq!(typed, direct, "{command} before input {at} of {inputs:?}");
+
+                let mut typed = stepped_session(
+                    &[before, &[".steps off"][..], after].concat(),
+                    Some(steps),
+                    None,
+                );
+                typed.remove(at);
+                let direct = stepped_session(inputs, Some(steps), Some((at, None)));
+                assert_eq!(typed, direct, ".steps off before input {at} of {inputs:?}");
+            }
+        }
+        assert!(differs, "{inputs:?}");
+    }
+}
+
+#[test]
+fn the_workspace_reports_the_usage_that_the_smallest_passing_limit_measures() {
+    let rooms = format!("{ROOMS}\nlab.temp = 35");
+    let sources = [
+        "x = 1",
+        "y = missing",
+        "k = 0\nrepeat 3:\n    k = k + 1",
+        "n = 0\nwhile n < 100: n = n + 1",
+        rooms.as_str(),
+    ];
+    for source in sources {
+        let cost = smallest_passing_limit(source);
+        let mut limits = vec![1, cost - 1, cost, cost + 1, 2 * cost];
+        limits.retain(|steps| *steps > 0);
+        limits.dedup();
+        for steps in limits {
+            let noun = if steps == 1 { "step" } else { "steps" };
+            let ending = if cost > steps { " and ran out" } else { "" };
+            let usage = format!(
+                "Last run spent {} of {steps} {noun}{ending}.",
+                cost.min(steps)
+            );
+            for (lift, current) in [
+                (false, format!("steps {steps}.")),
+                (true, "steps off.".to_owned()),
+            ] {
+                let mut app = App::new(false, false);
+                let mut runtime = Runtime::new();
+                run(&mut app, &mut runtime, &format!(".steps {steps}"));
+                run(&mut app, &mut runtime, source);
+                if lift {
+                    run(&mut app, &mut runtime, ".steps off");
+                }
+                run(&mut app, &mut runtime, ".steps");
+                assert_message(&app, &format!("{current}\n{usage}"));
+            }
+        }
+    }
+}
+
+#[test]
+fn the_specification_documents_the_workspace_help_line_of_steps() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, ".help");
+    let line = last_text(&app)
+        .lines()
+        .find(|line| line.starts_with(".steps "))
+        .unwrap();
+    let specification = include_str!("../../nucleoid.spec.md").replace("\r\n", "\n");
+    assert!(specification.contains(&format!("`{line}`")), "{line}");
+}
+
+#[test]
+fn commands_and_inputs_that_run_nothing_leave_the_workspace_report_as_it_was() {
+    let files = LoadFiles::new("steps-report");
+    let syntax = files.file("syntax.nuc", b"a = (\n");
+    let missing = files.root.join("missing.nuc").display().to_string();
+    let saved = files.root.join("saved.nuc").display().to_string();
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    for source in [".steps 10", "n = 0", COUNTING_LOOP, ".steps"] {
+        run(&mut app, &mut runtime, source);
+    }
+    let report = last_text(&app).to_owned();
+    assert!(report.ends_with(" and ran out."), "{report}");
+    let commands = [
+        "x = (".to_owned(),
+        format!(".load {missing}"),
+        format!(".load {syntax}"),
+        format!(".save {saved}"),
+    ];
+    let settings = [
+        ".state",
+        ".dot",
+        ".json on",
+        ".json off",
+        ".table on",
+        ".table off",
+        ".graph on",
+        ".graph off",
+        ".trace on",
+        ".trace off",
+        ".help",
+        ".clear",
+        ".undo",
+        ".redo",
+        ".chat",
+        ".editor",
+        ".steps",
+    ];
+    for source in commands.iter().map(String::as_str).chain(settings) {
+        run(&mut app, &mut runtime, source);
+        run(&mut app, &mut runtime, ".steps");
+        assert_message(&app, &report);
+    }
+}

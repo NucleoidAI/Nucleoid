@@ -44010,7 +44010,9 @@ assert(solo.map(s -> s.node), ["alone"])
   `clear()` keeps it.
 - The command line's `--max-steps N` sets a limit of `N`, a positive integer,
   for a file run and for every submission in the line REPL and the
-  full-screen workspace; `.clear` keeps it. Without the flag no limit applies.
+  full-screen workspace, until the session command
+  [`.steps`](#interactive-step-limits) changes it; `.clear` keeps it.
+  Without the flag no limit applies until `.steps` sets one.
 - No syntax, keyword, lexer token, built-in or dependency is added, and no
   program can read, set or lift the limit.
 
@@ -44047,8 +44049,150 @@ assert(solo.map(s -> s.node), ["alone"])
   reserve batch results, leave usage unchanged. So do `set_step_limit`,
   `set_fixed_time`, `take_assertions`, `clear`, undo and redo. `clone` and
   `clone_from` copy usage independently of the limit set for the next run.
-- This diagnostic adds no new error, program-visible value or command-line
-  output. All step costs, refusal rules and execution results are unchanged.
+- This diagnostic adds no new error or program-visible value. A file run
+  prints nothing new, and in an interactive session only a bare
+  [`.steps`](#interactive-step-limits) prints it. All step costs, refusal
+  rules and execution results are unchanged.
+
+## Interactive step limits
+
+- [NUC 280](docs/nuc-0280.md) adds the `.steps` command to both interactive
+  front ends, the full-screen workspace and the line REPL. `.steps N` sets
+  the [step limit](#execution-step-limits) of the inputs that follow to `N`
+  steps each, `.steps off` lifts it, and a bare `.steps` shows the limit
+  and the [step usage](#execution-step-usage) of the last run.
+- **The setting.** `.steps` sets the runtime's step limit, the one that
+  `--max-steps` sets before the session starts and that
+  `Runtime::set_step_limit` sets in the library. A session starts with the
+  limit of `--max-steps`, none without the option, the session after `-i`
+  included. The limit applies from the next input on, to every input and
+  every `.load`, each with its own count, until `.steps` changes it again.
+  Where this specification says that a construct or a source spends steps
+  of `--max-steps`, or counts them under it, in a session it does so under
+  the limit in force, which `.steps` may have changed.
+- **The number.** `N` is read as `--max-steps` reads its value: a decimal
+  integer from 1 to 18446744073709551615, with an optional leading `+` and
+  leading zeros, so `.steps +5` and `.steps 05` set a limit of 5 steps.
+- **Replies.** `.steps N` replies `steps N.` with the number as the limit
+  holds it, so `.steps 05` replies `steps 5.`, and `.steps off` replies
+  `steps off.`, also when the limit already was so. The line REPL prints the
+  reply on standard output, as it prints those of `.json`, `.graph` and
+  `.trace`, in plain text whatever `.json` says, and no graph follows it.
+  The workspace adds one transcript entry, in either mode, whose source is
+  the command's line and which shows the reply as a message, not as an
+  error, without diagnostics.
+- **The report.** A bare `.steps` changes nothing and replies with the limit
+  that the next input runs under, `steps N.` or `steps off.`. When the last
+  run of the session had a limit, a second line follows with what
+  `Runtime::step_usage()` gives for it:
+  `Last run spent S of L steps.`, or
+  `Last run spent S of L steps and ran out.` when the run exceeded its
+  limit. `L` is the limit that the run started with, and `S` the steps that
+  it spent, at most `L`. The noun is `step` when `L` is 1, as in
+  `Last run spent 1 of 1 step.`
+  - Before the first run and after a run without a limit, the reply is the
+    first line alone.
+  - `L` is the last run's own limit, not the one in force: after
+    `.steps 50`, `x = 2` and `.steps 10`, a bare `.steps` replies
+    `steps 10.` and `Last run spent 1 of 50 steps.`, and after
+    `.steps off` it replies `steps off.` and the same second line, until
+    the next input runs.
+  - A run is every input that the runtime executes, whether it succeeds or
+    fails, a comment-only input included, which spends 0 steps, and every
+    `.load` whose file was read and compiled. An input that does not
+    compile, a `.load` of a file that cannot be read or does not compile,
+    and every command, `.steps` included, run nothing and leave the report
+    as it was. `.clear`, `.undo` and `.redo` leave it as it was too, as
+    they leave the library's step usage, and so do `.state`, `.dot`,
+    `.save` and the settings.
+  - In the session that `-i` opens, the report starts from the run of the
+    last source that ran, and holds the first line alone when none ran, as
+    after a source that does not compile. With `--max-steps 1000`, `-i`
+    and a `loop.nuc` that holds `n = 0` and `while n < 100: n = n + 1`, a
+    bare `.steps` replies `steps 1000.` and
+    `Last run spent 202 of 1000 steps.`, and with `--max-steps 10` the run
+    fails and the reply is `steps 10.` and
+    `Last run spent 10 of 10 steps and ran out.`
+- **What it changes.** Only the step limit of the inputs that follow.
+  `.steps` acts as a call of `Runtime::set_step_limit` between two inputs:
+  every other input of the session prints what it prints, on the same
+  streams and in the same order, and leaves the state that it leaves, in
+  the same session without its `.steps` lines whose runtime holds, when the
+  input runs, the limit that the last `.steps` set, or `--max-steps` before
+  any. So after `.steps N` as the first input, the session prints what it
+  prints when started with `--max-steps N`, and after `.steps off` what it
+  prints without the option. Steps are counted, and a run that exceeds its
+  limit fails and rolls back, exactly as
+  [execution step limits](#execution-step-limits) specify:
+  `TypeError: Step limit exceeded` at the running top-level statement,
+  which no `catch` catches. Results, positions, messages, standard output
+  apart from the reply, the session's exit status, and the run that `-i`
+  performs before the session, which follows `--max-steps` alone, stay as
+  they are. Output already printed and transcript entries already shown
+  keep their text.
+- **Session history.** `.steps` changes neither the state, nor the graph,
+  nor the program that `.save` writes, and it makes no undo step: `.undo`
+  right after it undoes the input before it, and it keeps the steps that
+  `.redo` can bring back. `.clear`, `.undo`, `.redo`, `.load` and `.save`
+  keep the limit, and the input history keeps the line, as it keeps every
+  command. `.redo` runs no source, so a lower limit set since never refuses
+  what it brings back: after `n = 0` and `while n < 100: n = n + 1`, then
+  `.undo` and `.steps 5`, `.redo` replies
+  `Redid 'while n < 100: n = n + 1'.` and `n` is `100`.
+- **Spelling.** `.steps` takes a number, `off` or nothing. Whitespace around
+  the command and between it and its argument is ignored, as in
+  `  .steps   7  ` or with a tab between them. Any other argument, as in
+  `.steps 0`, `.steps +0`, `.steps -1`, `.steps 1e3`, `.steps 1.5`,
+  `.steps 0x10`, `.steps 18446744073709551616`, `.steps on`, `.steps OFF`
+  or `.steps 5 6`, makes the usage error `Usage: .steps [N|off]`, which
+  changes nothing: the line REPL prints it on standard error and the
+  workspace shows it as an error. As for `.json`, `.graph` and `.trace`,
+  the two front ends read the rest of the line differently:
+  - the line REPL takes every command line that begins with `.steps` as the
+    command, so `.steps50` sets a limit of 50 steps, and `.stepsx` and
+    `.steps:5` make the usage error;
+  - the workspace takes the first word of the line, so `.steps50`,
+    `.stepsx` and `.steps:5` are unknown commands.
+
+  Commands are case-sensitive, so `.Steps` and `.STEPS 5` are unknown
+  commands in both front ends. While a multi-line block is pending in the
+  line REPL, a `.steps` line belongs to the block, as every command line
+  does, and a workspace input of several lines is source. A `.steps` line
+  in a file that `.load` or `-i` runs is source too, a syntax error.
+  `steps` stays an ordinary name in programs.
+- **Examples.**
+  - After `n = 0` and `.steps 50`, which replies `steps 50.`,
+    `while n < 100: n = n + 1` fails with
+    `TypeError: Step limit exceeded (line 1, column 1)`, a bare `.steps`
+    right after it replies `steps 50.` and
+    `Last run spent 50 of 50 steps and ran out.`, and `n` is still `0`.
+    After `.steps off`, which replies `steps off.`, the same loop prints
+    `null` and `n` is `100`.
+  - After `class Room(this.temp)`, `every Room.hot = .temp > 30`,
+    `if any Room.hot: throw "too hot"` and `lab = Room(25)`, under
+    `.steps 4` the input `lab.temp = 35` prints
+    `too hot (line 1, column 1)` and a bare `.steps` replies `steps 4.` and
+    `Last run spent 4 of 4 steps.`; under `.steps 3` the same input fails
+    with `TypeError: Step limit exceeded (line 1, column 1)`. Both runs
+    roll back, so `lab.temp` stays `25`.
+- **Help and completion.** `.help` lists
+  `.steps [N|off]   Set or show the step limit of each input` right after
+  the `.trace [on|off]  Toggle error traces` line in both front ends, and
+  every other line keeps its text and place. The workspace completes
+  `.steps` from `.ste` and `.step`, and offers it after `.state` among the
+  commands that it completes from `.`, `.s` and `.st`; `.s` still completes
+  `.save` and `.st` still completes `.state`.
+- A session that never types `.steps` prints what it printed, apart from
+  the line that `.help` gains and the workspace's completion of `.steps`.
+  At the accepted revision every command line of the line REPL that begins
+  with `.steps`, outside a pending block, and every workspace input of one
+  line whose first word is `.steps`, was an unknown command, such as
+  `Unknown command '.steps 50'. Type .help for commands.`, printed on
+  standard error by the line REPL and shown as an error by the workspace.
+  No syntax, keyword, lexer token, built-in, command-line option, library
+  API or dependency is added, no program can read, set or lift the limit,
+  and everything that the binary prints outside an interactive session
+  stays as it is.
 
 ## Fixed runtime clock
 
@@ -44368,8 +44512,9 @@ assert(solo.map(s -> s.node), ["alone"])
     run, so the session starts on an empty runtime.
 - **Settings.** `--max-steps N`, `--now TIME` and
   [`--error-trace`](#error-traces) configure the runtime, so they apply to
-  every source's run and to every submission of the session, the traces
-  until [`.trace`](#interactive-error-trace-toggle) changes them; `.clear`
+  every source's run and to every submission of the session, the step
+  limit until [`.steps`](#interactive-step-limits) changes it and the
+  traces until [`.trace`](#interactive-error-trace-toggle) changes them; `.clear`
   clears the run's state and keeps them. The session's `.json`, `.graph`
   and `.trace` settings start from `--json`, `--graph` and
   `--error-trace`, as they do without a source.
@@ -44454,7 +44599,9 @@ assert(solo.map(s -> s.node), ["alone"])
   The transcript and the output
   already printed, the input history, the `.json`, `.table`, `.graph` and
   [`.trace`](#interactive-error-trace-toggle) settings, the editor and chat
-  modes, `--max-steps`, `--now` and the
+  modes, the step limit that `--max-steps` and
+  [`.steps`](#interactive-step-limits) set, the step usage that a bare
+  `.steps` reports, `--now` and the
   executed-assertion count stay as they are. A failed assertion is
   reported with the input that ran it; `.undo` neither reports it again
   nor withdraws it. `.undo` runs no source and reads no clock: a value an
@@ -44566,7 +44713,9 @@ assert(solo.map(s -> s.node), ["alone"])
   program that `.save` writes. The transcript and the output already
   printed, the input history, the `.json`, `.table`, `.graph` and
   [`.trace`](#interactive-error-trace-toggle) settings, the editor and chat
-  modes, `--max-steps`, `--now` and the
+  modes, the step limit that `--max-steps` and
+  [`.steps`](#interactive-step-limits) set, the step usage that a bare
+  `.steps` reports, `--now` and the
   executed-assertion count stay as they are, and a failed assertion is
   not reported again. `.redo` runs no source, reads no clock and reads no
   file: a value an input read from the clock comes back as the input read
@@ -44677,7 +44826,8 @@ assert(solo.map(s -> s.node), ["alone"])
   runs. Whatever the path names is read to its end, as a file argument is,
   so a FIFO is read until its writer closes it.
 - **Running.** The text runs as one input of the session: with its own
-  transaction, its own step count under `--max-steps`, the clock fixed by
+  transaction, its own step count under the session's step limit, which
+  `--max-steps` and [`.steps`](#interactive-step-limits) set, the clock fixed by
   `--now`, its own deferred suites and positions counted from the file's
   first line, so a top-level `return` ends the file. A file whose run fails
   rolls back whole, as a failed input does, and changes nothing. An empty
@@ -44884,7 +45034,8 @@ assert(solo.map(s -> s.node), ["alone"])
     replay fails with `ReferenceError: w is not defined (line 3, column 1)`;
   - without `--now`, a clock read such as `t = Date.now()` reads the clock
     again;
-  - `--max-steps` counts the whole file as one run, so with
+  - `--max-steps` counts the whole file as one run, whatever limits
+    [`.steps`](#interactive-step-limits) set while its inputs ran, so with
     `--max-steps 4` the inputs `a = [1, 2, 3].map(v -> v)` and
     `b = [1, 2, 3].map(v -> v)` each run, while their file fails with
     `TypeError: Step limit exceeded (line 2, column 1)`;

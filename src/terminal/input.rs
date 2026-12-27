@@ -1,7 +1,7 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use nucleoid::Runtime;
 
-use crate::interactive::{Load, Save};
+use crate::interactive::{Load, STEPS, Save, Steps};
 
 use super::completion::Completion;
 use super::output::{Entry, Output, View};
@@ -275,6 +275,10 @@ impl App {
             name @ (".json" | ".table" | ".graph" | ".trace") => {
                 self.setting(name, command, runtime)
             }
+            STEPS => match Steps::parse(command) {
+                Ok(steps) => Output::Message(steps.apply(runtime)),
+                Err(error) => Output::Error(error.to_string()),
+            },
             _ => Output::Error(format!(
                 "Unknown command '{}'. Type .help for commands.",
                 output::visible(command, false)

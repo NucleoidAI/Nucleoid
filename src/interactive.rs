@@ -1,4 +1,5 @@
 mod save;
+mod steps;
 mod undo_history;
 
 use std::borrow::Cow;
@@ -14,6 +15,7 @@ use super::continuation::Pending;
 use super::diagnostics::traced;
 use super::{INDENT, Origin, REPL_TAGLINE, REPL_TITLE, ReadError, listing, logic_graph, render};
 pub(super) use save::Save;
+pub(super) use steps::{STEPS, Steps};
 use undo_history::Input;
 pub(super) use undo_history::UndoHistory;
 
@@ -178,6 +180,7 @@ fn repl_command(
         _ if command.starts_with(".json") => update_repl_setting(command, ".json", json),
         _ if command.starts_with(".graph") => update_repl_setting(command, ".graph", graph),
         _ if command.starts_with(TRACE) => update_trace_setting(command, runtime),
+        _ if command.starts_with(STEPS) => update_step_limit(command, runtime),
         _ => {
             if let Some(load) = Load::parse(command) {
                 load_file(runtime, undo, command, &load, *json, *graph);
@@ -286,6 +289,13 @@ fn update_trace_setting(command: &str, runtime: &mut Runtime) {
     runtime.set_error_traces(traces);
 }
 
+fn update_step_limit(command: &str, runtime: &mut Runtime) {
+    match Steps::parse(command) {
+        Ok(steps) => println!("{}", steps.apply(runtime)),
+        Err(error) => eprintln!("{error}"),
+    }
+}
+
 pub(super) fn setting_value(argument: &str, current: bool) -> Option<bool> {
     match argument {
         "" => Some(!current),
@@ -302,6 +312,7 @@ fn print_repl_help() {
 .json [on|off]   Toggle JSON result output
 .graph [on|off]  Toggle logic graph output
 .trace [on|off]  Toggle error traces
+.steps [N|off]   Set or show the step limit of each input
 .state           List the variables and instances in runtime state
 .dot             Print the logic graph as a Graphviz DOT digraph
 .save FILE       Save the inputs that changed runtime state to a file
