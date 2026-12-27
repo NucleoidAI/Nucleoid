@@ -692,14 +692,14 @@ kinds below describe. In [the dataset grammar](arc.ebnf), a list literal in a
 constructor argument has at least two items, including in nested lists, or none,
 as the `holes` of the wall in `dataset.f2829549.json`.
 
-This paragraph holds for thirty-five of the 52 datasets; the next ones describe
+This paragraph holds for thirty-five of the 53 datasets; the next ones describe
 `dataset.27a28665.json`, `dataset.746b3537.json`, `dataset.b1948b0a.json`,
 `dataset.4c4377d9.json`, `dataset.49d1d64f.json`, `dataset.d511f180.json`,
 `dataset.88a62173.json`, `dataset.9dfd6313.json`, `dataset.a79310a0.json`,
 `dataset.d23f8c26.json`, `dataset.f76d97a5.json`, `dataset.3618c87e.json`,
 `dataset.d4469b4b.json`, `dataset.662c240a.json`, `dataset.f2829549.json`,
-`dataset.6f8cd79b.json` and `dataset.67385a82.json`, whose rules select the
-kind.
+`dataset.6f8cd79b.json`, `dataset.67385a82.json` and `dataset.7b7f7511.json`,
+whose rules select the kind.
 Every class takes `kind: str = 'default'` first. The constructor starts with
 `this.kind is kind`, then assigns `x`, `y`, `width`, `height`, `orientation`,
 `volume` and any descriptive properties in parameter order. The default names
@@ -829,11 +829,11 @@ colors 5 and 8 too, and with the recoloring declared ahead of the selections,
 each recolored region ended as one that stays. The one statement gives the same
 states in every order.
 
-`dataset.88a62173.json`, of 27-Dec-2026, is the only one whose selection reads
-the other objects. Each of its inputs shows four figures, three alike and one
-unlike them, and the output is that one. Nothing in a figure by itself says
-which of the two it is, so the statement counts the figures that look like it,
-itself included:
+`dataset.88a62173.json`, of 27-Dec-2026, is one of the two whose selection reads
+the other objects, beside `dataset.7b7f7511.json`. Each input of
+`dataset.88a62173.json` shows four figures, three alike and one unlike them, and
+the output is that one. Nothing in a figure by itself says which of the two it
+is, so the statement counts the figures that look like it, itself included:
 
 ```nuc
 $Object.kind is l5747 if exactly 1 figure in Object: figure.volume@first is $Object.volume@first and figure.orientation is $Object.orientation else l4098
@@ -1041,18 +1041,38 @@ together: cells that touch edge to edge and reach all four edges of their box
 number at least its width and its height together, less one. The dataset's
 validation rule refuses such an object. The solver measures all three numbers,
 and the statement reads them live because no rule changes them. The rules give
-the same states in every order. No other dataset selects its kinds by rule.
+the same states in every order.
+
+`dataset.7b7f7511.json`, of the same day, selects two kinds by comparing an
+object with the others, as `dataset.88a62173.json` does. Each of its inputs
+shows one tile twice, side by side or one above the other, and the output shows
+it once:
+
+```nuc
+$Object.kind is l9389 if exactly 1 twin in Object: twin.parts is $Object.parts and twin.x + twin.y > $Object.x + $Object.y else l4098 if exactly 1 twin in Object: twin.parts is $Object.parts and twin.x + twin.y < $Object.x + $Object.y else unknown
+```
+
+`l9389`, the region that stays, is a tile with exactly one twin farther from the
+grid's top-left corner, and `l4098`, a repeated figure, one with exactly one
+twin nearer to it. Twins have the same `parts`, the colors of a tile's cells in
+reading order. An object without exactly one twin, such as the whole grid
+described as one object, stays `unknown`, and the dataset's validation rule
+refuses it. `exactly` of [NUC 176](../docs/nuc-0176.md) counts the twins. The
+solver measures `x` and `y` but not `parts`, so there the two tiles check each
+other: a mistake in one list leaves both `unknown`. The statement reads all
+three live because no rule changes them, and the rules give the same states in
+every order. No other dataset selects its kinds by rule.
 
 A dataset has a validation rule only when its transformation depends on an
-assumption that a correctly measured object can still break. Twenty-four of the
-52 datasets have one. It opens their `declarations` as a class-level `if`
+assumption that a correctly measured object can still break. Twenty-five of the
+53 datasets have one. It opens their `declarations` as a class-level `if`
 without a kind guard and throws when an input object breaks the assumption; only
 in `dataset.746b3537.json`, `dataset.4c4377d9.json`, `dataset.49d1d64f.json`,
 `dataset.88a62173.json`, `dataset.9dfd6313.json`, `dataset.d23f8c26.json`,
 `dataset.f76d97a5.json`, `dataset.3618c87e.json`, `dataset.662c240a.json`,
-`dataset.f2829549.json` and `dataset.67385a82.json` does it follow the rules
-that settle the kind, and all of these but the first, the fourth and the ninth
-carry a kind guard.
+`dataset.f2829549.json`, `dataset.67385a82.json` and `dataset.7b7f7511.json`
+does it follow the rules that settle the kind, and all of these but the first,
+the fourth and the ninth carry a kind guard.
 For example, a block must reach the edge that its mirror image lies against:
 
 ```nuc
@@ -1060,12 +1080,13 @@ if $Object.x + $Object.width@first is not canvas_width:
     throw 'Object {{$Object.id}} must reach the right edge of the canvas'
 ```
 
-The twenty-four rules state assumptions of three sorts. The first is a relation
+The twenty-five rules state assumptions of three sorts. The first is a relation
 between objects: `dataset.4c4377d9.json` requires a block and
 `dataset.49d1d64f.json` a picture to be the only object on its canvas,
 `dataset.746b3537.json` all bands to start in one row or one
 column, `dataset.88a62173.json` exactly one figure that is unlike the others,
 `dataset.662c240a.json` exactly one tile that is not its own mirror image,
+`dataset.7b7f7511.json` exactly one twin for each tile,
 `dataset.9565186b.json` one region per input color,
 `dataset.9af7a82c.json` a volume of its own for each region,
 `dataset.a85d4709.json` a row of its own for each marker,
@@ -1155,7 +1176,7 @@ and a wrong count passed unrefused in three runs. The
 and three variants that give the rules a second fact to hold a count
 against, none of them adopted.
 
-`dataset.746b3537.json`, one of the twenty-four, has a kind validation beside
+`dataset.746b3537.json`, one of the twenty-five, has a kind validation beside
 its validation rule, and it also refuses an object whose kind the rules cannot
 find:
 
@@ -1194,7 +1215,7 @@ does. `agentic` refuses the same object before any rule runs: it compares a
 `color` given as a number with the colors of the object's cells. A region that
 stays `unknown` is not validated, and it is not drawn.
 
-`dataset.88a62173.json`, one of the twenty-four, has a kind validation ahead of
+`dataset.88a62173.json`, one of the twenty-five, has a kind validation ahead of
 its validation rule:
 
 ```nuc
@@ -1208,7 +1229,7 @@ would be drawn as the odd one. The rule needs no kind guard, because every
 object of this dataset is of one of the two kinds, and it reads the width and
 the height live, because no rule changes them.
 
-`dataset.3618c87e.json`, one of the twenty-four, has a kind validation between
+`dataset.3618c87e.json`, one of the twenty-five, has a kind validation between
 the rule that decides the kind and its validation rule:
 
 ```nuc
@@ -1264,9 +1285,10 @@ conditional value in `dataset.746b3537.json`, `dataset.4c4377d9.json`,
 `dataset.49d1d64f.json`, `dataset.88a62173.json`, `dataset.a79310a0.json` and
 `dataset.6f8cd79b.json`, all three in `dataset.d511f180.json`,
 `dataset.9dfd6313.json`, `dataset.d23f8c26.json`, `dataset.f76d97a5.json`,
-`dataset.3618c87e.json`, `dataset.662c240a.json`, `dataset.f2829549.json` and
-`dataset.67385a82.json` and all four in `dataset.d4469b4b.json` are bare words,
-which [NUC 94](../docs/nuc-0094.md) reads.
+`dataset.3618c87e.json`, `dataset.662c240a.json`, `dataset.f2829549.json`,
+`dataset.67385a82.json` and `dataset.7b7f7511.json` and all four in
+`dataset.d4469b4b.json` are bare words, which [NUC 94](../docs/nuc-0094.md)
+reads.
 Only the default of the `kind` parameter keeps its
 quotes, `kind: str = 'default'`: accepted Nucleoid takes only a literal as a
 parameter default and rejects the bare `kind: str = default` with
@@ -1322,14 +1344,14 @@ Each dataset also sets `output_canvas`, how its output matrices are framed.
 `EXACT` outputs keep the input matrix's dimensions, while `FIT` outputs are
 cropped to the nonzero bounding box of their content. `dataset.0520fde7.json`,
 `dataset.27a28665.json`, `dataset.28bf18c6.json`, `dataset.44f52bb0.json`,
-`dataset.662c240a.json`, `dataset.746b3537.json`, `dataset.88a62173.json`,
-`dataset.9af7a82c.json`, `dataset.d4469b4b.json`, `dataset.d631b094.json`,
-`dataset.dae9d2b5.json`, `dataset.f2829549.json`, and `dataset.fafffa47.json`
-are `FIT`; the other datasets are `EXACT`. Each output of
-`dataset.0520fde7.json`, `dataset.f2829549.json` and `dataset.fafffa47.json` is
-one panel of its input, and each output of `dataset.88a62173.json` one quarter.
-`FIT` frames these only when the drawn cells reach all four edges of the panel
-or the quarter, as their paragraphs describe.
+`dataset.662c240a.json`, `dataset.746b3537.json`, `dataset.7b7f7511.json`,
+`dataset.88a62173.json`, `dataset.9af7a82c.json`, `dataset.d4469b4b.json`,
+`dataset.d631b094.json`, `dataset.dae9d2b5.json`, `dataset.f2829549.json`, and
+`dataset.fafffa47.json` are `FIT`; the other datasets are `EXACT`. Each output
+of `dataset.0520fde7.json`, `dataset.f2829549.json` and `dataset.fafffa47.json`
+is one panel of its input, and each output of `dataset.88a62173.json` one
+quarter. `FIT` frames these only when the drawn cells reach all four edges of
+the panel or the quarter, as their paragraphs describe.
 
 [`dataset.pdf`](dataset.pdf) shows every instruction dataset for reading.
 Its contents pages list each dataset's `output_canvas`, pair and instance
@@ -3403,6 +3425,99 @@ row as wide as the canvas and then one cell below it, so a larger count has no
 place. A larger pattern triggers
 `throw 'Object {{$Object.id}} exceeds a full row by more than one cell'`.
 No rule changes `volume`, so the condition reads it live.
+
+`dataset.7b7f7511.json` annotates the three original training pairs from
+`data\training\7b7f7511.json`, in order, followed by its test pair, in the
+single canonical `dataset\dataset.7b7f7511.json`, eight tile instances in total,
+two per pair. Every grid retains its original canvas, colors, and positions, and
+none has a zero cell. The inputs are 4 by 8, 3 by 6, and 6 by 2, rows by
+columns, in the training pairs and 8 by 3 in the test pair, and the outputs 4 by
+4, 3 by 3, 3 by 2, and 4 by 3. Each input shows one tile of three or four colors
+twice, without a gap: side by side in the first two training pairs, and one
+above the other in the third and in the test pair. Each output is that tile,
+once. The figure seen first is the whole picture. As one object it could follow
+a rule that halves its longer side, which reproduces all three training pairs.
+But none of a picture's numbers says that it shows anything twice, so such a
+rule would halve every other picture as well, and it would halve the wrong side
+when a tile more than twice as high as wide stands twice side by side. The
+objects are therefore the two tiles that the picture is made of, listed from
+left to right or from top to bottom. Each is a whole figure, and what the pairs
+show is a relation between the two, that the second repeats the first, so no
+finer object is needed. The class takes no `kind`. It takes `x`, `y`, `width`,
+`height`, `orientation`, and `volume`, then `parts` as its only descriptive
+property: the colors of the tile's cells in reading order, as in
+`o79ff8792f649 is Object(x=0, y=3, width=2, height=3, orientation=0, volume=6, parts=[2, 3, 3, 2, 4, 4])`
+for the second tile of the third training pair. The measured numbers can say
+that two objects have the same size, but not that they look alike. The upper and
+the lower half of the first training grid have the same size too, and even the
+same number of cells of each color, but their `parts` differ. The rules decide
+the kind by comparing the tiles, in the one statement that the paragraphs on
+kinds above show. `l9389`, the region that stays, as in `dataset.b1948b0a.json`,
+is the first tile, and `l4098`, a repeated figure, as in
+`dataset.88a62173.json`, the second. The statement names no direction, so it
+holds whether the tiles stand side by side or one above the other. A second
+rule, `$Object.volume is $Object.volume@first if $Object.kind is l9389 else 0`,
+lets the first tile keep its cells and leaves every other object none, so it is
+not drawn. It is one conditional value and not an `if` case, because the rules
+run as each tile is added: the first tile is `unknown` until its twin follows,
+and a class-level `if` keeps its effect when its condition later turns false, so
+a case that emptied every other object would leave the first tile empty for
+good. Either tile would give the same picture. The first one stays because it
+already lies at the output's origin, so no rule moves anything, and its output
+state differs from its input state only in `kind`. The rules create that one
+property and change only the `volume` of the second tile. They give the same
+states in every order of the rules and of the tiles, with the rules declared
+before or after them. Native snapshots start with the pair's `canvas_width` and
+`canvas_height`, and output snapshots are captured with all of the same pair's
+implementations together, followed by `Object[:]`. Input masks retain each
+pair's full-size input canvas and output masks the complete output, each padded
+with `0` outside its tile. The output mask of the second tile is empty, and
+merging the masks reproduces each pair's input and output. `output_canvas` is
+`FIT` because each output is one tile, half of the canvas that `EXACT` keeps,
+and a filled tile reaches all four edges of the output. Orientation is 0 in both
+states, because a tile is neither a line, a corner, nor a chevron, and no tile
+is turned. The objects, the deciding properties, the rules, and the canvas mode
+were fixed from the training pairs before the test pair was read, and the same
+rules annotate it. The kinds are bare words and the class has no default, so the
+message of the validation rule is the dataset's only quote.
+
+The rules ask for exactly one twin because every training input shows its tile
+exactly twice. The pairs leave open what becomes of a tile shown three times,
+and the rules refuse such a grid. If any twin were enough, they would also
+accept a training grid that is cut into single cells, where many cells are
+alike, and draw a wrong picture. With exactly one, the way a tile is cut matters
+less: cut into its rows, its columns, or the cells of each color, each training
+tile still comes out whole, because every piece has its one twin in the other
+tile.
+
+The validation rule
+`if $Object.kind is not l9389 and $Object.kind is not l4098 and Object.sum(tile => tile.volume@first) is canvas_width * canvas_height:`
+follows the rule that decides the kind and refuses an object without exactly one
+twin. It triggers
+`throw 'Object {{$Object.id}} must look like exactly one other object on its canvas'`.
+The last condition asks whether the objects fill the canvas, as in
+`dataset.662c240a.json`, so the rule waits until the second tile is there. The
+rule names both kinds instead of asking for `is unknown` because an
+implementation that leaves out its `parts` or its place gives both tiles the
+kind `null`. No rule holds the length of `parts` against the volume, as other
+datasets do with such a list: a list with a color too few or too many differs
+from its twin's, and two lists with the same mistake still find each other.
+Offline, the rules refused all of 1,500 random divisions of the training grids
+into objects, 500 of each grid, with each object described by its own cells.
+Without the validation rule, 867 of these would draw a wrong picture and the
+others nothing. The rules were also run on 807 descriptions of the six training
+tiles with something wrong: a number, the orientation, or the parts, two numbers
+swapped, one property left out, a kind named, the canvas given as the box, a
+tile left out, described twice, or joined with the other, or the grid cut into
+objects in another way. They refuse 399, and 320 still give the right output. Of
+the 457 with wrong parts, they refuse the 342 in which the two lists differ, and
+the other 115 give the right output. Of the 38 other cuts, they refuse 24, among
+them single cells and the two halves that differ, and the other 14 give the
+right output, because each piece has exactly one twin. The remaining 88 draw
+nothing, or give the first tile no size or one that does not fit its cells.
+`agentic` notices 79 of these on the training pairs, by measuring the tiles or
+with its training checks. The last 9 leave out the width, the height, or the
+volume of the first tile, so nothing holds its drawing against that number.
 
 `dataset.88a62173.json` annotates the three original training pairs from
 `data\training\88a62173.json`, in order, followed by its test pair, in the
