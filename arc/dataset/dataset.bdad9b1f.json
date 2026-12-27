@@ -1,0 +1,205 @@
+{
+  "class_declaration": "class Object(x: int, y: int, width: int, height: int, orientation: int, volume: int):\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume",
+  "declarations": [
+    "$Object.kind is l3058 if $Object.height@first is 1 and $Object.width@first > 1 else l8001 if $Object.width@first is 1 and $Object.height@first > 1 else unknown",
+    "if not exactly 1 line in Object: line.kind is $Object.kind:\n    throw 'Object {{$Object.id}} must be the only one of its kind'",
+    "if $Object.kind is l3058:\n    $Object.x is 0\n    $Object.width is canvas_width",
+    "if $Object.kind is l8001:\n    $Object.y is 0\n    $Object.height is canvas_height",
+    "if $Object.kind is l3058 or $Object.kind is l8001:\n    $Object.crossing is [(the column in Object: column.kind is l8001).x, (the row in Object: row.kind is l3058).y]\n    $Object.crossing_color is 4\n    $Object.volume is $Object.width * $Object.height\nelse:\n    $Object.volume is 0"
+  ],
+  "output_canvas": "EXACT",
+  "dataset": [
+    {
+      "input_matrix": [
+        [0, 0, 0, 0, 8, 0],
+        [0, 0, 0, 0, 8, 0],
+        [2, 2, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0]
+      ],
+      "output_matrix": [
+        [0, 0, 0, 0, 8, 0],
+        [0, 0, 0, 0, 8, 0],
+        [2, 2, 2, 2, 4, 2],
+        [0, 0, 0, 0, 8, 0],
+        [0, 0, 0, 0, 8, 0],
+        [0, 0, 0, 0, 8, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "oe71c082a072a",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 8, 0],
+            [0, 0, 0, 0, 8, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 8, 0],
+            [0, 0, 0, 0, 8, 0],
+            [0, 0, 0, 0, 4, 0],
+            [0, 0, 0, 0, 8, 0],
+            [0, 0, 0, 0, 8, 0],
+            [0, 0, 0, 0, 8, 0]
+          ],
+          "implementation": "oe71c082a072a is Object(x=4, y=0, width=1, height=2, orientation=0, volume=2)",
+          "input_value": {"height":2,"id":"oe71c082a072a","orientation":0,"volume":2,"width":1,"x":4,"y":0},
+          "output_value": {"crossing":[4,2],"crossing_color":4,"height":6,"id":"oe71c082a072a","kind":"l8001","orientation":0,"volume":6,"width":1,"x":4,"y":0}
+        },
+        {
+          "instance_name": "o023b8c95cab6",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [2, 2, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [2, 2, 2, 2, 4, 2],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "o023b8c95cab6 is Object(x=0, y=2, width=2, height=1, orientation=90, volume=2)",
+          "input_value": {"height":1,"id":"o023b8c95cab6","orientation":90,"volume":2,"width":2,"x":0,"y":2},
+          "output_value": {"crossing":[4,2],"crossing_color":4,"height":1,"id":"o023b8c95cab6","kind":"l3058","orientation":90,"volume":6,"width":6,"x":0,"y":2}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [0, 8, 0, 0, 0, 0],
+        [0, 8, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 2, 2],
+        [0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0]
+      ],
+      "output_matrix": [
+        [0, 8, 0, 0, 0, 0],
+        [0, 8, 0, 0, 0, 0],
+        [0, 8, 0, 0, 0, 0],
+        [2, 4, 2, 2, 2, 2],
+        [0, 8, 0, 0, 0, 0],
+        [0, 8, 0, 0, 0, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "o2b09ab64db8b",
+          "input_instance_matrix": [
+            [0, 8, 0, 0, 0, 0],
+            [0, 8, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 8, 0, 0, 0, 0],
+            [0, 8, 0, 0, 0, 0],
+            [0, 8, 0, 0, 0, 0],
+            [0, 4, 0, 0, 0, 0],
+            [0, 8, 0, 0, 0, 0],
+            [0, 8, 0, 0, 0, 0]
+          ],
+          "implementation": "o2b09ab64db8b is Object(x=1, y=0, width=1, height=2, orientation=0, volume=2)",
+          "input_value": {"height":2,"id":"o2b09ab64db8b","orientation":0,"volume":2,"width":1,"x":1,"y":0},
+          "output_value": {"crossing":[1,3],"crossing_color":4,"height":6,"id":"o2b09ab64db8b","kind":"l8001","orientation":0,"volume":6,"width":1,"x":1,"y":0}
+        },
+        {
+          "instance_name": "ocb4e798589e0",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 2, 2],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [2, 4, 2, 2, 2, 2],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "ocb4e798589e0 is Object(x=4, y=3, width=2, height=1, orientation=90, volume=2)",
+          "input_value": {"height":1,"id":"ocb4e798589e0","orientation":90,"volume":2,"width":2,"x":4,"y":3},
+          "output_value": {"crossing":[1,3],"crossing_color":4,"height":1,"id":"ocb4e798589e0","kind":"l3058","orientation":90,"volume":6,"width":6,"x":0,"y":3}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [0, 0, 0, 8, 0, 0],
+        [0, 0, 0, 8, 0, 0],
+        [0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0],
+        [2, 2, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0]
+      ],
+      "output_matrix": [
+        [0, 0, 0, 8, 0, 0],
+        [0, 0, 0, 8, 0, 0],
+        [0, 0, 0, 8, 0, 0],
+        [0, 0, 0, 8, 0, 0],
+        [2, 2, 2, 4, 2, 2],
+        [0, 0, 0, 8, 0, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "o06d6ad207ac2",
+          "input_instance_matrix": [
+            [0, 0, 0, 8, 0, 0],
+            [0, 0, 0, 8, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 8, 0, 0],
+            [0, 0, 0, 8, 0, 0],
+            [0, 0, 0, 8, 0, 0],
+            [0, 0, 0, 8, 0, 0],
+            [0, 0, 0, 4, 0, 0],
+            [0, 0, 0, 8, 0, 0]
+          ],
+          "implementation": "o06d6ad207ac2 is Object(x=3, y=0, width=1, height=2, orientation=0, volume=2)",
+          "input_value": {"height":2,"id":"o06d6ad207ac2","orientation":0,"volume":2,"width":1,"x":3,"y":0},
+          "output_value": {"crossing":[3,4],"crossing_color":4,"height":6,"id":"o06d6ad207ac2","kind":"l8001","orientation":0,"volume":6,"width":1,"x":3,"y":0}
+        },
+        {
+          "instance_name": "o60835e4ac870",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [2, 2, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0],
+            [2, 2, 2, 4, 2, 2],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "o60835e4ac870 is Object(x=0, y=4, width=2, height=1, orientation=90, volume=2)",
+          "input_value": {"height":1,"id":"o60835e4ac870","orientation":90,"volume":2,"width":2,"x":0,"y":4},
+          "output_value": {"crossing":[3,4],"crossing_color":4,"height":1,"id":"o60835e4ac870","kind":"l3058","orientation":90,"volume":6,"width":6,"x":0,"y":4}
+        }
+      ]
+    }
+  ]
+}
