@@ -21,7 +21,8 @@ expression           ::= logicalOr ( 'if' logicalOr 'else' expression )?
 logicalOr            ::= logicalAnd ( 'or' logicalAnd )*
 logicalAnd           ::= equality ( 'and' equality )*
 equality             ::= relational ( 'is' 'not'? relational )?
-relational           ::= additive ( ( '<' | '>' | '>=' ) additive )?
+relational           ::= additive ( ( '<' | '>' | '>=' ) additive | 'not' 'in' range )?
+range                ::= additive '..<' additive
 additive             ::= term ( ( '+' | '-' ) term )*
 term                 ::= unary ( ( '*' | '/' | '%' ) unary )*
 unary                ::= ( noun 'of' )? postfix
