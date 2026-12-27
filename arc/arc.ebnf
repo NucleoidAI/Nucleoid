@@ -14,7 +14,7 @@ ifStmt               ::= 'if' expression ':' ruleBody
 ruleBody             ::= ( NEWLINE INDENT ( classRule | 'throw' expression ) )+
 classRule            ::= CLASS_REF '.' NAME assign expression
 
-labeledArgument      ::= NAME '=' literal
+labeledArgument      ::= NAME '=' ( literal | '[' ']' )
 literal              ::= INTEGER | NAME | '[' literal ( ',' literal )+ ']'
 
 expression           ::= logicalOr ( 'if' logicalOr 'else' expression )?
