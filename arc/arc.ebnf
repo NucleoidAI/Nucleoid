@@ -22,7 +22,7 @@ logicalOr            ::= logicalAnd ( 'or' logicalAnd )*
 logicalAnd           ::= equality ( 'and' equality )*
 equality             ::= relational ( 'is' 'not'? relational )?
 relational           ::= additive ( ( '<' | '>' | '>=' ) additive | 'not' 'in' range )?
-range                ::= additive '..<' additive
+range                ::= additive ( '..<' | '..=' ) additive
 additive             ::= term ( ( '+' | '-' ) term )*
 term                 ::= unary ( ( '*' | '/' | '%' ) unary )*
 unary                ::= ( noun 'of' )? postfix
@@ -42,7 +42,7 @@ primary              ::= quantified
                        | 'null'
                        | NAME
                        | CLASS_REF
-                       | '(' expression ')'
+                       | '(' ( expression | range ) ')'
                        | listDisplay
                        | objectDisplay
 quantified           ::= ( 'all' | 'any' ) NAME 'in' expression ':' expression
