@@ -1476,8 +1476,9 @@ card
   membership test may leave out the left operand of the comparison written
   last, as in `x in xs or in ys`; see
   [abbreviated membership tests](#abbreviated-membership-tests).
-- Conditional: `condition ? consequent : alternate` or
-  `consequent if condition else alternate`; see below.
+- Conditional: `condition ? consequent : alternate`,
+  `consequent if condition else alternate` or
+  `if condition then consequent else alternate`; see below.
 - Nullish coalescing: `left ?? right`; see below.
 - Noun queries: `sum of xs`, `max of xs`, `min of xs` and `mode of xs`, prefix
   operators that mean exactly `xs.sum()` and so on; see
@@ -1540,6 +1541,49 @@ status
   section.
 
 Full detail: [NUC 59](nuc-0059.md).
+
+### If-then-else statements and expressions
+
+- `then` may follow the condition of an `if`. `if C then S` is the statement
+  `if C: S`, with a body on the same line, in braces or indented, and
+  `if C then A else B` is the expression `C ? A : B`. Each builds the tree of
+  its accepted spelling, so it stays live, renders and fails as that does.
+- A chain goes on with `else if C then`, `elif C then` or any alternative with
+  a colon. After a branch that `then` opens, `else` needs no colon. An `elif`
+  condition with neither a `then` nor a colon, as in `elif b y = 2`, is an
+  error.
+
+```
+visitors = {then: 980, now: 1250}
+if visitors.now > visitors.then then trend = "up" else trend = "down"
+assert: trend, "up"
+visitors.then = 1400
+trend
+```
+
+- This is the complete
+  `Nucleoid compares the visitors then and now with an if then else rule`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `"down"`.
+- `then` is no keyword. Here it also names a property, and variables,
+  parameters and classes may have the name. It opens a branch only where a
+  whole condition can end, and only in a source that no accepted reading
+  takes, so every accepted program keeps its meaning.
+- The expression stands wherever a whole `?:` can: in assignments, `is`
+  values, arguments, list items, object entries, `return` values, function
+  bodies and interpolations. It needs its `else`, stays on one line outside
+  parentheses and brackets, and needs parentheses as an operand, as in
+  `1 + (if c then 1 else 2)`, and inside another condition.
+- An assignment in the condition, as in `if x = 3 then y = 1`, raises
+  `SyntaxError("Expected '==' but found '='")` unless it stands in
+  parentheses, as in `if (x = 3) then y = x`.
+- The guards of loops and quantifiers, the filters of comprehensions, `while`
+  and `until` take no `then`. Grammar, errors and limits are in the
+  authoritative
+  [if-then-else statements and expressions](../nucleoid.spec.md#if-then-else-statements-and-expressions)
+  section.
+
+Full detail: [NUC 274](nuc-0274.md).
 
 ### Conditional list items and object entries
 
@@ -3051,6 +3095,10 @@ Full detail: [NUC 6](nuc-0006.md).
 - Conditionals apply in the order received; when several match, the last one holds.
 - Re-evaluating one conditional does not move it after the others.
 - A conditional can run again when an input changes later in the same cascade. An unchanged write does not restart feedback.
+- [NUC 274](nuc-0274.md) lets `then` stand for the colon of an `if`,
+  `else if` or `elif` header before every body, and `else` needs no colon
+  after such a branch: `if x > 3 then y = 1 else y = 2`. See
+  [If-then-else statements and expressions](#if-then-else-statements-and-expressions).
 - Accepted [NUC 34](nuc-0034.md) makes the colon after a final `else` optional
   only before a genuine indented suite. The unchanged `else:` spelling is
   equivalent; final `else`/`elif` remains unconditional.
@@ -3063,7 +3111,8 @@ Full detail: [NUC 6](nuc-0006.md).
   normal newline/semicolon layout. Blank/comment lines create no indent;
   same-line statements, semicolons and braces cannot qualify for omission.
 - Reuse the whole existing body and nested/dangling-else association. Inline,
-  semicolon-separated and braced alternatives retain their required colon.
+  semicolon-separated and braced alternatives retain their required colon,
+  except after a `then` branch.
   Unrelated headers, canonical rendering, live rules, scopes, returns, throws,
   rollback and limits remain unchanged.
 
@@ -3116,7 +3165,8 @@ assert(signal.output, 8)
   just like `else if`; unconditional `elif:` and colon-free indented final
   `elif` keep their accepted behavior. No new keyword or standalone
   alternative statement is introduced.
-- Direct conditions cannot use inline/braced bodies, `:;` or header separators.
+- Direct conditions cannot use inline/braced bodies, `:;` or header separators;
+  `elif condition then` takes every body.
   The colon is optional only at genuine indentation. A non-consuming balanced
   token scan ignores nested colons and checks the existing real-indent predicate.
   Failed qualification
@@ -9604,9 +9654,13 @@ else                                   existing colon-free final indented suite
     statement
 elif                                   same unconditional alias without a colon
     statement
+if condition then statement            then for the colon, before every body (NUC 274)
+else if condition then statement       same alternative, also elif condition then (NUC 274)
+else statement                         no colon after a branch that then opens (NUC 274)
 
 condition ? consequent : alternate     conditional expression (NUC 59)
 consequent if condition else alternate same expression, Python spelling
+if condition then value else value     same expression, chained by else if and elif (NUC 274)
 [a, b if condition, c]                 b is an item only while condition holds (NUC 222)
 {a: x, b: y if condition}              b is an entry only while condition holds (NUC 222)
 left ?? right                          left unless it is null, else right (NUC 60)

@@ -23554,6 +23554,83 @@ folder.files = null
 # return: [null,"TypeError: folder.files is not an object"]"#);
 }
 
+/// Nucleoid switches a fan and gives advice with one line if then else rules
+#[rustfmt::skip]
+#[test]
+fn switches_a_fan_and_gives_advice_with_one_line_if_then_else_rules() {
+    runner()("temperature = 34\nif temperature > 30 then fan = \"on\" else fan = \"off\"\nif temperature < 18 then advice = \"heat\" elif temperature > 26 then advice = \"cool\" else advice = \"rest\"\nassert: [fan, advice], [\"on\", \"cool\"]\ntemperature = 12\nassert: [fan, advice], [\"off\", \"heat\"]\ntemperature = 21\n[fan, advice]\n# return: [\"off\",\"rest\"]");
+    let mut run = runner();
+    run("temperature = 34");
+    run(r#"if temperature > 30 then fan = "on" else fan = "off""#);
+    run(r#"if temperature < 18 then advice = "heat" elif temperature > 26 then advice = "cool" else advice = "rest""#);
+    assert_eq!(run("[fan, advice]"), serde_json::json!(["on", "cool"]));
+    run("temperature = 12");
+    assert_eq!(run("[fan, advice]"), serde_json::json!(["off", "heat"]));
+    run("temperature = 21");
+    run(r#"[fan, advice]
+
+# return: ["off","rest"]"#);
+}
+
+/// Nucleoid picks every parcel's carrier and fee with a class level if then else chain
+#[rustfmt::skip]
+#[test]
+fn picks_every_parcel_s_carrier_and_fee_with_a_class_level_if_then_else_chain() {
+    let mut run = runner();
+    run(r#"class Parcel
+if $Parcel.weight > 20 then
+    $Parcel.carrier = "freight"
+    $Parcel.fee = 40
+else if $Parcel.weight > 2 then
+    $Parcel.carrier = "courier"
+    $Parcel.fee = 12
+else
+    $Parcel.carrier = "post"
+    $Parcel.fee = 3
+sofa = Parcel(weight=45)
+card = Parcel(weight=1)
+assert: [sofa.carrier, card.fee], ["freight", 3]
+card.weight = 5
+[sofa.fee, card.carrier, card.fee]
+# return: [40,"courier",12]"#);
+}
+
+/// Nucleoid refuses a withdrawal that would overdraw an account with an if then law
+#[rustfmt::skip]
+#[test]
+fn refuses_a_withdrawal_that_would_overdraw_an_account_with_an_if_then_law() {
+    let mut run = runner();
+    run(r#"class Account
+ann = Account(balance=120)
+ben = Account(balance=40)
+if any Account.balance < 0 then throw "overdrawn"
+try: ann.balance -= 200 catch: note = error
+assert: [note, ann.balance], ["overdrawn", 120]
+ann.balance -= 100
+ben.balance += 100
+[ann.balance, ben.balance]
+# return: [20,140]"#);
+}
+
+/// Nucleoid describes and prices a stock with if then else expressions
+#[rustfmt::skip]
+#[test]
+fn describes_and_prices_a_stock_with_if_then_else_expressions() {
+    runner()("stock = 4\nlevel = if stock == 0 then \"empty\" else if stock < 10 then \"low\" else \"plenty\"\nlabel = `${if stock > 0 then stock else \"none\"} left`\ndef price(count): return if count > 10 then 9 * count else 10 * count\nassert: [level, label, price(stock)], [\"low\", \"4 left\", 40]\nstock = 0\nassert: [level, label], [\"empty\", \"none left\"]\nstock = 12\n[level, label, price(stock)]\n# return: [\"plenty\",\"12 left\",108]");
+    let mut run = runner();
+    run("stock = 4");
+    run(r#"level = if stock == 0 then "empty" else if stock < 10 then "low" else "plenty""#);
+    run(r#"label = `${if stock > 0 then stock else "none"} left`"#);
+    run("def price(count): return if count > 10 then 9 * count else 10 * count");
+    assert_eq!(run("[level, label, price(stock)]"), serde_json::json!(["low", "4 left", 40]));
+    run("stock = 0");
+    assert_eq!(run("[level, label]"), serde_json::json!(["empty", "none left"]));
+    run("stock = 12");
+    run(r#"[level, label, price(stock)]
+
+# return: ["plenty","12 left",108]"#);
+}
+
 /// Nucleoid computes floating point absolute values with fabs
 #[rustfmt::skip]
 #[test]

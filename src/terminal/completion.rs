@@ -38,6 +38,7 @@ const WORDS: &[&str] = &[
     "self",
     "super",
     "suppose",
+    "then",
     "this",
     "throw",
     "true",

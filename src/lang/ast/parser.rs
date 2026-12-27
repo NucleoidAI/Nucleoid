@@ -56,6 +56,7 @@ mod statement;
 mod tallies;
 mod template;
 mod tentative;
+mod thens;
 mod throws;
 mod together;
 mod uniqueness;
@@ -84,9 +85,11 @@ use section::Sections;
 use self_parameter::Selves;
 use source::StageReadings;
 use tentative::Prefixes;
+use thens::Thens;
 use together::Events;
 
 pub(crate) use class::initializer;
+pub use thens::clause_tokens;
 
 /// A parsed program: its statements, and where each top-level statement began.
 /// The positions are what places a runtime error in the source.
@@ -225,7 +228,9 @@ struct Parser {
     plural_prefixes: Prefixes<Vec<BinderGroup>>,
     indexed_prefixes: Prefixes<(Expr, String)>,
     search_prefixes: Prefixes<Vec<Unknown>>,
+    direct_conditions: Prefixes<()>,
     solve_header: Header,
+    thens: Thens,
     events: Events,
     if_statements: usize,
     guarded_assignment_depth: Option<usize>,
@@ -320,7 +325,9 @@ impl Parser {
             plural_prefixes: HashMap::new(),
             indexed_prefixes: HashMap::new(),
             search_prefixes: HashMap::new(),
+            direct_conditions: HashMap::new(),
             solve_header: Header::Absent,
+            thens: Thens::default(),
             events: Events::default(),
             if_statements: 0,
             guarded_assignment_depth: None,

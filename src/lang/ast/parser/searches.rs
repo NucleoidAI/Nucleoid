@@ -20,7 +20,7 @@ pub(super) fn search_word(token: &Token) -> Option<&'static str> {
     direction(token).map(Direction::as_str)
 }
 
-fn roots_target(token: &Token) -> bool {
+pub(super) fn roots_target(token: &Token) -> bool {
     matches!(
         token,
         Token::Identifier(_) | Token::ClassRef(_) | Token::Keyword(Keyword::This)

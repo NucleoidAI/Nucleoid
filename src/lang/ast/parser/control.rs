@@ -1,15 +1,19 @@
 use super::statement::heads_suppose;
+use super::thens::{Alternate, Opener};
 use super::throws::Handler;
 use super::{LoopCondition, Parser};
 use crate::error::Result;
+use crate::lang::ast::counting::Prefix;
 use crate::lang::ast::lexer::{Keyword, Token};
 use crate::lang::ast::{Expr, Stmt};
 
 const DEFAULT_PARAMETER: &str = "error";
 
+pub(super) const WHILE: &str = "while";
+
 pub(super) const REPEAT: &str = "repeat";
 
-const UNTIL: &str = "until";
+pub(super) const UNTIL: &str = "until";
 
 const MISSING_UNTIL: &str = "Expected 'until' after 'repeat'";
 
@@ -26,6 +30,7 @@ impl Parser {
     /// Explicit `else if` and qualified direct alternatives share the entire
     /// condition, suite and recursive alternate parser.
     fn condition_clause(&mut self) -> Result<Stmt> {
+        self.begin_condition()?;
         self.if_statements += 1;
         let condition = self.clause_expression()?;
         let class = self.clause_class(&condition);
@@ -41,36 +46,45 @@ impl Parser {
     }
 
     fn clause_suites(&mut self) -> Result<(Vec<Stmt>, Option<Box<Stmt>>)> {
+        let opener = self.opener();
         // Explicit colons retain every accepted suite and diagnostic. Only a
         // real indented body can select the optional conditional spelling.
-        let consequent = if self.check(&Token::Colon) || !self.has_indented_body(0) {
-            self.suite()?
-        } else {
-            self.suite_body()?
+        let consequent = match opener {
+            Opener::Then => self.suite_body()?,
+            Opener::Colon => self.clause_suite()?,
         };
 
         let mut alternate = None;
         let checkpoint = self.position;
         self.skip_newlines();
 
-        if self.eat_keyword(Keyword::Else) {
-            if self.check(&Token::Keyword(Keyword::If)) {
-                alternate = Some(Box::new(self.if_statement()?));
-            } else if self.has_direct_condition_suite() {
-                alternate = Some(Box::new(self.condition_clause()?));
-            } else {
-                let body = if self.has_indented_body(0) {
-                    self.suite_body()?
-                } else {
-                    self.suite()?
-                };
-                alternate = Some(Box::new(Stmt::Block(body)));
-            }
+        if self.check(&Token::Keyword(Keyword::Else)) {
+            alternate = Some(Box::new(match self.alternate_block(opener)? {
+                Alternate::Condition => self.condition_clause()?,
+                Alternate::Block(block) => Stmt::Block(block),
+            }));
         } else {
             self.position = checkpoint;
         }
 
         Ok((consequent, alternate))
+    }
+
+    #[inline(never)]
+    fn alternate_block(&mut self, opener: Opener) -> Result<Alternate> {
+        let chains = self.chains(opener);
+        let alternate = self.position;
+        self.advance();
+        let begins_condition = self.eat_keyword(Keyword::If)
+            || chains
+            || opener == Opener::Colon && self.has_direct_condition_suite();
+        if begins_condition {
+            return Ok(Alternate::Condition);
+        }
+        if opener == Opener::Then && !self.check(&Token::Colon) {
+            return self.bare_alternate(alternate);
+        }
+        self.clause_suite().map(Alternate::Block)
     }
 
     /// Qualify a nonempty, balanced header without consuming tokens or parsing
@@ -98,7 +112,12 @@ impl Parser {
                 }
                 Token::Question if delimiters.is_empty() => conditionals += 1,
                 Token::Identifier(_)
-                    if delimiters.is_empty() && self.opens_condition(offset, &mut count_end) =>
+                    if delimiters.is_empty()
+                        && self.opens_condition(
+                            offset,
+                            self.counting_at(offset),
+                            &mut count_end,
+                        ) =>
                 {
                     conditionals += 1;
                 }
@@ -120,7 +139,12 @@ impl Parser {
         false
     }
 
-    fn opens_condition(&self, offset: usize, count_end: &mut usize) -> bool {
+    pub(super) fn opens_condition(
+        &self,
+        offset: usize,
+        count: Option<Prefix>,
+        count_end: &mut usize,
+    ) -> bool {
         if self.quantifier_at(offset).is_some()
             || self.distinct_at(offset)
             || self.equal_at(offset)
@@ -128,7 +152,7 @@ impl Parser {
         {
             return true;
         }
-        if let Some(prefix) = self.counting_at(offset) {
+        if let Some(prefix) = count {
             *count_end = offset + prefix.binder;
             return true;
         }
@@ -136,7 +160,7 @@ impl Parser {
     }
 
     pub(super) fn while_condition(&mut self) -> Option<Expr> {
-        self.loop_header("while")
+        self.loop_header(WHILE)
     }
 
     pub(super) fn repeat_count(&mut self) -> Option<Expr> {

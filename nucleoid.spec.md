@@ -4022,7 +4022,10 @@ statement positions; caught values and transaction recovery are unchanged.
 
 ## Colon-free indented else suites
 
-- A final `else` may omit its colon only before a genuine indented suite.
+- A final `else` may omit its colon only before a genuine indented suite,
+  or after a branch that `then` opens, as
+  [If-then-else statements and expressions](#if-then-else-statements-and-expressions)
+  describes.
   The spelling is optional and has exactly the complete AST and behavior of
   `else:` with that same body; the alternate remains a `Stmt::Block`.
 - After the existing `Else` token, require immediate `Newline` or `Indent`.
@@ -4089,7 +4092,9 @@ statement positions; caught values and transaction recovery are unchanged.
   condition and whole-suite parsers report their real errors. If it fails,
   consume nothing and use the original final-else parser and its original
   source positions and diagnostics. New direct conditions have no inline,
-  braced or `:;` shortcut and cannot stand alone.
+  braced or `:;` shortcut and cannot stand alone; `elif C then S` of
+  [If-then-else statements and expressions](#if-then-else-statements-and-expressions)
+  takes every body.
 - Complete ASTs, canonical graph keys and top-level statement positions match
   their explicit counterparts. Conditions still use existing truthiness,
   first-match and short-circuit evaluation, actual reads and dependency
@@ -4153,7 +4158,8 @@ statement positions; caught values and transaction recovery are unchanged.
 - A header-line semicolon, absent body, comment-only body or unindented body
   does not qualify. Blank/comment lines create no indent; LF, CRLF, tabs,
   comments and layout inside balanced expressions retain existing lexer rules.
-  A colon-free inline or braced body is not added.
+  A colon-free inline or braced body is not added here; it follows the `then` of
+  [If-then-else statements and expressions](#if-then-else-statements-and-expressions).
 - Final bare `else` and `elif` remain unconditional blocks under their already
   accepted indentation rule. Mixed old/new suites keep recursive branch
   association and the full `Stmt::If` tree, canonical rendering, statement
@@ -4542,7 +4548,9 @@ statement positions; caught values and transaction recovery are unchanged.
   - the right operand of `??`, `||` and `or`, in chains too, as in
     `a ?? b ?? throw "none"`;
   - the consequent and the alternate of `condition ? consequent : alternate`,
-    and the alternate of `consequent if condition else alternate`;
+    the alternate of `consequent if condition else alternate`, and both
+    branches of `if condition then consequent else alternate`, as
+    [NUC 274](docs/nuc-0274.md) adds it;
   - the expression body of every lambda and expression-bodied function:
     `->` and `=>` lambdas in every accepted parameter spelling, Python's
     `lambda NAMES:`, and the `def` definitions whose `=>` or `->` is
@@ -4600,7 +4608,8 @@ statement positions; caught values and transaction recovery are unchanged.
   of the accepted revision exactly as before, with the runs of
   [Most quantifiers](#most-quantifiers) and the runs before it. Only when
   all of them fail, and the tokens hold the keyword `throw` right after
-  `??`, `||`, `or`, `?`, `:`, `else`, `->` or `=>`, or after `->` or `=>`
+  `??`, `||`, `or`, `?`, `:`, `else`, a `then` that opens a branch, `->` or
+  `=>`, or after `->` or `=>`
   and any line breaks, semicolons and indentation, as an indented named
   arrow body begins, or a template, f-string or string template whose text
   holds `throw`, the sequence
@@ -8283,8 +8292,10 @@ t.promote(bob)
   the suite it stands in, as do the suites of `for`, `while`, `repeat`,
   `try`, `catch`, `except`, `finally`, `defer`, `together` and `suppose` and
   the braced blocks nested in such a suite, at any depth. Colon-free suites of
-  [Colon-free indented conditional suites](#colon-free-indented-conditional-suites)
-  and same-line suites have the class too.
+  [Colon-free indented conditional suites](#colon-free-indented-conditional-suites),
+  same-line suites and the suites that the `then` of
+  [If-then-else statements and expressions](#if-then-else-statements-and-expressions)
+  opens have the class too.
 - The class never crosses into a function body or a class body. An `if` in
   the body of a `def` or `function` declaration, a `function` expression, a
   lambda, an arrow or an object method has the class of its own condition,
@@ -8417,6 +8428,8 @@ t.promote(bob)
   spellings that build one expression: `condition ? consequent : alternate`
   and `consequent if condition else alternate`. Statement-level `if`, `else`
   and `elif` rules keep their grammar and behavior.
+  [If-then-else statements and expressions](#if-then-else-statements-and-expressions)
+  adds a third, `if condition then consequent else alternate`.
 - The condition is evaluated once and tested with the existing truthiness of
   `if`, `not`, `&&` and `||`: null, an undefined property, `false`, `0`, NaN
   and the empty string are false; everything else, including empty lists and
@@ -8481,7 +8494,8 @@ t.promote(bob)
   conditional; parenthesize a lambda there. At the top level of a template
   interpolation, whose trailing tokens are ignored, the Python spelling is not
   recognized, so `` `${a if b else c}` `` still renders `a`; use the `?`
-  spelling or parentheses, as in `` `${(a if b else c)}` ``.
+  spelling, `if b then a else c` or parentheses, as in
+  `` `${(a if b else c)}` ``.
 - Both spellings render canonically as `(condition?consequent:alternate)`.
   The grouping keeps a conditional operand distinct from its enclosing
   operator in graph keys.
@@ -8492,6 +8506,133 @@ t.promote(bob)
   appended entries beginning `Nucleoid selects values with conditional
   expressions` through `Nucleoid rolls back failed conditional expression
   updates` specify the executable behavior.
+
+## If-then-else statements and expressions
+
+- [NUC 274](docs/nuc-0274.md) accepts `then` after the condition of an `if`.
+  `if C then S`, with `else S`, `else if C then S` and `elif C then S`, is
+  the statement `if C: S`, and `if C then A else B` is the expression
+  `C ? A : B`. Both are optional spellings: every colon form, `?:` and the
+  Python spelling stay, and no keyword, syntax tree node or error type is
+  added.
+- **The statement.** `then` stands where the colon of an `if` header stands,
+  before the same bodies: statements on the same line, separated by `;`, a
+  block in braces or an indented suite. `if temperature > 30 then fan = "on"`
+  is `if temperature > 30: fan = "on"`. The chain goes on with
+  `else if C then S`, with `elif C then S`, or with any accepted alternative,
+  in any mixture.
+- **The alternative.** After a branch that `then` opens, `else` needs no
+  colon before any body: `if x > 3 then y = 1 else y = 2`. After every other
+  branch it needs its colon except before an indented suite, as
+  [Colon-free indented else suites](#colon-free-indented-else-suites) says.
+  An `else` belongs to the nearest `if` before it that has none. An
+  expression between `else` and an indented suite stays the condition of a
+  [direct alternative](#direct-conditional-alternatives), after a `then`
+  branch too, so `else f(x)` over a suite is `else if f(x):`, while
+  `else for x of xs:` and `else try:` begin a statement with its own suite.
+  Over a suite, any other statement there, such as `else x := 2`, is an
+  error. `elif` begins a condition after a `then` branch, and `elif b y = 2`,
+  without its `then`, is an error. Only `elif:` and `elif` directly before an
+  indented suite stay the plain `else`.
+- **The expression.** `if C then A else B` stands wherever a whole
+  conditional expression can: as the value of an assignment, a rule, an `is`
+  assignment, a named argument, an object entry or a list item, as an
+  argument, a subscript, a returned or thrown value, the source of a loop or
+  a comprehension, the body of a function or lambda, a branch of another
+  conditional, and in an interpolation, at its top level too. It chains with
+  `else if C then` and `elif C then`, needs its `else`, and stands on one
+  line outside parentheses and brackets. It is no operand:
+  `1 + if c then 1 else 2` is an error, and `1 + (if c then 1 else 2)` is
+  not. Its branches are those of `?:`: they are word positions in an `is`
+  value, they may be [throw expressions](#throw-expressions), and a list item
+  or an entry may have a condition after them, as in
+  `[0, if c then 1 else 2 if d]`. Directly after `while` or `repeat`, an `if`
+  that has its `then` is always the condition or the count of the loop, so
+  `while if a then y = 1` is an error even where a variable is called
+  `while`.
+- **The condition** of both is read as that of an `if` header, so
+  quantifiers, `is` comparisons and membership tests need no parentheses
+  there. An if-then-else does: `if (if a then b else c) then d = 1`.
+- **One meaning.** The syntax tree is that of the accepted spelling in every
+  position. Standing rules, class-level rules and the
+  [implicit targets](#implicit-targets-in-class-level-conditionals) of their
+  suites, dependencies, the order of re-evaluation, `why`, `affects`, graph
+  keys, renderings, execution steps and rollback are those of the colon and
+  `?:` spellings, and a rule declared again in the other spelling replaces
+  itself.
+- **The word.** `then` is no keyword and stays a name of variables,
+  properties, parameters, functions and classes. It opens a branch only
+  after an `if` or `else` of the same logical line and bracket level, where a
+  whole condition can end and a branch or the end of the line follows:
+  - Directly after an operator, a dot, an opening bracket, a comma, `is`,
+    `not`, `if` or `else` it is the name. So it is directly before a colon, a
+    comma, an assignment operator, `in`, `of`, `is` or an operator that
+    cannot begin an expression, and before a dot or `@` that touches it.
+    `if visits.now > visits.then then` reads a property, and
+    `if then.at > 5 then` a variable.
+  - After `any`, `all`, `every`, a reasoning word such as `why` that no `|>`
+    precedes, or the sign of a repeated path it is their operand, unless a
+    branch follows it on its line.
+  - Of several words that qualify, the last one opens the branch:
+    `if any then then y = 1` tests the class `then`.
+  - An `=` between an `if` or `elif` and its `then`, at the level of the
+    condition, is an error that names `==`, unless it follows an operator, as
+    in the range `1..=5`. An assignment there needs parentheses, as in
+    `if (x = 3) then y = x`. After any other assignment operator of that
+    level, and after an `=` that follows a plain `else`, no word opens a
+    branch.
+  - A source in which a word could still be read both ways may be an error,
+    but it never has a meaning that its accepted spelling does not have.
+- **Accepted readings first.** The word is read only after every accepted
+  reading of the whole source has failed, in one more run through the same
+  readings. Every source that was accepted therefore keeps its meaning, also
+  when it fails at run time, and a source without the word takes no further
+  run. An interpolation finds the word in its own text, and a group of
+  [Mustache string interpolation](#mustache-string-interpolation) never
+  reads it, so `"{{(if x then 1 else 2)}}"` keeps its text.
+- **Errors.** When that run fails too, the accepted error stays, such as
+  `SyntaxError("Expected ':' but found identifier 'then'")`, unless the run
+  met an `if` or `else` that has its `then` and then failed further on in the
+  source, failed without a place in it, found such an `=` before that `then`,
+  or found `every NAME` inside an `if` statement:
+  - `if x > 3 then y = = 1` raises `SyntaxError("Unexpected '='")` where
+    `if x > 3: y = = 1` raises it, and an `if x > 3 then` without a body
+    raises what `if x > 3:` raises there.
+  - `y = if x > 4 5 then 1 else 2` raises
+    `SyntaxError("Expected 'then' but found number 5")`, and
+    `y = if x > 3 then 1` raises
+    `SyntaxError("Expected 'else' but found end of input")`.
+  - `if x = 3 then y = 1` and `y = if x = 3 then 1 else 2` raise
+    `SyntaxError("Expected '==' but found '='")` at the `=`.
+  - An `elif` without its `then` raises
+    `SyntaxError("Expected ':' but found identifier 'y'")` in
+    `if a then y = 1 elif b y = 2` and
+    `SyntaxError("Expected 'then' but found number 2")` in
+    `y = if a then 1 elif b 2`.
+
+  No message calls `then` a keyword.
+- **Not included.** The guards of `for` loops and quantifiers, the filters of
+  comprehensions, the conditions of list items and entries, `while`,
+  `repeat` and `until` take no `then`. Outside parentheses and brackets a
+  `then` that begins a line is a name. `x = 1 if c then 2 else 3` is the
+  declaration `x = 1` and an `if` statement. Directly after `then`, a slash
+  divides, as after every name, so a regular expression there needs
+  parentheses, and so does `lambda x: E` as the first branch, as after `?`.
+- **Interactive input.** The line REPL and the workspace treat the `then` of a
+  statement like a colon in its place: `if x > 3 then y = 1` runs at once,
+  `if x > 3 then` waits for its body, and the next line is offered the same
+  indentation. After a `then` branch, a line such as `else f(x)` is a whole
+  clause, so no deeper indentation follows it. A line that can begin a program
+  about something called `then` is entered as before: `if any then (b)` waits
+  for its body. Inside round or square brackets or the braces of an object or a
+  pick, and on a line that ends inside them, both take every `then` for the
+  name. The workspace completes `then`.
+- The four entries beginning
+  `Nucleoid switches a fan and gives advice with one line if then else rules`
+  through
+  `Nucleoid describes and prices a stock with if then else expressions`
+  specify the executable behavior. `tests/if_then_else.rs` executes the
+  rest.
 
 ## Conditional list items and object entries
 
@@ -8562,7 +8703,9 @@ t.promote(bob)
   conditional does in `[0, 1 if c else 2 if d]`, keeps its accepted error,
   because that chain reads to the right; write `[0, (1 if c else 2) if d]`.
   A `?:` value needs no parentheses: `[0, c ? 1 : 2 if d]` holds `c ? 1 : 2`
-  while `d` holds. A lambda body takes no member condition, since a
+  while `d` holds. Neither does the expression of
+  [If-then-else statements and expressions](#if-then-else-statements-and-expressions),
+  whose `else` is its own. A lambda body takes no member condition, since a
   Python-style conditional there needs its `else`: `[x -> x if c, 2]` holds
   the lambda `x -> x` while `c` holds. A member's `if` may begin the line
   after its value where that conditional's `if` may: in a list literal,
@@ -9047,7 +9190,9 @@ t.promote(bob)
   `a is` at the end of a line read as before. An `@` directly followed by a
   name other than `first`, `last` and `previous` also begins the value, as
   [At variables](#at-variables) describes; any other `@`, as in
-  `a is @first`, keeps the accepted reading.
+  `a is @first`, keeps the accepted reading. The `if` of an expression of
+  [If-then-else statements and expressions](#if-then-else-statements-and-expressions)
+  begins the value too, as in `a is if c then A else B`.
 - A leading expression that `:=` rejects also keeps the accepted reading:
   `f() is 5`, `1 is 2`, `a[0] is 1`, `this is 5`, `$Order is 5`,
   `a + b is 5`, `a = b is c` and `x => x is 5` are juxtaposed statements as
@@ -9144,9 +9289,10 @@ t.promote(bob)
 - The word positions of an `is` assignment's value are the value itself,
   which is a word position under NUC 93, the item positions of
   [Item words](#item-words), and both branches of a conditional
-  expression that stands in a word position, in either spelling,
-  `consequent if condition else alternate` or
-  `condition ? consequent : alternate`. So `A`, `B` and `C` are in word
+  expression that stands in a word position, in every spelling,
+  `consequent if condition else alternate`,
+  `condition ? consequent : alternate` or
+  `if condition then consequent else alternate`. So `A`, `B` and `C` are in word
   positions in `a is A if c1 else B if c2 else C`,
   `a is c1 ? A : c2 ? B : C` and `a is c1 ? c2 ? A : B : C`, and `A` and `B`
   are in word positions in `a is [A if c else B]`.
@@ -38121,6 +38267,71 @@ assert: names, ["notes", "up"]
 folder.files = null
 [names, note]
 # return: [null,"TypeError: folder.files is not an object"]
+
+---
+
+# Nucleoid switches a fan and gives advice with one line if then else rules
+
+temperature = 34
+if temperature > 30 then fan = "on" else fan = "off"
+if temperature < 18 then advice = "heat" elif temperature > 26 then advice = "cool" else advice = "rest"
+assert: [fan, advice], ["on", "cool"]
+temperature = 12
+assert: [fan, advice], ["off", "heat"]
+temperature = 21
+[fan, advice]
+# return: ["off","rest"]
+
+---
+
+# Nucleoid picks every parcel's carrier and fee with a class level if then else chain
+
+class Parcel
+if $Parcel.weight > 20 then
+    $Parcel.carrier = "freight"
+    $Parcel.fee = 40
+else if $Parcel.weight > 2 then
+    $Parcel.carrier = "courier"
+    $Parcel.fee = 12
+else
+    $Parcel.carrier = "post"
+    $Parcel.fee = 3
+sofa = Parcel(weight=45)
+card = Parcel(weight=1)
+assert: [sofa.carrier, card.fee], ["freight", 3]
+card.weight = 5
+[sofa.fee, card.carrier, card.fee]
+# return: [40,"courier",12]
+
+---
+
+# Nucleoid refuses a withdrawal that would overdraw an account with an if then law
+
+class Account
+ann = Account(balance=120)
+ben = Account(balance=40)
+if any Account.balance < 0 then throw "overdrawn"
+try: ann.balance -= 200 catch: note = error
+assert: [note, ann.balance], ["overdrawn", 120]
+ann.balance -= 100
+ben.balance += 100
+[ann.balance, ben.balance]
+# return: [20,140]
+
+---
+
+# Nucleoid describes and prices a stock with if then else expressions
+
+stock = 4
+level = if stock == 0 then "empty" else if stock < 10 then "low" else "plenty"
+label = `${if stock > 0 then stock else "none"} left`
+def price(count): return if count > 10 then 9 * count else 10 * count
+assert: [level, label, price(stock)], ["low", "4 left", 40]
+stock = 0
+assert: [level, label], ["empty", "none left"]
+stock = 12
+[level, label, price(stock)]
+# return: ["plenty","12 left",108]
 
 ---
 

@@ -1,4 +1,4 @@
-use super::{Counting, Suffixes, percentage_prefix, prefix};
+use super::{Chains, Counting, Suffixes, percentage_prefix, prefix};
 use crate::lang::ast::lexer::{Token, tokenize};
 
 fn binder(source: &str, suffixes: Suffixes) -> Option<usize> {
@@ -122,5 +122,27 @@ fn a_percentage_count_ends_at_its_sign_before_the_binder() {
             None,
             "{source}"
         );
+    }
+}
+
+#[test]
+fn the_table_finds_every_count_that_a_scan_finds() {
+    const PIECES: [&str; 8] = ["(", ")", "[", "]", "{", "}", ".a", ".{a}"];
+    for length in 0..=4 {
+        for number in 0..PIECES.len().pow(length) {
+            let chain: String = (0..length)
+                .map(|place| PIECES[number / PIECES.len().pow(place) % PIECES.len()])
+                .collect();
+            let source = format!("exactly a{chain} x in xs: at least {chain}% x in xs: x");
+            let tokens = tokenize(&source).unwrap();
+            for suffixes in [Suffixes::Accepted, Suffixes::WithPicks] {
+                let chains = Chains::new(&tokens, suffixes);
+                for index in 0..tokens.len() {
+                    let scanned = prefix(&tokens[index..], suffixes)
+                        .or_else(|| percentage_prefix(&tokens[index..], suffixes));
+                    assert_eq!(chains.prefix_at(index), scanned, "{source} {index}");
+                }
+            }
+        }
     }
 }

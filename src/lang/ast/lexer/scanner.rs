@@ -5,7 +5,7 @@ use logos::Logos;
 use super::indentation::{Cursor, Lines};
 use super::raw::{Quoted, Raw};
 use super::slashes::Slashes;
-use super::token::Token;
+use super::token::{ELIF, Keyword, Token};
 use super::{EXPECTED_VERSION_SELECTOR, MustacheString, excerpt, unescape};
 use crate::error::{Error, Position, Result};
 
@@ -32,6 +32,7 @@ pub(super) struct Scan {
     pub(super) scanned: Vec<Scanned>,
     pub(super) stopped: Option<usize>,
     pub(super) mustaches: Vec<MustacheString>,
+    pub(super) elifs: Vec<Position>,
 }
 
 pub(super) fn scan_until<'a>(
@@ -104,6 +105,7 @@ struct Scanner<'a> {
     last_non_newline: Option<usize>,
     cursor: Cursor,
     mustaches: Vec<MustacheString>,
+    elifs: Vec<Position>,
 }
 
 impl<'a> Scanner<'a> {
@@ -118,6 +120,7 @@ impl<'a> Scanner<'a> {
             last_non_newline: None,
             cursor: Cursor::new(),
             mustaches: Vec::new(),
+            elifs: Vec::new(),
         }
     }
 
@@ -126,6 +129,7 @@ impl<'a> Scanner<'a> {
             scanned: self.scanned,
             stopped,
             mustaches: self.mustaches,
+            elifs: self.elifs,
         }
     }
 
@@ -205,6 +209,9 @@ impl<'a> Scanner<'a> {
             _ => {}
         }
         let located = self.cursor.locate(self.lines, &self.comments, start);
+        if token == Token::Keyword(Keyword::Else) && excerpt(self.source, start..end) == ELIF {
+            self.elifs.push(located.position);
+        }
         if token != Token::Newline {
             self.last_non_newline = Some(self.scanned.len());
         }

@@ -2738,6 +2738,15 @@ names = null
 [names, Object.values(swaps), Object.entries(swaps)]
 # return: [null,[null,"lard"],[["flour",null],["oil","lard"]]]
 ---
+# Nucleoid compares the visitors then and now with an if then else rule
+
+visitors = {then: 980, now: 1250}
+if visitors.now > visitors.then then trend = "up" else trend = "down"
+assert: trend, "up"
+visitors.then = 1400
+trend
+# return: "down"
+---
 # Nucleoid initializes properties from constructor parameters
 
 class Point(this.x, this.y)

@@ -1,4 +1,7 @@
+mod clauses;
+
 use nucleoid::lang::ast::lexer::{Keyword, Spanned, Token, tokenize};
+use nucleoid::lang::ast::parser::clause_tokens;
 use nucleoid::lang::ast::{Counting, Quantifier};
 use nucleoid::{ErrorKind, Position};
 
@@ -46,11 +49,12 @@ impl Pending {
         } else {
             line
         };
-        let opens_body = indented_body_header(header);
-        self.multiline |= opens_body;
-        let indentation_hint = next_indentation(header, opens_body);
         self.source.push_str(line);
         self.source.push('\n');
+        let header = clauses::with_names(header, &self.source);
+        let opens_body = indented_body_header(&header);
+        self.multiline |= opens_body;
+        let indentation_hint = indentation_after(&header, &self.source, opens_body);
 
         if unterminated_block_comment(&self.source) {
             self.indentation.clear();
@@ -111,26 +115,32 @@ fn is_layout(token: &Token) -> bool {
 /// Use the last logical code line, not text inside a trailing multiline
 /// comment.
 fn lex_header(source: &str) -> nucleoid::Result<Vec<Spanned>> {
-    let mut tokens = tokenize(source)?;
-    if let Some(last) = tokens
+    let mut tokens = clause_tokens(source)?;
+    let start = header_start(&tokens);
+    tokens.drain(..start);
+    Ok(tokens)
+}
+
+fn header_start(tokens: &[Spanned]) -> usize {
+    let Some(last) = tokens
         .iter()
         .rposition(|spanned| !is_layout(&spanned.token))
+    else {
+        return 0;
+    };
+    let mut start = tokens
+        .iter()
+        .take(last)
+        .rposition(|spanned| spanned.token == Token::Newline)
+        .map_or(0, |index| index + 1);
+    while start < last
+        && tokens
+            .get(start)
+            .is_some_and(|spanned| is_layout(&spanned.token))
     {
-        let mut start = tokens
-            .iter()
-            .take(last)
-            .rposition(|spanned| spanned.token == Token::Newline)
-            .map_or(0, |index| index + 1);
-        while start < last
-            && tokens
-                .get(start)
-                .is_some_and(|spanned| is_layout(&spanned.token))
-        {
-            start += 1;
-        }
-        tokens.drain(..start);
+        start += 1;
     }
-    Ok(tokens)
+    start
 }
 
 pub(super) fn indented_body_header(line: &str) -> bool {
@@ -140,13 +150,14 @@ pub(super) fn indented_body_header(line: &str) -> bool {
     {
         return true;
     }
-    let Ok(tokens) = lex_header(line) else {
+    let Ok(header) = lex_header(line) else {
         return false;
     };
-    let mut tokens = header_tokens(&tokens);
+    let mut tokens = header_tokens(&header);
     let first = tokens.next();
     let last = tokens.next_back();
-    matches!(last, Some(Token::Colon))
+    clauses::awaits_body(&header)
+        || matches!(last, Some(Token::Colon))
         || (matches!(first, Some(Token::Keyword(Keyword::For)))
             && matches!(last, Some(Token::Identifier(_)))
             && tokens.next().is_none())
@@ -156,7 +167,11 @@ pub(super) fn indented_body_header(line: &str) -> bool {
 }
 
 pub(super) fn next_indentation(source: &str, opens_body: bool) -> String {
-    let code_position = lex_header(source).ok().and_then(|tokens| {
+    indentation_after(source, source, opens_body)
+}
+
+fn indentation_after(header: &str, submission: &str, opens_body: bool) -> String {
+    let code_position = lex_header(header).ok().and_then(|tokens| {
         let last = tokens
             .iter()
             .rev()
@@ -167,8 +182,8 @@ pub(super) fn next_indentation(source: &str, opens_body: bool) -> String {
             .map(|spanned| spanned.position)
     });
     let mut indentation: String = match code_position {
-        Some(position) => comment_free_indentation(source, position),
-        None => source
+        Some(position) => comment_free_indentation(header, position),
+        None => header
             .lines()
             .next_back()
             .unwrap_or_default()
@@ -177,7 +192,7 @@ pub(super) fn next_indentation(source: &str, opens_body: bool) -> String {
             .collect(),
     };
     // A pasted, balanced conditional header may span several physical lines.
-    if opens_body || indented_alternative_header(source) {
+    if opens_body || clauses::opens_alternative(header, submission) {
         indentation.push_str(INDENT);
     }
     indentation
@@ -292,7 +307,7 @@ fn indented_condition_header(line: &str, keyword: Keyword) -> bool {
                 counting &= names_member(&header, index);
             }
             Token::Colon if delimiters.is_empty() && conditionals > 0 => conditionals -= 1,
-            Token::Colon | Token::ColonAssign | Token::Semicolon | Token::Indent
+            Token::Then | Token::Colon | Token::ColonAssign | Token::Semicolon | Token::Indent
                 if delimiters.is_empty() =>
             {
                 return false;

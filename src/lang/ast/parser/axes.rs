@@ -1,7 +1,7 @@
 use super::paths::spelled;
 use super::{MAX_CHAIN, Parser};
 use crate::error::Result;
-use crate::lang::ast::lexer::{Spanned, Token};
+use crate::lang::ast::lexer::{Keyword, Spanned, Token};
 use crate::lang::ast::{Axis, Expr};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,7 +85,10 @@ impl Parser {
     }
 
     fn continues_axes(&self) -> bool {
-        self.check(&Token::Comma) && (self.peek_at(1) == &Token::Colon || self.begins_operand(1))
+        self.check(&Token::Comma)
+            && (self.peek_at(1) == &Token::Colon
+                || self.begins_operand(1)
+                || self.owns_then(1, Keyword::If))
     }
 
     fn axis(&mut self, multiple: bool) -> Result<Axis> {

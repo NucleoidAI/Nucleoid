@@ -70,6 +70,9 @@
  *   where nothing binds the name and the runtime would otherwise raise
  *   "nil is not defined"; every binding, word position and deferred read
  *   keeps its reading. A scalarLiteral takes it as NULL.
+ * - 'then' is a NAME token too, never a keyword (NUC 274). A '/' after it
+ *   follows a name and divides, also after the clause word of the
+ *   if-then-else contract, so a REGEX there needs parentheses.
  * - C-style comments win over regular expressions and division. Line
  *   comments start with '//'; block comments end at the first star-slash, do
  *   not nest, and fail when unterminated. So '//' is a comment, never an
@@ -605,12 +608,93 @@ ifStmt
 
 conditionClause
     ::= clauseExpression body elseClause?
+      | thenClause
 
 /* An ELSE belongs to the innermost ifStmt whose body it follows with only
    NEWLINE or ';' between: after 'if a: if b: x', an 'else: y' line is the
    else of 'if b'. A DEDENT before ELSE passes it outward. */
 elseClause
-    ::= lineSeparator* ELSE (ifStmt | directCondition | body)
+    ::= lineSeparator* ELSE (ifStmt | thenClause | directCondition | body)
+
+/*
+ * If-then-else contract (NUC 274):
+ * - thenClause, its places in conditionClause and elseClause, and
+ *   thenConditional are read only in the then run of the parse-pass
+ *   contract, so a source that an earlier run parses keeps its reading.
+ *   They build the trees of the accepted spellings: 'if c then S' that of
+ *   'if c: S', 'elif c then S' that of 'else if c: S', a thenElseClause
+ *   without its COLON that of the clause with it, and 'if c then a else b'
+ *   that of 'c ? a : b'. No tree, rendering or graph key records which
+ *   spelling a source has.
+ * - The 'then' of these rules is the clause word of one IF or ELSE, its
+ *   owner; ELIF is a spelling of ELSE. One pass over the tokens finds the
+ *   clause words before that run begins, and every other 'then' stays the
+ *   NAME it is. The owner is the last IF or ELSE before the word, at the
+ *   word's own bracket level, that still waits for one. An IF or ELSE after
+ *   a member DOT is a property and never waits, and neither does the ELSE
+ *   of a Python conditional.
+ * - A wait ends at a NEWLINE or ';' of its level, at a COMMA, at a ':' and
+ *   at an assignment operator, but not at an '=' that follows an operator,
+ *   as in '1..=5'. A '?' or a quantifier owes a ':' of its own: until it
+ *   stands, no 'then' of the level is a clause word and no COMMA ends the
+ *   wait before it.
+ * - An ASSIGN between an IF or an 'elif' and the first word that would be
+ *   its clause word without that ASSIGN ends no wait. The word is the
+ *   clause word, and the then run fails at the ASSIGN with "Expected '=='
+ *   but found '='": 'if x = 1 then y = 2'. '(x = 1)' is a condition.
+ * - The word stands where a condition can end: never directly after its
+ *   owner, a DOT, an opening bracket, a COMMA, IS, an operator or a
+ *   keyword, except THIS, SUPER, TRUE, FALSE, NULL and a keyword that names
+ *   a member. What a body or a branch begins with follows it. It is the
+ *   name before a ':', a COMMA, an assignment operator, IN, OF, IS or an
+ *   operator other than '+', '-', '/', '!' and NOT, and before a DOT or '@'
+ *   that touches it, so 'if then.at > 5 then y = 1' reads the member of a
+ *   name, and 'if $A.ready then .count = 1' an implicitTarget.
+ * - After a reasoning word that does not follow PIPE, ALL, EVERY or ANY, and
+ *   after the sign of a pathRepetition, the word is their operand, unless a
+ *   body follows it on its line that does not begin with a bracket touching
+ *   it: 'if c or any then' before an indentedBlock tests the class 'then',
+ *   while 'if b |> why then' there opens the block. The last word of
+ *   an owner that qualifies is its clause word, so 'if any then then y = 1'
+ *   tests that class too. Once an owner has its word, a 'then' before the
+ *   end of a line, a ';', an ELSE or a closing bracket is a value, and so
+ *   is one directly after the word before a sign or a bracket:
+ *   '[if c then then else 0]'.
+ * - Where both readings are possible, the pass may choose the one that
+ *   fails, and the source then keeps an error. It never gives a source
+ *   another meaning than that of its accepted spelling.
+ * - A thenClause has a suiteBody after its word: an indentedBlock, or
+ *   statements on the same line, a block in braces included. Its ELSE needs
+ *   no COLON before any suiteBody. There a directCondition is tried first,
+ *   as after a body with a COLON, so 'else f(x)' above an indentedBlock is
+ *   'else if f(x):'; it stands only where the whole header is one
+ *   expression, so 'else for x of xs:' and 'else try:' begin their
+ *   statements, and 'else defer:' tests the NAME. Any other statement whose
+ *   line precedes an indentedBlock, as in 'else x := 2', is the error
+ *   "Unexpected an indented block". After a body without a clause word, every
+ *   rule of elseClause stays.
+ * - An ELSE of thenElseClause or thenBranches that the source spells 'elif'
+ *   begins a condition unless a ':' or an indentedBlock follows it directly:
+ *   only an ifStmt, an elifClause or a thenBranches may follow it, so
+ *   'elif b y = 2' and 'elif b 2' are errors. No elifClause follows the
+ *   spelling 'else'. The lexer reports beside its tokens where it read
+ *   'elif'.
+ * - The guard of a forStmt or of a quantifier, the filter of a
+ *   comprehension, a memberCondition, WHILE, REPEAT and UNTIL take no
+ *   clause word. An IF with a clause word directly after WHILE or REPEAT at
+ *   the start of a statement begins the clauseExpression of that loop, never
+ *   a statement after a name: 'while if a then y = 1' is an error, where
+ *   'while if a: y = 1' reads the name 'while' and an ifStmt.
+ */
+thenClause
+    ::= clauseExpression 'then' suiteBody thenElseClause?
+
+thenElseClause
+    ::= lineSeparator*
+        ELSE (ifStmt | thenClause | directCondition | elifClause | body | suiteBody)
+
+elifClause
+    ::= conditionClause
 
 /* A direct else/elif condition needs a real indented body. Its balanced
    header rejects top-level ';', ':=', DEDENT and EOF; ':' belonging to a
@@ -957,7 +1041,8 @@ receiver
 /*
  * Expression-context contract:
  * - Clauses are headers, suppose premises, index/slice starts, the
- *   consequent of '?', Python-style conditions and the collections of
+ *   consequent of '?', the condition and the first branch of a
+ *   thenConditional, Python-style conditions and the collections of
  *   quantifiers, counting quantifiers, none quantifiers, uniqueness
  *   quantifiers, definite descriptions, plural descriptions, first and last
  *   descriptions and count descriptions, and the domains of solve, maximize
@@ -994,7 +1079,7 @@ receiver
  *   'is:', 'stated name:' and 'derived name:' keep that interpretation.
  * - A Python conditional is tentative and needs 'else' directly after its
  *   condition. It is disabled at the top level of an interpolation or a
- *   comprehension source.
+ *   comprehension source. A thenConditional is read there, as '?:' is.
  * - The top level of an interpolation also disables quantifiers, counting
  *   quantifiers, percentage quantifiers, none quantifiers, uniqueness
  *   quantifiers, definite descriptions, plural descriptions, first and
@@ -1080,10 +1165,28 @@ classRoot
       | LPAREN classRoot RPAREN
 
 conditional
-    ::= coalesce
+    ::= thenConditional
+      | coalesce
         (QUESTION (throwExpression | clauseExpression)
          COLON (throwExpression | conditional)
         | IF coalesce ELSE (throwExpression | conditional))? /* Expr::Conditional, right */
+
+/* Read under the if-then-else contract (NUC 274). It begins a conditional
+   and is no operand: '1 + if c then 1 else 2' keeps its accepted error, and
+   parentheses make it one. Its ELSE is required, on the same logical line
+   where layout is not suppressed. The condition is that of an ifStmt; a
+   thenConditional in it needs parentheses. The first branch is that of
+   '?', so a lambdaExpression there needs parentheses, and an arrow none.
+   The last branch is that of '?:', so 'else if c then b else d' chains, and
+   ELSE with a clause word of its own does too, as an 'elif' always has it.
+   The branches are word positions in the value of an isAssignment, as those
+   of the other two forms are. */
+thenConditional
+    ::= IF thenBranches                                      /* Expr::Conditional, right */
+
+thenBranches
+    ::= clauseExpression 'then' (throwExpression | clauseExpression)
+        ELSE (thenBranches | throwExpression | conditional)
 
 coalesce
     ::= pipeline (COALESCE (throwExpression | coalesce))?    /* Expr::Logical, right */
@@ -1093,7 +1196,8 @@ coalesce
  * - It is read only in the throw run of the parse-pass contract, and only
  *   as the right operand of COALESCE, OR_OR or OR, as the consequent or
  *   the alternate of a conditional, the alternate after ELSE of its Python
- *   form included, and as an arrowBody, the body of a lambdaExpression or
+ *   form and both branches of a thenConditional included, and as an
+ *   arrowBody, the body of a lambdaExpression or
  *   an arrow defBody, indented or not, wherever those stand. A section
  *   continues an expression, so one that begins with COALESCE or OR_OR
  *   reads it too. Every other position keeps its accepted error: an
@@ -2617,7 +2721,9 @@ valuedObjectProperty
  *   Python's chain reads to the right, so '[0, 1 if c else 2 if d]' keeps
  *   its accepted error, and '[0, (1 if c else 2) if d]' writes the whole
  *   value conditionally. A '?:' value ends before the IF:
- *   '[0, c ? 1 : 2 if d]'. A lambda body takes no member condition, since
+ *   '[0, c ? 1 : 2 if d]'. So does a thenConditional, whose own ELSE does
+ *   not count (NUC 274): '[0, if c then 1 else 2 if d]'. A lambda body
+ *   takes no member condition, since
  *   its Python conditional needs ELSE: '[x -> x if c, 2]' holds the lambda
  *   'x -> x' while c holds.
  * - The IF may begin the line after the value where the IF of the Python
@@ -3335,7 +3441,8 @@ REGEX_ESCAPE
  * accepted reading.
  * Only when that entire sequence fails, the most run included, and the
  * tokens hold THROW directly after COALESCE, OR_OR, OR, QUESTION, COLON,
- * ELSE or an arrow, or after an arrow and any NEWLINE, SEMI and INDENT
+ * ELSE, a clause word of the if-then-else contract or an arrow, or after an
+ * arrow and any NEWLINE, SEMI and INDENT
  * tokens, as an indentedExpression begins, or a template whose text holds
  * 'throw', the whole sequence runs once more from
  * a fresh parser, with the original tokens and physical-line metadata,
@@ -3840,6 +3947,28 @@ REGEX_ESCAPE
  * one ignoring a suffix or failing at run time. On failure report the
  * original diagnostic. SIBLINGS remains a lexer Identifier; there is no
  * prefix, call alias, precedence or limit change.
+ * Only when every run above fails, the retries that a stage asks for
+ * included, and the tokens hold a clause word of the if-then-else contract,
+ * or a template whose text holds 'then', the whole sequence, those retries
+ * included, runs once more from a fresh parser, with the original tokens
+ * and physical-line metadata, reading the thenClause and the
+ * thenConditional of NUC 274: the then run. Every restart, rewind, probe,
+ * tentative statement and interpolation of that run reads them; an
+ * interpolation finds the clause words of its own text. Its first success
+ * is the result. When it fails too, its error replaces the error above only
+ * when it met an IF or ELSE that has a clause word, inside an interpolation
+ * included, and its error lies further into the source, by line and column,
+ * carries no position, or is that of an EVERY inside an ifStmt or of an
+ * ASSIGN before a clause word. A tie keeps the earlier error. So
+ * 'if x > 3 then y = = 1' reports "Unexpected '='" where
+ * 'if x > 3: y = = 1' reports it, 'y = if x > 3 then 1' reports "Expected
+ * 'else' but found end of input" and 'y = if x > 4 5 then 1 else 2' reports
+ * "Expected 'then' but found number 5", while
+ * 'if value is EXACT then: y = 1' and 'y = if c: 1 else 2' keep their
+ * accepted errors. A source without such a word or template takes no
+ * further run. Every input that an earlier run parses keeps its parse, also
+ * one that fails at run time, and so does every expressionInput that one
+ * parses. 'then' stays a lexer Identifier, and no limit changes.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -3870,9 +3999,9 @@ REGEX_ESCAPE
  * argument-row run, the assignment run, the ordinal run, the tally run,
  * the abbreviation run, the operator runs, the uniqueness runs, the equal
  * runs, the solve runs, the consecutive runs, the maximize runs, the
- * membership abbreviation run or the INTERMEDIATES, JUNCTIONS, FRONTIER,
- * NEAREST and FARTHEST or SIBLINGS retries, even in a program that those runs
- * read, so a group such as
+ * membership abbreviation run, the INTERMEDIATES, JUNCTIONS, FRONTIER,
+ * NEAREST and FARTHEST or SIBLINGS retries or the then run, even in a program
+ * that those runs read, so a group such as
  * '{{(none x in xs: x)}}' is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
  * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
@@ -3898,7 +4027,8 @@ REGEX_ESCAPE
  * '{{model |> junctions}}' (NUC 263) and
  * '{{model |> frontier}}' (NUC 267) and
  * '{{model |> nearest}}' and '{{model |> farthest}}' (NUC 269) and
- * '{{model |> siblings}}' (NUC 271), while
+ * '{{model |> siblings}}' (NUC 271) and
+ * '{{(if x then 1 else 2)}}' (NUC 274), while
  * '{{ {...o}.a }}' interpolates.
  *
  * Limits:
@@ -3971,6 +4101,10 @@ REGEX_ESCAPE
  * [e for x in s]           -> s.map(x => e).
  * [e for x in s if c]      -> s.filter(x => c).map(x => e).
  * a if c else b            -> c ? a : b.
+ * if c then a else b       -> c ? a : b, in the then run (NUC 274); also a
+ *                             chain with ELSE IF or ELIF.
+ * if c then s else t       -> if c: s else: t, a statement, in the then run
+ *                             (NUC 274); also a chain with ELSE IF or ELIF.
  * p is v                   -> p = v.
  * p is w                   -> p = UnaryOp::Word(w) for a single name w.
  * p is A if c else B       -> p = c ? Word(A) : Word(B).
@@ -4780,4 +4914,43 @@ REGEX_ESCAPE
  * and Nuc::convert in src\nuc\mod.rs and carry_out in src\nuc\together.rs
  * raise.
  * The native REPL's header scan in src\continuation.rs is unchanged.
+ * If-then-else statements and expressions: marks in
+ * parser\thens\marking.rs, the one pass over the tokens, with a Level of
+ * parser\thens\level.rs for each open bracket and the ends of all counts in
+ * Chains of src\lang\ast\counting.rs, that finds the clause word
+ * of every IF and ELSE, whether it opens a branch of a statement or of an
+ * expression, each ELSE that continues a clause, and the end of each line of
+ * an ELSE that an indentedBlock follows; Thens in parser\thens.rs, which holds
+ * them beside the places of 'elif', which the scan in lexer\scanner.rs
+ * notes, and beside begun, whether the run met an IF or ELSE with its clause
+ * word, and choose there, which picks the error; mentions_then, which spares
+ * a source that never writes the word that pass; mark_thens, which writes
+ * Token::Then, a token that the lexer never produces, over each clause word,
+ * and owns_then, which every reader asks; begin_condition, which sets begun
+ * and refuses an ASSIGN, and chains, which tells an 'elif' that begins a
+ * condition; the then run in attempt of
+ * parser\source.rs, around attempt_staged, the sequence before it, with the
+ * mark and the words carried by renewed in parser\braces.rs, by accepted in
+ * parser\statement.rs and into the interpolations that parser\template.rs
+ * reads by inherit_thens in parser\thens.rs; Opener and Alternate there;
+ * alternate_block in parser\control.rs, which tells clause_suites whether an
+ * alternative is a block or begins a condition, with bare_alternate,
+ * reads_direct_condition, whose memo is direct_conditions, and
+ * line_before_block in parser\thens.rs;
+ * check_loop_header there, which statement_inner in parser\statement.rs asks
+ * after every loop reader; then_conditional there,
+ * which conditional_with in parser\expression.rs reads first and which
+ * shares consequent, alternate and branch with the other two forms;
+ * starts_is_assignment in parser\is_assignment.rs, continues_axes in
+ * parser\axes.rs, opens_throw in parser\throws.rs and chains_else in
+ * parser\members.rs, which know the clause word; the unchanged Stmt::If and
+ * Expr::Conditional in src\lang\ast\mod.rs, their evaluation and their
+ * rendering. The native REPL reads its headers through clause_tokens of
+ * parser\thens.rs, which writes Token::Then over the clause words of
+ * statements alone, apart from each that may_be_name finds an accepted
+ * program could hold as a name, and tells the bodies that they await in
+ * src\continuation\clauses.rs, where with_names takes the marks of a line
+ * from the whole entry. Inside round or square brackets or the braces of an
+ * object or a pick, whose Level is joined, and on a line that ends inside
+ * them, every 'then' is such a name.
  */

@@ -221,13 +221,16 @@ impl Parser {
 
     fn chains_else(&self, start: usize) -> bool {
         let mut depth = 0usize;
-        for spanned in self.tokens.get(start..self.position).unwrap_or_default() {
+        let value = self.tokens.get(start..self.position).unwrap_or_default();
+        for (index, spanned) in (start..).zip(value) {
             match spanned.token {
                 Token::LeftParen | Token::LeftBracket | Token::LeftBrace => depth += 1,
                 Token::RightParen | Token::RightBracket | Token::RightBrace => {
                     depth = depth.saturating_sub(1);
                 }
-                Token::Keyword(Keyword::Else) if depth == 0 => return true,
+                Token::Keyword(Keyword::Else) if depth == 0 && !self.follows_clause(index) => {
+                    return true;
+                }
                 _ => {}
             }
         }

@@ -177,6 +177,7 @@ impl Parser {
             run: self.run.without_members(),
             ..fresh
         };
+        parser.inherit_thens(&self.thens);
         let expression = match remainder {
             // Trailing tokens after an interpolated expression are ignored,
             // so a top-level `lambda` keeps its accepted name reading here
@@ -185,6 +186,7 @@ impl Parser {
             Remainder::Rejected(form) => parser.whole_expression(form),
         };
         self.solve_header = self.solve_header.max(parser.solve_header);
+        self.thens.begun |= parser.thens.begun;
         self.stage_readings = parser.stage_readings;
         (expression, parser.misplaced_every)
     }

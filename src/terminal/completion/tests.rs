@@ -406,6 +406,17 @@ fn completion_offers_suppose_beside_a_variable_of_the_same_prefix() {
 }
 
 #[test]
+fn completion_offers_then_beside_bindings_that_share_its_prefix() {
+    let mut runtime = Runtime::new();
+    runtime.run("theta = 1\nticket = {then: 1}").unwrap();
+    let completion = Completion::find(&runtime, &editor::new("if theta > 0 the"), false).unwrap();
+    assert_eq!(completion.candidates, ["then", "theta"]);
+    assert!(Completion::find(&runtime, &editor::new("then"), false).is_none());
+    let completion = Completion::find(&runtime, &editor::new("ticket.t"), false).unwrap();
+    assert_eq!(completion.candidates, ["ticket.then"]);
+}
+
+#[test]
 fn completion_offers_while_beside_bindings_that_share_its_prefix() {
     let mut runtime = Runtime::new();
     runtime.run("whale = 1").unwrap();

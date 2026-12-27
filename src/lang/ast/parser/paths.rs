@@ -27,7 +27,7 @@ pub(super) fn spelled(name: &Token, width: usize) -> bool {
     }
 }
 
-fn touches(name: &Spanned, suffix: &Spanned) -> bool {
+pub(super) fn touches(name: &Spanned, suffix: &Spanned) -> bool {
     suffix.position.line == name.position.line
         && suffix
             .position
@@ -36,7 +36,7 @@ fn touches(name: &Spanned, suffix: &Spanned) -> bool {
             .is_some_and(|width| spelled(&name.token, width))
 }
 
-fn suffixed(window: &[Spanned]) -> bool {
+pub(super) fn suffixed(window: &[Spanned]) -> bool {
     let [dot, name, suffix] = window else {
         return false;
     };

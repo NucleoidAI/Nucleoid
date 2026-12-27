@@ -26,6 +26,7 @@ fn opens_throw(token: &Token) -> bool {
             | Token::OrOr
             | Token::Question
             | Token::Colon
+            | Token::Then
             | Token::Keyword(Keyword::Or | Keyword::Else)
     )
 }

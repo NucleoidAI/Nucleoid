@@ -1,5 +1,6 @@
 use std::iter;
 
+use super::cursor::holds;
 use super::{ExpressionContext, Parser};
 use crate::error::{Error, Result};
 use crate::lang::ast::Expr;
@@ -78,17 +79,10 @@ impl Parser {
             && !self.starts_line(1)
     }
 
-    fn starts_line(&self, offset: usize) -> bool {
+    pub(super) fn starts_line(&self, offset: usize) -> bool {
         self.tokens
             .get(self.position + offset)
-            .is_some_and(|spanned| {
-                self.line_starts
-                    .binary_search_by_key(
-                        &(spanned.position.line, spanned.position.column),
-                        |start| (start.line, start.column),
-                    )
-                    .is_ok()
-            })
+            .is_some_and(|spanned| holds(&self.line_starts, spanned.position))
     }
 }
 

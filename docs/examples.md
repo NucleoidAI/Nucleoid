@@ -3866,6 +3866,39 @@ $Person.circle = null
   once where the friends of `a` come from. See [NUC 268](nuc-0268.md) and the
   [root contract](../nucleoid.spec.md#object-keys-values-and-entries).
 
+## If-then-else statements and expressions
+
+**If-then-else rules diagnose why an engine does not start**
+
+```nuc
+turns = false
+lights = "dim"
+fuel = 30
+if turns then
+    fault = if fuel == 0 then "empty tank" else "ignition"
+elif lights == "dim" then
+    fault = "flat battery"
+else
+    fault = "starter motor"
+bring = ["gloves", if fault == "flat battery" then "charger" else "toolbox"]
+assert: [fault, bring], ["flat battery", ["gloves", "charger"]]
+lights = "bright"
+assert: [fault, bring], ["starter motor", ["gloves", "toolbox"]]
+turns = true
+assert: fault, "ignition"
+fuel = 0
+fault
+# return: "empty tank"
+```
+
+- The rule is a mechanic's list of causes. An engine that turns lacks fuel or
+  a spark. One that does not turn has a flat battery when its lights are dim,
+  and otherwise a broken starter motor.
+- Every new observation runs the rule again, and `bring` follows the fault.
+  Its second item is an if-then-else expression, which needs its `else`. See
+  [NUC 274](nuc-0274.md) and the
+  [root contract](../nucleoid.spec.md#if-then-else-statements-and-expressions).
+
 ## Initializing constructor parameters
 
 **Initializing parameters keep a fleet's service schedule live**

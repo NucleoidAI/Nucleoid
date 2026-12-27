@@ -1,3 +1,5 @@
+pub(super) const ELIF: &str = "elif";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Keyword {
     If,
@@ -61,7 +63,7 @@ impl Keyword {
     pub(super) fn from_word(word: &str) -> Option<Keyword> {
         Some(match word {
             "if" => Keyword::If,
-            "else" | "elif" => Keyword::Else,
+            "else" | ELIF => Keyword::Else,
             "for" => Keyword::For,
             "of" => Keyword::Of,
             "in" => Keyword::In,
@@ -121,6 +123,7 @@ pub enum Token {
     /// `->`, an optional spelling of [`Token::Arrow`] (NUC 57). It stays a
     /// separate token so that diagnostics name the arrow the source wrote.
     ThinArrow,
+    Then,
 
     Assign,
     ColonAssign,
@@ -187,6 +190,7 @@ impl Token {
             Token::At => "'@'".to_string(),
             Token::Arrow => "'=>'".to_string(),
             Token::ThinArrow => "'->'".to_string(),
+            Token::Then => "'then'".to_string(),
             Token::Assign => "'='".to_string(),
             Token::ColonAssign => "':='".to_string(),
             Token::PlusAssign => "'+='".to_string(),

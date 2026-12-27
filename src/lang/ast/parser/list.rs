@@ -1,4 +1,5 @@
 use super::Parser;
+use super::cursor::holds;
 use super::members::{Literal, Written};
 use crate::error::Result;
 use crate::lang::ast::Expr;
@@ -42,15 +43,9 @@ impl Parser {
     }
 
     pub(super) fn list_line_break(&self) -> bool {
-        let position = self.here();
         self.list_separators == ListSeparators::PhysicalLines
             && !matches!(self.peek(), Token::Identifier(name) if name == "is")
-            && self
-                .line_breaks
-                .binary_search_by_key(&(position.line, position.column), |boundary| {
-                    (boundary.line, boundary.column)
-                })
-                .is_ok()
+            && holds(&self.line_breaks, self.here())
     }
 
     pub(super) fn list_holds(&self, wanted: &Token) -> bool {

@@ -154,6 +154,8 @@ impl Parser {
                         | Token::Dedent
                         | Token::LeftBrace
                         | Token::Colon
+                        | Token::Then
+                        | Token::Keyword(Keyword::Else)
                 )
             })
     }
@@ -187,6 +189,7 @@ impl Parser {
         if let Some(statement) = self.indexed_statement()? {
             return Ok(statement);
         }
+        self.check_loop_header()?;
 
         if let Some(name) = self.enum_header() {
             return self.enum_declaration(name);
@@ -399,6 +402,7 @@ impl Parser {
         self.mustaches = probe.mustaches;
         self.memos = probe.memos;
         self.stage_readings = probe.stage_readings;
+        self.thens = probe.thens;
         parsed
     }
 

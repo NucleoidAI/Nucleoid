@@ -2,6 +2,12 @@ use super::Parser;
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::lexer::{Keyword, Token};
 
+pub(super) fn holds(places: &[Position], place: Position) -> bool {
+    places
+        .binary_search_by_key(&(place.line, place.column), |held| (held.line, held.column))
+        .is_ok()
+}
+
 impl Parser {
     pub(super) fn peek(&self) -> &Token {
         self.tokens

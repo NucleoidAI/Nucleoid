@@ -233,7 +233,9 @@ impl Items {
 impl Parser {
     pub(super) fn starts_is_assignment(&self, target: &Expr) -> bool {
         matches!(self.peek(), Token::Identifier(name) if name == "is")
-            && (begins_expression(self.peek_at(1)) || self.starts_at_variable(1))
+            && (begins_expression(self.peek_at(1))
+                || self.starts_at_variable(1)
+                || self.owns_then(1, Keyword::If))
             && PathTarget::of(target) == PathTarget::Plain
     }
 

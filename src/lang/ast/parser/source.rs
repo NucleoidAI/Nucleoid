@@ -62,18 +62,40 @@ impl Parser {
 
     pub(super) fn attempt<T>(&mut self, parse: impl Fn(&mut Self) -> Result<T>) -> Result<T> {
         let line_breaks = self.line_breaks.clone();
-        let original = match self.attempt_sequence(&parse, &line_breaks) {
+        let accepted = match self.attempt_staged(&parse, &line_breaks) {
+            Ok(parsed) => return Ok(parsed),
+            Err(error) => error,
+        };
+        if !self.marks_thens() {
+            return Err(accepted);
+        }
+        *self = Parser {
+            line_breaks: line_breaks.clone(),
+            stage_readings: StageReadings::default(),
+            solve_header: Header::Absent,
+            ..self.renewed()
+        };
+        self.attempt_staged(&parse, &line_breaks)
+            .map_err(|marked| self.thens.choose(accepted, marked))
+    }
+
+    fn attempt_staged<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+    ) -> Result<T> {
+        let original = match self.attempt_sequence(parse, line_breaks) {
             Ok(parsed) => return Ok(parsed),
             Err(error) => error,
         };
         while let Some(stage_readings) = self.stage_readings.next_retry() {
             *self = Parser {
-                line_breaks: line_breaks.clone(),
+                line_breaks: line_breaks.to_vec(),
                 stage_readings,
                 solve_header: Header::Absent,
                 ..self.renewed()
             };
-            if let Ok(parsed) = self.attempt_sequence(&parse, &line_breaks) {
+            if let Ok(parsed) = self.attempt_sequence(parse, line_breaks) {
                 return Ok(parsed);
             }
         }

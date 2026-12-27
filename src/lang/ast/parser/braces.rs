@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use super::implicit::Targets;
 use super::receiver::{Dots, Receiver};
 use super::template::TEMPLATE_FORM;
+use super::thens::Thens;
 use super::{EXPRESSIONS_TOO_DEEP, Parser, STATEMENTS_TOO_DEEP};
 use crate::error::{Error, Result};
 use crate::lang::ast::Expr;
@@ -161,6 +162,7 @@ impl Parser {
             line_starts: source.line_breaks.clone(),
             line_breaks: source.line_breaks,
             mustaches: source.mustaches,
+            thens: Thens::new(source.elifs),
             if_statements: origin.if_statements,
             in_class: origin.in_class,
             dots: origin.dots,
@@ -178,6 +180,7 @@ impl Parser {
             memos: std::mem::take(&mut self.memos),
             stage_readings: self.stage_readings,
             solve_header: self.solve_header,
+            thens: std::mem::take(&mut self.thens),
             if_statements: self.origin.if_statements,
             in_class: self.origin.in_class,
             dots: self.origin.dots,

@@ -40,6 +40,21 @@ impl PathTarget {
 }
 
 impl CompoundOp {
+    pub(super) fn of(token: &Token) -> Option<Self> {
+        Some(match token {
+            Token::PlusAssign => CompoundOp::Arithmetic(BinaryOp::Add),
+            Token::MinusAssign => CompoundOp::Arithmetic(BinaryOp::Subtract),
+            Token::StarAssign => CompoundOp::Arithmetic(BinaryOp::Multiply),
+            Token::StarStarAssign => CompoundOp::Arithmetic(BinaryOp::Power),
+            Token::SlashAssign => CompoundOp::Arithmetic(BinaryOp::Divide),
+            Token::PercentAssign => CompoundOp::Arithmetic(BinaryOp::Modulo),
+            Token::AndAndAssign => CompoundOp::Logical(LogicalOp::And),
+            Token::OrOrAssign => CompoundOp::Logical(LogicalOp::Or),
+            Token::DotAssign => CompoundOp::Member,
+            _ => return None,
+        })
+    }
+
     fn lowered(self, target: &Expr, value: Expr) -> Expr {
         match self {
             CompoundOp::Arithmetic(operator) => Expr::Binary {
@@ -69,7 +84,7 @@ impl Parser {
         self.clause(|clause| clause.assignment_expression(Branches::Plain))
     }
 
-    fn consequent(&mut self, branches: Branches) -> Result<Expr> {
+    pub(super) fn consequent(&mut self, branches: Branches) -> Result<Expr> {
         self.clause(|clause| {
             clause.thrown_or(ExpressionContext::Clause, |branch| {
                 branch.assignment_expression(branches)
@@ -129,21 +144,15 @@ impl Parser {
     }
 
     fn assignment(&mut self, start: usize, branches: Branches, left: Expr) -> Result<Expr> {
-        let operator = match self.peek() {
-            Token::Assign => None,
-            Token::PlusAssign => Some(CompoundOp::Arithmetic(BinaryOp::Add)),
-            Token::MinusAssign => Some(CompoundOp::Arithmetic(BinaryOp::Subtract)),
-            Token::StarAssign => Some(CompoundOp::Arithmetic(BinaryOp::Multiply)),
-            Token::StarStarAssign => Some(CompoundOp::Arithmetic(BinaryOp::Power)),
-            Token::SlashAssign => Some(CompoundOp::Arithmetic(BinaryOp::Divide)),
-            Token::PercentAssign => Some(CompoundOp::Arithmetic(BinaryOp::Modulo)),
-            Token::AndAndAssign => Some(CompoundOp::Logical(LogicalOp::And)),
-            Token::OrOrAssign => Some(CompoundOp::Logical(LogicalOp::Or)),
-            Token::DotAssign if self.origin.member_assignments == MemberAssignments::Read => {
-                Some(CompoundOp::Member)
-            }
-            _ => return Ok(left),
+        let operator = CompoundOp::of(self.peek());
+        let assigns = match operator {
+            Some(CompoundOp::Member) => self.origin.member_assignments == MemberAssignments::Read,
+            Some(CompoundOp::Arithmetic(_) | CompoundOp::Logical(_)) => true,
+            None => self.check(&Token::Assign),
         };
+        if !assigns {
+            return Ok(left);
+        }
         self.check_target_start(start)?;
         self.check_member_target(start, &left)?;
         if let Some(variable) = self.at_variable_since(start) {
@@ -201,6 +210,9 @@ impl Parser {
     }
 
     fn conditional_with(&mut self, branches: Branches) -> Result<Expr> {
+        if self.owns_then(0, Keyword::If) {
+            return self.then_conditional(branches);
+        }
         let start = self.position;
         let operand = self.pipeline()?;
         let operand = self.coalescing(operand)?;
@@ -216,11 +228,7 @@ impl Parser {
             return Ok(operand);
         };
 
-        let alternate = self.branch(branches, |parser| {
-            parser.thrown_or(parser.context, |plain| {
-                plain.nested_expression(|alternate| alternate.conditional_with(branches))
-            })
-        })?;
+        let alternate = self.alternate(branches)?;
         Ok(Expr::Conditional {
             condition: Box::new(condition),
             consequent: Box::new(consequent),
@@ -228,7 +236,15 @@ impl Parser {
         })
     }
 
-    fn branch(
+    pub(super) fn alternate(&mut self, branches: Branches) -> Result<Expr> {
+        self.branch(branches, |parser| {
+            parser.thrown_or(parser.context, |plain| {
+                plain.nested_expression(|alternate| alternate.conditional_with(branches))
+            })
+        })
+    }
+
+    pub(super) fn branch(
         &mut self,
         branches: Branches,
         parse: impl FnOnce(&mut Self) -> Result<Expr>,

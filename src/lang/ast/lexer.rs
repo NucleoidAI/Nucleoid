@@ -92,6 +92,7 @@ pub(super) struct SourceTokens {
     pub(super) tokens: Vec<Spanned>,
     pub(super) line_breaks: Vec<Position>,
     pub(super) mustaches: Vec<MustacheString>,
+    pub(super) elifs: Vec<Position>,
 }
 
 pub fn tokenize(source: &str) -> Result<Vec<Spanned>> {

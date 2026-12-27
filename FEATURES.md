@@ -608,7 +608,9 @@ assert(display, 5)
 - This legacy control deliberately retains its condition colon.
   [NUC 49](docs/nuc-0049.md) also permits omission for genuine-indented
   `if`/`else if` suites; inline, semicolon-separated and braced alternatives
-  still require their accepted colons. A header-line semicolon cannot qualify.
+  still require their accepted colons, except after a branch that `then`
+  opens, as [If-then-else statements and expressions](#if-then-else-statements-and-expressions)
+  shows. A header-line semicolon cannot qualify.
 - Nested branch association, live inputs, scope, returns and rollback are
   unchanged. Strings and comments containing `else:` are not rewritten.
 
@@ -2496,6 +2498,33 @@ rows ?? "no settings"
 - A value that is not an object raises `TypeError`, such as
   `TypeError("sizes is not an object")` for a list. See the
   [root contract](nucleoid.spec.md#object-keys-values-and-entries).
+
+## If-then-else statements and expressions
+
+**If-then-else rules mark every overdue loan and compute its fine**
+
+```nuc
+class Loan
+if $Loan.days > 14 then $Loan.status = "overdue" else $Loan.status = "on loan"
+$Loan.fine = if $Loan.days > 14 then ($Loan.days - 14) * 0.5 else 0
+novel = Loan(days=20)
+atlas = Loan(days=3)
+assert: [novel.status, novel.fine, atlas.status], ["overdue", 3, "on loan"]
+atlas.days = 16
+[atlas.status, atlas.fine]
+# return: ["overdue",1]
+```
+
+- [NUC 274](docs/nuc-0274.md) accepts `then` after the condition of an `if`.
+  `if C then S else T` is the statement `if C: S else: T`, and
+  `if C then A else B` is the expression `C ? A : B`, so a rule reads as it
+  is said: if a loan runs for more than 14 days, then it is overdue.
+- Both lines are class-level rules, so the status and the fine of `atlas`
+  change once it is kept for 16 days.
+- A chain goes on with `else if C then` or `elif C then`, and a body may also
+  stand in braces or in an indented suite. Everywhere else `then` remains a
+  name, and every program that ran before keeps its meaning. See the
+  [root contract](nucleoid.spec.md#if-then-else-statements-and-expressions).
 
 ## Initializing constructor parameters
 
