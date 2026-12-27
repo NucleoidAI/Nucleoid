@@ -684,10 +684,10 @@ and the two counts of a band in `dataset.746b3537.json`, `color_count` and
 kinds below describe. In [the dataset grammar](arc.ebnf), a list literal in a
 constructor argument has at least two items, including in nested lists.
 
-This paragraph holds for thirty-five of the 39 datasets; the next ones
+This paragraph holds for thirty-five of the 40 datasets; the next ones
 describe `dataset.27a28665.json`, `dataset.746b3537.json`,
-`dataset.b1948b0a.json` and `dataset.4c4377d9.json`, whose rules select the
-kind.
+`dataset.b1948b0a.json`, `dataset.4c4377d9.json` and `dataset.49d1d64f.json`,
+whose rules select the kind.
 Every class takes `kind: str = 'default'` first. The constructor starts with
 `this.kind is kind`, then assigns `x`, `y`, `width`, `height`, `orientation`,
 `volume` and any descriptive properties in parameter order. The default names
@@ -782,14 +782,32 @@ $Object.kind is l9100 if $Object.volume@first is $Object.width * $Object.height@
 
 The solver measures all three numbers, and a single wrong one also leaves the
 block `unknown`. The rule reads the volume and the height with `@first` because
-the transformation doubles them. No other dataset selects its kinds by rule.
+the transformation doubles them.
+
+`dataset.49d1d64f.json`, of the same day, asks for nothing more either. Its
+output repeats the edges of a picture that fills the grid, so its kind rule
+wants at least as many cells as lie on the edges of the picture's box, four
+fewer than the box's perimeter, which a rule of its own derives:
+
+```nuc
+$Object.perimeter is 2 * ($Object.width@first + $Object.height@first)
+$Object.kind is l9100 if $Object.volume@first >= $Object.perimeter - 4 else unknown
+```
+
+It does not ask for a filled box because one training picture has an empty
+center. A volume that is too small, or a width or a height that is too large,
+leaves the picture `unknown`; a number that is wrong the other way passes the
+rule, and only the solver's measurement refuses it. The transformation reads
+the perimeter again, because the repeated edges have one cell for each cell side
+of it. No other dataset selects its kinds by rule.
 
 A dataset has a validation rule only when its transformation depends on an
-assumption that a correctly measured object can still break. Fifteen of the
-39 datasets have one. It opens their `declarations` as a class-level `if`
+assumption that a correctly measured object can still break. Sixteen of the
+40 datasets have one. It opens their `declarations` as a class-level `if`
 without a kind guard and throws when an input object breaks the assumption;
-only in `dataset.746b3537.json` and `dataset.4c4377d9.json` does it follow the
-rules that settle the kind, and only in the second does it carry a kind guard.
+only in `dataset.746b3537.json`, `dataset.4c4377d9.json` and
+`dataset.49d1d64f.json` does it follow the rules that settle the kind, and only
+in the last two does it carry a kind guard.
 For example, a block must reach the edge that its mirror image lies against:
 
 ```nuc
@@ -797,9 +815,10 @@ if $Object.x + $Object.width@first is not canvas_width:
     throw 'Object {{$Object.id}} must reach the right edge of the canvas'
 ```
 
-The fifteen rules state assumptions of three sorts. The first is a relation
-between objects: `dataset.4c4377d9.json` requires a block to be the only object
-on its canvas, `dataset.746b3537.json` all bands to start in one row or one
+The sixteen rules state assumptions of three sorts. The first is a relation
+between objects: `dataset.4c4377d9.json` requires a block and
+`dataset.49d1d64f.json` a picture to be the only object on its canvas,
+`dataset.746b3537.json` all bands to start in one row or one
 column, `dataset.9565186b.json` one region per input color,
 `dataset.9af7a82c.json` a volume of its own for each region, and
 `dataset.a85d4709.json` a row of its own for each marker. The second is a
@@ -882,7 +901,7 @@ and a wrong count passed unrefused in three runs. The
 and three variants that give the rules a second fact to hold a count
 against, none of them adopted.
 
-`dataset.746b3537.json`, one of the fifteen, has a kind validation beside its
+`dataset.746b3537.json`, one of the sixteen, has a kind validation beside its
 validation rule, and it also refuses an object whose kind the rules cannot
 find:
 
@@ -957,7 +976,8 @@ implementation that names its kind passes it as a bare word, as in
 `dataset.b1948b0a.json`, which select the kind, assign it as a bare word as
 well, as in
 `$Object.kind is l2404` and `$Object.kind is unknown`, and both branches of the
-conditional value in `dataset.746b3537.json` and in `dataset.4c4377d9.json` are
+conditional value in `dataset.746b3537.json`, `dataset.4c4377d9.json` and
+`dataset.49d1d64f.json` are
 bare words, which [NUC 94](../docs/nuc-0094.md) reads.
 Only the default of the `kind` parameter keeps its
 quotes, `kind: str = 'default'`: accepted Nucleoid takes only a literal as a
@@ -1894,6 +1914,85 @@ the training pairs at the same level and are annotated by the same rules.
 The validation rule `if $Object.points.length is not $Object.volume@first:`
 requires one point per input cell for the symmetry rule. The output volume
 is one, so the check uses the input volume.
+
+`dataset.49d1d64f.json` annotates the three exact original training pairs from
+`data\training\49d1d64f.json`, in order, followed by its test pair at the same
+level, in the single canonical `dataset\dataset.49d1d64f.json`, four picture
+instances in total, one per pair. Every input retains its original canvas, 2 by
+2, 2 by 3, and 3 by 3 in the training pairs and 3 by 2 in the test pair, rows by
+columns, and every output its original 4 by 4, 4 by 5, 5 by 5, and 5 by 4
+canvas, with their colors and positions. Each grid is one picture of four or
+five colors, so each object is that whole picture, the figure seen first, and
+its box is the whole canvas. The only zero cell of the inputs is the center of
+the third one. Each output repeats the picture's four edges around it: the
+picture reappears unchanged in the middle, with its top row once more above it,
+its bottom row below it, and its left and right columns beside it, and the four
+corners of this margin stay empty. Of the eight ways to turn and mirror a
+picture, only the picture as it is stands in the middle of all three training
+outputs, and only the edge next to it, no other row or column in either
+direction, fits a side of the margin in all of them. The class takes no `kind`.
+It takes only the standard entries `x`, `y`, `width`, `height`, `orientation`,
+and `volume`, with no color, parts list, or canvas size, because the picture's
+cells travel in its masks, as in
+`o738ee73a14a6 is Object(x=0, y=0, width=2, height=2, orientation=0, volume=4)`
+for the first training input. The rules decide the kind from the edges that the
+transformation repeats.
+`$Object.perimeter is 2 * ($Object.width@first + $Object.height@first)`
+is the perimeter of the picture's box in cell sides. Four cells fewer lie on
+the edges, because each corner cell has two of those sides, so a picture whose
+edges have no empty cell has at least `$Object.perimeter - 4` cells. An object
+with that many is of the kind `l9100`, a single shape, as in
+`dataset.4c4377d9.json`. The training pictures have 4, 6, and 8 cells, exactly
+as many as lie on their edges. The third, a ring around its empty center, is why
+the rule does not ask for a filled box, as that dataset does, and `>=` leaves
+the inside open because the transformation never touches it. One case,
+`if $Object.kind is l9100:`, turns the picture into the figure with its margin.
+`$Object.extension_direction is outward` says that the picture continues past
+all four of its edges, where a line of `dataset.line.json` and a pattern of
+`dataset.017c7c7b.json` continue past one. `width` and `height` grow by 2, and
+`volume` by the perimeter, 8, 10, 12, and 10 cells, because the margin has one
+cell for each cell side of it. The direction has to be stated: the canvas grows
+by one cell on every side, so the figure starts in its top-left corner, as the
+picture did, `x` and `y` stay 0, and without the direction the output state
+would be that of a picture that grows only right and down. A last case,
+`if $Object.kind is not l9100:` with the body `$Object.volume is 0`, leaves any
+other object no cell, so it is not drawn. It asks for `is not l9100` instead of
+`is unknown` because an implementation that leaves out the volume, the width, or
+the height gives the kind `null`. No pair holds such an object. The rules create
+three properties, `perimeter`, `kind`, and `extension_direction`, and leave `x`,
+`y`, and `orientation` unchanged. They give the same states in every order,
+declared before or after the instance. Native snapshots start with the pair's
+`canvas_width` and `canvas_height`, and output snapshots are captured with the
+pair's implementation followed by `Object[:]`. Input masks retain each pair's
+full input canvas and output masks the complete output; with one object per
+grid, each mask equals its pair's grid, and merging them reproduces each pair's
+input and output. `output_canvas` is `EXACT`: the composed canvas starts at the
+input's dimensions and grows to hold the figure; with a colored cell in every
+outer row and column, `FIT` would frame the same grids. Orientation is 0 in both
+states, because a picture is neither a line, a corner, nor a chevron and is not
+turned. These choices were fixed from the training pairs before the test pair
+was read, and the same rules annotate it. The kinds and the direction are bare
+words and the class has no default, so the message of the validation rule is the
+dataset's only quote.
+
+The validation rule `if $Object.kind is l9100 and Object.length > 1:` follows
+the rule that decides the kind and requires a picture to be the only object on
+its canvas. The transformation repeats the edges of the grid, and a picture's
+edges are the grid's only when the picture is the whole grid. The cells of a
+grid, each described as a picture, would each gain a margin of their own and
+overlap. A picture that is not alone triggers
+`throw 'Picture {{$Object.id}} must be the only object on its canvas'`. The rule
+opens with the kind because an `unknown` object is not drawn and overlaps
+nothing. Offline, of all 4,355 ways to cut the three training pictures into two
+or more objects, it refuses the 3,882 in which a part is of the kind, as every
+single cell is, and the rules draw nothing of the other 473. Of the 330 parts of
+a picture described without the rest, the rules draw 39, each a single cell, two
+neighbors, or a 2 by 2 block, because no rule knows what is left out; `agentic`
+reports the cells that no object covers. The kind rule counts cells and does not
+know where they lie: a picture with a colored inside could miss a cell of an
+edge and still be of the kind, and the rules would count too many cells for its
+margin. A picture of one row or one column of three or more cells would stay
+`unknown`, because its two long edges are the same cells. No pair holds either.
 
 `dataset.4c4377d9.json` annotates the four exact original training pairs from
 `data\training\4c4377d9.json`, in order, followed by its test pair at the same
