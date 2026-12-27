@@ -44233,16 +44233,161 @@ assert(solo.map(s -> s.node), ["alone"])
     it, as `stamp := Date()` renders as `stamp = Date(n)`.
 - The command line's `--now <TIME>`, or `--now=TIME`, fixes the time for a
   file run and for every submission in the line REPL and the full-screen
-  workspace; `.clear` keeps it. `TIME` is a whole number of milliseconds
+  workspace, until [`.now`](#interactive-fixed-clock) changes it; `.clear`
+  keeps it. `TIME` is a whole number of milliseconds
   since the Unix epoch, an optional sign and decimal digits such as `-1000`,
   or a date text that `Date(text)` accepts, such as `2026-12-03T12:00:00Z`,
   read as `Date(text)` reads it. It must be a time the platform's
   `SystemTime` holds: on Windows, from `1601-01-01T00:00:00Z` to
   `+30828-09-14T02:48:05.477Z`. Clap rejects any other value with its usage
-  error and exit status 2. Without `--now` the system clock is read.
+  error and exit status 2. Without `--now` the system clock is read until
+  `.now` fixes a time.
 - No syntax, keyword, lexer token, built-in or dependency is added. No
   program can set or remove the setting, or read it other than through the
-  three readings.
+  three readings; in a session, [`.now`](#interactive-fixed-clock) sets,
+  removes and shows it.
+
+## Interactive fixed clock
+
+- [NUC 281](docs/nuc-0281.md) adds the `.now` command to both interactive
+  front ends, the full-screen workspace and the line REPL. `.now TIME` fixes
+  the time that the inputs that follow read, the
+  [fixed time](#fixed-runtime-clock) that `--now` fixes for a whole session,
+  `.now off` returns them to the system clock, and a bare `.now` shows the
+  setting.
+- **The setting.** `.now` sets the runtime's fixed time, the one that
+  `--now` sets before the session starts and that `Runtime::set_fixed_time`
+  sets in the library: `.now TIME` sets that time and `.now off` sets
+  `None`. A session starts with the time of `--now`, the system clock
+  without the option, the session after `-i` included. The setting applies
+  from the next input on, to every input and every `.load`, until `.now`
+  changes it again. Where this specification says that `--now` fixes the
+  clock of a submission, in a session it is the setting in force, which
+  `.now` may have changed.
+- **The time.** `TIME` is the rest of the line after the command, without
+  the whitespace around it, read as `--now` reads its value:
+  - an optional sign and decimal digits are a whole number of milliseconds
+    since the Unix epoch, so `.now -1000` fixes the time 1000 ms before the
+    epoch, and `.now +5` and `.now 05` fix the time 5 ms after it. The time
+    is absolute: `.now +5` is 5 ms after the epoch, not 5 ms later, and a
+    bare number is never a year or a date, so `.now 2026` fixes the time
+    2026 ms after the epoch;
+  - any other text is a date text that `Date(text)` accepts, read as
+    `Date(text)` reads it, whitespace inside it included:
+    `.now 2026-12-03T12:00:00Z`, `.now 2026-12-03 12:00:00` and
+    `.now 03 Dec 2026 12:00:00 GMT` fix 1796299200000, and
+    `.now 2026-12-03` fixes 1796256000000;
+  - the time must be one that the platform's `SystemTime` holds, as for
+    `--now`: on Windows, from `1601-01-01T00:00:00Z` to
+    `+30828-09-14T02:48:05.477Z`.
+
+  Because the argument is trimmed before it is read, `.now  5 ` fixes the
+  time 5 ms after the epoch, although `--now` rejects the values ` 5` and
+  `5 `.
+- **Replies.** `.now TIME` replies `now N.`, `N` being the setting in whole
+  milliseconds since the Unix epoch, written in full, so `.now 05` replies
+  `now 5.` and `.now 2026-12-03T12:00:00Z` replies `now 1796299200000.`;
+  `.now off` replies `now off.`, also when the clock already was the
+  system's. `N` is exactly the time that the setting holds, so `.now N`
+  fixes the same time again. A reading returns that time as a number, the
+  nearest one that the language holds beyond 2^53 ms: after
+  `.now 9007199254740993`, which replies `now 9007199254740993.` where the
+  platform holds that time, `Date.now()` prints `9007199254740992`. The
+  line REPL prints the reply on standard output, as it prints those of
+  `.json`, `.graph`, `.trace` and `.steps`, in plain text whatever `.json`
+  says, and no graph follows it. The workspace adds one transcript entry,
+  in either mode, whose source is the command's line and which shows the
+  reply as a message, not as an error, without diagnostics.
+- **The report.** A bare `.now` changes nothing and replies with the
+  setting that the next input reads, `now N.` or `now off.`: `now off.` in
+  a session started without `--now`, and `now 1796299200000.` in one
+  started with `--now 2026-12-03T12:00:00Z`, until `.now` changes it.
+- **What it changes.** Only the time that the inputs that follow read.
+  `.now` acts as a call of `Runtime::set_fixed_time` between two inputs:
+  every other input of the session prints what it prints, on the same
+  streams and in the same order, and leaves the state that it leaves, in
+  the same session without its `.now` lines whose runtime holds, when the
+  input runs, the setting that the last `.now` made, or that of `--now`
+  before any. So after `.now TIME` as the first input, the session prints
+  what it prints when started with `--now TIME`, and after `.now off` what
+  it prints without the option. Only the three readings of the
+  [fixed runtime clock](#fixed-runtime-clock) read the setting, and a
+  reading records no dependency, so `.now` re-derives nothing: a value
+  already read keeps its time, and a declaration that is re-evaluated
+  later, because something it reads changed, reads the setting in force
+  then. Results, positions, messages, the step usage that a bare `.steps`
+  reports, standard output apart from the reply, the session's exit status,
+  and the run that `-i` performs before the session, which reads the time
+  of `--now` alone, stay as they are. Output already printed and
+  transcript entries already shown keep their text.
+- **Session history.** `.now` changes neither the state, nor the graph,
+  nor the program that `.save` writes, and it makes no undo step: `.undo`
+  right after it undoes the input before it, and it keeps the steps that
+  `.redo` can bring back. `.clear`, `.undo`, `.redo`, `.load` and `.save`
+  keep the setting, and the input history keeps the line, as it keeps every
+  command. `.undo` and `.redo` run no source and read no clock, so a value
+  that an input read comes back with the time that it read then, whatever
+  `.now` set since, and entering the input again reads the setting in
+  force. A saved file run again reads the clock in force when it runs, the
+  system clock or the time that `--now` or `.now` fixes in the session that
+  runs it, not the times that `.now` fixed while its inputs ran.
+- **Spelling.** `.now` takes a time, `off` or nothing. Whitespace around
+  the command and between it and its argument is ignored, as in
+  `  .now   5000  ` or with a tab between them. Any other argument, as in
+  `.now x`, `.now on`, `.now OFF`, `.now 1.5`, `.now 1e3`, `.now 0x10`,
+  `.now 5 6`, `.now +`, `.now 9223372036854775808`, `.now Date.now()` or
+  `.now Thu Dec 03 2026 12:00:00 GMT+0000`, the text that `Date()` renders,
+  and a time that the platform cannot hold make the usage error
+  `Usage: .now [TIME|off]`, which changes nothing: the line REPL prints it
+  on standard error and the workspace shows it as an error. As for `.json`,
+  `.graph`, `.trace` and `.steps`, the two front ends read the rest of the
+  line differently:
+  - the line REPL takes every command line that begins with `.now` as the
+    command, so `.now5000` fixes the time 5000 ms after the epoch,
+    `.nowoff` returns to the system clock, and `.nowx` and `.now:5` make the
+    usage error;
+  - the workspace takes an input as a command when its text, without the
+    whitespace around it, blank lines included, is one line that begins
+    with `.`, in editor and chat mode alike, and takes it as `.now` when its
+    first word is exactly `.now`, so `.now5000`, `.nowoff`, `.nowx` and
+    `.now:5` are unknown commands.
+
+  Commands are case-sensitive, so `.Now` and `.NOW 5` are unknown commands
+  in both front ends. While a multi-line block is pending in the line REPL,
+  a `.now` line belongs to the block, as every command line does, and a
+  workspace input of several lines is source. A `.now` line in a file that
+  `.load` or `-i` runs is source too, a syntax error. `now` stays an
+  ordinary name in programs.
+- **Examples.**
+  - In a session started without `--now`, `.now 2026-12-03T12:00:00Z`
+    replies `now 1796299200000.`, `due = Date.now() + 86400000` prints
+    `1796385600000`, `.now 2026-12-04T12:00:00Z` replies
+    `now 1796385600000.`, `Date.now() >= due` prints `true`, and
+    `.now off` replies `now off.`
+  - In a session started with `--now 1700000000000`, `base = 1` and
+    `t = Date.now() + base` print `1` and `1700000000001`. After
+    `.now 5000`, which replies `now 5000.`, `t` still prints
+    `1700000000001`, and after `base = 2` it prints `5002`.
+  - After `.now 5000`, `.load clock.nuc` of a file that holds
+    `loaded = Date.now()` and `when = Date()` prints
+    `Thu Jan 01 1970 00:00:05 GMT+0000`, and `loaded` is `5000`.
+- **Help and completion.** `.help` lists
+  `.now [TIME|off]  Set or show the fixed current time` right after the
+  `.steps [N|off]   Set or show the step limit of each input` line in both
+  front ends, and every other line keeps its text and place. The workspace
+  completes `.now` from `.n` and `.no`, and offers it after `.load` among
+  the commands that it completes from `.`.
+- A session that never types `.now` prints what it printed, apart from the
+  line that `.help` gains and the workspace's completion of `.now`. At the
+  accepted revision every command line of the line REPL that begins with
+  `.now`, outside a pending block, and every one-line workspace input whose
+  first word is `.now`, was an unknown command, such as
+  `Unknown command '.now 1700000000000'. Type .help for commands.`, printed
+  on standard error by the line REPL and shown as an error by the
+  workspace. No syntax, keyword, lexer token, built-in, command-line
+  option, library API or dependency is added, no program can read, set or
+  remove the setting other than through the three readings, and everything
+  that the binary prints outside an interactive session stays as it is.
 
 ## Command-line syntax check
 
@@ -44513,7 +44658,8 @@ assert(solo.map(s -> s.node), ["alone"])
 - **Settings.** `--max-steps N`, `--now TIME` and
   [`--error-trace`](#error-traces) configure the runtime, so they apply to
   every source's run and to every submission of the session, the step
-  limit until [`.steps`](#interactive-step-limits) changes it and the
+  limit until [`.steps`](#interactive-step-limits) changes it, the time
+  until [`.now`](#interactive-fixed-clock) changes it and the
   traces until [`.trace`](#interactive-error-trace-toggle) changes them; `.clear`
   clears the run's state and keeps them. The session's `.json`, `.graph`
   and `.trace` settings start from `--json`, `--graph` and
@@ -44601,12 +44747,13 @@ assert(solo.map(s -> s.node), ["alone"])
   [`.trace`](#interactive-error-trace-toggle) settings, the editor and chat
   modes, the step limit that `--max-steps` and
   [`.steps`](#interactive-step-limits) set, the step usage that a bare
-  `.steps` reports, `--now` and the
+  `.steps` reports, the time that `--now` and
+  [`.now`](#interactive-fixed-clock) fix and the
   executed-assertion count stay as they are. A failed assertion is
   reported with the input that ran it; `.undo` neither reports it again
   nor withdraws it. `.undo` runs no source and reads no clock: a value an
   input read from the clock goes with the input, and entering the input
-  again reads the clock again, which `--now` keeps fixed. Instance names
+  again reads the clock again, which `--now` or `.now` keeps fixed. Instance names
   generated for anonymous instances keep counting up, as after a failed
   input.
 - **Messages.** `.undo` reports `Undid '<input>'.`, where `<input>` is the
@@ -44715,7 +44862,8 @@ assert(solo.map(s -> s.node), ["alone"])
   [`.trace`](#interactive-error-trace-toggle) settings, the editor and chat
   modes, the step limit that `--max-steps` and
   [`.steps`](#interactive-step-limits) set, the step usage that a bare
-  `.steps` reports, `--now` and the
+  `.steps` reports, the time that `--now` and
+  [`.now`](#interactive-fixed-clock) fix and the
   executed-assertion count stay as they are, and a failed assertion is
   not reported again. `.redo` runs no source, reads no clock and reads no
   file: a value an input read from the clock comes back as the input read
@@ -44828,7 +44976,7 @@ assert(solo.map(s -> s.node), ["alone"])
 - **Running.** The text runs as one input of the session: with its own
   transaction, its own step count under the session's step limit, which
   `--max-steps` and [`.steps`](#interactive-step-limits) set, the clock fixed by
-  `--now`, its own deferred suites and positions counted from the file's
+  `--now` or [`.now`](#interactive-fixed-clock), its own deferred suites and positions counted from the file's
   first line, so a top-level `return` ends the file. A file whose run fails
   rolls back whole, as a failed input does, and changes nothing. An empty
   or comment-only file is an empty program, whose result is `null`.
@@ -45032,7 +45180,9 @@ assert(solo.map(s -> s.node), ["alone"])
   - a top-level `defer:` suite runs at the end of the file, not of its
     input, so after `defer:` with the body `w = 1`, then `z = w`, the
     replay fails with `ReferenceError: w is not defined (line 3, column 1)`;
-  - without `--now`, a clock read such as `t = Date.now()` reads the clock
+  - a clock read such as `t = Date.now()` reads the clock in force when the
+    file runs, not the times that [`.now`](#interactive-fixed-clock) fixed
+    while its inputs ran, so without `--now` it reads the system clock
     again;
   - `--max-steps` counts the whole file as one run, whatever limits
     [`.steps`](#interactive-step-limits) set while its inputs ran, so with

@@ -36,6 +36,7 @@ const HELP: &str = "\
 .graph [on|off]  Include the logic graph with subsequent results
 .trace [on|off]  Toggle error traces
 .steps [N|off]   Set or show the step limit of each input
+.now [TIME|off]  Set or show the fixed current time
 .state           List the variables and instances in runtime state
 .dot             Print the logic graph as a Graphviz DOT digraph
 .editor          Switch to editor mode

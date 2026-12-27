@@ -1,3 +1,4 @@
+mod now;
 mod save;
 mod steps;
 mod undo_history;
@@ -14,6 +15,7 @@ use rustyline::{Cmd, DefaultEditor, EventHandler, KeyCode, KeyEvent, Modifiers};
 use super::continuation::Pending;
 use super::diagnostics::traced;
 use super::{INDENT, Origin, REPL_TAGLINE, REPL_TITLE, ReadError, listing, logic_graph, render};
+pub(super) use now::{NOW, Now};
 pub(super) use save::Save;
 pub(super) use steps::{STEPS, Steps};
 use undo_history::Input;
@@ -181,6 +183,7 @@ fn repl_command(
         _ if command.starts_with(".graph") => update_repl_setting(command, ".graph", graph),
         _ if command.starts_with(TRACE) => update_trace_setting(command, runtime),
         _ if command.starts_with(STEPS) => update_step_limit(command, runtime),
+        _ if command.starts_with(NOW) => update_fixed_time(command, runtime),
         _ => {
             if let Some(load) = Load::parse(command) {
                 load_file(runtime, undo, command, &load, *json, *graph);
@@ -296,6 +299,13 @@ fn update_step_limit(command: &str, runtime: &mut Runtime) {
     }
 }
 
+fn update_fixed_time(command: &str, runtime: &mut Runtime) {
+    match Now::parse(command) {
+        Ok(now) => println!("{}", now.apply(runtime)),
+        Err(error) => eprintln!("{error}"),
+    }
+}
+
 pub(super) fn setting_value(argument: &str, current: bool) -> Option<bool> {
     match argument {
         "" => Some(!current),
@@ -313,6 +323,7 @@ fn print_repl_help() {
 .graph [on|off]  Toggle logic graph output
 .trace [on|off]  Toggle error traces
 .steps [N|off]   Set or show the step limit of each input
+.now [TIME|off]  Set or show the fixed current time
 .state           List the variables and instances in runtime state
 .dot             Print the logic graph as a Graphviz DOT digraph
 .save FILE       Save the inputs that changed runtime state to a file

@@ -1,7 +1,7 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use nucleoid::Runtime;
 
-use crate::interactive::{Load, STEPS, Save, Steps};
+use crate::interactive::{Load, NOW, Now, STEPS, Save, Steps};
 
 use super::completion::Completion;
 use super::output::{Entry, Output, View};
@@ -277,6 +277,10 @@ impl App {
             }
             STEPS => match Steps::parse(command) {
                 Ok(steps) => Output::Message(steps.apply(runtime)),
+                Err(error) => Output::Error(error.to_string()),
+            },
+            NOW => match Now::parse(command) {
+                Ok(now) => Output::Message(now.apply(runtime)),
                 Err(error) => Output::Error(error.to_string()),
             },
             _ => Output::Error(format!(

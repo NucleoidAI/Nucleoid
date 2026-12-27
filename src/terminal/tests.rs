@@ -1,3 +1,5 @@
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
 use ratatui::{Terminal, backend::TestBackend};
@@ -3487,4 +3489,278 @@ fn commands_and_inputs_that_run_nothing_leave_the_workspace_report_as_it_was() {
         run(&mut app, &mut runtime, ".steps");
         assert_message(&app, &report);
     }
+}
+
+const NOW_HELP: &str = ".now [TIME|off]  Set or show the fixed current time";
+const NOW_START: &str = "1700000000000";
+const CLOCK_SESSIONS: [&[&str]; 3] = [
+    &[
+        "Date.now()",
+        "stamp = Date()",
+        "new Date().getTime()",
+        "Date.UTC(2020, 0, 1)",
+        "calendar = Date",
+        "calendar.now()",
+        "stamp",
+    ],
+    &[
+        "class Order(this.due)",
+        "every Order.late = Date.now() > .due",
+        "o = Order(1796385600000)",
+        "o.late",
+        "o.due = 1796385600001",
+        "o.late",
+    ],
+    &[
+        "base = 1",
+        "t = Date.now() + base",
+        "x = [1,, 2]",
+        "y = missing",
+        "base = 2",
+        "t",
+        ".json on",
+        "Date()",
+        ".json off",
+        ".state",
+    ],
+];
+
+fn fixed_at(text: &str) -> SystemTime {
+    crate::parse_time(text).unwrap()
+}
+
+fn timed_session(
+    inputs: &[&str],
+    start: Option<&str>,
+    change: Option<(usize, &str)>,
+) -> Vec<Shown> {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    runtime.set_fixed_time(start.map(fixed_at));
+    for (index, input) in inputs.iter().enumerate() {
+        if let Some((at, time)) = change {
+            if at == index {
+                runtime.set_fixed_time(Some(fixed_at(time)));
+            }
+        }
+        run(&mut app, &mut runtime, input);
+    }
+    app.entries.iter().map(shown).collect()
+}
+
+#[test]
+fn now_sets_shows_and_lifts_the_fixed_time_in_both_modes() {
+    for mode in [Mode::Editor, Mode::Chat] {
+        let mut app = App::new(false, false);
+        app.set_mode(mode);
+        let mut runtime = Runtime::new();
+        run(&mut app, &mut runtime, ".now");
+        assert_message(&app, "now off.");
+        for (command, time) in [
+            (".now 1796299200000", "1796299200000"),
+            (".now 2026-12-03 12:00:00", "2026-12-03 12:00:00"),
+            (".now -11644473600000", "-11644473600000"),
+            (".now 910692730085477", "910692730085477"),
+            (".now 2026", "2026"),
+            ("  .now   7  ", "7"),
+            (".now\t+8", "+8"),
+            (".now 09", "09"),
+        ] {
+            run(&mut app, &mut runtime, command);
+            assert_eq!(app.entries.last().unwrap().source.trim(), command.trim());
+            let reply = last_text(&app).to_owned();
+            assert_message(&app, &reply);
+            assert_eq!(runtime.fixed_time(), Some(fixed_at(time)), "{command}");
+            run(&mut app, &mut runtime, "Date.now()");
+            assert_eq!(reply, format!("now {}.", last_text(&app)), "{command}");
+            run(&mut app, &mut runtime, ".now");
+            assert_message(&app, &reply);
+        }
+        run(&mut app, &mut runtime, ".now off");
+        assert_message(&app, "now off.");
+        assert_eq!(runtime.fixed_time(), None);
+        let millis = |time: SystemTime| time.duration_since(UNIX_EPOCH).unwrap().as_millis();
+        let before = millis(SystemTime::now());
+        run(&mut app, &mut runtime, "Date.now()");
+        let after = millis(SystemTime::now());
+        let reading: u128 = last_text(&app).parse().unwrap();
+        assert!((before..=after).contains(&reading), "{reading}");
+        run(&mut app, &mut runtime, ".now off");
+        assert_message(&app, "now off.");
+    }
+}
+
+#[test]
+fn now_reports_what_a_reading_returns_for_every_fixed_time() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    for time in [
+        UNIX_EPOCH.checked_sub(Duration::from_micros(500)),
+        UNIX_EPOCH.checked_sub(Duration::from_micros(1_000_250)),
+        UNIX_EPOCH.checked_add(Duration::from_micros(1_500)),
+        UNIX_EPOCH.checked_add(Duration::from_micros(999)),
+    ] {
+        runtime.set_fixed_time(time);
+        run(&mut app, &mut runtime, ".now");
+        let reply = last_text(&app).to_owned();
+        assert_message(&app, &reply);
+        run(&mut app, &mut runtime, "Date.now()");
+        assert_eq!(reply, format!("now {}.", last_text(&app)), "{time:?}");
+    }
+}
+
+#[test]
+fn now_completes_from_its_prefixes_and_is_in_the_help_once_after_steps() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    for prefix in [".n", ".no"] {
+        app.editor = editor::new(prefix);
+        key(&mut app, &mut runtime, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(app.editor.lines(), [".now"], "{prefix}");
+    }
+    let commands = Completion::find(&runtime, &editor::new("."), false).unwrap();
+    let load = commands
+        .candidates
+        .iter()
+        .position(|name| *name == ".load")
+        .unwrap();
+    let now = commands
+        .candidates
+        .iter()
+        .position(|name| *name == ".now")
+        .unwrap();
+    assert!(load < now, "{:?}", commands.candidates);
+    for prefix in [".", ".n", ".no"] {
+        let commands = Completion::find(&runtime, &editor::new(prefix), false).unwrap();
+        assert_eq!(
+            commands
+                .candidates
+                .iter()
+                .filter(|name| *name == ".now")
+                .count(),
+            1,
+            "{prefix}"
+        );
+    }
+    run(&mut app, &mut runtime, ".help");
+    let help: Vec<&str> = last_text(&app).lines().collect();
+    let steps = help.iter().position(|line| *line == STEPS_HELP).unwrap();
+    let now_help = help.iter().position(|line| *line == NOW_HELP).unwrap();
+    assert!(steps < now_help, "{help:?}");
+    assert_eq!(
+        help.iter().filter(|line| line.starts_with(".now")).count(),
+        1
+    );
+}
+
+#[test]
+fn now_is_no_step_and_clear_undo_and_redo_keep_the_time() {
+    let inputs = [
+        "x = 1",
+        "x = 2",
+        ".undo",
+        ".redo",
+        ".clear",
+        ".undo",
+        "y = x + 1",
+        ".undo",
+        ".redo",
+        "x",
+    ];
+    let reference = timed_session(&inputs, Some(NOW_START), None);
+    for (command, fixed) in [
+        (".now 1796299200000", Some("1796299200000")),
+        (".now off", None),
+    ] {
+        for at in 0..=inputs.len() {
+            let toggled = [&inputs[..at], &[command][..], &inputs[at..]].concat();
+            let mut app = App::new(false, false);
+            let mut runtime = Runtime::new();
+            runtime.set_fixed_time(Some(fixed_at(NOW_START)));
+            for input in &toggled {
+                run(&mut app, &mut runtime, input);
+            }
+            let mut entries: Vec<Shown> = app.entries.iter().map(shown).collect();
+            let entry = entries.remove(at);
+            assert_eq!(entry.source, command);
+            assert!(
+                entry
+                    .views
+                    .iter()
+                    .all(|(text, error)| text.starts_with("now ") && !error),
+                "{entry:?}"
+            );
+            assert_eq!(entries, reference, "{command} before input {at}");
+            assert_eq!(
+                runtime.fixed_time(),
+                fixed.map(fixed_at),
+                "{command} before input {at}"
+            );
+        }
+    }
+
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    runtime.set_fixed_time(Some(fixed_at(NOW_START)));
+    run(&mut app, &mut runtime, "a = Date.now()");
+    let read = last_text(&app).to_owned();
+    for command in [".now 5000", ".undo", ".redo", "a"] {
+        run(&mut app, &mut runtime, command);
+    }
+    assert_eq!(last_text(&app), read);
+    run(&mut app, &mut runtime, "b = Date.now()");
+    let later = last_text(&app).to_owned();
+    assert_ne!(later, read);
+    for command in [".clear", ".undo", "b"] {
+        run(&mut app, &mut runtime, command);
+    }
+    assert_eq!(last_text(&app), later);
+    assert_eq!(runtime.fixed_time(), Some(fixed_at("5000")));
+}
+
+#[test]
+fn after_now_the_workspace_shows_what_a_fixed_time_from_the_start_shows() {
+    let times = ["2026-12-03T12:00:00Z", "2026-12-05T00:00:00Z", "-1000"];
+    for inputs in CLOCK_SESSIONS {
+        assert_ne!(
+            timed_session(inputs, Some(times[0]), None),
+            timed_session(inputs, Some(times[1]), None),
+            "{inputs:?} reads no clock"
+        );
+        for time in times {
+            let command = format!(".now {time}");
+            let uniform = timed_session(inputs, Some(time), None);
+            let mut first = timed_session(
+                &[&[command.as_str()][..], inputs].concat(),
+                Some(NOW_START),
+                None,
+            );
+            assert_eq!(first.remove(0).source, command);
+            assert_eq!(first, uniform, "{command} first in {inputs:?}");
+            for at in 0..=inputs.len() {
+                let (before, after) = inputs.split_at(at);
+                let mut typed = timed_session(
+                    &[before, &[command.as_str()][..], after].concat(),
+                    Some(NOW_START),
+                    None,
+                );
+                typed.remove(at);
+                let direct = timed_session(inputs, Some(NOW_START), Some((at, time)));
+                assert_eq!(typed, direct, "{command} before input {at} of {inputs:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_specification_documents_the_workspace_help_line_of_now() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, ".help");
+    let line = last_text(&app)
+        .lines()
+        .find(|line| line.starts_with(".now "))
+        .unwrap();
+    let specification = include_str!("../../nucleoid.spec.md").replace("\r\n", "\n");
+    assert!(specification.contains(&format!("`{line}`")), "{line}");
 }

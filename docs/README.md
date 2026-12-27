@@ -165,7 +165,9 @@ session's logic graph as a Graphviz DOT digraph; see
 the error traces of the inputs that follow on or off; see
 [Interactive error trace toggle](#interactive-error-trace-toggle).
 `.steps` sets or shows the step limit of the inputs that follow; see
-[Interactive step limits](#interactive-step-limits).
+[Interactive step limits](#interactive-step-limits). `.now` fixes or shows
+the time that the inputs that follow read; see
+[Interactive fixed clock](#interactive-fixed-clock).
 
 Use `--plain` for the previous line-oriented REPL. Non-terminal stdin or stdout
 automatically uses that interface, preserving piped input, blank-line/EOF
@@ -10524,16 +10526,65 @@ This document is licensed under the Apache License, Version 2.0. See
   Every other date operation is unchanged.
 - On the command line, `nucleoid --now TIME`, beside `--max-steps N`, fixes
   the time for a file run and every submission in the line REPL and the
-  full-screen workspace. `TIME` is a whole number of milliseconds, such as
+  full-screen workspace, until [`.now`](#interactive-fixed-clock) changes
+  it. `TIME` is a whole number of milliseconds, such as
   `1796299200000` or `-1000`, or a date text that `Date(text)` accepts, such
   as `2026-12-03T12:00:00Z`.
 - The setting configures the runtime: readings record no dependency, so
   changing it re-derives nothing until something a declaration reads
   changes. Rollback leaves it, `clear` keeps it, a clone copies it, and
   compiled programs and batches read it when they run. No program can change
-  it, and no syntax is added. The
+  it, though a session's [`.now`](#interactive-fixed-clock) can, and no
+  syntax is added. The
   [normative contract](../nucleoid.spec.md#fixed-runtime-clock) gives the
   rounding, the limits and the times `--now` accepts.
+
+## Interactive fixed clock
+
+- [NUC 281](nuc-0281.md) adds `.now` to the line REPL and the full-screen
+  workspace. `.now TIME` fixes the time that the inputs that follow read,
+  the [fixed time](#fixed-runtime-clock-rust-library-and-command-line) that
+  `--now` fixes for a whole session, `.now off` returns them to the system
+  clock, and a bare `.now` shows the setting, so a session can try its
+  rules at another time without leaving the session:
+
+  ```text
+  > .now 2026-12-03T12:00:00Z
+  now 1796299200000.
+  > due = Date.now() + 86400000
+  1796385600000
+  > .now 2026-12-04T12:00:00Z
+  now 1796385600000.
+  > Date.now() >= due
+  true
+  > .now off
+  now off.
+  ```
+
+- A session starts with the time that `--now` sets, the system clock
+  without it, also after `-i`. `TIME` is read as `--now` reads it, once the
+  whitespace around it is removed: a whole number of milliseconds since the
+  Unix epoch, such as `-1000` or `2026`, which is never read as a year, or a
+  date text that `Date(text)` accepts, such as `2026-12-03T12:00:00Z` or
+  `2026-12-03 12:00:00`. The line REPL prints `now N.`, with the time in
+  whole milliseconds, or `now off.` on standard output, as `.json`,
+  `.graph`, `.trace` and `.steps` print theirs, and the workspace shows the
+  reply as a message in either mode.
+- After `.now TIME`, every input and every `.load` reads that time, as
+  under `--now TIME`, so a session that begins with `.now TIME` prints what
+  it prints when started with `--now TIME`. A reading records no
+  dependency, so a value already read keeps its time, and a declaration
+  that is re-evaluated later reads the time in force then.
+- `.now` changes nothing but the setting. It is not a step that
+  [`.undo`](#interactive-session-undo) takes back or that
+  [`.save`](#interactive-session-saving) writes, and `.clear`, `.undo`,
+  `.redo` and `.load` keep the setting. A saved file run again reads the
+  clock in force when it runs, not the times that `.now` fixed. Any other
+  argument, as in `.now x` or `.now on`, prints `Usage: .now [TIME|off]`
+  and changes nothing. `.help` lists the command after `.steps`, and the
+  workspace completes it from `.n`. The
+  [normative contract](../nucleoid.spec.md#interactive-fixed-clock) gives
+  the replies, the spelling in each front end and the history.
 
 ## Command-line syntax check
 
@@ -10647,7 +10698,8 @@ This document is licensed under the Apache License, Version 2.0. See
   from `--json`, `--graph` and [`--error-trace`](#error-traces), which also
   applies to the run, the [`.steps`](#interactive-step-limits) limit starts
   from `--max-steps`, which also applies to the run, and `--now` applies to
-  the run and to every submission.
+  the run and to every submission until [`.now`](#interactive-fixed-clock)
+  changes it.
 - The exit status is 1 when the run fails, whatever the session does, and
   otherwise the session's, 0 when it ends normally. `-i` without a source
   opens the session exactly as `nucleoid` does, and with `--check` or
@@ -10687,7 +10739,8 @@ This document is licensed under the Apache License, Version 2.0. See
   the `.json`, `.table`, `.graph` and
   [`.trace`](#interactive-error-trace-toggle) settings, the editor and chat
   modes, the step limit that `--max-steps` and
-  [`.steps`](#interactive-step-limits) set, and `--now` stay, and
+  [`.steps`](#interactive-step-limits) set, and the time that `--now` and
+  [`.now`](#interactive-fixed-clock) fix stay, and
   `.undo` runs nothing and reads no clock. The workspace's editor and chat
   modes share one history, and with
   [`-i`](#interactive-sessions-after-runs) `.undo` stops at the state the
@@ -10797,7 +10850,8 @@ This document is licensed under the Apache License, Version 2.0. See
   changes nothing in the session.
 - Running the file rebuilds the session's state, except where one file
   differs from separate inputs: a top-level `return` or `defer:` acts on
-  the whole file, clock reads without `--now` read the clock again,
+  the whole file, clock reads read the clock in force when the file runs,
+  not the times that [`.now`](#interactive-fixed-clock) fixed,
   `--max-steps` counts the whole file, whatever limits
   [`.steps`](#interactive-step-limits) set for its inputs, failed
   assertions fail again,
