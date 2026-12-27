@@ -692,14 +692,14 @@ kinds below describe. In [the dataset grammar](arc.ebnf), a list literal in a
 constructor argument has at least two items, including in nested lists, or none,
 as the `holes` of the wall in `dataset.f2829549.json`.
 
-This paragraph holds for thirty-five of the 53 datasets; the next ones describe
+This paragraph holds for thirty-five of the 54 datasets; the next ones describe
 `dataset.27a28665.json`, `dataset.746b3537.json`, `dataset.b1948b0a.json`,
 `dataset.4c4377d9.json`, `dataset.49d1d64f.json`, `dataset.d511f180.json`,
 `dataset.88a62173.json`, `dataset.9dfd6313.json`, `dataset.a79310a0.json`,
 `dataset.d23f8c26.json`, `dataset.f76d97a5.json`, `dataset.3618c87e.json`,
 `dataset.d4469b4b.json`, `dataset.662c240a.json`, `dataset.f2829549.json`,
-`dataset.6f8cd79b.json`, `dataset.67385a82.json` and `dataset.7b7f7511.json`,
-whose rules select the kind.
+`dataset.6f8cd79b.json`, `dataset.67385a82.json`, `dataset.7b7f7511.json` and
+`dataset.a416b8f3.json`, whose rules select the kind.
 Every class takes `kind: str = 'default'` first. The constructor starts with
 `this.kind is kind`, then assigns `x`, `y`, `width`, `height`, `orientation`,
 `volume` and any descriptive properties in parameter order. The default names
@@ -1061,11 +1061,34 @@ refuses it. `exactly` of [NUC 176](../docs/nuc-0176.md) counts the twins. The
 solver measures `x` and `y` but not `parts`, so there the two tiles check each
 other: a mistake in one list leaves both `unknown`. The statement reads all
 three live because no rule changes them, and the rules give the same states in
-every order. No other dataset selects its kinds by rule.
+every order.
+
+`dataset.a416b8f3.json`, of the same day, selects its one kind by the column in
+which an object ends. Each of its inputs shows one picture of several colors,
+and the output shows the whole grid twice, side by side:
+
+```nuc
+$Object.kind is l9100 if canvas_width >= $Object.x + $Object.width@first else unknown
+```
+
+`l9100` is an object that ends on its canvas. The repetition needs no more than
+that: it sets a second picture one canvas width to the right of the first, and
+two such pictures share no cell. The solver measures both numbers, so no object
+with the right ones breaks the condition. That is intended. The rules repeat the
+whole picture and any part of it alike, and a narrower condition would only
+leave objects undrawn that they repeat correctly. The training pictures are all
+as wide as their canvas, and each is one piece. But a rule that asked for the
+first would not draw a picture beside an empty column, and a rule that asked for
+the second, as `dataset.67385a82.json` does, would not draw a region of one
+color whose cells touch only at their corners. A wrong number can still break
+the condition: every training picture starts in the first column and ends in the
+last, so any larger `x` or width leaves it `unknown`. The width is read with
+`@first` because the transformation widens the picture, and the rules give the
+same states in every order. No other dataset selects its kinds by rule.
 
 A dataset has a validation rule only when its transformation depends on an
 assumption that a correctly measured object can still break. Twenty-five of the
-53 datasets have one. It opens their `declarations` as a class-level `if`
+54 datasets have one. It opens their `declarations` as a class-level `if`
 without a kind guard and throws when an input object breaks the assumption; only
 in `dataset.746b3537.json`, `dataset.4c4377d9.json`, `dataset.49d1d64f.json`,
 `dataset.88a62173.json`, `dataset.9dfd6313.json`, `dataset.d23f8c26.json`,
@@ -1110,7 +1133,7 @@ cell of its panel that a figure leaves empty.
 The solver measures `volume` from the object's cells but cannot measure these
 lists.
 
-The other twenty-eight datasets, the four genesis datasets among them, have no
+The other twenty-nine datasets, the four genesis datasets among them, have no
 validation rule, because a check there would state no such assumption. At the
 user's request, a dataset never gets a rule merely to have one. A check that
 could never fail is left out: the solver measures `x`, `y`, `width`, `height`
@@ -1124,7 +1147,7 @@ for an object of another kind, which otherwise keeps its input state or, as
 transforms each object on its own needs no relation between objects, and a
 property that no rule reads needs no bound.
 
-`dataset.27a28665.json`, one of the twenty-eight, has a kind validation
+`dataset.27a28665.json`, one of the twenty-nine, has a kind validation
 instead, since 24-Dec-2026. It is the second step of the user's idea to
 verify a description without its pixels, begun on this dataset, as the first
 step was: the model says what an object has, the rules decide what it
@@ -1196,7 +1219,7 @@ neither. The second holds a band to what the solver measures, so an object
 that is said to be one piece and is not is refused as well. The dataset's
 paragraph below says which mistakes the two rules find.
 
-`dataset.b1948b0a.json`, one of the twenty-eight, has a kind validation between
+`dataset.b1948b0a.json`, one of the twenty-nine, has a kind validation between
 its selections and its transformation:
 
 ```nuc
@@ -1282,13 +1305,13 @@ implementation that names its kind passes it as a bare word, as in
 well, as in
 `$Object.kind is l2404` and `$Object.kind is unknown`, and both branches of the
 conditional value in `dataset.746b3537.json`, `dataset.4c4377d9.json`,
-`dataset.49d1d64f.json`, `dataset.88a62173.json`, `dataset.a79310a0.json` and
-`dataset.6f8cd79b.json`, all three in `dataset.d511f180.json`,
-`dataset.9dfd6313.json`, `dataset.d23f8c26.json`, `dataset.f76d97a5.json`,
-`dataset.3618c87e.json`, `dataset.662c240a.json`, `dataset.f2829549.json`,
-`dataset.67385a82.json` and `dataset.7b7f7511.json` and all four in
-`dataset.d4469b4b.json` are bare words, which [NUC 94](../docs/nuc-0094.md)
-reads.
+`dataset.49d1d64f.json`, `dataset.88a62173.json`, `dataset.a79310a0.json`,
+`dataset.6f8cd79b.json` and `dataset.a416b8f3.json`, all three in
+`dataset.d511f180.json`, `dataset.9dfd6313.json`, `dataset.d23f8c26.json`,
+`dataset.f76d97a5.json`, `dataset.3618c87e.json`, `dataset.662c240a.json`,
+`dataset.f2829549.json`, `dataset.67385a82.json` and `dataset.7b7f7511.json` and
+all four in `dataset.d4469b4b.json` are bare words, which
+[NUC 94](../docs/nuc-0094.md) reads.
 Only the default of the `kind` parameter keeps its
 quotes, `kind: str = 'default'`: accepted Nucleoid takes only a literal as a
 parameter default and rejects the bare `kind: str = default` with
@@ -1296,8 +1319,8 @@ parameter default and rejects the bare `kind: str = default` with
 exception is the error message that a validation rule or a kind validation
 throws, whose text holds spaces and double braces that no bare word can
 spell. `dataset.d511f180.json`, `dataset.a79310a0.json`,
-`dataset.d4469b4b.json` and `dataset.6f8cd79b.json` have neither, so their code
-holds no quote.
+`dataset.d4469b4b.json`, `dataset.6f8cd79b.json` and `dataset.a416b8f3.json`
+have neither, so their code holds no quote.
 `static\src\lib\nucleoid.ts` passes no syntax flag: the runtime reads `is`
 assignments without one since `d945213`, which removed the opt-in syntax
 options, so the solver needs that runtime or later. An older runtime reads
@@ -3960,6 +3983,81 @@ drawn. Of the 1,100 sets of several colors, 970 are not drawn, the three whole
 pictures among them, 22 are refused, and 108 are drawn wrong, because their
 cells fill their box or number as many as its rows and its columns. `agentic`
 refuses all 1,100, since a set has more than the one color it names.
+
+`dataset.a416b8f3.json` annotates the three original training pairs from
+`data\training\a416b8f3.json`, in order, followed by its test pair, in the
+single canonical `dataset\dataset.a416b8f3.json`, four picture instances in
+total, one per pair. Every input and output retains its original canvas, colors,
+positions, and zero cells: 3 by 3, 4 by 3, and 4 by 4, rows by columns, in the
+training inputs and 5 by 4 in the test input, and as many rows but twice as many
+columns in each output. Each input shows one picture of two to five colors with
+empty cells around it, and each output shows the whole grid twice, side by side.
+Each object is that whole picture, every nonzero cell of its grid, the figure
+seen first, and since the grid is repeated as one, no finer object is needed.
+Either half of an output could be the grid as it is, its left-right or
+top-bottom mirror image, or its half turn. Of these 16 ways to set two grids
+side by side, only this one reproduces any training output. The grid is repeated
+and not the box of its picture, because the empty bottom row of the first
+training pair returns in its output. The pairs leave open whether the second
+picture stands the grid's width or the picture's own width further to the right,
+because every picture is as wide as its grid. The rules take the grid's width,
+which repeats a picture beside an empty column together with that column. The
+class takes no `kind`. It takes only the standard entries `x`, `y`, `width`,
+`height`, `orientation`, and `volume`, with no color, parts list, or canvas
+size, because the picture's cells travel in its masks, as in
+`occ9694c27f26 is Object(x=0, y=0, width=3, height=2, orientation=0, volume=4)`
+for the first training input. The rules decide the kind from the column in which
+the picture ends, in the one statement that the paragraphs on kinds above show:
+`l9100` is a single shape, as in `dataset.28bf18c6.json`, whose outputs also
+show a shape twice. One case, `if $Object.kind is l9100:`, turns the picture
+into the figure that the two pictures form. `$Object.repeat_count is 2` gives
+their number, under the name that `dataset.28bf18c6.json` uses.
+`$Object.width is $Object.width@first + canvas_width` makes the figure one
+canvas width wider than the picture, because the second picture stands that far
+to the right of the first, and
+`$Object.volume is $Object.volume@first * $Object.repeat_count` counts the cells
+of both. The count has to be stated: without it, the output state could also be
+that of a picture beside its mirror image, as in `dataset.6d0aefbc.json`. A
+direction does not, because the two pictures are alike and form the same figure
+whichever of them was there first. A last case, `if $Object.kind is not l9100:`
+with the body `$Object.volume is 0`, leaves any other object no cell, so it is
+not drawn. It does not ask for `is unknown` because an implementation that
+leaves out `x` or the width gives the kind `null`. No pair holds such an object.
+Each object is repeated on its own, so no population operation appears. The
+rules create two properties, `kind` and `repeat_count`, and leave `x`, `y`,
+`height`, and `orientation` unchanged. Native snapshots start with the pair's
+`canvas_width` and `canvas_height`, and output snapshots are captured with the
+pair's implementation followed by `Object[:]`. Input masks retain each pair's
+full input canvas and output masks the complete output; with one object per
+grid, each mask equals its pair's grid, and merging them reproduces each pair's
+input and output. `output_canvas` is `EXACT`: the composed canvas starts at the
+input's dimensions and grows right to hold the figure, as in
+`dataset.6d0aefbc.json`. `FIT` would crop the empty bottom row of the first
+training output. Orientation is 0 in both states, because a picture is neither a
+line, a corner, nor a chevron and is not turned. The objects, the deciding
+properties, the rules, and the canvas mode were fixed from the training pairs
+before the test pair was read, and the same rules annotate it. The kinds are
+bare words, and with neither a class default nor an error message the code holds
+no quote.
+
+The dataset has no validation rule, because its rules assume nothing that a
+correctly measured object can break. Each object is repeated in its own place,
+so it does not matter how a grid is divided into objects. Offline, all 892 ways
+to divide the first two training pictures and 500 random ways to divide the
+third gave the right output. So did the three pictures when they were turned and
+set on wider canvases, 216 grids in all, 192 of them with an empty column beside
+the picture. The rules were also run on 142 descriptions of the three pictures
+with something wrong: a number or the orientation, the width and the height
+swapped, one property left out, a kind named, the canvas given as the box, or
+the picture left out, described twice, or cut into its colors, one-color pieces,
+rows, columns, halves, or cells. They refuse none, because no rule throws. Of
+the 142, 54 still give the right output: all 24 with a wrong or missing
+orientation, which no rule reads, all 21 cuts, the 6 that name a kind, and the 3
+that describe the picture twice. Another 20 draw nothing, among them all 10 with
+a wrong or missing `x`. The other 68 give the picture a wrong size, a wrong row,
+or no size or place at all. `agentic` refuses 59 of these by measuring the
+picture's cells. The last 9 leave out the height, the volume, or `y`: the first
+two change no drawing, and it refuses the missing `y` on the test input.
 
 `dataset.a79310a0.json` annotates the three original training pairs from
 `data\training\a79310a0.json`, in order, followed by its test pair, in the
