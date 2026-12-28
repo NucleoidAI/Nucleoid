@@ -55,13 +55,18 @@ Nucleoid is a superset of programming languages for defining logic. Nucleoid bui
 **Socrates is mortal because every human is**
 
 ```nuc
+# There is a Human type
 class Human(this.name)
 
-every Human is mortal
+# Every Human is mortal
+$Human is mortal
 
+# socrates is a Human whose name is "Socrates"
 socrates = Human("Socrates")
 
+# is socrates mortal?
 socrates.mortal
+
 # return: true
 ```
 
