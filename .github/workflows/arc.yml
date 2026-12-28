@@ -27,7 +27,7 @@ on:
           - with loop
           - without loop
       reasoning:
-        description: Model reasoning, chain of thought (agentic only)
+        description: Model reasoning (agentic only)
         type: boolean
         default: false
 
