@@ -15,11 +15,7 @@
 
 <br/>
 
-Nucleoid is a logic language. You state what is true, as facts, rules and
-constraints, and the runtime keeps it true. When a fact changes, everything that
-follows from it is updated. When a change would break a constraint, it is
-undone. You can ask why something holds, or what would be different if something
-else were true.
+Nucleoid is a superset of programming languages for defining logic. Nucleoid builds a world model around objects and connects things with logic. The runtime uses these relationships to perform deterministic reasoning as the world model evolves.
 
 <br/>
 
@@ -27,20 +23,20 @@ else were true.
   <table>
     <tr>
       <td align="center" width="240">
-        <img width="100" height="100" alt="" src="https://github.com/user-attachments/assets/f1a2e2b8-8add-4c89-916c-f4099eb7725c" />
+        <img width="100" alt="" src="https://github.com/user-attachments/assets/f1a2e2b8-8add-4c89-916c-f4099eb7725c" />
       </td>
       <td align="center" width="240">
-        <img width="100" height="100" alt="" src="https://github.com/user-attachments/assets/a11eb814-40c7-4d01-b428-039562ab3ec5" />
+        <img width="100" alt="" src="https://github.com/user-attachments/assets/a11eb814-40c7-4d01-b428-039562ab3ec5" />
       </td>
       <td align="center" width="240">
-        <img width="100" height="100" alt="" src="https://github.com/user-attachments/assets/37a41a5e-8373-4db4-a436-2bf215a7300b" />
+        <img width="100" alt="" src="https://github.com/user-attachments/assets/37a41a5e-8373-4db4-a436-2bf215a7300b" />
       </td>
     </tr>
     <tr>
       <td align="center">
         <b>Syntax for LLMs</b>
         <br />
-        Minimal syntax, built for models.
+        Minimal token representation
       </td>
       <td align="center">
         <b>World Models</b>
