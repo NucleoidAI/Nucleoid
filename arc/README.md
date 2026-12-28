@@ -693,7 +693,7 @@ constructor argument may hold a single item, as the `joints` of the first piece
 of every chain in `dataset.234bbc79.json`, or none, as the `holes` of the wall
 in `dataset.f2829549.json`.
 
-This paragraph holds for thirty-five of the 68 datasets; the next ones describe
+This paragraph holds for thirty-five of the 69 datasets; the next ones describe
 `dataset.27a28665.json`, `dataset.746b3537.json`, `dataset.b1948b0a.json`,
 `dataset.4c4377d9.json`, `dataset.49d1d64f.json`, `dataset.d511f180.json`,
 `dataset.88a62173.json`, `dataset.9dfd6313.json`, `dataset.a79310a0.json`,
@@ -704,8 +704,8 @@ This paragraph holds for thirty-five of the 68 datasets; the next ones describe
 `dataset.234bbc79.json`, `dataset.bc1d5164.json`, `dataset.1b2d62fb.json`,
 `dataset.46442a0e.json`, `dataset.8d5021e8.json`, `dataset.62c24649.json`,
 `dataset.7fe24cdd.json`, `dataset.d13f3404.json`, `dataset.bdad9b1f.json`,
-`dataset.1e0a9b12.json`, `dataset.67e8384a.json` and `dataset.6430c8c4.json`,
-whose rules select the kind.
+`dataset.1e0a9b12.json`, `dataset.67e8384a.json`, `dataset.6430c8c4.json` and
+`dataset.99b1bc43.json`, whose rules select the kind.
 Every class takes `kind: str = 'default'` first. The constructor starts with
 `this.kind is kind`, then assigns `x`, `y`, `width`, `height`, `orientation`,
 `volume` and any descriptive properties in parameter order. The default names
@@ -1261,12 +1261,29 @@ $Object.kind is l9100 if $Object.volume@first + $Object.holes.length is canvas_w
 `l9100` is a figure, whose cells and `holes` fill one panel, and `l3058` is the
 wall, a horizontal line as in `dataset.bdad9b1f.json`, here from the left edge
 to the right edge. As in `dataset.f2829549.json`, the statement holds the number
-of holes, which the solver cannot measure, against the volume, which it can. No
-other dataset selects its kinds by rule.
+of holes, which the solver cannot measure, against the volume, which it can.
+
+`dataset.99b1bc43.json`, of the same day, selects two kinds by place. Its grids
+are laid out like those of `dataset.6430c8c4.json`, but its objects list their
+own cells instead of holes. Such a list is as long as the volume for every
+object, so it tells no figure from the wall. The place does, in the statement of
+`dataset.d23f8c26.json` turned on its side:
+
+```nuc
+$Object.kind is l9100 if (canvas_height - 1) / 2 not in $Object.y@first..<$Object.y@first + $Object.height@first else l3058 if $Object.height@first is 1 else unknown
+```
+
+`l9100` is a figure, which lies above or below the grid's middle row, and
+`l3058` is the wall, which lies in it. An object that reaches across that row,
+such as both figures described as one, is neither, so it stays `unknown`. The
+place and the height are read with `@first` because the transformation rewrites
+them. A grid with an even number of rows has no middle one, so every object on
+it is a figure, as most of the solver's synthesized copies are. No other dataset
+selects its kinds by rule.
 
 A dataset has a validation rule only when its transformation depends on an
-assumption that a correctly measured object can still break. Thirty-three of the
-68 datasets have one. It opens their `declarations` as a class-level `if`
+assumption that a correctly measured object can still break. Thirty-four of the
+69 datasets have one. It opens their `declarations` as a class-level `if`
 without a kind guard and throws when an input object breaks the assumption; only
 in `dataset.746b3537.json`, `dataset.4c4377d9.json`, `dataset.49d1d64f.json`,
 `dataset.88a62173.json`, `dataset.9dfd6313.json`, `dataset.d23f8c26.json`,
@@ -1274,9 +1291,9 @@ in `dataset.746b3537.json`, `dataset.4c4377d9.json`, `dataset.49d1d64f.json`,
 `dataset.f2829549.json`, `dataset.67385a82.json`, `dataset.7b7f7511.json`,
 `dataset.94f9d214.json`, `dataset.8e5a5113.json`, `dataset.234bbc79.json`,
 `dataset.bc1d5164.json`, `dataset.1b2d62fb.json`, `dataset.bdad9b1f.json`,
-`dataset.1e0a9b12.json` and `dataset.6430c8c4.json` does it follow the rules
-that settle the kind, and all of these but the first, the fourth and the ninth
-test the kind as well.
+`dataset.1e0a9b12.json`, `dataset.6430c8c4.json` and `dataset.99b1bc43.json`
+does it follow the rules that settle the kind, and all of these but the first,
+the fourth, the ninth and the last test the kind as well.
 For example, a block must reach the edge that its mirror image lies against:
 
 ```nuc
@@ -1284,7 +1301,7 @@ if $Object.x + $Object.width@first is not canvas_width:
     throw 'Object {{$Object.id}} must reach the right edge of the canvas'
 ```
 
-The thirty-three rules state assumptions of three sorts. The first is a relation
+The thirty-four rules state assumptions of three sorts. The first is a relation
 between objects: `dataset.4c4377d9.json` requires a block and
 `dataset.49d1d64f.json` a picture to be the only object on its canvas,
 `dataset.746b3537.json` all bands to start in one row or one
@@ -1313,10 +1330,10 @@ object that lies in one corner of the canvas, clear of its middle row and middle
 column, and `dataset.dae9d2b5.json` a figure no wider than half of the canvas.
 The third is a descriptive list that a rule reads: `dataset.25d8a9c8.json`,
 `dataset.5582e5ca.json` and `dataset.6e02f1e3.json` require one entry of
-`parts` per input cell, `dataset.0520fde7.json` and `dataset.44f52bb0.json` one
-entry of `points`, and `dataset.f2829549.json`, `dataset.94f9d214.json`,
-`dataset.1b2d62fb.json` and `dataset.6430c8c4.json` one entry of `holes` for
-each cell of its panel that a figure leaves empty.
+`parts` per input cell, `dataset.0520fde7.json`, `dataset.44f52bb0.json` and
+`dataset.99b1bc43.json` one entry of `points`, and `dataset.f2829549.json`,
+`dataset.94f9d214.json`, `dataset.1b2d62fb.json` and `dataset.6430c8c4.json` one
+entry of `holes` for each cell of its panel that a figure leaves empty.
 The solver measures `volume` from the object's cells but cannot measure these
 lists.
 
@@ -1499,9 +1516,9 @@ all three in `dataset.d511f180.json`, `dataset.9dfd6313.json`,
 `dataset.d23f8c26.json`, `dataset.f76d97a5.json`, `dataset.3618c87e.json`,
 `dataset.662c240a.json`, `dataset.f2829549.json`, `dataset.67385a82.json`,
 `dataset.7b7f7511.json`, `dataset.8e5a5113.json`, `dataset.1b2d62fb.json`,
-`dataset.bdad9b1f.json` and `dataset.6430c8c4.json` and all four in
-`dataset.d4469b4b.json` are bare words, which [NUC 94](../docs/nuc-0094.md)
-reads.
+`dataset.bdad9b1f.json`, `dataset.6430c8c4.json` and `dataset.99b1bc43.json` and
+all four in `dataset.d4469b4b.json` are bare words, which
+[NUC 94](../docs/nuc-0094.md) reads.
 Only the default of the `kind` parameter keeps its
 quotes, `kind: str = 'default'`: accepted Nucleoid takes only a literal as a
 parameter default and rejects the bare `kind: str = default` with
@@ -1561,19 +1578,19 @@ cropped to the nonzero bounding box of their content. `dataset.0520fde7.json`,
 `dataset.1b2d62fb.json`, `dataset.234bbc79.json`, `dataset.27a28665.json`,
 `dataset.28bf18c6.json`, `dataset.44f52bb0.json`, `dataset.6430c8c4.json`,
 `dataset.662c240a.json`, `dataset.746b3537.json`, `dataset.7b7f7511.json`,
-`dataset.88a62173.json`, `dataset.94f9d214.json`, `dataset.9af7a82c.json`,
-`dataset.bc1d5164.json`, `dataset.d4469b4b.json`, `dataset.d631b094.json`,
-`dataset.dae9d2b5.json`, `dataset.f2829549.json`, and `dataset.fafffa47.json`
-are `FIT`; the other datasets are `EXACT`. Each output of
-`dataset.0520fde7.json`, `dataset.1b2d62fb.json`, `dataset.6430c8c4.json`,
-`dataset.94f9d214.json`, `dataset.f2829549.json` and `dataset.fafffa47.json` is
-one panel of its input, and each output of `dataset.88a62173.json` one quarter.
-`FIT` frames these only when the drawn cells reach all four edges of the panel
-or the quarter, as their paragraphs describe. Each output of
-`dataset.234bbc79.json` keeps the rows of its input, so `FIT` frames it only
-when the closed chain reaches both the top row and the bottom row. Each output
-of `dataset.bc1d5164.json` is 3 by 3, so `FIT` frames it only when the closed
-figures reach all four of its edges.
+`dataset.88a62173.json`, `dataset.94f9d214.json`, `dataset.99b1bc43.json`,
+`dataset.9af7a82c.json`, `dataset.bc1d5164.json`, `dataset.d4469b4b.json`,
+`dataset.d631b094.json`, `dataset.dae9d2b5.json`, `dataset.f2829549.json`, and
+`dataset.fafffa47.json` are `FIT`; the other datasets are `EXACT`. Each output
+of `dataset.0520fde7.json`, `dataset.1b2d62fb.json`, `dataset.6430c8c4.json`,
+`dataset.94f9d214.json`, `dataset.99b1bc43.json`, `dataset.f2829549.json` and
+`dataset.fafffa47.json` is one panel of its input, and each output of
+`dataset.88a62173.json` one quarter. `FIT` frames these only when the drawn
+cells reach all four edges of the panel or the quarter, as their paragraphs
+describe. Each output of `dataset.234bbc79.json` keeps the rows of its input, so
+`FIT` frames it only when the closed chain reaches both the top row and the
+bottom row. Each output of `dataset.bc1d5164.json` is 3 by 3, so `FIT` frames it
+only when the closed figures reach all four of its edges.
 
 [`dataset.pdf`](dataset.pdf) shows every instruction dataset for reading.
 Its contents pages list each dataset's `output_canvas`, pair and instance
@@ -3226,11 +3243,11 @@ the holes that every figure has. The case then introduces `fill_color` as 3 and
 gives both figures the bounding box and the number of these points. The box
 needs no callback: in `$Object.x is min of $Object.points[:, 0]`, the subscript
 `[:, 0]` of [NUC 180](../docs/nuc-0180.md) takes the column of every point, and
-`min of` from [NUC 75](../docs/nuc-0075.md) the least of them. The five other
-datasets with such a box use a callback, as in
-`$Object.points.min(point => point[0])` of `dataset.1b2d62fb.json`, which gives
-the same states here. The `else` holds `$Object.volume is 0`, so neither the
-wall nor an `unknown` object is drawn.
+`min of` from [NUC 75](../docs/nuc-0075.md) the least of them.
+`dataset.99b1bc43.json` spells its box the same way. The five older datasets
+with such a box use a callback, as in `$Object.points.min(point => point[0])` of
+`dataset.1b2d62fb.json`, which gives the same states here. The `else` holds
+`$Object.volume is 0`, so neither the wall nor an `unknown` object is drawn.
 
 The rules create three properties, `kind`, `points`, and `fill_color`, leave
 only `orientation` unchanged, and give the same states in every order of the
@@ -4802,6 +4819,119 @@ The validation rule
 requires one region per input color. Splitting a color across regions
 would change the volume comparison. The rule uses input colors because
 several regions may legitimately turn 5.
+
+`dataset.99b1bc43.json` annotates the four original training pairs from
+`data\training\99b1bc43.json`, in order, followed by its test pair, in the
+single canonical `dataset\dataset.99b1bc43.json`, fifteen instances in total,
+three per pair. Every input retains its original 9 by 4 canvas, 9 rows of 4
+columns, and every output its original 4 by 4 canvas, with their colors,
+positions, and zero cells. The grids are laid out like those of
+`dataset.6430c8c4.json`: each input shows two 4 by 4 panels, one above the
+other, with a color-4 wall between them, the canvas's middle row. The upper
+panel holds a color-1 figure and the lower one a color-2 figure. Each output is
+one panel: it lays the lower panel over the upper one and paints color 3 every
+cell that exactly one of the two figures covers, while every other cell is 0.
+The training pairs settle this. Of 1,024 explanations, each panel turned or
+mirrored in any of 8 ways, combined with each of the 16 ways to paint a cell by
+which of the two figures cover it, only this one gives all four outputs, and no
+other gives more than one. Sliding one whole figure over the other and merging
+the masks, the big picture of this change, falls short: merging only adds cells,
+so it gives every cell that either figure covers and never tells which ones both
+cover. Each object therefore also lists its own cells, as in
+`dataset.0520fde7.json`, while it stays a whole figure. The objects are the
+upper figure, the wall, and the lower figure, listed from top to bottom, each
+figure with all the cells of its panel, whether or not they touch. Nothing finer
+is needed: single cells as objects give the same outputs, but take 18 to 26
+objects per training pair where three are enough. The whole grid as one object
+gives them too, but only as a list of cells that names neither figure.
+
+The class takes no `kind`. It takes `x`, `y`, `width`, `height`, `orientation`,
+and `volume`, then `points` as its only descriptive property: the
+`[column, row]` places of the object's cells, in reading order, counted from the
+corner of the grid like `x` and `y`. In the first training pair, the lower
+figure is
+`o737f8570126f is Object(x=0, y=5, width=4, height=4, orientation=0, volume=8, points=[[1, 5], [3, 5], [3, 6], [0, 7], [3, 7], [0, 8], [1, 8], [2, 8]])`.
+`dataset.6430c8c4.json` lists the holes of its figures instead, because its
+outputs show the cells that both leave empty. Holes would give the right outputs
+here as well, but a hole that only one figure has is a cell of the other one, so
+each figure would draw the other's cells. The rules decide the kind from the
+place and the height, in the statement that the paragraphs on kinds above show.
+The transformation is one `if $Object.kind is l9100:` with an `else`. Its first
+statement,
+`$Object.points is $Object.points@first.map(point => [point[0], point[1] % ((canvas_height + 1) / 2)])`,
+slides the lower panel up over the upper one, by a panel and the wall. The
+second introduces `unshared` as
+`those point in $Object.points: exactly 1 figure in Object: point in figure.points`,
+the cells that a figure shares with no other: the counting quantifier of
+[NUC 176](../docs/nuc-0176.md) asks for exactly one object on the place, which
+can only be the figure itself. It needs no guard for the wall, whose cells stay
+in the middle row, below the panel that the figures now share. The case then
+introduces `fill_color` as 3 and gives each figure the bounding box and the
+number of its unshared cells, with the box spelled as in
+`dataset.6430c8c4.json`. So each figure draws only what is its own, and no cell
+is drawn twice. A figure that lies wholly inside the other keeps no cell and is
+not drawn, although no pair shows one. The `else` holds `$Object.volume is 0`,
+so neither the wall nor an `unknown` object is drawn.
+
+The rules create three properties, `kind`, `unshared`, and `fill_color`, leave
+only `orientation` unchanged, and give the same states in every order of the
+rules and of the objects, with the rules declared before or after them. Native
+snapshots start with the pair's `canvas_width` and `canvas_height`, and output
+snapshots are captured with all of the same pair's implementations together,
+followed by `Object[:]`, because each figure reads the cells of the other. Input
+masks retain each pair's full-size input canvas and output masks the complete
+output, each padded with `0` outside its object. The wall's output mask is
+empty, and merging the masks reproduces each pair's input and output. The upper
+and the lower figure keep 2 and 4, 1 and 5, 6 and 2, and 2 and 7 cells in the
+training pairs, and 6 and 4 in the test pair. `output_canvas` is `FIT`, because
+each output is one panel, smaller than the input canvas that `EXACT` keeps. The
+kept cells reach all four edges of the panel in every pair but the first, whose
+output has two empty rows on top, so neither mode frames that one, as in
+`dataset.0520fde7.json`. Orientation is 90 for the wall, a horizontal line
+without a head, and 0 for every figure, a pattern that is neither a line, a
+corner, nor a chevron. No rule derives a direction for the cells that a figure
+keeps, although the shape convention would read the two of the upper figure in
+the first training pair as a line that falls to the right, 135. The objects, the
+deciding properties, the rules, and the canvas mode were fixed from the training
+pairs before the test pair was read, and the same rules annotate it. The kinds
+are bare words and the class has no default, so the message of the validation
+rule is the dataset's only quote.
+
+The validation rule
+`if $Object.points@first.length is not $Object.volume@first:` follows the rule
+that decides the kind and triggers
+`throw 'Object {{$Object.id}} must have one point per input cell'`. It is that
+of `dataset.0520fde7.json`, with `points` read at `@first` as well, because a
+rule moves them. The solver measures the volume but not the list, and a point
+too few or too many usually changes the output. No rule refuses an object that
+reaches across the wall, such as both figures described as one: it stays
+`unknown` and is not drawn. The wall's own synthesized copy can be such an
+object, because the solver moves each object a cell right and down and turns it
+by a quarter. The copies of the third training pair stand on 11 rows, where the
+turned wall crosses the middle one and only the two figures are drawn. Those of
+the other training pairs stand on 10 rows, which have no middle one. There all
+three count as figures, and the lower one lands between two rows, so the solver
+leaves it out and validates the other two. No copy raises an error. Offline, the
+rules were run on 544 divisions of the training grids into objects, 500 of them
+random and the others plain ones, such as the rows, the columns, the pieces that
+touch, or the single cells, with each object described by its own cells. They
+give the right output for the 276 in which no object reaches across the wall. A
+figure may be cut in any way, because a place counts once for each panel that
+covers it. For the other 268, they draw nothing in 151 and a wrong picture in
+117. A rule that refused such an object only beside a wall, as that of
+`dataset.d23f8c26.json` does beside a middle column, would spare the copies but
+catch only 33 of the 268. The rules were also run on 498 descriptions of the
+twelve training objects with one thing wrong, up to 24 of each of 35 sorts,
+drawn at random: a number, the orientation, or the points, two numbers swapped,
+one property left out, a kind named, the canvas given as the box, or an object
+left out, described twice, cut into its pieces, or joined with another. They
+refuse 137, of which 102 pass the solver's measuring, and 215 still give the
+right output. Another 4, which join the two figures, draw nothing. The other 142
+give a wrong picture, against 215 without the validation rule. `agentic` refuses
+29 of them by measuring the cells, and its training checks notice all but 11 of
+the rest. In those 11, a point in a wrong place leaves every box and every
+volume as it was. The test input has no output to compare with, so there it
+would miss any point in a wrong place, and a figure whose height is left out.
 
 `dataset.9af7a82c.json` annotates the four original training pairs from
 `data\training\9af7a82c.json`, followed by its test pair, nineteen region
