@@ -44887,7 +44887,9 @@ assert(solo.map(s -> s.node), ["alone"])
   UTF-8:
   `nucleoid: interactive input failed: stream did not contain valid UTF-8`.
   As in the bare session, the errors and failed assertions of the
-  session's submissions do not change it.
+  session's submissions do not change it, unless
+  [`.bail on`](#interactive-bail-on-error) makes the line REPL stop at one
+  of them, with status 1.
 - **No source.** `nucleoid -i`, with neither a file nor an inline text, opens
   the session exactly as `nucleoid` does, with the same options and the
   same output, so `nucleoid -i --plain` is `nucleoid --plain`.
@@ -45213,7 +45215,9 @@ assert(solo.map(s -> s.node), ["alone"])
   `ReferenceError: missing is not defined (line 3, column 1)`. After
   [`.errors json`](#interactive-json-diagnostics) their records name the
   path as given as their `source`. They do not end the session or change
-  its exit status, as an input's errors do not.
+  its exit status, as an input's errors do not, unless
+  [`.bail on`](#interactive-bail-on-error) makes the line REPL stop at
+  them, with status 1.
 - **Unreadable files.** A file that cannot be read, or whose bytes are not
   UTF-8, runs nothing and changes nothing. The command reports
   `nucleoid: cannot read <path>: <reason>`, the message the command line
@@ -45773,6 +45777,134 @@ assert(solo.map(s -> s.node), ["alone"])
   No syntax, keyword, lexer token, built-in, command-line option, library
   API or dependency is added, and everything that the binary prints outside
   an interactive session stays as it is.
+
+## Interactive bail on error
+
+- [NUC 284](docs/nuc-0284.md) adds the `.bail` command to the line REPL.
+  After `.bail on`, the session ends at the first input or command that
+  reports an error, right after it has printed everything that it prints,
+  and exits with status 1. `.bail off` lets the session go on after errors
+  again, and a bare `.bail` turns the setting off when it is on and on when
+  it is off. The full-screen workspace does not have the command.
+- **The setting.** Stopping at the first error is a setting of the line
+  REPL, as `.json` and `.graph` are, not of the runtime. Every session
+  starts with it off, the session after `-i` included, and no
+  command-line option sets it. The setting applies from the next input or
+  command on, until `.bail` changes it again. It holds however the line
+  REPL reads its input: from a pipe or a file, and from a person typing at
+  a terminal under `--plain`.
+- **Replies.** `.bail on` replies `bail on.` and `.bail off` replies
+  `bail off.`, also when the setting already was so, and a bare `.bail`
+  replies with the setting that it leaves. The line REPL prints the reply
+  on standard output, as it prints those of `.json`, `.graph`, `.trace`,
+  `.steps`, `.now` and `.errors`, in plain text whatever `.json` says, and
+  no graph follows it.
+- **What stops the session.** While the setting is on, the session ends at
+  the first input or command that reports an error on standard error:
+  - an input that does not compile, or whose run ends in an error, such as
+    `ReferenceError: missing is not defined (line 1, column 1)`, a thrown
+    value, the error of a rule or `Step limit exceeded`;
+  - an input whose result cannot be rendered, as
+    `TypeError: Converting circular structure to JSON` reports for a
+    circular structure;
+  - an input whose assertions fail, such as `assert(1, 2)`, which prints
+    its result and then `assertion failed: expected 2, got 1`;
+  - a `.load` whose file cannot be read, does not compile, fails or has
+    failed assertions, and `.load` without a path;
+  - a `.save` that cannot write its file, and `.save` without a path;
+  - an unknown command, such as
+    `Unknown command '.undox'. Type .help for commands.`;
+  - every usage error of a command, such as `Usage: .json [on|off]`,
+    `Usage: .trace [on|off]`, `Usage: .steps [N|off]`,
+    `Usage: .now [TIME|off]`, `Usage: .errors [human|json]` and `.bail`'s
+    own `Usage: .bail [on|off]`;
+  - the multi-line block that the end of the input runs, when it reports
+    an error.
+
+  Each of these prints exactly what it prints with the setting off, in the
+  same order: an input's result on standard output or its error on
+  standard error, in the format that
+  [`.errors`](#interactive-json-diagnostics) sets and with the trace that
+  [`.trace`](#interactive-error-trace-toggle) sets, then the graph that
+  `.graph on` adds, on standard output, then, on standard error, every
+  failed assertion that ran, those of a failed input included. Only then
+  does the session end: it reads no further line, prints nothing more, not
+  even the next prompt, and exits with status 1. A failed input or `.load`
+  has rolled back, as it always does, and the stop itself changes and
+  writes nothing.
+- **What does not stop it.** An input or command that reports no error
+  never stops the session, whatever it prints on standard output: a
+  result, a reply such as `Nothing to undo.`, and the output of `.help`,
+  `.state` and `.dot`. Neither does the line editor's own message
+  `nucleoid: cannot record history: <reason>`, which tells that the editor
+  could not keep a line in its history and reports no failure of the input
+  or command, which runs as it does without it, nor a `^C`, which drops the
+  pending input. Errors reported while the setting is off never count, so
+  `.bail on` after an error does not end the session, and neither do the
+  errors of the run that `-i` performs before the session.
+- **Exit status.** A session that stops at an error exits with status 1.
+  Every other session keeps its status: 0 when it ends at the end of its
+  input or with `.exit` or `.quit`, with the setting on or off, and 1 when
+  the session itself fails. An invocation with `-i` whose run fails still
+  exits with status 1, and one whose run succeeds exits with the session's
+  status, as
+  [interactive sessions after runs](#interactive-sessions-after-runs)
+  specifies.
+- **Session history.** `.bail` changes neither the state, nor the graph,
+  nor the program that `.save` writes, and it makes no undo step: `.undo`
+  right after it undoes the input before it, and it keeps the steps that
+  `.redo` can bring back. `.clear`, `.undo`, `.redo`, `.load` and `.save`
+  keep the setting, and the input history keeps the line, as it keeps
+  every command.
+- **Spelling.** `.bail` takes `on`, `off` or nothing. Whitespace around the
+  command and between it and its argument is ignored, as in
+  `  .bail   on  ` or with a tab between them. Any other argument, as in
+  `.bail yes`, `.bail ON` or `.bail on off`, makes the usage error
+  `Usage: .bail [on|off]`, which leaves the setting as it was and, like
+  every usage error, stops a session whose setting is on. As for `.json`,
+  `.graph` and `.trace`, the line REPL takes every command line that begins
+  with `.bail` as the command, so `.bailon` sets it on, and `.bailx` and
+  `.bail:on` make the usage error. Commands are case-sensitive, so `.Bail`
+  and `.BAIL on` are unknown commands. While a multi-line block is pending,
+  a `.bail` line belongs to the block, as every command line does. A
+  `.bail` line in a file that `.load` or `-i` runs is source, a syntax
+  error. `bail` stays an ordinary name in programs.
+- **The workspace.** The full-screen workspace has no `.bail`: a person who
+  reads each result as it appears decides what follows an error, and the
+  workspace ends when it is quit. A workspace input whose first word is
+  `.bail` stays an unknown command, such as
+  `Unknown command '.bail on'. Type .help for commands.`, shown as an error,
+  and the workspace's help and completion stay as they are.
+- **Examples.**
+  - `.bail on` replies `bail on.`, `x = 1` prints `1`, and `missing` prints
+    `ReferenceError: missing is not defined (line 1, column 1)` on standard
+    error. The session ends there with status 1 and reads none of the
+    lines that follow.
+  - After `.bail on`, `assert(1, 2); assert(3, 4)` prints `null` on
+    standard output, then `assertion failed: expected 2, got 1` and
+    `assertion failed: expected 4, got 3` on standard error, and the
+    session ends with status 1.
+  - After `.bail on` and `.graph on`, `g = 1` prints `1` and the graph,
+    and `missing` prints its `ReferenceError`, then the graph again, before
+    the session ends.
+  - `missing`, `.bail on`, `ok = 1` and `.exit` print the error, `bail on.`
+    and `1`, and the session ends with status 0: the error came before
+    `.bail on`.
+- **Help.** `.help` lists
+  `.bail [on|off]   Toggle stopping at the first error` right after the
+  `.errors [FORMAT] Set or show the error format, human or json` line in
+  the line REPL, and every other line keeps its text and place.
+- A session that never types `.bail` prints what it printed and exits with
+  the status that it exited with, apart from the line that `.help` gains.
+  In a session that types it, every other input and command prints what it
+  prints in the same session without its `.bail` lines, until the session
+  stops. At the accepted revision every command line of the line REPL that
+  begins with `.bail`, outside a pending block, was an unknown command,
+  such as `Unknown command '.bail on'. Type .help for commands.`, printed on
+  standard error. No syntax, keyword, lexer token, built-in, command-line
+  option, library API or dependency is added, the workspace is unchanged,
+  and everything that the binary prints outside an interactive session
+  stays as it is.
 
 ## Error traces
 

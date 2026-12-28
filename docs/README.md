@@ -173,9 +173,12 @@ lines; see [Interactive JSON diagnostics](#interactive-json-diagnostics).
 
 Use `--plain` for the previous line-oriented REPL. Non-terminal stdin or stdout
 automatically uses that interface, preserving piped input, blank-line/EOF
-submission, JSON output, graph output and command recovery. Running a source
-file is unchanged. The terminal workspace changes no language syntax, runtime
-semantics or generated specification/dataset records.
+submission, JSON output, graph output and command recovery. Only that line
+REPL has `.bail`, whose `.bail on` ends the session at its first error with
+exit status 1; see [Interactive bail on error](#interactive-bail-on-error).
+Running a source file is unchanged. The terminal workspace changes no
+language syntax, runtime semantics or generated specification/dataset
+records.
 
 ---
 
@@ -10759,11 +10762,12 @@ This document is licensed under the Apache License, Version 2.0. See
   [`--error-format`](#json-diagnostics) says, until
   [`.errors`](#interactive-json-diagnostics) changes it.
 - The exit status is 1 when the run fails, whatever the session does, and
-  otherwise the session's, 0 when it ends normally. `-i` without a source
-  opens the session exactly as `nucleoid` does, and with `--check` or
-  `--stdin` it is a usage error with exit status 2: a check runs nothing,
-  and a program read from standard input leaves nothing for the session to
-  read. `--help` lists the option after `--stdin`. The
+  otherwise the session's, 0 when it ends normally and 1 when it fails or
+  stops at an error after [`.bail on`](#interactive-bail-on-error). `-i`
+  without a source opens the session exactly as `nucleoid` does, and with
+  `--check` or `--stdin` it is a usage error with exit status 2: a check
+  runs nothing, and a program read from standard input leaves nothing for
+  the session to read. `--help` lists the option after `--stdin`. The
   [normative contract](../nucleoid.spec.md#interactive-sessions-after-runs)
   gives the output order and exit statuses.
 
@@ -11000,6 +11004,40 @@ This document is licensed under the Apache License, Version 2.0. See
   [normative contract](../nucleoid.spec.md#interactive-json-diagnostics)
   gives the records, the reports that no run pairs with, the spelling in
   each front end and the history.
+
+## Interactive bail on error
+
+- [NUC 284](nuc-0284.md) adds `.bail` to the line REPL. After `.bail on`,
+  the session ends at the first input or command that reports an error,
+  right after everything that it prints, and exits with status 1, so a
+  script piped into `nucleoid --plain` stops where it first goes wrong and
+  its caller sees the failure in the exit status:
+
+  ```text
+  > .bail on
+  bail on.
+  > x = 1
+  1
+  > missing
+  ReferenceError: missing is not defined (line 1, column 1)
+  ```
+
+- `.bail off` lets the session go on after errors again, as every session
+  does when it starts, and a bare `.bail` toggles the setting; each replies
+  `bail on.` or `bail off.`. An error is anything that an input or command
+  reports on standard error: an input's error or failed assertion, a
+  `.load` that fails, a `.save` that cannot write, an unknown command and
+  every usage error, `Usage: .bail [on|off]` included. Results, replies and
+  the errors reported while the setting is off never stop the session, and
+  `.exit` still ends it with status 0.
+- `.bail` changes neither the state nor what
+  [`.save`](#interactive-session-saving) writes, and it is not a step that
+  [`.undo`](#interactive-session-undo) takes back; `.clear`, `.undo`,
+  `.redo` and `.load` keep the setting. It starts off after `-i` too, where
+  a failed run still makes the exit status 1. The full-screen workspace has
+  no `.bail`, and the line REPL's `.help` lists it after `.errors`. The
+  [normative contract](../nucleoid.spec.md#interactive-bail-on-error) gives
+  what stops the session, the order of its last output and the spelling.
 
 ## Error traces
 

@@ -1,4 +1,5 @@
 mod errors;
+mod flow;
 mod now;
 mod save;
 mod steps;
@@ -16,6 +17,7 @@ use super::continuation::Pending;
 use super::diagnostics::{ErrorFormat, InputError, Report};
 use super::{INDENT, Origin, REPL_TAGLINE, REPL_TITLE, ReadError, listing, logic_graph, render};
 pub(super) use errors::{ERRORS, Errors};
+use flow::{Flow, print_error, print_reply};
 pub(super) use now::{NOW, Now};
 pub(super) use save::Save;
 pub(super) use steps::{STEPS, Steps};
@@ -35,6 +37,8 @@ const NOTHING_TO_UNDO: &str = "Nothing to undo.";
 const LOAD: &str = ".load";
 
 const TRACE: &str = ".trace";
+
+const BAIL: &str = ".bail";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Load {
@@ -71,6 +75,18 @@ struct Settings {
     json: bool,
     graph: bool,
     errors: ErrorFormat,
+    bail: bool,
+}
+
+impl Settings {
+    #[must_use]
+    fn stop(self, flow: Flow) -> Option<ExitCode> {
+        match flow {
+            Flow::Continue => None,
+            Flow::Reported => self.bail.then_some(ExitCode::FAILURE),
+            Flow::Exit => Some(ExitCode::SUCCESS),
+        }
+    }
 }
 
 fn file_command<T>(
@@ -139,6 +155,7 @@ pub(super) fn repl(
         json,
         graph,
         errors: ErrorFormat::Human,
+        bail: false,
     };
 
     println!("{REPL_TITLE}");
@@ -158,12 +175,7 @@ pub(super) fn repl(
                 println!("^C");
                 continue;
             }
-            Err(ReadlineError::Eof) => {
-                if !pending.source.trim().is_empty() {
-                    run_interactive(runtime, &mut undo, &pending.source, settings);
-                }
-                return ExitCode::SUCCESS;
-            }
+            Err(ReadlineError::Eof) => return end_of_input(runtime, &mut undo, &pending, settings),
             Err(error) => {
                 eprintln!("nucleoid: interactive input failed: {error}");
                 return ExitCode::FAILURE;
@@ -172,19 +184,33 @@ pub(super) fn repl(
 
         let trimmed = line.trim();
 
-        if pending.source.is_empty() && trimmed.starts_with('.') {
+        let flow = if pending.source.is_empty() && trimmed.starts_with('.') {
             record_history(&mut editor, trimmed);
-            if repl_command(trimmed, runtime, &mut undo, &mut settings) {
-                return ExitCode::SUCCESS;
-            }
-            continue;
-        }
-
-        if let Some(source) = pending.accept(&line) {
+            repl_command(trimmed, runtime, &mut undo, &mut settings)
+        } else if let Some(source) = pending.accept(&line) {
             record_history(&mut editor, source.trim_end());
-            run_interactive(runtime, &mut undo, &source, settings);
+            run_interactive(runtime, &mut undo, &source, settings)
+        } else {
+            Flow::Continue
+        };
+        if let Some(code) = settings.stop(flow) {
+            return code;
         }
     }
+}
+
+fn end_of_input(
+    runtime: &mut Runtime,
+    undo: &mut UndoHistory,
+    pending: &Pending,
+    settings: Settings,
+) -> ExitCode {
+    let flow = if pending.source.trim().is_empty() {
+        Flow::Continue
+    } else {
+        run_interactive(runtime, undo, &pending.source, settings)
+    };
+    settings.stop(flow).unwrap_or(ExitCode::SUCCESS)
 }
 
 fn record_history(editor: &mut DefaultEditor, entry: &str) {
@@ -198,42 +224,50 @@ fn repl_command(
     runtime: &mut Runtime,
     undo: &mut UndoHistory,
     settings: &mut Settings,
-) -> bool {
+) -> Flow {
     match command {
-        ".exit" | ".quit" => return true,
-        ".help" => print_repl_help(),
+        ".exit" | ".quit" => Flow::Exit,
+        ".help" => {
+            print_repl_help();
+            Flow::Continue
+        }
         CLEAR => {
             undo.clear(runtime);
-            println!("State cleared.");
+            print_reply("State cleared.")
         }
-        ".undo" => println!("{}", undo.undo(runtime)),
-        ".redo" => println!("{}", undo.redo(runtime)),
-        ".state" => println!("{}", listing::render(runtime, settings.json)),
-        ".dot" => logic_graph::print_dot(runtime),
+        ".undo" => print_reply(undo.undo(runtime)),
+        ".redo" => print_reply(undo.redo(runtime)),
+        ".state" => print_reply(listing::render(runtime, settings.json)),
+        ".dot" => {
+            logic_graph::print_dot(runtime);
+            Flow::Continue
+        }
         _ if command.starts_with(".json") => {
-            update_repl_setting(command, ".json", &mut settings.json);
+            update_repl_setting(command, ".json", &mut settings.json)
         }
         _ if command.starts_with(".graph") => {
-            update_repl_setting(command, ".graph", &mut settings.graph);
+            update_repl_setting(command, ".graph", &mut settings.graph)
         }
         _ if command.starts_with(TRACE) => update_trace_setting(command, runtime),
         _ if command.starts_with(STEPS) => update_step_limit(command, runtime),
         _ if command.starts_with(NOW) => update_fixed_time(command, runtime),
         _ if command.starts_with(ERRORS) => update_error_format(command, &mut settings.errors),
+        _ if command.starts_with(BAIL) => update_repl_setting(command, BAIL, &mut settings.bail),
         _ => {
             if let Some(load) = Load::parse(command) {
-                load_file(runtime, undo, command, &load, *settings);
+                load_file(runtime, undo, command, &load, *settings)
             } else if let Some(save) = Save::parse(command) {
                 match undo.save(&save) {
-                    Ok(saved) => println!("{saved}"),
-                    Err(error) => eprintln!("{error}"),
+                    Ok(saved) => print_reply(saved),
+                    Err(error) => print_error(error),
                 }
             } else {
-                eprintln!("Unknown command '{command}'. Type .help for commands.");
+                print_error(format_args!(
+                    "Unknown command '{command}'. Type .help for commands."
+                ))
             }
         }
     }
-    false
 }
 
 fn load_file(
@@ -242,14 +276,14 @@ fn load_file(
     command: &str,
     load: &Load,
     settings: Settings,
-) {
+) -> Flow {
     match load.read() {
         Ok(loaded) => {
             let result = undo.load(runtime, command, &loaded.text);
             let report = Report::file(settings.errors, loaded.path);
-            print_outcome(runtime, result, settings, report);
+            print_outcome(runtime, result, settings, report)
         }
-        Err(error) => eprintln!("{}", error.report(settings.errors)),
+        Err(error) => print_error(error.report(settings.errors)),
     }
 }
 
@@ -258,9 +292,9 @@ fn run_interactive(
     undo: &mut UndoHistory,
     source: &str,
     settings: Settings,
-) {
+) -> Flow {
     let result = undo.run(runtime, source);
-    print_outcome(runtime, result, settings, Report::session(settings.errors));
+    print_outcome(runtime, result, settings, Report::session(settings.errors))
 }
 
 fn print_outcome(
@@ -268,22 +302,23 @@ fn print_outcome(
     result: Result<Value, InputError>,
     settings: Settings,
     report: Report<'_>,
-) {
-    match result {
+) -> Flow {
+    let mut flow = match result {
         Ok(value) => match render(runtime, &value, settings.json || contains_object(&value)) {
-            Ok(rendered) => println!("{rendered}"),
-            Err(error) => eprintln!("{}", report.render(&error)),
+            Ok(rendered) => print_reply(rendered),
+            Err(error) => print_error(report.render(&error)),
         },
-        Err(error) => eprintln!("{}", report.failure(runtime, &error)),
-    }
+        Err(error) => print_error(report.failure(runtime, &error)),
+    };
 
     if settings.graph {
         logic_graph::print(runtime);
     }
 
     for failure in runtime.take_assertions() {
-        eprintln!("{}", report.assertion(runtime, &failure));
+        flow = print_error(report.assertion(runtime, &failure));
     }
+    flow
 }
 
 #[must_use]
@@ -307,46 +342,47 @@ pub(super) fn contains_object(value: &Value) -> bool {
     false
 }
 
-fn update_repl_setting(command: &str, name: &str, setting: &mut bool) {
+fn update_repl_setting(command: &str, name: &str, setting: &mut bool) -> Flow {
     let argument = command.strip_prefix(name).unwrap_or_default().trim();
 
     match setting_value(argument, *setting) {
         Some(value) => {
             *setting = value;
-            println!(
+            print_reply(format_args!(
                 "{} {}.",
                 name.trim_start_matches('.'),
                 if *setting { "on" } else { "off" }
-            );
+            ))
         }
-        None => eprintln!("Usage: {name} [on|off]"),
+        None => print_error(format_args!("Usage: {name} [on|off]")),
     }
 }
 
-fn update_trace_setting(command: &str, runtime: &mut Runtime) {
+fn update_trace_setting(command: &str, runtime: &mut Runtime) -> Flow {
     let mut traces = runtime.error_traces();
-    update_repl_setting(command, TRACE, &mut traces);
+    let flow = update_repl_setting(command, TRACE, &mut traces);
     runtime.set_error_traces(traces);
+    flow
 }
 
-fn update_step_limit(command: &str, runtime: &mut Runtime) {
+fn update_step_limit(command: &str, runtime: &mut Runtime) -> Flow {
     match Steps::parse(command) {
-        Ok(steps) => println!("{}", steps.apply(runtime)),
-        Err(error) => eprintln!("{error}"),
+        Ok(steps) => print_reply(steps.apply(runtime)),
+        Err(error) => print_error(error),
     }
 }
 
-fn update_fixed_time(command: &str, runtime: &mut Runtime) {
+fn update_fixed_time(command: &str, runtime: &mut Runtime) -> Flow {
     match Now::parse(command) {
-        Ok(now) => println!("{}", now.apply(runtime)),
-        Err(error) => eprintln!("{error}"),
+        Ok(now) => print_reply(now.apply(runtime)),
+        Err(error) => print_error(error),
     }
 }
 
-fn update_error_format(command: &str, format: &mut ErrorFormat) {
+fn update_error_format(command: &str, format: &mut ErrorFormat) -> Flow {
     match Errors::parse(command) {
-        Ok(errors) => println!("{}", errors.apply(format)),
-        Err(error) => eprintln!("{error}"),
+        Ok(errors) => print_reply(errors.apply(format)),
+        Err(error) => print_error(error),
     }
 }
 
@@ -369,6 +405,7 @@ fn print_repl_help() {
 .steps [N|off]   Set or show the step limit of each input
 .now [TIME|off]  Set or show the fixed current time
 .errors [FORMAT] Set or show the error format, human or json
+.bail [on|off]   Toggle stopping at the first error
 .state           List the variables and instances in runtime state
 .dot             Print the logic graph as a Graphviz DOT digraph
 .save FILE       Save the inputs that changed runtime state to a file
