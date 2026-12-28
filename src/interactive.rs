@@ -1,10 +1,10 @@
+mod errors;
 mod now;
 mod save;
 mod steps;
 mod undo_history;
 
-use std::borrow::Cow;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -13,8 +13,9 @@ use rustyline::error::ReadlineError;
 use rustyline::{Cmd, DefaultEditor, EventHandler, KeyCode, KeyEvent, Modifiers};
 
 use super::continuation::Pending;
-use super::diagnostics::traced;
+use super::diagnostics::{ErrorFormat, InputError, Report};
 use super::{INDENT, Origin, REPL_TAGLINE, REPL_TITLE, ReadError, listing, logic_graph, render};
+pub(super) use errors::{ERRORS, Errors};
 pub(super) use now::{NOW, Now};
 pub(super) use save::Save;
 pub(super) use steps::{STEPS, Steps};
@@ -41,12 +42,35 @@ pub(super) enum Load {
     File(PathBuf),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Loaded<'path> {
+    pub(super) path: &'path Path,
+    pub(super) text: String,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub(super) enum LoadError<'input> {
     #[error("Usage: .load FILE")]
     Usage,
     #[error(transparent)]
     Read(ReadError<'input>),
+}
+
+impl LoadError<'_> {
+    #[must_use]
+    pub(super) fn report(&self, format: ErrorFormat) -> String {
+        match self {
+            Self::Usage => self.to_string(),
+            Self::Read(error) => format.read(error),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Settings {
+    json: bool,
+    graph: bool,
+    errors: ErrorFormat,
 }
 
 fn file_command<T>(
@@ -73,12 +97,15 @@ impl Load {
         file_command(command, LOAD, Self::Usage, Self::File)
     }
 
-    pub(super) fn read(&self) -> Result<String, LoadError<'_>> {
+    pub(super) fn read(&self) -> Result<Loaded<'_>, LoadError<'_>> {
         match self {
             Self::Usage => Err(LoadError::Usage),
             Self::File(path) => Origin::File(path)
                 .read()
-                .map(Cow::into_owned)
+                .map(|text| Loaded {
+                    path,
+                    text: text.into_owned(),
+                })
                 .map_err(LoadError::Read),
         }
     }
@@ -95,8 +122,8 @@ pub(super) fn repl_editor() -> Result<DefaultEditor, ReadlineError> {
 
 pub(super) fn repl(
     runtime: &mut Runtime,
-    mut json: bool,
-    mut graph: bool,
+    json: bool,
+    graph: bool,
     opening: Vec<Arc<str>>,
 ) -> ExitCode {
     let mut editor = match repl_editor() {
@@ -108,6 +135,11 @@ pub(super) fn repl(
     };
     let mut pending = Pending::default();
     let mut undo = UndoHistory::new(opening);
+    let mut settings = Settings {
+        json,
+        graph,
+        errors: ErrorFormat::Human,
+    };
 
     println!("{REPL_TITLE}");
     println!("{REPL_TAGLINE}");
@@ -128,7 +160,7 @@ pub(super) fn repl(
             }
             Err(ReadlineError::Eof) => {
                 if !pending.source.trim().is_empty() {
-                    run_interactive(runtime, &mut undo, &pending.source, json, graph);
+                    run_interactive(runtime, &mut undo, &pending.source, settings);
                 }
                 return ExitCode::SUCCESS;
             }
@@ -142,7 +174,7 @@ pub(super) fn repl(
 
         if pending.source.is_empty() && trimmed.starts_with('.') {
             record_history(&mut editor, trimmed);
-            if repl_command(trimmed, runtime, &mut undo, &mut json, &mut graph) {
+            if repl_command(trimmed, runtime, &mut undo, &mut settings) {
                 return ExitCode::SUCCESS;
             }
             continue;
@@ -150,7 +182,7 @@ pub(super) fn repl(
 
         if let Some(source) = pending.accept(&line) {
             record_history(&mut editor, source.trim_end());
-            run_interactive(runtime, &mut undo, &source, json, graph);
+            run_interactive(runtime, &mut undo, &source, settings);
         }
     }
 }
@@ -165,8 +197,7 @@ fn repl_command(
     command: &str,
     runtime: &mut Runtime,
     undo: &mut UndoHistory,
-    json: &mut bool,
-    graph: &mut bool,
+    settings: &mut Settings,
 ) -> bool {
     match command {
         ".exit" | ".quit" => return true,
@@ -177,16 +208,21 @@ fn repl_command(
         }
         ".undo" => println!("{}", undo.undo(runtime)),
         ".redo" => println!("{}", undo.redo(runtime)),
-        ".state" => println!("{}", listing::render(runtime, *json)),
+        ".state" => println!("{}", listing::render(runtime, settings.json)),
         ".dot" => logic_graph::print_dot(runtime),
-        _ if command.starts_with(".json") => update_repl_setting(command, ".json", json),
-        _ if command.starts_with(".graph") => update_repl_setting(command, ".graph", graph),
+        _ if command.starts_with(".json") => {
+            update_repl_setting(command, ".json", &mut settings.json);
+        }
+        _ if command.starts_with(".graph") => {
+            update_repl_setting(command, ".graph", &mut settings.graph);
+        }
         _ if command.starts_with(TRACE) => update_trace_setting(command, runtime),
         _ if command.starts_with(STEPS) => update_step_limit(command, runtime),
         _ if command.starts_with(NOW) => update_fixed_time(command, runtime),
+        _ if command.starts_with(ERRORS) => update_error_format(command, &mut settings.errors),
         _ => {
             if let Some(load) = Load::parse(command) {
-                load_file(runtime, undo, command, &load, *json, *graph);
+                load_file(runtime, undo, command, &load, *settings);
             } else if let Some(save) = Save::parse(command) {
                 match undo.save(&save) {
                     Ok(saved) => println!("{saved}"),
@@ -205,15 +241,15 @@ fn load_file(
     undo: &mut UndoHistory,
     command: &str,
     load: &Load,
-    json: bool,
-    graph: bool,
+    settings: Settings,
 ) {
     match load.read() {
-        Ok(source) => {
-            let result = undo.load(runtime, command, &source);
-            print_outcome(runtime, result, json, graph);
+        Ok(loaded) => {
+            let result = undo.load(runtime, command, &loaded.text);
+            let report = Report::file(settings.errors, loaded.path);
+            print_outcome(runtime, result, settings, report);
         }
-        Err(error) => eprintln!("{error}"),
+        Err(error) => eprintln!("{}", error.report(settings.errors)),
     }
 }
 
@@ -221,31 +257,32 @@ fn run_interactive(
     runtime: &mut Runtime,
     undo: &mut UndoHistory,
     source: &str,
-    json: bool,
-    graph: bool,
+    settings: Settings,
 ) {
     let result = undo.run(runtime, source);
-    print_outcome(runtime, result, json, graph);
+    print_outcome(runtime, result, settings, Report::session(settings.errors));
 }
 
-fn print_outcome(runtime: &mut Runtime, result: nucleoid::Result<Value>, json: bool, graph: bool) {
+fn print_outcome(
+    runtime: &mut Runtime,
+    result: Result<Value, InputError>,
+    settings: Settings,
+    report: Report<'_>,
+) {
     match result {
-        Ok(value) => match render(runtime, &value, json || contains_object(&value)) {
+        Ok(value) => match render(runtime, &value, settings.json || contains_object(&value)) {
             Ok(rendered) => println!("{rendered}"),
-            Err(error) => eprintln!("{error}"),
+            Err(error) => eprintln!("{}", report.render(&error)),
         },
-        Err(error) => eprintln!("{}", traced(&error)),
+        Err(error) => eprintln!("{}", report.failure(runtime, &error)),
     }
 
-    if graph {
+    if settings.graph {
         logic_graph::print(runtime);
     }
 
     for failure in runtime.take_assertions() {
-        eprintln!(
-            "assertion failed: expected {}, got {}",
-            failure.expected, failure.actual
-        );
+        eprintln!("{}", report.assertion(runtime, &failure));
     }
 }
 
@@ -306,6 +343,13 @@ fn update_fixed_time(command: &str, runtime: &mut Runtime) {
     }
 }
 
+fn update_error_format(command: &str, format: &mut ErrorFormat) {
+    match Errors::parse(command) {
+        Ok(errors) => println!("{}", errors.apply(format)),
+        Err(error) => eprintln!("{error}"),
+    }
+}
+
 pub(super) fn setting_value(argument: &str, current: bool) -> Option<bool> {
     match argument {
         "" => Some(!current),
@@ -324,6 +368,7 @@ fn print_repl_help() {
 .trace [on|off]  Toggle error traces
 .steps [N|off]   Set or show the step limit of each input
 .now [TIME|off]  Set or show the fixed current time
+.errors [FORMAT] Set or show the error format, human or json
 .state           List the variables and instances in runtime state
 .dot             Print the logic graph as a Graphviz DOT digraph
 .save FILE       Save the inputs that changed runtime state to a file

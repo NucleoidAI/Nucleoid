@@ -21,6 +21,7 @@ use ratatui::Frame;
 use ratatui::widgets::ListState;
 use tui_textarea::TextArea;
 
+use crate::diagnostics::ErrorFormat;
 use crate::interactive::UndoHistory;
 use completion::Completion;
 use output::{Entry, View};
@@ -37,6 +38,7 @@ const HELP: &str = "\
 .trace [on|off]  Toggle error traces
 .steps [N|off]   Set or show the step limit of each input
 .now [TIME|off]  Set or show the fixed current time
+.errors [FORMAT] Set or show the error format, human or json
 .state           List the variables and instances in runtime state
 .dot             Print the logic graph as a Graphviz DOT digraph
 .editor          Switch to editor mode
@@ -174,6 +176,7 @@ struct App {
     transcript: Transcript,
     view: View,
     graph: bool,
+    errors: ErrorFormat,
     focus: Focus,
     scroll: u16,
     horizontal: u16,
@@ -200,6 +203,7 @@ impl App {
             transcript: Transcript::default(),
             view: if json { View::Json } else { View::Text },
             graph,
+            errors: ErrorFormat::Human,
             focus: Focus::Editor,
             scroll: 0,
             horizontal: 0,

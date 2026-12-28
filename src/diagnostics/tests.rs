@@ -226,3 +226,12 @@ fn a_step_holds_the_digits_that_json_output_prints() {
     let holds = format!("{{\"holds\":{number},\"node\":\"x\",\"step\":\"change\"}}");
     assert!(record.to_string().contains(&holds), "{record}");
 }
+
+#[test]
+fn every_error_format_reads_back_from_the_name_it_displays() {
+    for format in ErrorFormat::value_variants() {
+        let name = format.to_string();
+        assert_ne!(name, "");
+        assert_eq!(ErrorFormat::from_str(&name, false), Ok(*format), "{name}");
+    }
+}

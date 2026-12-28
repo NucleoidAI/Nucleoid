@@ -2,7 +2,9 @@ use indexmap::IndexSet;
 use nucleoid::{Runtime, Value};
 use serde_json::Value as Json;
 
-use crate::diagnostics::traced;
+#[cfg(test)]
+use crate::diagnostics::ErrorFormat;
+use crate::diagnostics::{InputError, Report};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum View {
@@ -103,20 +105,23 @@ pub(super) enum Output {
 }
 
 impl Output {
-    fn value(runtime: &Runtime, value: &Value) -> Self {
+    fn value(runtime: &Runtime, value: &Value, report: Report<'_>) -> Self {
         let structured = runtime
             .serialize_json(value)
-            .map_err(|error| error.to_string())
-            .and_then(|json| serde_json::from_str::<Json>(&json).map_err(|error| error.to_string()))
+            .map_err(|error| report.render(&error))
+            .and_then(|json| {
+                serde_json::from_str::<Json>(&json).map_err(|error| report.unrenderable(error))
+            })
             .and_then(|json| {
                 serde_json::to_string_pretty(&json)
                     .map(|pretty| (pretty, TableData::from_json(&json)))
-                    .map_err(|error| error.to_string())
-            });
+                    .map_err(|error| report.unrenderable(error))
+            })
+            .map_err(|error| visible(&error, true));
         let text = if crate::interactive::contains_object(value) {
             match &structured {
                 Ok((json, _)) => json.clone(),
-                Err(error) => return Self::Error(visible(error, true)),
+                Err(error) => return Self::Error(error.clone()),
             }
         } else {
             visible(&value.to_string(), true)
@@ -191,22 +196,37 @@ impl Entry {
         Self::new(runtime, source, result, graph)
     }
 
-    pub(super) fn new(
+    #[cfg(test)]
+    fn new(
         runtime: &mut Runtime,
         source: String,
         result: nucleoid::Result<Value>,
         graph: bool,
     ) -> Self {
+        let report = Report::session(ErrorFormat::Human);
+        Self::new_with_report(
+            runtime,
+            source,
+            result.map_err(InputError::Run),
+            graph,
+            report,
+        )
+    }
+
+    pub(super) fn new_with_report(
+        runtime: &mut Runtime,
+        source: String,
+        result: Result<Value, InputError>,
+        graph: bool,
+        report: Report<'_>,
+    ) -> Self {
         let output = match result {
-            Ok(value) => Output::value(runtime, &value),
-            Err(error) => Output::Error(visible(&traced(&error), true)),
+            Ok(value) => Output::value(runtime, &value, report),
+            Err(error) => Output::Error(visible(&report.failure(runtime, &error), true)),
         };
         let mut diagnostics = Vec::new();
         for failure in runtime.take_assertions() {
-            diagnostics.push(format!(
-                "assertion failed: expected {}, got {}",
-                failure.expected, failure.actual
-            ));
+            diagnostics.push(report.assertion(runtime, &failure));
         }
         if graph {
             diagnostics.push(format!("logic graph ({} nodes)", runtime.graph.len()));

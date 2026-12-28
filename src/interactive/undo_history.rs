@@ -6,10 +6,11 @@ use std::sync::Arc;
 use nucleoid::graph::Graph;
 use nucleoid::state::State;
 use nucleoid::transaction::Transaction;
-use nucleoid::{Runtime, Value};
+use nucleoid::{CompiledProgram, Runtime, Value};
 
 use super::{CLEAR, MAX_UNDO_CHANGES, MAX_UNDO_STEPS, NOTHING_TO_UNDO};
 use crate::compiled_source::CompiledSource;
+use crate::diagnostics::InputError;
 
 const NOTHING_TO_REDO: &str = "Nothing to redo.";
 
@@ -88,8 +89,11 @@ impl UndoHistory {
         }
     }
 
-    pub(crate) fn run(&mut self, runtime: &mut Runtime, source: &str) -> nucleoid::Result<Value> {
-        let run = runtime.run_undoable(source)?;
+    pub(crate) fn run(&mut self, runtime: &mut Runtime, source: &str) -> Result<Value, InputError> {
+        let program = CompiledProgram::new(source).map_err(InputError::Compile)?;
+        let run = runtime
+            .run_compiled_undoable(&program)
+            .map_err(InputError::Run)?;
         Ok(self.record_run(run, |_| Input::Typed(Arc::from(source))))
     }
 
@@ -98,9 +102,11 @@ impl UndoHistory {
         runtime: &mut Runtime,
         command: &str,
         source: &str,
-    ) -> nucleoid::Result<Value> {
-        let compiled = CompiledSource::new(source)?;
-        let run = runtime.run_compiled_undoable(&compiled.program)?;
+    ) -> Result<Value, InputError> {
+        let compiled = CompiledSource::new(source).map_err(InputError::Compile)?;
+        let run = runtime
+            .run_compiled_undoable(&compiled.program)
+            .map_err(InputError::Run)?;
         Ok(self.record_run(run, |history| Input::Loaded {
             command: command.to_owned(),
             text: history.shared(&compiled.session_text()),

@@ -167,7 +167,9 @@ the error traces of the inputs that follow on or off; see
 `.steps` sets or shows the step limit of the inputs that follow; see
 [Interactive step limits](#interactive-step-limits). `.now` fixes or shows
 the time that the inputs that follow read; see
-[Interactive fixed clock](#interactive-fixed-clock).
+[Interactive fixed clock](#interactive-fixed-clock). `.errors` sets or shows
+whether the inputs that follow report their errors as text or as JSON
+lines; see [Interactive JSON diagnostics](#interactive-json-diagnostics).
 
 Use `--plain` for the previous line-oriented REPL. Non-terminal stdin or stdout
 automatically uses that interface, preserving piped input, blank-line/EOF
@@ -10753,7 +10755,9 @@ This document is licensed under the Apache License, Version 2.0. See
   applies to the run, the [`.steps`](#interactive-step-limits) limit starts
   from `--max-steps`, which also applies to the run, and `--now` applies to
   the run and to every submission until [`.now`](#interactive-fixed-clock)
-  changes it.
+  changes it. The session's error format starts `human` whatever
+  [`--error-format`](#json-diagnostics) says, until
+  [`.errors`](#interactive-json-diagnostics) changes it.
 - The exit status is 1 when the run fails, whatever the session does, and
   otherwise the session's, 0 when it ends normally. `-i` without a source
   opens the session exactly as `nucleoid` does, and with `--check` or
@@ -10854,14 +10858,17 @@ This document is licensed under the Apache License, Version 2.0. See
   rules to its instances. Its result, errors, failed assertions and, with
   `.graph on`, the logic graph are reported as an input's are, and a file
   whose run fails rolls back whole. Errors carry no file name and count the
-  file's lines, as `nucleoid FILE` reports them.
+  file's lines, as `nucleoid FILE` reports them; after
+  [`.errors json`](#interactive-json-diagnostics) their records name the
+  path as their `source`.
 - The path is the rest of the line, without surrounding whitespace, so
   spaces need no quotes and quotes are part of the name; a relative path is
   resolved against the current working directory. The file is read as a
   file argument is, anew at every `.load`. A file that cannot be read, or
   is not UTF-8, runs nothing and reports
-  `nucleoid: cannot read <path>: <reason>`, as the command line does, and
-  `.load` without a path reports `Usage: .load FILE`.
+  `nucleoid: cannot read <path>: <reason>`, as the command line does, or
+  its `ReadError` record after [`.errors json`](#interactive-json-diagnostics),
+  and `.load` without a path reports `Usage: .load FILE`.
 - A `.load` that changes something is one step of
   [`.undo`](#interactive-session-undo), named by its line:
   `Undid '.load model.nuc'.`, and [`.redo`](#interactive-session-redo)
@@ -10941,11 +10948,58 @@ This document is licensed under the Apache License, Version 2.0. See
   `trace` too.
 - The option applies to file, `--stdin` and `-e` runs, to `--check` and to
   the run before an [`-i`](#interactive-sessions-after-runs) session; the
-  session itself reports as before. Standard output and exit statuses do
-  not change, and the default, `human`, prints exactly what the command
-  line printed. `--help` lists the option under `Diagnostics:`.
+  session itself reports in text until
+  [`.errors json`](#interactive-json-diagnostics). Standard output and exit
+  statuses do not change, and the default, `human`, prints exactly what the
+  command line printed. `--help` lists the option under `Diagnostics:`.
   The [normative contract](../nucleoid.spec.md#json-diagnostics) gives the
   members, the kinds and an example of each.
+
+## Interactive JSON diagnostics
+
+- [NUC 283](nuc-0283.md) adds `.errors` to the line REPL and the full-screen
+  workspace. `.errors json` makes the inputs that follow report their
+  errors and failed assertions as the JSON lines of
+  [`--error-format json`](#json-diagnostics), `.errors human` returns them
+  to text, and a bare `.errors` shows the setting, so a tool or an agent
+  that drives a session reads its failures as data:
+
+  ```text
+  > .errors json
+  errors json.
+  > x
+  {"column":1,"kind":"ReferenceError","line":1,"message":"x is not defined","source":"session"}
+  > assert(1, 2)
+  null
+  {"actual":1.0,"expected":2.0,"kind":"AssertionFailure","message":"expected 2, got 1","source":"session"}
+  > .errors
+  errors json.
+  > .errors human
+  errors human.
+  > x
+  ReferenceError: x is not defined (line 1, column 1)
+  ```
+
+- A session starts with `human` whatever `--error-format` says, also after
+  `-i`: the option governs runs and the command the session. Each record is
+  the one that a run prints for the same report, with the `source`
+  `session` for an input and the path as given for `.load FILE`, whose
+  unreadable file reports a `ReadError` record. While traces are on, the
+  record of an error that ends a run carries its `trace`. The line REPL
+  prints the records on standard error, where it prints the text, and the
+  workspace shows them where it shows the text, in every view and mode.
+- `.errors` changes nothing but the setting. Replies, usage errors, the
+  messages of the other commands and the output of `.state`, `.dot` and
+  `.graph` stay text, and it is not a step that
+  [`.undo`](#interactive-session-undo) takes back or that
+  [`.save`](#interactive-session-saving) writes; `.clear`, `.undo`, `.redo`
+  and `.load` keep the setting. Any other argument, as in `.errors on` or
+  `.errors JSON`, prints `Usage: .errors [human|json]` and changes nothing.
+  `.help` lists the command after `.now`, and the workspace completes it
+  from `.er`. The
+  [normative contract](../nucleoid.spec.md#interactive-json-diagnostics)
+  gives the records, the reports that no run pairs with, the spelling in
+  each front end and the history.
 
 ## Error traces
 

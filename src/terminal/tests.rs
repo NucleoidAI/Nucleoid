@@ -3764,3 +3764,396 @@ fn the_specification_documents_the_workspace_help_line_of_now() {
     let specification = include_str!("../../nucleoid.spec.md").replace("\r\n", "\n");
     assert!(specification.contains(&format!("`{line}`")), "{line}");
 }
+
+const ERRORS_HELP: &str = ".errors [FORMAT] Set or show the error format, human or json";
+const X_RECORD: &str = r#"{"column":1,"kind":"ReferenceError","line":1,"message":"x is not defined","source":"session"}"#;
+const REPORTED: [&str; 20] = [
+    ROOMS,
+    "x",
+    "1 +",
+    "throw \"boom\"",
+    "throw lab",
+    "assert(1, 2)",
+    "assert(1 == 2)",
+    "n = 5",
+    "if n > 1:\n    missing",
+    "loop = {}",
+    "loop.self = loop",
+    "loop",
+    "r = /(/",
+    "[assert(3, 4), loop]",
+    "\"ünïcødé ✓\" + undefinedName",
+    "lab.temp = 35",
+    ".steps 10",
+    "repeat 1000: n = 1",
+    ".steps off",
+    "n",
+];
+
+fn record(text: &str) -> serde_json::Map<String, serde_json::Value> {
+    assert!(!text.contains('\n'), "{text}");
+    match serde_json::from_str(text).unwrap() {
+        serde_json::Value::Object(record) => record,
+        other => panic!("{other} is no record"),
+    }
+}
+
+fn reported_session(inputs: &[&str], traced: bool, format: &str) -> Vec<Shown> {
+    let command = format!(".errors {format}");
+    let mut entries = shown_session(&[&[command.as_str()][..], inputs].concat(), traced);
+    let reply = entries.remove(0);
+    assert_eq!(reply.source, command);
+    assert_eq!(reply.diagnostics, "");
+    for (text, error) in reply.views {
+        assert_eq!(text, format!("errors {format}."));
+        assert!(!error);
+    }
+    entries
+}
+
+#[track_caller]
+fn assert_same_report(shown: &str, text: &str, source: &str) {
+    let record = record(shown);
+    assert_eq!(record["source"], source, "{shown}");
+    let message = record["message"].as_str().unwrap();
+    assert!(text.contains(message), "{shown} {text:?}");
+    match record["kind"].as_str().unwrap() {
+        "Thrown" => assert!(text.starts_with(message), "{shown} {text:?}"),
+        "RenderError" => assert!(text.ends_with(message), "{shown} {text:?}"),
+        kind => assert!(text.starts_with(&format!("{kind}: ")), "{shown} {text:?}"),
+    }
+    match (record.get("line"), record.get("column")) {
+        (Some(line), Some(column)) => assert!(
+            text.contains(&format!("(line {line}, column {column})")),
+            "{shown} {text:?}"
+        ),
+        (None, None) => assert!(!text.contains("(line "), "{shown} {text:?}"),
+        _ => panic!("{shown} has half a position"),
+    }
+    let steps = record
+        .get("trace")
+        .map_or(0, |trace| trace.as_array().unwrap().len());
+    assert_eq!(
+        text.lines().count(),
+        message.lines().count() + steps,
+        "{shown} {text:?}"
+    );
+}
+
+#[track_caller]
+fn assert_same_diagnostics(shown: &str, text: &str, source: &str) {
+    assert_eq!(shown.lines().count(), text.lines().count(), "{shown:?}");
+    for (shown, text) in shown.lines().zip(text.lines()) {
+        if let Some(comparison) = text.strip_prefix("assertion failed: ") {
+            let record = record(shown);
+            assert_eq!(record["kind"], "AssertionFailure", "{shown}");
+            assert_eq!(record["message"], comparison, "{shown}");
+            assert_eq!(record["source"], source, "{shown}");
+            assert!(record.contains_key("expected"), "{shown}");
+            assert!(record.contains_key("actual"), "{shown}");
+        } else {
+            assert_eq!(shown, text);
+        }
+    }
+}
+
+#[track_caller]
+fn assert_reports_alike(reported: &[Shown], human: &[Shown], source: &str) -> usize {
+    assert_eq!(reported.len(), human.len());
+    let mut records = 0;
+    for (shown, text) in reported.iter().zip(human) {
+        assert_eq!(shown.source, text.source);
+        for ((shown, shown_error), (text, text_error)) in shown.views.iter().zip(&text.views) {
+            assert_eq!(shown_error, text_error, "{shown} {text:?}");
+            if *text_error {
+                assert_same_report(shown, text, source);
+                records += 1;
+            } else {
+                assert_eq!(shown, text);
+            }
+        }
+        assert_same_diagnostics(&shown.diagnostics, &text.diagnostics, source);
+    }
+    records
+}
+
+#[test]
+fn errors_sets_and_shows_the_error_format_in_both_modes() {
+    for mode in [Mode::Editor, Mode::Chat] {
+        let mut app = App::new(true, true);
+        app.set_mode(mode);
+        let mut runtime = Runtime::new();
+        for (command, reply) in [
+            (".errors", "errors human."),
+            (".errors json", "errors json."),
+            (".errors", "errors json."),
+            (".errors json", "errors json."),
+            ("  .errors   human  ", "errors human."),
+            (".errors human", "errors human."),
+            (".errors", "errors human."),
+        ] {
+            run(&mut app, &mut runtime, command);
+            assert_message(&app, reply);
+            assert_eq!(app.entries.last().unwrap().source.trim(), command.trim());
+        }
+        assert_eq!(app.entries.len(), 7);
+    }
+}
+
+#[test]
+fn after_errors_json_every_error_of_an_input_shows_as_its_record() {
+    for traced in [false, true] {
+        let human = shown_session(&REPORTED, traced);
+        let reported = reported_session(&REPORTED, traced, "json");
+        assert_eq!(assert_reports_alike(&reported, &human, "session"), 36);
+        assert_eq!(reported_session(&REPORTED, traced, "human"), human);
+    }
+}
+
+#[test]
+fn the_documented_records_show_in_every_view() {
+    let inputs = ["x", "1 +", "assert(1, 2)", "item = {}", "item.self = item"];
+    let reported = reported_session(&inputs, false, "json");
+    let traced = reported_session(&["throw \"boom\"", "x"], true, "json");
+    let shown: Vec<(&str, &Shown)> = vec![
+        (X_RECORD, &reported[0]),
+        (
+            r#"{"column":4,"kind":"SyntaxError","line":1,"message":"Unexpected end of input","source":"session"}"#,
+            &reported[1],
+        ),
+        (
+            r#"{"kind":"RenderError","message":"Converting circular structure to JSON","source":"session"}"#,
+            &reported[4],
+        ),
+        (
+            r#"{"column":1,"kind":"Thrown","line":1,"message":"boom","source":"session","trace":[],"value":"boom"}"#,
+            &traced[0],
+        ),
+        (
+            r#"{"column":1,"kind":"ReferenceError","line":1,"message":"x is not defined","source":"session","trace":[]}"#,
+            &traced[1],
+        ),
+    ];
+    for (expected, entry) in shown {
+        assert_eq!(entry.diagnostics, "");
+        for (text, error) in &entry.views {
+            assert_eq!(text, expected);
+            assert!(error);
+        }
+    }
+    assert_eq!(
+        reported[2].views,
+        vec![("null".to_owned(), false); View::ALL.len()]
+    );
+    assert_eq!(
+        reported[2].diagnostics,
+        r#"{"actual":1.0,"expected":2.0,"kind":"AssertionFailure","message":"expected 2, got 1","source":"session"}"#
+    );
+}
+
+#[test]
+fn records_show_control_characters_as_the_workspace_shows_them_everywhere() {
+    let inputs = ["throw \"a\\tb\u{7f}c\u{85}d\""];
+    let human = shown_session(&inputs, false);
+    let reported = reported_session(&inputs, false, "json");
+    assert_eq!(
+        human[0].views[0].0,
+        "a\\tb\\u{7f}c\\u{85}d (line 1, column 1)"
+    );
+    assert_eq!(
+        reported[0].views[0].0,
+        r#"{"column":1,"kind":"Thrown","line":1,"message":"a\tb\u{7f}c\u{85}d","source":"session","value":"a\tb\u{7f}c\u{85}d"}"#
+    );
+}
+
+#[test]
+fn a_value_too_deep_for_the_json_view_shows_a_render_record_there() {
+    let inputs = ["x = []", "repeat 130: x = [x]", "x"];
+    let human = shown_session(&inputs, false);
+    let reported = reported_session(&inputs, false, "json");
+    assert_eq!(reported[..2], human[..2]);
+    let (shown, text) = (&reported[2], &human[2]);
+    assert_eq!(shown.views[0], text.views[0]);
+    assert!(!text.views[0].1);
+    for ((shown, shown_error), (text, text_error)) in shown.views.iter().zip(&text.views).skip(1) {
+        assert!(*shown_error && *text_error);
+        assert_eq!(
+            serde_json::Value::Object(record(shown)),
+            serde_json::json!({"kind": "RenderError", "message": text, "source": "session"})
+        );
+    }
+}
+
+#[test]
+fn loaded_files_report_records_under_their_path() {
+    let files = LoadFiles::new("records");
+    let bad = files.file("bad.nuc", b"y = 1\nmissing\n");
+    let syntax = files.file("syntax.nuc", b"a = (\n");
+    let failing = files.file("assert.nuc", b"assert(1, 2)\n\"done\"\n");
+    let circular = files.file("circular.nuc", b"c = {}\nc.self = c\nc\n");
+    let missing = files.root.join("missing.nuc").display().to_string();
+    for traced in [false, true] {
+        for (path, records) in [(&bad, 3), (&syntax, 3), (&failing, 0), (&circular, 3)] {
+            let inputs = [format!(".load {path}")];
+            let inputs: Vec<&str> = inputs.iter().map(String::as_str).collect();
+            let human = shown_session(&inputs, traced);
+            let reported = reported_session(&inputs, traced, "json");
+            assert_eq!(assert_reports_alike(&reported, &human, path), records);
+        }
+    }
+    let inputs = [format!(".load {missing}")];
+    let inputs: Vec<&str> = inputs.iter().map(String::as_str).collect();
+    let human = shown_session(&inputs, false);
+    let reported = reported_session(&inputs, false, "json");
+    for ((shown, shown_error), (text, text_error)) in reported[0].views.iter().zip(&human[0].views)
+    {
+        assert!(*shown_error && *text_error);
+        let record = record(shown);
+        assert_eq!(record.len(), 3, "{shown}");
+        assert_eq!(record["kind"], "ReadError");
+        assert_eq!(record["source"], missing.as_str());
+        let reason = record["message"].as_str().unwrap();
+        assert_eq!(*text, format!("nucleoid: cannot read {missing}: {reason}"));
+    }
+}
+
+#[test]
+fn render_records_show_the_control_characters_of_a_path_as_chat_shows_them() {
+    let files = LoadFiles::new("render-records");
+    let path = files.file("d\u{7f}e\u{85}.nuc", b"x = []\nrepeat 130: x = [x]\nx\n");
+    let load = format!(".load {path}");
+    let human = shown_session(&[load.as_str()], false);
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, ".errors json");
+    run(&mut app, &mut runtime, &load);
+    let message = &human[0].views[1].0;
+    let record = serde_json::json!({"kind": "RenderError", "message": message, "source": path});
+    let shown = output::visible(&record.to_string(), false);
+    assert!(shown.contains("d\\u{7f}e\\u{85}.nuc"), "{shown}");
+    for view in [View::Json, View::Table] {
+        assert_eq!(app.entries.last().unwrap().output.text(view), shown);
+        for (mode, label) in [(Mode::Editor, "editor"), (Mode::Chat, "chat")] {
+            app.set_mode(mode);
+            app.set_view(view);
+            let mut terminal = Terminal::new(TestBackend::new(400, 40)).unwrap();
+            terminal.draw(|frame| app.draw(frame)).unwrap();
+            assert!(
+                (0..40).any(|row| screen_line(&terminal, row).contains(&shown)),
+                "{label} {}",
+                view.label()
+            );
+        }
+    }
+}
+
+#[test]
+fn errors_is_no_step_and_clear_undo_and_redo_keep_the_format() {
+    let inputs = [
+        "x = 1",
+        "y = missing",
+        "x = 2",
+        ".undo",
+        ".redo",
+        ".clear",
+        ".undo",
+        "z = x +",
+        "assert(x, 3)",
+        ".undo",
+        ".redo",
+        "x",
+        "w",
+    ];
+    let human = shown_session(&inputs, false);
+    let reported = reported_session(&inputs, false, "json");
+    assert_ne!(reported, human);
+    for at in 0..=inputs.len() {
+        let (before, after) = inputs.split_at(at);
+        let mut entries = shown_session(&[before, &[".errors json"][..], after].concat(), false);
+        let reply = entries.remove(at);
+        assert_eq!(reply.source, ".errors json");
+        assert_eq!(entries[..at], human[..at], "before input {at}");
+        assert_eq!(entries[at..], reported[at..], "after input {at}");
+        let mut entries = shown_session(
+            &[&[".errors json"][..], before, &[".errors human"][..], after].concat(),
+            false,
+        );
+        entries.remove(at + 1);
+        entries.remove(0);
+        assert_eq!(entries[..at], reported[..at], "json before input {at}");
+        assert_eq!(entries[at..], human[at..], "human after input {at}");
+    }
+}
+
+#[test]
+fn chat_and_editor_show_the_record_of_an_error_in_its_block() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, ".errors json");
+    run(&mut app, &mut runtime, "x");
+    assert_eq!(last_text(&app), X_RECORD);
+    for mode in [Mode::Editor, Mode::Chat] {
+        app.set_mode(mode);
+        for view in View::ALL {
+            app.set_view(view);
+            let mut terminal = Terminal::new(TestBackend::new(200, 40)).unwrap();
+            terminal.draw(|frame| app.draw(frame)).unwrap();
+            assert!(
+                (0..40).any(|row| screen_line(&terminal, row).contains(X_RECORD)),
+                "{}",
+                view.label()
+            );
+        }
+    }
+}
+
+#[test]
+fn errors_completes_from_its_prefixes_and_is_in_the_help_once_after_now() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    for prefix in [".er", ".err", ".erro", ".error"] {
+        app.editor = editor::new(prefix);
+        key(&mut app, &mut runtime, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(app.editor.lines(), [".errors"], "{prefix}");
+    }
+    for prefix in [".", ".e"] {
+        let commands = Completion::find(&runtime, &editor::new(prefix), false).unwrap();
+        assert_eq!(
+            commands
+                .candidates
+                .iter()
+                .filter(|name| *name == ".errors")
+                .count(),
+            1,
+            "{prefix}"
+        );
+    }
+    run(&mut app, &mut runtime, ".help");
+    let help: Vec<&str> = last_text(&app).lines().collect();
+    let now = help.iter().position(|line| *line == NOW_HELP).unwrap();
+    let errors = help.iter().position(|line| *line == ERRORS_HELP).unwrap();
+    let state = help
+        .iter()
+        .position(|line| line.starts_with(".state "))
+        .unwrap();
+    assert!(now < errors && errors < state, "{help:?}");
+    assert_eq!(
+        help.iter()
+            .filter(|line| line.starts_with(".errors"))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn the_specification_documents_the_workspace_help_line_of_errors() {
+    let mut app = App::new(false, false);
+    let mut runtime = Runtime::new();
+    run(&mut app, &mut runtime, ".help");
+    let line = last_text(&app)
+        .lines()
+        .find(|line| line.starts_with(".errors "))
+        .unwrap();
+    let specification = include_str!("../../nucleoid.spec.md").replace("\r\n", "\n");
+    assert!(specification.contains(&format!("`{line}`")), "{line}");
+}

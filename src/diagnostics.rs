@@ -7,6 +7,10 @@ use nucleoid::{AssertionFailure, Error, ErrorKind, Position, Runtime, TraceStep,
 
 use super::{Naming, Origin, ReadError};
 
+mod session;
+
+pub(super) use session::{InputError, Report};
+
 const MAX_LINE_NESTING: usize = 127;
 const MAX_VALUE_NESTING: usize = MAX_LINE_NESTING - 1;
 
@@ -15,6 +19,24 @@ pub(super) enum ErrorFormat {
     #[default]
     Human,
     Json,
+}
+
+impl ErrorFormat {
+    #[must_use]
+    pub(super) fn read(self, error: &ReadError<'_>) -> String {
+        match self {
+            Self::Human => error.to_string(),
+            Self::Json => Record::read_error(error).to_string(),
+        }
+    }
+}
+
+impl Display for ErrorFormat {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let possible = self.to_possible_value();
+        debug_assert!(possible.is_some());
+        possible.map_or(Ok(()), |value| formatter.write_str(value.get_name()))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,44 +52,28 @@ impl Diagnostics {
     }
 
     pub(super) fn read(self, error: &ReadError<'_>) {
-        match self.format {
-            ErrorFormat::Human => eprintln!("{error}"),
-            ErrorFormat::Json => Record::new(Kind::Read, error.origin, &error.error).print(),
-        }
+        eprintln!("{}", self.format.read(error));
     }
 
     pub(super) fn compile(self, origin: Origin<'_>, error: &Error) {
         debug_assert!(error.thrown_value().is_none());
         match self.format {
             ErrorFormat::Human => self.naming.report(origin, error),
-            ErrorFormat::Json => Record::new(Kind::Error(error.kind()), origin, error.message())
-                .at(error.position())
-                .print(),
+            ErrorFormat::Json => Record::error(origin, error).print(),
         }
     }
 
     pub(super) fn run(self, runtime: &Runtime, origin: Origin<'_>, error: &Error) {
         match self.format {
             ErrorFormat::Human => self.naming.report(origin, traced(error)),
-            ErrorFormat::Json => {
-                let record = Record::new(Kind::Error(error.kind()), origin, error.message())
-                    .at(error.position())
-                    .with_trace(runtime, error);
-                match error.thrown_value() {
-                    Some(value) => record.with("value", runtime, value),
-                    None => record,
-                }
-                .print();
-            }
+            ErrorFormat::Json => Record::run_error(runtime, origin, error).print(),
         }
     }
 
     pub(super) fn render(self, origin: Origin<'_>, error: &Error) {
         match self.format {
             ErrorFormat::Human => self.naming.report(origin, error),
-            ErrorFormat::Json => Record::new(Kind::Render, origin, error.message())
-                .at(error.position())
-                .print(),
+            ErrorFormat::Json => Record::render_error(origin, error).print(),
         }
     }
 
@@ -82,16 +88,13 @@ impl Diagnostics {
             ErrorFormat::Human => self
                 .naming
                 .report(origin, format_args!("assertion failed: {comparison}")),
-            ErrorFormat::Json => Record::new(Kind::Assertion, origin, comparison)
-                .with("expected", runtime, &failure.expected)
-                .with("actual", runtime, &failure.actual)
-                .print(),
+            ErrorFormat::Json => Record::assertion_failure(runtime, origin, failure).print(),
         }
     }
 }
 
 #[must_use]
-pub(super) fn traced(error: &Error) -> String {
+fn traced(error: &Error) -> String {
     let steps = error.trace().iter().map(|step| format!("\n  {step}"));
     iter::once(error.to_string()).chain(steps).collect()
 }
@@ -155,12 +158,47 @@ struct Record(BTreeMap<&'static str, String>);
 
 impl Record {
     #[must_use]
-    fn new(kind: Kind, origin: Origin<'_>, message: impl Display) -> Self {
+    fn new(kind: Kind, source: impl Display, message: impl Display) -> Self {
         Self(BTreeMap::from([
             ("kind", json_string(kind.as_str())),
             ("message", json_string(&message.to_string())),
-            ("source", json_string(&origin.to_string())),
+            ("source", json_string(&source.to_string())),
         ]))
+    }
+
+    #[must_use]
+    fn read_error(error: &ReadError<'_>) -> Self {
+        Self::new(Kind::Read, error.origin, &error.error)
+    }
+
+    #[must_use]
+    fn error(source: impl Display, error: &Error) -> Self {
+        Self::new(Kind::Error(error.kind()), source, error.message()).at(error.position())
+    }
+
+    #[must_use]
+    fn run_error(runtime: &Runtime, source: impl Display, error: &Error) -> Self {
+        let record = Self::error(source, error).with_trace(runtime, error);
+        match error.thrown_value() {
+            Some(value) => record.with("value", runtime, value),
+            None => record,
+        }
+    }
+
+    #[must_use]
+    fn render_error(source: impl Display, error: &Error) -> Self {
+        Self::new(Kind::Render, source, error.message()).at(error.position())
+    }
+
+    #[must_use]
+    fn assertion_failure(
+        runtime: &Runtime,
+        source: impl Display,
+        failure: &AssertionFailure,
+    ) -> Self {
+        Self::new(Kind::Assertion, source, Comparison(failure))
+            .with("expected", runtime, &failure.expected)
+            .with("actual", runtime, &failure.actual)
     }
 
     #[must_use]

@@ -44855,7 +44855,9 @@ assert(solo.map(s -> s.node), ["alone"])
   the run's standard output followed by the session's, and its standard
   error the run's standard error followed by the session's. The session's
   errors and failed assertions carry no source name, as in the bare
-  session.
+  session, which reports them in text whatever `--error-format` says,
+  until [`.errors json`](#interactive-json-diagnostics) makes it print
+  records.
 - **After a failure.** The session opens whatever the run's outcome:
   - after failed assertions, and after an error that serializing the last
     result raises, every source has run, and its state stays;
@@ -44874,7 +44876,9 @@ assert(solo.map(s -> s.node), ["alone"])
   traces until [`.trace`](#interactive-error-trace-toggle) changes them; `.clear`
   clears the run's state and keeps them. The session's `.json`, `.graph`
   and `.trace` settings start from `--json`, `--graph` and
-  `--error-trace`, as they do without a source.
+  `--error-trace`, as they do without a source, and its error format
+  starts `human` until [`.errors`](#interactive-json-diagnostics) changes
+  it.
 - **Exit status.** The invocation exits with status 1 when the run fails, as
   `nucleoid FILE` would exit with status 1, whatever the session does.
   Otherwise it exits with the session's status: 0 when the session ends at
@@ -45204,10 +45208,12 @@ assert(solo.map(s -> s.node), ["alone"])
     are those that an input holding the file's text gets, in every result
     view.
 
-  Errors carry no file name: their positions count the file's lines, as a
-  run of the single file reports them, as in
-  `ReferenceError: missing is not defined (line 3, column 1)`. They do not
-  end the session or change its exit status, as an input's errors do not.
+  Errors carry no file name in the text form: their positions count the
+  file's lines, as a run of the single file reports them, as in
+  `ReferenceError: missing is not defined (line 3, column 1)`. After
+  [`.errors json`](#interactive-json-diagnostics) their records name the
+  path as given as their `source`. They do not end the session or change
+  its exit status, as an input's errors do not.
 - **Unreadable files.** A file that cannot be read, or whose bytes are not
   UTF-8, runs nothing and changes nothing. The command reports
   `nucleoid: cannot read <path>: <reason>`, the message the command line
@@ -45216,7 +45222,10 @@ assert(solo.map(s -> s.node), ["alone"])
   or `nucleoid: cannot read data.nuc: stream did not contain valid UTF-8`.
   The line REPL prints it on standard error, with no result and no graph,
   and the workspace adds it as an error entry without diagnostics, escaping
-  control characters as its other messages do.
+  control characters as its other messages do. After
+  [`.errors json`](#interactive-json-diagnostics), the command reports the
+  `ReadError` record that a run of the path prints in its place, as in
+  `{"kind":"ReadError","message":"No such file or directory (os error 2)","source":"model.nuc"}`.
 - **Usage.** `.load` without a path reports `Usage: .load FILE`, on
   standard error in the line REPL and as an error entry in the workspace,
   as `.json x` reports `Usage: .json [on|off]`, and changes nothing.
@@ -45462,10 +45471,12 @@ assert(solo.map(s -> s.node), ["alone"])
   arguments, one or several, of `--stdin` and of `-e` texts, the syntax
   check `--check`, and the run that `-i` performs before its session. The
   interactive session, the line REPL and the workspace alike, the session
-  after `-i` included, reports exactly as before whatever the option says,
-  and `nucleoid --error-format json` without a source opens the session as
-  `nucleoid` does. Clap's usage errors stay clap's text, and `--version`
-  and, apart from the option's own lines, `--help` are unchanged.
+  after `-i` included, reports in text whatever the option says, until the
+  session command [`.errors json`](#interactive-json-diagnostics) switches
+  its reports to these lines, and `nucleoid --error-format json` without a
+  source opens the session as `nucleoid` does. Clap's usage errors stay
+  clap's text, and `--version` and, apart from the option's own lines,
+  `--help` are unchanged.
 - **The diagnostics.** A run prints the same diagnostics in both formats,
   in the same order, on standard error:
   - a source that cannot be read, or a source that does not compile, which
@@ -45576,6 +45587,192 @@ assert(solo.map(s -> s.node), ["alone"])
   `error: unexpected argument '--error-format' found` with exit status 2.
   No syntax, keyword, lexer token, built-in, library API or dependency is
   added.
+
+## Interactive JSON diagnostics
+
+- [NUC 283](docs/nuc-0283.md) adds the `.errors` command to both interactive
+  front ends, the full-screen workspace and the line REPL. `.errors json`
+  makes the inputs that follow report their errors and failed assertions as
+  the JSON lines of [`--error-format json`](#json-diagnostics),
+  `.errors human` returns them to text, and a bare `.errors` shows the
+  setting.
+- **The setting.** The error format is a setting of the front end, as
+  `.json` and `.graph` are, not of the runtime. Every session starts with
+  `human`, whatever `--error-format` says, the session after `-i`
+  included: the option governs the runs of the command line, and the
+  command governs the session. The setting applies from the next input on,
+  to every input and every `.load`, until `.errors` changes it again.
+- **The format.** `FORMAT` is the rest of the line after the command,
+  without the whitespace around it, read as `--error-format` reads its
+  value: one of the option's two values, `human` and `json`, spelled as the
+  option spells them, so `JSON` names no format. Because the argument is
+  trimmed before it is read, `.errors  json ` sets `json`, although
+  `--error-format` rejects the value ` json`.
+- **Replies.** `.errors FORMAT` replies `errors human.` or `errors json.`,
+  also when the format already was the one given. A bare `.errors` changes
+  nothing and replies with the format that the next input reports in:
+  `errors human.` until `.errors json` changes it. The line REPL prints the
+  reply on standard output, as it prints those of `.json`, `.graph`,
+  `.trace`, `.steps` and `.now`, in plain text whatever `.json` says, and
+  no graph follows it. The workspace adds one transcript entry, in either
+  mode, whose source is the command's line and which shows the reply as a
+  message, not as an error, without diagnostics.
+- **The records.** Under `json`, each report that the text form prints for
+  an input becomes one line that holds the JSON object that a run prints
+  for it under `--error-format json`, with the same members, written in the
+  same order and with the same escapes:
+  - the error of an input that does not compile, such as a `SyntaxError`,
+    never with `trace`;
+  - the error that ends an input's run, a `SyntaxError`, `ReferenceError`,
+    `TypeError` or `Thrown`, with `value` for a thrown value that has a
+    faithful JSON and, while traces are on, with `trace`, even when it is
+    empty, which takes the place of the indented lines of the text form;
+  - the error that rendering an input's result raises, a `RenderError`
+    without a position, as a circular structure raises it;
+  - each failed assertion, an `AssertionFailure` with `expected` and
+    `actual`;
+  - for `.load`, a file that cannot be read, or whose bytes are not UTF-8,
+    a `ReadError` whose `message` is the reason that the text form gives.
+
+  Every record takes the place of its text, on the same stream and in the
+  same order: the line REPL prints the error before the graph that
+  `.graph on` adds and the failed assertions after it, all on standard
+  error but the graph, and the workspace shows the error in the entry's
+  result and the failed assertions in its diagnostics, before the graph.
+- **Sources.** `source` is `session` for every input entered in the
+  session, in editor and chat mode alike, a block that the line REPL runs
+  at the end of its input included, and the path as given for a `.load`
+  of a file, which a run of the file names in the same way.
+- **The contract.** A record is the record, apart from `source`, that
+  `nucleoid --error-format json --json` prints for the same report when
+  the inputs that the session holds are given as `-e` texts, one per input
+  and in order, followed by the input itself, with `--error-trace` while
+  traces are on, `--max-steps N` while the step limit is `N`, and
+  `--now TIME` while the time is fixed. Each text is the one that the
+  front end runs: the line REPL's input with its final line break, so that
+  `1 +` reports `Unexpected end of line` at line 2, column 1, and the
+  workspace's input without the whitespace at its end, so that `1 +`
+  reports `Unexpected end of input` at line 1, column 4. Inputs that failed
+  are left out, since a failed input rolls back, and for `.load FILE` the
+  record is that of a run of the files that hold the same inputs followed
+  by `FILE`. This holds for inputs that do the same when they run again,
+  as inputs that read neither the system clock nor random numbers do. An
+  anonymous object's name, `obj:0` in `[object obj:0]`, counts the objects
+  that the session created, those of failed inputs included, so a message
+  that holds one names it as the text form does. Three reports have no
+  run that pairs with them:
+  - a typed input that begins as a JSON object, as `{"a": missing}` does,
+    is a program in a session, while a run reads such a `-e` text as
+    [JSON facts](#json-fact-sources). The session reports
+    `{"column":7,"kind":"SyntaxError","line":1,"message":"Unexpected ':'","source":"session"}`
+    for it, where the text form reads
+    `SyntaxError: Unexpected ':' (line 1, column 7)`;
+  - the failed assertions of an input that ends in an error, or whose
+    result cannot be rendered, are reported after the error, as the text
+    form reports them, while a run discards them or never reports them;
+  - the workspace's JSON and Table views show an error for a result whose
+    JSON nests too deeply to be shown, a list 130 levels deep for example,
+    while the Text view shows the value. Under `json` they show a
+    `RenderError` record without a position whose `message` is the text
+    that they show under `human`, as in
+    `{"kind":"RenderError","message":"recursion limit exceeded at line 1 column 128","source":"session"}`.
+- **What stays text.** Only those reports change. The replies, usage
+  errors and messages of the session's commands stay text: unknown
+  commands, `Usage: .load FILE` and every other usage error,
+  `nucleoid: cannot write <path>: <reason>` of `.save`, `Nothing to undo.`,
+  the replies of `.undo`, `.redo`, `.clear` and `.help`, and the output of
+  `.state`, whose members keep their own inline errors, `.dot` and
+  `.graph on`. So do the banner, `^C`, the front ends' own failures, such
+  as `nucleoid: cannot record history`, and the run that `-i` performs
+  before the session, which follows `--error-format` alone.
+- **The workspace.** The workspace shows a record where it shows the text
+  form: an input's error in the Text, JSON and Table views alike, under
+  `Nucleoid / Error` in chat mode; a render error in the views that show
+  it; and each failed assertion on a line of the diagnostics. It shows
+  control characters in a record as it shows them in all its text: a
+  record already escapes U+0000 to U+001F, and DEL and the C1 characters
+  U+0080 to U+009F show as escapes such as `\u{7f}`, as the text form
+  shows them, while the line REPL prints the record exactly as a run
+  prints it.
+- **What it changes.** Only the text of those reports. Evaluation,
+  results, what a `catch` binds, the rollback of a failed input, positions,
+  messages, standard output apart from the reply, the streams, the
+  session's exit status, and the run that `-i` performs before the session
+  stay as they are. Under `human` the session prints exactly what it prints
+  without the command, and output already printed and transcript entries
+  already shown keep their text.
+- **Session history.** `.errors` changes neither the state, nor the graph,
+  nor the program that `.save` writes, and it makes no undo step: `.undo`
+  right after it undoes the input before it, and it keeps the steps that
+  `.redo` can bring back. `.clear`, `.undo`, `.redo`, `.load` and `.save`
+  keep the setting, and the input history keeps the line, as it keeps
+  every command.
+- **Spelling.** `.errors` takes `human`, `json` or nothing. Whitespace
+  around the command and between it and its argument is ignored, as in
+  `  .errors   json  ` or with a tab between them. Any other argument, as in
+  `.errors JSON`, `.errors Json`, `.errors on`, `.errors off`, `.errors x`
+  or `.errors json human`, makes the usage error
+  `Usage: .errors [human|json]`, which changes nothing: the line REPL
+  prints it on standard error and the workspace shows it as an error. As
+  for `.json`, `.graph`, `.trace`, `.steps` and `.now`, the two front ends
+  read the rest of the line differently:
+  - the line REPL takes every command line that begins with `.errors` as
+    the command, so `.errorsjson` sets `json`, and `.errorsx` and
+    `.errors:json` make the usage error;
+  - the workspace takes an input as a command when its text, without the
+    whitespace around it, blank lines included, is one line that begins
+    with `.`, in editor and chat mode alike, and takes it as `.errors` when
+    its first word is exactly `.errors`, so `.errorsjson`, `.errorsx` and
+    `.errors:json` are unknown commands.
+
+  Commands are case-sensitive, so `.Errors json` and `.ERRORS` are unknown
+  commands in both front ends, as are `.error json` and `.err`. While a
+  multi-line block is pending in the line REPL, an `.errors` line belongs
+  to the block, as every command line does, and a workspace input of
+  several lines is source. An `.errors` line in a file that `.load` or `-i`
+  runs is source too, a syntax error. `errors` stays an ordinary name in
+  programs.
+- **Examples.**
+  - In the line REPL, `.errors json` replies `errors json.`, `x` prints
+    `{"column":1,"kind":"ReferenceError","line":1,"message":"x is not defined","source":"session"}`
+    on standard error, a bare `.errors` replies `errors json.`,
+    `.errors human` replies `errors human.`, and `x` prints
+    `ReferenceError: x is not defined (line 1, column 1)` again.
+  - After `.errors json`, `assert(1, 2)` prints `null` on standard output,
+    then
+    `{"actual":1.0,"expected":2.0,"kind":"AssertionFailure","message":"expected 2, got 1","source":"session"}`
+    on standard error, and `throw "boom"` prints
+    `{"column":1,"kind":"Thrown","line":1,"message":"boom","source":"session","value":"boom"}`.
+  - After `.errors json` and `.trace on`, `throw "boom"` prints
+    `{"column":1,"kind":"Thrown","line":1,"message":"boom","source":"session","trace":[],"value":"boom"}`,
+    and after the four inputs of the
+    [error traces example](#error-traces), typed one by one,
+    `lab.temp = 35` prints the `Thrown` record of `too hot` at line 1,
+    column 1 whose `trace` is the one that the example shows.
+  - After `.errors json`, `.load bad.nuc` of a file whose second line
+    reads `missing` prints
+    `{"column":1,"kind":"ReferenceError","line":2,"message":"missing is not defined","source":"bad.nuc"}`,
+    and `.load model.nuc` of a file that does not exist prints
+    `{"kind":"ReadError","message":"No such file or directory (os error 2)","source":"model.nuc"}`
+    on Linux, the record that `nucleoid --error-format json model.nuc`
+    prints.
+- **Help and completion.** `.help` lists
+  `.errors [FORMAT] Set or show the error format, human or json` right
+  after the `.now [TIME|off]  Set or show the fixed current time` line in
+  both front ends, and every other line keeps its text and place. The
+  workspace completes `.errors` from `.er`, `.err`, `.erro` and `.error`,
+  offers it with `.editor` and `.exit` from `.e`, and after `.editor`
+  among the commands that it completes from `.`.
+- A session that never types `.errors` prints what it printed, apart from
+  the line that `.help` gains and the workspace's completion of `.errors`.
+  At the accepted revision every command line of the line REPL that begins
+  with `.errors`, outside a pending block, and every one-line workspace
+  input whose first word is `.errors`, was an unknown command, such as
+  `Unknown command '.errors json'. Type .help for commands.`, printed on
+  standard error by the line REPL and shown as an error by the workspace.
+  No syntax, keyword, lexer token, built-in, command-line option, library
+  API or dependency is added, and everything that the binary prints outside
+  an interactive session stays as it is.
 
 ## Error traces
 
@@ -45723,8 +45920,10 @@ assert(solo.map(s -> s.node), ["alone"])
   levels, as before.
 - **Sessions.** The line REPL prints the text form on standard error, and the
   workspace shows it inside the error's block, also while results are shown as
-  JSON. [`.trace`](#interactive-error-trace-toggle) turns the traces on or off
-  for the inputs that follow.
+  JSON. After [`.errors json`](#interactive-json-diagnostics), both show the
+  error's record with its `trace` member instead.
+  [`.trace`](#interactive-error-trace-toggle) turns the traces on or off for
+  the inputs that follow.
 - **Examples.**
   - After `class Room(this.temp)`, `every Room.hot = .temp > 30`,
     `if any Room.hot: throw "too hot"` and `lab = Room(25)`, the statement
@@ -45813,7 +46012,9 @@ assert(solo.map(s -> s.node), ["alone"])
   syntax error of an input that does not compile, a failed assertion, and
   an error that the running statement raises itself, such as
   `Step limit exceeded` in a loop at the top level. `--error-format json`
-  changes nothing in a session, which prints the text form.
+  changes nothing in a session, which prints the text form until
+  [`.errors json`](#interactive-json-diagnostics) makes it print records,
+  whose `trace` member then follows `.trace`.
 - **Session history.** `.trace` changes neither the state, nor the graph,
   nor the program that `.save` writes, and it makes no undo step: `.undo`
   right after it undoes the input before it, and it keeps the steps that

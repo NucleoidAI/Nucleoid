@@ -1,7 +1,8 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use nucleoid::Runtime;
 
-use crate::interactive::{Load, NOW, Now, STEPS, Save, Steps};
+use crate::diagnostics::Report;
+use crate::interactive::{ERRORS, Errors, Load, NOW, Now, STEPS, Save, Steps};
 
 use super::completion::Completion;
 use super::output::{Entry, Output, View};
@@ -203,7 +204,8 @@ impl App {
         let command = source.trim();
         if command.contains('\n') || !command.starts_with('.') {
             let result = self.undo.run(runtime, &source);
-            let entry = Entry::new(runtime, source, result, self.graph);
+            let report = Report::session(self.errors);
+            let entry = Entry::new_with_report(runtime, source, result, self.graph, report);
             self.push(entry);
             return false;
         }
@@ -225,13 +227,14 @@ impl App {
 
     fn load(&mut self, runtime: &mut Runtime, source: String, load: &Load) -> Entry {
         match load.read() {
-            Ok(text) => {
-                let result = self.undo.load(runtime, source.trim(), &text);
-                Entry::new(runtime, source, result, self.graph)
+            Ok(loaded) => {
+                let result = self.undo.load(runtime, source.trim(), &loaded.text);
+                let report = Report::file(self.errors, loaded.path);
+                Entry::new_with_report(runtime, source, result, self.graph, report)
             }
             Err(error) => Entry {
                 source,
-                output: Output::Error(output::visible(&error.to_string(), false)),
+                output: Output::Error(output::visible(&error.report(self.errors), false)),
                 diagnostics: String::new(),
             },
         }
@@ -281,6 +284,10 @@ impl App {
             },
             NOW => match Now::parse(command) {
                 Ok(now) => Output::Message(now.apply(runtime)),
+                Err(error) => Output::Error(error.to_string()),
+            },
+            ERRORS => match Errors::parse(command) {
+                Ok(errors) => Output::Message(errors.apply(&mut self.errors)),
                 Err(error) => Output::Error(error.to_string()),
             },
             _ => Output::Error(format!(
