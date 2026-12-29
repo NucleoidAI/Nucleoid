@@ -62,10 +62,9 @@
   <table>
     <thead>
       <tr>
-        <th width="240">Python</th>
-        <th width="240">TypeScript</th>
+        <th width="240">Python Style</th>
         <th width="240">Minimum-Token</th>
-        <th width="240">Native Language</th>
+        <th width="240">Formal Language</th>
       </tr>
     </thead>
     <tbody>
@@ -75,13 +74,6 @@
             &nbsp;&nbsp;&nbsp;&nbsp;self.name = name<br /><br />
             $Human.mortal = true<br /><br />
             socrates = Human("Socrates")
-        </td>
-        <td align="left" valign="top">
-            class Human(name: string) {<br />
-            &nbsp;&nbsp;&nbsp;&nbsp;this.name = name<br />
-            }<br /><br />
-            $Human.mortal = true<br /><br />
-            socrates = new Human("Socrates")
         </td>
         <td align="left" valign="top">
             class Human(name:string)<br /><br />
@@ -98,7 +90,7 @@
   </table>
 </div>
 <div align="center">
-  ...or Kotlin style, Rust style or mix of them
+  ...or TypeScript style, Kotlin style or mix of them
 </div>
 
 <br/>
