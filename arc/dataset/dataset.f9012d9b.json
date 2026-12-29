@@ -1,0 +1,145 @@
+{
+  "class_declaration": "class Object(x: int, y: int, width: int, height: int, orientation: int, volume: int, holes: list, period: int):\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.holes is holes\n    this.period is period",
+  "declarations": [
+    "$Object.kind is l9100 if $Object.volume@first + $Object.holes.length is $Object.width@first * $Object.height@first else unknown",
+    "if $Object.kind is not l9100 or Object.length > 1 or $Object.volume is not $Object.source_cells.length:\n    throw 'Pattern {{$Object.id}} must be the only object on its canvas and show every cell of its one rectangular gap again, whole periods away'",
+    "if $Object.kind is l9100:\n    $Object.width is $Object.holes[:, 0].distinct().length\n    $Object.height is $Object.holes[:, 1].distinct().length\n    $Object.volume is $Object.width * $Object.height\n    $Object.source_cells is $Object.holes.flatMap(hole => (those row in $Object.y..<$Object.y + $Object.height@first, column in $Object.x..<$Object.x + $Object.width@first: (row - hole[1]) % $Object.period is 0 and (column - hole[0]) % $Object.period is 0 and [column, row] not in $Object.holes)[:1])"
+  ],
+  "output_canvas": "FIT",
+  "dataset": [
+    {
+      "input_matrix": [
+        [2, 1, 2, 1, 2],
+        [1, 1, 1, 1, 1],
+        [2, 1, 2, 1, 2],
+        [0, 0, 1, 1, 1],
+        [0, 0, 2, 1, 2]
+      ],
+      "output_matrix": [
+        [1, 1],
+        [2, 1]
+      ],
+      "instances": [
+        {
+          "instance_name": "oc4c261af82c5",
+          "input_instance_matrix": [
+            [2, 1, 2, 1, 2],
+            [1, 1, 1, 1, 1],
+            [2, 1, 2, 1, 2],
+            [0, 0, 1, 1, 1],
+            [0, 0, 2, 1, 2]
+          ],
+          "output_instance_matrix": [
+            [1, 1],
+            [2, 1]
+          ],
+          "implementation": "oc4c261af82c5 is Object(x=0, y=0, width=5, height=5, orientation=0, volume=21, holes=[[0, 3], [1, 3], [0, 4], [1, 4]], period=2)",
+          "input_value": {"height":5,"holes":[[0,3],[1,3],[0,4],[1,4]],"id":"oc4c261af82c5","orientation":0,"period":2,"volume":21,"width":5,"x":0,"y":0},
+          "output_value": {"height":2,"holes":[[0,3],[1,3],[0,4],[1,4]],"id":"oc4c261af82c5","kind":"l9100","orientation":0,"period":2,"source_cells":[{"column":0,"row":1},{"column":1,"row":1},{"column":0,"row":0},{"column":1,"row":0}],"volume":4,"width":2,"x":0,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [8, 6, 0, 6],
+        [6, 8, 6, 8],
+        [8, 6, 8, 6],
+        [6, 8, 6, 8]
+      ],
+      "output_matrix": [
+        [8]
+      ],
+      "instances": [
+        {
+          "instance_name": "ob14eba7f1652",
+          "input_instance_matrix": [
+            [8, 6, 0, 6],
+            [6, 8, 6, 8],
+            [8, 6, 8, 6],
+            [6, 8, 6, 8]
+          ],
+          "output_instance_matrix": [
+            [8]
+          ],
+          "implementation": "ob14eba7f1652 is Object(x=0, y=0, width=4, height=4, orientation=0, volume=15, holes=[[2, 0]], period=2)",
+          "input_value": {"height":4,"holes":[[2,0]],"id":"ob14eba7f1652","orientation":0,"period":2,"volume":15,"width":4,"x":0,"y":0},
+          "output_value": {"height":1,"holes":[[2,0]],"id":"ob14eba7f1652","kind":"l9100","orientation":0,"period":2,"source_cells":[{"column":0,"row":0}],"volume":1,"width":1,"x":0,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [2, 2, 5, 2, 2, 5, 2],
+        [2, 2, 5, 2, 2, 5, 2],
+        [5, 5, 5, 5, 5, 5, 5],
+        [2, 2, 5, 2, 2, 5, 2],
+        [2, 2, 5, 2, 2, 5, 2],
+        [5, 5, 5, 5, 5, 0, 0],
+        [2, 2, 5, 2, 2, 0, 0]
+      ],
+      "output_matrix": [
+        [5, 5],
+        [5, 2]
+      ],
+      "instances": [
+        {
+          "instance_name": "o548434696344",
+          "input_instance_matrix": [
+            [2, 2, 5, 2, 2, 5, 2],
+            [2, 2, 5, 2, 2, 5, 2],
+            [5, 5, 5, 5, 5, 5, 5],
+            [2, 2, 5, 2, 2, 5, 2],
+            [2, 2, 5, 2, 2, 5, 2],
+            [5, 5, 5, 5, 5, 0, 0],
+            [2, 2, 5, 2, 2, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [5, 5],
+            [5, 2]
+          ],
+          "implementation": "o548434696344 is Object(x=0, y=0, width=7, height=7, orientation=0, volume=45, holes=[[5, 5], [6, 5], [5, 6], [6, 6]], period=3)",
+          "input_value": {"height":7,"holes":[[5,5],[6,5],[5,6],[6,6]],"id":"o548434696344","orientation":0,"period":3,"volume":45,"width":7,"x":0,"y":0},
+          "output_value": {"height":2,"holes":[[5,5],[6,5],[5,6],[6,6]],"id":"o548434696344","kind":"l9100","orientation":0,"period":3,"source_cells":[{"column":2,"row":2},{"column":0,"row":2},{"column":2,"row":0},{"column":0,"row":0}],"volume":4,"width":2,"x":0,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [8, 1, 8, 8, 0, 0, 0],
+        [1, 8, 8, 1, 0, 0, 0],
+        [8, 8, 1, 8, 0, 0, 0],
+        [8, 1, 8, 8, 1, 8, 8],
+        [1, 8, 8, 1, 8, 8, 1],
+        [8, 8, 1, 8, 8, 1, 8],
+        [8, 1, 8, 8, 1, 8, 8]
+      ],
+      "output_matrix": [
+        [1, 8, 8],
+        [8, 8, 1],
+        [8, 1, 8]
+      ],
+      "instances": [
+        {
+          "instance_name": "o9eadfd0003c7",
+          "input_instance_matrix": [
+            [8, 1, 8, 8, 0, 0, 0],
+            [1, 8, 8, 1, 0, 0, 0],
+            [8, 8, 1, 8, 0, 0, 0],
+            [8, 1, 8, 8, 1, 8, 8],
+            [1, 8, 8, 1, 8, 8, 1],
+            [8, 8, 1, 8, 8, 1, 8],
+            [8, 1, 8, 8, 1, 8, 8]
+          ],
+          "output_instance_matrix": [
+            [1, 8, 8],
+            [8, 8, 1],
+            [8, 1, 8]
+          ],
+          "implementation": "o9eadfd0003c7 is Object(x=0, y=0, width=7, height=7, orientation=0, volume=40, holes=[[4, 0], [5, 0], [6, 0], [4, 1], [5, 1], [6, 1], [4, 2], [5, 2], [6, 2]], period=3)",
+          "input_value": {"height":7,"holes":[[4,0],[5,0],[6,0],[4,1],[5,1],[6,1],[4,2],[5,2],[6,2]],"id":"o9eadfd0003c7","orientation":0,"period":3,"volume":40,"width":7,"x":0,"y":0},
+          "output_value": {"height":3,"holes":[[4,0],[5,0],[6,0],[4,1],[5,1],[6,1],[4,2],[5,2],[6,2]],"id":"o9eadfd0003c7","kind":"l9100","orientation":0,"period":3,"source_cells":[{"column":1,"row":0},{"column":2,"row":0},{"column":0,"row":0},{"column":1,"row":1},{"column":2,"row":1},{"column":0,"row":1},{"column":1,"row":2},{"column":2,"row":2},{"column":0,"row":2}],"volume":9,"width":3,"x":0,"y":0}
+        }
+      ]
+    }
+  ]
+}
