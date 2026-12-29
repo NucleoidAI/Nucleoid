@@ -1,0 +1,23 @@
+{
+  "name": "nuc-arc-benchmark-opencode",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Asks a model for an ARC puzzle's test output through OpenCode, without Nucleoid",
+  "type": "module",
+  "main": "index.ts",
+  "scripts": {
+    "start": "node --env-file-if-exists=../../.env index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=24.11.1"
+  },
+  "dependencies": {
+    "@opencode/sdk": "2.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "~5.9.3"
+  }
+}

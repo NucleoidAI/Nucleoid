@@ -1,12 +1,18 @@
 {
   "name": "nuc-arc",
   "private": true,
-  "workspaces": ["static", "agentic", "decision-search"],
+  "workspaces": [
+    "static",
+    "agentic",
+    "decision-search",
+    "benchmark/opencode"
+  ],
   "scripts": {
     "start": "bun --no-env-file run --cwd agentic start",
     "agentic": "bun --no-env-file run --cwd agentic start",
     "static": "bun --no-env-file run --cwd static start",
     "llm": "bun --no-env-file run --cwd benchmark/llm start",
+    "opencode": "bun --no-env-file run --cwd benchmark/opencode start",
     "dataset:pdf": "bun --no-env-file run --cwd static dataset:pdf",
     "typecheck": "bun --no-env-file run --filter \"nuc-arc-*\" typecheck",
     "lint": "bun --no-env-file run --filter \"nuc-arc-*\" lint"

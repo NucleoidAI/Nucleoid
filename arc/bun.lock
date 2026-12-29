@@ -31,6 +31,17 @@
         "typescript-eslint": "^8",
       },
     },
+    "benchmark/opencode": {
+      "name": "nuc-arc-benchmark-opencode",
+      "version": "0.0.0",
+      "dependencies": {
+        "@opencode/sdk": "2.4.5",
+      },
+      "devDependencies": {
+        "@types/node": "^22",
+        "typescript": "~5.9.3",
+      },
+    },
     "decision-search": {
       "name": "decision-search",
       "version": "0.0.0",
@@ -1132,6 +1143,8 @@
     "npm-registry-fetch": ["npm-registry-fetch@19.1.1", "", { "dependencies": { "@npmcli/redact": "^4.0.0", "jsonparse": "^1.3.1", "make-fetch-happen": "^15.0.0", "minipass": "^7.0.2", "minipass-fetch": "^5.0.0", "minizlib": "^3.0.1", "npm-package-arg": "^13.0.0", "proc-log": "^6.0.0" } }, "sha512-TakBap6OM1w0H73VZVDf44iFXsOS3h+L4wVMXmbWOQroZgFhMch0juN6XSzBNlD965yIKvWg2dfu7NSiaYLxtw=="],
 
     "nuc-arc-agentic": ["nuc-arc-agentic@workspace:agentic"],
+
+    "nuc-arc-benchmark-opencode": ["nuc-arc-benchmark-opencode@workspace:benchmark/opencode"],
 
     "nuc-arc-static": ["nuc-arc-static@workspace:static"],
 
