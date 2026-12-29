@@ -281,7 +281,10 @@ fn write_callable(f: &mut fmt::Formatter<'_>, expression: &Expr) -> fmt::Result 
 
 fn write_function(f: &mut fmt::Formatter<'_>, function: &Function) -> fmt::Result {
     if let Some(path) = function.selector_path() {
-        return write!(f, "{path}");
+        return match path {
+            Expr::Member { .. } => write!(f, "{path}"),
+            _ => write!(f, ".{path}"),
+        };
     }
     if !shows_signature(function) {
         return match &function.name {

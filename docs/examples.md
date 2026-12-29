@@ -3586,6 +3586,33 @@ fullest.zone
   [NUC 79](nuc-0079.md) and the
   [root contract](../nucleoid.spec.md#property-selector-arguments).
 
+## Subscript selector arguments
+
+**Subscript selectors keep the first free slot of every room live**
+
+```nuc
+class Room(name, slots):
+    this.name = name
+    this.slots = slots
+$Room.next = $Room.slots.findIndex(.[1])
+oak = Room("oak", [["09:00", false], ["10:00", true], ["11:00", true]])
+elm = Room("elm", [["09:00", false], ["10:00", false]])
+assert: [oak.next, elm.next], [1, -1]
+oak.slots.shift()
+elm.slots.push(["11:00", true])
+assert: [oak.next, elm.next], [0, 2]
+elm.slots[elm.next][0]
+# return: "11:00"
+```
+
+- `.[1]` stands for the function that reads the second item of each slot,
+  its free flag, so `$Room.slots.findIndex(.[1])` keeps the index of the
+  first free slot of every room in a class-level rule.
+- The rule follows every change to the slots: dropping the oak room's first
+  slot moves its first free slot from `1` to `0`, and a free slot added to
+  the elm room gives it one at `2`. See [NUC 286](nuc-0286.md) and the
+  [root contract](../nucleoid.spec.md#subscript-selector-arguments).
+
 ## List and population averages
 
 **Averages keep the rating of every product live as reviews arrive**

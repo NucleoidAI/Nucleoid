@@ -25107,6 +25107,74 @@ r.slots.push([15, 17])
 # return: [5,4]"#);
 }
 
+/// Nucleoid reads list items by position with subscript selectors
+#[rustfmt::skip]
+#[test]
+fn reads_list_items_by_position_with_subscript_selectors() {
+    runner()("runs = [[\"ann\", [61, 58]], [\"bo\", [59, 60]], [\"cy\", [63, 56]]]\ncloser = runs.minBy(.[1][-1])\nsweep = \"yes\" if runs.minBy(.[1][0]) == closer else \"no\"\nbibs = [\"C-03\", \"A-12\", \"B-07\"]\ncalled = bibs.minBy(.[-2:])\nassert: [closer[0], sweep, called], [\"cy\", \"no\", \"C-03\"]\nruns.push([\"dee\", [58, 55]])\nbibs.push(\"D-01\")\nassert: [closer[0], sweep, called], [\"dee\", \"yes\", \"D-01\"]\n[closer, called]\n# return: [[\"dee\",[58,55]],\"D-01\"]");
+    let mut run = runner();
+    run(r#"runs = [["ann", [61, 58]], ["bo", [59, 60]], ["cy", [63, 56]]]"#);
+    run("closer = runs.minBy(.[1][-1])");
+    run(r#"sweep = "yes" if runs.minBy(.[1][0]) == closer else "no""#);
+    run(r#"bibs = ["C-03", "A-12", "B-07"]"#);
+    run("called = bibs.minBy(.[-2:])");
+    assert_eq!(run("[closer[0], sweep, called]"), serde_json::json!(["cy", "no", "C-03"]));
+    run(r#"runs.push(["dee", [58, 55]])"#);
+    run(r#"bibs.push("D-01")"#);
+    assert_eq!(run("[closer[0], sweep, called]"), serde_json::json!(["dee", "yes", "D-01"]));
+    run(r#"[closer, called]
+
+# return: [["dee",[58,55]],"D-01"]"#);
+}
+
+/// Nucleoid keeps subscript selectors live in class level rules
+#[rustfmt::skip]
+#[test]
+fn keeps_subscript_selectors_live_in_class_level_rules() {
+    runner()("class Shape(points): this.points = points\n$Shape.top = $Shape.points.minBy(.[1])\n$Shape.right = $Shape.points.maxBy(.[0])\nbar = Shape([[2, 1], [0, 1], [1, 1]])\nhook = Shape([[3, 4], [3, 2], [2, 4]])\nassert: [bar.top, bar.right, hook.top, hook.right], [[2, 1], [2, 1], [3, 2], [3, 4]]\nhook.points.push([5, 0])\nbar.points.shift()\nassert: [bar.top, bar.right, hook.top, hook.right], [[0, 1], [1, 1], [5, 0], [5, 0]]\n(why hook.top).map(e -> e.node)\n# return: [\"hook.top\",\"hook.points\"]");
+    let mut run = runner();
+    run("class Shape(points): this.points = points");
+    run("$Shape.top = $Shape.points.minBy(.[1])");
+    run("$Shape.right = $Shape.points.maxBy(.[0])");
+    run("bar = Shape([[2, 1], [0, 1], [1, 1]])");
+    run("hook = Shape([[3, 4], [3, 2], [2, 4]])");
+    assert_eq!(run("[bar.top, bar.right, hook.top, hook.right]"), serde_json::json!([[2, 1], [2, 1], [3, 2], [3, 4]]));
+    run("hook.points.push([5, 0])");
+    run("bar.points.shift()");
+    assert_eq!(run("[bar.top, bar.right, hook.top, hook.right]"), serde_json::json!([[0, 1], [1, 1], [5, 0], [5, 0]]));
+    run(r#"(why hook.top).map(e -> e.node)
+
+# return: ["hook.top","hook.points"]"#);
+}
+
+/// Nucleoid rolls back failed subscript selector updates
+#[rustfmt::skip]
+#[test]
+fn rolls_back_failed_subscript_selector_updates() {
+    runner()("def checked(leg):\n    if leg[1] > 500:\n        throw \"TOO_FAR\"\n    return leg\nlegs = [[\"oslo\", 120], [\"bergen\", 460]]\nlongest = checked(legs.maxBy(.[1]))\nnearest = legs.minBy(.[1])\nfailure = \"\"\ntry:\n    legs.push([\"tromso\", 1150])\ncatch error:\n    failure = error\nassert: [failure, longest, nearest, legs.length], [\"TOO_FAR\", [\"bergen\", 460], [\"oslo\", 120], 2]\nsuppose:\n    legs.push([\"alta\", 80])\n    assert: [longest, nearest], [[\"bergen\", 460], [\"alta\", 80]]\nassert: [nearest, legs.length], [[\"oslo\", 120], 2]\nlegs.push([\"roros\", 490])\n[longest[0], nearest[0]]\n# return: [\"roros\",\"oslo\"]");
+    let mut run = runner();
+    run(r#"def checked(leg):
+    if leg[1] > 500:
+        throw "TOO_FAR"
+    return leg
+legs = [["oslo", 120], ["bergen", 460]]
+longest = checked(legs.maxBy(.[1]))
+nearest = legs.minBy(.[1])
+failure = ""
+try:
+    legs.push(["tromso", 1150])
+catch error:
+    failure = error
+assert: [failure, longest, nearest, legs.length], ["TOO_FAR", ["bergen", 460], ["oslo", 120], 2]
+suppose:
+    legs.push(["alta", 80])
+    assert: [longest, nearest], [["bergen", 460], ["alta", 80]]
+assert: [nearest, legs.length], [["oslo", 120], 2]
+legs.push(["roros", 490])
+[longest[0], nearest[0]]
+# return: ["roros","oslo"]"#);
+}
+
 /// Nucleoid totals and bounds a list with the Kotlin names sumOf maxOf and minOf
 #[rustfmt::skip]
 #[test]

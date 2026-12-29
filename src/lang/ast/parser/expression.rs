@@ -102,6 +102,10 @@ impl Parser {
         self.nested_expression_in(context, Self::expression_inner)
     }
 
+    pub(super) fn standalone_expression(&mut self) -> Result<Expr> {
+        self.leading_expression(ExpressionContext::Standalone)
+    }
+
     /// Runs one nested `parse` in `context`, then restores the enclosing
     /// context whether or not it succeeded.
     pub(super) fn nested_expression_in(

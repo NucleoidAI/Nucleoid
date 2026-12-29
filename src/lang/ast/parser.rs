@@ -49,6 +49,7 @@ mod rows;
 mod run;
 mod searches;
 mod section;
+mod selectors;
 mod self_parameter;
 mod solves;
 mod source;
@@ -100,7 +101,7 @@ pub struct Program {
 }
 
 pub fn parse_program(source: &str) -> Result<Program> {
-    Parser::from_source(source)?.attempt(Parser::program)
+    selectors::read(source, Parser::program)
 }
 
 pub fn parse(source: &str) -> Result<Vec<Stmt>> {
@@ -108,8 +109,7 @@ pub fn parse(source: &str) -> Result<Vec<Stmt>> {
 }
 
 pub fn parse_expression(source: &str) -> Result<Expr> {
-    Parser::from_source(source)?
-        .attempt(|parser| parser.leading_expression(ExpressionContext::Standalone))
+    selectors::read(source, Parser::standalone_expression)
 }
 
 fn furthest(accepted: Error, retried: Error) -> Error {

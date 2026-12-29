@@ -3951,7 +3951,26 @@ names
 - [NUC 79](nuc-0079.md) lets a call argument written `.name`, or a dotted path such as `.to.city`, stand for the one-parameter function that reads that path: `Item.max(.price)` is `Item.max(item -> item.price)`. A selector is a whole argument of a parenthesized argument list, the `.NAME` pairs directly followed by `,` or `)`, in any call, method call, constructor call, `new` call or `super(...)`.
 - Names are those member access accepts, keywords included in their canonical spelling, so `.self` reads `this`. The selector reads only its argument, exactly as the lambda would: missing steps read undefined, a declaration that reads through `null` settles to `null`, `.value` stays the snapshot read, a missing argument is `null` and extra arguments are ignored.
 - Selectors stay live and roll back like the lambda they abbreviate. They render as written, so `why` explains `dearest = Item.max(.price)`; anonymous lambdas keep rendering as `function()`.
-- Anything else that starts with `.` keeps its error: `f(.a + 1)`, `x = .a`, `[.a]` and `assert: .a, 1` still raise `SyntaxError("Unexpected '.'")`. A selector names at most 127 properties. See the authoritative [property selector arguments](../nucleoid.spec.md#property-selector-arguments) section.
+- Anything else that starts with `.`, apart from a [subscript selector](#subscript-selector-arguments), keeps its error: `f(.a + 1)`, `x = .a`, `[.a]` and `assert: .a, 1` still raise `SyntaxError("Unexpected '.'")`. A selector names at most 127 properties. See the authoritative [property selector arguments](../nucleoid.spec.md#property-selector-arguments) section.
+
+### Subscript selector arguments
+
+```
+scores = [["ada", 80, 75], ["bo", 95, 90], ["cy", 77, 84]]
+best = scores.maxBy(.[1])
+mean = scores.average(.[-1])
+assert(best, ["bo", 95, 90])
+assert(mean, 83)
+scores.push(["dee", 100, 91])
+assert(best, ["dee", 100, 91])
+[best[0], mean]
+```
+
+- This is the complete `Nucleoid reads items by position with subscript selectors` program in `tests/reference.md`, without its title and expected-return metadata; it returns `["dee",85]`.
+- [NUC 286](nuc-0286.md) lets a call argument written `.[1]`, a dot followed by one or more subscripts, stand for the one-parameter function that subscripts its argument: `scores.maxBy(.[1])` is `scores.maxBy(score -> score[1])`. It stands where a [property selector](#property-selector-arguments) stands: a whole argument of a parenthesized argument list, its last subscript directly followed by `,` or `)`, or by `;` in an argument row.
+- Each subscript reads as it reads after an operand: `.[-1]`, `.[1:]`, `.[::2]`, `.[k]`, `.[1][0]` and, with its `[` right after the dot, `.[:, 0]`. The selector reads only its argument and what its indices read, stays live and rolls back like the lambda, and renders as written, so `why` explains `best = scores.maxBy(.[1])`.
+- A path is all names or all subscripts, so `.a[0]` and `.[0].a` keep `SyntaxError("Unexpected '.'")`, as do `.[0] + 1`, `.[0]()`, `.[0..<2]` and `x = .[0]`. Template interpolations read subscript selectors, mustache groups keep their text, and a `$name` template reads only the name.
+- Subscript selectors are read only in a run of the parse passes that starts after every accepted pass has failed, so every input the accepted grammar reads keeps its reading, and an input that still fails reports its accepted error; such an input is read twice. A selector holds at most 127 subscripts, one fewer for each further axis, as its lambda spelling does. See the authoritative [subscript selector arguments](../nucleoid.spec.md#subscript-selector-arguments) section.
 
 ### Operator section arguments
 
@@ -9724,6 +9743,7 @@ value -> expression                    optional spelling wherever => is accepted
 [a, b] => a - b                        list pattern: a = argument[0], b = argument[1] (NUC 182)
 lambda a, b: expression                optional lambda, exactly (a, b) => (expression) (NUC 57)
 f(.a.b)                                property selector argument, exactly f(v => v.a.b) (NUC 79)
+f(.[0])  f(.[1:][0])                   subscript selector argument, exactly f(v => v[0]) (NUC 286)
 f(> 4)  f(* 2 + 1)                     operator section argument, exactly f(v => v > 4) (NUC 109)
 [expr for name in source]              list comprehension, exactly source.map(name => expr) (NUC 92)
 [expr for name of source if cond]      source.filter(name => cond).map(name => expr) (NUC 92)

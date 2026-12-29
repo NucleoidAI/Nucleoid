@@ -125,6 +125,8 @@ impl Parser {
         let length = self.selector_length();
         if self.starts_selector(length, list) {
             self.nested_expression(|parser| parser.selector(length, list))
+        } else if self.starts_subscript_selector(list) {
+            self.nested_expression(|parser| parser.subscript_selector(list))
         } else if self.starts_section() {
             self.within(true, Self::section)
         } else {

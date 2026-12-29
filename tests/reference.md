@@ -2556,6 +2556,18 @@ assert(stocked, 2)
 names
 # return: ["pen","ink","cap"]
 ---
+# Nucleoid reads items by position with subscript selectors
+
+scores = [["ada", 80, 75], ["bo", 95, 90], ["cy", 77, 84]]
+best = scores.maxBy(.[1])
+mean = scores.average(.[-1])
+assert(best, ["bo", 95, 90])
+assert(mean, 83)
+scores.push(["dee", 100, 91])
+assert(best, ["dee", 100, 91])
+[best[0], mean]
+# return: ["dee",85]
+---
 # Nucleoid averages lists and populations with average
 
 scores = [70, 85, 90]

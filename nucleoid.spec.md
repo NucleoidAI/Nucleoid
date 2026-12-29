@@ -7150,6 +7150,82 @@ statement positions; caught values and transaction recovery are unchanged.
   specify the executable behavior. `tests/destructured_list_parameters.rs`
   executes the rest.
 
+## Subscript selector arguments
+
+- [NUC 286](docs/nuc-0286.md) extends the
+  [property selector arguments](#property-selector-arguments) of NUC 79 to
+  subscripts: a call argument written `.[0]`, a dot followed by one or more
+  subscripts, stands for the one-parameter function that subscripts its
+  argument. `points.minBy(.[1])` means `points.minBy(point -> point[1])`. No
+  token, keyword, syntax tree node or error type is added.
+- A subscript selector is a whole argument of a parenthesized argument list,
+  where a property selector may stand: `.` directly followed by one or more
+  subscripts, the last of them directly followed by `,` or `)`, or by `;` in
+  an argument row. The argument lists are those of calls, method calls,
+  constructor calls, calls written with `new` and `super(...)`, at any
+  argument position, and the rows of
+  [argument rows](#semicolon-separated-argument-rows). Inside the
+  parentheses line breaks, indentation and comments carry no layout, so
+  `. [0]` and a selector on its own line are selectors, and one trailing
+  comma may follow.
+- Each subscript is read exactly as the same subscript after an operand:
+  `.[i]` is `v -> v[i]`, `.[-1]` is `v -> v[-1]`, `.[1:]` is `v -> v[1:]`,
+  `.[::2]` is `v -> v[::2]` and `.[1][0]` is `v -> v[1][0]`. A first
+  subscript whose `[` stands on the dot's line, right after it, reads
+  further axes as a [multi-axis subscript](#multi-axis-subscripts) touching
+  its operand does, so `.[:, 0]` is `v -> v[:, 0]`; `. [:, 0]` keeps its
+  accepted error.
+- A subscript selector is exactly the anonymous function `v -> v[...]` whose
+  parameter no source can name, as a property selector is, so it reads only
+  its argument and what its indices read, at each call. Called with an
+  argument it returns what the same subscripts return after an operand: an
+  index past the end, or one read from a value without items such as a
+  number, reads undefined, texts answer with characters and slices, and a
+  declaration that reads through `null` settles to `null`. A missing
+  argument is `null`, and arguments after the first are ignored. `typeof`
+  gives `"Function"` and the value displays as `[function]`.
+- A call that receives a subscript selector depends on whatever it reads for
+  each item, so declarations, class-level rules, methods, lambda bodies,
+  headers, conditional expressions, quantifiers, comprehensions, template
+  interpolations and `suppose` blocks stay live and roll back as with the
+  lambda.
+- A subscript selector renders as written without spaces, its subscripts as
+  they render after an operand: `.[0]`, `.[-1]`, `.[1:]`, `.[0][1]`,
+  `.[k-1]`, `.[:,0]`, in graph and block keys, `why` and `affects` rules and
+  errors that quote an expression. Axes that lower to a chain render as the
+  chain, so `.[1, 2]` renders as `.[1][2]`. A subscript selector and its
+  lambda spelling are different graph keys, and so are selectors of
+  different subscripts.
+- A selector path is either all names or all subscripts: `.a.b` is NUC 79's
+  and `.[0][1]` is a subscript selector, and a path that mixes them keeps
+  its accepted error in either order, `.a[0]` and `.[0].a`. An argument that
+  starts with `.[` but is not a complete subscript selector keeps its
+  accepted error and position, as in `.[0]()`, `.[0] + 1`, `.[0] > 2`,
+  `.[0]@first`, `.[0] ?? 1`, `.[]`, an unclosed `.[0`, and a range that a
+  subscript reserves, as in `.[0..<2]`. Outside parenthesized argument
+  lists nothing changes: `x = .[0]`, `[.[0]]`, `o.p = .[0]`, `xs[.[0]]`,
+  `f(k = .[0])`, `xs.map(?.[0])` and `xs.[0]` keep their errors.
+- Backtick-template, f-string and `${...}` string-template interpolations
+  read subscript selectors; mustache groups keep their text, so
+  `"{{xs.map(.[0])}}"` stays text, and `"$xs.map(.[0])"` still reads only
+  `$xs`.
+- Every changed input failed to parse at the accepted revision. Subscript
+  selectors are read only after every accepted reading of the input has
+  failed, in one more run of the whole sequence, so every input the
+  accepted parser reads keeps its reading, `x |> nodes(.[0])` read as an
+  expression included, and an input that still fails reports its accepted
+  error unchanged, even when that error stands at a subscript selector and a
+  later part of the input is what fails. Such an input is read twice.
+- A subscript selector holds as many subscripts as the postfix chain of its
+  lambda spelling: at most 127, and one fewer for each further axis. A
+  longer one is not read, and its input keeps its accepted error.
+- The three entries beginning
+  `Nucleoid reads list items by position with subscript selectors`
+  through
+  `Nucleoid rolls back failed subscript selector updates`
+  specify the executable behavior. `tests/subscript_selectors.rs` executes
+  the rest.
+
 ## Initializing constructor parameters
 
 - [NUC 87](docs/nuc-0087.md) lets a constructor parameter written
@@ -7747,8 +7823,9 @@ statement positions; caught values and transaction recovery are unchanged.
   at the selector, or the fallback error of a tentatively parsed statement
   whose value held one, as `first, second = xs.map(.a)` raised
   `SyntaxError("Unexpected ','")` and now destructures. An argument that
-  starts with `.` but is not a complete selector keeps that error and its
-  position, as in `f(.a + 1)`, `f(.a())`, `f(.)`, `f(..a)`, `f(...xs)`,
+  starts with `.` but is neither a complete selector nor a
+  [subscript selector](#subscript-selector-arguments) keeps that error and
+  its position, as in `f(.a + 1)`, `f(.a())`, `f(.)`, `f(..a)`, `f(...xs)`,
   `f(.a[0])` and `f(.a ?? 1)`. A complete selector earlier in the same
   argument list is a valid argument, so the later error is reported where it
   occurs: `f(.a, .b + 1)` reports `.b`, and `f(.a,,)` raises
@@ -39500,6 +39577,57 @@ try: r.slots.push([16, 15]) catch: assert: [error, r.booked], ["backwards", 3]
 r.slots.push([15, 17])
 [r.booked, Room(slots=[[8, 12]]).booked]
 # return: [5,4]
+---
+# Nucleoid reads list items by position with subscript selectors
+
+runs = [["ann", [61, 58]], ["bo", [59, 60]], ["cy", [63, 56]]]
+closer = runs.minBy(.[1][-1])
+sweep = "yes" if runs.minBy(.[1][0]) == closer else "no"
+bibs = ["C-03", "A-12", "B-07"]
+called = bibs.minBy(.[-2:])
+assert: [closer[0], sweep, called], ["cy", "no", "C-03"]
+runs.push(["dee", [58, 55]])
+bibs.push("D-01")
+assert: [closer[0], sweep, called], ["dee", "yes", "D-01"]
+[closer, called]
+# return: [["dee",[58,55]],"D-01"]
+---
+# Nucleoid keeps subscript selectors live in class level rules
+
+class Shape(points): this.points = points
+$Shape.top = $Shape.points.minBy(.[1])
+$Shape.right = $Shape.points.maxBy(.[0])
+bar = Shape([[2, 1], [0, 1], [1, 1]])
+hook = Shape([[3, 4], [3, 2], [2, 4]])
+assert: [bar.top, bar.right, hook.top, hook.right], [[2, 1], [2, 1], [3, 2], [3, 4]]
+hook.points.push([5, 0])
+bar.points.shift()
+assert: [bar.top, bar.right, hook.top, hook.right], [[0, 1], [1, 1], [5, 0], [5, 0]]
+(why hook.top).map(e -> e.node)
+# return: ["hook.top","hook.points"]
+---
+# Nucleoid rolls back failed subscript selector updates
+
+def checked(leg):
+    if leg[1] > 500:
+        throw "TOO_FAR"
+    return leg
+legs = [["oslo", 120], ["bergen", 460]]
+longest = checked(legs.maxBy(.[1]))
+nearest = legs.minBy(.[1])
+failure = ""
+try:
+    legs.push(["tromso", 1150])
+catch error:
+    failure = error
+assert: [failure, longest, nearest, legs.length], ["TOO_FAR", ["bergen", 460], ["oslo", 120], 2]
+suppose:
+    legs.push(["alta", 80])
+    assert: [longest, nearest], [["bergen", 460], ["alta", 80]]
+assert: [nearest, legs.length], [["oslo", 120], 2]
+legs.push(["roros", 490])
+[longest[0], nearest[0]]
+# return: ["roros","oslo"]
 ---
 # Nucleoid totals and bounds a list with the Kotlin names sumOf maxOf and minOf
 

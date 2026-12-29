@@ -67,6 +67,13 @@ impl FunctionDecl {
     }
 
     #[must_use]
+    pub(crate) fn subscript_selector(body: Expr) -> Arc<Self> {
+        let selector = Self::over_unnamed_parameter(body);
+        debug_assert!(selector.selector_path().is_some());
+        selector
+    }
+
+    #[must_use]
     pub(crate) fn section(body: Expr) -> Arc<Self> {
         let section = Self::over_unnamed_parameter(body);
         debug_assert!(section.selector_path().is_none());
@@ -100,8 +107,23 @@ impl FunctionDecl {
             node = object;
             members += 1;
         }
+        let mut subscripts = 0_usize;
+        while let Some(object) = subscripted(node) {
+            node = object;
+            subscripts += 1;
+        }
         let rooted = matches!(node, Expr::Identifier(name) if name == SELECTOR_PARAMETER);
-        (rooted && members > 0).then_some(body)
+        (rooted && (members > 0) != (subscripts > 0)).then_some(body)
+    }
+}
+
+fn subscripted(node: &Expr) -> Option<&Expr> {
+    match node {
+        Expr::Index { object, .. }
+        | Expr::Slice { object, .. }
+        | Expr::SteppedSlice { object, .. }
+        | Expr::Subscript { object, .. } => Some(object),
+        _ => None,
     }
 }
 

@@ -2194,6 +2194,31 @@ assert: [revenue, largest.customer, settled], [125, "cy", ["ada", "bo"]]
   a whole call argument, so `x = .amount` stays a syntax error. See the
   [root contract](nucleoid.spec.md#property-selector-arguments).
 
+## Subscript selector arguments
+
+**Subscript selectors read items by position without naming a parameter**
+
+```nuc
+stock = [["pen", 3], ["ink", 9], ["cap", 5]]
+cheapest = stock.minBy(.[1])
+dearest = stock.maxBy(.[1])
+assert: [cheapest, dearest], [["pen", 3], ["ink", 9]]
+stock.push(["box", 1])
+cheapest[0]
+# return: "box"
+```
+
+- [NUC 286](docs/nuc-0286.md) lets a call argument written `.[1]`, a dot
+  followed by one or more subscripts such as `.[-1]`, `.[1:]` or `.[1][0]`,
+  stand for the function `item -> item[1]` that subscripts its argument.
+  `stock.minBy(.[1])` keeps the cheapest pair, and `stock.maxBy(.[1])` the
+  dearest.
+- A subscript selector stays live like the lambda it abbreviates: a new pair
+  re-evaluates `cheapest`. It is written only as a whole call argument, and
+  a path is all names or all subscripts, so `x = .[0]` and `.a[0]` stay
+  syntax errors. See the
+  [root contract](nucleoid.spec.md#subscript-selector-arguments).
+
 ## List and population averages
 
 **Averages keep mean temperatures live as readings change**

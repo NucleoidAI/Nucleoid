@@ -1635,6 +1635,9 @@ groupName
  *   rendered as written without spaces: 'grid[:,c]', and 'grid[r, :, c]'
  *   is 'grid[r][:,c]'. An object that would not read back as the base of
  *   a postfix chain renders in parentheses: '(a+b)[:,0]'.
+ * - In the selector run of the parse-pass contract, the DOT of a
+ *   subscriptSelector (NUC 286) is a touching token too, so '.[:, 0]'
+ *   reads two axes, while '. [:, 0]' keeps the accepted error of its COMMA.
  */
 subscript
     ::= LBRACK axis (COMMA axis)* RBRACK                    /* Expr::Index, Expr::Slice, Expr::SteppedSlice or Expr::Subscript */
@@ -1722,11 +1725,35 @@ namedArgument
 
 argument
     ::= selector
+      | subscriptSelector
       | section
       | expression
 
 selector
     ::= (DOT property)+
+
+/*
+ * Subscript-selector contract (NUC 286):
+ * - It applies only in the selector run of the parse-pass contract, to a
+ *   whole argument of a call that begins with DOT directly followed by
+ *   LBRACK. A scan over balanced brackets from that LBRACK, of at most 127
+ *   subscripts, must end at the COMMA or RPAREN that ends the argument, or
+ *   at the SEMI that ends it in an argumentRow; otherwise the argument is
+ *   parsed as before. NUC 79's selector is tried first and never begins
+ *   with DOT LBRACK, so the two never compete. A path is all properties or
+ *   all subscripts: '.a[0]' and '.[0].a' keep their accepted errors.
+ * - Each subscript is the subscript that follows an operand, with every
+ *   part it has there, and counts as one more part of the postfix chain, as
+ *   every further axis does. The first subscript reads further axes when
+ *   its LBRACK starts at the column right after the DOT, on its line, as
+ *   the multi-axis subscript contract states.
+ * - It builds the Expr::Function of 'v ARROW v subscript...' over NUC 79's
+ *   unnamed parameter, inside the nesting guard of an argument, and renders
+ *   as DOT and the subscripts as they render after an operand: '.[0]',
+ *   '.[1:]', '.[k-1]' and '.[:,0]', and '.[1, 2]' renders as '.[1][2]'.
+ */
+subscriptSelector
+    ::= DOT subscript+                     /* Expr::Function over the unnamed parameter (NUC 286) */
 
 /*
  * Section contract (NUC 109):
@@ -3969,6 +3996,22 @@ REGEX_ESCAPE
  * further run. Every input that an earlier run parses keeps its parse, also
  * one that fails at run time, and so does every expressionInput that one
  * parses. 'then' stays a lexer Identifier, and no limit changes.
+ * Only when every run above fails, the then run included, and the tokens
+ * hold DOT directly followed by LBRACK, or a template whose text holds '.'
+ * with a '[' anywhere after it, the whole sequence, the then run included,
+ * runs once more from a fresh parser, with the original tokens and
+ * physical-line metadata, reading the subscriptSelector of NUC 286: the
+ * selector run. Every run, restart, rewind, probe, tentative statement,
+ * range run, ISOLATED run, stage retry, then run and interpolation of it
+ * reads them, and no mustache group does. Its first success is the result.
+ * When it fails too, the error above is reported unchanged. The selector
+ * run is the last run: nothing inside a parse starts it, or reads a program
+ * or an expressionInput, again, and a mustache group reads only its own
+ * runs, so each parse reads the whole sequence once and at most once more,
+ * whatever its input nests, and an input that fails and passes this gate
+ * is read twice. Every input that an earlier run parses keeps its parse,
+ * also one that fails at run time, and so does every expressionInput that
+ * one parses, so 'x |> nodes(.[0])' stays 'x |> nodes'.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -4030,6 +4073,8 @@ REGEX_ESCAPE
  * '{{model |> siblings}}' (NUC 271) and
  * '{{(if x then 1 else 2)}}' (NUC 274), while
  * '{{ {...o}.a }}' interpolates.
+ * A group never takes the selector run of NUC 286 either, nor does an
+ * interpolation inside it, so '{{xs.map(.[0])}}' is text.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -4044,6 +4089,10 @@ REGEX_ESCAPE
  *   Expression has too many operands.
  * MAX_CHAIN = 128, postfix/selector/assignment paths:
  *   Expression has too many parts.
+ * MAX_CHAIN - 1 = 127 subscripts of a subscriptSelector (NUC 286), never
+ *   an error of its own: a longer one, or one whose further axes take the
+ *   postfix chain past MAX_CHAIN, fails the selector run, and the input
+ *   reports the error of the sequence before it.
  * MAX_DESTRUCTURING_TARGETS = 128:
  *   Destructuring has too many targets.
  * MAX_ABBREVIATED_NODES = 64, the copied left operand of an abbreviation
@@ -4094,6 +4143,8 @@ REGEX_ESCAPE
  * def __init__(self, a): s -> def init(a): s, also with 'this'.
  * lambda a, b: e           -> (a, b) => e.
  * f(.a.b)                  -> f(v => v.a.b).
+ * f(.[a][b])               -> f(v => v[a][b]), in the selector run
+ *                             (NUC 286); also every subscript.
  * f(> a + 1)               -> f(v => v > a + 1), in the section run.
  * (+)                      -> (a, b) => a + b over two hidden parameters,
  *                             in the operator runs (NUC 243); also every
@@ -4953,4 +5004,18 @@ REGEX_ESCAPE
  * from the whole entry. Inside round or square brackets or the braces of an
  * object or a pick, whose Level is joined, and on a line that ends inside
  * them, every 'then' is such a name.
+ * Subscript selector arguments: the selector run in read of
+ * parser\selectors.rs, which parse_program and parse_expression in
+ * src\lang\ast\parser.rs call around attempt in parser\source.rs, with
+ * mentions_subscript_selectors there as its gate; the Selectors mode in the
+ * Origin of parser\braces.rs, which renewed, restarted, rewound and
+ * accepted parsers keep, inner_origin passes to every interpolation and
+ * mustache_group sets to Accepted; starts_subscript_selector there, with
+ * the bounded scan of subscripts_end_argument and closing_bracket, which
+ * call_argument in parser\postfix.rs asks after NUC 79's selector, and
+ * subscript_selector, which reads each subscript with subscript of
+ * parser\axes.rs, whose touching counts the DOT in the selector run;
+ * Function::subscript_selector and selector_path in
+ * src\lang\ast\function.rs, and write_function in
+ * src\lang\ast\generator.rs, which renders the path after its DOT.
  */

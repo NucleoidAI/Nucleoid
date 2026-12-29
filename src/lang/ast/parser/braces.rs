@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use super::implicit::Targets;
 use super::receiver::{Dots, Receiver};
+use super::selectors::Selectors;
 use super::template::TEMPLATE_FORM;
 use super::thens::Thens;
 use super::{EXPRESSIONS_TOO_DEEP, Parser, STATEMENTS_TOO_DEEP};
@@ -37,6 +38,7 @@ pub(super) struct Origin {
     pub(super) receiver: Receiver,
     pub(super) targets: Targets,
     pub(super) member_assignments: MemberAssignments,
+    pub(super) selectors: Selectors,
 }
 
 impl Default for Origin {
@@ -51,6 +53,7 @@ impl Default for Origin {
             receiver: Receiver::Absent,
             targets: Targets::Accepted,
             member_assignments: MemberAssignments::Read,
+            selectors: Selectors::Accepted,
         }
     }
 }
@@ -201,6 +204,7 @@ impl Parser {
             receiver: self.receiver.clone(),
             targets: self.targets,
             member_assignments: self.origin.member_assignments,
+            selectors: self.origin.selectors,
         }
     }
 
@@ -227,6 +231,7 @@ impl Parser {
         let origin = Origin {
             targets: Targets::Written,
             member_assignments: MemberAssignments::Accepted,
+            selectors: Selectors::Accepted,
             ..self.inner_origin(ceiling, tokens)
         };
         let expression = match Memo::of(text, &origin) {

@@ -1,4 +1,5 @@
 use super::paths::spelled;
+use super::selectors::Selectors;
 use super::{MAX_CHAIN, Parser};
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Spanned, Token};
@@ -10,15 +11,16 @@ pub(super) enum Axes {
     Read,
 }
 
-fn ends_at(token: &Token, width: usize) -> bool {
+fn ends_at(token: &Token, width: usize, selectors: Selectors) -> bool {
     match token {
         Token::ClassRef(name) => name.chars().count() + 1 == width,
         Token::RightParen | Token::RightBracket | Token::RightBrace => width == 1,
+        Token::Dot => selectors == Selectors::Read && width == 1,
         token => spelled(token, width),
     }
 }
 
-fn touching(tokens: &[Spanned], index: usize) -> bool {
+fn touching(tokens: &[Spanned], index: usize, selectors: Selectors) -> bool {
     let Some(before) = index.checked_sub(1).and_then(|before| tokens.get(before)) else {
         return false;
     };
@@ -29,7 +31,7 @@ fn touching(tokens: &[Spanned], index: usize) -> bool {
                 .position
                 .column
                 .checked_sub(before.position.column)
-                .is_some_and(|width| ends_at(&before.token, width))
+                .is_some_and(|width| ends_at(&before.token, width, selectors))
     })
 }
 
@@ -56,7 +58,9 @@ impl Parser {
         let mut open = Vec::new();
         for (index, spanned) in self.tokens.iter().enumerate() {
             match spanned.token {
-                Token::LeftBracket => open.push(touching(&self.tokens, index)),
+                Token::LeftBracket => {
+                    open.push(touching(&self.tokens, index, self.origin.selectors));
+                }
                 Token::LeftParen | Token::LeftBrace => open.push(false),
                 Token::RightParen | Token::RightBracket | Token::RightBrace => {
                     open.pop();
@@ -69,7 +73,8 @@ impl Parser {
     }
 
     pub(super) fn subscript(&mut self, object: Expr, chain: &mut usize) -> Result<Expr> {
-        let multiple = self.run.axes == Axes::Read && touching(&self.tokens, self.position);
+        let multiple = self.run.axes == Axes::Read
+            && touching(&self.tokens, self.position, self.origin.selectors);
         self.advance();
         let mut axes = vec![self.axis(multiple)?];
         while multiple && self.continues_axes() {
