@@ -15,7 +15,7 @@
 
 <br/>
 
-Nucleoid is a superset of programming languages for defining logic. Nucleoid builds a world model around objects and connects things with logic. The runtime uses these relationships to perform deterministic reasoning as the world model evolves.
+🧬 Nucleoid builds a world model around objects and connects things with logic. The runtime uses these relationships to perform deterministic reasoning as the world model evolves.
 
 <br/>
 
@@ -53,27 +53,53 @@ Nucleoid is a superset of programming languages for defining logic. Nucleoid bui
   </table>
 </div>
 
-**Socrates is mortal because every human is**
+<br />
+<br />
 
-```nuc
-# There is a Human type
-class Human(this.name)
+📐 Nucleoid is a superset of programming languages for defining logic. 
 
-# Every Human is mortal
-$Human is mortal
-
-# socrates is a Human whose name is "Socrates"
-socrates = Human("Socrates")
-
-# is socrates mortal?
-socrates.mortal
-
-# return: true
-```
-
-Nothing here sets `socrates.mortal`. The rule covers every human, including any
-created later, and `why socrates.mortal` names it as the reason:
-`$Human.mortal = true`, where `$Human` is short for `every Human`.
+<div align="center">
+  <table>
+    <thead>
+      <tr>
+        <th width="240">Python</th>
+        <th width="240">TypeScript</th>
+        <th width="240">Minimum-Token</th>
+        <th width="240">Native Language</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td align="left" valign="top">
+            class Human(name: str):<br />
+            &nbsp;&nbsp;&nbsp;&nbsp;self.name = name<br /><br />
+            $Human.mortal = true<br /><br />
+            socrates = Human("Socrates")
+        </td>
+        <td align="left" valign="top">
+            class Human(name: string) {<br />
+            &nbsp;&nbsp;&nbsp;&nbsp;this.name = name<br />
+            }<br /><br />
+            $Human.mortal = true<br /><br />
+            socrates = new Human("Socrates")
+        </td>
+        <td align="left" valign="top">
+            class Human(name:string)<br /><br />
+            $Human.mortal = true<br /><br />
+            socrates is Human("Socrates")
+        </td>
+        <td align="left" valign="top">
+            class Human<br /><br />
+            every Human is mortal<br /><br />
+            socrates is Human with "Socrates"
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<div align="center">
+  ...or Kotlin style, Rust style or mix of them
+</div>
 
 <br/>
 
