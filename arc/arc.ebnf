@@ -32,7 +32,7 @@ noun                 ::= 'min' | 'max' | 'mode'
 postfix              ::= primary ( version | member | subscript | call )*
 version              ::= '@first'
 member               ::= '.' NAME
-subscript            ::= '[' ( ( ':' ',' )? expression | ':' ':' '-' INTEGER ) ']'
+subscript            ::= '[' ( ( ':' ',' )? expression | ':' ':' '-'? INTEGER ) ']'
 call                 ::= '(' expression? ')'
 primary              ::= quantified
                        | definiteDescription
