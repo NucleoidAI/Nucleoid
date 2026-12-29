@@ -2186,6 +2186,21 @@ shot = 4
 [shot, keeper, gap]
 # return: [4,4.75,0.75]
 ---
+# Nucleoid decides a theorem again whenever a standing branch runs
+
+limit = 3
+x = 1
+seen = []
+if x > 0:
+    theorem small: x < limit
+    seen.push(x)
+x = 2
+try: x = 5
+catch: assert: error, "TypeError: theorem small is false"
+limit = 1
+[x, seen]
+# return: [2,[1,2]]
+---
 # Nucleoid moves a robot diagonally past a wall and records each event once
 
 x = 1

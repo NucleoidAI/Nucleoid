@@ -245,12 +245,22 @@ impl Runtime {
         expression: &Expr,
         scope: &mut Scope,
     ) -> Result<Value> {
-        self.spend_step()?;
-        scope.push();
-        scope.declare(binder, member);
+        self.bind_member(binder, member, scope)?;
         let value = self.evaluate(expression, scope);
         scope.pop();
         value
+    }
+
+    pub(crate) fn bind_member(
+        &mut self,
+        binder: &str,
+        member: Value,
+        scope: &mut Scope,
+    ) -> Result<()> {
+        self.spend_step()?;
+        scope.push();
+        scope.declare(binder, member);
+        Ok(())
     }
 
     fn evaluate_counted(

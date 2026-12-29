@@ -1,4 +1,5 @@
 mod closing;
+mod theorems;
 
 use super::braces::Origin;
 use super::primary::ObjectValues;
@@ -9,6 +10,8 @@ use crate::error::{Error, Position, Result};
 use crate::lang::ast::lexer::Token;
 use crate::lang::ast::parser::list::ListSeparators;
 use crate::reasoning::Stage;
+
+pub(super) use theorems::Theorems;
 
 const STAGE_RETRIES: &[&[Stage]] = &[
     &[Stage::Intermediates],
@@ -62,7 +65,23 @@ impl Parser {
 
     pub(super) fn attempt<T>(&mut self, parse: impl Fn(&mut Self) -> Result<T>) -> Result<T> {
         let line_breaks = self.line_breaks.clone();
-        let accepted = match self.attempt_staged(&parse, &line_breaks) {
+        let start = self.theorem_start();
+        let accepted = match self.attempt_passes(&parse, &line_breaks) {
+            Ok(parsed) => return Ok(parsed),
+            Err(error) => error,
+        };
+        match start {
+            Some(start) => self.attempt_theorems(&parse, &line_breaks, start, accepted),
+            None => Err(accepted),
+        }
+    }
+
+    fn attempt_passes<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+    ) -> Result<T> {
+        let accepted = match self.attempt_staged(parse, line_breaks) {
             Ok(parsed) => return Ok(parsed),
             Err(error) => error,
         };
@@ -70,12 +89,12 @@ impl Parser {
             return Err(accepted);
         }
         *self = Parser {
-            line_breaks: line_breaks.clone(),
+            line_breaks: line_breaks.to_vec(),
             stage_readings: StageReadings::default(),
             solve_header: Header::Absent,
             ..self.renewed()
         };
-        self.attempt_staged(&parse, &line_breaks)
+        self.attempt_staged(parse, line_breaks)
             .map_err(|marked| self.thens.choose(accepted, marked))
     }
 
@@ -333,7 +352,7 @@ impl Parser {
     ) -> Result<T> {
         *self = Parser {
             line_breaks: line_breaks.to_vec(),
-            run,
+            run: run.with_theorems(self.run.theorems),
             ..self.renewed()
         };
         self.attempt_stages(parse)

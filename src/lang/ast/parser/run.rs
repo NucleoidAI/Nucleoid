@@ -26,6 +26,7 @@ use super::plurals::Plurals;
 use super::return_values::ReturnValues;
 use super::rows::Rows;
 use super::solves::Solves;
+use super::source::Theorems;
 use super::tallies::Tallies;
 use super::throws::Throws;
 use super::uniqueness::Uniqueness;
@@ -63,6 +64,7 @@ pub(super) struct Run {
     pub(super) solves: Solves,
     pub(super) consecutives: Consecutives,
     pub(super) optimizes: Optimizes,
+    pub(super) theorems: Theorems,
 }
 
 impl Run {
@@ -98,6 +100,7 @@ impl Run {
         solves: Solves::Accepted,
         consecutives: Consecutives::Accepted,
         optimizes: Optimizes::Accepted,
+        theorems: Theorems::Accepted,
     };
 
     pub(super) const COUNTED: Self = Self {
@@ -295,5 +298,9 @@ impl Run {
             members: Members::Accepted,
             ..self
         }
+    }
+
+    pub(super) fn with_theorems(self, theorems: Theorems) -> Self {
+        Self { theorems, ..self }
     }
 }

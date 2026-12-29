@@ -647,6 +647,65 @@ shot = 4
   [maximize and minimize statements](../nucleoid.spec.md#maximize-and-minimize-statements)
   section.
 
+### Theorem statements
+
+- [NUC 287](nuc-0287.md) adds `theorem name: proposition`, which names a
+  proposition about the model and decides it where it stands. The
+  proposition is evaluated in a hypothetical world, as a `suppose` block is:
+  when it is `true` the theorem is proved and the statement goes on, when it
+  is `false` the statement raises `TypeError("theorem <name> is false")`,
+  and any other value raises
+  `TypeError("theorem <name> is not a proposition")`.
+- A proposition that is a universal chain, `all` or `every` quantifiers
+  nested in one another, or a `none` quantifier, which also ends a chain,
+  names the members that refute it:
+  `theorem below: all x in xs: all y in ys: x < y` with `xs = [1, 5]` and
+  `ys = [7, 3]` raises
+  `TypeError("theorem below is false for x = 5.0, y = 3.0")`. Each value is
+  written as an error trace writes it, and a guard of a guarded quantifier
+  is tested before the chain goes on.
+- Nothing that the proposition does remains, whatever the verdict, and the
+  statement records no dependency. So a proved theorem changes nothing in a
+  program, and the theorem is decided each time its statement runs, not
+  after a later change. In the branch of a standing `if` it is decided
+  whenever the branch runs:
+
+```
+limit = 3
+x = 1
+seen = []
+if x > 0:
+    theorem small: x < limit
+    seen.push(x)
+x = 2
+try: x = 5
+catch: assert: error, "TypeError: theorem small is false"
+limit = 1
+[x, seen]
+```
+
+- This is the complete
+  `Nucleoid decides a theorem again whenever a standing branch runs` program
+  in `tests/reference.md`, without its title and expected-return metadata;
+  it returns `[2,[1,2]]`. When `x` becomes 2 the branch runs, the theorem is
+  proved and the list grows. When `x` is to become 5 the theorem is
+  refuted, and the error rolls the change back, as a `throw` in the branch
+  would. When `limit` falls to 1 nothing is decided, although `small` would
+  now be false for 2: a theorem is a check where it stands, not a law.
+- The statement's value is `null`, and like an assertion it leaves the value
+  of a program, a block or a function to the statements around it.
+- `theorem` stays an ordinary name, and every input that was accepted keeps
+  its reading: the theorem reading comes only after every accepted run of
+  the parser has failed, apart from the run of
+  [subscript selector arguments](#subscript-selector-arguments), which
+  follows it with a theorem reading of its own. So `theorem t: flag`, whose
+  proposition is one bare name, stays the name `theorem` beside the typed
+  declaration `t: flag` unless another theorem statement needs the theorem
+  reading; write `theorem t: (flag)`. As in a solve goal, `is` compares in
+  a proposition only inside parentheses.
+- The authoritative contract is the
+  [theorem statements](../nucleoid.spec.md#theorem-statements) section.
+
 ### Simultaneous updates
 
 - [NUC 256](nuc-0256.md) adds `together:` with an indented suite, whose
@@ -9489,6 +9548,8 @@ Messages are exact and are part of the observable behaviour of the language.
 | A `maximize` or `minimize` statement with a value that is `null`, undefined, NaN, an object or another value that `maxBy` cannot order | `<value> is not comparable` |
 | A `maximize` or `minimize` statement that is left without a candidate, an empty or null domain included | `maximize found no value for <target>`, or `maximize found no values for <target>, <target>` for several targets, with the statement's own word |
 | A `maximize` or `minimize` statement with more than 100,000 combinations | `maximize tries at most 100000 combinations`, with the statement's own word |
+| A `theorem` statement whose proposition is `false` | `theorem <name> is false`, and for a universal chain `theorem <name> is false for <binder> = <value>, ...` with the members that refute it |
+| A `theorem` statement whose proposition is not a boolean, `null` and undefined included | `theorem <name> is not a proposition` |
 | A second assignment of one variable, or of one property of one object, in a `together` suite, also of the same value | `Cannot assign '<fact>' twice inside together` |
 | An expression in a `together` suite that changes anything while the suite computes its values, such as a call that assigns a fact, a `push` or a new instance | `Cannot change '<name>' while together computes its values` |
 | `$Type.property = value`, `Type.property = value` or an `if` that mentions `$Type` in a `together` suite outside a class-level rule | `Cannot declare a class-level rule inside together` |
@@ -9580,6 +9641,7 @@ solve name in domain: goal             the first candidate for which goal holds,
 solve a in xs, b in ys: goal           the first combination, the first target varying slowest (NUC 249)
 maximize name in domain: value         the candidate with the largest value, assigned once (NUC 252)
 minimize a in xs, b in ys: value       the combination with the smallest value, the first of equal ones (NUC 252)
+theorem name: proposition              decided where it stands; false raises a TypeError (NUC 287)
 together:                              an indented suite whose assignments happen at once (NUC 256)
     name = expression
     name.property += expression

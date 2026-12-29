@@ -71,7 +71,7 @@ impl Runtime {
             match positioned(self.execute(statement, scope), position)? {
                 returned @ Flow::Return(_) => return Ok(returned),
                 Flow::Normal(value) => {
-                    if !is_assertion(statement) {
+                    if !is_assertion(statement) && !matches!(statement, Stmt::Theorem { .. }) {
                         last = value;
                     }
                 }

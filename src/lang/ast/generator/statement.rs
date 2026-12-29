@@ -75,6 +75,14 @@ pub fn generate(statement: &Stmt) -> String {
             unknowns,
             value,
         } => search_source(direction.as_str(), unknowns, value),
+        Stmt::Theorem { name, proposition } => theorem_source(name, proposition),
+    }
+}
+
+fn theorem_source(name: &str, proposition: &Expr) -> String {
+    match proposition {
+        Expr::Identifier(_) => format!("theorem {name}:({proposition})"),
+        _ => format!("theorem {name}:{proposition}"),
     }
 }
 

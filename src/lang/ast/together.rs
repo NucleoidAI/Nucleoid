@@ -42,6 +42,7 @@ pub(crate) fn excluded(statement: &Stmt) -> Option<&'static str> {
             direction: Direction::Minimize,
             ..
         } => "'minimize'",
+        Stmt::Theorem { .. } => "'theorem'",
     })
 }
 

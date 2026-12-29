@@ -94,11 +94,15 @@ struct Escaped {
     objects: Vec<FrozenObject>,
 }
 
+pub(super) struct EscapedError {
+    error: Error,
+    thrown: Option<Escaped>,
+}
+
 enum Escape {
     Normal(Escaped),
     Return(Escaped),
-    Thrown(Escaped, Error),
-    Failed(Error),
+    Failed(EscapedError),
 }
 
 impl Runtime {
@@ -128,18 +132,26 @@ impl Runtime {
                 Ok(Flow::Normal(value)) if valued => Escape::Normal(runtime.escape(&value)),
                 Ok(Flow::Normal(_)) => Escape::Normal(runtime.escape(&Value::Null)),
                 Ok(Flow::Return(value)) => Escape::Return(runtime.escape(&value)),
-                Err(error) => match error.thrown_value().map(|value| runtime.escape(value)) {
-                    Some(escaped) => Escape::Thrown(escaped, error),
-                    None => Escape::Failed(error),
-                },
+                Err(error) => Escape::Failed(runtime.escape_error(error)),
             },
         );
 
         match escape {
             Escape::Normal(escaped) => Ok(Flow::Normal(self.thaw(escaped))),
             Escape::Return(escaped) => Ok(Flow::Return(self.thaw(escaped))),
-            Escape::Thrown(escaped, error) => Err(error.with_thrown(self.thaw(escaped))),
-            Escape::Failed(error) => Err(error),
+            Escape::Failed(escaped) => Err(self.thaw_error(escaped)),
+        }
+    }
+
+    pub(super) fn escape_error(&self, error: Error) -> EscapedError {
+        let thrown = error.thrown_value().map(|value| self.escape(value));
+        EscapedError { error, thrown }
+    }
+
+    pub(super) fn thaw_error(&mut self, escaped: EscapedError) -> Error {
+        match escaped.thrown {
+            Some(thrown) => escaped.error.with_thrown(self.thaw(thrown)),
+            None => escaped.error,
         }
     }
 

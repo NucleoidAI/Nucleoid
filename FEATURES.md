@@ -1636,6 +1636,42 @@ assert: income@previous, 459
   is left without a candidate. The model then stays as it was. See the
   [root contract](nucleoid.spec.md#maximize-and-minimize-statements).
 
+## Theorem statements
+
+**Theorem statements check a discount over sample prices and name the price that breaks it**
+
+```nuc
+price = 80
+discount = price > 50 ? price * 0.1 : 0
+total = price - discount
+def total_at(p):
+    price = p
+    return total
+theorem never_free: all p in [10, 50, 60, 200]: total_at(p) > 0
+try: theorem keeps_order: all p in [40, 50, 55]: total_at(p) >= total_at(p - 5)
+catch: assert: error, "TypeError: theorem keeps_order is false for p = 55.0"
+[price, total]
+# return: [80,72]
+```
+
+- [NUC 287](docs/nuc-0287.md) adds the statement `theorem NAME: PROPOSITION`.
+  It decides the proposition where it stands, in a hypothetical world: the
+  statement goes on when the proposition is `true` and raises a `TypeError`
+  when it is not.
+- `total_at` sets the price and reads what the rules make of it. In the
+  theorem's world that is safe: every price the propositions try is rolled
+  back, so the price is still 80 afterwards.
+- No sample price makes an order free, so `never_free` is proved. A dearer
+  order should never cost less, but at 55 the discount starts and the total
+  falls to 49.5, below the 50 of a price of 50. The refutation names that
+  price, `p = 55.0`, as the counterexample.
+- A proposition that is an `all` quantifier, or several nested ones, names
+  every member of the counterexample. Any other value than `true` or `false`
+  raises `theorem NAME is not a proposition`. A theorem is decided each time
+  its statement runs and records no dependency, so a proved theorem changes
+  nothing in the program. See the
+  [root contract](nucleoid.spec.md#theorem-statements).
+
 ## Simultaneous updates
 
 **Simultaneous updates move money under a law that either half would break**

@@ -37,9 +37,12 @@ impl Parser {
 
     pub(super) fn search_statement(&mut self) -> Result<Option<Stmt>> {
         self.refuse_search()?;
-        match self.solve_statement()? {
-            None => self.optimize_statement(),
-            solved => Ok(solved),
+        if let Some(solved) = self.solve_statement()? {
+            return Ok(Some(solved));
+        }
+        match self.optimize_statement()? {
+            None => self.theorem_statement(),
+            optimized => Ok(optimized),
         }
     }
 

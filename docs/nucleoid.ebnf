@@ -193,6 +193,7 @@ statement
       | supposeStmt
       | solveStmt                         /* in the solve runs (NUC 249) */
       | optimizeStmt                      /* in the maximize runs (NUC 252) */
+      | theoremStmt                       /* in the theorem reading (NUC 287) */
       | nullishValueAssignment
       | truthyValueAssignment
       | valueAssignment
@@ -423,6 +424,41 @@ solveTarget
  */
 optimizeStmt
     ::= ('maximize' | 'minimize') solveUnknown (COMMA solveUnknown)* COLON expression   /* Stmt::Optimize */
+
+/*
+ * Theorem-statement contract (NUC 287):
+ * - It is read only in the theorem reading of the parse-pass contract,
+ *   where a statement begins, after a juxtaposed statement included. The
+ *   theorem reading comes after every accepted run of every pass but the
+ *   selector run of NUC 286, which follows it and runs the whole sequence
+ *   once more, its theorem reading included. The top level of an
+ *   interpolation holds no statement, so only a body inside one reads a
+ *   theoremStmt, and a mustache group never does.
+ * - 'theorem' is a NAME token, not a word token. The header is the NAME
+ *   'theorem', one name and COLON, three tokens in a row. The name is one
+ *   Rust Identifier, so a keyword, a CLASS_REF, a number, a string, a dotted
+ *   path, a call and two names never form a header, and the tokens keep
+ *   the reading of the runs before; 'theorem(x)' stays a call and
+ *   'theorem = 3' an assignment.
+ * - After COLON the proposition is required on the same logical line. It is
+ *   read as an expression statement reads its expression, so 'is' compares
+ *   in it only inside parentheses, and another statement may follow it on
+ *   its line. A header whose proposition does not parse fails the run there.
+ * - It builds Stmt::Theorem with the name and the proposition and renders
+ *   'theorem NAME:PROPOSITION', with parentheses around a proposition that
+ *   is one name.
+ * - The readings that earlier runs give the same tokens stay, because the
+ *   theorem reading only follows them: 'theorem t: p' with one bare name as
+ *   p before NEWLINE, ';', DEDENT or EOF is the NAME 'theorem' and the
+ *   typeDeclaration 't: p', 'theorem suppose: p' a supposeStmt and
+ *   'theorem lambda: p' a lambda, wherever an earlier run reads the source.
+ * - A theoremStmt is no eventStatement: in the suite of a togetherStmt it
+ *   raises SyntaxError("Cannot use 'theorem' inside together") at its first
+ *   token, an error of the theorem reading that the parse-pass contract
+ *   weighs against the accepted one.
+ */
+theoremStmt
+    ::= 'theorem' name COLON expression   /* Stmt::Theorem */
 
 valueAssignment
     ::= path VALUE_ASSIGN expression      /* Stmt::ValueAssign */
@@ -855,7 +891,8 @@ deferStmt
  *   whatever the spelling of their bodies. Any other statement there raises
  *   SyntaxError("Cannot use <statement> inside together") at its first
  *   token: 'return', 'delete', 'class', 'enum', 'while', 'try', 'defer',
- *   'suppose', 'solve', 'maximize', 'minimize' or 'together' in quotes, or a
+ *   'suppose', 'solve', 'maximize', 'minimize', 'theorem' or 'together' in
+ *   quotes, or a
  *   function declaration, a typed declaration, a repeat-until loop or a
  *   block. It is raised when the suite ends, for the first such statement in
  *   the text, and before it only for a togetherStmt and for the complete
@@ -3996,22 +4033,43 @@ REGEX_ESCAPE
  * further run. Every input that an earlier run parses keeps its parse, also
  * one that fails at run time, and so does every expressionInput that one
  * parses. 'then' stays a lexer Identifier, and no limit changes.
- * Only when every run above fails, the then run included, and the tokens
- * hold DOT directly followed by LBRACK, or a template whose text holds '.'
- * with a '[' anywhere after it, the whole sequence, the then run included,
- * runs once more from a fresh parser, with the original tokens and
- * physical-line metadata, reading the subscriptSelector of NUC 286: the
- * selector run. Every run, restart, rewind, probe, tentative statement,
- * range run, ISOLATED run, stage retry, then run and interpolation of it
- * reads them, and no mustache group does. Its first success is the result.
- * When it fails too, the error above is reported unchanged. The selector
- * run is the last run: nothing inside a parse starts it, or reads a program
- * or an expressionInput, again, and a mustache group reads only its own
- * runs, so each parse reads the whole sequence once and at most once more,
- * whatever its input nests, and an input that fails and passes this gate
- * is read twice. Every input that an earlier run parses keeps its parse,
- * also one that fails at run time, and so does every expressionInput that
- * one parses, so 'x |> nodes(.[0])' stays 'x |> nodes'.
+ * Only when the whole sequence above fails, its stage retries and its then
+ * run included, and the tokens hold the NAME 'theorem' directly followed by
+ * a name and COLON, or a template whose text holds 'theorem', the whole
+ * sequence runs once more from a fresh parser, with the original tokens and
+ * physical-line metadata, its passes, stage retries and then run included,
+ * reading the theoremStmt of NUC 287 in every run: the theorem reading.
+ * Every restart, rewind, probe, tentative statement and interpolation of
+ * that reading reads it, and each of its runs reads everything else that the
+ * same run of the sequence above reads. Its first success is the result.
+ * When it fails too, its error replaces the error above, the then run's
+ * choice included, only when it carries no position, or when both carry one
+ * and it lies further into the source, by line and column. A tie keeps the
+ * earlier error. So a line 'theorem t:' that ends with a line break reports
+ * "Unexpected end of line", 'theorem t: 1 < 2' before the line 'y = )'
+ * reports the ')', and the error without a position of an unknown operation
+ * of a reasoning pipeline is reported after such a header too. A source
+ * without such tokens or template takes no further run. The theorem
+ * reading comes after every accepted run of every pass above, so every
+ * input that an earlier run parses keeps its parse, also one that fails at
+ * run time, and so does every expressionInput that one parses.
+ * Only when every run above fails, the then run and the theorem reading
+ * included, and the tokens hold DOT directly followed by LBRACK, or a
+ * template whose text holds '.' with a '[' anywhere after it, the whole
+ * sequence, the then run and the theorem reading included, runs once more
+ * from a fresh parser, with the original tokens and physical-line metadata,
+ * reading the subscriptSelector of NUC 286: the selector run. Every run,
+ * restart, rewind, probe, tentative statement, range run, ISOLATED run,
+ * stage retry, then run, theorem reading and interpolation of it reads
+ * them, and no mustache group does. Its first success is the result. When
+ * it fails too, the error above is reported unchanged. The selector run is
+ * the last run: nothing inside a parse starts it, or reads a program or an
+ * expressionInput, again, and a mustache group reads only its own runs, so
+ * each parse reads the whole sequence once and at most once more, whatever
+ * its input nests, and an input that fails and passes this gate is read
+ * twice. Every input that an earlier run parses keeps its parse, also one
+ * that fails at run time, and so does every expressionInput that one
+ * parses, so 'x |> nodes(.[0])' stays 'x |> nodes'.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -4043,8 +4101,8 @@ REGEX_ESCAPE
  * the abbreviation run, the operator runs, the uniqueness runs, the equal
  * runs, the solve runs, the consecutive runs, the maximize runs, the
  * membership abbreviation run, the INTERMEDIATES, JUNCTIONS, FRONTIER,
- * NEAREST and FARTHEST or SIBLINGS retries or the then run, even in a program
- * that those runs read, so a group such as
+ * NEAREST and FARTHEST or SIBLINGS retries, the then run or the theorem
+ * reading, even in a program that those runs read, so a group such as
  * '{{(none x in xs: x)}}' is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
  * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
@@ -5018,4 +5076,28 @@ REGEX_ESCAPE
  * Function::subscript_selector and selector_path in
  * src\lang\ast\function.rs, and write_function in
  * src\lang\ast\generator.rs, which renders the path after its DOT.
+ * Theorem statements: the theorem reading in attempt of parser\source.rs,
+ * after attempt_passes, the sequence of the accepted revision with its then
+ * run, and the gate mentions_theorems, theorem_start, which keeps the
+ * original tokens and a restarted Thens of parser\thens.rs, and
+ * attempt_theorems with the error rule theorem_error over furthest in
+ * parser\source\theorems.rs; Theorems, the field of Run in parser\run.rs
+ * that only the theorem reading sets and that renewed in parser\braces.rs,
+ * attempt_run in parser\source.rs and every copy of the run carry;
+ * theorem_statement there, which search_statement in parser\searches.rs
+ * consults after the solve and optimize headers; Stmt::Theorem in
+ * src\lang\ast\mod.rs, its rendering in
+ * src\lang\ast\generator\statement.rs and its refusal as 'theorem' in
+ * src\lang\ast\together.rs; Nuc::Theorem and Theorem in
+ * src\nuc\theorem.rs, which decides the proposition in the hypothetical
+ * world of src\nuc\suppose.rs, with its escape and thaw of a thrown
+ * value, and writes the values of a counterexample with faithful_json of
+ * src\runtime\error_traces\walk.rs; decide in src\lang\ast\refutation.rs,
+ * the walk of the universal chain that mirrors evaluate, with enter_depth
+ * and leave_depth of src\lang\ast\typed.rs and bind_member and members of
+ * src\lang\ast\quantified.rs; and the result rule in
+ * src\runtime\deferred.rs, which passes a theorem over as it passes an
+ * assertion. src\lang\ast\analysis.rs and src\nuc\block.rs give the
+ * statement no reads, names or class reference. The native REPL's header
+ * scan in src\continuation.rs is unchanged.
  */

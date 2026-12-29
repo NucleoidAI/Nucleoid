@@ -3075,6 +3075,32 @@ assert: ours@previous, 1
   `share` changes the plan. See [NUC 252](nuc-0252.md) and the
   [root contract](../nucleoid.spec.md#maximize-and-minimize-statements).
 
+## Theorem statements
+
+**Theorem statements find the two meetings of a day that overlap**
+
+```nuc
+meetings = [[9, 10], [10, 12], [13, 14]]
+theorem apart: all a in meetings: all b in meetings: a == b or a[1] <= b[0] or b[1] <= a[0]
+meetings.push([11, 13])
+try: theorem still_apart: all a in meetings: all b in meetings: a == b or a[1] <= b[0] or b[1] <= a[0]
+catch: assert: error, "TypeError: theorem still_apart is false for a = [10.0,12.0], b = [11.0,13.0]"
+meetings.length
+# return: 4
+```
+
+- Each meeting is a start and an end hour. Two meetings are apart when one
+  ends before the other starts, and the theorem states it for every pair, a
+  meeting with itself excepted.
+- The first three meetings are apart, so `apart` is proved. A meeting from
+  11 to 13 overlaps the one from 10 to 12, and the refutation of
+  `still_apart` names both: the binders of the two nested quantifiers, with
+  the first pair, in the order of the list, that breaks the proposition.
+- `apart` was decided when it ran and is not a law, so the push is allowed;
+  stating the theorem again is what checks the new day. See
+  [NUC 287](nuc-0287.md) and the
+  [root contract](../nucleoid.spec.md#theorem-statements).
+
 ## Simultaneous updates
 
 **Simultaneous updates carry an epidemic from one day to the next**

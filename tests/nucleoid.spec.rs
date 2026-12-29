@@ -28812,6 +28812,80 @@ minimize stop in Stop, plan.km in [150, 170, 260]: gap
 # return: [90,30]"#);
 }
 
+/// Nucleoid proves a theorem over a finite domain and refutes another with its counterexample
+#[rustfmt::skip]
+#[test]
+fn proves_a_theorem_over_a_finite_domain_and_refutes_another_with_its_counterexample() {
+    let mut run = runner();
+    run(r#"def square(n):
+    return n * n
+theorem squares_grow: all n in [1, 2, 3, 4, 5]: square(n) >= n
+try: theorem squares_exceed: all n in [1, 2, 3, 4, 5]: square(n) > n
+catch: assert: error, "TypeError: theorem squares_exceed is false for n = 1.0"
+theorem from_two: all n in [2, 3, 4, 5]: square(n) > n
+square(5)
+# return: 25"#);
+}
+
+/// Nucleoid names every binder of a counterexample in a nested chain
+#[rustfmt::skip]
+#[test]
+fn names_every_binder_of_a_counterexample_in_a_nested_chain() {
+    let mut run = runner();
+    run(r#"xs = [1, 5]
+ys = [7, 3]
+theorem below: all x in xs: all y in ys: x < y + 3
+try: theorem strictly_below: all x in xs: all y in ys: x < y
+catch: assert: error, "TypeError: theorem strictly_below is false for x = 5.0, y = 3.0"
+ys = [7, 1]
+try: theorem below_again: all x in xs: all y in ys: x < y + 3
+catch: assert: error, "TypeError: theorem below_again is false for x = 5.0, y = 1.0"
+[xs, ys]
+# return: [[1,5],[7,1]]"#);
+}
+
+/// Nucleoid decides theorems in a hypothetical world that leaves nothing behind
+#[rustfmt::skip]
+#[test]
+fn decides_theorems_in_a_hypothetical_world_that_leaves_nothing_behind() {
+    runner()("calls = 0\nlog = []\ndef bump(n):\n    calls = calls + 1\n    log.push(n)\n    return true\ndef check(limit):\n    theorem harmless: all n in [1, 2, 3]: bump(n)\n    theorem bounded: all v in [1, 2, 3]: v <= limit\n    return limit\nassert: check(3), 3\ntry: check(2)\ncatch: assert: error, \"TypeError: theorem bounded is false for v = 3.0\"\n[calls, log]\n# return: [0,[]]");
+    let mut run = runner();
+    run(r#"calls = 0
+log = []
+def bump(n):
+    calls = calls + 1
+    log.push(n)
+    return true
+def check(limit):
+    theorem harmless: all n in [1, 2, 3]: bump(n)
+    theorem bounded: all v in [1, 2, 3]: v <= limit
+    return limit
+assert: check(3), 3
+try: check(2)
+catch: assert: error, "TypeError: theorem bounded is false for v = 3.0"
+[calls, log]
+# return: [0,[]]"#);
+}
+
+/// Nucleoid refutes a theorem over a class with the instance that breaks it
+#[rustfmt::skip]
+#[test]
+fn refutes_a_theorem_over_a_class_with_the_instance_that_breaks_it() {
+    let mut run = runner();
+    run(r#"class Item
+pen = Item(price=4)
+cap = Item(price=0)
+try: theorem priced: all item in Item: item.price > 0
+catch: assert: error, 'TypeError: theorem priced is false for item = {"id":"cap","price":0.0}'
+cap.price = 2
+theorem priced_now: all item in Item: item.price > 0
+try: theorem counted: Item.length
+catch: assert: error, "TypeError: theorem counted is not a proposition"
+theorem two_items: Item.length == 2
+Item.length
+# return: 2"#);
+}
+
 /// Nucleoid swaps two facts in one event under a rule that keeps them apart
 #[rustfmt::skip]
 #[test]

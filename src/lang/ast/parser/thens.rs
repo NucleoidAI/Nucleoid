@@ -59,6 +59,10 @@ impl Thens {
         }
     }
 
+    pub(super) fn restarted(&self) -> Self {
+        Self::new(self.elifs.clone())
+    }
+
     pub(super) fn choose(&self, accepted: Error, marked: Error) -> Error {
         if !self.begun {
             return accepted;

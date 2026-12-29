@@ -31,6 +31,7 @@ mod plural;
 pub mod quantified;
 mod quantifier;
 pub mod reason;
+mod refutation;
 mod set_operation;
 mod solve;
 mod subscript;
@@ -60,6 +61,7 @@ use crate::reasoning::Stage;
 pub(crate) use analysis::{
     collect_assigned_names, collect_read_roots, find_class_reference_statement,
 };
+pub(crate) use refutation::{Binding, Decision};
 pub(crate) use together::{excluded, refusal};
 pub use typed::Ast;
 
@@ -153,6 +155,10 @@ pub enum Stmt {
         direction: Direction,
         unknowns: Vec<Unknown>,
         value: Expr,
+    },
+    Theorem {
+        name: String,
+        proposition: Expr,
     },
 }
 

@@ -13786,6 +13786,192 @@ t.promote(bob)
   one example each in `FEATURES.md` and `docs/examples.md` specify the
   executable behavior. `tests/maximize_statements.rs` executes the rest.
 
+## Theorem statements
+
+- [NUC 287](docs/nuc-0287.md) adds the statement
+  `theorem NAME: PROPOSITION`. It names a proposition about the model and
+  decides it where it stands: the proposition is evaluated in a hypothetical
+  world, the statement goes on when it is `true`, and it raises a
+  `TypeError` when it is not. With `def square(n): return n * n`,
+  `theorem squares_grow: all n in [1, 2, 3, 4, 5]: square(n) >= n` is
+  proved, and
+  `theorem squares_exceed: all n in [1, 2, 3, 4, 5]: square(n) > n` raises
+  `TypeError("theorem squares_exceed is false for n = 1.0")`, which names
+  the member that refutes it. No token, keyword or error type is added, and
+  `theorem` stays an ordinary identifier.
+- **The accepted reading first.** Every input first runs the whole parse
+  sequence of the accepted revision exactly as before: the base pass, the
+  stage retries that read the reasoning stages `intermediates`,
+  `junctions`, `frontier`, `nearest` with `farthest`, and `siblings`, and the
+  run of
+  [If-then-else statements and expressions](#if-then-else-statements-and-expressions)
+  that reads the word `then`, with every run, retry pass, probe and
+  tentative statement they hold. Only when all of them fail, and the tokens
+  hold the name `theorem` directly followed by a name and a `:`, or a
+  template, f-string or string template whose text holds `theorem`, the
+  input is read once more, in a theorem reading. It runs the whole sequence
+  again, its passes, stage retries and `then` run included, with theorem
+  statements in every run, so a program that needs a theorem statement and
+  another form that only a later pass reads still parses. The first success
+  is the result. So the theorem reading comes after every accepted run of
+  every pass but one: the run of
+  [subscript selector arguments](#subscript-selector-arguments) follows it
+  and reads the whole sequence once more, the theorem reading included, so
+  a proposition can hold a subscript selector, as in
+  `theorem t: [[1, 2]].map(.[0])[0] == 1`. Every input that the accepted
+  parser parses keeps its parse and behavior, also when it fails at run
+  time: `theorem t: int` and
+  `theorem t: flag` are the name `theorem` beside the typed declarations
+  `t: int` and `t: flag`, and `theorem = 3`, `theorem(x)`, `theorem.x`,
+  the key of `{theorem: 1}`, a parameter `theorem` and
+  `for theorem in xs: y` keep their readings. A
+  proposition that is one bare name is therefore read only where the
+  theorem reading reads the input, as beside another theorem statement that
+  only it reads; write `theorem t: (flag)` to state it everywhere.
+- **Recognition.** In the theorem reading a theorem statement begins where a
+  statement begins, juxtaposed statements included, when these follow each
+  other: the name `theorem`, a NAME and a `:`. NAME is one identifier, as the
+  name of a function is; a keyword, a number, a string, a dotted path or a
+  parenthesis does not fit, and such tokens keep the accepted error. After
+  the `:` the proposition is required on the same logical line, and it is one
+  complete expression. A statement can follow it, so `is` is a comparison in
+  a proposition only inside parentheses, as in the goal of a
+  [solve statement](#solve-statements). The statement has no assigned,
+  returned or parenthesized form: `y = theorem t: x > 0`,
+  `return theorem t: x > 0` and `(theorem t: x > 0)` keep their accepted
+  errors. In a class body it is a constructor statement.
+- **Errors of the parser.** When the theorem reading fails too, the input
+  reports the error of the accepted sequence, with the choice of its `then`
+  run, unless the theorem reading's error carries no position, or both carry
+  one and the theorem reading's lies further on in the source. Then the
+  theorem reading's error is reported where it stands. Only a theorem
+  statement takes the theorem reading further than the accepted one, so
+  only an input with a complete `theorem NAME:` header reports another
+  error: a line `theorem t:` that ends with a line break reports
+  `Unexpected end of line`, and `theorem t: 1 < 2` before the line `y = )`
+  reports the `)`. An error that carries no position, such as the one for
+  an unknown operation of a reasoning pipeline, is reported after a
+  complete header too: `theorem t: 1 < 2` before the lines
+  `ends = model |> intermediates |> nodes` and `)` reports
+  `TypeError("intermediates is not an operation")`, as the same lines
+  without the header do. A tie keeps the accepted error, so a source that
+  ends with `theorem t:` and no line break, whose end stands where the
+  accepted error does, reports `Unexpected ':'`.
+- At the top level of an interpolation no statement is read, and
+  [Mustache string interpolation](#mustache-string-interpolation) groups
+  never read a theorem statement.
+- **Deciding.** Each time the statement runs, the proposition is evaluated
+  once, in the scope of the statement, in a hypothetical world. When its
+  value is `true` the theorem is proved, and the statement goes on. When it
+  is `false` the statement raises `TypeError("theorem NAME is false")`. Any
+  other value, truthy or not, `null` and undefined included, raises
+  `TypeError("theorem NAME is not a proposition")`: a theorem states a
+  proposition, so a number, a string or a list there is a mistake, not a
+  truth.
+- **Counterexamples.** A proposition that is a universal chain names the
+  members that refute it. A chain begins with an `all` or `every`
+  quantifier, or with a `none` quantifier, which is a chain of one link. The
+  condition of an `all` or `every` link continues the chain when it is
+  another such quantifier, a `none` quantifier, which ends the chain, or the
+  form `not GUARD or CONDITION`, which a
+  [guarded quantifier](#guarded-quantifiers) builds: there the guard is
+  tested first, and CONDITION continues the chain. Every other condition,
+  `any` and the other quantifiers included, is tested as a whole. The chain
+  is evaluated exactly as its quantifiers are, member by member and in
+  order, with the same reads, steps, depth and errors. An `all` or `every`
+  link is refuted by the first member whose condition is falsy, and a `none`
+  link by the first member whose condition is truthy. Then the message ends
+  with ` for NAME = VALUE`, one binding for each link from the outermost one
+  to the refuted one, joined by `, `: with `xs = [1, 5]` and `ys = [7, 3]`,
+  `theorem below: all x in xs: all y in ys: x < y` raises
+  `TypeError("theorem below is false for x = 5.0, y = 3.0")`. Any other
+  `false` proposition raises the message without bindings.
+- **Values.** Each VALUE is the text that an
+  [error trace](#error-traces) gives a value, the JSON of
+  `Runtime::serialize_json`: `1` as `1.0`, a string with its quotes and
+  escapes, a list as an array, an object or an instance with its properties,
+  NaN and the infinities as `null`, a function as `"[function]"` and a class
+  as its quoted name. A member without such a text, a circular structure or
+  one whose JSON nests more than 124 levels or is longer than 10,000
+  characters, gives its NAME alone, as in `for v`.
+- **The hypothetical world.** The proposition is evaluated with everything
+  that [Hypotheticals](#hypotheticals) states for a `suppose` block: its own
+  propagation, no dependency for anything around it, and a rollback of every
+  write, instance, declaration, graph edge, observer, state version, queued
+  statement and local binding, whatever the verdict. What the proposition
+  assigns or calls acts in that world and is rolled back with it. An
+  `assert` that runs there is counted, and its failure recorded, as in a
+  `suppose` block.
+- **No trace.** Adding a proved theorem never changes a program's behavior,
+  re-runs of standing blocks and class-level rules included, apart from a
+  line that the accepted reading reads as the name `theorem` beside another
+  statement, such as `theorem t: flag` beside the typed declaration
+  `t: flag`: once the input needs the theorem reading, that line is a
+  theorem statement too. The statement records no dependency and no
+  structural subscription for anything that its proposition reads, and it
+  makes no `if` or block class-level. So a
+  standing `if` or block that holds a theorem statement runs again exactly
+  when it would without it, and a later change of what the proposition
+  reads decides nothing again. In a rule that is class-level by its
+  condition or its other statements, `$Class` in the proposition names the
+  rule's instance; elsewhere it reads what an expression statement in its
+  place reads. A property of every instance is stated with a quantifier, as
+  in `theorem priced: all item in Item: item.price > 0`.
+- **When it is decided.** A theorem statement is decided each time the
+  statement that holds it runs: once at the top level, on each call and each
+  iteration, on each construction in a class body, and whenever the branch
+  of a standing `if` or a block runs again. A proof covers the model as it
+  stands when the statement runs, not the model after a later change.
+- **Errors.** The refutation's `TypeError` is raised where the statement
+  stands, as every runtime error is: in a function at the top-level
+  statement that called it, and in a standing rule it rolls back the change
+  that ran the rule, as a `throw` there does. An error raised while the
+  proposition is evaluated, such as `ReferenceError("limit is not defined")`,
+  the step limit or a value that the proposition throws, ends the statement
+  unchanged after the rollback, with its kind and message, and a thrown value
+  stays catchable.
+- **The result.** The statement's value is `null`, and like an assertion it
+  is not a result: the value of a program, a block or a function is that of
+  the statements around it. So a program that ends with a theorem statement
+  returns what it returned without it, and an input of the interactive
+  interfaces that holds only a theorem statement shows `null`, as one that
+  holds only `assert(x, 1)` does.
+- **Simultaneous updates.** A theorem statement inside a `together` suite is
+  refused, as `'theorem'`, with
+  `SyntaxError("Cannot use 'theorem' inside together")` at its start. That
+  error is the theorem reading's, so the error rule above decides whether
+  the input reports it: before the header's `:`, where the accepted sequence
+  fails, it keeps the accepted error, such as `SyntaxError("Unexpected ':'")`,
+  and it is reported when the accepted sequence failed earlier in the
+  source. The body of a function that the suite calls may hold a theorem
+  statement.
+- **Rendering.** Graph and block keys render the statement as
+  `theorem NAME:PROPOSITION`, the proposition as an expression statement
+  renders it and a proposition that is one name in parentheses, so the text
+  reads back as a theorem statement wherever the theorem reading reads it,
+  and as the same statement wherever the proposition's own rendering reads
+  back as the same expression.
+- **Interactive input.** A theorem statement on one line runs at once in the
+  line REPL and in the workspace. A line that ends with the header's `:`
+  waits for more lines, as every such line does, and then reports that the
+  proposition is missing. Completion words are unchanged.
+- **Limits.** A theorem is decided by evaluation, so it proves what holds
+  for the members that its chain draws from finite collections, the
+  instances that exist and the values that the model holds when it runs. It
+  proves nothing about members that a collection does not hold, and it has
+  no unbounded domain, no induction and no proof term. A refutation names
+  the first counterexample in the order of the members, not the smallest
+  one. The proposition is decided anew each time the statement runs; a proof
+  is not stored, and a later change does not decide it again.
+- The four specification cases beginning
+  `Nucleoid proves a theorem over a finite domain and refutes another with its counterexample`
+  through
+  `Nucleoid refutes a theorem over a class with the instance that breaks it`,
+  the reference case
+  `Nucleoid decides a theorem again whenever a standing branch runs`, and
+  one example each in `FEATURES.md` and `docs/examples.md` specify the
+  executable behavior. `tests/theorem_statements.rs` executes the rest.
+
 ## Simultaneous updates
 
 - [NUC 256](docs/nuc-0256.md) adds the statement `together:` with an indented
@@ -13836,7 +14022,8 @@ t.promote(bob)
   `SyntaxError("Cannot use <statement> inside together")` where it stands, when
   the program is compiled. `<statement>` is `'return'`, `'delete'`, `'class'`,
   `'enum'`, `'while'`, `'try'`, `'defer'`, `'suppose'`, `'solve'`, `'maximize'`,
-  `'minimize'` or `'together'`, with these quotes, or `a function declaration`,
+  `'minimize'`, `'theorem'` or `'together'`, with these quotes, or
+  `a function declaration`,
   `a typed declaration`, `a repeat-until loop` or `a block`. A form that stands
   before such a statement and whose parse run keeps the accepted error, such as
   `x > 1 and < 5`, hides this error, as it hides any other mistake after it. The
@@ -42237,6 +42424,63 @@ catch: assert: error, "TypeError: gap is not comparable"
 minimize stop in Stop, plan.km in [150, 170, 260]: gap
 [stop@previous.km, gap]
 # return: [90,30]
+---
+# Nucleoid proves a theorem over a finite domain and refutes another with its counterexample
+
+def square(n):
+    return n * n
+theorem squares_grow: all n in [1, 2, 3, 4, 5]: square(n) >= n
+try: theorem squares_exceed: all n in [1, 2, 3, 4, 5]: square(n) > n
+catch: assert: error, "TypeError: theorem squares_exceed is false for n = 1.0"
+theorem from_two: all n in [2, 3, 4, 5]: square(n) > n
+square(5)
+# return: 25
+---
+# Nucleoid names every binder of a counterexample in a nested chain
+
+xs = [1, 5]
+ys = [7, 3]
+theorem below: all x in xs: all y in ys: x < y + 3
+try: theorem strictly_below: all x in xs: all y in ys: x < y
+catch: assert: error, "TypeError: theorem strictly_below is false for x = 5.0, y = 3.0"
+ys = [7, 1]
+try: theorem below_again: all x in xs: all y in ys: x < y + 3
+catch: assert: error, "TypeError: theorem below_again is false for x = 5.0, y = 1.0"
+[xs, ys]
+# return: [[1,5],[7,1]]
+---
+# Nucleoid decides theorems in a hypothetical world that leaves nothing behind
+
+calls = 0
+log = []
+def bump(n):
+    calls = calls + 1
+    log.push(n)
+    return true
+def check(limit):
+    theorem harmless: all n in [1, 2, 3]: bump(n)
+    theorem bounded: all v in [1, 2, 3]: v <= limit
+    return limit
+assert: check(3), 3
+try: check(2)
+catch: assert: error, "TypeError: theorem bounded is false for v = 3.0"
+[calls, log]
+# return: [0,[]]
+---
+# Nucleoid refutes a theorem over a class with the instance that breaks it
+
+class Item
+pen = Item(price=4)
+cap = Item(price=0)
+try: theorem priced: all item in Item: item.price > 0
+catch: assert: error, 'TypeError: theorem priced is false for item = {"id":"cap","price":0.0}'
+cap.price = 2
+theorem priced_now: all item in Item: item.price > 0
+try: theorem counted: Item.length
+catch: assert: error, "TypeError: theorem counted is not a proposition"
+theorem two_items: Item.length == 2
+Item.length
+# return: 2
 ---
 # Nucleoid swaps two facts in one event under a rule that keeps them apart
 

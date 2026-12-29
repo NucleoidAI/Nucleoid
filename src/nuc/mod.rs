@@ -28,6 +28,7 @@ pub mod repeat_as;
 pub mod repeat_until;
 pub mod solve;
 pub mod suppose;
+pub mod theorem;
 pub mod throw;
 pub mod together;
 pub mod r#try;
@@ -76,6 +77,7 @@ use repeat_until::RepeatUntil;
 use r#return::Return;
 use solve::Solve;
 use suppose::Suppose;
+use theorem::Theorem;
 use throw::Throw;
 use together::Together;
 use r#try::Try;
@@ -144,6 +146,7 @@ pub enum Nuc {
     Solve(Solve),
     Optimize(Optimize),
     Together(Together),
+    Theorem(Theorem),
 }
 
 impl Nuc {
@@ -153,12 +156,8 @@ impl Nuc {
         Ok(match statement {
             Stmt::Assign { target, value } => Nuc::assignment(runtime, scope, target, value)?,
             Stmt::ValueAssign { target, value } => value_assignment(runtime, scope, target, value)?,
-            Stmt::NullishValueAssign { target, value } => {
-                guarded_value_assign::convert(runtime, scope, target, value, Guard::Nullish)?
-            }
-            Stmt::TruthyValueAssign { target, value } => {
-                guarded_value_assign::convert(runtime, scope, target, value, Guard::Truthy)?
-            }
+            Stmt::NullishValueAssign { target, value } => nullish(runtime, scope, target, value)?,
+            Stmt::TruthyValueAssign { target, value } => truthy(runtime, scope, target, value)?,
             Stmt::Expression(expression) => Nuc::Expression(Expression::new(expression.clone())),
             Stmt::If {
                 condition,
@@ -209,6 +208,7 @@ impl Nuc {
                 unknowns,
                 value,
             } => optimize(*direction, unknowns, value),
+            Stmt::Theorem { name, proposition } => theorem(name, proposition),
         })
     }
 
@@ -323,6 +323,7 @@ impl Nuc {
             Nuc::Solve(node) => node.run(runtime, scope),
             Nuc::Optimize(node) => node.run(runtime, scope),
             Nuc::Together(node) => node.run(runtime, scope),
+            Nuc::Theorem(node) => node.run(runtime, scope),
         }
     }
 
@@ -372,6 +373,14 @@ impl Nuc {
 
 fn deferred_registration_error() -> Error {
     Error::syntax("Deferred suite requires an executable statement block")
+}
+
+fn nullish(runtime: &mut Runtime, scope: &mut Scope, target: &Expr, value: &Expr) -> Result<Nuc> {
+    guarded_value_assign::convert(runtime, scope, target, value, Guard::Nullish)
+}
+
+fn truthy(runtime: &mut Runtime, scope: &mut Scope, target: &Expr, value: &Expr) -> Result<Nuc> {
+    guarded_value_assign::convert(runtime, scope, target, value, Guard::Truthy)
 }
 
 fn value_assignment(
@@ -433,6 +442,10 @@ fn solve(unknowns: &[Unknown], goal: &Expr) -> Nuc {
 
 fn optimize(direction: Direction, unknowns: &[Unknown], value: &Expr) -> Nuc {
     Nuc::Optimize(Optimize::new(direction, unknowns.to_vec(), value.clone()))
+}
+
+fn theorem(name: &str, proposition: &Expr) -> Nuc {
+    Nuc::Theorem(Theorem::new(name.to_string(), proposition.clone()))
 }
 
 fn try_finally(body: &[Stmt], parameter: &str, catch: &[Stmt], finally: &[Stmt]) -> Nuc {

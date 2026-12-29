@@ -138,6 +138,13 @@ impl<'a> Ast<'a> {
 
 impl Runtime {
     pub(crate) fn evaluate(&mut self, expression: &Expr, scope: &mut Scope) -> Result<Value> {
+        let depth = self.enter_depth()?;
+        let result = Ast::convert(expression).resolve(self, scope);
+        self.leave_depth(depth);
+        result
+    }
+
+    pub(crate) fn enter_depth(&mut self) -> Result<usize> {
         self.depth += 1;
 
         if self.depth > MAX_DEPTH {
@@ -145,11 +152,12 @@ impl Runtime {
             return Err(Error::type_error("Maximum expression depth exceeded"));
         }
 
-        let depth = self.depth;
-        let result = Ast::convert(expression).resolve(self, scope);
+        Ok(self.depth)
+    }
+
+    pub(crate) fn leave_depth(&mut self, depth: usize) {
         debug_assert_eq!(self.depth, depth);
         self.depth -= 1;
-        result
     }
 
     pub(crate) fn evaluate_all(

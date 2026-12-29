@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use super::implicit::Targets;
 use super::receiver::{Dots, Receiver};
+use super::run::Run;
 use super::selectors::Selectors;
 use super::template::TEMPLATE_FORM;
 use super::thens::Thens;
@@ -184,6 +185,7 @@ impl Parser {
             stage_readings: self.stage_readings,
             solve_header: self.solve_header,
             thens: std::mem::take(&mut self.thens),
+            run: Run::ACCEPTED.with_theorems(self.run.theorems),
             if_statements: self.origin.if_statements,
             in_class: self.origin.in_class,
             dots: self.origin.dots,

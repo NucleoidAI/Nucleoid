@@ -58,7 +58,7 @@ impl Runtime {
     }
 
     #[must_use]
-    fn faithful_json(&self, value: &Value) -> Option<String> {
+    pub(crate) fn faithful_json(&self, value: &Value) -> Option<String> {
         if !extent::fits(value, &self.state) {
             return None;
         }

@@ -2064,7 +2064,7 @@ fn only_the_new_cases_write_the_word_and_they_run_every_assertion() {
         }
     }
     assert_eq!(written, own_titles().count());
-    assert_eq!(cases, 1854);
+    assert_eq!(cases, 1861);
 }
 
 #[test]
