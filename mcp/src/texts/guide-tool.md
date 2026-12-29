@@ -1,0 +1,1 @@
+The guide to the Nucleoid language: a few pages that cover most programs, and what differs from Python and JavaScript. Read it once before you write your first Nucleoid program.

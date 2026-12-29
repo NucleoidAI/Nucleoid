@@ -61,6 +61,8 @@ explicitly, each as `passed` or `failed` with commands and evidence:
 2. **Every test passes:** the full `cargo test --no-fail-fast` on the frozen
    candidate, with every existing test present, unweakened and passing
    (compare test names with the accepted revision) and every new test passing.
+   Run the checks in `mcp/` too, under the
+   [rule for the MCP server's tests](../../rules/proposals.instructions.md#tests-of-the-mcp-server).
 3. **Backward compatible:** every accepted input, including run-time failures,
    keeps its parse and behavior; pinned accepted programs and extra baselines
    replay identically; pinned diagnostics and pre-existing cases are unchanged.

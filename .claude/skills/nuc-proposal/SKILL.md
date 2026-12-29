@@ -459,7 +459,9 @@ way, the handoff states the grammar change or why there is none.
 
 Run the affected development tests, `cargo fmt --check`, and
 `cargo clippy --all-targets -- -D warnings`. Fix feature-coupled problems in
-the candidate, without changing the baseline or caller work.
+the candidate, without changing the baseline or caller work. Run the same checks
+in `mcp/`, and correct what the change makes untrue there, under the
+[rule for the MCP server's tests](../../rules/proposals.instructions.md#tests-of-the-mcp-server).
 
 The caller completes the required Rust improvement pass before the final
 frozen handoff. If that pass is pending, return a preparation checkpoint and

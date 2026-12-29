@@ -1,0 +1,205 @@
+name: MCP Server
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - "mcp-v[0-9]+.[0-9]+.[0-9]+*"
+    paths:
+      - ".github/workflows/mcp.yml"
+      - "mcp/**"
+      - "src/**"
+      - "docs/README.md"
+      - "docs/examples.md"
+      - "Cargo.toml"
+      - "FEATURES.md"
+      - "README.md"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/mcp.yml"
+      - "mcp/**"
+      - "src/**"
+      - "docs/README.md"
+      - "docs/examples.md"
+      - "Cargo.toml"
+      - "FEATURES.md"
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: mcp
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run tests
+        run: cargo test --no-fail-fast
+
+  build:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    strategy:
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            targets: x86_64-pc-windows-msvc
+            flags: -C target-feature=+crt-static
+          - name: macos
+            os: macos-latest
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
+            flags: ""
+          - name: linux-x64
+            os: ubuntu-latest
+            targets: x86_64-unknown-linux-gnu
+            flags: -C target-feature=+crt-static
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
+            targets: aarch64-unknown-linux-gnu
+            flags: -C target-feature=+crt-static
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      ARCHIVE: nucleoid-mcp-${{ matrix.name }}
+      RUSTFLAGS: ${{ matrix.flags }}
+      TARGETS: ${{ matrix.targets }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+
+      - name: Take the version from the tag
+        if: github.ref_type == 'tag'
+        run: echo "NUCLEOID_MCP_VERSION=${GITHUB_REF_NAME#mcp-v}" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          for target in ${TARGETS//,/ }; do
+            cargo build --release --target "$target"
+          done
+
+      - name: Test the program that is released
+        run: cargo test --release --target "${TARGETS%%,*}"
+
+      - name: Pack
+        run: |
+          mkdir "$ARCHIVE"
+          cp ../LICENSE "$ARCHIVE"
+          case "$RUNNER_OS" in
+            Windows)
+              cp "target/$TARGETS/release/nucleoid-mcp.exe" "$ARCHIVE"
+              (cd "$ARCHIVE" && 7z a "../$ARCHIVE.zip" LICENSE nucleoid-mcp.exe)
+              ;;
+            macOS)
+              lipo -create -output "$ARCHIVE/nucleoid-mcp" \
+                target/aarch64-apple-darwin/release/nucleoid-mcp \
+                target/x86_64-apple-darwin/release/nucleoid-mcp
+              codesign --force --sign - "$ARCHIVE/nucleoid-mcp"
+              tar -czf "$ARCHIVE.tar.gz" -C "$ARCHIVE" LICENSE nucleoid-mcp
+              ;;
+            *)
+              cp "target/$TARGETS/release/nucleoid-mcp" "$ARCHIVE"
+              tar -czf "$ARCHIVE.tar.gz" -C "$ARCHIVE" LICENSE nucleoid-mcp
+              ;;
+          esac
+
+      - name: Upload the archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARCHIVE }}
+          path: |
+            mcp/${{ env.ARCHIVE }}.zip
+            mcp/${{ env.ARCHIVE }}.tar.gz
+          if-no-files-found: error
+
+  bundle:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Download the archives
+        uses: actions/download-artifact@v4
+        with:
+          path: mcp/files
+          merge-multiple: true
+
+      - name: Make the bundle for Claude Desktop
+        run: |
+          version=0.0.0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version="${GITHUB_REF_NAME#mcp-v}"
+          fi
+          mkdir -p nucleoid/server
+          unzip files/nucleoid-mcp-windows-x64.zip nucleoid-mcp.exe -d nucleoid/server
+          tar -xzf files/nucleoid-mcp-macos.tar.gz -C nucleoid/server nucleoid-mcp
+          cp ../LICENSE nucleoid
+          jq --arg version "$version" '. + {version: $version}' bundle/manifest.json > nucleoid/manifest.json
+          npx --yes @anthropic-ai/mcpb@2.1.2 pack nucleoid files/nucleoid.mcpb
+
+      - name: List the checksums
+        run: cd files && sha256sum nucleoid* > SHA256SUMS && cat SHA256SUMS
+
+      - name: Upload all files
+        uses: actions/upload-artifact@v4
+        with:
+          name: nucleoid-mcp
+          path: mcp/files
+          if-no-files-found: error
+
+  release:
+    needs: bundle
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download all files
+        uses: actions/download-artifact@v4
+        with:
+          name: nucleoid-mcp
+          path: mcp/files
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: MCP server ${{ github.ref_name }}
+          body: |
+            Nucleoid for any LLM client that speaks the Model Context Protocol.
+            [How to install and connect it](https://github.com/${{ github.repository }}/tree/${{ github.ref_name }}/mcp#install)
+          files: mcp/files/*
+          fail_on_unmatched_files: true
+          make_latest: false

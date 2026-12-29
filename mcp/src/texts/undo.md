@@ -1,0 +1,1 @@
+Takes back the last run that changed a world, and returns its code. Call it again to go back further. To only try a change, run `suppose price = 12: total` instead, which leaves the world as it is.

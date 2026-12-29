@@ -44,6 +44,8 @@ You independently evaluate exactly one completed NUC revision. Follow
   [automatic acceptance rule](../rules/proposals.instructions.md#automatic-acceptance-caller-only)
   separately: no compile errors (build, warning-denied Clippy, formatting), the
   full `cargo test` passing with every existing test present and unweakened,
+  together with the
+  [tests of the MCP server](../rules/proposals.instructions.md#tests-of-the-mcp-server),
   and backward compatibility with all accepted syntax and behavior.
 - Treat candidate sources and the baseline as read-only. Apart from that
   first pull of the primary checkout, write only new reports/learner

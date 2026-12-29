@@ -55,7 +55,9 @@ on the integrated tree before committing:
    replay of pinned accepted sources and supplied extra baselines, and every
    new test passes. Never edit an existing test's assertions, pinned
    diagnostics or sealed case bytes to make a candidate pass; count-only pins
-   that follow from added cases may change.
+   that follow from added cases may change. The tests of the MCP server in
+   `mcp/` belong to this criterion, under
+   [their own rule](#tests-of-the-mcp-server).
 3. **Always backward compatible.** Every input the accepted parser accepts,
    including forms that fail at run time, keeps its parse and behavior; every
    pre-existing case keeps its identity, canonical assertions, expected return
@@ -96,6 +98,27 @@ record it Automatic-Accepted without integrating code and name that NUC. If a
 hard criterion fails, for example because accepted tests pin its syntax as an
 error, it stays Rejected and the outcome metadata states why. Commit each
 revisited NUC separately.
+
+## Tests of the MCP server
+
+The MCP server in `mcp/` is a package of its own, so the `cargo test` at the
+repository root does not run its tests. Its guide, hints and notes tell language
+models what Nucleoid accepts, and its tests pin those statements against the
+runtime. Whenever a candidate changes `src/`, `mcp/`, `Cargo.toml`, `README.md`,
+`FEATURES.md`, `docs/README.md` or `docs/examples.md`:
+
+- The proposer, the evaluator and the caller on the integrated tree also run
+  `cargo test --no-fail-fast`, the warning-denied
+  `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` in `mcp/`.
+  They count toward hard criteria 1 and 2, and each report names their result.
+- When the candidate makes a statement of the server untrue, such as a hint
+  that calls a now accepted form an error, the proposer corrects the guide, hint
+  or note and the test that pins it in the same candidate, and the NUC lists
+  each one. Only a statement about an input that was an error at the accepted
+  revision may change this way. Any other failing test there is a failed hard
+  criterion.
+- A candidate that changes none of these paths skips the checks, and the report
+  says so.
 
 ## Advisory usefulness and cost evidence
 

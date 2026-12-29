@@ -1,0 +1,72 @@
+[package]
+name = "nucleoid-mcp"
+edition = "2024"
+rust-version = "1.88"
+description = "Model Context Protocol server that lets any LLM write, run and question Nucleoid world models"
+license = "Apache-2.0"
+repository = "https://github.com/NucleoidAI/Nucleoid"
+readme = "README.md"
+keywords = ["mcp", "llm", "logic", "world-model", "nucleoid"]
+categories = ["command-line-utilities", "development-tools"]
+publish = false
+
+[lib]
+name = "nucleoid_mcp"
+path = "src/lib.rs"
+
+[[bin]]
+name = "nucleoid-mcp"
+path = "src/main.rs"
+
+[dependencies]
+# The language itself.
+nucleoid = { path = ".." }
+# Official Rust SDK of the Model Context Protocol.
+rmcp = { version = "3.17", default-features = false, features = [
+    "macros",
+    "server",
+    "transport-io",
+] }
+# Async runtime of the SDK, and the pipes and timers around the workers.
+tokio = { version = "1.55", features = [
+    "io-util",
+    "macros",
+    "process",
+    "rt",
+    "sync",
+    "time",
+] }
+# Messages between the server and its workers, and the JSON in tool results.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Insertion-ordered maps: properties keep their order, worlds the order of use.
+indexmap = { version = "2", features = ["serde"] }
+# Derive macro for the server's error enum.
+thiserror = "2"
+# CLI argument parsing for the binary.
+clap = { version = "4", default-features = false, features = [
+    "std",
+    "derive",
+    "help",
+    "usage",
+    "error-context",
+] }
+# World handles that do not collide between conversations.
+rand = "0.9"
+# Allocator with a limit, so a program cannot use up the machine's memory.
+cap = "0.1"
+# Ranking of the documentation search. Its tokenizer for prose is left out,
+# because operators such as `:=` have to stay searchable.
+bm25 = { version = "2.3", default-features = false }
+# Word stems, so that a search for "removing" finds "remove".
+rust-stemmers = "1.2"
+# Cleans up the documentation it searches, and finds the hint for an error.
+regex = "1"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+# People download the binary, so it is made small.
+[profile.release]
+lto = "thin"
+strip = true

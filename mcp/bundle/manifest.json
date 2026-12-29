@@ -1,0 +1,58 @@
+{
+  "manifest_version": "0.3",
+  "name": "nucleoid",
+  "display_name": "Nucleoid",
+  "description": "Lets the model write, run and question world models in Nucleoid, a logic language that keeps its rules true.",
+  "long_description": "The model states facts, rules and constraints in a small logic language. The runtime works out what follows, refuses a change that breaks a constraint, answers what-if questions and explains every value. Everything runs on this computer: programs cannot reach files, the network or the environment, and nothing is written to disk.",
+  "author": {
+    "name": "Nucleoid",
+    "url": "https://github.com/NucleoidAI"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/NucleoidAI/Nucleoid"
+  },
+  "documentation": "https://github.com/NucleoidAI/Nucleoid/tree/main/mcp",
+  "support": "https://github.com/NucleoidAI/Nucleoid/issues",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/nucleoid-mcp",
+    "mcp_config": {
+      "command": "${__dirname}/server/nucleoid-mcp",
+      "args": [],
+      "env": {},
+      "platform_overrides": {
+        "win32": {
+          "command": "${__dirname}/server/nucleoid-mcp.exe"
+        }
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "nucleoid_guide",
+      "description": "Reads the guide to the language."
+    },
+    {
+      "name": "nucleoid_run",
+      "description": "Runs code in a new world or in one that exists, and reports what changed."
+    },
+    {
+      "name": "nucleoid_inspect",
+      "description": "Shows the state of a world, the program that builds it, or the list of worlds."
+    },
+    {
+      "name": "nucleoid_undo",
+      "description": "Takes back the last change of a world."
+    },
+    {
+      "name": "nucleoid_docs",
+      "description": "Searches the documentation of the language."
+    }
+  ],
+  "keywords": ["logic", "rules", "constraints", "world-model", "reasoning"],
+  "license": "Apache-2.0",
+  "compatibility": {
+    "platforms": ["darwin", "win32"]
+  }
+}

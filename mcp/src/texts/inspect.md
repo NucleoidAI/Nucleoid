@@ -1,0 +1,1 @@
+Shows a world without changing it: its variables and instances as they are now, or, with the view `source`, the program that builds it, which can be saved and run again. Without `world_id` it lists the worlds of this server, the one used last first. To ask about single values, or why they hold, use nucleoid_run.

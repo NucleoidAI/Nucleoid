@@ -43,6 +43,7 @@ which digests them for the crate and records its deliberate divergences.
 | `FEATURES.md` | one section per language feature, with examples that run as tests; new features go here, not in `README.md` |
 | `src/` | the runtime |
 | `tests/` | executable specification, documentation, dataset, and runtime checks |
+| `mcp/` | the MCP server, a package of its own; its guide and hints describe the language, so run `cargo test` there too after a language change |
 | `.claude/` | agent instruction index (`CLAUDE.md`), instruction files (`rules/`), custom agents (`agents/`), and skills (`skills/`) shared by Claude Code and GitHub Copilot |
 | `.github/copilot-instructions.md` | imports `.claude/CLAUDE.md` for GitHub Copilot |
 
@@ -149,8 +150,10 @@ Outcomes follow the
 [automatic acceptance rule](.claude/rules/proposals.instructions.md#automatic-acceptance-caller-only).
 A candidate is accepted when it meets three hard criteria: no compile errors
 (build, warning-denied Clippy and formatting), the full `cargo test` passing
-with every existing test present and unweakened, and backward compatibility
-with all accepted syntax and behavior. It is `Accepted` when every policy check
+with every existing test present and unweakened, the
+[tests of the MCP server](.claude/rules/proposals.instructions.md#tests-of-the-mcp-server)
+in `mcp/` included, and backward compatibility with all accepted syntax and
+behavior. It is `Accepted` when every policy check
 also passes and `Automatic-Accepted` when one fails, such as a token increase
 or an evaluator rejection; the NUC records those policy results. Only a failed
 hard criterion rejects a proposal. A NUC that `/arc-dataset` requests for its

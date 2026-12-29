@@ -1,0 +1,1 @@
+Searches the Nucleoid documentation and returns the matching sections with examples, and the matching syntax. Use it for what nucleoid_guide does not cover, for instance `sort by a key`, `previous value`, `string methods` or `..<`.

@@ -132,7 +132,7 @@ With [Rust](https://rustup.rs) 1.85 or later, install the command line from this
 repository:
 
 ```console
-cargo install --git https://github.com/NucleoidAI/Nucleoid
+cargo install --git https://github.com/NucleoidAI/Nucleoid nucleoid
 ```
 
 The 1.0.0 release on crates.io is older than this page, so a plain
@@ -332,6 +332,8 @@ out what follows.
   `--now` fixes the clock.
 - **Answers come with reasons.** `why` returns a derivation as data, so an answer
   can be checked instead of trusted.
+- **It connects to the model you use.** An [MCP server](mcp) brings the language
+  to ChatGPT, Gemini CLI, Claude, Cursor, LM Studio and other clients.
 
 ## World models and neuro-symbolic AI
 
@@ -351,8 +353,11 @@ applies them on every change. The right branch is the neural network that reads
 and writes the same language. Learning stays on the neural side; consequences
 and consistency are handled on the symbolic side.
 
-Two parts of this repository work on that connection:
+Three parts of this repository work on that connection:
 
+- [`mcp/`](mcp) is a [Model Context Protocol](https://modelcontextprotocol.io)
+  server. Through it, a language model writes a world model, changes it and asks
+  it questions while the runtime keeps it consistent.
 - [`arc/`](arc) applies it to [ARC](https://arcprize.org) puzzles. A language
   model writes a puzzle's transformation as Nucleoid rules over the objects in
   its grids, and the runtime applies them.
