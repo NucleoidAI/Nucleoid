@@ -2587,6 +2587,29 @@ atlas.days = 16
   name, and every program that ran before keeps its meaning. See the
   [root contract](nucleoid.spec.md#if-then-else-statements-and-expressions).
 
+## Reactive fixed-decimal number text
+
+**Fixed-decimal texts show the prices of 1, 6 and 12 cans**
+
+```nuc
+price = 0.7
+offer = `1, 6 and 12 cans cost ${[1, 6, 12].map(cans -> (cans * price).toFixed(2)).join(", ")} EUR`
+assert: offer, "1, 6 and 12 cans cost 0.70, 4.20, 8.40 EUR"
+price = 1.25
+offer
+# return: "1, 6 and 12 cans cost 1.25, 7.50, 15.00 EUR"
+```
+
+- [NUC 285](docs/nuc-0285.md) adds `number.toFixed(digits)`, JavaScript's
+  name for the text of a number with exactly `digits` digits after the
+  decimal point.
+- Without it the first text would be
+  `1, 6 and 12 cans cost 0.7, 4.199999999999999, 8.399999999999999 EUR`.
+  `offer` follows `price`, so a new price writes all three amounts again.
+- The result is a text, so calculate with the numbers first. A value exactly
+  halfway goes away from zero, and `digits` goes from 0 to 100. See the
+  [root contract](nucleoid.spec.md#reactive-fixed-decimal-number-text).
+
 ## Initializing constructor parameters
 
 **Constructor parameters can assign the properties they name**

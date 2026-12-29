@@ -3952,6 +3952,27 @@ fault
   [NUC 274](nuc-0274.md) and the
   [root contract](../nucleoid.spec.md#if-then-else-statements-and-expressions).
 
+## Reactive fixed-decimal number text
+
+**Fixed-decimal texts show a temperature on both scales**
+
+```nuc
+celsius = 36.6
+label = `${celsius.toFixed(1)} °C = ${(celsius * 9 / 5 + 32).toFixed(1)} °F`
+assert: label, "36.6 °C = 97.9 °F"
+celsius = 40
+label
+# return: "40.0 °C = 104.0 °F"
+```
+
+- `36.6` degrees Celsius convert to `97.88000000000001` degrees Fahrenheit,
+  and `40` to `104`. `toFixed(1)` writes both with one decimal, `97.9` and
+  `104.0`.
+- `label` follows `celsius`, so a new reading writes both temperatures again.
+  The rounding is for the reader only: `celsius` and the conversion keep the
+  unrounded numbers. See [NUC 285](nuc-0285.md) and the
+  [root contract](../nucleoid.spec.md#reactive-fixed-decimal-number-text).
+
 ## Initializing constructor parameters
 
 **Initializing parameters keep a fleet's service schedule live**

@@ -1,10 +1,12 @@
 pub mod date;
+mod fixed;
 mod numeric;
 mod size;
 mod text;
 
 use crate::error::{Error, Result};
 use crate::value::{Value, format_number};
+pub(crate) use fixed::to_fixed;
 pub use numeric::{math, math_constant};
 pub(crate) use size::size_query;
 pub(crate) use text::string_contains;

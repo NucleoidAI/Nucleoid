@@ -270,7 +270,7 @@ pub(super) const MISTAKES: &[Mistake] = &[
     mistake(
         r"^Unexpected ':' in f-string",
         ANY,
-        "An f-string takes no format. Round first: `y = Math.round(x * 100) / 100`.",
+        "An f-string takes no format. Write `f\"{x.toFixed(2)}\"` for two decimals.",
     ),
     mistake(
         r"^Expected '\)' but found keyword 'for'",
@@ -320,7 +320,7 @@ pub(super) const MISTAKES: &[Mistake] = &[
     mistake(
         r"\.toFixed is not a function",
         ANY,
-        "Write `Math.round(x * 100) / 100` for two decimals.",
+        "Only numbers have `toFixed`, and its result is a text. Turn a text into a number first: `Number(\"2.5\").toFixed(2)`.",
     ),
     mistake(
         r"\.format is not a function",

@@ -175,7 +175,7 @@ const MISTAKEN: &[(&str, &str)] = &[
     ),
     ("y = if x > 3 then 1 else 2", "`y = 1 if x > 3 else 2`"),
     ("\"{} is {}\".format(x, b)", "f-string"),
-    ("x.toFixed(2)", "`Math.round(x * 100) / 100`"),
+    ("\"2.5\".toFixed(2)", "`Number(\"2.5\").toFixed(2)`"),
     ("f\"{x:.2f}\"", "takes no format"),
     ("\"abc\".foo()", "Look at the value first"),
 ];

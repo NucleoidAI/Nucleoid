@@ -23631,6 +23631,68 @@ fn describes_and_prices_a_stock_with_if_then_else_expressions() {
 # return: ["plenty","12 left",108]"#);
 }
 
+/// Nucleoid writes a price and its change to two decimals with toFixed
+#[rustfmt::skip]
+#[test]
+fn writes_a_price_and_its_change_to_two_decimals_with_tofixed() {
+    runner()("price = 19.7\nreceipt = `Price ${price.toFixed(2)} EUR, change ${(20 - price).toFixed(2)} EUR`\nassert: receipt, \"Price 19.70 EUR, change 0.30 EUR\"\nprice = 13\nreceipt\n# return: \"Price 13.00 EUR, change 7.00 EUR\"");
+    let mut run = runner();
+    run("price = 19.7");
+    run("receipt = `Price ${price.toFixed(2)} EUR, change ${(20 - price).toFixed(2)} EUR`");
+    assert_eq!(run("receipt"), "Price 19.70 EUR, change 0.30 EUR");
+    run("price = 13");
+    run(r#"receipt
+
+# return: "Price 13.00 EUR, change 7.00 EUR""#);
+}
+
+/// Nucleoid keeps every party's share of the votes live with toFixed in a class level rule
+#[rustfmt::skip]
+#[test]
+fn keeps_every_party_s_share_of_the_votes_live_with_tofixed_in_a_class_level_rule() {
+    let mut run = runner();
+    run(r#"class Party
+$Party.share = `${($Party.votes * 100 / Party.sum(party -> party.votes)).toFixed(1)}%`
+red = Party(votes=100)
+assert: red.share, "100.0%"
+blue = Party(votes=1000)
+Party[:]
+# return: [{"id":"red","share":"9.1%","votes":100},{"id":"blue","share":"90.9%","votes":1000}]"#);
+}
+
+/// Nucleoid follows the number of decimals that a scale shows with toFixed
+#[rustfmt::skip]
+#[test]
+fn follows_the_number_of_decimals_that_a_scale_shows_with_tofixed() {
+    runner()("decimals = 1\nweight = 2.46\ndisplay = `${weight.toFixed(decimals)} kg`\nassert: display, \"2.5 kg\"\ndecimals = 3\nassert: display, \"2.460 kg\"\nweight = 10\ndisplay\n# return: \"10.000 kg\"");
+    let mut run = runner();
+    run("decimals = 1");
+    run("weight = 2.46");
+    run("display = `${weight.toFixed(decimals)} kg`");
+    assert_eq!(run("display"), "2.5 kg");
+    run("decimals = 3");
+    assert_eq!(run("display"), "2.460 kg");
+    run("weight = 10");
+    run(r#"display
+
+# return: "10.000 kg""#);
+}
+
+/// Nucleoid rounds the exact value and halves away from zero with toFixed
+#[rustfmt::skip]
+#[test]
+fn rounds_the_exact_value_and_halves_away_from_zero_with_tofixed() {
+    runner()("offset = -0.125\nreport = `Off by ${offset.toFixed(2)} mm`\nassert: report, \"Off by -0.13 mm\"\noffset = 0.105\nreport\n# return: \"Off by 0.10 mm\"");
+    let mut run = runner();
+    run("offset = -0.125");
+    run("report = `Off by ${offset.toFixed(2)} mm`");
+    assert_eq!(run("report"), "Off by -0.13 mm");
+    run("offset = 0.105");
+    run(r#"report
+
+# return: "Off by 0.10 mm""#);
+}
+
 /// Nucleoid computes floating point absolute values with fabs
 #[rustfmt::skip]
 #[test]

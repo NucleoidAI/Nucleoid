@@ -159,6 +159,39 @@ fn completion_offers_pad_start_and_pad_end_on_strings_only() {
 }
 
 #[test]
+fn completion_offers_to_fixed_on_numbers_only() {
+    let mut runtime = Runtime::new();
+    runtime
+        .run("price = 12.5\nitem = {cost: 3, name: \"pen\"}\nscores = [3, 1]\nready = true\ntotal = 1")
+        .unwrap();
+    for (prefix, expected) in [
+        ("price.", "price.toFixed"),
+        ("price.to", "price.toFixed"),
+        ("item.cost.t", "item.cost.toFixed"),
+    ] {
+        let completion = Completion::find(&runtime, &editor::new(prefix), false).unwrap();
+        assert!(
+            completion.candidates.iter().any(|name| name == expected),
+            "{prefix}"
+        );
+    }
+    let completion = Completion::find(&runtime, &editor::new("to"), false).unwrap();
+    assert_eq!(completion.candidates, ["total"]);
+    for prefix in [
+        "item.toF",
+        "item.name.toF",
+        "scores.toF",
+        "ready.toF",
+        "gone.toF",
+    ] {
+        assert!(
+            Completion::find(&runtime, &editor::new(prefix), false).is_none(),
+            "{prefix}"
+        );
+    }
+}
+
+#[test]
 fn completion_offers_partition_on_lists_and_instance_lists() {
     let mut runtime = Runtime::new();
     runtime

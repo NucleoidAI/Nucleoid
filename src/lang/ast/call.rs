@@ -212,6 +212,10 @@ impl Runtime {
             if let Some(coercion) = Coercion::of(property, arguments.len()) {
                 return self.coerce(number, coercion, arguments, scope);
             }
+            if property == "toFixed" {
+                let values = self.evaluate_all(arguments, scope)?;
+                return builtins::to_fixed(number, &values);
+            }
         }
 
         match receiver {

@@ -4904,7 +4904,7 @@ assert(copied, -3)
 | --- | --- |
 | `Object` | `Object()` -- a plain object, not an instance of any type; `Object.keys(object)`, `Object.values(object)` and `Object.entries(object)`, the names, the values and the `[name, value]` lists of an object's entries ([NUC 268](nuc-0268.md)) |
 | `Boolean` | `Boolean(value)`; instance `toString()`, `ToString()` and `to_string()`, exactly `String(value)` ([NUC 219](nuc-0219.md)); instance `equals(other)` and `Equals(other)`, exactly `value === other` ([NUC 261](nuc-0261.md)) |
-| `Number` | `Number.MAX_INTEGER`; instance `toString()`, `ToString()` and `to_string()`, exactly `String(number)` ([NUC 219](nuc-0219.md)); instance `equals(other)` and `Equals(other)`, exactly `number === other` ([NUC 261](nuc-0261.md)); instance `coerceIn(lower, upper)`, `coerceAtLeast(lower)` and `coerceAtMost(upper)`, exactly `Math.clamp(number, lower, upper)`, `Math.max(number, lower)` and `Math.min(number, upper)` ([NUC 266](nuc-0266.md)) |
+| `Number` | `Number.MAX_INTEGER`; instance `toString()`, `ToString()` and `to_string()`, exactly `String(number)` ([NUC 219](nuc-0219.md)); instance `equals(other)` and `Equals(other)`, exactly `number === other` ([NUC 261](nuc-0261.md)); instance `coerceIn(lower, upper)`, `coerceAtLeast(lower)` and `coerceAtMost(upper)`, exactly `Math.clamp(number, lower, upper)`, `Math.max(number, lower)` and `Math.min(number, upper)` ([NUC 266](nuc-0266.md)); instance `toFixed(digits)`, the text of the number with exactly `digits` digits after the decimal point ([NUC 285](nuc-0285.md)) |
 | `Math` | `pow`, `sqrt`, `floor`, `round`, `max`, `min`, `clamp` ([NUC 21](nuc-0021.md)), `lerp` ([NUC 22](nuc-0022.md)), `saturate` ([NUC 23](nuc-0023.md)), `smoothstep(lower, upper, value)` (accepted [NUC 33](nuc-0033.md)), `smootherstep(lower, upper, value)` (accepted [NUC 35](nuc-0035.md)), `remap(start, end, targetStart, targetEnd, value)` (accepted [NUC 39](nuc-0039.md)), `copySign(value, sign)` ([NUC 142](nuc-0142.md)), `hypot(value, ...)` ([NUC 159](nuc-0159.md)) |
 | `String` | `String.fromCharCode`; instance `charAt`, `length`, `lower`, `trim` and `strip`, their C# alias `Trim()` ([NUC 160](nuc-0160.md)), the one-sided trims `trimStart()` and `trimEnd()` ([NUC 253](nuc-0253.md)), `replace`, `replaceAll` (accepted [NUC 42](nuc-0042.md)), `indexOf` and `find` for the first match, `lastIndexOf` for the last ([NUC 272](nuc-0272.md)), `repeat`, `split`, `padStart` and `padEnd` ([NUC 111](nuc-0111.md)), their padding aliases `rjust` and `PadLeft` of `padStart` and `ljust` and `PadRight` of `padEnd` ([NUC 157](nuc-0157.md)), Python's `startswith`, `endswith` and `join(items)`, with the separator as the receiver ([NUC 110](nuc-0110.md)), Rust's `starts_with(prefix)` and `ends_with(suffix)` ([NUC 132](nuc-0132.md)), Swift's `hasPrefix(prefix)` and `hasSuffix(suffix)` ([NUC 186](nuc-0186.md)), the size and emptiness methods `length()`, `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the case conversion aliases `uppercase()`, `to_uppercase()` and `uppercased()` of `toUpperCase()`, and `lowercase()`, `to_lowercase()` and `lowercased()` of `toLowerCase()` ([NUC 118](nuc-0118.md)), the reversals `reverse()` and `reversed()`, exactly `text[::-1]` ([NUC 131](nuc-0131.md)), the character lists `chars()`, `toCharArray()` and `ToCharArray()`, exactly `text.split("")` without an argument ([NUC 225](nuc-0225.md)), and the conversions `toString()`, `ToString()` and `to_string()`, exactly `String(text)` ([NUC 219](nuc-0219.md)); the equality aliases `equals(other)` and `Equals(other)`, exactly `text === other` ([NUC 261](nuc-0261.md)) |
 | `Date` | `Date()`, `Date(string)`, `Date(number)`, `Date.now()`, `Date.parse()`; instance `getTime`, `getYear`, `toDateString` |
@@ -5751,6 +5751,44 @@ maximum = 24
   in `tests/reference.md`. The
   [root contract](../nucleoid.spec.md#kotlin-coercion-method-aliases) and
   its three entries define the results, liveness and rollback.
+
+### Reactive fixed-decimal number text
+
+```
+seconds = 9.58
+speed = `${(360 / seconds).toFixed(1)} km/h`
+assert: speed, "37.6 km/h"
+seconds = 60
+speed
+```
+
+- [NUC 285](nuc-0285.md) adds JavaScript's `toFixed` to numbers.
+  `number.toFixed(digits)` is the text of the number with exactly that many
+  digits after the decimal point. Use it where a number is shown to people.
+- The sprint covers 100 metres, so `360 / seconds` is its speed in
+  kilometres per hour. By itself that number prints as
+  `37.578288100208766`. `speed` is a declaration, so it follows `seconds`,
+  and the last line gives `"6.0 km/h"`: a whole number gets its zero too.
+- The number is rounded to the nearest such text, and an exact half goes
+  away from zero: `2.5.toFixed(0)` is `"3"` and `(-2.5).toFixed(0)` is
+  `"-3"`. The digits show the value that the number holds, so
+  `1.005.toFixed(2)` is `"1.00"`: `1.005` is held as a value just below it.
+- `digits` is a whole number from 0 to 100, and 0 when it is left out.
+  Anything else, such as `1.5`, `"2"` or a missing property, raises
+  `TypeError("toFixed expects a whole number from 0 to 100")`.
+- The result is a text. Calculate with the numbers and write the text last,
+  since `+` joins two texts and `<` compares them as texts.
+- The text never has an exponent: `1e21.toFixed(2)` is
+  `"1000000000000000000000.00"`, where JavaScript gives `"1e+21"`. `NaN`
+  and the infinities keep their names.
+- Only calls on numbers change. Every other value keeps its reading, and so
+  does `x.toFixed` without a call. The minus of a negative literal applies
+  to the result, so write `(-2.5).toFixed(0)` with its parentheses.
+- This is the executable entry
+  `Nucleoid shows the speed of a sprint to one decimal with toFixed`
+  in `tests/reference.md`. The
+  [root contract](../nucleoid.spec.md#reactive-fixed-decimal-number-text)
+  and its four entries define the texts, the errors, liveness and rollback.
 
 ### Numeric interpolation keeps endpoints and weights live
 
@@ -9969,6 +10007,7 @@ items.prod(f)  items.unique()          NumPy and pandas spellings: exactly items
 value.coerceIn(lower, upper)           Kotlin spelling on numbers: exactly Math.clamp(value, lower, upper), with two arguments only (NUC 266)
 value.coerceAtLeast(lower)             Kotlin spelling on numbers: exactly Math.max(value, lower), with one argument only (NUC 266)
 value.coerceAtMost(upper)              Kotlin spelling on numbers: exactly Math.min(value, upper), with one argument only (NUC 266)
+number.toFixed(digits)                 the number as a text with exactly digits decimals, 0 to 100, rounded; toFixed() writes none (NUC 285)
 mode of items  sum of Name.map(f)      noun query: exactly items.mode(), Name.map(f).sum() (NUC 75)
 sum of items ** 2                      a noun query applies to the whole power: sum of (items ** 2) (NUC 75)
 

@@ -1689,8 +1689,11 @@ operator-chain diagnostics and source positions are preserved.
   - A number reads as `String` writes it: a whole number without a
     fraction, `1` where Java writes `1.0`, and no exponent, so `1e21` reads
     `1000000000000000000000` where JavaScript writes `1e+21`.
-  - Radix, format and culture arguments have no counterpart: a call with an
-    argument keeps its accepted reading, as **Arguments** states.
+  - Radix, format and culture arguments have no counterpart here: a call with
+    an argument keeps its accepted reading, as **Arguments** states. A fixed
+    number of decimals, C#'s `"F2"`, is `n.toFixed(2)`, which
+    [Reactive fixed-decimal number text](#reactive-fixed-decimal-number-text)
+    defines.
 - The three entries beginning
   `Nucleoid turns a number a boolean and a list into text with toString ToString and to_string and keeps the text live`
   through
@@ -2904,6 +2907,101 @@ statement positions; caught values and transaction recovery are unchanged.
   through
   `Nucleoid uses coerceIn in class level rules functions and lambdas and rolls back failed updates`
   specify the executable behavior. `tests/kotlin_coercion_aliases.rs`
+  executes the rest.
+
+## Reactive fixed-decimal number text
+
+- [NUC 285](docs/nuc-0285.md) adds JavaScript's `toFixed` to numbers.
+  `NUMBER.toFixed(DIGITS)` writes a number with a fixed number of digits
+  after the decimal point, to show it to people. `12.5.toFixed(2)` is the
+  text `"12.50"`, `7.toFixed(2)` is `"7.00"` and `(0.1 + 0.2).toFixed(2)`
+  is `"0.30"`. No token, keyword, syntax, error type or option is added.
+- **The text.** A finite number gets exactly `DIGITS` digits after the
+  point and at least one digit before it. With 0 digits there is no point.
+  The text never has an exponent and never a separator between thousands.
+- **Rounding.** The text is the one of that form nearest to the exact value
+  that the number holds. A value exactly halfway between two of them goes
+  away from zero, so `2.5.toFixed(0)` is `"3"` and `(-2.5).toFixed(0)` is
+  `"-3"`, where `Math.round(-2.5)` is `-2`. Most decimal fractions are held
+  only approximately: `1.005` and `1.115` hold values just below the half
+  that is written, so `1.005.toFixed(2)` is `"1.00"` and
+  `1.115.toFixed(2)` is `"1.11"`, and `0.1.toFixed(20)` is
+  `"0.10000000000000000555"`.
+- **The sign.** The text begins with `-` exactly when the number is less
+  than zero, also when only zeros are left: `(-0.001).toFixed(2)` is
+  `"-0.00"`. `-0` is not less than zero, so `(-0).toFixed(2)` is `"0.00"`.
+- **`NaN` and the infinities** keep the text that `toString` gives them,
+  whatever `DIGITS` is: `"NaN"`, `"Infinity"` and `"-Infinity"`.
+- **The digits.** A call without an argument uses 0, so `2.6.toFixed()` is
+  `"3"`. Otherwise the first argument must be a whole number from 0 to 100;
+  `2.0` and `-0` are whole. Everything else raises
+  `TypeError("toFixed expects a whole number from 0 to 100")`: other numbers
+  such as `-1`, `1.5` and `101`, `NaN`, the infinities, texts such as `"2"`,
+  booleans, lists, objects, `null` and undefined, and therefore also a
+  property that does not exist.
+- **Arguments.** The receiver is evaluated first, then every argument once,
+  from left to right, and only then are the digits checked, also for `NaN`
+  and the infinities. So `5.toFixed(101, missing)` raises
+  `ReferenceError("missing is not defined")`. Further arguments are
+  evaluated and ignored. Argument rows and `name = value` arguments work as
+  in every call: `x.toFixed(1; 2)` is `[x.toFixed(1), x.toFixed(2)]`.
+- **Receivers.** A number, however it is reached: a literal, a name, a
+  property, an index, a call, a parameter, a property of `this`, a `.value`
+  snapshot or a version such as `x@first`. A minus applies to the result of
+  the call, so a negative literal needs parentheses: `-2.5.toFixed(0)` is
+  the number `-3`.
+- **Live.** A declaration or class-level rule that holds the call depends on
+  what its receiver and its arguments read:
+  `label = price.toFixed(digits)` follows `price` and `digits`, and
+  `$Item.label = $Item.price.toFixed(2)` follows each item's price. A write
+  that makes the call fail, such as `digits = 200`, raises its error and is
+  rolled back.
+- **Per evaluation.** The receiver decides the reading each time. When a
+  later write replaces the number, the call reads its name on the new value:
+  after `y = x.toFixed(1)` over a number, `x = "a"` raises
+  `TypeError("a.toFixed is not a function")` and is rolled back, `x = null`
+  and `x = {}` make `y` `null`, and the next number makes it a text again.
+- **Rendering.** Statements, `why`, `affects`, `--graph` and graph keys show
+  the call as written. As for every method call, a negated receiver renders
+  without its parentheses, so the rule of `y = (-x).toFixed(1)` shows as
+  `y = -x.toFixed(1)`.
+- **Unchanged.** Only calls on a number change. Each raised
+  `TypeError("number.toFixed is not a function")` without evaluating its
+  arguments.
+  - Strings, lists, booleans, dates, functions, regular expressions, classes
+    and the namespaces keep the error of an unknown method:
+    `TypeError("5.toFixed is not a function")` for `"5".toFixed(1)`,
+    `TypeError("xs.toFixed is not a function")` for a list `xs`,
+    `TypeError("boolean.toFixed is not a function")` for `true.toFixed(1)`,
+    `TypeError("Date.toFixed is not a function")` for a date,
+    `TypeError("function.toFixed is not a function")` for a function,
+    `TypeError("A.toFixed is not a function")` for a class `A` and
+    `TypeError("Math.toFixed is not a function")` for `Math.toFixed(1)`.
+  - A class's own method and a callable property named `toFixed` keep
+    running. An object without one, `null` and undefined keep giving
+    undefined, without evaluating the arguments.
+  - A read without a call, such as `x.toFixed`, stays undefined, and
+    `x.toFixed = 7` keeps raising
+    `TypeError("Cannot assign 'toFixed' on number")`.
+- **Differences from JavaScript.**
+  - From `1e21` on, JavaScript returns its exponent form without the
+    digits, `"1e+21"`. Number text has no exponent form here, so
+    `1e21.toFixed(2)` is `"1000000000000000000000.00"`.
+  - JavaScript converts the digits: `"2"` counts as 2, `true` as 1, `1.9` as
+    1 and `null` as 0. Here each raises the error above, and so does a number
+    outside 0 to 100, for which JavaScript raises a `RangeError`.
+- **Limits.** The result is a text, for display.
+  - `+` joins it and `<` compares it as a text. With `x = 2.5`,
+    `x.toFixed(1) + x.toFixed(1)` is `"2.52.5"`, and
+    `10.toFixed(1) < 9.toFixed(1)` is true. Calculate with the numbers and
+    write the text last.
+  - It changes no number, so rounded texts need not add up: three shares of
+    `100 / 3` each read `"33.3"`, and their sum reads `"100.0"`.
+- The four entries beginning
+  `Nucleoid writes a price and its change to two decimals with toFixed`
+  through
+  `Nucleoid rounds the exact value and halves away from zero with toFixed`
+  specify the executable behavior. `tests/fixed_decimal_number_text.rs`
   executes the rest.
 
 ## Reactive numeric interpolation
@@ -38596,6 +38694,54 @@ assert: [level, label], ["empty", "none left"]
 stock = 12
 [level, label, price(stock)]
 # return: ["plenty","12 left",108]
+
+---
+
+# Nucleoid writes a price and its change to two decimals with toFixed
+
+price = 19.7
+receipt = `Price ${price.toFixed(2)} EUR, change ${(20 - price).toFixed(2)} EUR`
+assert: receipt, "Price 19.70 EUR, change 0.30 EUR"
+price = 13
+receipt
+# return: "Price 13.00 EUR, change 7.00 EUR"
+
+---
+
+# Nucleoid keeps every party's share of the votes live with toFixed in a class level rule
+
+class Party
+$Party.share = `${($Party.votes * 100 / Party.sum(party -> party.votes)).toFixed(1)}%`
+red = Party(votes=100)
+assert: red.share, "100.0%"
+blue = Party(votes=1000)
+Party[:]
+# return: [{"id":"red","share":"9.1%","votes":100},{"id":"blue","share":"90.9%","votes":1000}]
+
+---
+
+# Nucleoid follows the number of decimals that a scale shows with toFixed
+
+decimals = 1
+weight = 2.46
+display = `${weight.toFixed(decimals)} kg`
+assert: display, "2.5 kg"
+decimals = 3
+assert: display, "2.460 kg"
+weight = 10
+display
+# return: "10.000 kg"
+
+---
+
+# Nucleoid rounds the exact value and halves away from zero with toFixed
+
+offset = -0.125
+report = `Off by ${offset.toFixed(2)} mm`
+assert: report, "Off by -0.13 mm"
+offset = 0.105
+report
+# return: "Off by 0.10 mm"
 
 ---
 

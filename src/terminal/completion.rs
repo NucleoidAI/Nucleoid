@@ -284,6 +284,7 @@ fn add_members(runtime: &Runtime, owner: &str, candidates: &mut BTreeSet<String>
                 "padStart",
                 "padEnd",
             ],
+            Some(nucleoid::Value::Number(_)) => &["toFixed"],
             _ => &[],
         },
     };

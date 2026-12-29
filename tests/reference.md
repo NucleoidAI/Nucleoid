@@ -2774,6 +2774,15 @@ visitors.then = 1400
 trend
 # return: "down"
 ---
+# Nucleoid shows the speed of a sprint to one decimal with toFixed
+
+seconds = 9.58
+speed = `${(360 / seconds).toFixed(1)} km/h`
+assert: speed, "37.6 km/h"
+seconds = 60
+speed
+# return: "6.0 km/h"
+---
 # Nucleoid initializes properties from constructor parameters
 
 class Point(this.x, this.y)
