@@ -39,6 +39,7 @@ which digests them for the crate and records its deliberate divergences.
 | `dataset/` | JSONL files only; no Markdown mirrors or local dataset card |
 | `docs/` | the language reference, as NUC documents in the style of a PEP |
 | `docs/README.md` | prose reference; `tests/reference.md` is its executable form |
+| `category.pdf` | every NUC by status, category and subcategory; `bun --no-env-file docs/category.ts` generates it from the NUC headers and `docs/category.json` |
 | `README.md` | short introduction to the language; its `nuc` blocks run as tests |
 | `FEATURES.md` | one section per language feature, with examples that run as tests; new features go here, not in `README.md` |
 | `src/` | the runtime |

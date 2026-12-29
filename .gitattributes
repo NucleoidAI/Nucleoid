@@ -15,3 +15,5 @@
 # Optional: hide web assets
 *.html linguist-vendored
 *.css linguist-vendored
+
+/category.pdf binary

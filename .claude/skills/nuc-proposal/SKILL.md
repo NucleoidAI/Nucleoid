@@ -37,19 +37,23 @@ repeats it:
    including `Status: Draft` and the confirmed `Category`, and its proposal
    details: the Abstract and Motivation of the requested change, followed by
    the remaining required sections for the proposer to complete. Add its Draft
-   rows to both indexes in `docs/nuc-0000.md`, and change nothing else.
+   rows to both indexes in `docs/nuc-0000.md`, add its number to
+   `docs/category.json` and regenerate `category.pdf` under the
+   [category summary rule](../../rules/proposals.instructions.md#keep-the-category-summary-caller-only),
+   and change nothing else.
 4. **Check before submitting.** Right before the allocation commit, pull
    again and compare the draft with every NUC that `main` now records:
    - **Same number:** when another NUC already uses the drafted number,
      claim the next one, the highest number recorded plus one, and renumber
-     the draft's file name, title line, header and both index rows.
+     the draft's file name, title line, header, both index rows and its number
+     in `docs/category.json`, then regenerate `category.pdf`.
    - **Same concept:** when a NUC of any status already proposes the same
      concept, the same feature or change under any title, skip this
-     proposal. Remove the uncommitted draft and its own index rows, allocate
-     nothing, and start again at step 1 with a new selection under the
+     proposal. Remove the uncommitted draft, its own index rows and its place
+     in the category summary, allocate nothing, and start again at step 1 with a new selection under the
      [selection rule](#select-an-unspecified-enhancement). A request that
      names that concept stops instead and reports the existing NUC.
-5. **Allocate.** Commit those two paths alone, with the subject
+5. **Allocate.** Commit those four paths alone, with the subject
    `Draft NUC <number> <Title>` and the category and requested change in the
    body, and push right away. The pushed commit allocates the proposal and its
    number, so concurrent sessions number their NUCs after it.
@@ -62,7 +66,8 @@ repeats it:
    describes.
 7. **Commit and push the final version.** Record the outcome in a new commit,
    `NUC <number> <Title>`, that holds the final proposal along with its code
-   changes when it is accepted, and push it right after, under the
+   changes when it is accepted and the regenerated `category.pdf`, and push it
+   right after, under the
    [outcome commit rule](#name-outcome-commits-caller-only).
 8. **Clear the build caches.** In single-proposal mode, once that push
    succeeds, delete the Cargo build output the session created, without
@@ -74,7 +79,7 @@ repeats it:
   main's next number, in the merge if the allocation is already committed.
   When a push is rejected because the remote moved, pull, resolve, and push
   again until it succeeds.
-- Stage the two paths explicitly, only the allocation's own hunks where
+- Stage the four paths explicitly, only the allocation's own hunks where
   another session's uncommitted edits share them, and verify that the commit
   holds nothing else. It changes no runtime, executable document, test,
   dataset, export or grammar, so its language is still the accepted language.
@@ -542,7 +547,9 @@ message. Report the same reason to the user.
 
 Commit only rejection documentation, never the rejected candidate's language
 changes or session baseline/report artifacts. Keep implementation changes in
-the isolated candidate; stage explicit proposal/index paths, use a path-limited
+the isolated candidate; stage explicit proposal, index and
+[category summary](../../rules/proposals.instructions.md#keep-the-category-summary-caller-only)
+paths, use a path-limited
 commit, and verify its file list. Preserve existing accepted NUC text and
 unrelated staged and unstaged work. Proposal and evaluation agents must not
 perform this caller-owned commit.
@@ -585,10 +592,11 @@ next cycle:
 
 - **Accepted or Automatic-Accepted:** re-check the hard criteria on the
   integrated tree, integrate the unchanged accepted candidate, record
-  status/index metadata with the policy results, and complete the authorized
+  status/index metadata with the policy results, regenerate `category.pdf`,
+  and complete the authorized
   Git commit.
-- **Rejected:** record and commit only rejection documentation and index/outcome
-  metadata; leave rejected language changes isolated.
+- **Rejected:** record and commit only rejection documentation, index/outcome
+  metadata and the regenerated `category.pdf`; leave rejected language changes isolated.
 
 Immediately start another fresh "purpose a NUC" cycle without waiting for a
 new user prompt. Repeat sequentially in the active agent session until the

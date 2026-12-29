@@ -1,0 +1,44 @@
+{
+  "Syntax enhancement": {
+    "Functions, parameters and classes": [12, 14, 15, 16, 18, 19, 20, 24, 27, 28, 29, 30, 32, 37, 40, 87, 182, 210],
+    "Lists, objects, strings and arguments": [17, 44, 125, 148, 149, 168, 175, 180, 181, 187, 199, 201, 222, 229, 279],
+    "Control flow and indented blocks": [31, 34, 43, 45, 46, 49, 94, 127, 174, 195, 200],
+    "Operators and comparisons": [64, 86, 97, 98, 104, 154, 241, 255],
+    "Assignment and destructuring": [13, 26, 67, 91, 93, 96, 230, 240],
+    "Selectors and implicit receivers": [79, 95, 102, 109, 113, 188, 243, 286]
+  },
+  "Runtime features": {
+    "Command line and interactive sessions": [194, 203, 205, 215, 216, 221, 223, 224, 231, 238, 242, 247, 248, 254, 257, 258, 273, 280, 281, 283, 284],
+    "Data model, state and assignment": [2, 3, 4, 47, 53, 55, 66, 81, 85, 90, 136, 144, 151, 152, 178, 218, 256],
+    "Control flow, scope and errors": [6, 7, 9, 51, 59, 60, 63, 70, 72, 115, 119, 126, 130, 140, 147, 270],
+    "Embedding and execution limits": [166, 171, 173, 185, 191, 264, 265, 277],
+    "Functions": [8, 54, 74, 158],
+    "Populations": [162, 167, 172, 227]
+  },
+  "Utility enhancement": {
+    "Math": [21, 22, 23, 33, 35, 36, 38, 39, 50, 56, 100, 138, 141, 142, 143, 146, 155, 159, 161, 233, 236, 246, 262],
+    "List transformation and queries": [41, 58, 61, 71, 103, 105, 108, 129, 184, 190, 192, 197, 209, 211],
+    "Aggregates and statistics": [68, 69, 73, 75, 77, 80, 84, 114, 123, 124, 208],
+    "Strings and text": [42, 111, 253, 272, 275, 276, 285],
+    "Built-in objects": [10, 268]
+  },
+  "Reasoning enhancement": {
+    "Reasoning selections": [48, 82, 83, 88, 101, 106, 112, 120, 121, 128, 133, 139, 145, 153, 156, 164, 169, 170, 260, 263, 267, 269, 271],
+    "Quantifiers": [62, 176, 189, 202, 204, 206, 207, 217, 245, 250, 251],
+    "Rules, hypotheses, solving and goals": [5, 11, 65, 249, 252, 282],
+    "Descriptions": [198, 228, 232, 235],
+    "Transitive paths": [179, 226]
+  },
+  "Language compatibility": {
+    "Method aliases": [110, 116, 117, 118, 131, 132, 134, 137, 150, 157, 160, 163, 165, 183, 186, 193, 212, 213, 214, 219, 220, 225, 239, 261, 266],
+    "Operators, literals and strings": [92, 99, 135, 177, 196, 234, 237, 244, 278],
+    "Functions and classes": [57, 78, 89, 107],
+    "Control flow and comments": [76, 122, 259, 274]
+  },
+  "Theorem prover": {
+    "Proof by decision": [287]
+  },
+  "Documentation": {
+    "Index and process": [0, 1]
+  }
+}

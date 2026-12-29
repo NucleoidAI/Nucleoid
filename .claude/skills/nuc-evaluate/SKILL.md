@@ -29,7 +29,8 @@ explicit branch even in single mode.
 Confirm that the current proposal blob matches the handoff and the baseline
 matches the accepted revision. For a new NUC, that revision is its pushed
 [allocation](../nuc-proposal/SKILL.md#allocate-the-nuc-first-caller-only),
-which adds only the Draft document and its index rows, or the empty pushed
+which adds only the Draft document, its index rows and its place in the
+category summary (`docs/category.json` and `category.pdf`), or the empty pushed
 claim of a
 [picked-up Draft](../nuc-proposal/SKILL.md#pick-up-stale-drafts-first-caller-only),
 so it is not a revision containing the candidate. Missing prerequisites block

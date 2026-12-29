@@ -343,6 +343,37 @@ runtime, reference, synthesized sources, and rendered exports synchronized.
 Outcome metadata, such as updating a status or index after evaluation, belongs
 to that evaluation and must not recursively launch another agent.
 
+## Keep the category summary (caller only)
+
+`category.pdf` at the repository root shows every NUC by status, category and
+subcategory, with counts and percentages. `docs/category.ts` generates it from
+the `Status` and `Category` headers in `docs/nuc-XXXX.md` and from
+`docs/category.json`, which lists each NUC once under a subcategory of its
+category. Never edit the PDF by hand.
+
+- **When:** the `/nuc-proposal` caller updates it in every commit that adds a
+  NUC or changes a NUC's status or category: each `Draft NUC` allocation and
+  each Accepted, Automatic-Accepted or Rejected outcome. A `Resume NUC` claim
+  changes neither and stays empty.
+- **How:** add a new NUC's number to the subcategory that fits its primary
+  purpose, or move the number when its category changes. Then run
+  `bun --no-env-file docs/category.ts` in the checkout being committed, and
+  stage `category.pdf`, with `docs/category.json` when it changed, along with
+  the NUC and its index rows. The script writes nothing and names each NUC that
+  is missing, listed twice or listed under another category.
+- **Subcategories** are an informal grouping, not part of the
+  [category registry](../../docs/nuc-0001.md#proposal-categories). The caller
+  chooses one without asking, and adds a subcategory only when none fits.
+  Categories themselves stay the user's.
+- **After a pull or merge** that changes any NUC, run the script again before
+  committing. Resolve a conflict in `docs/category.json` by keeping both sides'
+  numbers, and one in `category.pdf` by regenerating it, never by picking a
+  side.
+- The proposal and evaluation agents leave these files alone. They are outcome
+  metadata: updating them needs no evaluation and is part of no candidate.
+- When Bun is not available, commit without the PDF, keep
+  `docs/category.json` up to date, and report the skipped PDF. It blocks no NUC.
+
 ## Allocate new NUCs first (caller only)
 
 - Every `/nuc-proposal` task first pulls under the
@@ -351,8 +382,9 @@ to that evaluation and must not recursively launch another agent.
 - The caller drafts a new NUC before its details: `docs/nuc-XXXX.md` with its
   complete header, including `Status: Draft` and the confirmed `Category`,
   and its proposal details, the Abstract and Motivation of the requested
-  change, plus its Draft rows in both NUC indexes. It commits only those
-  paths as `Draft NUC <number> <Title>` and pushes right after. That commit
+  change, plus its Draft rows in both NUC indexes and its place in the
+  [category summary](#keep-the-category-summary-caller-only). It commits only
+  those paths as `Draft NUC <number> <Title>` and pushes right after. That commit
   allocates the proposal and its number.
 - Right before that commit the caller pulls again. When another NUC already
   uses the drafted number, it claims the next number. When a NUC on `main`,
@@ -425,7 +457,7 @@ to that evaluation and must not recursively launch another agent.
 - When a candidate fails a hard criterion of the [automatic acceptance rule](#automatic-acceptance-caller-only), the coordinating caller must record and commit the rejected proposal documentation and its index/outcome metadata. An evaluator's overall `Rejected` decision alone no longer rejects a NUC whose candidate meets every hard criterion; that NUC is Automatic-Accepted.
 - For a new proposal, record `Status: Rejected`, the failing hard criterion as the rejection reason, the evaluator's policy results, actual token-check ran/skipped status (per-case before/after counts only when run), and update its NUC index entries.
 - For a rejected revision of an already accepted or active NUC, preserve its accepted text and status; record only the rejected revision's outcome metadata rather than replacing it with the candidate.
-- Commit only rejection documentation and directly related index/status metadata. Never apply or commit rejected runtime, executable-document, reference, synthesized-data or generated-export changes. Baseline and report artifacts stay in the session workspace.
+- Commit only rejection documentation and directly related index/status metadata, the [category summary](#keep-the-category-summary-caller-only) included. Never apply or commit rejected runtime, executable-document, reference, synthesized-data or generated-export changes. Baseline and report artifacts stay in the session workspace.
 - Keep rejected implementation changes isolated in the candidate worktree; do not apply its full diff merely to record the NUC.
 - Stage explicit proposal/index paths and use a path-limited commit. Verify the resulting commit contains only the rejection documentation and directly related metadata. Never use repository-wide staging or `git commit -a`, or include unrelated files already staged.
 - Preserve unrelated staged and unstaged changes. If the rejection documentation is already committed, verify and report that commit instead of creating an empty duplicate.
