@@ -23,30 +23,31 @@ Nucleoid is a superset of programming languages for defining logic. Nucleoid bui
   <table>
     <tr>
       <td align="center" width="240">
-        <img width="100" alt="" src="https://github.com/user-attachments/assets/f1a2e2b8-8add-4c89-916c-f4099eb7725c" />
-      </td>
-      <td align="center" width="240">
-        <img width="100" alt="" src="https://github.com/user-attachments/assets/a11eb814-40c7-4d01-b428-039562ab3ec5" />
-      </td>
-      <td align="center" width="240">
-        <img width="100" alt="" src="https://github.com/user-attachments/assets/37a41a5e-8373-4db4-a436-2bf215a7300b" />
-      </td>
-    </tr>
-    <tr>
-      <td align="center">
-        <b>Syntax for LLMs</b>
         <br />
-        Minimal token representation
+        <img width="100" alt="" src="https://github.com/user-attachments/assets/f1a2e2b8-8add-4c89-916c-f4099eb7725c" />
+        <br />
+        <br />
+        <b>Deterministic</b>
+        <br />
+        <br />
       </td>
-      <td align="center">
+      <td align="center" width="240">
+        <br />
+        <img width="100" alt="" src="https://github.com/user-attachments/assets/a11eb814-40c7-4d01-b428-039562ab3ec5" />
+        <br />
+        <br />
         <b>World Models</b>
         <br />
-        Define logic with objects.
+        <br />
       </td>
-      <td align="center">
+      <td align="center" width="240">
+        <br />
+        <img width="100" alt="" src="https://github.com/user-attachments/assets/37a41a5e-8373-4db4-a436-2bf215a7300b" />
+        <br />
+        <br />
         <b>Synthesized</b>
         <br />
-        By AI, for AI.
+        <br />
       </td>
     </tr>
   </table>
