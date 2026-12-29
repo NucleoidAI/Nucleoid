@@ -1,5 +1,5 @@
 name: ARC Benchmark
-run-name: ARC Benchmark ${{ inputs.version }}${{ inputs.version == 'agentic' && format(' {0} {1} {2}', inputs.conductor, inputs.loop, inputs.reasoning && 'with reasoning' || 'without reasoning') || '' }}
+run-name: ARC Benchmark ${{ inputs.version }}${{ inputs.version == 'agentic' && format(' {0} {1} {2}', inputs.conductor, inputs.loop, inputs.reasoning && 'with reasoning' || 'without reasoning') || '' }}${{ inputs.version == 'llm' && (inputs.reasoning && ' with reasoning' || ' without reasoning') || '' }}
 
 on:
   workflow_dispatch:
@@ -11,6 +11,7 @@ on:
         options:
           - agentic
           - static
+          - llm
       conductor:
         description: Agent harness (agentic only)
         type: choice
@@ -27,7 +28,7 @@ on:
           - with loop
           - without loop
       reasoning:
-        description: Model reasoning (agentic only)
+        description: Model reasoning (agentic and llm only)
         type: boolean
         default: false
 
@@ -38,7 +39,7 @@ env:
   ARC_VERSION: ${{ inputs.version }}
   ARC_CONDUCTOR: ${{ inputs.version == 'agentic' && inputs.conductor || '' }}
   ARC_LOOP: ${{ inputs.version == 'agentic' && inputs.loop || '' }}
-  ARC_REASONING: ${{ inputs.version == 'agentic' && (inputs.reasoning && 'with reasoning' || 'without reasoning') || '' }}
+  ARC_REASONING: ${{ inputs.version != 'static' && (inputs.reasoning && 'with reasoning' || 'without reasoning') || '' }}
   ARC_CONCURRENCY: "5"
   ARC_PUZZLES: >-
     3aa6fb7a
@@ -169,12 +170,15 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Install Rust
+        if: inputs.version != 'llm'
         uses: dtolnay/rust-toolchain@stable
 
       - name: Build Nucleoid
+        if: inputs.version != 'llm'
         run: cargo build --locked --bin nucleoid
 
       - name: Upload Nucleoid
+        if: inputs.version != 'llm'
         uses: actions/upload-artifact@v4
         with:
           name: nucleoid
@@ -213,12 +217,14 @@ jobs:
         uses: oven-sh/setup-bun@v2
 
       - name: Download Nucleoid
+        if: inputs.version != 'llm'
         uses: actions/download-artifact@v4
         with:
           name: nucleoid
           path: target/debug
 
       - name: Install ARC dependencies
+        if: inputs.version != 'llm'
         run: |
           chmod +x "$NUCLEOID_EXECUTABLE"
           bun --no-env-file install --frozen-lockfile
@@ -280,7 +286,7 @@ jobs:
           {
             echo "## ARC Benchmark $ARC_VERSION${ARC_CONDUCTOR:+ $ARC_CONDUCTOR}${ARC_LOOP:+ $ARC_LOOP}${ARC_REASONING:+ $ARC_REASONING}"
             echo
-            echo 'PASS means an exact match; agentic first crops the expected output and the result to their nonzero cells. FAIL means a mismatch, error, or timeout. NOT RUN means no completed solver result was recorded.'
+            echo 'PASS means an exact match; agentic and llm first crop the expected output and the result to their nonzero cells. FAIL means a mismatch, error, or timeout. NOT RUN means no completed solver result was recorded.'
             echo
             echo 'Solver logs and exit records are available in the arc-benchmark artifact.'
             echo

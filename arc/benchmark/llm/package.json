@@ -1,0 +1,12 @@
+{
+  "name": "nuc-arc-benchmark-llm",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Asks a model for an ARC puzzle's test output directly, without Nucleoid",
+  "type": "module",
+  "main": "index.ts",
+  "scripts": {
+    "start": "bun --env-file=../../.env index.ts"
+  },
+  "license": "Apache-2.0"
+}

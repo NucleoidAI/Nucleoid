@@ -11,6 +11,14 @@ the [printable version](process.pdf).
 | `bun start <id>` or `bun run agentic <id>` | [agentic](agentic/README.md), the default solver: a coding agent chooses workbench tools              | `agentic/logs/` |
 | `bun run static <id>`                      | [static](static/), the reference solver, kept to be read: fixed pipeline with direct OpenRouter calls | `logs/`         |
 
+[`benchmark/llm/`](benchmark/llm/) is a baseline, not a solver: `bun run llm <id>`
+in `arc/`, or `bun start <id>` in that directory, sends the training pairs and
+the test input to the same model in one plain prompt, without Nucleoid, and
+scores the answer with the same [difference](#9-compare-the-result). It shows
+the prompt, the reply and both grids, and keeps no log. The model answers
+without reasoning by default; `--reasoning` turns it on, with the settings that
+[`agentic` uses](agentic/README.md#reasoning).
+
 **Solving a puzzle makes paid model requests.** Omit the ID to use the
 solver's default puzzle: `puzzle_id` in
 [`agentic/arc.config.json`](agentic/arc.config.json), which
@@ -231,26 +239,32 @@ jobs (default `5`) running at a time. Change the workflow-level
 puzzles are listed. These are live, paid OpenRouter solver benchmarks, not
 automated ARC tests.
 
-The `version` input picks the solver that runs the listed puzzles: `agentic`,
-the default, or `static`. The `conductor` input, **Agent harness** in the form,
+The `version` input picks what runs the listed puzzles: the solver `agentic`,
+the default, the solver `static`, or `llm`, the
+[baseline](benchmark/llm/) that asks the model directly. `llm` uses no Nucleoid
+and no dependencies, so its run skips building the one and installing the
+others. The `conductor` input, **Agent harness** in the form,
 picks the [harness](agentic/README.md#conductors) of `agentic`: `opencode`, the
 default, `pi` or `qwen-code`. The `loop` input, **Retry loop** in the form, runs
 `agentic` `with loop`, the default, or `without loop`, which passes
 [`--no-loop`](agentic/README.md#without-the-loop). The `reasoning` input,
 **Model reasoning** in the form, is a checkbox and off by default. Ticked, it
-passes [`--reasoning`](agentic/README.md#reasoning), so the model works out a
+passes [`--reasoning`](agentic/README.md#reasoning) to `agentic` or `llm`, so the model works out a
 chain of thought before each answer. Each puzzle's job shows it with the rest of
 the terminal output once the run has ended. The run's name and the heading of its
-table name all four. A run of `static` ignores the harness, the loop and the
-reasoning. From the command line, these start a run of the agentic solver with
-OpenCode, one with Pi, one with OpenCode and without the loop, and one with
-OpenCode and reasoning:
+table name those that apply. A run of `static` ignores the harness, the loop and
+the reasoning, and a run of `llm` ignores the harness and the loop. From the
+command line, these start a run of the agentic solver with OpenCode, one with
+Pi, one with OpenCode and without the loop, one with OpenCode and reasoning, and
+runs of the baseline without and with reasoning:
 
 ```powershell
 gh workflow run arc.yml
 gh workflow run arc.yml -f conductor=pi
 gh workflow run arc.yml -f "loop=without loop"
 gh workflow run arc.yml -f reasoning=true
+gh workflow run arc.yml -f version=llm
+gh workflow run arc.yml -f version=llm -f reasoning=true
 ```
 
 The agentic solver allows a run one hour, so the workflow's thirty minutes end
