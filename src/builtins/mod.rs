@@ -11,7 +11,7 @@ pub use numeric::{math, math_constant};
 pub(crate) use size::size_query;
 pub(crate) use text::string_contains;
 #[doc(inline)]
-pub use text::string_slice;
+pub use text::{StringSplit, string_slice, string_split};
 pub use text::{slice_index, string, string_method};
 
 /// A name that resolves to a built-in rather than to state.

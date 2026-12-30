@@ -5560,3 +5560,34 @@ fn main() {
   A reversed range leaves the caret at the start of the selection.
   See the [library reference](docs/README.md#borrowed-unicode-string-slices-rust-library)
   and [normative contract](nucleoid.spec.md#borrowed-unicode-string-slices).
+
+## Borrowed string splits from Rust
+
+Read the fields of a row in place, then the characters of its first
+field. Neither step copies the text.
+
+```rust
+use nucleoid::builtins;
+
+fn main() {
+    let row = String::from("Aé,,🪁");
+    let mut fields = builtins::string_split(&row, ",");
+    assert_eq!(fields.next(), Some("Aé"));
+    assert_eq!(fields.next(), Some(""));
+    let kite = fields.next();
+    assert_eq!(kite.map(str::as_ptr), Some(row[5..].as_ptr()));
+    assert_eq!(fields.next(), None);
+
+    let letters: Vec<&str> = builtins::string_split(&row[..3], "").collect();
+    assert_eq!(letters, ["A", "é"]);
+    assert_eq!(builtins::string_split("", ",").count(), 1);
+    assert_eq!(builtins::string_split("", "").count(), 0);
+}
+```
+
+- [NUC 288](docs/nuc-0288.md) selects the parts that Nucleoid's `split`
+  method selects. An empty separator yields Unicode scalar values, without
+  the empty parts that Rust's `str::split("")` adds at both ends. Empty
+  parts between separators stay.
+  See the [library reference](docs/README.md#borrowed-string-splits-rust-library)
+  and [normative contract](nucleoid.spec.md#borrowed-string-splits).

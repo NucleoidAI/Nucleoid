@@ -44531,6 +44531,33 @@ assert(solo.map(s -> s.node), ["alone"])
   every supplied bound to a number; the methods treat a nullish end as
   omitted. This adds no Nucleoid name, syntax or method.
 
+## Borrowed string splits
+
+- [NUC 288](docs/nuc-0288.md) exposes the Rust function
+  `nucleoid::builtins::string_split<'text, 'separator>(text: &'text str, separator: &'separator str) -> StringSplit<'text, 'separator>`.
+  `builtins::StringSplit` is a lazy iterator over `&'text str` parts of
+  `text`. The parts borrow only `text`, so they may outlive the separator,
+  which the iterator borrows while it runs. The function needs no runtime,
+  raises no error, and never allocates, copies or normalizes text.
+- An empty separator yields each Unicode scalar value of `text` in order,
+  one part each, and nothing for empty text. A combining mark is a part of
+  its own: `e` followed by U+0301 gives two parts. Unlike Rust's
+  `str::split("")`, no empty part is added at either end.
+- Any other separator yields the text before, between and after its
+  non-overlapping occurrences, found from left to right. Every empty part
+  is kept, whether leading, trailing or between adjacent occurrences. So
+  empty text gives one empty part, `,a,` split by `,` gives `""`, `"a"` and
+  `""`, and `aaa` split by `aa` gives `""` and `"a"`.
+- The iterator can be cloned and keeps returning `None` once exhausted. It
+  is not double-ended: occurrences of an overlapping separator found from
+  the right differ from those found from the left.
+- After its own argument conversion, the `split` method builds its owned
+  list of strings from these parts. `chars`, `toCharArray` and
+  `ToCharArray` build theirs from the parts of an empty separator, as the
+  [character list method aliases](#character-list-method-aliases) require.
+  [String iteration](#string-iteration) selects the same scalar values.
+  This adds no Nucleoid name, syntax or method.
+
 ## Reusable compiled programs
 
 - The Rust library exposes

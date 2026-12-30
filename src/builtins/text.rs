@@ -2,6 +2,8 @@ use super::size::size_query;
 use crate::error::{Error, Result};
 use crate::number;
 use crate::value::Value;
+use std::iter::FusedIterator;
+use std::str::{Chars, Split};
 
 /// `String.<name>(...)`
 pub fn string(name: &str, arguments: &[Value]) -> Result<Value> {
@@ -85,18 +87,11 @@ fn string_transform(
         "trimStart" if arguments.is_empty() => Value::String(receiver.trim_start().to_string()),
         "trimEnd" if arguments.is_empty() => Value::String(receiver.trim_end().to_string()),
         "reverse" | "reversed" => Value::String(receiver.chars().rev().collect()),
-        "split" => {
-            let separator = first.to_string();
-            let parts: Vec<Value> = if separator.is_empty() {
-                characters(receiver)
-            } else {
-                receiver
-                    .split(separator.as_str())
-                    .map(|part| Value::String(part.to_string()))
-                    .collect()
-            };
-            Value::List(parts)
-        }
+        "split" => Value::List(
+            string_split(receiver, &first.to_string())
+                .map(Value::string)
+                .collect(),
+        ),
         "chars" | "toCharArray" | "ToCharArray" if arguments.is_empty() => {
             Value::List(characters(receiver))
         }
@@ -134,10 +129,7 @@ fn string_transform(
 
 #[must_use]
 fn characters(receiver: &str) -> Vec<Value> {
-    receiver
-        .chars()
-        .map(|character| Value::String(character.to_string()))
-        .collect()
+    string_split(receiver, "").map(Value::string).collect()
 }
 
 pub(super) fn string_replace_all(
@@ -316,3 +308,51 @@ pub fn slice_index(index: f64, length: usize) -> usize {
         number::to_usize(index).min(length)
     }
 }
+
+#[derive(Debug, Clone)]
+#[must_use]
+pub struct StringSplit<'text, 'separator> {
+    parts: Parts<'text, 'separator>,
+}
+
+#[derive(Debug, Clone)]
+enum Parts<'text, 'separator> {
+    Scalars(Chars<'text>),
+    Separated(Split<'text, &'separator str>),
+}
+
+pub fn string_split<'text, 'separator>(
+    text: &'text str,
+    separator: &'separator str,
+) -> StringSplit<'text, 'separator> {
+    let parts = if separator.is_empty() {
+        Parts::Scalars(text.chars())
+    } else {
+        Parts::Separated(text.split(separator))
+    };
+    StringSplit { parts }
+}
+
+impl<'text> Iterator for StringSplit<'text, '_> {
+    type Item = &'text str;
+
+    fn next(&mut self) -> Option<&'text str> {
+        match &mut self.parts {
+            Parts::Scalars(scalars) => {
+                let rest = scalars.as_str();
+                let scalar = scalars.next()?;
+                rest.get(..scalar.len_utf8())
+            }
+            Parts::Separated(parts) => parts.next(),
+        }
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        match &self.parts {
+            Parts::Scalars(scalars) => scalars.size_hint(),
+            Parts::Separated(parts) => parts.size_hint(),
+        }
+    }
+}
+
+impl FusedIterator for StringSplit<'_, '_> {}

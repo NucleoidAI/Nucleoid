@@ -10499,6 +10499,23 @@ This document is licensed under the Apache License, Version 2.0. See
   [Rust example](../FEATURES.md#borrowed-unicode-string-slices-from-rust)
   and [normative contract](../nucleoid.spec.md#borrowed-unicode-string-slices).
 
+## Borrowed string splits (Rust library)
+
+- [NUC 288](nuc-0288.md) lets a host call
+  `nucleoid::builtins::string_split(text: &str, separator: &str)`, which
+  returns the lazy iterator `builtins::StringSplit`. Its parts borrow the
+  original UTF-8 bytes of `text` and may outlive the separator. It needs
+  no `Runtime` or allocation.
+- An empty separator yields each Unicode scalar value, and nothing for
+  empty text. Any other separator yields the text around its
+  non-overlapping occurrences from left to right, empty parts included,
+  so empty text yields one empty part.
+- The [built-in](#11-built-in-objects) `split` method and the character
+  lists `chars()`, `toCharArray()` and `ToCharArray()` build their owned
+  lists from these parts. See the
+  [Rust example](../FEATURES.md#borrowed-string-splits-from-rust) and
+  [normative contract](../nucleoid.spec.md#borrowed-string-splits).
+
 ## Reusable compiled programs (Rust library)
 
 - [NUC 171](nuc-0171.md) adds the opaque owned
