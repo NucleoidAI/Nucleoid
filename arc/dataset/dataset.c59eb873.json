@@ -1,0 +1,171 @@
+{
+  "class_declaration": "class Object(x: int, y: int, width: int, height: int, orientation: int, volume: int):\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume",
+  "declarations": [
+    "$Object.kind is l9100 if canvas_width >= $Object.x@first + $Object.width@first and canvas_height >= $Object.y@first + $Object.height@first else unknown",
+    "if $Object.kind is l9100:\n    $Object.scale is 2\nelse:\n    $Object.scale is 0",
+    "$Object.x is $Object.scale * $Object.x@first",
+    "$Object.y is $Object.scale * $Object.y@first",
+    "$Object.width is $Object.scale * $Object.width@first",
+    "$Object.height is $Object.scale * $Object.height@first",
+    "$Object.volume is $Object.scale ** 2 * $Object.volume@first"
+  ],
+  "output_canvas": "EXACT",
+  "dataset": [
+    {
+      "input_matrix": [
+        [0, 5, 1],
+        [5, 5, 5],
+        [2, 5, 0]
+      ],
+      "output_matrix": [
+        [0, 0, 5, 5, 1, 1],
+        [0, 0, 5, 5, 1, 1],
+        [5, 5, 5, 5, 5, 5],
+        [5, 5, 5, 5, 5, 5],
+        [2, 2, 5, 5, 0, 0],
+        [2, 2, 5, 5, 0, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "o02165d2d33bc",
+          "input_instance_matrix": [
+            [0, 5, 1],
+            [5, 5, 5],
+            [2, 5, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 5, 5, 1, 1],
+            [0, 0, 5, 5, 1, 1],
+            [5, 5, 5, 5, 5, 5],
+            [5, 5, 5, 5, 5, 5],
+            [2, 2, 5, 5, 0, 0],
+            [2, 2, 5, 5, 0, 0]
+          ],
+          "implementation": "o02165d2d33bc is Object(x=0, y=0, width=3, height=3, orientation=0, volume=7)",
+          "input_value": {"height":3,"id":"o02165d2d33bc","orientation":0,"volume":7,"width":3,"x":0,"y":0},
+          "output_value": {"height":6,"id":"o02165d2d33bc","kind":"l9100","orientation":0,"scale":2,"volume":28,"width":6,"x":0,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [2, 1],
+        [3, 1]
+      ],
+      "output_matrix": [
+        [2, 2, 1, 1],
+        [2, 2, 1, 1],
+        [3, 3, 1, 1],
+        [3, 3, 1, 1]
+      ],
+      "instances": [
+        {
+          "instance_name": "o651bbcd5bc9e",
+          "input_instance_matrix": [
+            [2, 1],
+            [3, 1]
+          ],
+          "output_instance_matrix": [
+            [2, 2, 1, 1],
+            [2, 2, 1, 1],
+            [3, 3, 1, 1],
+            [3, 3, 1, 1]
+          ],
+          "implementation": "o651bbcd5bc9e is Object(x=0, y=0, width=2, height=2, orientation=0, volume=4)",
+          "input_value": {"height":2,"id":"o651bbcd5bc9e","orientation":0,"volume":4,"width":2,"x":0,"y":0},
+          "output_value": {"height":4,"id":"o651bbcd5bc9e","kind":"l9100","orientation":0,"scale":2,"volume":16,"width":4,"x":0,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [2, 0, 3, 0],
+        [2, 1, 3, 0],
+        [0, 0, 3, 3],
+        [0, 0, 3, 5]
+      ],
+      "output_matrix": [
+        [2, 2, 0, 0, 3, 3, 0, 0],
+        [2, 2, 0, 0, 3, 3, 0, 0],
+        [2, 2, 1, 1, 3, 3, 0, 0],
+        [2, 2, 1, 1, 3, 3, 0, 0],
+        [0, 0, 0, 0, 3, 3, 3, 3],
+        [0, 0, 0, 0, 3, 3, 3, 3],
+        [0, 0, 0, 0, 3, 3, 5, 5],
+        [0, 0, 0, 0, 3, 3, 5, 5]
+      ],
+      "instances": [
+        {
+          "instance_name": "o5df970adce1d",
+          "input_instance_matrix": [
+            [2, 0, 3, 0],
+            [2, 1, 3, 0],
+            [0, 0, 3, 3],
+            [0, 0, 3, 5]
+          ],
+          "output_instance_matrix": [
+            [2, 2, 0, 0, 3, 3, 0, 0],
+            [2, 2, 0, 0, 3, 3, 0, 0],
+            [2, 2, 1, 1, 3, 3, 0, 0],
+            [2, 2, 1, 1, 3, 3, 0, 0],
+            [0, 0, 0, 0, 3, 3, 3, 3],
+            [0, 0, 0, 0, 3, 3, 3, 3],
+            [0, 0, 0, 0, 3, 3, 5, 5],
+            [0, 0, 0, 0, 3, 3, 5, 5]
+          ],
+          "implementation": "o5df970adce1d is Object(x=0, y=0, width=4, height=4, orientation=0, volume=9)",
+          "input_value": {"height":4,"id":"o5df970adce1d","orientation":0,"volume":9,"width":4,"x":0,"y":0},
+          "output_value": {"height":8,"id":"o5df970adce1d","kind":"l9100","orientation":0,"scale":2,"volume":36,"width":8,"x":0,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [2, 0, 0, 7, 8],
+        [2, 1, 1, 0, 0],
+        [0, 5, 6, 6, 0],
+        [3, 5, 6, 0, 0],
+        [0, 5, 0, 0, 0]
+      ],
+      "output_matrix": [
+        [2, 2, 0, 0, 0, 0, 7, 7, 8, 8],
+        [2, 2, 0, 0, 0, 0, 7, 7, 8, 8],
+        [2, 2, 1, 1, 1, 1, 0, 0, 0, 0],
+        [2, 2, 1, 1, 1, 1, 0, 0, 0, 0],
+        [0, 0, 5, 5, 6, 6, 6, 6, 0, 0],
+        [0, 0, 5, 5, 6, 6, 6, 6, 0, 0],
+        [3, 3, 5, 5, 6, 6, 0, 0, 0, 0],
+        [3, 3, 5, 5, 6, 6, 0, 0, 0, 0],
+        [0, 0, 5, 5, 0, 0, 0, 0, 0, 0],
+        [0, 0, 5, 5, 0, 0, 0, 0, 0, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "o2ecd9efeae43",
+          "input_instance_matrix": [
+            [2, 0, 0, 7, 8],
+            [2, 1, 1, 0, 0],
+            [0, 5, 6, 6, 0],
+            [3, 5, 6, 0, 0],
+            [0, 5, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [2, 2, 0, 0, 0, 0, 7, 7, 8, 8],
+            [2, 2, 0, 0, 0, 0, 7, 7, 8, 8],
+            [2, 2, 1, 1, 1, 1, 0, 0, 0, 0],
+            [2, 2, 1, 1, 1, 1, 0, 0, 0, 0],
+            [0, 0, 5, 5, 6, 6, 6, 6, 0, 0],
+            [0, 0, 5, 5, 6, 6, 6, 6, 0, 0],
+            [3, 3, 5, 5, 6, 6, 0, 0, 0, 0],
+            [3, 3, 5, 5, 6, 6, 0, 0, 0, 0],
+            [0, 0, 5, 5, 0, 0, 0, 0, 0, 0],
+            [0, 0, 5, 5, 0, 0, 0, 0, 0, 0]
+          ],
+          "implementation": "o2ecd9efeae43 is Object(x=0, y=0, width=5, height=5, orientation=0, volume=13)",
+          "input_value": {"height":5,"id":"o2ecd9efeae43","orientation":0,"volume":13,"width":5,"x":0,"y":0},
+          "output_value": {"height":10,"id":"o2ecd9efeae43","kind":"l9100","orientation":0,"scale":2,"volume":52,"width":10,"x":0,"y":0}
+        }
+      ]
+    }
+  ]
+}

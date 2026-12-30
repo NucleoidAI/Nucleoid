@@ -26,8 +26,10 @@ relational           ::= additive ( ( '<' | '<=' | '>' | '>=' | 'in' ) additive 
 range                ::= additive ( '..<' | '..=' ) additive
 additive             ::= term ( ( '+' | '-' ) term )*
 term                 ::= unary ( ( '*' | '/' | '%' ) unary )*
-unary                ::= ( noun 'of' )? postfix
+unary                ::= noun 'of' postfix
                        | 'not'? countingQuantifier
+                       | power
+power                ::= postfix ( '**' postfix )?
 noun                 ::= 'min' | 'max' | 'sum' | 'mode'
 postfix              ::= primary ( version | member | subscript | call )*
 version              ::= '@first'
