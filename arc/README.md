@@ -718,7 +718,7 @@ constructor argument may hold a single item, as the `joints` of the first piece
 of every chain in `dataset.234bbc79.json`, or none, as the `holes` of the wall
 in `dataset.f2829549.json`.
 
-This paragraph holds for thirty-five of the 96 datasets; the next ones describe
+This paragraph holds for thirty-five of the 97 datasets; the next ones describe
 `dataset.27a28665.json`, `dataset.746b3537.json`, `dataset.b1948b0a.json`,
 `dataset.4c4377d9.json`, `dataset.49d1d64f.json`, `dataset.d511f180.json`,
 `dataset.88a62173.json`, `dataset.9dfd6313.json`, `dataset.a79310a0.json`,
@@ -738,8 +738,9 @@ This paragraph holds for thirty-five of the 96 datasets; the next ones describe
 `dataset.a740d043.json`, `dataset.ea786f4a.json`, `dataset.aabf363d.json`,
 `dataset.68b16354.json`, `dataset.d90796e8.json`, `dataset.67a3c6ac.json`,
 `dataset.b8cdaf2b.json`, `dataset.05269061.json`, `dataset.ff28f65a.json`,
-`dataset.496994bd.json`, `dataset.bbc9ae5d.json`, `dataset.7447852a.json` and
-`dataset.760b3cac.json`, whose rules select the kind.
+`dataset.496994bd.json`, `dataset.bbc9ae5d.json`, `dataset.7447852a.json`,
+`dataset.760b3cac.json` and `dataset.29c11459.json`, whose rules select the
+kind.
 Every class takes `kind: str = 'default'` first. The constructor starts with
 `this.kind is kind`, then assigns `x`, `y`, `width`, `height`, `orientation`,
 `volume` and any descriptive properties in parameter order. The default names
@@ -1590,12 +1591,24 @@ $Object.kind is l9100 if $Object.y < canvas_height / 2 else l9389
 
 `l9100` is a figure that gains its mirror image, as in `dataset.4c4377d9.json`,
 and `l9389` one that stays, as in `dataset.67385a82.json`. Of the numbers that
-the solver measures, only the row tells the two apart in every training pair. No
-other dataset selects its kinds by rule.
+the solver measures, only the row tells the two apart in every training pair.
+
+`dataset.29c11459.json`, of the same day, selects its one kind by box and
+volume. Each of its inputs shows rows with a cell at either end, in two colors,
+and the output joins the two to one line:
+
+```nuc
+$Object.kind is l7019 if $Object.volume@first is 2 and 1 in [$Object.width, $Object.height] and $Object.width * $Object.height % 2 is 1 else unknown
+```
+
+`l7019`, a new code, is a pair of ends: two cells in one row or column, with an
+odd number of cells from the one to the other, so that one lies in the middle.
+The volume is read with `@first` because the transformation adds cells. No other
+dataset selects its kinds by rule.
 
 A dataset has a validation rule only when its transformation depends on an
-assumption that a correctly measured object can still break. Forty-six of the
-96 datasets have one; `dataset.a87f7484.json` alone has two. Such a rule opens
+assumption that a correctly measured object can still break. Forty-seven of the
+97 datasets have one; `dataset.a87f7484.json` alone has two. Such a rule opens
 their `declarations` as a class-level `if` without a kind guard and throws when
 an input object breaks the assumption; only in `dataset.746b3537.json`,
 `dataset.4c4377d9.json`, `dataset.49d1d64f.json`, `dataset.88a62173.json`,
@@ -1606,11 +1619,11 @@ an input object breaks the assumption; only in `dataset.746b3537.json`,
 `dataset.1b2d62fb.json`, `dataset.bdad9b1f.json`, `dataset.1e0a9b12.json`,
 `dataset.6430c8c4.json`, `dataset.f9012d9b.json`, `dataset.ea786f4a.json`,
 `dataset.aabf363d.json`, `dataset.b8cdaf2b.json`, `dataset.05269061.json`,
-`dataset.ff28f65a.json`, `dataset.760b3cac.json`, `dataset.99b1bc43.json`,
-`dataset.239be575.json`, `dataset.a87f7484.json`, `dataset.a740d043.json`,
-`dataset.d90796e8.json` and `dataset.2dee498d.json` does it follow the rules
-that settle the kind, and all of these but the first, the fourth, the ninth and
-the five before the last test the kind as well.
+`dataset.ff28f65a.json`, `dataset.760b3cac.json`, `dataset.29c11459.json`,
+`dataset.99b1bc43.json`, `dataset.239be575.json`, `dataset.a87f7484.json`,
+`dataset.a740d043.json`, `dataset.d90796e8.json` and `dataset.2dee498d.json`
+does it follow the rules that settle the kind, and all of these but the first,
+the fourth, the ninth and the five before the last test the kind as well.
 For example, a block must reach the edge that its mirror image lies against:
 
 ```nuc
@@ -1618,7 +1631,7 @@ if $Object.x + $Object.width@first is not canvas_width:
     throw 'Object {{$Object.id}} must reach the right edge of the canvas'
 ```
 
-The forty-seven rules state assumptions of three sorts. The first is a relation
+The forty-eight rules state assumptions of three sorts. The first is a relation
 between objects: `dataset.4c4377d9.json` requires a block,
 `dataset.49d1d64f.json` a picture and `dataset.f9012d9b.json` and
 `dataset.05269061.json` a pattern to be the only object on its canvas,
@@ -1654,19 +1667,21 @@ than half of the canvas, `dataset.d90796e8.json` a single cell, because its
 rules measure the distance between two objects from their corners,
 `dataset.ff28f65a.json` one whole square, because its rules count the squares,
 `dataset.b8cdaf2b.json` a whole hat, because its rules take the width of the
-brim from the cells that its box leaves empty, `dataset.05269061.json` a pattern
-that leaves cells of its box empty, because a full box has nothing to finish,
-and `dataset.f9012d9b.json` a gap that is one full box. The third is a
-descriptive list that a rule reads: `dataset.25d8a9c8.json`,
-`dataset.5582e5ca.json` and `dataset.6e02f1e3.json` require one entry of `parts`
-per input cell, `dataset.0520fde7.json`, `dataset.44f52bb0.json`,
-`dataset.99b1bc43.json` and `dataset.a87f7484.json` one entry of `points`, and
-`dataset.f2829549.json`, `dataset.94f9d214.json`, `dataset.1b2d62fb.json` and
-`dataset.6430c8c4.json` one entry of `holes` for each cell of its panel that a
-figure leaves empty, `dataset.f9012d9b.json` one for each cell of its box that a
-pattern leaves empty, and `dataset.ea786f4a.json` a single one, for the only
-cell of its box that a plate leaves empty. The solver measures `volume` from the
-object's cells but cannot measure these lists.
+brim from the cells that its box leaves empty, `dataset.29c11459.json` both ends
+of a line and a middle cell between them, because its rules give that cell a
+color of its own, `dataset.05269061.json` a pattern that leaves cells of its box
+empty, because a full box has nothing to finish, and `dataset.f9012d9b.json` a
+gap that is one full box. The third is a descriptive list that a rule reads:
+`dataset.25d8a9c8.json`, `dataset.5582e5ca.json` and `dataset.6e02f1e3.json`
+require one entry of `parts` per input cell, `dataset.0520fde7.json`,
+`dataset.44f52bb0.json`, `dataset.99b1bc43.json` and `dataset.a87f7484.json` one
+entry of `points`, and `dataset.f2829549.json`, `dataset.94f9d214.json`,
+`dataset.1b2d62fb.json` and `dataset.6430c8c4.json` one entry of `holes` for
+each cell of its panel that a figure leaves empty, `dataset.f9012d9b.json` one
+for each cell of its box that a pattern leaves empty, and
+`dataset.ea786f4a.json` a single one, for the only cell of its box that a plate
+leaves empty. The solver measures `volume` from the object's cells but cannot
+measure these lists.
 
 The other fifty datasets, the four genesis datasets among them, have no
 validation rule, because a check there would state no such assumption. At the
@@ -1861,14 +1876,15 @@ conditional value in `dataset.746b3537.json`, `dataset.4c4377d9.json`,
 `dataset.ea786f4a.json`, `dataset.aabf363d.json`, `dataset.68b16354.json`,
 `dataset.67a3c6ac.json`, `dataset.b8cdaf2b.json`, `dataset.05269061.json`,
 `dataset.ff28f65a.json`, `dataset.496994bd.json`, `dataset.bbc9ae5d.json`,
-`dataset.7447852a.json` and `dataset.760b3cac.json`, all three in
-`dataset.d511f180.json`, `dataset.9dfd6313.json`, `dataset.d23f8c26.json`,
-`dataset.f76d97a5.json`, `dataset.3618c87e.json`, `dataset.662c240a.json`,
-`dataset.f2829549.json`, `dataset.67385a82.json`, `dataset.7b7f7511.json`,
-`dataset.8e5a5113.json`, `dataset.1b2d62fb.json`, `dataset.bdad9b1f.json`,
-`dataset.6430c8c4.json`, `dataset.99b1bc43.json`, `dataset.ce4f8723.json`,
-`dataset.bd4472b8.json`, `dataset.2dee498d.json` and `dataset.d90796e8.json` and
-all four in `dataset.d4469b4b.json` are bare words, which
+`dataset.7447852a.json`, `dataset.760b3cac.json` and `dataset.29c11459.json`,
+all three in `dataset.d511f180.json`, `dataset.9dfd6313.json`,
+`dataset.d23f8c26.json`, `dataset.f76d97a5.json`, `dataset.3618c87e.json`,
+`dataset.662c240a.json`, `dataset.f2829549.json`, `dataset.67385a82.json`,
+`dataset.7b7f7511.json`, `dataset.8e5a5113.json`, `dataset.1b2d62fb.json`,
+`dataset.bdad9b1f.json`, `dataset.6430c8c4.json`, `dataset.99b1bc43.json`,
+`dataset.ce4f8723.json`, `dataset.bd4472b8.json`, `dataset.2dee498d.json` and
+`dataset.d90796e8.json` and all four in `dataset.d4469b4b.json` are bare words,
+which
 [NUC 94](../docs/nuc-0094.md) reads.
 Only the default of the `kind` parameter keeps its
 quotes, `kind: str = 'default'`: accepted Nucleoid takes only a literal as a
@@ -2971,6 +2987,57 @@ bare words, so the class default `'default'` is the dataset's only quote.
 Orientation is 0 in both states because the shapes are not rotated.
 The test pair follows the training pairs at the same level and is annotated
 by the same rules.
+
+`dataset.29c11459.json` annotates the two original training pairs from
+`data\training\29c11459.json`, in order, followed by its test pair, in the
+single canonical `dataset\dataset.29c11459.json`, four row instances in total,
+one in each training pair and two in the test pair. Every input and output
+retains its original canvas of 5 rows and 11 columns, cell for cell. Each input
+shows rows that are empty but for a cell at either end, in two colors. In the
+output each color runs from its end to the middle of the row, and the cell in
+the very middle has color 5.
+
+The training pairs settle this for a row like theirs: of 1,872 ways to give its
+cells to the two colors and a third one, no other gives both outputs. But both
+rows run from edge to edge of a grid of one size, so the middle could also be
+that of the grid. The rules take the middle between the two ends, which moves
+with them. They take 5 as a color, although it is also the number of rows in
+both pairs.
+
+Each object is a whole row, which the output shows as one line, so nothing finer
+is needed. As two objects, the ends would both claim the middle cell, and no
+rule could refuse one without its partner, because the first of two is alone as
+well until the second is constructed. The class, the masks, and the snapshots
+are as in `dataset.62c24649.json`. One `if $Object.kind is l7019:` draws the
+line:
+
+```nuc
+$Object.extension_direction is inward
+$Object.midpoint_color is 5
+$Object.orientation is 90 if $Object.height is 1 else 0
+$Object.volume is $Object.width * $Object.height
+```
+
+`inward`, the counterpart of `outward` in `dataset.49d1d64f.json`, says that the
+two colors run toward each other, `midpoint_color` colors the one cell between
+them, and the volume says that no cell stays empty. The box tells where that
+cell lies, and so how far each color runs. `orientation` is stated because two
+cells with a gap between them point nowhere, as in `dataset.44f52bb0.json`,
+while a full row is a line at 90. The rules create `kind`,
+`extension_direction`, and `midpoint_color`, and give the same states in every
+order. They were fixed from the training pairs before the test pair was read,
+and they annotate it unchanged. `output_canvas` is `EXACT`.
+
+The validation rule, `if $Object.kind is not l7019:`, asks for both ends and a
+middle cell, and its message is the dataset's only quote. The solver's
+`components` finds each end by itself, and without the rule its workbench
+accepted the two ends unchanged as the answer for a row described that way.
+Offline, the rules refused 340 of 542 wrong descriptions, 140 still gave the
+right output, and `agentic` notices the other 62. In made-up grids with two or
+three such rows, five of 496 divisions passed with a wrong output: each took the
+ends of two rows for two columns. A rule for rows alone would refuse them, but
+also the solver's synthesized copies, which stand upright. Both copies validate,
+as the training outputs turned alike.
 
 `dataset.2dee498d.json` annotates the three original training pairs from
 `data\training\2dee498d.json`, in order, followed by its test pair, in the
