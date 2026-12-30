@@ -49,7 +49,9 @@ impl Parser {
     pub(super) fn function_body<T>(&mut self, parse: impl FnOnce(&mut Self) -> T) -> T {
         let outer = self.class.take();
         self.events.enter_body();
+        let in_suite = self.whens.enter_body();
         let parsed = self.with_handler(Handler::Absent, |parser| parser.without_instance(parse));
+        self.whens.leave_body(in_suite);
         self.events.leave_body();
         self.class = outer;
         parsed

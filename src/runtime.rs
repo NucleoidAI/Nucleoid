@@ -160,6 +160,7 @@ impl Runtime {
         debug_assert!(self.transaction.is_active());
         let mut scope = Scope::new();
         self.deleted.clear();
+        self.stack.forget_events();
 
         // The statement that was running is where the reader has to
         // look, so an error without a place of its own gets this one.
@@ -304,6 +305,7 @@ impl Runtime {
         node.graph_observed(self, outcome.dependencies, observed)?;
         node.after(self)?;
         self.drain_pending()?;
+        self.settle_events()?;
 
         Ok(outcome.flow)
     }

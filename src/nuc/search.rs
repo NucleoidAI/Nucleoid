@@ -65,17 +65,19 @@ pub(super) fn assign(
     runtime: &mut Runtime,
     scope: &mut Scope,
 ) -> Result<Value> {
-    let mut assigned = |assignment: &Stmt| match runtime.execute(assignment, scope)? {
-        Flow::Normal(value) | Flow::Return(value) => Ok(value),
-    };
-    match assignments {
-        [assignment] => assigned(assignment),
-        _ => assignments
-            .iter()
-            .map(assigned)
-            .collect::<Result<Vec<_>>>()
-            .map(Value::List),
-    }
+    runtime.as_one_change(|runtime| {
+        let mut assigned = |assignment: &Stmt| match runtime.execute(assignment, scope)? {
+            Flow::Normal(value) | Flow::Return(value) => Ok(value),
+        };
+        match assignments {
+            [assignment] => assigned(assignment),
+            _ => assignments
+                .iter()
+                .map(assigned)
+                .collect::<Result<Vec<_>>>()
+                .map(Value::List),
+        }
+    })
 }
 
 #[must_use]
@@ -100,7 +102,8 @@ impl Runtime {
         self.hypothetically(
             scope,
             |runtime, scope| {
-                runtime.execute_all(assignments, scope)?;
+                runtime.as_one_change(|runtime| runtime.execute_all(assignments, scope))?;
+                runtime.settle_events()?;
                 read(runtime, scope)
             },
             |_, outcome| match outcome {

@@ -130,7 +130,7 @@ impl Parser {
             parser.within(false, |parser| {
                 match parser.destructuring()? {
                     Some(declarations) => statements.extend(declarations),
-                    None => statements.push(parser.statement_inner()?),
+                    None => statements.push(parser.event_or_statement()?),
                 }
                 Ok(())
             })
@@ -141,26 +141,7 @@ impl Parser {
         result
     }
 
-    pub(super) fn starts_statement(&self) -> bool {
-        self.position
-            .checked_sub(1)
-            .and_then(|previous| self.tokens.get(previous))
-            .is_none_or(|previous| {
-                matches!(
-                    previous.token,
-                    Token::Newline
-                        | Token::Semicolon
-                        | Token::Indent
-                        | Token::Dedent
-                        | Token::LeftBrace
-                        | Token::Colon
-                        | Token::Then
-                        | Token::Keyword(Keyword::Else)
-                )
-            })
-    }
-
-    fn statement_inner(&mut self) -> Result<Stmt> {
+    pub(super) fn statement_inner(&mut self) -> Result<Stmt> {
         if self.opens_suite("defer") {
             self.advance();
             return self.suite().map(Stmt::Defer);
@@ -296,6 +277,7 @@ impl Parser {
     }
 
     fn return_statement(&mut self) -> Result<Stmt> {
+        self.check_return()?;
         self.advance();
 
         if ends_return(self.peek()) {
@@ -403,6 +385,7 @@ impl Parser {
         self.memos = probe.memos;
         self.stage_readings = probe.stage_readings;
         self.thens = probe.thens;
+        self.whens = probe.whens;
         parsed
     }
 

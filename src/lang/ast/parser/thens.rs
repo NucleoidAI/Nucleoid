@@ -6,7 +6,7 @@ mod tests;
 use std::mem;
 
 use super::control::{REPEAT, WHILE, is_identifier};
-use super::cursor::holds;
+use super::cursor::{between, holds};
 use super::is_assignment::Branches;
 use super::run::Run;
 use super::{EVERY_INSIDE_IF, Parser, furthest};
@@ -61,6 +61,10 @@ impl Thens {
 
     pub(super) fn restarted(&self) -> Self {
         Self::new(self.elifs.clone())
+    }
+
+    pub(super) fn within(&self, span: (Position, Position)) -> Self {
+        Self::new(between(&self.elifs, span).to_vec())
     }
 
     pub(super) fn choose(&self, accepted: Error, marked: Error) -> Error {

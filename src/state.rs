@@ -5,6 +5,7 @@ use indexmap::{IndexMap, IndexSet};
 use std::fmt;
 use std::sync::Arc;
 
+use crate::graph::event_name;
 use crate::history::{History, HistoryKey};
 use crate::lang::ast::VersionSelector;
 use crate::lang::ast::generator::generate_all;
@@ -31,6 +32,11 @@ impl DeclarationKey {
     #[must_use]
     pub fn conditional(condition: &Expr) -> Self {
         DeclarationKey(format!("if({condition})"))
+    }
+
+    #[must_use]
+    pub(crate) fn event(condition: &Expr, ordinal: usize) -> Self {
+        DeclarationKey(event_name(condition, ordinal))
     }
 
     /// A block of statements, keyed by their source.

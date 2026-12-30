@@ -332,6 +332,12 @@ pub(crate) fn find_class_reference_statement(statement: &Stmt, found: &mut Optio
                 find_class_reference_statement(alternate, found);
             }
         }
+        Stmt::When { condition, body } => {
+            take(found, condition);
+            for child in body {
+                find_class_reference_statement(child, found);
+            }
+        }
         Stmt::Block(statements) | Stmt::Defer(statements) | Stmt::Together(statements) => {
             for child in statements {
                 find_class_reference_statement(child, found);

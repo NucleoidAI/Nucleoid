@@ -64,6 +64,7 @@ fn collect(statements: &[Stmt], loops: &mut Vec<Loop>) {
             Stmt::Block(body)
             | Stmt::Together(body)
             | Stmt::While { body, .. }
+            | Stmt::When { body, .. }
             | Stmt::Repeat { body, .. }
             | Stmt::RepeatAs { body, .. }
             | Stmt::RepeatUntil { body, .. }

@@ -34,6 +34,7 @@ pub mod together;
 pub mod r#try;
 pub mod value_assign;
 pub mod variable;
+pub mod when;
 
 #[path = "for.rs"]
 pub mod r#for;
@@ -83,6 +84,7 @@ use together::Together;
 use r#try::Try;
 use value_assign::ValueAssign;
 use variable::Variable;
+use when::When;
 use r#while::While;
 
 const MAX_ITERATIONS: usize = 100_000;
@@ -147,6 +149,7 @@ pub enum Nuc {
     Optimize(Optimize),
     Together(Together),
     Theorem(Theorem),
+    When(When),
 }
 
 impl Nuc {
@@ -209,6 +212,7 @@ impl Nuc {
                 value,
             } => optimize(*direction, unknowns, value),
             Stmt::Theorem { name, proposition } => theorem(name, proposition),
+            Stmt::When { condition, body } => Nuc::When(When::new(statement, condition, body)),
         })
     }
 
@@ -292,6 +296,7 @@ impl Nuc {
             Nuc::Variable(node) => node.before(runtime, scope),
             Nuc::Property(node) => node.before(runtime, scope),
             Nuc::If(node) => node.before(runtime, scope),
+            Nuc::When(node) => node.before(runtime, scope),
             _ => Ok(()),
         }
     }
@@ -324,6 +329,7 @@ impl Nuc {
             Nuc::Optimize(node) => node.run(runtime, scope),
             Nuc::Together(node) => node.run(runtime, scope),
             Nuc::Theorem(node) => node.run(runtime, scope),
+            Nuc::When(node) => node.run(runtime, scope),
         }
     }
 
@@ -347,6 +353,7 @@ impl Nuc {
             Nuc::If(node) => node.graph_observed(runtime, dependencies, observed),
             Nuc::Function(node) => node.graph(runtime),
             Nuc::ValueAssign(node) => node.graph(runtime),
+            Nuc::When(node) => node.graph(runtime),
             _ => Ok(()),
         }
     }
@@ -366,6 +373,10 @@ impl Nuc {
             Nuc::Class(node) => node.after(runtime),
             Nuc::Function(node) => node.after(runtime),
             Nuc::ValueAssign(node) => node.after(runtime),
+            Nuc::When(node) => {
+                node.after(runtime);
+                Ok(())
+            }
             _ => Ok(()),
         }
     }

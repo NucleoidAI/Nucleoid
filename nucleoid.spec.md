@@ -61,7 +61,9 @@ Propagation settles queued upstream dependencies before their dependents and
 preserves declaration order among ready rules. A rule may run again when another
 dependency changes later in the same cascade; storing the same value does not
 restart feedback. Nonsettling propagation raises
-`TypeError("Propagation did not settle")` and rolls back the transaction.
+`TypeError("Propagation did not settle")` and rolls back the transaction. When
+propagation has settled, [event rules](#event-rules) act, and what they change
+propagates in the same way.
 
 Reasoning selections subscribe to both values and graph structure. Declaring,
 replacing, or deleting a model node refreshes affected selections even when its
@@ -14246,6 +14248,220 @@ t.promote(bob)
   `Nucleoid moves a robot diagonally past a wall and records each event once`,
   and one example each in `FEATURES.md` and `docs/examples.md` specify the
   executable behavior. `tests/simultaneous_updates.rs` executes the rest.
+
+## Event rules
+
+- [NUC 289](docs/nuc-0289.md) adds the statement `when CONDITION: SUITE`, an
+  event rule. It stays in the model and carries out its suite once each time
+  the condition turns true. After `charge = 100`, `warnings = []` and
+  `when charge < 20: warnings.push(charge)`, a fall of `charge` to 12 adds one
+  warning, the step from 12 to 14 adds none, and once `charge` has been at 64,
+  a fall to 16 adds the next one. No token, keyword or error type is added, and
+  `when` stays an ordinary identifier.
+- **A law or an event.** A standing `if` is a law. It applies its branch again
+  whenever something that it reads changes, in its condition or in its branch.
+  An event rule follows its condition alone, and only the moment at which the
+  condition turns true starts its suite. So `if $Order.paid: stock -= 1` takes a
+  paid order from the stock again after each restock, because its branch reads
+  `stock`. `when $Order.paid: stock -= 1` takes each order once.
+- **Form.** The statement is the name `when`, a condition, a colon and a suite.
+  The suite stands on the same line, with `;` between its statements, or in an
+  indented block, as for `if`. The condition is read as the condition of an `if`
+  is and may hold colons of its own, as in
+  `when any r in Room: r.temp > 30: alarms += 1`. A condition that ends with a
+  variable named `lambda` needs parentheses before the colon, as after `while`:
+  `when (lambda): ...`. There is no `else`. The value of the statement is
+  `null`.
+- **Place.** An event rule is a statement of a program's top level: of a file, a
+  `-e` option, standard input or an input of a session. It begins its line or
+  follows a `;`. In a suite, a block, a function or method, a class body or
+  another event rule it raises
+  `SyntaxError("An event rule can stand only at the top level")` at the word
+  `when`. A `;` after a suite on the rule's own line continues the suite, so a
+  second event rule after it is refused as well. In its suite a `return` raises
+  `SyntaxError("Cannot use 'return' inside an event rule")` where it stands,
+  while a function that a value in the suite holds may return. `every Class` in
+  the condition or the suite raises
+  `SyntaxError("Use all instead of every inside when")`, as it raises its own
+  error in an `if`. All three are raised when the program is compiled, before
+  anything runs.
+- **Accepted readings stay.** Every input first runs the whole parse sequence of
+  the accepted revision, its `then` run and its theorem reading included. Only
+  when that fails, and the name `when` begins a statement somewhere, the input
+  is read once more, in an event reading. There a statement that begins with
+  `when` is an event rule only where the accepted sequence reads neither the
+  statement by itself, up to the next `;`, nor its whole line by itself, with
+  the indented block that belongs to it. So `when = 5`, `when(x)`,
+  `when.length`, `when is 5`, `when 0 ? 1 : 2`, `when any x in xs: x > 2` and
+  `when: int` keep their readings, in which `when` is a name, also between event
+  rules. The run of
+  [subscript selector arguments](#subscript-selector-arguments) follows the
+  event reading and reads the whole sequence once more, the event reading
+  included.
+  - A header without its colon has an accepted reading too. In
+    `when x > 3 then y = 1`, in `when x > 3 { y = 1 }` and in `when x > 3`
+    before an indented block, `when` is a name, so they raise
+    `ReferenceError("when is not defined")` unless something has that name.
+  - One accepted reading looks like an event rule. In `when ready: fire`, a
+    condition and a suite of one bare name each, the name `when` stands beside
+    the typed declaration `ready: fire`, which fails when it runs. As a suite,
+    `fire` would do nothing. `when ready: fire()` and `when ready: pass` are
+    event rules.
+- **Errors of the parser.** When the event reading fails too and has refused an
+  event rule for its place, for a `return` or for `every`, the input reports the
+  first such error. Otherwise, when the event reading has read a header
+  `when CONDITION:`, the input reports the error of the event reading, unless
+  the one of the accepted sequence lies further on in the source. So
+  `when x > 3: y = )` and `when x > 3:` alone report what the same lines report
+  with `if`. An input without an event rule keeps its error, and so does one in
+  which an interpolation holds a function with a `when` of this form, because
+  interpolations read no event rules.
+- **Turning true.** The condition has the truthiness of an `if` condition. Each
+  event rule remembers whether its suite has been carried out since the
+  condition began to hold. A test that finds the condition false forgets it. A
+  test that finds it true carries out the suite, unless that has happened
+  already. So a value that changes from `1` to `2` goes on holding, and a
+  condition that holds when the rule is stated turns true at that moment.
+  - An undefined variable in the condition raises
+    `ReferenceError("<name> is not defined")` when the rule is stated, as in
+    `if`. A variable that is deleted later reads as `null`, as in a standing
+    `if`. So `when temp > 3: ...` stops holding when `temp` is deleted, and
+    `when not temp: ...` acts.
+  - An undefined property is false, so `when not door.open: ...` holds. In a
+    rule for each instance, a condition that reads something undefined does not
+    hold, as in `if`, a deleted variable included.
+  - `.value`, versions and history anchors work as in `if`:
+    `when x > limit.value: ...` compares with the `limit` of the moment at which
+    the rule was stated, and `when temp > temp@previous: ...` holds after each
+    rise.
+  - A function that the condition calls carries out its assignments once, as in
+    the condition of an `if`, and they become no laws.
+- **Each instance on its own.** When the condition or the suite mentions
+  `$Class`, the rule stands for every instance of the class and of its
+  subclasses, present and future, as in `if`. `$Class` names the instance in the
+  condition and in the suite. Each instance has a memory of its own, so the
+  suite is carried out whenever the condition turns true for one of them. A
+  removed instance takes its rule along, and an instance that is created again
+  under the same name starts anew. `all Class` names each instance here too, so
+  `when all Order.paid: ...` is `when $Order.paid: ...`. A condition on all
+  orders together is `when all o in Order: o.paid: ...`. It holds for no orders
+  too, as every `all` does, so a rule that is stated before the first order acts
+  at once, unless `Order.length > 0 and` stands in front.
+- **Settled facts.** The facts are settled when no law is waiting and no suite
+  of an event rule is running. Conditions are tested only then, so no condition
+  sees a fact that a law is about to correct: with `b = not a`, an `a` that
+  turns true never starts `when a and b: n += 1`, whichever of the two was
+  stated first.
+- **Rounds.** When a change has been followed by the laws, the event rules act
+  in rounds:
+  - Every condition that read something which has changed since its last test is
+    tested. A new rule, and the rule of a new instance, are tested here for the
+    first time.
+  - Of the rules whose condition holds and whose suite has not been carried out
+    since, the first one carries out its suite. The laws follow each statement
+    of the suite before the next one runs.
+  - Then the next round begins, until no such rule is left.
+- As among laws, the first rule is the one that was stated first. The rule of an
+  instance counts as stated when the instance is created, or together with the
+  rule itself when the instance existed before. A suite can start other event
+  rules, and it can keep a later one from acting by making its condition false.
+- **When the rules act.** Event rules act wherever the laws have followed a
+  statement: at the top level, in a loop, in a function or method called there
+  and in a `try` body. A function that changes two facts one after the other
+  therefore shows event rules the state in between. Under
+  `when pump and not valve: alarms += 1`, a function that runs `pump = true` and
+  then `valve = true` raises an alarm. When it makes both assignments in a
+  [`together`](#simultaneous-updates) suite, it raises none.
+  - One change, after which the event rules act once, is also the creation of an
+    instance with its constructor and its named arguments, a class-level
+    statement for all of its instances, and the answer of a `solve`, `maximize`
+    or `minimize` statement for several targets.
+  - An `if` or a block that stands as a rule is one change as well, when it is
+    stated and whenever it applies again. Its branch is applied as a whole, the
+    laws follow, and then the event rules act. So under
+    `when pump and not valve: alarms += 1`, a rule
+    `if start: pump = true; valve = true` raises no alarm. An `if` in a loop, or
+    in a function that a loop calls, is no rule but a part of the loop, and the
+    event rules act after each statement of its branch.
+  - A destructuring outside a `together` suite is one change for each target. A
+    `push` or a creation inside a larger expression belongs to its statement, so
+    `[Door(locked=true).open]` reads the new door before its event rules have
+    acted.
+  - What a law does because of a change belongs to that change, so the event
+    rules wait until every law has followed.
+- **The suite is an action.** It is carried out like the body of a loop. An
+  assignment with `=`, `+=` or `:=` stores a value and states no law, a list
+  method changes its list, instances are created and removed, functions are
+  called, and an `if` is carried out once. A fact that has a law keeps it. The
+  laws follow each statement, so a suite reads derived facts that are up to
+  date. Other event rules wait until the suite has ended. When the condition
+  reads a class reference, dot-led targets and reads stand for its instance in
+  the suite, as in the branch of a class-level `if`
+  ([NUC 188](docs/nuc-0188.md), [NUC 102](docs/nuc-0102.md)): `.temp -= 2` is
+  `$Patient.temp -= 2`. The condition takes none.
+  - Nothing that the suite reads or writes starts it again. When it changes
+    something that its own condition reads, the next round tests the condition
+    like any other. `when debt > 100: debt += 5` goes on holding, so its suite
+    runs once. `when debt > 100: debt -= 90` stops holding, so the rule is ready
+    for the next time.
+  - An undefined name in the suite raises
+    `ReferenceError("<name> is not defined")`, also when a later change starts
+    the suite. The parameters of a function that made the change are not visible
+    there. A property that an instance does not have yet is undefined, as
+    everywhere, so a condition should name every fact that its suite needs.
+- **One rule for each condition.** A rule with the same condition replaces the
+  suite, as for `if`, and the memory stays: where the condition holds already,
+  the new suite waits until it turns true again. The rule takes its place behind
+  the others, as a restated `if` does. `when CONDITION: pass` retires a rule in
+  this way. The same condition is the same expression, so
+  `a - (b - c) > 0` and `a - b - c > 0` are two rules. A rule for each instance
+  and a rule for the model as a whole are two rules as well, and so are rules
+  for two classes.
+- **Errors.** An error in a condition or a suite fails the statement that made
+  the change, and everything that it changed rolls back, what the rules remember
+  included. So `throw` in a suite refuses a change, and a `try` around the
+  change catches the error.
+- **Hypotheses.** In a `suppose` block, in the trials of `solve`, `maximize` and
+  `minimize`, and in a theorem, event rules act as they do outside, before a
+  goal is tested or a value read, and nothing of it stays, what the rules
+  remember included. An answer that is assigned afterwards is a change like any
+  other.
+- **Graph and explanations.** An event rule is a node of the kind `when`, such
+  as `when(charge<20)` and `when($Order.due<=0)@lamp`, and depends on what its
+  condition read. A second rule whose condition renders alike is
+  `when(a-b-c>0)#2`. Nothing that a suite reads becomes a dependency. `affects`,
+  `model`, `--graph` and `--dot` treat the node as that of a standing `if`,
+  `why` explains a fact that a suite wrote as one that an `if` branch wrote, and
+  `--error-trace` names the rule.
+- **Sessions.** What the rules remember belongs to the world it was learned in:
+  `.undo`, `.redo`, `.load`, clones and compiled programs keep it in step with
+  the facts. The line REPL and the workspace hold a header that ends with `:`
+  until its suite is complete, as for `if`.
+- **Steps.** Stating a rule spends one step of `--max-steps`, each test of its
+  condition one, and each statement of its suite one, as everywhere.
+- **Limits.** The laws and event rules that follow one change re-evaluate at
+  most 100,000 statements between them and otherwise raise
+  `TypeError("Propagation did not settle")`, which ends rules that keep turning
+  each other's conditions true. The tests of conditions count too, except the
+  first ones of new rules and new instances before a suite has run.
+  - A chain of rules without an end that adds to a list or creates an instance
+    in each round uses up gigabytes before it reaches that number, as a loop
+    does. `--max-steps` ends it earlier.
+  - A suite that uses up a shared fact of its condition should settle its own
+    instance as well. Under
+    `when $Order.wanted and stock > 0: stock -= 1; sold.push($Order.id)`, the
+    order that takes the last item makes its own condition false. The next
+    delivery turns it true again, and the order is served twice. With
+    `$Order.wanted = false` in the suite it is served once.
+- **Cost.** A condition is tested again only when something that it read has
+  changed. So the work grows with the changes, not with the number of rules or
+  instances.
+- The four specification cases beginning
+  `Nucleoid carries out an event rule once each time its condition turns true`
+  through `Nucleoid undoes the whole change when an event rule throws`, the
+  reference case `Nucleoid sends one reminder each time a loan runs late`, and
+  one example each in `FEATURES.md` and `docs/examples.md` specify the
+  executable behavior. `tests/event_rules.rs` executes the rest.
 
 ## List and population sums
 
@@ -38745,6 +38961,65 @@ report
 
 ---
 
+# Nucleoid carries out an event rule once each time its condition turns true
+
+class Player
+ann = Player(score=120)
+when $Player.score > 100: $Player.score *= 1.25
+bob = Player(score=60)
+ann.score += 10
+ann.score -= 120
+for player in Player: player.score += 100
+[ann.score, bob.score]
+# return: [175,200]
+
+---
+
+# Nucleoid lets the suite of an event rule start another event rule
+
+class Patient
+pills = 6
+orders = []
+when $Patient.temp > 39: $Patient.temp -= 2; pills -= 2
+when pills < 5: orders.push(pills)
+Patient(temp=39)
+bob = Patient(temp=42)
+pills += 1
+for patient in Patient: patient.temp += 2
+pills -= 1
+[pills, orders, bob.temp]
+# return: [2,[4,3],42]
+
+---
+
+# Nucleoid lets the laws follow each statement of an event rule
+
+class Account
+ann = Account(balance=-20)
+bob = Account(balance=0)
+total = ann.balance + bob.balance
+log = []
+when $Account.balance < 0: $Account.balance *= 1.25; log.push(total)
+bob.balance -= 40
+ann.balance += 5
+[log, total]
+# return: [[-25,-75],-70]
+
+---
+
+# Nucleoid undoes the whole change when an event rule throws
+
+class Card
+when $Card.debt > 100: $Card.debt *= 1.25; if $Card.debt > 240: throw "refused"
+visa = Card(debt=120)
+gold = Card(debt=60)
+visa.debt += 30
+try: gold.debt += 140 catch: gold.debt += 120
+[visa.debt, gold.debt]
+# return: [180,225]
+
+---
+
 # Nucleoid computes floating point absolute values with fabs
 
 values = [-3.5, 0, -0]
@@ -44727,9 +45002,11 @@ assert(solo.map(s -> s.node), ["alone"])
   - each statement the runtime starts, wherever it runs: at the top level,
     in blocks and `if` branches, in loop, function, method and constructor
     bodies, in `try`, `catch` and `finally` bodies, in deferred suites,
-    simultaneous updates and `suppose` bodies, each class-level declaration
-    applied to an instance, and the assignment that stores a `suppose` value;
-  - each re-evaluation of a standing declaration that propagation makes;
+    simultaneous updates, `suppose` bodies and the suites of event rules, each
+    class-level declaration applied to an instance, and the assignment that
+    stores a `suppose` value;
+  - each re-evaluation of a standing declaration that propagation makes, and
+    each test of the condition of an [event rule](#event-rules);
   - each call of a function, method or lambda, including the callbacks that
     list queries, comprehensions, sorts, aggregates and removals call,
     property selectors and operator sections;
@@ -46478,8 +46755,10 @@ assert(solo.map(s -> s.node), ["alone"])
     `error: unexpected value 'yes' for '--error-trace' found; no more were expected`,
     each with exit status 2 before any source is read.
 - **Rules and changes.** Here a *rule* is anything that the runtime evaluates
-  on its own: a derived fact such as `y = x * 2`, a standing `if`, a block,
-  and a class-level declaration, condition or block for one of its instances.
+  on its own: a derived fact such as `y = x * 2`, a standing `if`, an
+  [event rule](#event-rules), a block, and a class-level declaration,
+  condition, event rule or block for one of its instances. An event rule is
+  evaluated when its condition is tested and when its suite is carried out.
   A *change* is the assignment, creation, deletion or declaration that puts a
   rule into the queue. An assignment by a statement queues the rules that read
   the fact even when the value stays the same, so a change can show the value
@@ -47218,8 +47497,9 @@ assert(solo.map(s -> s.node), ["alone"])
   each placed at the opening quote of its name. The rest follows from that:
   - it is one run, with its own transaction and its own step count under
     `--max-steps`, and its result is the value of its last entry;
-  - the standing rules follow each entry as they follow any assignment,
-    and a rule that throws fails the source, which rolls back whole;
+  - the standing rules, and then the [event rules](#event-rules), follow each
+    entry as they follow any assignment, and a rule that throws fails the
+    source, which rolls back whole;
   - its facts have versions, `why` steps and nodes of the logic graph as
     any others;
   - an entry replaces what its name held, a declaration included: after

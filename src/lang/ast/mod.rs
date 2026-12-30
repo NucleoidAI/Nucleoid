@@ -65,6 +65,8 @@ pub(crate) use refutation::{Binding, Decision};
 pub(crate) use together::{excluded, refusal};
 pub use typed::Ast;
 
+pub(crate) const EVENT_PLACE: &str = "An event rule can stand only at the top level";
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Stmt {
     Assign {
@@ -159,6 +161,10 @@ pub enum Stmt {
     Theorem {
         name: String,
         proposition: Expr,
+    },
+    When {
+        condition: Expr,
+        body: Vec<Stmt>,
     },
 }
 

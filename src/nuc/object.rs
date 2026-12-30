@@ -226,6 +226,11 @@ impl Object {
     }
 
     fn create(&self, runtime: &mut Runtime, arguments: ConstructorCall) -> Result<Value> {
+        runtime.as_one_change(|runtime| self.build(runtime, arguments))
+    }
+
+    fn build(&self, runtime: &mut Runtime, arguments: ConstructorCall) -> Result<Value> {
+        runtime.retire_events(&self.id);
         let mut data = ObjectData::new(Some(self.class.clone()));
         data.properties
             .insert(ID.to_string(), Value::String(self.id.to_string()));

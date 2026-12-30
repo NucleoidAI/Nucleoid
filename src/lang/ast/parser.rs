@@ -67,8 +67,7 @@ use std::collections::{BTreeMap, HashMap};
 use super::lexer::{Keyword, MustacheString, Spanned, Token};
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::{
-    BinaryOp, BinderGroup, Expr, ListPattern, LogicalOp, Parameter, ParameterDefault, Quantifier,
-    Stmt, Unknown,
+    BinaryOp, BinderGroup, Expr, ListPattern, LogicalOp, Parameter, Quantifier, Stmt, Unknown,
 };
 use crate::reasoning::Stage;
 use at_variable::Rejection;
@@ -84,7 +83,7 @@ use run::Run;
 use searches::Header;
 use section::Sections;
 use self_parameter::Selves;
-use source::StageReadings;
+use source::{StageReadings, Whens};
 use tentative::Prefixes;
 use thens::Thens;
 use together::Events;
@@ -231,6 +230,7 @@ struct Parser {
     direct_conditions: Prefixes<()>,
     solve_header: Header,
     thens: Thens,
+    whens: Whens,
     events: Events,
     if_statements: usize,
     guarded_assignment_depth: Option<usize>,
@@ -273,12 +273,6 @@ struct ParameterList {
     parameters: Vec<Parameter>,
     initializers: Vec<Stmt>,
     patterns: Vec<ListPattern>,
-}
-
-enum ScalarLiteral {
-    Value(ParameterDefault),
-    NotFinite,
-    Missing,
 }
 
 impl Parser {
@@ -328,6 +322,7 @@ impl Parser {
             direct_conditions: HashMap::new(),
             solve_header: Header::Absent,
             thens: Thens::default(),
+            whens: Whens::default(),
             events: Events::default(),
             if_statements: 0,
             guarded_assignment_depth: None,

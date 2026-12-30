@@ -77,10 +77,7 @@ impl If {
         ));
 
         let (flow, dependencies) = runtime.with_tracking(TrackingMode::Inherited, |runtime| {
-            runtime.enter_imperative();
-            let outcome = self.branch(runtime, scope);
-            runtime.leave_imperative();
-            outcome
+            runtime.carry_out_whole(|runtime| self.branch(runtime, scope))
         })?;
 
         Ok(Outcome { flow, dependencies })

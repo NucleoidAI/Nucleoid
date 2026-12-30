@@ -26,6 +26,7 @@ pub(super) fn held<'t>(origin: &Origin<'t>, key: &NodeKey, kind: NodeKind) -> St
         | NodeKind::Class
         | NodeKind::Function
         | NodeKind::If
+        | NodeKind::When
         | NodeKind::Block => Start::Absent,
     }
 }

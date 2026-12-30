@@ -31,6 +31,11 @@ fn main() {
         stepped,
     );
     report(
+        "one event rule for each instance",
+        &[500, 1_000, 2_000, 4_000],
+        started,
+    );
+    report(
         "shared input of a law stated again",
         &[500, 1_000, 2_000, 4_000],
         restated,
@@ -139,6 +144,17 @@ fn stepped(size: usize) -> Duration {
     runtime
         .run("together:\n    for cell in Cell: cell.x = cell.x + 1")
         .expect("cells should step");
+    start.elapsed()
+}
+
+fn started(size: usize) -> Duration {
+    let mut runtime = population(size);
+    runtime
+        .run("ups = 0\nwhen $Cell.z > $Cell.x + 1: ups += 1; .seen = rate")
+        .expect("event rule should be stated");
+
+    let start = Instant::now();
+    runtime.run("rate = 2").expect("rate should reassign");
     start.elapsed()
 }
 

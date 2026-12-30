@@ -264,6 +264,7 @@ impl Runtime {
             });
         }
 
+        self.retire_events(id);
         self.remove_object(id);
 
         if let Some(class_name) = data_class {

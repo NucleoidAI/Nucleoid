@@ -60,6 +60,11 @@ impl NodeKey {
         NodeKey(qualify(format!("if({condition})"), instance))
     }
 
+    #[must_use]
+    pub(crate) fn event(condition: &Expr, ordinal: usize, instance: Option<&ObjectId>) -> Self {
+        NodeKey(qualify(event_name(condition, ordinal), instance))
+    }
+
     /// A standing block, keyed by the source of its statements.
     #[must_use]
     pub fn block(statements: &[Stmt], instance: Option<&ObjectId>) -> Self {
@@ -77,6 +82,14 @@ impl NodeKey {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+#[must_use]
+pub(crate) fn event_name(condition: &Expr, ordinal: usize) -> String {
+    match ordinal {
+        0 | 1 => format!("when({condition})"),
+        _ => format!("when({condition})#{ordinal}"),
     }
 }
 
@@ -135,6 +148,7 @@ pub enum NodeKind {
     Function,
     If,
     Block,
+    When,
 }
 
 impl NodeKind {
@@ -149,6 +163,7 @@ impl NodeKind {
             NodeKind::Function => "function",
             NodeKind::If => "if",
             NodeKind::Block => "block",
+            NodeKind::When => "when",
         }
     }
 }

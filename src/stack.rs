@@ -4,6 +4,7 @@
 //! Propagation is a queue rather than recursion, so the length of a dependency
 //! chain is not limited by the call stack.
 
+mod events;
 mod fact;
 
 use indexmap::{IndexMap, IndexSet};
@@ -12,12 +13,13 @@ use std::collections::BinaryHeap;
 use std::sync::Arc;
 
 use crate::error::{Error, Result};
-use crate::graph::{Graph, NodeKey, ShapeKey};
+use crate::graph::{Graph, NodeKey, NodeKind, ShapeKey};
 use crate::lang::evaluation::TrackingMode;
 use crate::runtime::Runtime;
 use crate::runtime::error_traces::Change;
 use crate::scope::Scope;
 use crate::value::ObjectId;
+use events::Events;
 
 pub(crate) use fact::Fact;
 
@@ -51,6 +53,7 @@ pub struct Stack {
     running: IndexSet<NodeKey>,
     draining: bool,
     causes: IndexMap<NodeKey, Arc<Change>>,
+    events: Events,
 }
 
 impl Stack {
@@ -206,6 +209,7 @@ impl Stack {
         self.pending.clear();
         self.waiting.clear();
         self.queued.clear();
+        self.events.clear();
         self.forget_causes();
     }
 }
@@ -278,6 +282,7 @@ impl Runtime {
         }
 
         let deleted = self.deleted.clone();
+        self.stack.events.begin_drain();
         self.stack.draining = true;
         let result = self.drain();
         self.stack.draining = false;
@@ -295,29 +300,29 @@ impl Runtime {
             return;
         }
 
-        let sequence = self
+        let (sequence, kind) = self
             .graph
             .retrieve(&key)
-            .map_or(u64::MAX, |node| node.sequence);
+            .map_or((u64::MAX, NodeKind::Pending), |node| {
+                (node.sequence, node.kind)
+            });
 
-        self.stack.push(sequence, key, cause);
+        if kind == NodeKind::When {
+            self.stack.await_test(sequence, key, cause);
+        } else {
+            self.stack.push(sequence, key, cause);
+        }
     }
 
     /// Re-evaluates ready work in declaration order, waiting for queued upstream
     /// changes. A statement re-run here may queue more work, which this same loop
     /// picks up.
     fn drain(&mut self) -> Result<()> {
-        let mut steps = 0usize;
-
         while let Some(dependent) = self.next_queued()? {
-            steps += 1;
-
             let evaluating = self.begin_rerun(&dependent);
-            let result = if steps > MAX_PROPAGATION {
-                Err(Error::type_error("Propagation did not settle"))
-            } else {
-                self.rerun_queued(&dependent)
-            };
+            let result = self
+                .count_reevaluation()
+                .and_then(|()| self.rerun_queued(&dependent));
             self.end_evaluation(evaluating, result)?;
         }
 

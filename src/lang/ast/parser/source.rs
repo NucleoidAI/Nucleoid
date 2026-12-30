@@ -1,5 +1,7 @@
 mod closing;
+mod start;
 mod theorems;
+mod whens;
 
 use super::braces::Origin;
 use super::primary::ObjectValues;
@@ -12,6 +14,7 @@ use crate::lang::ast::parser::list::ListSeparators;
 use crate::reasoning::Stage;
 
 pub(super) use theorems::Theorems;
+pub(super) use whens::Whens;
 
 const STAGE_RETRIES: &[&[Stage]] = &[
     &[Stage::Intermediates],
@@ -65,13 +68,29 @@ impl Parser {
 
     pub(super) fn attempt<T>(&mut self, parse: impl Fn(&mut Self) -> Result<T>) -> Result<T> {
         let line_breaks = self.line_breaks.clone();
-        let start = self.theorem_start();
-        let accepted = match self.attempt_passes(&parse, &line_breaks) {
+        let start = self.event_start();
+        let accepted = match self.attempt_statements(&parse, &line_breaks) {
             Ok(parsed) => return Ok(parsed),
             Err(error) => error,
         };
         match start {
-            Some(start) => self.attempt_theorems(&parse, &line_breaks, start, accepted),
+            Some(start) => self.attempt_events(&parse, &line_breaks, start, accepted),
+            None => Err(accepted),
+        }
+    }
+
+    fn attempt_statements<T>(
+        &mut self,
+        parse: &impl Fn(&mut Self) -> Result<T>,
+        line_breaks: &[Position],
+    ) -> Result<T> {
+        let start = self.theorem_start();
+        let accepted = match self.attempt_passes(parse, line_breaks) {
+            Ok(parsed) => return Ok(parsed),
+            Err(error) => error,
+        };
+        match start {
+            Some(start) => self.attempt_theorems(parse, line_breaks, start, accepted),
             None => Err(accepted),
         }
     }

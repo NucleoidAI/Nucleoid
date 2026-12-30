@@ -34,7 +34,7 @@ pub(super) const MISTAKES: &[Mistake] = &[
         "There is no output. The value of the last line is the result, and `[a, b]` returns several.",
     ),
     mistake(
-        r"^(while|repeat|suppose|together|if|switch|match|class) is not defined",
+        r"^(while|repeat|suppose|together|if|when|switch|match|class) is not defined",
         ANY,
         "A block is a colon and an indented body: `while x < 3: x := x + 1`.",
     ),
@@ -213,13 +213,33 @@ pub(super) const MISTAKES: &[Mistake] = &[
         "Name the arguments with `=`: `Room(name=\"attic\", temp=18)`.",
     ),
     mistake(
+        r"^Unexpected (':'|keyword 'else')",
+        r"^when\b",
+        "An event rule has one condition: `when x > 3: a += 1`. For several cases write `if`, `elif` and `else`.",
+    ),
+    mistake(
+        r"^Unexpected keyword 'else'",
+        r"^(else|elif)\b",
+        "An `else` or `elif` follows its `if` directly. No other statement has one: `if x > 3: a := 5 else: a := 6`.",
+    ),
+    mistake(
+        r"^Unexpected ':'",
+        r#"^("[^"]*"|'[^']*'|-?\d[\d.]*)\s*:"#,
+        "A statement cannot start with a value and a colon. For several cases write `if`, `elif` and `else`. An object on lines of its own needs parentheses: `({a: 1})`.",
+    ),
+    mistake(
+        r"^An event rule can stand only at the top level",
+        ANY,
+        "State it once, outside every block. With a class in its condition it stands for each instance: `when any Room.temp > 30: .hot := true`.",
+    ),
+    mistake(
         r"^Unexpected ':'",
         r"^(def\b.*->|\w+\s*:\s*\w+\s*=)",
         "Leave out the type. Write `def f(x):` and `x = 5`.",
     ),
     mistake(
         r"^Unexpected ':'",
-        r"^(match|switch|case|when)\b",
+        r"^(match|switch|case)\b",
         "Write `if`, `elif` and `else`.",
     ),
     mistake(

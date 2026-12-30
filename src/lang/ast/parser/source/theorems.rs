@@ -1,11 +1,9 @@
-use super::StageReadings;
+use super::start::Start;
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::Stmt;
 use crate::lang::ast::lexer::{Spanned, Token};
 use crate::lang::ast::parser::control::is_identifier;
 use crate::lang::ast::parser::run::Run;
-use crate::lang::ast::parser::searches::Header;
-use crate::lang::ast::parser::thens::Thens;
 use crate::lang::ast::parser::{Parser, furthest};
 
 const THEOREM: &str = "theorem";
@@ -18,18 +16,9 @@ pub(in crate::lang::ast::parser) enum Theorems {
     Read,
 }
 
-#[derive(Debug)]
-pub(super) struct Start {
-    tokens: Vec<Spanned>,
-    thens: Thens,
-}
-
 impl Parser {
     pub(super) fn theorem_start(&self) -> Option<Start> {
-        self.mentions_theorems().then(|| Start {
-            tokens: self.tokens.clone(),
-            thens: self.thens.restarted(),
-        })
+        self.mentions_theorems().then(|| self.start())
     }
 
     fn mentions_theorems(&self) -> bool {
@@ -46,15 +35,8 @@ impl Parser {
         start: Start,
         accepted: Error,
     ) -> Result<T> {
-        *self = Parser {
-            tokens: start.tokens,
-            line_breaks: line_breaks.to_vec(),
-            stage_readings: StageReadings::default(),
-            solve_header: Header::Absent,
-            thens: start.thens,
-            run: Run::ACCEPTED.with_theorems(Theorems::Read),
-            ..self.renewed()
-        };
+        let run = Run::ACCEPTED.with_theorems(Theorems::Read);
+        self.restart(start, line_breaks, run);
         self.attempt_passes(parse, line_breaks)
             .map_err(|read| theorem_error(accepted, read))
     }

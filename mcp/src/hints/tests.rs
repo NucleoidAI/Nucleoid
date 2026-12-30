@@ -76,6 +76,16 @@ const MISTAKEN: &[(&str, &str)] = &[
     ("y = {r.name: r.temp for r in Room}", "list of pairs"),
     ("{a: 1}", "`({a: 1})`"),
     (
+        "{\n  \"name\": \"ada\"\n}",
+        "start with a value and a colon",
+    ),
+    ("{\n  'name': 'ada'\n}", "start with a value and a colon"),
+    ("when x:\n    4: y = 1", "start with a value and a colon"),
+    (
+        "switch (x) {\n  4: y = 1\n}",
+        "start with a value and a colon",
+    ),
+    (
         "Room { name: \"attic\", temp: 18 }",
         "`Room(name=\"attic\", temp=18)`",
     ),
@@ -85,6 +95,28 @@ const MISTAKEN: &[(&str, &str)] = &[
     ),
     ("def f(y: int) -> int:\n    return y", "`def f(x):`"),
     ("match x:\n    case 4: \"four\"", "`elif`"),
+    ("when x: 4: y = 1", "An event rule has one condition"),
+    (
+        "when x > 3: y = 1 else: y = 2",
+        "An event rule has one condition",
+    ),
+    (
+        "when x > 3:\n    y = 1\nelse:\n    y = 2",
+        "follows its `if` directly",
+    ),
+    (
+        "when x > 3:\n    y = 1\nelif x > 2:\n    y = 2",
+        "follows its `if` directly",
+    ),
+    (
+        "while x < 9: x := x + 1\nelse: y = 2",
+        "`if x > 3: a := 5 else: a := 6`",
+    ),
+    ("when x > 3 { y = 1 }", "a colon and an indented body"),
+    (
+        "for room in Room: when room.temp > 20: x := x + 1",
+        "`when any Room.temp > 30: .hot := true`",
+    ),
     (
         "while x < 9\n    x := x + 1",
         "a colon and an indented body",

@@ -76,6 +76,7 @@ pub fn generate(statement: &Stmt) -> String {
             value,
         } => search_source(direction.as_str(), unknowns, value),
         Stmt::Theorem { name, proposition } => theorem_source(name, proposition),
+        Stmt::When { condition, body } => loop_key("when", condition, body),
     }
 }
 
@@ -276,6 +277,7 @@ fn source(statement: &Stmt) -> String {
             indent(&source_all(body))
         ),
         Stmt::While { condition, body } => loop_suite("while", condition, body),
+        Stmt::When { condition, body } => loop_suite("when", condition, body),
         Stmt::Repeat { count, body } => loop_suite("repeat", count, body),
         Stmt::RepeatUntil { body, condition } => until_suite(body, condition),
         Stmt::RepeatAs { count, name, body } => indexed_suite(count, name, body),

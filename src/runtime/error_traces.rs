@@ -66,6 +66,7 @@ pub(crate) enum Occasion {
 enum Applied<'rule> {
     Property(&'rule str, &'rule Expr),
     If(&'rule Expr),
+    When(&'rule Expr),
     Block(&'rule [Stmt]),
 }
 
@@ -116,6 +117,7 @@ impl<'rule> Applied<'rule> {
                 value,
             } => Some(Applied::Property(property, value)),
             Stmt::If { condition, .. } => Some(Applied::If(condition)),
+            Stmt::When { condition, .. } => Some(Applied::When(condition)),
             Stmt::Block(statements) => Some(Applied::Block(statements)),
             _ => None,
         }
@@ -163,6 +165,14 @@ impl Runtime {
                 .map(Cow::into_owned),
             maker: self.traces.current.clone(),
         })
+    }
+
+    #[must_use]
+    pub(crate) fn present_cause(&self) -> Option<Arc<Change>> {
+        match &self.traces.current.as_ref()?.reason {
+            Some(Reason::Change(change)) => Some(Arc::clone(change)),
+            _ => None,
+        }
     }
 
     #[must_use]
@@ -222,6 +232,7 @@ impl Runtime {
                 Some(self.property_rule(instance, name, value)),
             ),
             Applied::If(condition) => (NodeKey::conditional(condition, Some(instance)), None),
+            Applied::When(condition) => (NodeKey::event(condition, 1, Some(instance)), None),
             Applied::Block(statements) => (NodeKey::block(statements, Some(instance)), None),
         };
         let text = text.as_deref().unwrap_or(node.as_str());

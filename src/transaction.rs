@@ -322,10 +322,16 @@ impl Runtime {
     }
 
     pub(crate) fn rollback_to(&mut self, savepoint: Savepoint) {
+        let mut stack = savepoint.stack;
+        stack.keep_count_of(&self.stack);
+        self.restore(savepoint.mark, *stack, savepoint.deleted);
+    }
+
+    fn restore(&mut self, mark: usize, stack: Stack, deleted: IndexSet<NodeKey>) {
         self.transaction
-            .rollback_to(savepoint.mark, &mut self.state, &mut self.graph);
-        self.stack = *savepoint.stack;
-        self.deleted = savepoint.deleted;
+            .rollback_to(mark, &mut self.state, &mut self.graph);
+        self.stack = stack;
+        self.deleted = deleted;
     }
 
     pub(crate) fn hypothesis_savepoint(&mut self) -> Savepoint {
@@ -336,6 +342,6 @@ impl Runtime {
 
     pub(crate) fn rollback_hypothesis(&mut self, savepoint: Savepoint) {
         self.transaction.end_hypothesis(savepoint.mark);
-        self.rollback_to(savepoint);
+        self.restore(savepoint.mark, *savepoint.stack, savepoint.deleted);
     }
 }

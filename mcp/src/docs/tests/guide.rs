@@ -65,7 +65,7 @@ fn every_block_and_claim_holds() {
             }
         }
     }
-    assert_eq!(claims, 35);
+    assert_eq!(claims, 39);
 }
 
 fn code_spans(text: &str) -> impl Iterator<Item = &str> {
@@ -157,6 +157,23 @@ fn an_enclosing_parameter_is_out_of_reach_of_an_arrow_only() {
         assert!(guide.contains(code), "{code}");
         let result = World::new(WORLD).run(&format!("{code}\nwarm(10)"));
         assert_eq!(result.get("error").is_none(), works, "{result}");
+    }
+}
+
+#[test]
+fn an_event_rule_acts_once_while_an_if_keeps_applying() {
+    let facts = "class Product(this.name, this.stock)\ndebt = 0";
+    for (word, debts) in [("if", [30, 60, 90]), ("when", [30, 30, 30])] {
+        let mut world = World::new(&format!(
+            "{facts}\n{word} any Product.stock < 10: debt += 30"
+        ));
+        let changes = [
+            "oil = Product(\"oil\", 4)",
+            "oil.stock = 3",
+            "oil.stock = 2",
+        ];
+        let seen = changes.map(|change| world.run(&format!("{change}\ndebt"))["value"].clone());
+        assert_eq!(seen, debts.map(Value::from), "{word}");
     }
 }
 

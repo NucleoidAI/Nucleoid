@@ -3973,6 +3973,39 @@ label
   unrounded numbers. See [NUC 285](nuc-0285.md) and the
   [root contract](../nucleoid.spec.md#reactive-fixed-decimal-number-text).
 
+## Event rules
+
+**Event rules reorder products and write a letter when the debt grows**
+
+```nuc
+class Product
+debt = 60
+log = []
+when $Product.stock < 10: $Product.stock += 5; debt += 30; log.push($Product.id)
+when debt > 50: log.push("letter")
+oil = Product(stock=12)
+tea = Product(stock=2)
+debt -= 50
+for product in Product: product.stock -= 5
+[log, oil.stock]
+# return: [["letter","tea","oil","letter"],12]
+```
+
+- A shop orders five more of a product, on credit, each time its stock falls
+  below 10. Its supplier writes a letter each time the debt passes 50.
+- The debt is 60 when the second rule is stated, so a letter is written at once.
+- `oil` is in stock when it is created. `tea` is short, so it is ordered, and
+  the debt rises to 90. That brings no second letter, because the debt has been
+  above 50 all along.
+- The shop pays 50, which starts nothing. Then it sells five of each product.
+  `oil` falls to 7 and is ordered, and the debt passes 50 again, which brings
+  the second letter. `tea` has been short all along, even after its order, so it
+  is not ordered again.
+- With `if` in the place of `when`, the log would end up with ten entries,
+  because each rule would apply again whenever the other one had changed the log
+  or the debt. See [NUC 289](nuc-0289.md) and the
+  [root contract](../nucleoid.spec.md#event-rules).
+
 ## Initializing constructor parameters
 
 **Initializing parameters keep a fleet's service schedule live**

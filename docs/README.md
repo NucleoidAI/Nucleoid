@@ -189,6 +189,7 @@ records.
 - An expression statement returns its value.
 - Statements are applied in the order received; when two assign the same target, the last one holds.
 - At the top level, the rules follow each statement before the next one runs. Several assignments that have to happen at once stand in a `together:` suite; see [Simultaneous updates](#simultaneous-updates).
+- What happens once, each time a condition turns true, is an event rule, `when CONDITION: SUITE`. It acts when the rules have followed a statement; see [Event rules](#event-rules).
 - One statement per line, or several on a line separated by `;`.
 - Every statement runs in a transaction.
 
@@ -3150,6 +3151,8 @@ Full detail: [NUC 6](nuc-0006.md).
 ### Conditionals
 
 - A conditional is a standing rule, re-evaluated when its condition or its branches change.
+- To do something once each time a condition turns true, use an
+  [event rule](#event-rules), `when CONDITION: SUITE`, instead.
 - To choose a value inside an expression instead of running a branch, use a
   [conditional expression](#conditional-expressions). Separate `if` rules with
   the same condition text replace each other; conditional expressions belong to
@@ -3262,6 +3265,7 @@ assert(signal.output, 8)
   and `""` are kept; see [Nullish coalescing](#nullish-coalescing).
 - `all` and `any` quantifiers test each member's condition the same way; see
   [Quantifiers](#quantifiers).
+- An [event rule](#event-rules) tests its condition the same way.
 - A `while` loop tests its condition the same way before every iteration; see
   [while](#while). A repeat-until loop tests its condition the same way after
   every iteration; see [repeat until](#repeat-until).
@@ -3272,6 +3276,97 @@ if $Device.profile:
 ```
 
 - Only devices that have a profile become active.
+
+### Event rules
+
+- [NUC 289](nuc-0289.md) adds `when CONDITION: SUITE`. An event rule carries out
+  its suite once each time its condition turns true, and not again while the
+  condition goes on holding:
+
+```
+class Loan
+reminders = []
+when $Loan.left < 0: $Loan.left += 7; reminders.push($Loan.id)
+novel = Loan(left=0)
+atlas = Loan(left=-10)
+for loan in Loan: loan.left -= 7
+[reminders, novel.left]
+```
+
+- This is the complete `Nucleoid sends one reminder each time a loan runs late`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `[["atlas","novel"],0]`. A loan with less than 0 days
+  left gets a reminder and seven more days. `novel` is in time when it is
+  created. `atlas` is ten days late, so it gets its reminder at that moment. It
+  then has -3 days left and still is late.
+- After the week that the loop takes off, `novel` is late too and gets a
+  reminder. `atlas` has been late all along and gets no second one.
+- Choose the statement by what you want to say:
+
+| What you want to say | Write |
+| --- | --- |
+| This fact always follows from others. | `total = price * qty` |
+| This always holds while a condition holds. | `if temp > 30: fan = "on" else: fan = "off"` |
+| This happens each time a condition turns true. | `when temp > 30: alerts += 1` |
+| Set this fact now, once. | `total := 5` |
+| Change these facts now, all at once. | `together:` with an indented suite |
+
+- A rule that mentions `$Class` stands for every instance, present and future,
+  and each instance starts it on its own. `when all Order.paid: ...` is another
+  spelling of `when $Order.paid: ...`, while `when all o in Order: o.paid: ...`
+  waits until all orders are paid. That is also true while there are no orders,
+  so a rule that is stated before them needs `Order.length > 0 and` in front.
+- A condition that holds already when the rule is stated, or when an instance is
+  created, turns true at that moment.
+- Event rules act when the laws have followed a change, so a condition never
+  sees a fact that a law is about to correct. When several conditions have
+  turned true, the rule that was stated first goes first. Its suite can start
+  other event rules, and it can keep a later one from acting by making its
+  condition false.
+- They act after each statement, also in a loop, a function or a method. A
+  function that changes two facts one after the other shows them the state in
+  between:
+
+```
+pump = false
+valve = false
+alarms = 0
+when pump and not valve: alarms += 1
+def start():
+    pump = true
+    valve = true
+start()
+alarms
+```
+
+- This returns `1`, because the pump runs for a moment while the valve is shut.
+  With the two assignments in a `together:` suite it returns `0`; see
+  [Simultaneous updates](#simultaneous-updates). A standing `if` that changes
+  both facts in its branch is one change too.
+- An expression belongs to its statement, so `[Door(locked=true).open]` reads
+  the new door before its event rules have acted. Create it in a statement of
+  its own to read what they did.
+- The suite is an action. `=`, `+=` and `:=` store values there and state no
+  law, an `if` is carried out once, and nothing that the suite reads or writes
+  starts it again. When it makes its own condition false, as above for `novel`,
+  the rule is ready for the next time. The laws follow each of its statements,
+  so it reads derived facts that are up to date.
+- When the condition also reads a fact that all instances share, settle the
+  instance in the suite as well. Under
+  `when $Order.wanted and stock > 0: stock -= 1`, the order that takes the last
+  item makes its own condition false, and the next delivery starts its rule
+  again. With `$Order.wanted = false` in the suite each order is served once.
+- An error in the suite refuses the change that started it, and a `try` around
+  that change catches it.
+- A rule with the same condition replaces the suite, and `when CONDITION: pass`
+  retires a rule.
+- An event rule stands only at the top level of a program and needs its colon.
+  Everywhere else `when` is an ordinary name, and every accepted line keeps its
+  reading.
+- Rules that keep starting each other raise
+  `TypeError("Propagation did not settle")`.
+- The authoritative contract is the
+  [event rules](../nucleoid.spec.md#event-rules) section.
 
 ### for ... of / in
 
@@ -9642,6 +9737,9 @@ Messages are exact and are part of the observable behaviour of the language.
 | A list comprehension whose name is not followed by `in` or `of` | `Expected 'in' or 'of' but found <what>` |
 | A `repeat:` body that no `until` line follows at the indentation of `repeat` | `Expected 'until' after 'repeat'` |
 | A statement that a `together` suite cannot hold, such as `return`, `while`, `try` or a function declaration, at that statement | `Cannot use <statement> inside together`, for example `Cannot use 'return' inside together` |
+| `when CONDITION: SUITE` in a suite, a block, a function, a class body or another event rule, at `when` | `An event rule can stand only at the top level` |
+| `return` in the suite of an event rule | `Cannot use 'return' inside an event rule` |
+| `every Type` in the condition or the suite of an event rule, at `every` | `Use all instead of every inside when` |
 
 ### Where an error happened
 
@@ -9781,6 +9879,9 @@ elif                                   same unconditional alias without a colon
 if condition then statement            then for the colon, before every body (NUC 274)
 else if condition then statement       same alternative, also elif condition then (NUC 274)
 else statement                         no colon after a branch that then opens (NUC 274)
+
+when condition: statement              event rule: the suite once each time the condition turns true (NUC 289)
+when $Type.flag: statement             the same event rule for each instance on its own (NUC 289)
 
 condition ? consequent : alternate     conditional expression (NUC 59)
 consequent if condition else alternate same expression, Python spelling
@@ -10617,10 +10718,11 @@ This document is licensed under the Apache License, Version 2.0. See
   [`.steps`](#interactive-step-limits) changes the limit of the inputs that
   follow.
 - A step is each statement the runtime starts, wherever it runs, each
-  re-evaluation propagation makes, each call of a function, method, lambda,
-  callback or constructor, each loop iteration and each member a quantifier
-  tests. Built-ins and operators spend no step of their own, so a limit
-  counts steps, not time.
+  re-evaluation propagation makes, each test of an
+  [event rule](#event-rules)'s condition, each call of a function, method,
+  lambda, callback or constructor, each loop iteration and each member a
+  quantifier tests. Built-ins and operators spend no step of their own, so a
+  limit counts steps, not time.
 - The step past the limit raises `TypeError("Step limit exceeded")` at the
   running top-level statement, and the whole run rolls back like any failed
   run. Every further step of that run raises the same error; `try` does not

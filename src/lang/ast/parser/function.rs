@@ -1,12 +1,18 @@
 use std::sync::Arc;
 
 use super::class::initializer;
-use super::{ExpressionContext, FunctionSpelling, ParameterList, Parser, ScalarLiteral};
+use super::{ExpressionContext, FunctionSpelling, ParameterList, Parser};
 use crate::error::{Position, Result};
 use crate::lang::ast::lexer::{Keyword, Token, unescape};
 use crate::lang::ast::{
     Expr, Function, FunctionBody, ListPattern, Parameter, ParameterDefault, Stmt,
 };
+
+pub(super) enum ScalarLiteral {
+    Value(ParameterDefault),
+    NotFinite,
+    Missing,
+}
 
 impl ParameterList {
     pub(super) fn plain(parameters: Vec<Parameter>) -> Self {

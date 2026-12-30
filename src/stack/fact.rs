@@ -33,6 +33,7 @@ impl<'name> Fact<'name> {
             | NodeKind::Class
             | NodeKind::Function
             | NodeKind::If
+            | NodeKind::When
             | NodeKind::Block => Fact::Unvalued(key),
         }
     }

@@ -1,6 +1,7 @@
 use indexmap::IndexMap;
 
-use super::{Parser, ScalarLiteral};
+use super::Parser;
+use super::function::ScalarLiteral;
 use crate::error::Result;
 use crate::lang::ast::lexer::Token;
 use crate::lang::ast::{EnumMember, Expr, ParameterDefault, Stmt};

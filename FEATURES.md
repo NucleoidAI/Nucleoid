@@ -2610,6 +2610,35 @@ offer
   halfway goes away from zero, and `digits` goes from 0 to 100. See the
   [root contract](nucleoid.spec.md#reactive-fixed-decimal-number-text).
 
+## Event rules
+
+**Event rules start a fan once each time a room gets too warm**
+
+```nuc
+class Room
+log = []
+when $Room.temp > 30: $Room.temp -= 3; log.push($Room.id)
+attic = Room(temp=28)
+hall = Room(temp=35)
+for room in Room: room.temp += 3
+[log, attic.temp]
+# return: [["hall","attic"],28]
+```
+
+- [NUC 289](docs/nuc-0289.md) adds the statement `when CONDITION: SUITE`. It
+  carries out its suite once each time the condition turns true, here for each
+  room on its own: a fan takes 3 degrees off, and the log notes the room.
+- `attic` has 28 degrees when it is created, and nothing happens. `hall` is too
+  warm when it is created, so its fan starts at that moment. It takes the room
+  from 35 to 32 degrees, which still is too warm.
+- When both rooms get 3 degrees warmer, the fan of `attic` starts and takes it
+  back to 28. The fan of `hall` does not start again, because `hall` has been
+  too warm all along.
+- A standing `if` is a law. It applies its branch again whenever something that
+  it reads changes, the log included. With `if` in the place of `when`, the fan
+  of `hall` would start three times. Use `if` for what always holds, and `when`
+  for what happens. See the [root contract](nucleoid.spec.md#event-rules).
+
 ## Initializing constructor parameters
 
 **Constructor parameters can assign the properties they name**

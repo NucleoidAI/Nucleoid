@@ -23693,6 +23693,73 @@ fn rounds_the_exact_value_and_halves_away_from_zero_with_tofixed() {
 # return: "Off by 0.10 mm""#);
 }
 
+/// Nucleoid carries out an event rule once each time its condition turns true
+#[rustfmt::skip]
+#[test]
+fn carries_out_an_event_rule_once_each_time_its_condition_turns_true() {
+    let mut run = runner();
+    run(r#"class Player
+ann = Player(score=120)
+when $Player.score > 100: $Player.score *= 1.25
+bob = Player(score=60)
+ann.score += 10
+ann.score -= 120
+for player in Player: player.score += 100
+[ann.score, bob.score]
+# return: [175,200]"#);
+}
+
+/// Nucleoid lets the suite of an event rule start another event rule
+#[rustfmt::skip]
+#[test]
+fn lets_the_suite_of_an_event_rule_start_another_event_rule() {
+    let mut run = runner();
+    run(r#"class Patient
+pills = 6
+orders = []
+when $Patient.temp > 39: $Patient.temp -= 2; pills -= 2
+when pills < 5: orders.push(pills)
+Patient(temp=39)
+bob = Patient(temp=42)
+pills += 1
+for patient in Patient: patient.temp += 2
+pills -= 1
+[pills, orders, bob.temp]
+# return: [2,[4,3],42]"#);
+}
+
+/// Nucleoid lets the laws follow each statement of an event rule
+#[rustfmt::skip]
+#[test]
+fn lets_the_laws_follow_each_statement_of_an_event_rule() {
+    let mut run = runner();
+    run(r#"class Account
+ann = Account(balance=-20)
+bob = Account(balance=0)
+total = ann.balance + bob.balance
+log = []
+when $Account.balance < 0: $Account.balance *= 1.25; log.push(total)
+bob.balance -= 40
+ann.balance += 5
+[log, total]
+# return: [[-25,-75],-70]"#);
+}
+
+/// Nucleoid undoes the whole change when an event rule throws
+#[rustfmt::skip]
+#[test]
+fn undoes_the_whole_change_when_an_event_rule_throws() {
+    let mut run = runner();
+    run(r#"class Card
+when $Card.debt > 100: $Card.debt *= 1.25; if $Card.debt > 240: throw "refused"
+visa = Card(debt=120)
+gold = Card(debt=60)
+visa.debt += 30
+try: gold.debt += 140 catch: gold.debt += 120
+[visa.debt, gold.debt]
+# return: [180,225]"#);
+}
+
 /// Nucleoid computes floating point absolute values with fabs
 #[rustfmt::skip]
 #[test]

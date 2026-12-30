@@ -38,6 +38,10 @@ fn a_loop_over_plain_items_is_reported() {
             "`for x in names`",
         ),
         (
+            "when hall.temp > 10:\n    for x in names: n := n + 1",
+            "`for x in names`",
+        ),
+        (
             "for x in names: n := n + 1\nfor y in pairs: n := n + 1",
             "`for x in names`, `for y in pairs`",
         ),

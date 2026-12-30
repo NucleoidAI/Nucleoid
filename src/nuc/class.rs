@@ -176,11 +176,12 @@ impl Runtime {
 
         let instances = self.instances_for_class(class);
 
-        for instance in instances {
-            self.apply_declaration(&statement, &instance, Occasion::Declaration)?;
-        }
-
-        Ok(())
+        self.as_one_change(|runtime| {
+            for instance in instances {
+                runtime.apply_declaration(&statement, &instance, Occasion::Declaration)?;
+            }
+            Ok(())
+        })
     }
 
     fn share_instantiation(

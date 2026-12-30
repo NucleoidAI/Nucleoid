@@ -56,9 +56,8 @@ impl Block {
 
         let (flow, dependencies) = runtime.with_tracking(TrackingMode::Inherited, |runtime| {
             scope.push();
-            runtime.enter_imperative();
-            let outcome = runtime.execute_all(&self.statements, scope);
-            runtime.leave_imperative();
+            let outcome =
+                runtime.carry_out_whole(|runtime| runtime.execute_all(&self.statements, scope));
             scope.pop();
             outcome
         })?;

@@ -2783,6 +2783,17 @@ seconds = 60
 speed
 # return: "6.0 km/h"
 ---
+# Nucleoid sends one reminder each time a loan runs late
+
+class Loan
+reminders = []
+when $Loan.left < 0: $Loan.left += 7; reminders.push($Loan.id)
+novel = Loan(left=0)
+atlas = Loan(left=-10)
+for loan in Loan: loan.left -= 7
+[reminders, novel.left]
+# return: [["atlas","novel"],0]
+---
 # Nucleoid initializes properties from constructor parameters
 
 class Point(this.x, this.y)

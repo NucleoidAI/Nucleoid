@@ -185,6 +185,7 @@ impl Parser {
             stage_readings: self.stage_readings,
             solve_header: self.solve_header,
             thens: std::mem::take(&mut self.thens),
+            whens: std::mem::take(&mut self.whens),
             run: Run::ACCEPTED.with_theorems(self.run.theorems),
             if_statements: self.origin.if_statements,
             in_class: self.origin.in_class,

@@ -8,7 +8,37 @@ pub(super) fn holds(places: &[Position], place: Position) -> bool {
         .is_ok()
 }
 
+pub(super) fn between(places: &[Position], (first, last): (Position, Position)) -> &[Position] {
+    let key = |place: &Position| (place.line, place.column);
+    let from = places.partition_point(|place| key(place) < key(&first));
+    let past = places.partition_point(|place| key(place) <= key(&last));
+    places.get(from..past).unwrap_or_default()
+}
+
 impl Parser {
+    pub(super) fn starts_statement(&self) -> bool {
+        self.starts_statement_at(self.position)
+    }
+
+    pub(super) fn starts_statement_at(&self, index: usize) -> bool {
+        index
+            .checked_sub(1)
+            .and_then(|previous| self.tokens.get(previous))
+            .is_none_or(|previous| {
+                matches!(
+                    previous.token,
+                    Token::Newline
+                        | Token::Semicolon
+                        | Token::Indent
+                        | Token::Dedent
+                        | Token::LeftBrace
+                        | Token::Colon
+                        | Token::Then
+                        | Token::Keyword(Keyword::Else)
+                )
+            })
+    }
+
     pub(super) fn peek(&self) -> &Token {
         self.tokens
             .get(self.position)

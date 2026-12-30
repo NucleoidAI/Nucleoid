@@ -91,6 +91,26 @@ together:
 
 `[ada, bo]` is `[70,80]`.
 
+## Events
+
+```nuc
+class Product(this.name, this.stock)
+
+orders = []
+debt = 0
+
+when any Product.stock < 10:
+    orders.push($Product.name)
+    debt += 30
+
+tea = Product("tea", 12)
+oil = Product("oil", 4)
+```
+
+`orders` is `["oil"]` and `debt` is `30`. After `oil.stock = 3`, `debt` is `30`, because the stock was low before. After `tea.stock = 8`, `orders` is `["oil","tea"]`.
+
+`if` keeps applying: it acts at every change of what it reads. `when` acts once each time its condition turns true, for every instance on its own. Write `if` for what always holds, and `when` for what counts, logs or orders. An event rule stands at the top level, has no `else`, and `$Product` is the instance at hand.
+
 ## Questions
 
 ```nuc
