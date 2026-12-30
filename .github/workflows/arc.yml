@@ -129,6 +129,7 @@ env:
     d90796e8
     67a3c6ac
     b8cdaf2b
+    05269061
 
 defaults:
   run:
