@@ -9,7 +9,7 @@
   },
   "Runtime features": {
     "Command line and interactive sessions": [194, 203, 205, 215, 216, 221, 223, 224, 231, 238, 242, 247, 248, 254, 257, 258, 273, 280, 281, 283, 284],
-    "Data model, state and assignment": [2, 3, 4, 47, 53, 55, 66, 81, 85, 90, 136, 144, 151, 152, 178, 218, 256],
+    "Data model, state and assignment": [2, 3, 4, 47, 53, 55, 66, 81, 85, 90, 136, 144, 151, 152, 178, 218, 256, 292],
     "Control flow, scope and errors": [6, 7, 9, 51, 59, 60, 63, 70, 72, 115, 119, 126, 130, 140, 147, 270, 289],
     "Embedding and execution limits": [166, 171, 173, 185, 191, 264, 265, 277],
     "Functions": [8, 54, 74, 158],
