@@ -33,8 +33,9 @@ postfix              ::= primary ( version | member | subscript | call )*
 version              ::= '@first'
 member               ::= '.' NAME
 subscript            ::= '[' ( ( ':' ',' )? expression | ':' ( INTEGER | ':' '-'? INTEGER ) ) ']'
-call                 ::= '(' expression? ')'
+call                 ::= '(' ( expression ( ',' expression )? )? ')'
 primary              ::= quantified
+                       | noneQuantifier
                        | definiteDescription
                        | pluralDescription
                        | countDescription
@@ -50,6 +51,7 @@ primary              ::= quantified
 quantified           ::= ( 'all' | 'any' ) NAME 'in' expression quantifierGuard? ':' expression
 quantifierGuard      ::= 'if' expression
 countingQuantifier   ::= 'exactly' INTEGER NAME 'in' expression ':' expression
+noneQuantifier       ::= 'none' NAME 'in' expression ':' expression
 definiteDescription  ::= 'the' NAME 'in' expression ':' expression
 pluralDescription    ::= 'those' NAME 'in' ( expression | range ',' NAME 'in' range ) ':' expression
 countDescription     ::= 'count' NAME 'in' expression ':' expression
