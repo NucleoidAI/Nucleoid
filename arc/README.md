@@ -718,7 +718,7 @@ constructor argument may hold a single item, as the `joints` of the first piece
 of every chain in `dataset.234bbc79.json`, or none, as the `holes` of the wall
 in `dataset.f2829549.json`.
 
-This paragraph holds for thirty-five of the 92 datasets; the next ones describe
+This paragraph holds for thirty-five of the 93 datasets; the next ones describe
 `dataset.27a28665.json`, `dataset.746b3537.json`, `dataset.b1948b0a.json`,
 `dataset.4c4377d9.json`, `dataset.49d1d64f.json`, `dataset.d511f180.json`,
 `dataset.88a62173.json`, `dataset.9dfd6313.json`, `dataset.a79310a0.json`,
@@ -737,8 +737,8 @@ This paragraph holds for thirty-five of the 92 datasets; the next ones describe
 `dataset.2dee498d.json`, `dataset.3af2c5a8.json`, `dataset.f9012d9b.json`,
 `dataset.a740d043.json`, `dataset.ea786f4a.json`, `dataset.aabf363d.json`,
 `dataset.68b16354.json`, `dataset.d90796e8.json`, `dataset.67a3c6ac.json`,
-`dataset.b8cdaf2b.json`, `dataset.05269061.json` and `dataset.ff28f65a.json`,
-whose rules select the kind.
+`dataset.b8cdaf2b.json`, `dataset.05269061.json`, `dataset.ff28f65a.json` and
+`dataset.496994bd.json`, whose rules select the kind.
 Every class takes `kind: str = 'default'` first. The constructor starts with
 `this.kind is kind`, then assigns `x`, `y`, `width`, `height`, `orientation`,
 `volume` and any descriptive properties in parameter order. The default names
@@ -1539,11 +1539,24 @@ ones the pattern would lose its kind as soon as it is full.
 statement of `dataset.93b581b8.json`, word for word, because every object of its
 inputs is a solid square of two by two cells as well. It reads the three numbers
 with `@first` for the same reason: the transformation changes them, here to
-those of a single cell. No other dataset selects its kinds by rule.
+those of a single cell.
+
+`dataset.496994bd.json`, of the same day, selects its one kind by place, as
+`dataset.f25ffba3.json` does, but in the other half of the grid. Its outputs
+mirror the upper half into the lower one:
+
+```nuc
+$Object.kind is l9100 if $Object.y + $Object.height@first <= canvas_height / 2 else unknown
+```
+
+`l9100` is an object that ends above the middle of the grid, so its mirror image
+begins below the middle and the two share no cell. The height is read with
+`@first` because the transformation changes it, and the row without it because
+no rule does. No other dataset selects its kinds by rule.
 
 A dataset has a validation rule only when its transformation depends on an
 assumption that a correctly measured object can still break. Forty-five of the
-92 datasets have one; `dataset.a87f7484.json` alone has two. Such a rule opens
+93 datasets have one; `dataset.a87f7484.json` alone has two. Such a rule opens
 their `declarations` as a class-level `if` without a kind guard and throws when
 an input object breaks the assumption; only in `dataset.746b3537.json`,
 `dataset.4c4377d9.json`, `dataset.49d1d64f.json`, `dataset.88a62173.json`,
@@ -1615,7 +1628,7 @@ pattern leaves empty, and `dataset.ea786f4a.json` a single one, for the only
 cell of its box that a plate leaves empty. The solver measures `volume` from the
 object's cells but cannot measure these lists.
 
-The other forty-seven datasets, the four genesis datasets among them, have no
+The other forty-eight datasets, the four genesis datasets among them, have no
 validation rule, because a check there would state no such assumption. At the
 user's request, a dataset never gets a rule merely to have one. A check that
 could never fail is left out: the solver measures `x`, `y`, `width`, `height`
@@ -1629,7 +1642,7 @@ for an object of another kind, which otherwise keeps its input state or, as
 transforms each object on its own needs no relation between objects, and a
 property that no rule reads needs no bound.
 
-`dataset.27a28665.json`, one of these forty-seven, has a kind validation
+`dataset.27a28665.json`, one of these forty-eight, has a kind validation
 instead, since 24-Dec-2026. It is the second step of the user's idea to
 verify a description without its pixels, begun on this dataset, as the first
 step was: the model says what an object has, the rules decide what it
@@ -1806,15 +1819,15 @@ conditional value in `dataset.746b3537.json`, `dataset.4c4377d9.json`,
 `dataset.d406998b.json`, `dataset.ba26e723.json`, `dataset.a87f7484.json`,
 `dataset.3af2c5a8.json`, `dataset.f9012d9b.json`, `dataset.a740d043.json`,
 `dataset.ea786f4a.json`, `dataset.aabf363d.json`, `dataset.68b16354.json`,
-`dataset.67a3c6ac.json`, `dataset.b8cdaf2b.json`, `dataset.05269061.json` and
-`dataset.ff28f65a.json`, all three in `dataset.d511f180.json`,
-`dataset.9dfd6313.json`, `dataset.d23f8c26.json`, `dataset.f76d97a5.json`,
-`dataset.3618c87e.json`, `dataset.662c240a.json`, `dataset.f2829549.json`,
-`dataset.67385a82.json`, `dataset.7b7f7511.json`, `dataset.8e5a5113.json`,
-`dataset.1b2d62fb.json`, `dataset.bdad9b1f.json`, `dataset.6430c8c4.json`,
-`dataset.99b1bc43.json`, `dataset.ce4f8723.json`, `dataset.bd4472b8.json`,
-`dataset.2dee498d.json` and `dataset.d90796e8.json` and all four in
-`dataset.d4469b4b.json` are bare words, which
+`dataset.67a3c6ac.json`, `dataset.b8cdaf2b.json`, `dataset.05269061.json`,
+`dataset.ff28f65a.json` and `dataset.496994bd.json`, all three in
+`dataset.d511f180.json`, `dataset.9dfd6313.json`, `dataset.d23f8c26.json`,
+`dataset.f76d97a5.json`, `dataset.3618c87e.json`, `dataset.662c240a.json`,
+`dataset.f2829549.json`, `dataset.67385a82.json`, `dataset.7b7f7511.json`,
+`dataset.8e5a5113.json`, `dataset.1b2d62fb.json`, `dataset.bdad9b1f.json`,
+`dataset.6430c8c4.json`, `dataset.99b1bc43.json`, `dataset.ce4f8723.json`,
+`dataset.bd4472b8.json`, `dataset.2dee498d.json` and `dataset.d90796e8.json` and
+all four in `dataset.d4469b4b.json` are bare words, which
 [NUC 94](../docs/nuc-0094.md) reads.
 Only the default of the `kind` parameter keeps its
 quotes, `kind: str = 'default'`: accepted Nucleoid takes only a literal as a
@@ -1829,8 +1842,8 @@ spell. `dataset.d511f180.json`, `dataset.a79310a0.json`,
 `dataset.ce4f8723.json`, `dataset.93b581b8.json`, `dataset.99fa7670.json`,
 `dataset.bd4472b8.json`, `dataset.f25ffba3.json`, `dataset.a3df8b1e.json`,
 `dataset.e179c5f4.json`, `dataset.d406998b.json`, `dataset.ba26e723.json`,
-`dataset.3af2c5a8.json`, `dataset.68b16354.json` and `dataset.67a3c6ac.json`
-have neither, so their code holds no quote.
+`dataset.3af2c5a8.json`, `dataset.68b16354.json`, `dataset.67a3c6ac.json` and
+`dataset.496994bd.json` have neither, so their code holds no quote.
 `static\src\lib\nucleoid.ts` passes no syntax flag: the runtime reads `is`
 assignments without one since `d945213`, which removed the opt-in syntax
 options, so the solver needs that runtime or later. An older runtime reads
@@ -3382,6 +3395,60 @@ width or height, the 6 that name a kind, and the 3 that describe the picture
 twice. Another 28 draw nothing, among them all 16 with a wrong or missing `x` or
 `y`. The other 31 state a wrong volume or none, which changes no drawing, and
 `agentic` refuses the 28 wrong ones by measuring.
+
+`dataset.496994bd.json` annotates the two original training pairs from
+`data\training\496994bd.json`, in order, followed by its test pair, in the
+single canonical `dataset\dataset.496994bd.json`, three stack instances in
+total, one per pair. Every input and output retains its original canvas of 10
+rows and 3, 5, or 6 columns, cell for cell. Each input shows horizontal bars,
+each in one color and as wide as the grid, that lie on one another at the upper
+edge. In the output this stack stays, and its mirror image lies at the lower
+edge, so the grid reads the same from the bottom up as from the top down.
+
+Of the 196 pictures that one more copy of a training stack gives, turned or
+mirrored and laid anywhere on its grid, only the top-bottom mirror image and the
+half turn, both at the lower edge, give an output. The pairs leave open which of
+the two it is, because every row reads the same from both sides; the rules take
+the mirror image, which keeps each cell in its column. The pairs also leave open
+where the mirror line is for a stack that begins further down, and what becomes
+of one higher than half of the grid.
+
+Each object is that whole stack, the figure seen first, and since it is mirrored
+as one, no finer object is needed. The class, the masks, the snapshots, the kind
+`l9100`, and the output canvas, `EXACT`, are those of `dataset.f25ffba3.json`,
+and so are the rules, with the halves of the grid traded and one statement less,
+because the stack is the upper end of its figure and keeps its `y`:
+
+```nuc
+$Object.mirror_direction is down
+$Object.height is canvas_height - 2 * $Object.y
+$Object.orientation is 0
+$Object.volume is 2 * $Object.volume@first
+```
+
+The stack and its mirror image do not touch here, and the new height says how
+far apart they lie: the figure leaves as many rows free below as above. With the
+direction and twice the cells, that settles every cell, and the colors are the
+stack's own. `orientation` is stated because a stack of a single bar is a line
+at 90, and two such lines point nowhere.
+
+The mirror line is the middle of the grid, as there, which mirrors every part of
+a stack to its place: offline, all 518 other divisions of the training stacks
+that were tried gave the right output, and with the mirror images laid at the
+lower edge instead, 127 did. An object that reaches past the middle stays
+`unknown` and is not drawn, because its mirror image can name a second color for
+a cell, as it did for 134 of 150 random stacks. So the solver's practice copy of
+the second stack, five rows high once its bars stand upright, is not drawn,
+while that of the first is mirrored downwards like the stack itself. With an odd
+number of rows, the middle one stays empty.
+
+The dataset has no validation rule, because its kind already asks for all that
+the rules need. Of 286 wrong descriptions of the training stacks, 191 still give
+the right output, 53 draw nothing, 38 give a wrong output, and 4 leave out the
+column or the row. `agentic` notices 93 of these 95 by measuring, but not the
+two without a height. The rules create `kind` and `mirror_direction` and give
+the same states in any order. They were fixed from the training pairs before the
+test pair was read, and they annotate it unchanged.
 
 `dataset.49d1d64f.json` annotates the three exact original training pairs from
 `data\training\49d1d64f.json`, in order, followed by its test pair at the same
