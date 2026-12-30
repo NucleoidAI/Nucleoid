@@ -53,7 +53,7 @@ quantifierGuard      ::= 'if' expression
 countingQuantifier   ::= 'exactly' INTEGER NAME 'in' expression ':' expression
 noneQuantifier       ::= 'none' NAME 'in' expression ':' expression
 definiteDescription  ::= 'the' NAME 'in' expression ':' expression
-pluralDescription    ::= 'those' NAME 'in' ( expression | range ',' NAME 'in' range ) ':' expression
+pluralDescription    ::= 'those' NAME 'in' ( expression | range ( ',' NAME 'in' range )? ) ':' expression
 countDescription     ::= 'count' NAME 'in' expression ':' expression
 arrowFunction        ::= NAME '=>' expression
 quotedString         ::= "'" ( STRING_TEXT '{{' postfix '}}' )+ STRING_TEXT? "'"
