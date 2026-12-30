@@ -718,7 +718,7 @@ constructor argument may hold a single item, as the `joints` of the first piece
 of every chain in `dataset.234bbc79.json`, or none, as the `holes` of the wall
 in `dataset.f2829549.json`.
 
-This paragraph holds for thirty-five of the 91 datasets; the next ones describe
+This paragraph holds for thirty-five of the 92 datasets; the next ones describe
 `dataset.27a28665.json`, `dataset.746b3537.json`, `dataset.b1948b0a.json`,
 `dataset.4c4377d9.json`, `dataset.49d1d64f.json`, `dataset.d511f180.json`,
 `dataset.88a62173.json`, `dataset.9dfd6313.json`, `dataset.a79310a0.json`,
@@ -737,8 +737,8 @@ This paragraph holds for thirty-five of the 91 datasets; the next ones describe
 `dataset.2dee498d.json`, `dataset.3af2c5a8.json`, `dataset.f9012d9b.json`,
 `dataset.a740d043.json`, `dataset.ea786f4a.json`, `dataset.aabf363d.json`,
 `dataset.68b16354.json`, `dataset.d90796e8.json`, `dataset.67a3c6ac.json`,
-`dataset.b8cdaf2b.json` and `dataset.05269061.json`, whose rules select the
-kind.
+`dataset.b8cdaf2b.json`, `dataset.05269061.json` and `dataset.ff28f65a.json`,
+whose rules select the kind.
 Every class takes `kind: str = 'default'` first. The constructor starts with
 `this.kind is kind`, then assigns `x`, `y`, `width`, `height`, `orientation`,
 `volume` and any descriptive properties in parameter order. The default names
@@ -1533,12 +1533,17 @@ $Object.kind is l9100 if $Object.volume@first < $Object.width@first * $Object.he
 `l9100` is a pattern that repeats, as in `dataset.f9012d9b.json`, here one that
 is not finished, because it leaves cells of its box empty. The case ends with
 the opposite, a full box. So the three numbers are read with `@first`: with live
-ones the pattern would lose its kind as soon as it is full. No other dataset
-selects its kinds by rule.
+ones the pattern would lose its kind as soon as it is full.
+
+`dataset.ff28f65a.json`, of the same day, selects its one kind with the
+statement of `dataset.93b581b8.json`, word for word, because every object of its
+inputs is a solid square of two by two cells as well. It reads the three numbers
+with `@first` for the same reason: the transformation changes them, here to
+those of a single cell. No other dataset selects its kinds by rule.
 
 A dataset has a validation rule only when its transformation depends on an
-assumption that a correctly measured object can still break. Forty-four of the
-91 datasets have one; `dataset.a87f7484.json` alone has two. Such a rule opens
+assumption that a correctly measured object can still break. Forty-five of the
+92 datasets have one; `dataset.a87f7484.json` alone has two. Such a rule opens
 their `declarations` as a class-level `if` without a kind guard and throws when
 an input object breaks the assumption; only in `dataset.746b3537.json`,
 `dataset.4c4377d9.json`, `dataset.49d1d64f.json`, `dataset.88a62173.json`,
@@ -1549,10 +1554,11 @@ an input object breaks the assumption; only in `dataset.746b3537.json`,
 `dataset.1b2d62fb.json`, `dataset.bdad9b1f.json`, `dataset.1e0a9b12.json`,
 `dataset.6430c8c4.json`, `dataset.f9012d9b.json`, `dataset.ea786f4a.json`,
 `dataset.aabf363d.json`, `dataset.b8cdaf2b.json`, `dataset.05269061.json`,
-`dataset.99b1bc43.json`, `dataset.239be575.json`, `dataset.a87f7484.json`,
-`dataset.a740d043.json`, `dataset.d90796e8.json` and `dataset.2dee498d.json`
-does it follow the rules that settle the kind, and all of these but the first,
-the fourth, the ninth and the five before the last test the kind as well.
+`dataset.ff28f65a.json`, `dataset.99b1bc43.json`, `dataset.239be575.json`,
+`dataset.a87f7484.json`, `dataset.a740d043.json`, `dataset.d90796e8.json` and
+`dataset.2dee498d.json` does it follow the rules that settle the kind, and all
+of these but the first, the fourth, the ninth and the five before the last test
+the kind as well.
 For example, a block must reach the edge that its mirror image lies against:
 
 ```nuc
@@ -1560,7 +1566,7 @@ if $Object.x + $Object.width@first is not canvas_width:
     throw 'Object {{$Object.id}} must reach the right edge of the canvas'
 ```
 
-The forty-five rules state assumptions of three sorts. The first is a relation
+The forty-six rules state assumptions of three sorts. The first is a relation
 between objects: `dataset.4c4377d9.json` requires a block,
 `dataset.49d1d64f.json` a picture and `dataset.f9012d9b.json` and
 `dataset.05269061.json` a pattern to be the only object on its canvas,
@@ -1593,6 +1599,7 @@ the picture in the first panel or a wall between two panels,
 of its middle row and middle column, `dataset.dae9d2b5.json` a figure no wider
 than half of the canvas, `dataset.d90796e8.json` a single cell, because its
 rules measure the distance between two objects from their corners,
+`dataset.ff28f65a.json` one whole square, because its rules count the squares,
 `dataset.b8cdaf2b.json` a whole hat, because its rules take the width of the
 brim from the cells that its box leaves empty, `dataset.05269061.json` a pattern
 that leaves cells of its box empty, because a full box has nothing to finish,
@@ -1799,15 +1806,15 @@ conditional value in `dataset.746b3537.json`, `dataset.4c4377d9.json`,
 `dataset.d406998b.json`, `dataset.ba26e723.json`, `dataset.a87f7484.json`,
 `dataset.3af2c5a8.json`, `dataset.f9012d9b.json`, `dataset.a740d043.json`,
 `dataset.ea786f4a.json`, `dataset.aabf363d.json`, `dataset.68b16354.json`,
-`dataset.67a3c6ac.json`, `dataset.b8cdaf2b.json` and `dataset.05269061.json`,
-all three in `dataset.d511f180.json`, `dataset.9dfd6313.json`,
-`dataset.d23f8c26.json`, `dataset.f76d97a5.json`, `dataset.3618c87e.json`,
-`dataset.662c240a.json`, `dataset.f2829549.json`, `dataset.67385a82.json`,
-`dataset.7b7f7511.json`, `dataset.8e5a5113.json`, `dataset.1b2d62fb.json`,
-`dataset.bdad9b1f.json`, `dataset.6430c8c4.json`, `dataset.99b1bc43.json`,
-`dataset.ce4f8723.json`, `dataset.bd4472b8.json`, `dataset.2dee498d.json` and
-`dataset.d90796e8.json` and all four in `dataset.d4469b4b.json` are bare words,
-which
+`dataset.67a3c6ac.json`, `dataset.b8cdaf2b.json`, `dataset.05269061.json` and
+`dataset.ff28f65a.json`, all three in `dataset.d511f180.json`,
+`dataset.9dfd6313.json`, `dataset.d23f8c26.json`, `dataset.f76d97a5.json`,
+`dataset.3618c87e.json`, `dataset.662c240a.json`, `dataset.f2829549.json`,
+`dataset.67385a82.json`, `dataset.7b7f7511.json`, `dataset.8e5a5113.json`,
+`dataset.1b2d62fb.json`, `dataset.bdad9b1f.json`, `dataset.6430c8c4.json`,
+`dataset.99b1bc43.json`, `dataset.ce4f8723.json`, `dataset.bd4472b8.json`,
+`dataset.2dee498d.json` and `dataset.d90796e8.json` and all four in
+`dataset.d4469b4b.json` are bare words, which
 [NUC 94](../docs/nuc-0094.md) reads.
 Only the default of the `kind` parameter keeps its
 quotes, `kind: str = 'default'`: accepted Nucleoid takes only a literal as a
@@ -1876,18 +1883,20 @@ cropped to the nonzero bounding box of their content. `dataset.0520fde7.json`,
 `dataset.94f9d214.json`, `dataset.99b1bc43.json`, `dataset.9af7a82c.json`,
 `dataset.a740d043.json`, `dataset.a87f7484.json`, `dataset.bc1d5164.json`,
 `dataset.ce4f8723.json`, `dataset.d4469b4b.json`, `dataset.d631b094.json`,
-`dataset.dae9d2b5.json`, `dataset.f2829549.json`, `dataset.f9012d9b.json`, and
-`dataset.fafffa47.json` are `FIT`; the other datasets are `EXACT`. Each output
-of `dataset.0520fde7.json`, `dataset.1b2d62fb.json`, `dataset.2dee498d.json`,
-`dataset.6430c8c4.json`, `dataset.94f9d214.json`, `dataset.99b1bc43.json`,
-`dataset.a87f7484.json`, `dataset.ce4f8723.json`, `dataset.f2829549.json` and
-`dataset.fafffa47.json` is one panel of its input, and each output of
-`dataset.88a62173.json` one quarter. `FIT` frames these only when the drawn
-cells reach all four edges of the panel or the quarter, as their paragraphs
-describe. Each output of `dataset.234bbc79.json` keeps the rows of its input, so
-`FIT` frames it only when the closed chain reaches both the top row and the
-bottom row. Each output of `dataset.bc1d5164.json` is 3 by 3, so `FIT` frames it
-only when the closed figures reach all four of its edges.
+`dataset.dae9d2b5.json`, `dataset.f2829549.json`, `dataset.f9012d9b.json`,
+`dataset.fafffa47.json`, and `dataset.ff28f65a.json` are `FIT`; the other
+datasets are `EXACT`. Each output of `dataset.0520fde7.json`,
+`dataset.1b2d62fb.json`, `dataset.2dee498d.json`, `dataset.6430c8c4.json`,
+`dataset.94f9d214.json`, `dataset.99b1bc43.json`, `dataset.a87f7484.json`,
+`dataset.ce4f8723.json`, `dataset.f2829549.json` and `dataset.fafffa47.json` is
+one panel of its input, and each output of `dataset.88a62173.json` one quarter.
+`FIT` frames these only when the drawn cells reach all four edges of the panel
+or the quarter, as their paragraphs describe. Each output of
+`dataset.234bbc79.json` keeps the rows of its input, so `FIT` frames it only
+when the closed chain reaches both the top row and the bottom row. Each output
+of `dataset.bc1d5164.json` is 3 by 3, so `FIT` frames it only when the closed
+figures reach all four of its edges. The outputs of `dataset.ff28f65a.json` are
+3 by 3 as well, and only four or five cells reach all four edges.
 
 [`dataset.pdf`](dataset.pdf) shows every instruction dataset for reading.
 Its contents pages list each dataset's `output_canvas`, pair and instance
@@ -8251,6 +8260,61 @@ and their kinds as bare words, with no quoted string, and the
 implementations pass bare kinds, so the class default `'default'` is the
 dataset's only quote. The test pair follows the training pairs at the same
 level and is annotated by the same rules.
+
+`dataset.ff28f65a.json` annotates the eight original training pairs from
+`data\training\ff28f65a.json`, in order, followed by its three test pairs, in
+the single canonical `dataset\dataset.ff28f65a.json`, thirty-four square
+instances in total, one to five per pair. Every input retains its original
+canvas of 3, 5, 6, or 7 rows and as many columns, and every output its original
+3 by 3 canvas, with their colors, positions, and zero cells. Each input shows
+red squares of two by two cells, color 2, scattered over the grid. Its output
+has one blue cell, color 1, for each of them. From one square to five, the cells
+fill the five of a die in reading order: the two upper corners, the middle, and
+the two lower corners.
+
+So an output only says how many squares there are. Of 20 numbers of an input
+that were compared, only the number of squares and that of their cells have
+exactly one value for each of the five different training outputs. Of the 15,120
+orders in which five of the nine cells can fill up, only this one gives all
+eight training outputs. The pairs leave open which square becomes which cell,
+because the picture is the same either way, so the rules take the squares in
+reading order too. They also leave open a sixth square, whose cell the rules
+would set below the third row.
+
+Each object is one whole square, the figure seen first, and becomes one cell.
+All squares of a grid as one object give the same outputs with as many
+statements, but only by dividing its cells by four and listing the ones to draw.
+The class, the masks, and the native snapshots are as in
+`dataset.bc1d5164.json`. The one case first says which of the nine output cells
+is the square's own, counted in reading order from 0:
+
+```nuc
+$Object.cell_index is 2 * count other in Object: canvas_width * other.y@first + other.x@first < canvas_width * $Object.y@first + $Object.x@first
+```
+
+The count is the number of squares before this one, as in
+`dataset.746b3537.json`, and doubling it skips every second cell. Here two
+squares can share a row or a column, so one number holds both. The count reads
+their places with `@first`, because the case moves them: with live ones, 38 of
+300 random grids came out wrong. The column is then `$Object.cell_index % 3` and
+the row `Math.floor($Object.cell_index / 3)`. The rules create `kind`,
+`cell_index`, and `fill_color`. `orientation` is 0 in both states, because
+neither a square nor a cell points anywhere. `output_canvas` is `FIT`, because
+an output is 3 by 3 whatever the size of its input. `FIT` crops the rows and
+columns that fewer than four cells leave empty, and so does the solver's score.
+
+The validation rule, `if $Object.kind is not l9100:`, asks for one whole square,
+because the output shows the number of objects. In four training pairs and all
+three test pairs, two squares touch at a corner, and `agentic` joins such
+squares unless it is told otherwise. As one object they would count only once.
+The message is the dataset's only quote. The rules give the same states in any
+order, and the solver's practice copies end in them too, because a square looks
+the same after a quarter turn. The rules were fixed from the training pairs
+before the test pairs were read, and they annotate them unchanged. Offline, they
+refused all 567 other divisions that were tried and 295 of 500 wrong
+descriptions. Of the others, 185 still give the right output, because a place
+only puts the squares in order. `agentic` notices 16 of the last 20 by
+measuring, but not the 4 that describe a square twice.
 
 ## ARC dataset command
 
