@@ -28,7 +28,7 @@ additive             ::= term ( ( '+' | '-' ) term )*
 term                 ::= unary ( ( '*' | '/' | '%' ) unary )*
 unary                ::= ( noun 'of' )? postfix
                        | 'not'? countingQuantifier
-noun                 ::= 'min' | 'max' | 'mode'
+noun                 ::= 'min' | 'max' | 'sum' | 'mode'
 postfix              ::= primary ( version | member | subscript | call )*
 version              ::= '@first'
 member               ::= '.' NAME
