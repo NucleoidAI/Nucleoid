@@ -7,9 +7,12 @@ description: Independently evaluate a completed Nucleoid NUC candidate with mand
 
 When coordinating a NUC revision, wait for the proposal agent's completed
 handoff, then launch a fresh `nuc-evaluate` agent using
-[its profile](../../agents/nuc-evaluate.agent.md) and this skill. If named
-custom agents are unavailable, give both documents to a fresh general-purpose
-agent. Inside that agent, execute the steps below; do not spawn another agent.
+[its profile](../../agents/nuc-evaluate.agent.md) and this skill, with a brief
+under the
+[briefing rule](../nuc-proposal/SKILL.md#brief-and-review-the-workers-caller-only).
+If named custom agents are unavailable, give both documents to a fresh
+general-purpose agent. Inside that agent, execute the steps below; do not spawn
+another agent.
 
 Follow `.claude/CLAUDE.md` and `docs/nuc-0001.md`.
 Evaluate exactly one completed revision, independently of the proposal agent.
@@ -47,12 +50,6 @@ handoff requires a fresh proposal/evaluation pair, not an in-place repair.
 
 ## Validate independently
 
-Run the smallest affected executable suites and the proposal gate regressions,
-`cargo fmt --check`, and `cargo clippy --all-targets -- -D warnings`.
-Validate relevant dataset and exported-test consistency without regeneration.
-Ensure `UPDATE_DATASET` and `UPDATE_SPEC_TESTS` are unset for evaluation.
-Report failures explicitly rather than editing the candidate to make them pass.
-
 In every mode, verify and report the three **hard criteria** of the caller's
 [automatic acceptance rule](../../rules/proposals.instructions.md#automatic-acceptance-caller-only)
 explicitly, each as `passed` or `failed` with commands and evidence:
@@ -67,21 +64,80 @@ explicitly, each as `passed` or `failed` with commands and evidence:
 3. **Backward compatible:** every accepted input, including run-time failures,
    keeps its parse and behavior; pinned accepted programs and extra baselines
    replay identically; pinned diagnostics and pre-existing cases are unchanged.
+   Existing supported forms keep their parsing and runtime semantics even when
+   optional shorter forms or runtime features are added. A compatibility
+   failure rejects the proposal regardless of token savings or a passing gate.
 
-The hard criteria decide acceptance; your overall decision and every other
-check remain the recorded policy results.
-
-Independently verify backward compatibility with accepted language syntax.
-Run unchanged accepted-syntax counterparts from the pinned Git revision and
-supplied extra-baseline sources under the candidate parser and runtime; check
-their protected assertions, explicit expected returns and executed coverage.
-Existing supported forms must keep their parsing and runtime semantics, even
-when optional shorter forms or runtime features are added. A compatibility
-failure rejects the proposal regardless of token savings or a passing gate.
+Validate relevant dataset and exported-test consistency without regeneration.
+Ensure `UPDATE_DATASET` and `UPDATE_SPEC_TESTS` are unset for evaluation.
+Report failures explicitly rather than editing the candidate to make them pass.
 
 The checked corpus is `nucleoid.spec.md`, `tests/reference.md`, and the
 `nuc` blocks in `README.md`, `FEATURES.md` and `docs/examples.md`. Generated Rust and
 synthesized training records are not scored.
+
+### Begin with what decides
+
+1. **Start the long runs** in the background: the builds, lints and suites that
+   the criteria ask for, and the [core gate](#measure-and-decide). The gate
+   replays the pinned accepted programs and the supplied extra baselines in the
+   candidate, with their protected assertions, expected returns and executed
+   coverage. When it has to wait for your
+   [assessment](#assess-advisory-usefulness-optional), start the ignored test
+   `replay_accepted_baseline_without_evaluation` in `tests/proposals.rs` first.
+   Neither sees printed output, error messages or typed sessions.
+2. **Read the change meanwhile.** Ask of each changed place which accepted
+   program, typed session or Rust host it could now treat differently, and try
+   those at both revisions.
+3. **Compare both revisions over many programs:** those of the documents,
+   datasets and tests, then a small table of your own, built as the
+   [proposal skill](../nuc-proposal/SKILL.md#preserve-syntax-compatibility)
+   describes, and after it one run of random programs, which meet what no table
+   thought of. Run them as files, typed at the prompt, beside a line in the new
+   form and, when the change touches state, in sessions with `.undo`, `.redo`
+   and deletions.
+4. **Then check what is claimed:** the statements of the NUC and the documents,
+   the new tests, and the [counterparts](#judge-the-counterparts).
+
+### Bring each check to an end
+
+- **One clean run answers its question.** Do not ask it again with further
+  seeds, sizes or tools. A new question is always allowed: when a place in the
+  change calls for another family of programs, run that one, too, however late.
+  Size each comparison to end within minutes, for many programs in one process
+  that links both revisions.
+- **Deliberate faults and cost tables are the proposer's.** Break a rule
+  yourself only where you doubt that a new test would notice. Measure time and
+  memory once, at growing sizes: what the NUC promises, and what the change
+  newly keeps, copies or repeats, even in a program that never uses the feature.
+- **A failed hard criterion decides.** Once the frozen binaries show it, shrink
+  the program and look once for other breaks of its kind, since each would
+  reject the next revision too. Then finish the hard criteria and the core
+  gate, leave out what could only change the policy results, and say so.
+
+## Judge the counterparts
+
+When token comparison is required, the core gate measures each new case against
+the counterpart that the proposer recorded. Whether that one is fair is yours to
+judge, by the rules it was
+[written under](../nuc-proposal/SKILL.md#write-the-compared-cases):
+
+1. **Look by hand.** Take the alternatives that the NUC names, and write the few
+   that a reader of `docs/README.md` would think of. Do not generate programs,
+   and do not search older NUCs for how their cases were judged.
+2. **Keep the fair ones.** They keep the facts of the case and pass its
+   assertions and expected return at the accepted revision. One that holds a
+   result written by hand or hides its work in a template is no counterpart,
+   unless the recorded one does the same. Whether one counts that fits only the
+   case's own data is open: most evaluations set it aside as another claim, and
+   two counted it. Decide that for the case, and give your reason.
+3. **Count as the gate does:** your program on as few lines as the accepted
+   parser allows, the case as the document has it. Run at the accepted revision,
+   `record_baseline` counts the programs that pass.
+
+A fair program with fewer tokens than its case fails the comparison, as if it
+had been recorded as the counterpart. One that is only shorter than the recorded
+counterpart is noted and changes no result.
 
 ## Assess advisory usefulness (optional)
 
@@ -204,12 +260,28 @@ returns, and executed assertion coverage.
 
 - **Accepted:** all behavior/integrity and independent checks pass, accepted
   syntax remains backward compatible, no required case or baseline is missing,
-  and either the required comparison has every paired case `same`/`less` or
-  token checking was legitimately skipped under the policy.
+  and either the required comparison has every paired case `same`/`less`
+  against a [fair counterpart](#judge-the-counterparts) or token checking was
+  legitimately skipped under the policy.
 - **Rejected:** any case is `more` when token comparison is required, or the
   candidate changes protected assertions/results/coverage, breaks accepted
   syntax compatibility, or fails behavior or development checks.
 - **Blocked:** a required baseline or other evaluation prerequisite is absent.
+
+Whether a finding fails a behavior or development check is yours to judge. The
+`Automatic-Accepted` rows of the [NUC index](../../../docs/nuc-0000.md) show what
+has failed one so far, apart from the counterparts:
+
+- a wrong result, even one that the accepted revision shares, or a result that
+  the NUC does not name;
+- memory that a small program, or a session that ran before, now uses up;
+- changed code that breaks a rule of the repository;
+- a new test that cannot pass on every platform of CI, or that pins more than it
+  should.
+
+Other evaluations only recorded findings of the same kinds, so this list settles
+no case. Judge each finding by what it does, say why it fails a check or is only
+recorded, and search older NUCs no further for a standard.
 
 Your decision is the policy result. The caller then applies the
 [automatic acceptance rule](../../rules/proposals.instructions.md#automatic-acceptance-caller-only):
@@ -221,11 +293,6 @@ policy findings so the caller can apply the rule without reinterpreting them.
 For an [ARC-requested proposal](../../rules/proposals.instructions.md#arc-requested-proposals-caller-only),
 the caller may also rely on an exact ARC match. Decide from your own checks as
 usual; do not request, read, or weigh ARC results.
-
-For a [user-requested proposal](../../rules/proposals.instructions.md#user-requested-proposals-caller-only),
-report whether the candidate compiles and which existing and new tests pass or
-fail, including any existing test the candidate removed or weakened, as the
-hard criteria require for every proposal.
 
 Never offset a required-gate increase with savings elsewhere or decide from an
 aggregate. Invalid/corrupt baseline artifacts and bad policy inputs are errors,
@@ -315,9 +382,18 @@ chain head and all immutable artifacts for validation and subsequent selection.
 Return the proposal and baseline revisions, execution mode, confirmed category,
 runtime applicability and rationale, decision, report path, the three hard
 criteria with their evidence, independent checks including syntax
-compatibility, and actual ran/skipped status with reason. When tokens ran, include counts of `less`/`same`/`more`; include each
-increased, missing, unpaired, invalid or syntax-incompatible case with its
-before/after counts or reason. Keep the candidate and baseline unchanged.
+compatibility, and actual ran/skipped status with reason. When tokens ran,
+include counts of `less`/`same`/`more`; include each increased, missing,
+unpaired, invalid or syntax-incompatible case with its before/after counts or
+reason. Keep the candidate and baseline unchanged.
+
+Return each finding with the smallest program that shows it, what both revisions
+answer, and whether it fails a check or is only recorded. For a failure, name the
+files that reproduce it, seeds and scripts included, because the caller checks a
+repair with them. State what you did not check. An outcome file that the caller
+asks for holds this same evidence as JSON under keys of your own; it has no
+schema.
+
 Return the advisory metric/formula, usefulness basis and rubric/assessment
 provenance, independent-check eligibility, raw elapsed seconds/scope, and
 base/adjusted/final reward or the legitimate unscored reason. Disclose timing
@@ -339,7 +415,7 @@ The caller preserves the proposal request's
 [execution mode](../nuc-proposal/SKILL.md#choose-execution-mode-caller-only).
 A single-proposal request does not enter a continuous cycle: finish its normal
 evaluation and outcome recording,
-[clear the session's build caches](../nuc-proposal/SKILL.md#clear-build-caches-after-a-single-round-caller-only),
+[clear the session's build caches](../nuc-proposal/SKILL.md#clear-build-caches-after-every-outcome-caller-only),
 then stop without starting another proposal
 or running the token non-regression gate (token comparison). Independent
 behavior/integrity, accepted-corpus baseline, compatibility, and development

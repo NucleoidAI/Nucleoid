@@ -72,10 +72,11 @@ repeats it:
    changes when it is accepted and the regenerated `category.pdf`, and push it
    right after, under the
    [outcome commit rule](#name-outcome-commits-caller-only).
-8. **Clear the build caches.** In single-proposal mode, once that push
-   succeeds, delete the Cargo build output the session created, without
-   asking, under the
-   [cache rule](#clear-build-caches-after-a-single-round-caller-only).
+8. **Clear the build caches.** Once that push succeeds, delete the Cargo build
+   output without asking, under the
+   [cache rule](#clear-build-caches-after-every-outcome-caller-only): in
+   single-proposal mode what the session created, in a continuous cycle what it
+   created for the finished NUC.
 
 - Pull again right before each commit and each push. When a pull brings in
   the drafted number, keep the other session's NUC and renumber the draft to
@@ -182,7 +183,7 @@ Every task that works on an allocated NUC, in either mode, keeps it claimed:
 If the user requests one specific NUC by number or path, one concrete feature,
 or a particular revision, use single-proposal mode instead. Complete that
 proposal's preparation, independent evaluation, and outcome recording,
-[clear the session's build caches](#clear-build-caches-after-a-single-round-caller-only),
+[clear the session's build caches](#clear-build-caches-after-every-outcome-caller-only),
 then stop; do not select or start another proposal unless the user explicitly
 requests continuation.
 
@@ -192,57 +193,20 @@ requests. An omitted evaluator mode remains `continuous` for existing
 open-ended invocations.
 
 Every outcome follows the
-[automatic acceptance rule](../../rules/proposals.instructions.md#automatic-acceptance-caller-only).
-A candidate that has no compile errors (build, warning-denied Clippy and
-formatting), passes the full `cargo test` with every existing test unweakened,
-and is backward compatible with all accepted syntax and behavior is accepted
-whatever the policy checks found: `Accepted` when every policy check passes,
-`Automatic-Accepted` when one fails (for example a token increase or an
-evaluator rejection), with the policy results recorded in the NUC's
-documentation. Only a failed hard criterion rejects a NUC.
+[automatic acceptance rule](../../rules/proposals.instructions.md#automatic-acceptance-caller-only):
+only a failed hard criterion rejects a NUC, and a failed policy check makes it
+`Automatic-Accepted`. A NUC that
+[`/arc-dataset` requests](../../rules/proposals.instructions.md#arc-requested-proposals-caller-only),
+also when that command repeats its rounds, or that the
+[user requests directly](../../rules/proposals.instructions.md#user-requested-proposals-caller-only)
+is a single-proposal request and is decided under its own rule.
 
-A NUC that `/arc-dataset` requests is a single-proposal request, also when that
-command repeats its rounds, and its outcome waits for the puzzle's solver run;
-when the hard criteria pass, an exact match makes it Accepted regardless of the
-evaluator's decision. Follow the
-[ARC-requested proposal rule](../../rules/proposals.instructions.md#arc-requested-proposals-caller-only).
-
-A NUC the user requests directly is Accepted when its frozen candidate meets
-every hard criterion, whatever the evaluator decides; a failed hard criterion
-rejects it. Follow the
-[user-requested proposal rule](../../rules/proposals.instructions.md#user-requested-proposals-caller-only).
-
-The **token non-regression gate** requires each compared case to use the same
-or fewer lexer tokens than its accepted baseline. Single-proposal
-requests always skip token comparison. All modes retain valid immutable
-accepted-corpus inputs, behavior/integrity, syntax compatibility, development
-checks, independent evaluation, and outcome recording.
-
-Only continuous cycles apply the
-[NUC 1 token policy](../../../docs/nuc-0001.md#proposal-evaluation):
-
-- Syntax enhancement, Utility enhancement, and Reasoning enhancement: run.
-- Runtime features: run for an existing comparable feature; do not run at all
-  for a brand-new feature; explicitly skip a genuinely uncomparable existing
-  feature with a reason and supporting evidence.
-- Language compatibility: do not run; additive cross-language aliases and
-  equivalent familiar source forms may add lexer tokens or new token kinds.
-- Theorem prover: do not run; Lean's forms tend to be longer than Nucleoid's,
-  and new proof features usually have nothing to be compared with.
-- Documentation: do not run.
-
-Language compatibility and Theorem prover are categorical skips, not advisory
-token scoring, a zero-case comparison, or a passing token gate. Single mode
-takes precedence over every category's continuous policy. Every category/mode
-retains valid immutable baselines, accepted-source replay, behavior/integrity,
-compatibility, the full `cargo test`, build, warning-denied Clippy, and
-formatting checks.
-
-Supply explicit runtime applicability for Runtime features even in single mode.
-The independent evaluator verifies any uncomparable rationale and evidence;
-missing comparison artifacts are not evidence of impossibility. No skip may
-hide invalid inputs/baselines, behavior or syntax failures, or a required token
-increase.
+The mode and the category decide whether the **token non-regression gate** runs,
+under the
+[token policy](../../rules/proposals.instructions.md#execution-mode-and-token-policy).
+Single-proposal requests always skip it. A skip is not a passing gate, and it
+waives no other check. Supply explicit runtime applicability for Runtime
+features even in single mode.
 
 ## Classify every proposal
 
@@ -324,6 +288,25 @@ part that conflicts with them or with a rule here, and report it. A hint never
 relaxes a baseline, check, gate, or acceptance rule, and following it is not
 an acceptance criterion.
 
+## Brief and review the workers (caller only)
+
+Write each brief for this NUC alone. It holds what the worker cannot read in
+the repository: the inputs below, the decisions taken, the facts measured at the
+accepted revision, and the names of the
+[changed instruction files](../../CLAUDE.md#reload-before-another-round) that it
+has to read before it starts. Link to the worker's own skill instead of repeating
+it, and ask for no search, margin or check only because an earlier NUC had one or
+a note recommends it.
+
+Review a checkpoint by reading its report, its diff and its texts, and by
+running the programs that the texts show. When a doubt remains, test that
+doubt. Do not run the worker's checks again or build a second set beside them:
+the evaluator checks the candidate independently, and you check the hard
+criteria on the integrated tree.
+
+After the preparation checkpoint, ask for [repairs](#draft-and-prototype), never
+for more behavior, not even for a small extension that would lift a limitation.
+
 ## Confirm the inputs
 
 Require the proposal path, confirmed category and requested change, execution
@@ -396,17 +379,45 @@ write its real assessment/report/checkpoint, or populate an independent score.
 Both single and continuous genuinely attributed trials may later learn, but
 only the independent evaluator may update from this revision's saved report.
 
-When token comparison is required, new measured cases need behavior-equivalent
-accepted-syntax programs with the same document, title, canonical assertions,
-and expected return. They must
-already have been executed by the accepted runtime and included through
+## Write the compared cases
+
+When token comparison is required, each new measured case needs its
+counterpart, a behavior-equivalent accepted-syntax program with the same
+document, title, canonical assertions, and expected return. It must already
+have been executed by the accepted runtime and included through
 `NUC_PROPOSAL_EXTRA_BASELINES` when recording the baseline. If a case is not
-paired, return its required baseline to the caller before proceeding.
-For legitimate skipped comparisons, genuinely new cases need no accepted-syntax
-counterpart; execute their assertions or explicit expected returns and verify
-coverage. Protect every pre-existing case, and supply the original extra-baseline
-sources for legacy replay in every mode. Never overwrite a baseline, invent a
-counterpart, or derive before-counts from the candidate lexer.
+paired, return its required baseline to the caller before proceeding. Never
+overwrite a baseline, invent a counterpart, or derive before-counts from the
+candidate lexer.
+
+Write the cases and their counterparts in one pass, then leave them alone:
+
+1. **Show what the feature is for.** A case's assertions fail when the
+   feature's rule is changed or left out.
+2. **Write the counterpart by hand,** not with a search. Try the direct
+   accepted spelling and the few alternatives that a reader of
+   `docs/README.md` would think of. Run each at the accepted revision, laid out
+   on as few lines as its parser allows, and take the shortest that passes. A
+   case that the accepted runtime already runs is its own counterpart.
+3. **Keep a clear lead** for a new spelling. The evaluator may find an accepted
+   one a few tokens shorter. When a case saves less than about a tenth of its
+   counterpart's tokens, replace it once, by one that is shorter or uses the
+   feature more. Never tune its numbers until no other program fits them.
+4. **Freeze both.** From then on neither the proposer nor the caller looks for
+   shorter programs, by hand or by generating them, and finding one reopens
+   nothing. One that holds a result written by hand or hides its work in a
+   template is no counterpart. Whether another one is fair, such as one that
+   fits only the case's own data, is a policy result: the evaluator
+   [judges it](../nuc-evaluate/SKILL.md#judge-the-counterparts), and the NUC
+   records it.
+
+In the NUC, name the alternatives you counted, and never claim that none is
+shorter.
+
+When comparison is legitimately skipped, genuinely new cases need no
+accepted-syntax counterpart; execute their assertions or explicit expected
+returns and verify coverage. In every mode, protect every pre-existing case
+and supply the original extra-baseline sources for legacy replay.
 
 ## Preserve syntax compatibility
 
@@ -422,6 +433,31 @@ Run unchanged accepted-syntax counterparts from the pinned Git revision and
 the supplied extra-baseline sources through the candidate parser and runtime.
 Verify their protected assertions, explicit expected returns and executed
 assertion coverage alongside the candidate forms.
+
+When the lexer or the parser changes, replaying the documents' programs is not
+enough. Write a table of accepted programs that use the words and signs of the
+new form in the other roles they can play today: as each kind of name, as a key,
+as a member after a dot, and inside a text or comment. Use them one at a time
+and together in the order of the new form, each beside the tokens that may stand
+next to it. Run every program in the accepted and the candidate binary as soon
+as the prototype works, before cases, documents and the improvement pass build
+on it, and again after the last such change:
+
+- **As a file.** The parser takes the first of its readings that succeeds, so a
+  form that an early reading accepts can hide what a later one gives today.
+- **Typed at the prompt,** line by line into `nucleoid --plain`: as written, and
+  broken at each place and at each pair of places, inside brackets too. The line
+  REPL reads each typed line by itself to see whether it opens a block, so a
+  piece of an expression can pass for a header.
+- **Beside a line in the new form.** The accepted line keeps its meaning there,
+  too.
+
+When a change touches how state, its versions or its undo records are kept, type
+sessions as well. Take inputs that create, change and delete a name, and one
+that changes two names in each of several `try` bodies, as a `repeat` does. It
+leaves several records of each name, which a single `try` does not. Let a small
+program put these inputs, `.undo` and `.redo` in every order, up to six steps,
+and compare what both binaries answer and what `.state` lists after each step.
 
 Include compatibility-check results in the handoff. Resolve any known syntax
 compatibility break before declaring the candidate ready for evaluation;
@@ -445,6 +481,15 @@ assertions, expected returns, and executed assertion coverage. Do not remove
 cases, weaken assertions, replace them with tautologies, or bypass branches.
 A process-only proposal needs no artificial code or case rewrite.
 
+Promise only what the request needs and the candidate keeps. Repair a wrong
+answer, a crash or a break of accepted behavior. Everything else that the
+feature does not do is a limitation: the NUC names it, and a later NUC may lift
+it. When the same kind of wrong answer comes back after a repair, narrow the
+promise instead of extending the candidate again, and let the feature refuse
+with a clear error what it cannot answer correctly. After the preparation
+checkpoint the feature gains nothing more: only repairs and the improvement
+pass change `src/`.
+
 Keep affected reference and synthesized examples synchronized. Edit source
 documents, never generated JSONL or exported Rust tests. When their sources
 change, regenerate using `UPDATE_DATASET=1 cargo test --test dataset` and
@@ -466,10 +511,28 @@ way, the handoff states the grammar change or why there is none.
 ## Check and hand off
 
 Run the affected development tests, `cargo fmt --check`, and
-`cargo clippy --all-targets -- -D warnings`. Fix feature-coupled problems in
-the candidate, without changing the baseline or caller work. Run the same checks
-in `mcp/`, and correct what the change makes untrue there, under the
+`cargo clippy --all-targets -- -D warnings`, and the full `cargo test` on the
+tree you freeze. Fix feature-coupled problems in the candidate, without
+changing the baseline or caller work. Run the same checks in `mcp/`, and
+correct what the change makes untrue there, under the
 [rule for the MCP server's tests](../../rules/proposals.instructions.md#tests-of-the-mcp-server).
+
+Beyond these, run only the checks that this change calls for, such as a replay
+of accepted programs, random programs, deliberate faults that the new tests
+must notice, or cost measurements. Bring each one to an end:
+
+- **One clean run answers its question.** Add no further seeds, tools or
+  rounds.
+- **An edit repeats only what it can change.** After an edit to documents or
+  tests, those are the suites that read them. After an improvement pass that
+  keeps the behavior, the full `cargo test` and one replay of accepted programs,
+  the [compatibility table](#preserve-syntax-compatibility) included, are enough.
+- **A defect** is corrected at its cause and kept as a test. Then repeat the
+  check that found it, and the tests.
+- **Cost figures for the NUC** are measured once, on the final source.
+
+Name in the handoff which results you carried over, and the source they ran
+on.
 
 The caller completes the required Rust improvement pass before the final
 frozen handoff. If that pass is pending, return a preparation checkpoint and
@@ -514,28 +577,13 @@ outcome, its basis, the hard-criteria evidence and, for Automatic-Accepted,
 every failed policy check in the body. Follow the
 [outcome commit message rule](../../rules/proposals.instructions.md#outcome-commit-messages-caller-only).
 
-This caller is the only flow that commits and pushes NUC allocations, claims
-and outcomes. It makes every
-[allocation commit](#allocate-the-nuc-first-caller-only),
-`Draft NUC <number> <Title>`, and every
-[claim commit](#pick-up-stale-drafts-first-caller-only),
-`Resume NUC <number> <Title>`, neither of which records an outcome, and every
-NUC outcome commit, including those of NUCs that `/arc-dataset` requests and of cycles
-coordinated through `/nuc-evaluate`, and pushes each right after, pulling
-first, under the
-[git synchronization policy](../../rules/git.instructions.md). No worker agent
-or `/nuc-evaluate` commits or pushes; `/arc-dataset` commits and pushes only
-its own ARC changes, separately, once each of its rounds is done.
+Only this caller commits and pushes NUC allocations, claims and outcomes, under
+the [git synchronization policy](../../rules/git.instructions.md).
 
 ## Record rejected outcomes (caller only)
 
-When the frozen candidate fails a hard criterion of the
-[automatic acceptance rule](../../rules/proposals.instructions.md#automatic-acceptance-caller-only),
-the coordinating caller must record and commit the rejected proposal
-documentation and its index/outcome metadata. An evaluator's `Rejected`
-decision alone does not reject a candidate that meets every hard criterion;
-record that NUC as Automatic-Accepted instead.
-Rejected proposals are not exempt from commits. Follow the
+Only a failed hard criterion rejects a NUC. Record and commit its documentation,
+and nothing else of the candidate, under the
 [shared rejection workflow](../../rules/proposals.instructions.md#record-rejected-outcomes-caller-only).
 
 Always include the rejection reason wherever the rejection is recorded: one
@@ -548,29 +596,27 @@ outcome. For a rejected revision of an accepted or active NUC, keep its status
 and index entries, and give the reason in its outcome metadata and the commit
 message. Report the same reason to the user.
 
-Commit only rejection documentation, never the rejected candidate's language
-changes or session baseline/report artifacts. Keep implementation changes in
-the isolated candidate; stage explicit proposal, index and
-[category summary](../../rules/proposals.instructions.md#keep-the-category-summary-caller-only)
-paths, use a path-limited
-commit, and verify its file list. Preserve existing accepted NUC text and
-unrelated staged and unstaged work. Proposal and evaluation agents must not
-perform this caller-owned commit.
-
-## Clear build caches after a single round (caller only)
+## Clear build caches after every outcome (caller only)
 
 A single-proposal round, including one that `/arc-dataset` requests, ends by
-clearing the Cargo build caches the session used. The user authorizes this in
-advance, so do it without asking.
+clearing the Cargo build caches the session used. A continuous cycle of
+`/nuc-proposal` ends by clearing those of the NUC it finished. The user
+authorizes both in advance, so do it without asking.
 
-- **When:** right after the round's outcome commit is pushed, or once another
-  session has taken the NUC over or recorded its outcome first. A Blocked or
-  paused NUC keeps its caches, since resuming it continues from them.
+- **When:** right after the outcome commit is pushed, or once another session
+  has taken the NUC over or recorded its outcome first. A Blocked or paused NUC
+  keeps its caches, since resuming it continues from them.
 - **What to clear:** every Cargo target directory the session created, marked
   by the `CACHEDIR.TAG` that Cargo writes at its root: those of the
   candidate, baseline, proposer, improver, evaluator, probe and integration
   builds, in the session workspace or in the session's worktrees. Clear each
   one only when no build or process still uses it.
+- **In a continuous cycle,** clear only those of them that belong to a finished
+  NUC, one with its outcome on `main`: what the session created for the NUC it
+  just finished, and what earlier ones left behind. Go by need, not by name: a
+  directory that a running, Blocked or paused NUC still needs, for a build or
+  for a program in it, belongs to that NUC, whichever one it was created for,
+  and stays until that NUC is finished, too.
 - **What to keep:** the primary checkout's `target`, which other sessions
   share and whose binaries the REPL and the ARC solver use; other sessions'
   build output; everything that is not build output, such as worktrees and
@@ -578,11 +624,11 @@ advance, so do it without asking.
   reports, receipts, rubrics, assessments and strategy checkpoints; and the
   Cargo registry and the toolchains.
 - **Report:** list each cleared directory with the space it freed, and any
-  that could not be cleared, in the final report.
+  that could not be cleared, in the final report, or in a continuous cycle
+  together with its outcome.
 
-The continuous cycles of `/nuc-proposal` do not clear caches under this rule.
-The NUCs of a continuous `/arc-dataset` do, since each one is a single-proposal
-round.
+The NUCs of a continuous `/arc-dataset` are not continuous cycles in this sense,
+since each one is a single-proposal round.
 
 ## Continue with the next NUC (caller only)
 
@@ -601,8 +647,10 @@ next cycle:
 - **Rejected:** record and commit only rejection documentation, index/outcome
   metadata and the regenerated `category.pdf`; leave rejected language changes isolated.
 
-Immediately start another fresh "purpose a NUC" cycle without waiting for a
-new user prompt. Repeat sequentially in the active agent session until the
+Once that commit is pushed, clear the finished NUC's
+[build caches](#clear-build-caches-after-every-outcome-caller-only) without
+asking. Then immediately start another fresh cycle without waiting for a new
+user prompt. Repeat sequentially in the active agent session until the
 user stops, pauses or redirects the work, the session ends, or a resource limit
 is reached. A `Blocked` decision, failed outcome recording, or missing required
 input pauses continuation; report the blocker instead of bypassing it.

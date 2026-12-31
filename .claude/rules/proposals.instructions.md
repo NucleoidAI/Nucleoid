@@ -546,7 +546,7 @@ proposal/evaluation pair.
 for one specific NUC, concrete feature, or particular revision uses
 single-proposal mode: finish its preparation, independent evaluation, and
 outcome recording,
-[clear the session's build caches](#clear-build-caches-after-a-single-round-caller-only),
+[clear the session's build caches](#clear-build-caches-after-every-outcome-caller-only),
 then stop unless the user explicitly requests continuation.
 Follow the [execution-mode rule](../skills/nuc-proposal/SKILL.md#choose-execution-mode-caller-only),
 including through `/nuc-evaluate`. Do not run the token non-regression gate
@@ -555,8 +555,8 @@ not independent behavior/integrity, accepted-corpus baseline, compatibility,
 development evaluation, or outcome recording.
 
 In continuous mode, after finalizing and committing an `Accepted`,
-`Automatic-Accepted` or `Rejected` outcome for a new NUC, the caller
-immediately starts a distinct new proposal under
+`Automatic-Accepted` or `Rejected` outcome for a new NUC and clearing that NUC's
+build caches, the caller immediately starts a distinct new proposal under
 the [continuous-cycle rule](../skills/nuc-proposal/SKILL.md#continue-with-the-next-nuc-caller-only).
 Each cycle, the first one included, first
 [picks up a stale Draft](#pick-up-stale-drafts-first-caller-only) when one
@@ -581,17 +581,19 @@ This is an agent-session policy for Claude Code and Copilot, not a filesystem
 watcher or GitHub Actions trigger. Do not claim that an edit outside an agent
 session launched an agent.
 
-## Clear build caches after a single round (caller only)
+## Clear build caches after every outcome (caller only)
 
 A single-proposal round, including one that `/arc-dataset` requests, ends by
-clearing the Cargo build caches the session used, without asking the user,
-who authorizes it in advance. Right after the round's outcome commit is
-pushed, the caller deletes every Cargo target directory the session created,
-each marked by its `CACHEDIR.TAG`, and reports each one with the space it
-freed. It keeps the primary checkout's `target`, other sessions' build output,
-anything still in use, the caches of a Blocked or paused NUC, and everything
-that is not build output, such as worktrees, baselines, reports, receipts and
-strategy checkpoints. The continuous cycles of `/nuc-proposal` do not clear
-caches under this rule; the NUCs of a continuous `/arc-dataset` do. The
-[nuc-proposal skill](../skills/nuc-proposal/SKILL.md#clear-build-caches-after-a-single-round-caller-only)
+clearing the Cargo build caches the session used, and a continuous cycle of
+`/nuc-proposal` by clearing those of the NUC it finished. Neither asks the user,
+who authorizes both in advance. Right after the outcome commit is pushed, the
+caller deletes the Cargo target directories, each marked by its `CACHEDIR.TAG`,
+and reports each one with the space it freed: after a single round every one the
+session created, in a continuous cycle those it created for a finished NUC and
+no unfinished one still needs. It keeps the primary checkout's `target`, other
+sessions' build output, anything still in use, the caches of a Blocked or paused
+NUC, and everything that is not build output, such as worktrees, baselines,
+reports, receipts and strategy checkpoints. Each NUC of a continuous
+`/arc-dataset` is a single round here. The
+[nuc-proposal skill](../skills/nuc-proposal/SKILL.md#clear-build-caches-after-every-outcome-caller-only)
 has the steps.

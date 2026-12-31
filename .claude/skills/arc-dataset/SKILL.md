@@ -12,13 +12,7 @@ enhancement that dataset requires, one solver run, the outcome, and its
 progress record in `arc/docs/`, then [commits and pushes](#commit-and-push)
 its changes. That is one round. `--continuous` is `true` by default, so the
 command then [starts over](#repeat-the-rounds) with another puzzle, round after
-round. A requested enhancement uses the existing
-[NUC strategy bandit](#learn-the-nuc-proposal-strategy). Whenever a quote is
-used in `arc/dataset/`, it also triggers `/nuc-proposal` to
-[propose a version without it](#propose-quote-free-spellings). Whenever a
-dataset introduces new syntax, it also adds that syntax to the
-[dataset grammar](#keep-the-dataset-grammar), `arc/arc.ebnf`, which it
-keeps minimal. Follow `.claude/CLAUDE.md` and the
+round. Follow `.claude/CLAUDE.md` and the
 [ARC instructions](../../rules/arc.instructions.md).
 
 You are the caller. Run this skill where you can launch agents, such as the
@@ -28,6 +22,11 @@ The [`arc-dataset` agent](../../agents/arc-dataset.agent.md) shares this
 command's name but is only the worker that writes the dataset. If a named agent
 is unavailable, give its profile to a fresh general-purpose agent. If you cannot
 launch agents, stop and report `agent_launch_unavailable`.
+
+Most rounds need no NUC. All that a round with one needs, the strategy learner
+included, stands in [nuc.md](nuc.md), which you read only then.
+`--strategy-policy`, placed before any trailing `--hint`, is an input for that
+file alone and goes neither to the dataset agent nor to the solver.
 
 ## Repeat the rounds
 
@@ -44,10 +43,7 @@ follows it:
 - **`false`:** stop after one round.
 
 The flag repeats puzzles, never proposals. Each NUC that a round requests stays
-a [single-proposal request](#prepare-the-requested-enhancement): it uses
-`NUC_PROPOSAL_MODE=single`, its
-[build caches are cleared](../nuc-proposal/SKILL.md#clear-build-caches-after-a-single-round-caller-only)
-once its outcome is pushed, and it starts no `/nuc-proposal` cycle.
+a [single-proposal request](nuc.md).
 
 Run the rounds one after another, never two at once. Each one starts fresh:
 
@@ -63,8 +59,8 @@ Run the rounds one after another, never two at once. Each one starts fresh:
 - **Workers:** launch new agents for each round, and give them nothing from an
   earlier round's run.
 - **Strategy policy:** only the
-  [retained head](#learn-the-nuc-proposal-strategy) and its evidence carry over
-  from round to round.
+  [retained head](nuc.md#learn-the-nuc-proposal-strategy) and its evidence carry
+  over from round to round.
 
 **Go on** to the next round when the last one has ended in one of these ways:
 
@@ -121,7 +117,7 @@ in `agentic/agent/`, the agent's instructions and its model settings, changes,
 and neither does any setting in `agentic/arc.config.json` except the solver's
 default puzzle, which the [run step](#run-the-puzzle) sets. Orchestrate the
 approach between the `arc-dataset` agent and `/nuc-proposal` alone. In `arc/`,
-only six things change: the puzzle's dataset and its README paragraph, both
+only six things change: the puzzle's dataset and its README entry, both
 written by that agent, the dataset PDF `arc/dataset.pdf`, which it regenerates
 with `bun --no-env-file run dataset:pdf`, that default, the
 [dataset grammar](#keep-the-dataset-grammar) `arc/arc.ebnf`, and the puzzle's
@@ -180,239 +176,62 @@ agent keeps only what the training pairs confirm, so the hint never overrides
 them, this skill, or the ARC instructions, and its text never reaches the
 solver run.
 
-## References
-
-The workflow and its workers may use every dataset in `arc/dataset/` as a
-reference for structure, world-model idioms, properties, rules, and kinds.
-The solver offers its agent every JSON instruction dataset as an example,
-including the running puzzle's own annotated test pairs. That is intended
-while the datasets are prepared as few-shot examples, under the
-[ARC instructions](../../rules/arc.instructions.md#honest-evaluation-and-bounded-changes):
-neither report it as a leak nor suggest a solver change that excludes them.
-A requested
-enhancement may take its idea from `docs/README.md` or the documentation it
-links to, such as `docs/examples.md` and the NUCs indexed in
-`docs/nuc-0000.md`, whatever their status. `nucleoid.spec.md` stays
-authoritative: a dataset uses only accepted features or the frozen
-candidate's, so an idea from an unaccepted NUC is still a request.
-
 ## Write the dataset
 
 Launch the [`arc-dataset` agent](../../agents/arc-dataset.agent.md) for the
-puzzle with the accepted runtime, and tell it that your scored run follows.
-Pass along any [hint](#pass-the-hint) and an explicit user request to
-overwrite an existing dataset.
+puzzle. Its profile holds every requirement and every check, so ask for none
+beyond them. The message names only what the agent cannot know:
+
+- the puzzle ID, the checkout's revision, and the accepted runtime you built
+- a folder in `<workspace>` for its scripts and programs, and that the other
+  folders there are not to be read, because runs leave their output in them
+- the folder of general helper scripts from this loop's earlier workers, when you
+  keep one, without any puzzle's data, answers or run output
+- that your scored run follows
+- any [hint](#pass-the-hint), and an explicit user request to overwrite an
+  existing dataset
+- the [changed instruction files](../../CLAUDE.md#reload-before-another-round)
+  that it has to read before it starts
+
 The handoff contains one `dataset_path`, `dataset.<puzzle-id>.json`, with the
 exact original training pairs in order, followed by the puzzle's test pairs.
-Track that path and source puzzle,
-not variants or synthesis seeds. Before an authorized replacement, preserve
-the previous dataset and README paragraph in the session workspace. If the
+Track that path and source puzzle. Before an authorized replacement, preserve
+the previous dataset and README entry in the session workspace. If the
 handoff used external staging, integrate the verified single file before the
 run, confirm the loader includes it among all JSON instruction datasets, and
 regenerate `arc/dataset.pdf` with `bun --no-env-file run dataset:pdf` in `arc/`.
 Leave the shared files of the genesis puzzle `3aa6fb7a` unchanged.
 
-Always go with the declarative, higher-order, and most expressive solution,
-and pass this requirement to every `arc-dataset` agent. Among the formulations
-the training pairs confirm, the dataset takes the one that says the most with
-the least: each relation stated once over every instance of a class,
-higher-order operations over class populations, such as `filter`, `map`,
-`reduce`, `some`, `every`, `find`, and reasoning selections, wherever they
-express a rule, and no rule or property that only restates what the others
-already determine. When accepted Nucleoid cannot express the rules that way,
-the handoff requests the missing enhancement instead of an imperative
-workaround. Check a `written` handoff's rules against this requirement before
-the run, and send any that fall short back to the agent.
+Check a `written` handoff before the run, and send back one that falls short of
+what the profile asks for:
 
-Design every solution with gestalt perception, and pass this requirement to
-every `arc-dataset` agent too. Start by zooming out to the big picture: each
-grid as a whole, the figures and groups it shows, the relations between them,
-and how the whole changes from input to output. Write the declarative
-statements at that level, about the objects seen first, such as whole shapes,
-patterns, and regions. Do not start from pixels. A model goes down to finer
-objects, single cells included, only when the big-picture formulation cannot
-express what the training pairs show; a pixel-level solution is then allowed,
-but the big picture is always the starting point. When you check a `written`
-handoff, send back one that starts from pixels without showing why the big
-picture falls short, and never steer a worker toward a finer model than the
-training pairs need.
+- **Declarative, higher-order and most expressive:** the rules say the most with
+  the least, and an imperative workaround is no substitute for the enhancement
+  that would make it unnecessary.
+- **Gestalt:** the model starts from the big picture. A finer one, single cells
+  included, needs the reason why the big picture falls short. Never steer a
+  worker toward a finer model than the training pairs need.
+- **Kinds:** one rule decides each object's kind from its properties, before any
+  validation and transformation. Neither the class nor an implementation names
+  a kind.
+- **Quotes:** the handoff lists each [quote](#propose-quote-free-spellings) that
+  the dataset keeps, with the actual result of its bare spelling, and no bare
+  word would replace it.
 
-Write no quote that accepted Nucleoid can do without, and pass this requirement
-to every `arc-dataset` agent too. A quote is a single- or double-quoted string
-literal that the runtime lexer reads in a code field, `class_declaration`,
-`declarations` or an instance's `implementation`; the JSON file's own quotes and
-`#` comments are not quotes. The dataset writes a literal as a bare word
-wherever the run's runtime, run as `arc/agentic/src/nucleoid/process.ts` runs
-it, reads that word as the same value, as NUC 86, NUC 93 and NUC 94 read
-`right` in `if $Object.repeat_direction is right:`,
-`$Object.repeat_direction is right` and
-`$Object.repeat_direction is right if $Object.wide else down`. The arc-dataset
-profile's quoted default, `kind: str = 'default'`, is a quote that accepted
-Nucleoid cannot do without, because it rejects a bare parameter default with
-`SyntaxError`. Have the handoff list every quote it keeps, with the actual
-result of its bare spelling. Check that list before the run, and send back a
-handoff that keeps a quote a bare word would replace. The quotes that remain go
-to the [quote-free proposal](#propose-quote-free-spellings).
+Read the rules, the list and one or two implementations for this, and run a
+program only where a doubt remains. The agent has made the checks. Repeat them
+neither here nor for the [progress record](#document-the-progress), which takes
+their results from the handoff. Neither work out the rules a second time, nor
+replay the other datasets, which the round does not change.
 
 Continue by the handoff's status:
 
 - `written`: run the puzzle.
-- `nucleoid_enhancement_required`: prepare the requested enhancement.
+- `nucleoid_enhancement_required`: prepare the requested enhancement, as
+  [nuc.md](nuc.md#prepare-the-requested-enhancement) says.
 - `blocked`, including an existing dataset: report it and
   [end the round](#repeat-the-rounds), without a run, a progress record or a
   commit.
-
-## Learn the NUC proposal strategy
-
-Every ARC-requested NUC uses the existing category-conditioned UCB1 learner
-under the [NUC caller protocol](../nuc-proposal/SKILL.md#select-and-consume-a-proposal-strategy)
-and [command/schema contract](../../../CONTRIBUTING.md#reward-driven-proposal-strategies).
-Do not add another bandit, reward formula, strategy registry, or ARC learner.
-The ordered arms remain `reuse_first` and `evidence_first`; learning chooses
-the proposal approach, never the feature, category, puzzle, or solver settings.
-
-**Policy input.** Reuse the caller's latest retained policy path and raw blob
-pin, including after resuming from its saved session learning result. When
-there is no retained head, require `--strategy-policy <absolute-json-path>`
-pointing to an explicitly supplied empty-history genesis or latest checkpoint
-with all its immutable ancestors and evidence. Use the exact genesis schema
-in the command contract; never create a genesis automatically. The file must
-be an existing absolute external `.json` path, outside the primary checkout
-and candidate worktree. Pin supplied raw bytes with
-`git hash-object --no-filters` before selection.
-
-Place `--strategy-policy` before any trailing `--hint`. It is a caller-only
-input, not part of the dataset hint or solver arguments. If a head is already
-retained, an explicitly supplied policy must match its path and pin; never
-fork an older checkpoint or silently replace/reset history. The policy supplied
-with the command starts only the invocation's first NUC: every later one, in
-any round, starts from the head retained since, so the supplied policy is not
-compared again. A missing policy blocks the requested enhancement with
-`strategy_policy_required`, before drafting or a solver run, and
-[ends the round](#repeat-the-rounds). Invalid, changed, stale, or incomplete
-state does the same: it is a process blocker, not a fallback to unconfigured
-learning.
-
-Without a requested NUC, report learning as `not_applicable`: do not select an
-arm, create a trial, or update a checkpoint. A dataset-only run needs no policy.
-
-**Before drafting.** After fixing the NUC path, confirmed category, single
-mode, runtime applicability, accepted revision and immutable baseline:
-
-- Allocate a unique trial ID and fresh external session `.json` paths for the
-  selection, rubric, assessment, evaluator report, checkpoint, and learning
-  result. All artifacts are create-once; retain them and every policy ancestor.
-- Freeze and pin a caller-owned usefulness rubric under the
-  [existing scoring schema](../../../CONTRIBUTING.md#advisory-usefulnesscost-scoring).
-  Bind its criterion ID, NUC path and accepted baseline. Derive the observable
-  language-level benefit from the dataset handoff's `requested_change` and
-  unsupported operation, not from a proposed implementation or ARC outcome.
-  Use general-purpose Nucleoid evidence, never ARC grids, puzzle fixtures,
-  held-out answers, or new ARC automated tests.
-- Set `NUC_PROPOSAL`, `NUC_PROPOSAL_BASELINE`, `NUC_PROPOSAL_MODE=single`,
-  confirmed runtime inputs when applicable, `NUC_STRATEGY_CATEGORY`,
-  `NUC_STRATEGY_TRIAL_ID`, `NUC_STRATEGY_POLICY`, its original
-  `NUC_STRATEGY_POLICY_REVISION`, and fresh `NUC_STRATEGY_SELECTION`.
-  Preserve `NUC_PROPOSAL_RUBRIC` and `NUC_PROPOSAL_RUBRIC_REVISION` through both
-  handoffs. Unset old selection pins, checkpoint outputs, assessments and
-  report pins; never rely on environment state from another tool process.
-
-Actually run the selector before dispatching the proposer:
-
-```console
-cargo test --test proposals select_proposal_strategy -- --ignored --exact --nocapture
-```
-
-Check success and pin `NUC_STRATEGY_SELECTION_REVISION` with
-`git hash-object --no-filters` before drafting. Give the fresh proposer the
-unchanged policy, receipt, rubric and pins, trial bindings, selected arm and
-its actionable instructions. Require concrete evidence that it executed the
-selected approach in its frozen handoff; a label alone is insufficient.
-Never reselect, backfill attribution, or let the proposer score its own trial.
-
-**Independent update, before the ARC run.** Pass the unchanged rubric and all
-four attribution inputs (`NUC_STRATEGY_POLICY`, `NUC_STRATEGY_POLICY_REVISION`,
-`NUC_STRATEGY_SELECTION`, `NUC_STRATEGY_SELECTION_REVISION`) to the fresh
-evaluator with the frozen handoff, original trial/category/mode/runtime inputs,
-and fresh report, assessment and checkpoint paths. Request an independent
-assessment of the frozen criterion after its mandatory checks, with actual
-evidence for all six check groups. Missing or unknown usefulness is explicitly
-unscored, not neutral zero; never invent evidence to obtain a reward.
-
-Require the evaluator to save and verify the actual `evaluate_proposal`
-report, pin `NUC_PROPOSAL_REPORT_REVISION`, set fresh
-`NUC_STRATEGY_CHECKPOINT`, and actually run the existing update command under
-the [evaluator protocol](../nuc-evaluate/SKILL.md#update-the-attributed-strategy-policy):
-
-```console
-cargo test --test proposals learn_proposal_strategy -- --ignored --exact --nocapture
-```
-
-Use only the verifier's existing advisory reward: demonstrated usefulness
-with its evaluator-time discount, independently assessed neutral `0`, or
-genuine core/known external rejection `-1`. A legitimate unscored result
-retains the parent head without an observation or checkpoint. A learner error
-pauses the invocation without changing the saved independent decision.
-
-Verify the returned checkpoint path/raw pin, parent, receipt/report bindings
-and update or skip reason. Persist a new session learning-result JSON with
-those artifacts and the retained head before any ARC run. Advance the caller's
-one retained head only on a successful update; otherwise keep its original
-path and pin. The NUC of a later round, or a later separately authorized one,
-uses that head, not the genesis.
-
-Never send the ARC run's output to the evaluator or learner. Its exact match,
-difference, exit status, timeout and eventual NUC acceptance are not reward
-inputs and cannot revise the already-saved score or checkpoint. The bandit
-does not change acceptance criteria, train LLM weights, or authorize another
-proposal or solver run. Do not claim improved proposal quality from one trial.
-
-## Prepare the requested enhancement
-
-Handle at most one NUC request per round, as a single-proposal request. The only
-other NUC a round prepares is its
-[quote-free NUC](#propose-quote-free-spellings), after the run.
-
-1. Trigger `/nuc-proposal` for the request by following the caller steps of
-   the [nuc-proposal skill](../nuc-proposal/SKILL.md), using the request's
-   `requested_change` as the requested change. Check the
-   [strategy policy](#learn-the-nuc-proposal-strategy) first, so that a missing
-   or invalid one ends the round before anything is drafted or pushed. Confirm
-   the category and runtime applicability (ask the user when either is
-   uncertain), and allocate the NUC under the skill's
-   [allocation step](../nuc-proposal/SKILL.md#allocate-the-nuc-first-caller-only):
-   draft its number, category and proposal details from the request. Right
-   before the allocation commit, pull again and check the draft against every
-   NUC that `main` now records. When another NUC already uses the drafted
-   number, claim the next one and renumber the draft. When a NUC of any status
-   already proposes the requested concept, remove the uncommitted draft and
-   its index rows, allocate nothing, report that NUC and
-   [end the round](#repeat-the-rounds). Otherwise commit and push that Draft
-   alone. Pin the pushed allocation as the accepted revision, record its
-   immutable baseline, and create a candidate worktree from it. Complete the
-   [pre-draft strategy selection](#learn-the-nuc-proposal-strategy) before
-   launching a fresh `nuc-proposal` agent with the request, its evidence, and
-   the pinned strategy/rubric handoff. Complete the Rust improvement pass when
-   required and freeze the handoff. If the candidate's changes from the pinned
-   revision, untracked files included, touch any path under `arc/`, or
-   preparation is otherwise blocked, report it and end the round without a
-   run; the NUC keeps its Draft.
-2. Launch a fresh `nuc-evaluate` agent on the frozen handoff under the
-   [nuc-evaluate skill](../nuc-evaluate/SKILL.md), with
-   `NUC_PROPOSAL_MODE=single`, the unchanged scoring/strategy inputs, and fresh
-   report, assessment and checkpoint paths. Complete and persist the
-   [independent strategy update](#learn-the-nuc-proposal-strategy) before
-   proceeding; a learning error pauses the invocation without a run. Keep its
-   decision and report, including its hard-criteria evidence. Do not record
-   the proposal outcome yet; it waits for the run.
-3. Confirm the candidate still matches the handoff, build it with
-   `cargo build --locked` in its worktree, and copy its `target/debug/nucleoid`
-   executable (`nucleoid.exe` on Windows) into the session workspace.
-4. Launch a fresh `arc-dataset` agent for the puzzle with that executable, the
-   NUC path, the first handoff's source puzzle and annotation inputs, any hint,
-   and the note that your scored run follows. Continue only on `written`. Any
-   other status, including a further enhancement request, skips the run: the
-   test did not pass.
 
 ## Run the puzzle
 
@@ -481,7 +300,9 @@ process tree.
 
 The log is `<workspace>\run-logs\<puzzle-id>.log.json`. Read it with a script
 that prints only what the report needs: `status`, `error`,
-`outcome.difference`, the number of `calls`, and `agent.usage`.
+`outcome.difference`, the number of `calls`, and `agent.usage`. For a run that did
+not pass, the last calls show what ended it: print each one's `tool`,
+`result.error` and the codes in `result.issues`.
 
 The scored run happens once. Never rerun for a pass, including after a
 timeout, or change the provider, model, sampling, prompts, solver code,
@@ -493,68 +314,30 @@ candidate.
 A run that never reached the model, such as one that stops on a missing key or
 dependency, scored nothing: fix its cause and make the scored run. After the
 scored run, make as many further runs as help to verify the proposal, in the
-same way and each with a configuration of its own, without asking and with no
-limit on number or cost. Record each in the progress record with its exit
-status and difference. No further run replaces the scored run, which alone
-decides the outcome.
+same way and each with a configuration, a home and logs of its own, without
+asking and with no limit on number or cost. Start them together, at most six at a
+time, because they do not disturb each other and the round waits for the last
+one. Six limits only how many run at once on a machine that other sessions share,
+never how many you make or what they cost. Write what needs no result of theirs
+meanwhile. Record each in the progress record with its exit status and
+difference. No further run replaces the scored run, which alone decides the
+outcome.
 
-## Decide the outcome
-
-Without a NUC, report the run's result; there is no proposal outcome, and the
-dataset stays whatever the result. With the requested NUC, decide under the
-[ARC-requested proposal rule](../../rules/proposals.instructions.md#arc-requested-proposals-caller-only),
-which applies the
-[automatic acceptance rule](../../rules/proposals.instructions.md#automatic-acceptance-caller-only):
-
-| Hard criteria | Run | Evaluator decision | Outcome |
-| --- | --- | --- | --- |
-| Any failed | Any | Any | Rejected |
-| All passed | Exit status `0` | Any | Accepted, on the exact match |
-| All passed | Not passed or not run | Accepted | Accepted, on the evaluation |
-| All passed | Not passed or not run | Rejected | Automatic-Accepted |
-| Not verified | Any | Blocked | Blocked; the NUC stays Draft |
-
-Record it with the nuc-proposal skill's caller steps, which alone commit and
-push it:
-
-- **Accepted or Automatic-Accepted:** integrate the unchanged frozen candidate,
-  record its status/index metadata, and commit that integration with explicit
-  paths. In the NUC's Evaluation section, record the basis, the hard-criteria
-  evidence, the evaluator's decision and findings, and the run's puzzle ID,
-  command, and exit status; for Automatic-Accepted also state which policy
-  checks failed. Rebuild the primary runtime with `cargo build`, run the
-  development checks, and report every failure, including any the evaluator
-  found.
-- **Rejected:** record and commit only the rejection documentation and index
-  metadata under the
-  [shared rejection workflow](../../rules/proposals.instructions.md#record-rejected-outcomes-caller-only).
-- **Rejected or Blocked:** the dataset depends on an unaccepted feature, so
-  move the round's own `dataset_path` and its README paragraph from the
-  primary checkout into the session workspace. Restore any pre-existing
-  dataset and paragraph saved before replacement, without overwriting later
-  unrelated changes. If this round added the puzzle's reporting-list entry,
-  remove only that entry when withdrawing the dataset. If it set the solver's
-  default puzzle, restore the recorded previous value unless a later change
-  replaced it. Preserve pre-existing entries, other datasets, genesis files,
-  and unrelated workflow changes. Then regenerate `arc/dataset.pdf` with
-  `bun --no-env-file run dataset:pdf`, so it no longer shows the withdrawn
-  dataset. Keep the candidate isolated.
-
-Those caller steps push the requested NUC's allocation and outcome commits
-right after each, pulling first, under the
-[git synchronization policy](../../rules/git.instructions.md). Those commits
-hold only the NUC's own records and integration; the dataset, README,
-dataset PDF, reporting-list, solver-default, and progress-record changes wait
-for the round's [own commit](#commit-and-push) at its end. Never change
-project versions.
+Without a requested NUC there is no proposal outcome, and the dataset stays
+whatever the result. With one,
+[decide its outcome](nuc.md#decide-the-outcome) next.
 
 ## Propose quote-free spellings
 
 Whenever a quote is used in `arc/dataset/`, trigger `/nuc-proposal` to
-propose a version without it. After the outcome is decided and recorded, list
-every [quote](#write-the-dataset) in the datasets that `arc/dataset/`
-holds at `HEAD` and in this round's kept dataset. Check each one's bare
-spelling with the accepted runtime, run as
+propose a version without it. A quote is a single- or double-quoted string
+literal that the runtime lexer reads in a code field, `class_declaration`,
+`declarations` or an instance's `implementation`; the JSON file's own quotes and
+`#` comments are not quotes.
+
+After the run, and once the outcome of a requested NUC is recorded, list every
+quote in the datasets that `arc/dataset/` holds at `HEAD` and in this round's
+kept dataset. Check each one's bare spelling with the accepted runtime, run as
 `arc/agentic/src/nucleoid/process.ts` runs it:
 
 - **Already bare:** the bare word reads the same value, so the dataset should
@@ -566,55 +349,25 @@ spelling with the accepted runtime, run as
   candidate worktree that `git worktree list` shows. Report that NUC instead
   of starting a duplicate.
 - **Not expressible:** no accepted, Draft or Rejected NUC writes it without
-  quotes.
-
-When any quote is not expressible, prepare one quote-free NUC for all of them.
-Use steps 1 and 2 of
-[Prepare the requested enhancement](#prepare-the-requested-enhancement), with
-its own [strategy trial](#learn-the-nuc-proposal-strategy) from the retained
-head, except that its outcome waits for no run.
-
-- **Requested change:** write each listed quote as a bare word that reads
-  the same value. The words are always on, with no option, just as `is`
-  values and the branches of a conditional `is` value already read words.
-  Every other accepted form and meaning stays.
-- **Accepted break:** the user accepts in advance the one compatibility break
-  that always-on words bring. A bare word in a new word position, whose name
-  is not defined, raised `ReferenceError` and now reads as its own text. A
-  defined name still reads its value.
-  - Existing assertions that pin exactly that error may move to the `=`
-    spelling, which keeps the reference reading, or to the new reading. The
-    NUC lists each one.
-  - Any other compatibility break or test edit still fails a hard criterion.
-- **Evidence:** each quote's dataset, field and code line, with a minimal
-  general-purpose program and its actual result under the accepted runtime.
-  Never give it an ARC grid.
-- **Blockers:** a missing or invalid policy, or any other blocker, stops only
-  this NUC. Report it and finish the round, which does not pause for it.
-
-The quote-free NUC is never run against the puzzle. The round's one run is
-over, and the datasets keep their quotes until a later invocation
-respells them. Its independent strategy update therefore precedes its
-outcome, which follows the
-[automatic acceptance rule](../../rules/proposals.instructions.md#automatic-acceptance-caller-only)
-directly, with the accepted break counting as no failure:
-
-- A failed hard criterion rejects it.
-- Otherwise the evaluator's acceptance makes it Accepted, and any other
-  decision makes it Automatic-Accepted.
-- Without an evaluation result it is Blocked and stays Draft.
-
-Record the outcome with the nuc-proposal skill's caller steps, which commit
-and push it. Its words need no solver change. Once it is accepted, list the
-quotes it lets the datasets drop as respellings for a later invocation.
+  quotes. Prepare one quote-free NUC for all such quotes, as
+  [nuc.md](nuc.md#prepare-the-quote-free-nuc) says.
 
 ## Suggest solver changes
 
-When a dataset or NUC handoff, or an error in the run's log, shows that the
-solver would need a change, in its TypeScript or in its agent, describe that
-change for the user instead of making it: the files, the change, and the
-evidence for it. Base no suggestion on the expected test grid or the
-difference from it, and never apply a suggestion within the invocation.
+When the dataset or NUC handoff, or the error or failed check that ended a run
+of this round, shows that the solver would need a change, in its TypeScript or
+in its agent, describe that change for the user instead of making it: the files,
+the change, and the evidence for it.
+
+Take the evidence from this round alone. When an earlier progress record already
+suggests the change, link that record and add only what is new. Search neither
+other datasets nor earlier runs for more, and measure no change: comparing the
+solver over many puzzles is the work of the
+[`arc-improver`](../../agents/arc-improver.agent.md) agent. A round that shows
+nothing suggests nothing.
+
+Base no suggestion on the expected test grid or the difference from it, and
+never apply a suggestion within the invocation.
 
 ## Keep the dataset grammar
 
@@ -656,22 +409,23 @@ document the round in the puzzle's progress record,
 `arc/docs/ARC-NUC-<puzzle-id>.md`, even when it ended without a run. Create
 the record when the puzzle has none; otherwise update it in place, keeping its
 earlier runs, decisions, and history. Write it yourself, because it carries
-the run's result, and never point a worker to it. Follow the existing records,
-such as `arc/docs/ARC-NUC-0ca9ddb6.md`:
+the run's result, and point no worker to more of it than its title. Follow the
+existing records, such as `arc/docs/ARC-NUC-1e0a9b12.md`:
 
 - The title `# ARC-NUC-<puzzle-id> -- <Name>`, where the name is a few
   title-case words for the transformation, then the records' opening sentence.
+  The dataset agent finds related puzzles by this title, so it never tells a
+  result.
 - A status table: the puzzle; the instruction dataset, linked with its pair
   and instance counts, or why it is absent or was withdrawn; the output
   canvas; each requested NUC, linked with its outcome and basis, or `None`;
   the solver changes, `None` or suggested and not applied; the solver runs;
   and the date updated, written like `2-Nov-2026`.
 - `Puzzle`: the transformation the training pairs show.
-- `Gestalt overview`: the puzzle zoomed out to the big picture, as the
-  [gestalt requirement](#write-the-dataset) reads it, in five bold-labeled
-  points: **Whole grid**, what each input and output grid shows at a glance;
-  **Figures**, the figures and groups seen first; **Relations**, how they
-  relate to each other or to the canvas; **Change**, how the whole changes
+- `Gestalt overview`: the puzzle zoomed out to the big picture, in five
+  bold-labeled points: **Whole grid**, what each input and output grid shows at
+  a glance; **Figures**, the figures and groups seen first; **Relations**, how
+  they relate to each other or to the canvas; **Change**, how the whole changes
   from input to output; and **World model**, the level of the dataset's
   objects and, when they are finer than the figures seen first, why the big
   picture fell short. Draw it from the training pairs and the handoff's
@@ -680,26 +434,24 @@ such as `arc/docs/ARC-NUC-0ca9ddb6.md`:
   dataset's history. When no dataset was kept, say so under **World model**
   and give the level the handoff proposed.
 - `Dataset`: the objects, their properties, and the rules in a `nuc` block,
-  linking the dataset's README paragraph for the rest. When the round
+  linking the dataset's README entry for the rest. When the round
   replaced a dataset, say what changed and why, such as the user's hint.
   Name any form the round added to or removed from the
   [dataset grammar](#keep-the-dataset-grammar).
-- A `Decision` section for a requested NUC: the gap, the evidence programs
-  and their actual errors, and what the NUC adds. Include the selected
-  proposal strategy and whether learning updated, was unscored, or blocked,
-  without copying session artifacts or claiming an ARC-derived reward.
+- For a requested NUC, a [`Decision` section](nuc.md#add-the-nuc-to-the-record-and-the-report).
 - `Runs`: one entry per run, never removed, with its date, command, runtime
   (the accepted revision or the NUC candidate), exit status or timeout,
-  difference or error, and elapsed time. Without a run, say that the
-  difference is unknown, not zero.
+  difference or error, and elapsed time. For runs that did not pass, a few
+  sentences say what ended them. Without a run, say that the difference is
+  unknown, not zero.
 - `Open items`: blockers, open questions, the suggested solver changes, and
   the quotes in the puzzle's dataset that wait for them or for a respelling.
 
 Describe the puzzle and dataset from the training pairs and the agent's
-handoff; never read the puzzle's `test` entries for the record. From the run's
-output, copy only its exit status, difference or error, and elapsed time,
-never a grid or cell. Then [commit and push](#commit-and-push) the record
-with the dataset.
+handoff; never read the puzzle's `test` entries for the record. From a run's
+output and log, take only its exit status, difference or error, elapsed time, and
+what ended it, never a grid or cell. Then [commit and push](#commit-and-push) the
+record with the dataset.
 
 ## Commit and push
 
@@ -716,16 +468,16 @@ round's changes over into the next round's commit.
    A conflict on the solver's default puzzle keeps the value the working tree
    held before the pull: this round's puzzle ID, or a later session's.
 2. Stage, by explicit path, only what this round changed and kept in the
-   primary checkout: `arc/dataset/dataset.<puzzle-id>.json`, its paragraph in
-   `arc/README.md`, its entry in `.github/workflows/arc.yml`, the default puzzle
-   in `arc/agentic/arc.config.json` while it names this puzzle, `arc/arc.ebnf`
-   when the [grammar step](#keep-the-dataset-grammar) changed it,
+   primary checkout: `arc/dataset/dataset.<puzzle-id>.json`, the agent's changes
+   to `arc/README.md`, its entry in `.github/workflows/arc.yml`, the default
+   puzzle in `arc/agentic/arc.config.json` while it names this puzzle,
+   `arc/arc.ebnf` when the [grammar step](#keep-the-dataset-grammar) changed it,
    `arc/dataset.pdf`,
    regenerated with `bun --no-env-file run dataset:pdf` right before staging,
-   and `arc/docs/ARC-NUC-<puzzle-id>.md`. A withdrawn dataset, and the paragraph
-   and entry withdrawn with it, stay out. The PDF shows every dataset, so when
-   `arc/dataset/` also holds dataset changes this commit leaves out, such as
-   another session's, leave the PDF out and report it. When a path also holds
+   and `arc/docs/ARC-NUC-<puzzle-id>.md`. A withdrawn dataset, and the README
+   and workflow entries withdrawn with it, stay out. The PDF shows every dataset,
+   so when `arc/dataset/` also holds dataset changes this commit leaves out, such
+   as another session's, leave the PDF out and report it. When a path also holds
    changes this round did not make, such as the pre-existing changes
    recorded at its start or another session's, stage only this round's
    hunks, for example by applying its own diff with `git apply --cached`; if
@@ -752,36 +504,32 @@ When nothing is left to commit, make no empty commit, and report why.
 ## Report
 
 Save one JSON result record for each round in the session workspace, also for a
-round that stopped or paused, with the round's number and what ended it; the
-puzzle ID and how it was chosen (given, or the default with both its
-measurements), the starting revision, and hint (`null` without one); the
-dataset status, `dataset_path` and source puzzle path, the reporting-workflow
-path and whether its new entry was retained, withdrawn or left out of a full
-list, whether `arc/dataset.pdf` was regenerated and committed, and
-the `arc-dataset` agent's use of the hint; the NUC path, allocation
-commit, blob, category, evaluator decision, and report path; the solver's
-previous and new default puzzle IDs and whether that change was retained or
-restored; the run's
-command, executable, exit status or timeout, difference or error, and log
-paths; the outcome and its basis; the suggested solver changes; the dataset
-grammar's forms added or removed, or that it already fit, with the offline
-coverage and minimality results; the progress record's path and whether it
-was created or updated; the commit's hash,
-paths, and push result, or why nothing was committed; and any blockers. Record
-the quote check as each quote's dataset, field, code line and result, and the
-quote-free NUC with the same fields as a requested NUC, or why there is none.
-Use `strategy_learning`, once per requested NUC or once without one, to record
-`not_applicable`, `blocked`, `updated`,
-`unscored`, or `error`, with its reason; the policy input path/raw pin, trial
-ID, selected arm and consumption evidence; rubric/assessment, selection and
-evaluator report paths/pins; the verified advisory reward or unscored reason;
-the checkpoint path/raw pin when created; and the learning-result path and
-retained head path/raw pin for the next round or authorized invocation. Never
-substitute the ARC score or proposal outcome for the advisory reward. Use
-`null` for anything not measured, including the difference before this
-dataset. Report a short summary with both records' paths and the pushed
-commit, ending with any suggested solver changes and, in a loop, how many
-puzzles are still available.
+round that stopped or paused, with `null` for anything not measured, including
+the difference before this dataset:
+
+- the round's number and what ended it; the puzzle ID and how it was chosen
+  (given, or the default with both its measurements), the starting revision, and
+  the hint (`null` without one)
+- the dataset status, `dataset_path` and source puzzle path, the `arc-dataset`
+  agent's use of the hint, the reporting-workflow path and whether its new entry
+  was retained, withdrawn or left out of a full list, and whether
+  `arc/dataset.pdf` was regenerated and committed
+- the solver's previous and new default puzzle IDs and whether that change was
+  retained or restored; the run's command, executable, exit status or timeout,
+  difference or error, and log paths; and the suggested solver changes
+- the quote check as each quote's dataset, field, code line and result, and the
+  quote-free NUC, or why there is none
+- the dataset grammar's forms added or removed, or that it already fit, with the
+  offline coverage and minimality results
+- the progress record's path and whether it was created or updated; the
+  commit's hash, paths, and push result, or why nothing was committed; and any
+  blockers
+- `strategy_learning`, `not_applicable` without a NUC, and the
+  [fields of a NUC](nuc.md#add-the-nuc-to-the-record-and-the-report) with one
+
+Report a short summary with both records' paths and the pushed commit, ending
+with any suggested solver changes and, in a loop, how many puzzles are still
+available.
 
 Then [start the next round](#repeat-the-rounds) in the same turn, since ending
 the turn would end the loop. With `--continuous false`, stop instead, without

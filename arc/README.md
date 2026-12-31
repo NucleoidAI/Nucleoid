@@ -120,12 +120,15 @@ Actions runs them whenever the package changes. Until it moves, it is a member
 of the Bun workspace. The solver runs its build, `dist/`, so build it again
 after a change to its sources.
 
-The [arc-improver](../.claude/agents/arc-improver.agent.md) agent improves the
-agentic solver: its loop, its data flow, its validation and its use of
-Nucleoid. It keeps the main algorithm that both solvers share and changes no
-dataset. It measures each change with paid runs of the same puzzles before and
-after it, and leaves the changes it keeps uncommitted for review. Ask for it by
-name, for example "Use the arc-improver agent to work on the loop".
+[`/arc-improver`](../.claude/skills/arc-improver/SKILL.md) improves the agentic
+solver: its loop, its data flow, its validation and its use of Nucleoid. It
+takes one cause after another, by default the one that most
+[progress records](docs/) name, and gives each to a fresh
+[arc-improver](../.claude/agents/arc-improver.agent.md) agent. The agent keeps
+the main algorithm that both solvers share and changes no dataset. It measures
+its change with paid runs of the same puzzles before and after it, and leaves a
+change it keeps uncommitted for review. Type `/arc-improver` to start, or name
+an area, puzzles or a finding with it, for example `/arc-improver the loop`.
 
 ### Reference solver
 

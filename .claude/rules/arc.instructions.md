@@ -33,45 +33,47 @@ The scripts that solve no puzzle, such as `dataset:pdf`, type checking and
 linting, still use its files.
 
 Run an ARC proposal with `/arc-dataset [<puzzle-id>]`, which selects a default
-puzzle when the ID is omitted. One puzzle is one round, and the command is
-[continuous](../skills/arc-dataset/SKILL.md#repeat-the-rounds) by default:
-after each round it commits and pushes, then starts over with another puzzle,
-until no puzzle is left to take. `--continuous false` stops it after one round.
-The [`arc-dataset` agent](../agents/arc-dataset.agent.md) that it launches writes
-the puzzle's instruction dataset, any Nucleoid enhancement that dataset
-requires goes through the NUC stages, and its outcome follows the automatic
-acceptance rule, with one `agentic` run whose exact match makes it Accepted.
-Whenever a quote is used in `arc/dataset/`, the command also triggers
-`/nuc-proposal` to propose a version without it, under the
-[skill's quote step](../skills/arc-dataset/SKILL.md#propose-quote-free-spellings);
-that NUC is never run against the puzzle and follows the automatic acceptance
-rule directly. Its bare words are always on, and the user accepts in advance
-its one compatibility break: an undefined bare word that raised
-`ReferenceError` reads as its own text. `arc/arc.ebnf` is the minimal
-grammar of the syntax that
-the code fields in `arc/dataset/` use, and it stays minimal: whenever a
-dataset introduces new syntax, `/arc-dataset` adds that syntax to it under the
-[skill's grammar step](../skills/arc-dataset/SKILL.md#keep-the-dataset-grammar),
-and a form leaves it once no dataset uses it. Afterwards it
-documents the puzzle's progress in `arc/docs/ARC-NUC-<puzzle-id>.md`. At the
-end of each round, it commits and pushes that round's changes under the
-[git synchronization policy](git.instructions.md). When the user asks only for
+puzzle when the ID is omitted. One puzzle is one round: its
+[agent](../agents/arc-dataset.agent.md) writes the puzzle's instruction dataset,
+one scored run of `agentic` follows, and the
+[skill](../skills/arc-dataset/SKILL.md), which has all the steps, documents the
+progress in `arc/docs/ARC-NUC-<puzzle-id>.md` and commits and pushes the round
+under the [git synchronization policy](git.instructions.md). The command is
+[continuous](../skills/arc-dataset/SKILL.md#repeat-the-rounds) by default: it
+starts over with another puzzle until none is left to take, and
+`--continuous false` stops it after one round. When the user asks only for
 [the dataset, an audit or a repair](../skills/arc-dataset/SKILL.md#do-only-the-dataset-on-request),
 it does just that and commits nothing.
+
+An enhancement that a dataset requires goes through the NUC stages. Whenever a
+quote is used in `arc/dataset/`, the command also triggers `/nuc-proposal` to
+[propose a version without it](../skills/arc-dataset/SKILL.md#propose-quote-free-spellings).
+The [ARC-requested proposal rule](proposals.instructions.md#arc-requested-proposals-caller-only)
+says how each of the two NUCs is decided, and which one compatibility break the
+user accepts in advance for the second.
+
+`arc/arc.ebnf` is the minimal grammar of the syntax that the code fields in
+`arc/dataset/` use, and it stays minimal: whenever a dataset introduces new
+syntax, `/arc-dataset` adds that syntax to it under the
+[skill's grammar step](../skills/arc-dataset/SKILL.md#keep-the-dataset-grammar),
+and a form leaves it once no dataset uses it.
+
 `/arc-dataset` never changes the solver in `arc/`, neither its TypeScript nor
 its agent in `arc/agentic/agent/`, except that it sets the default `puzzle_id`
 in `arc/agentic/arc.config.json` to the puzzle it runs; that default only
-selects the puzzle for a bare `bun start` and is not solver logic. It
-orchestrates its approach between the `arc-dataset` agent and `/nuc-proposal`
-and, when the solver would need a change, suggests that change at the end of
-the round. Agent-configuration changes alone do not launch a solver run.
+selects the puzzle for a bare `bun start` and is not solver logic. When the
+solver would need a change, the command suggests that change at the end of the
+round. Agent-configuration changes alone do not launch a solver run.
 
-The [`arc-improver` agent](../agents/arc-improver.agent.md) improves the
-solver in `arc/agentic/`: its loop, its data flow, its validation and its use
-of Nucleoid. It keeps the main algorithm, which `agentic` shares with `static`,
-and changes no dataset. It compares the scores of the same puzzles before and
-after a change, and keeps the change only when they show a gain. The scores
-decide whether a change stays, never what it is.
+[`/arc-improver`](../skills/arc-improver/SKILL.md), which only the user starts,
+improves the solver in `arc/agentic/`: its loop, its data flow, its validation
+and its use of Nucleoid. It takes one cause after another, by default the one
+that most progress records name, and gives each to a fresh
+[`arc-improver` agent](../agents/arc-improver.agent.md). The agent keeps the main
+algorithm, which `agentic` shares with `static`, and changes no dataset. It
+compares the scores of the same puzzles before and after a change, and keeps the
+change only when they show a gain. The scores decide whether a change stays,
+never what it is.
 
 Any other change to the ARC project itself, meaning its TypeScript outside the
 frozen `arc/static/`, the agent in `arc/agentic/agent/`, its configuration,
@@ -109,16 +111,10 @@ regenerate the PDF with the
 The PDF stays as it is only when both diagrams still show the package correctly,
 and the report then says so.
 
-Every ARC-requested NUC uses the existing proposal-strategy UCB1 bandit under
-the [arc-dataset skill](../skills/arc-dataset/SKILL.md#learn-the-nuc-proposal-strategy).
-Require a retained policy head or explicit `--strategy-policy <absolute-json-path>`
-before drafting; never initialize/reset history automatically. Select before
-dispatch, preserve the pinned rubric and attribution through both NUC agents,
-and persist the independent evaluator's checkpoint or legitimate unscored skip
-before the ARC run. Missing/invalid learning state blocks the NUC and ends its
-round; a dataset-only invocation needs no policy. ARC results and eventual
-acceptance are never learning rewards and do not change the existing NUC reward
-formula.
+Every ARC-requested NUC uses the existing proposal-strategy UCB1 bandit, as the
+[`/arc-dataset` skill](../skills/arc-dataset/nuc.md#learn-the-nuc-proposal-strategy)
+describes. ARC results and eventual acceptance are never learning rewards and do
+not change the existing NUC reward formula.
 
 ## No automated ARC tests
 
@@ -255,14 +251,9 @@ expected grids or scoring.
 
 Keep changes focused on the ARC project and synchronize affected documentation
 and canonical ARC records when their behavior changes. Follow the existing NUC
-workflow for language changes and the human-owned version policy. A NUC that
-`/arc-dataset` requests follows the
-[automatic acceptance rule](proposals.instructions.md#automatic-acceptance-caller-only):
-when its candidate meets every hard criterion (no compile errors, every test
-passing, backward compatibility), an exact match makes it Accepted regardless
-of its evaluation, and otherwise it is Accepted or Automatic-Accepted; only a
-failed hard criterion rejects it, under the
-[ARC-requested proposal rule](proposals.instructions.md#arc-requested-proposals-caller-only).
+workflow for language changes, the
+[ARC-requested proposal rule](proposals.instructions.md#arc-requested-proposals-caller-only)
+for the NUCs that `/arc-dataset` requests, and the human-owned version policy.
 Do not read or expose credentials, or alter provider/model settings merely to
 manufacture a passing result. Paid runs of `agentic` need no approval and have
 no limit, under the section below.

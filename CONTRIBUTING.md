@@ -299,8 +299,9 @@ substantively revised, or rebased candidate needs a fresh agent pair and report.
 When token comparison is required, prepare an additional baseline JSON array
 for new cases in accepted syntax **before** candidate runtime edits.
 Each entry names the case's
-destination document (`spec`, `reference`, `readme`, or `examples`) and exact
-title, and contains its accepted-syntax source and optional expected return.
+destination document (`spec`, `reference`, `readme`, `features`, or `examples`)
+and exact title, and contains its accepted-syntax source and optional expected
+return.
 Each new baseline must contain assertions or an expected return:
 
 ```json
@@ -670,7 +671,7 @@ the default, goes on with another puzzle. The supplied policy starts only the
 first trial; every later round continues from the retained head.
 A dataset-only invocation has no bandit trial.
 
-The [ARC caller](.claude/skills/arc-dataset/SKILL.md#learn-the-nuc-proposal-strategy)
+The [ARC caller](.claude/skills/arc-dataset/nuc.md#learn-the-nuc-proposal-strategy)
 freezes a language-level usefulness rubric and selects before dispatching the
 proposer. Its independent evaluator scores and updates before the ARC run,
 using the unchanged reward contract. The caller persists the returned head

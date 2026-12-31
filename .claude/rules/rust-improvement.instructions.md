@@ -24,6 +24,6 @@ formatting, type checking, linting, or other validation.
 
 Use the `rust-improver` profile at `.claude/agents/rust-improver.agent.md`, which Claude Code and Copilot both load as a custom agent.
 
-Provide the requested behavior, changed paths, task-owned diff, boundaries of pre-existing changes, and validation already performed. The agent must apply justified Rust improvements directly, not merely suggest them. Await its completion, inspect its changes, and ensure final validation covers the resulting code before handing the task back.
+Provide the requested behavior, changed paths, task-owned diff, boundaries of pre-existing changes, and validation already performed, with each deliberate fault that no test noticed. Ask for no check beyond those in its profile: it checks its own edits, and the final validation that follows covers the whole change. The agent must apply justified Rust improvements directly, not merely suggest them. Await its completion, inspect its changes, and ensure final validation covers the resulting code before handing the task back.
 
 Only the coordinating agent invokes this pass. Delegated workers, including `rust-improver`, must not invoke it or trigger another improvement pass because of their own edits. Run it once per code-changing task, not once per edit. If the profile is unavailable or the pass is blocked, report that explicitly rather than silently skipping it.
