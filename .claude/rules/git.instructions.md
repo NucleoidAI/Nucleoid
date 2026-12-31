@@ -36,11 +36,12 @@ pulling before it starts.
 - Each of them also commits the merges its own pulls need, and pushes every
   commit it makes.
 - No other agent or flow commits, pushes, or makes a merge commit:
-  `/nuc-evaluate`; the `arc-dataset` agent, whose dataset the `/arc-dataset`
-  caller commits; the `arc-improver`, `nuc-evaluate` and `rust-improver`
-  agents; the `nuc-proposal` agent, which drafts in its candidate worktree; and
-  any general-purpose agent given one of their profiles. They leave their
-  changes uncommitted for review and report anything that would need a commit.
+  `/nuc-evaluate`; `/kaizen`; the `arc-dataset` agent, whose dataset the
+  `/arc-dataset` caller commits; the `arc-improver`, `kaizen`, `nuc-evaluate`
+  and `rust-improver` agents; the `nuc-proposal` agent, which drafts in its
+  candidate worktree; and any general-purpose agent given one of their profiles.
+  They leave their changes uncommitted for review and report anything that would
+  need a commit.
 
 ## Pull first
 

@@ -19,11 +19,14 @@ Work on exactly one proposal revision in the caller's isolated candidate.
 Every `/nuc-proposal` task runs in this order, and every continuous cycle
 repeats it:
 
-1. **Pull.** As always before starting a task, pull the primary checkout with
-   `git pull --no-rebase --autostash` under the
+1. **Pull, then reload.** As always before starting a task, pull the primary
+   checkout with `git pull --no-rebase --autostash` under the
    [git synchronization policy](../../rules/git.instructions.md#pull-first),
    so the task runs against the most current remote state. Report the commits
-   it brought in.
+   it brought in, and note the revision you now start from. Every cycle after the
+   first then
+   [reloads its instructions](../../CLAUDE.md#reload-before-another-round),
+   which may have changed since the revision the last one noted.
 2. **Pick up a stale Draft first.** In continuous mode, look for an allocated
    Draft that has gone 24 hours without an allocation or claim commit. When
    one exists, the cycle claims and completes it under the
@@ -613,7 +616,9 @@ rules and verified inputs. For other missing prerequisites or blockers,
 report them and pause without a question; do not invent inputs or bypass
 checks or required tool approvals.
 
-Each cycle pulls and first claims the lowest-numbered stale Draft under the
+Each cycle pulls,
+[reloads its instructions](../../CLAUDE.md#reload-before-another-round) and
+first claims the lowest-numbered stale Draft under the
 [stale-Draft rule](#pick-up-stale-drafts-first-caller-only). Only a cycle that
 finds none chooses one bounded enhancement under the existing selection rule
 and allocates its new NUC number with a pushed Draft under the

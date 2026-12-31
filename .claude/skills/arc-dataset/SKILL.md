@@ -51,6 +51,9 @@ once its outcome is pushed, and it starts no `/nuc-proposal` cycle.
 
 Run the rounds one after another, never two at once. Each one starts fresh:
 
+- **Instructions:** they may have changed during the last round, so every later
+  one [reloads them](../../CLAUDE.md#reload-before-another-round) right after its
+  first pull.
 - **Puzzle and hint:** the puzzle ID and the [hint](#pass-the-hint) given with
   the command belong to the first round. Every later round
   [selects its own puzzle](#select-the-default-puzzle) and has no hint.
@@ -132,10 +135,12 @@ update with the dataset; it is no reason to dispatch the GitHub workflow.
 
 ## Check the puzzle
 
-- Pull under the [git synchronization policy](../../rules/git.instructions.md)
-  and rebuild the primary runtime with `cargo build`, so the dataset and run
-  use the current accepted runtime. Pull again before launching each agent, and
-  report the commits each pull brings in.
+- Pull under the [git synchronization policy](../../rules/git.instructions.md).
+  In every round after the first, then
+  [reload the instructions](../../CLAUDE.md#reload-before-another-round).
+- Rebuild the primary runtime with `cargo build`, so the dataset and run use the
+  current accepted runtime. Pull again before launching each agent, and report
+  the commits each pull brings in.
 - Without a puzzle ID, [select the default puzzle](#select-the-default-puzzle).
 - Require an eight-character lowercase hexadecimal ID with a file in
   `arc/data/training/`. Report an unknown ID instead of guessing, and start no

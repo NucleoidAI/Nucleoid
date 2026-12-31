@@ -137,9 +137,11 @@ Paths start from `arc/agentic/`.
    `git checkout`, `git restore`, `git stash` or `git reset` for that: they
    also take back what is not yours. Record the decision with its numbers in
    the workspace.
-8. **Go on** with the next cause. Stop when the runs name no further cause that
-   you may fix, when three changes in a row brought no gain, or at a blocker.
-   Then run the second group of puzzles and bring the
+8. **Go on** with the next cause, after you have
+   [reloaded your instructions](../CLAUDE.md#reload-before-another-round) without
+   another pull, which could change the code you measure. Stop when the runs name
+   no further cause that you may fix, when three changes in a row brought no
+   gain, or at a blocker. Then run the second group of puzzles and bring the
    [documents](#code-and-documents) in step.
 
 ## Runs

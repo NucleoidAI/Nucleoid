@@ -38,3 +38,32 @@ Claude Code and GitHub Copilot load the same files; keep one copy of each.
 - Skills: `.claude/skills/`. Fields such as `context: fork` and `agent` are
   Claude Code features, so write skill bodies that also work as plain
   instructions in Copilot.
+- Improving an agent: [`/kaizen <agent>`](skills/kaizen/SKILL.md) sharpens an
+  agent's instructions from the record of its runs. It changes the agent flow
+  only with the user's permission, asked with a PDF diagram of the difference.
+
+## Reload before another round
+
+`/nuc-proposal`, `/arc-dataset` and the `arc-improver` agent repeat their work in
+one session, one NUC, puzzle or cause after another. Meanwhile `/kaizen`, a pull
+or another session may change their instructions, and the session does not
+notice. It keeps its skill as it was when the command was invoked, even after a
+compaction or when the skill is called again. `CLAUDE.md` and the rules it loads
+anew only at a compaction, and every agent it launches gets its copy of them.
+
+So before each round after the first, and after its first pull when it has one,
+reload from the files in the primary checkout:
+
+1. **Your own instructions.** Read your `SKILL.md` or profile again, in full, and
+   once more after every compaction. When the file is gone, stop and report it.
+2. **What else has changed.** `git diff --name-only <revision> -- .claude`, with
+   the revision the last round started from, lists the changed files, uncommitted
+   edits included. A new file is named in one of them. Read each one that you
+   follow, at the latest when you need it. When you no longer know the revision,
+   read them all.
+3. **Your agents.** A new agent has its current profile, but your old copy of the
+   rules. Name the changed files that it follows, those of earlier rounds too, and
+   have it read them there before it starts.
+
+From then on the files count, not your memory of them. The user's request and
+later words, and the state of your rounds, stay as they are.
