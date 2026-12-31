@@ -22,7 +22,7 @@ expression           ::= logicalOr ( 'if' logicalOr 'else' expression )?
 logicalOr            ::= logicalAnd ( 'or' logicalAnd )*
 logicalAnd           ::= equality ( 'and' equality )*
 equality             ::= relational ( 'is' 'not'? relational )?
-relational           ::= additive ( ( '<' | '<=' | '>' | '>=' | 'in' ) additive | 'not' 'in' ( range | additive ) )?
+relational           ::= additive ( ( '<' | '<=' | '>' | '>=' ) additive | 'not'? 'in' ( range | additive ) )?
 range                ::= additive ( '..<' | '..=' ) additive
 additive             ::= term ( ( '+' | '-' ) term )*
 term                 ::= unary ( ( '*' | '/' | '%' ) unary )*
