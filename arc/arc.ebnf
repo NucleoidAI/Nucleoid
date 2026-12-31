@@ -34,7 +34,7 @@ noun                 ::= 'min' | 'max' | 'sum' | 'mode'
 postfix              ::= primary ( version | member | subscript | call )*
 version              ::= '@first'
 member               ::= '.' NAME
-subscript            ::= '[' ( ( ':' ',' )? expression | ':' ( INTEGER | ':' '-'? INTEGER ) ) ']'
+subscript            ::= '[' ( ( ':' ',' )? expression | ':' INTEGER | INTEGER? ':' ':' '-'? INTEGER ) ']'
 call                 ::= '(' ( expression ( ',' expression )? )? ')'
 primary              ::= quantified
                        | noneQuantifier
