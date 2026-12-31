@@ -2048,7 +2048,9 @@ is the side of one panel, whether the strip runs across or down.
 of `dataset.3618c87e.json`, with `Corner` in place of `Cap`. Every object whose
 color is neither the picture's nor the frame's counts as a corner cell. So the
 check refuses an object described with several colors, and two corner cells of
-one color described as one object. No other dataset has a kind validation.
+one color described as one object. A dataset in which every object needs a kind,
+such as `dataset.54d9e175.json`, refuses an object without one, as
+`dataset.746b3537.json` does.
 
 A validation rule checks the input value with `@first` if a later rule changes
 that property. For instance, the block's width doubles when it gains its
@@ -2144,19 +2146,11 @@ This framing is separate from `output_canvas`'s final composition mode.
 
 Each dataset also sets `output_canvas`, how its output matrices are framed.
 `EXACT` outputs keep the input matrix's dimensions, while `FIT` outputs are
-cropped to the nonzero bounding box of their content. `dataset.0520fde7.json`,
-`dataset.1b2d62fb.json`, `dataset.234bbc79.json`, `dataset.239be575.json`,
-`dataset.27a28665.json`, `dataset.28bf18c6.json`, `dataset.2dee498d.json`,
-`dataset.3428a4f5.json`, `dataset.44f52bb0.json`, `dataset.6430c8c4.json`,
-`dataset.662c240a.json`, `dataset.746b3537.json`, `dataset.75b8110e.json`,
-`dataset.77fdfe62.json`, `dataset.7b7f7511.json`, `dataset.88a62173.json`,
-`dataset.94f9d214.json`, `dataset.995c5fa3.json`, `dataset.99b1bc43.json`,
-`dataset.9af7a82c.json`, `dataset.a740d043.json`, `dataset.a87f7484.json`,
-`dataset.bc1d5164.json`, `dataset.ce4f8723.json`, `dataset.cf98881b.json`,
-`dataset.d10ecb37.json`, `dataset.d4469b4b.json`, `dataset.d631b094.json`,
-`dataset.dae9d2b5.json`, `dataset.f2829549.json`, `dataset.f9012d9b.json`,
-`dataset.fafffa47.json`, and `dataset.ff28f65a.json` are `FIT`; the other
-datasets are `EXACT`. Each output of `dataset.0520fde7.json`,
+cropped to the nonzero bounding box of their content. A dataset with an output
+smaller than its input, such as `dataset.746b3537.json`, is `FIT`, because the
+canvas of `EXACT` is at least as large as the input. `dataset.9af7a82c.json` is
+`FIT` as well, because its histograms reach all four edges of each output. Every
+other dataset is `EXACT`. Each output of `dataset.0520fde7.json`,
 `dataset.1b2d62fb.json`, `dataset.2dee498d.json`, `dataset.3428a4f5.json`,
 `dataset.6430c8c4.json`, `dataset.94f9d214.json`, `dataset.99b1bc43.json`,
 `dataset.a87f7484.json`, `dataset.ce4f8723.json`, `dataset.cf98881b.json`,
