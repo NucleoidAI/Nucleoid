@@ -28,6 +28,7 @@ additive             ::= term ( ( '+' | '-' ) term )*
 term                 ::= unary ( ( '*' | '/' | '%' ) unary )*
 unary                ::= noun 'of' postfix
                        | 'not'? countingQuantifier
+                       | 'not' ( allEqualQuantifier | '(' allDistinctQuantifier ')' )
                        | power
 power                ::= postfix ( '**' postfix )?
 noun                 ::= 'min' | 'max' | 'sum' | 'mode'
@@ -54,8 +55,11 @@ quantified           ::= ( 'all' | 'any' ) NAME 'in' expression quantifierGuard?
 quantifierGuard      ::= 'if' expression
 countingQuantifier   ::= 'exactly' INTEGER NAME 'in' expression ':' expression
 noneQuantifier       ::= 'none' NAME 'in' expression ':' expression
+allDistinctQuantifier ::= 'all' 'distinct' NAME 'in' expression ':' expression
+allEqualQuantifier   ::= 'all' 'equal' NAME 'in' expression ':' expression
 definiteDescription  ::= 'the' NAME 'in' expression ':' expression
-pluralDescription    ::= 'those' NAME 'in' ( expression | range ( ',' NAME 'in' range )? ) ':' expression
+pluralDescription    ::= 'those' NAME 'in' ( expression ( ',' NAME 'in' expression )*
+                                           | range ( ',' NAME 'in' range )? ) ':' expression
 countDescription     ::= 'count' NAME 'in' expression ':' expression
 arrowFunction        ::= NAME '=>' expression
 quotedString         ::= "'" ( STRING_TEXT '{{' postfix '}}' )+ STRING_TEXT? "'"
