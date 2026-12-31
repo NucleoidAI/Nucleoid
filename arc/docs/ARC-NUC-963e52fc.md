@@ -69,7 +69,7 @@ else:
 - **No validation rule.** The kind already asks for all that the rules assume of
   the measured numbers. The dataset therefore holds no quote.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/963e52fc.md) describes it in full.
 The [dataset grammar](../arc.ebnf) already fits: all 1,740 programs of the 117
 datasets derive from it, and each of its 125 narrowings refuses at least one.
 
