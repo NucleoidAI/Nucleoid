@@ -20,6 +20,8 @@
 
 🧬 Nucleoid builds a world model around objects and connects things with logic. The runtime uses these relationships to perform deterministic reasoning as the world model evolves.
 
+In Nucleoid, every object becomes part of a continuously evolving world model. Objects carry properties, relationships, and rules that collectively describe how the world behaves. As new information enters the model, the runtime evaluates its implications, derives new facts, and propagates changes across connected objects while maintaining logical consistency.
+
 <br/>
 
 <div align="center">
