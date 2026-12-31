@@ -31,7 +31,7 @@
   },
   "Language compatibility": {
     "Method aliases": [110, 116, 117, 118, 131, 132, 134, 137, 150, 157, 160, 163, 165, 183, 186, 193, 212, 213, 214, 219, 220, 225, 239, 261, 266],
-    "Operators, literals and strings": [92, 99, 135, 177, 196, 234, 237, 244, 278],
+    "Operators, literals and strings": [92, 99, 135, 177, 196, 234, 237, 244, 278, 294],
     "Functions and classes": [57, 78, 89, 107],
     "Control flow and comments": [76, 122, 259, 274]
   },
