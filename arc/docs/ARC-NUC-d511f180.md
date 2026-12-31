@@ -80,7 +80,7 @@ kind transform the object.
   rule names both kinds, since a left-out color gives the kind `null` and not
   `unknown`.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/d511f180.md) describes it in full.
 
 ### What the rules refuse
 

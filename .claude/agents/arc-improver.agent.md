@@ -331,7 +331,7 @@ Keep every script in the workspace. ARC gets no automated tests.
   [agentic diagram](../../arc/README.md#flow-of-the-agentic-solver) there, and
   once the patch is in the checkout, regenerate `arc/process.pdf` with the
   [README's procedure](../../arc/README.md#printable-version). Open only these
-  sections: `arc/README.md` has more than 100,000 words. Install Mermaid CLI and
+  sections: `arc/README.md` has almost 30,000 words. Install Mermaid CLI and
   PyMuPDF in the workspace when they are missing.
 - Record the measurement in a few lines under Verification in the checkout, also
   when you took the change back or no run showed the cause: the cause, the

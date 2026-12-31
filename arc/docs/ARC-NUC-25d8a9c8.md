@@ -71,8 +71,7 @@ unchanged. A cleared row's output mask is all zero, so its `output_x` and
 erased output object keeps in composition. This is the first dataset whose
 objects vanish. Unlike the other datasets, the declarations carry no `#`
 comments, following the ARC instructions' rule against prose comments in code
-fields. The [README](../README.md#instruction-datasets) describes the dataset
-in full.
+fields. The [dataset's page](datasets/25d8a9c8.md) describes it in full.
 
 The worker started from the big picture: each grid is three full-width rows,
 and every output row is a single color, so the row is the unit in which every

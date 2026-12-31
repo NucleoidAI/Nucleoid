@@ -20,7 +20,7 @@ below a wall, with a figure of one color in each. The output is one panel. It is
 filled, in another color, wherever at least one of the two figures covers its
 panel. The grids are laid out like those of [`99b1bc43`](ARC-NUC-99b1bc43.md)
 and [`6430c8c4`](ARC-NUC-6430c8c4.md), and the change is that of
-[`dae9d2b5`](../README.md#instruction-datasets), whose panels stand side by side
+[`dae9d2b5`](datasets/dae9d2b5.md), whose panels stand side by side
 without a wall.
 
 `/arc-dataset` chose this puzzle by default, among the 335 training puzzles
@@ -87,7 +87,7 @@ kind transform the object.
 - **No quote.** The kinds are bare words, the class has no default, and nothing
   throws a message.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/ce4f8723.md) describes it in full.
 
 ### What the worker compared
 

@@ -57,8 +57,8 @@ color with the most cells. On a tie,
 which no pair has, the value that occurs first in `parts` wins: the tied color
 whose first cell comes first in reading order. The tag changes from `l9100`,
 a single shape, to `l5236`, a rectangle that fills the canvas, and `x` and `y`
-stay at the origin. The [README](../README.md#instruction-datasets) describes
-the dataset in full.
+stay at the origin. The [dataset's page](datasets/5582e5ca.md) describes it in
+full.
 
 On 3-Nov-2026 the fifth version replaced the fourth at the user's request.
 Once NUC 75 made `mode()` accepted, the user approved restating the fill as

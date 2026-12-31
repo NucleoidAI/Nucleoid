@@ -86,7 +86,7 @@ kind transform the object.
   conditions also name `null`, the kind of a pattern whose implementation leaves
   the color out.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/d4469b4b.md) describes it in full.
 
 ### What the rules refuse
 

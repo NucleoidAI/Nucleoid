@@ -89,7 +89,7 @@ appears. Each rule carries `#` comment lines that describe it, and each
 implementation opens with comment lines that name the block's colors in
 reading order and its box, such as `# The whole block of colors 6, 1 and 8,`
 and `# 3 by 3 at x 0, y 0` for the first training input. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/6d0aefbc.md) describes it in full.
 
 The training pairs cannot tell the canvas-edge rule of
 `dataset.c9e6f938.json`, `$Obj.width = 2 * (canvas_width - $Obj.x@first)`,

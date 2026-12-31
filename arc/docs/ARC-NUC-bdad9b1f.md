@@ -98,7 +98,7 @@ checks what the kinds assume, and only then does the kind transform the object.
   wrong divisions below: 24 of them would draw nothing, and 4 would give a wrong
   output.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/bdad9b1f.md) describes it in full.
 
 ### What the rules refuse
 

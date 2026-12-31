@@ -89,7 +89,7 @@ property of `dataset.74dd1130.json`, because the tag and the growing `height`
 already determine the axis. Each grid holds a single pattern and shows no
 relation between objects, so no population operation appears. The
 declarations carry no `#` comments. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/8be77c9e.md) describes it in full.
 
 The caller checked the handoff against the declarative, higher-order, and
 gestalt requirements and found that it met them, so it sent nothing back. It

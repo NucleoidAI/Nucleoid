@@ -76,7 +76,7 @@ because the last rule moves `x` to the left edge. `bar_width` reads the
 solver's `canvas_width`, as `dataset.d037b0a7.json` reads `canvas_height`,
 and `y` keeps the marker's row. The rules create only `fill_color` and
 `bar_width`, which input states lack. The declarations carry no `#` comments.
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/a85d4709.md) describes it in full.
 
 The worker started from the big picture. In each training input the three
 gray cells touch through edges or corners and form one figure from the top row

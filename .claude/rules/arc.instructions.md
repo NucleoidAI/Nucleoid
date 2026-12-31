@@ -88,6 +88,10 @@ with every instance's masks and implementation. `/arc-dataset` regenerates it
 with `bun --no-env-file run dataset:pdf` whenever it writes or changes a
 dataset, and it is never edited by hand.
 
+`arc/docs/datasets/<puzzle-id>.md` describes each puzzle dataset in words. The
+agent that writes a dataset also writes its page, and `arc/README.md` holds only
+what the datasets have in common.
+
 `arc/process.pdf` shows the process flow of each solver, one page for `static`
 and one for `agentic`. It is drawn from the two Mermaid diagrams under
 [Process Flow](../../arc/README.md#process-flow) and never edited by hand.

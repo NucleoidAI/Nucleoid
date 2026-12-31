@@ -70,7 +70,7 @@ kind transform the object.
   break.
 - **No quote.**
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/d406998b.md) describes it in full.
 
 ### What the training pairs leave open
 

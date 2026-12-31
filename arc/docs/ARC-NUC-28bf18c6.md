@@ -55,8 +55,7 @@ $Obj.y = 0
 
 `repeat_count` and `repeat_direction` describe the repetition, and `x` and `y`
 move the object to the output origin, where the solver places the repeated
-crop. The [README](../README.md#instruction-datasets) describes the dataset in
-full.
+crop. The [dataset's page](datasets/28bf18c6.md) describes it in full.
 
 ### Gestalt review
 

@@ -77,7 +77,7 @@ kind transform the object.
   in one row a valid state.
 - **Quotes.** None.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/bbc9ae5d.md) describes it in full.
 
 ### What the training pairs leave open
 

@@ -35,8 +35,9 @@ dataset needs stands in this file, so you need not read the skill.
   while updating other puzzles.
 - A caller coordinating a batch may supply an external staging directory.
   Prepare and verify the single dataset there, returning staged and canonical
-  paths for caller integration. In this mode the caller owns shared README,
-  reporting-list and dataset PDF updates; do not race another worker's files.
+  paths for caller integration. In this mode the caller owns the dataset's page
+  and the shared README, reporting-list and dataset PDF updates; do not race
+  another worker's files.
 - The caller may supply a candidate Nucleoid executable built from a frozen
   NUC candidate, with the NUC's path and your earlier enhancement request. Use
   it as `NUCLEOID_EXECUTABLE` for every Nucleoid run and check, and regenerate
@@ -92,9 +93,9 @@ Print only the titles, because the records also hold the results of runs:
 
 Every dataset may serve as a reference for world-model idioms, properties, rules,
 and kinds. An older one whose class takes a `kind` lacks the rule that decides
-it, so do not copy that part. Where a file alone does not explain its rules, read
-the dataset's entry in `arc/README.md`, which begins with its filename. Skip what
-stands above the entries in the section "Instruction datasets": it is long, and
+it, so do not copy that part. Where a file alone does not explain its rules,
+read the dataset's page, `arc/docs/datasets/<puzzle-id>.md`. Skip the section
+"Instruction datasets" of `arc/README.md`: it is long, and
 this file holds what a new dataset needs of it. Read the solver's source only for
 a question that this file leaves open.
 
@@ -306,7 +307,7 @@ in the inferred transformation or the solver:
   temporary directory.
 - Ask for one general, backward-compatible language or runtime feature. Never
   ask for puzzle IDs, grids, or helpers that only solve this puzzle.
-- Write no dataset or README entry, and never change the runtime,
+- Write no dataset and no page, and never change the runtime,
   `nucleoid.spec.md`, `docs/`, or `dataset/` yourself.
 
 Return status `nucleoid_enhancement_required` with a NUC request:
@@ -376,7 +377,7 @@ A few dozen programs answer each question, and thousands only repeat the answer.
 Replaying them in the solver's workbench decides nothing about the dataset.
 
 **Then run this list once**, on the final file. A later edit repeats only what
-it can change, and an edit of the README repeats nothing:
+it can change, and an edit of the page or the README repeats nothing:
 
 - Pair count and order match `train` followed by `test`; every `input_matrix`
   and `output_matrix` equals its original grid, including dimensions, colors,
@@ -425,7 +426,7 @@ When explicitly asked to add test pairs to an existing dataset, append them
 after its training pairs with its existing declarations and output-canvas
 mode. Leave every existing pair, identity, implementation, and snapshot
 unchanged; annotate only the appended pairs, with new instance names, and
-update the dataset's README entry. Report a test pair those rules do not
+update the dataset's page. Report a test pair those rules do not
 reproduce instead of changing them.
 
 ## Update the dataset PDF
@@ -442,18 +443,17 @@ unchanged.
 
 ## Document and hand off
 
-Add one entry for the dataset to the "Instruction datasets" section of
-`arc/README.md`, where its filename belongs among the entries, in about 300 words
-and in the style of the entry of `dataset.1e0a9b12.json`: source puzzle, its
-single canonical path, that it contains the exact original training pairs in
-order followed by the test pairs, pair and instance counts, instances, the
-transformation, properties the rules create, the kinds and what decides them, any
-validation and its reason, the original canvas and object sizes, and orientation.
-With a candidate executable, also name the NUC whose feature the rules use.
-Point to a related dataset's entry instead of explaining its idea again, and
-leave the numbers of your checks to the handoff.
+Write the dataset's page, `arc/docs/datasets/<puzzle-id>.md`, in about 300 words
+and with the heading, the line of links and the style of `1e0a9b12.md` there:
+source puzzle, its single canonical path, that it contains the exact original
+training pairs in order followed by the test pairs, pair and instance counts,
+instances, the transformation, properties the rules create, the kinds and what
+decides them, any validation and its reason, the original canvas and object
+sizes, and orientation. With a candidate executable, also name the NUC whose
+feature the rules use. Link to a related dataset's page instead of explaining
+its idea again, and leave the numbers of your checks to the handoff.
 
-Add nothing to the text above the entries. A new dataset makes a sentence there
+Add nothing to `arc/README.md`. A new dataset makes a sentence there
 untrue only where it counts or lists the datasets, and a search for `datasets`
 finds most of those. Correct such a sentence so that the next dataset leaves it
 true: say what decides the case, or name one or two examples, instead of a new
@@ -472,13 +472,13 @@ credentials, solver command, provider settings, or scoring, and do not dispatch
 it. A blocked or enhancement-required handoff introduces no dataset and does not
 change the reporting list.
 
-Apart from the single dataset, or those an audit names, these changes to the
-README, the reporting-list update, and the regenerated `arc/dataset.pdf`, change
-nothing else: no other datasets, puzzle data, or TypeScript in `arc/`, and
-nothing of the solver's agent in `arc/agentic/agent/`. Preserve all shared
-genesis files. When the solver cannot use the dataset as it is, suggest the
-change it would need in the handoff instead. Do not read `.env`, change versions,
-spawn agents, start a NUC, commit, or push.
+Apart from the single dataset, or those an audit names, its page, these
+corrections in the README, the reporting-list update, and the regenerated
+`arc/dataset.pdf`, change nothing else: no other datasets, puzzle data, or
+TypeScript in `arc/`, and nothing of the solver's agent in `arc/agentic/agent/`.
+Preserve all shared genesis files. When the solver cannot use the dataset as it
+is, suggest the change it would need in the handoff instead. Do not read `.env`,
+change versions, spawn agents, start a NUC, commit, or push.
 
 When the caller tells you that its scored run follows, make no solver run of
 your own: that run is the first run of your dataset. Otherwise, once the

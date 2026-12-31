@@ -80,7 +80,7 @@ and only then does the kind transform the object.
   rule names both kinds, since a left-out number gives the kind `null` and not
   `unknown`.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/9dfd6313.md) describes it in full.
 
 ### What the rules refuse
 

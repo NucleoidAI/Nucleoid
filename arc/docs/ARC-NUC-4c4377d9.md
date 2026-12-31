@@ -83,7 +83,7 @@ applies to that kind, and only then does the kind transform the object.
 Of the 16 ways to stack two copies of a block, each as it is, mirrored, or
 turned by half, only this one fits all four training pairs. The fourth pair
 alone also fits the left-right mirror image. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/4c4377d9.md) describes it in full.
 
 ### What the rules refuse
 

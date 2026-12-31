@@ -76,7 +76,7 @@ kind transform the object.
   Nucleoid cannot do without it.
 
 This is the first of the datasets whose rules call `Math.abs`. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/ea786f4a.md) describes it in full.
 
 ### What the training pairs leave open
 

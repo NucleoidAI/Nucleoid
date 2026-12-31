@@ -84,7 +84,7 @@ Each output state adds only `mirror_axis` to its input state, as
 
 The declarations and implementations carry no `#` comments, and each instance
 has the six keys the datasets have shared since `d0e3eed`. The
-[README](../README.md#instruction-datasets) describes the dataset in full,
+[dataset's page](datasets/74dd1130.md) describes it in full,
 and [Dynamic mirror axis](#dynamic-mirror-axis) below says what changed from
 the constant `135`, and why.
 

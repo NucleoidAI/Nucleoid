@@ -84,7 +84,7 @@ kind transform the object.
 - **Quotes.** The message of the validation rule is the only one. Its bare
   spelling raises a `SyntaxError`.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/239be575.md) describes it in full.
 
 ### What the training pairs leave open
 

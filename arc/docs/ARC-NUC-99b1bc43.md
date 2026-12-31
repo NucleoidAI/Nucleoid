@@ -97,7 +97,7 @@ the object.
 - **What each figure draws.** Only what is its own, so no cell is drawn twice.
   The two figures together give the output.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/99b1bc43.md) describes it in full.
 
 ### What the worker compared
 

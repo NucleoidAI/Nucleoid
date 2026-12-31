@@ -79,7 +79,7 @@ kind transform the object.
   so that a cell described without its volume is not lost without notice.
 - **Quotes.** None.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/3ac3eb23.md) describes it in full.
 
 ### What the training pairs leave open
 

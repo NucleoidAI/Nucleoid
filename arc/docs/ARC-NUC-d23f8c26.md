@@ -77,7 +77,7 @@ checks what the kinds assume, and only then does the kind transform the object.
 
 On a canvas with an even number of columns no column is the middle one, and the
 rules would clear everything. No pair shows such a canvas. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/d23f8c26.md) describes it in full.
 
 ### What the rules refuse
 

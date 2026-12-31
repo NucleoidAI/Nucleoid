@@ -86,7 +86,7 @@ onto the other, so `parity`, not `orientation`, tells them apart. The two
 shares interlock because the bars lie in rows of different parity, not
 because a rule compares them, so no population operation appears. The
 declarations carry no `#` comments. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/e9afcf9a.md) describes it in full.
 
 The two bars fill the canvas in every training pair, so a checkerboard over
 only the rows the bars cover fits the pairs as well. The worker tried that

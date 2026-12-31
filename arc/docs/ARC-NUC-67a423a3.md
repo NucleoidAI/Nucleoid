@@ -77,7 +77,7 @@ kind transform the object.
   message. The same holds for the messages of `cf98881b`, `a5f85a15`, and
   `dc1df850`, whose records name an error here by mistake.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/67a423a3.md) describes it in full.
 
 ### What the training pairs leave open
 

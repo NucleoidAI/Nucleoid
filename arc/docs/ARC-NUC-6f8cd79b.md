@@ -81,7 +81,7 @@ kind transform the object.
   8 by 8 cells and 30 by 30, and an object that is described twice draws the
   same frame twice.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/6f8cd79b.md) describes it in full.
 
 ### What the rules refuse
 

@@ -87,7 +87,7 @@ kind transform the object.
   keeps that effect.
 - **Quotes.** The messages of the three rules that throw are the only ones.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/a87f7484.md) describes it in full.
 
 ### What the training pairs leave open
 

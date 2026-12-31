@@ -62,7 +62,7 @@ anchors read the block's input origin and orientation, so no rule reads the
 value it writes. The 3 by 3 blocks keep their origin at 0 and 0, while the
 second training block moves down one row. Like the other datasets since
 `e1bdb5a`, the declarations carry `#` comments. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/6150a2bd.md) describes it in full.
 
 On 3-Nov-2026 the second version replaced the first at the user's request,
 with the hint "how about consider whole thing is one instance change

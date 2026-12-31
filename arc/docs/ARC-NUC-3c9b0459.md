@@ -69,7 +69,7 @@ it rewrites `orientation` itself. The rule creates no property and leaves `x`,
 and 0 under a half turn. Each input state has orientation 0 and each output
 state 180, and they differ in nothing else. The declarations carry no `#`
 comments, as in `dataset.25d8a9c8.json` and `dataset.25ff71a9.json`. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/3c9b0459.md) describes it in full.
 
 The worker started from the big picture, the whole mosaic as the object, and
 that formulation explained every training pair, so it never went down to

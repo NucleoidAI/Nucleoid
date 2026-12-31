@@ -92,7 +92,7 @@ kind transform the object.
 - **Validation.** There is no such rule, because an object that is measured
   correctly breaks no assumption of the others.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/8d5021e8.md) describes it in full.
 
 ### What the rules refuse
 

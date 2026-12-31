@@ -101,7 +101,7 @@ Both figures of a pair reach the same output state apart from their `id` and
 names a single shape, as in `dataset.28bf18c6.json`, and the new tag `l8372`
 names the space every panel leaves open. Every assignment uses `is`, and the
 tags are bare words, so the dataset holds no quoted string. The
-[README paragraph](../README.md#instruction-datasets) describes the
+[dataset's page](datasets/fafffa47.md) describes the
 annotations and native snapshots in full.
 
 `FIT` crops the composed canvas to the shared holes, which span the whole

@@ -91,7 +91,7 @@ kind transform the object.
 - **Validation.** There is no such rule. On a square grid, as in every pair, an
   object that is measured correctly breaks no assumption of the others.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/7fe24cdd.md) describes it in full.
 
 ### What the rules refuse
 

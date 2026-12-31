@@ -94,7 +94,7 @@ turn. Each grid holds a single block and shows no relation between objects,
 so no population operation appears. Like every dataset since `ac49bb3`, the
 declarations and implementations carry no `#` comments, and each instance
 has the six keys the datasets have shared since `d0e3eed`. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/6fa7a44f.md) describes it in full.
 
 The training pairs cannot tell doubling the block's own height from the
 canvas-edge rule of `dataset.8be77c9e.json`,

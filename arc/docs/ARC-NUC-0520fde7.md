@@ -96,8 +96,8 @@ change is a relation that Nucleoid evaluates, not a label:
 The validation rule is the one of `dataset.44f52bb0.json`. The solver measures
 `volume` but not `points`, and a missing point would silently drop a cell from
 the overlap. The class default `'default'` and the validation message are the
-dataset's only quotes. The [README](../README.md#instruction-datasets)
-describes the dataset in full.
+dataset's only quotes. The [dataset's page](datasets/0520fde7.md) describes it
+in full.
 
 ### Formulations compared
 

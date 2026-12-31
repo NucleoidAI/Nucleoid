@@ -80,7 +80,7 @@ the lower half is mirrored upward, with the halves of the grid traded.
   the only assumption that the rules need.
 - **Quotes.** None.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/496994bd.md) describes it in full.
 
 ### What the training pairs leave open
 

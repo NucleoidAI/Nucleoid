@@ -87,7 +87,7 @@ kind transform the object.
 - **No quote.** The kinds and `opposite` are bare words, the class has no
   default, and nothing throws a message.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/93b581b8.md) describes it in full.
 
 ### What the worker compared
 

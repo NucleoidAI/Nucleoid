@@ -78,7 +78,7 @@ pattern touches the left column, so `$Obj.x = 0` changes nothing in these
 pairs and keeps the output position for patterns that do not; `$Obj.y = 0`
 moves the fourth training pair's pattern up from row 1. The declarations
 carry `#` comments, as the other datasets do. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/44f52bb0.md) describes it in full.
 
 ### Version 4 and the canvas width
 

@@ -84,7 +84,7 @@ gray region's output state differs from its input state only in `color`; 3 of
 the 9 training regions turn gray, one per pair. Each region's change depends
 on its own color alone, and no relation between regions decides it, so no
 population operation appears. The declarations carry no `#` comments. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/c8f0f002.md) describes it in full.
 
 The worker started from the big picture, each grid as one whole mosaic, the
 figure seen first in `dataset.3c9b0459.json` and `dataset.74dd1130.json`.

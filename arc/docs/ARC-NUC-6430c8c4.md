@@ -100,7 +100,7 @@ checks what the kinds assume, and only then does the kind transform the object.
   the subscript takes the column of every point at once, where five earlier
   datasets write `points.min(point => point[0])` or the like.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/6430c8c4.md) describes it in full.
 
 ### What the worker compared
 

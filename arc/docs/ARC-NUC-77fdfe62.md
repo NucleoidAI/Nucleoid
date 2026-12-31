@@ -78,7 +78,7 @@ kind transform the object.
 - **Quotes.** One, the message of that check. Its bare spelling raises
   `ReferenceError`.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/77fdfe62.md) describes it in full.
 
 ### What the training pairs leave open
 

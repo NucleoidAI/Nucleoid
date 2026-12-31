@@ -89,7 +89,7 @@ checks what the kinds assume, and only then does the kind transform the object.
   that it loses. The lower right figure does both, and the upper left one
   neither.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/bc1d5164.md) describes it in full.
 
 ### What the rules refuse
 

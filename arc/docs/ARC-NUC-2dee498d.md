@@ -74,7 +74,7 @@ kind transform the object.
   leave no cell.
 - **Quotes.** The message of the validation rule is the only one.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/2dee498d.md) describes it in full.
 
 ### What the training pairs leave open
 

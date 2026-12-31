@@ -79,8 +79,8 @@ kind transform the object.
   Nucleoid cannot do without it.
 
 This is the first of the datasets in which a colored sheet lies under a picture
-and the output is cut out of it. The [README](../README.md#instruction-datasets)
-describes the dataset in full.
+and the output is cut out of it. The [dataset's page](datasets/a740d043.md)
+describes it in full.
 
 ### What the training pairs leave open
 

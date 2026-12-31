@@ -71,7 +71,7 @@ from the solver's `canvas_width` with the noun query `min of`
 the rules give the same states in any order. `fill_color` is absent before
 the rules run, and `l5714`, the tally, is a new tag. Each grid holds a single
 pattern and no relation between objects, so no population operation appears.
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/794b24be.md) describes it in full.
 
 The arc-dataset worker checked the dataset offline with the accepted runtime:
 every grid equals its original, the full-size 3 by 3 masks merge back into

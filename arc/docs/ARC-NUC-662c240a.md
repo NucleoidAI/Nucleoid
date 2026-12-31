@@ -86,7 +86,7 @@ checks what the kinds assume, and only then does the kind transform the object.
   stack nor the solver's synthesized copies, which do not fill their larger
   canvas.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/662c240a.md) describes it in full.
 
 ### What the rules refuse
 

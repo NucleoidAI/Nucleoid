@@ -27,9 +27,9 @@ pulling before it starts.
   - `/arc-dataset`, under the
     [arc-dataset skill](../skills/arc-dataset/SKILL.md#commit-and-push),
     commits its own ARC changes once per round, when the round is done: the
-    puzzle's dataset, README paragraph, dataset PDF, reporting-list entry,
-    solver default, dataset grammar and progress record, as far as the round
-    changed and kept them. It is
+    puzzle's dataset, its page, README corrections, dataset PDF, reporting-list
+    entry, solver default, dataset grammar and progress record, as far as the
+    round changed and kept them. It is
     [continuous](../skills/arc-dataset/SKILL.md#repeat-the-rounds) by default,
     and the next round starts only after that push. When the user asked only
     for the dataset, an audit or a repair, it commits nothing.

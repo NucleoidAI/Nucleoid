@@ -60,7 +60,7 @@ the bar's top cell, and orientation is 0 in both states. Each bar depends only
 on its own point and the canvas, so no rule relates objects to each other.
 Like the other ten datasets since `e1bdb5a`, the declarations carry `#`
 comments; the native snapshots are the same without them. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/d037b0a7.md) describes it in full.
 
 The arc-dataset worker fixed the rules from the training pairs before reading
 the test pair, and the three training outputs already matched by then. The

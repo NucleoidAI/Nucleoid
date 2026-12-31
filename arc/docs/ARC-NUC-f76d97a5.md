@@ -83,7 +83,7 @@ checks what the kinds assume, and only then does the kind transform the object.
   grid as four objects. `Object.find` would accept those, but it would pick an
   arbitrary color if the grounds had two.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/f76d97a5.md) describes it in full.
 
 ### What the rules refuse
 

@@ -98,7 +98,7 @@ checks what the kinds assume, and only then does the kind transform the object.
   `those hole in …: all figure in …`, where the earlier datasets put a `filter`
   and `includes` inside another `filter`.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/1b2d62fb.md) describes it in full.
 
 ### What the rules refuse
 

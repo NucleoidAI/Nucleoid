@@ -83,7 +83,7 @@ such as `filter` or `any`. The dataset has no validation rule: no relation
 between figures enters the rule, and the solver measures `volume` itself. The
 outputs keep the input's canvas, so the dataset is `EXACT`. The class default
 `'default'` is its only quote. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/aedd82e4.md) describes it in full.
 
 ### Version 2 replaced version 1
 

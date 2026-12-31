@@ -60,7 +60,7 @@ if $Obj.vertex_color == 1:
 
 The color-2 conditional is the same with tag `l2404` and marker color 4.
 Points of other colors match neither conditional and keep their state. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/0ca9ddb6.md) describes it in full.
 
 ### Gestalt review
 

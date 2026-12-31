@@ -80,7 +80,7 @@ training figures take 0, and no figure turns. No property of another object
 determines registration or color, so a population query would restate work
 already supplied by the canvas and same-color mask composition. `FIT`
 frames the union rather than retaining the larger two-panel input canvas.
-The [README paragraph](../README.md#instruction-datasets) describes the
+The [dataset's page](datasets/dae9d2b5.md) describes the
 annotations and native snapshots in full.
 
 The worker froze the model from training before extracting the test pairs

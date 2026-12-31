@@ -80,7 +80,7 @@ kind transform the object.
   correctly breaks no assumption of the others. An object of no kind gives up
   its cells and is not drawn.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/a416b8f3.md) describes it in full.
 
 ### What the rules refuse
 

@@ -84,7 +84,7 @@ kind transform the object.
   object that the rule refuses then throws `class Object` instead of the
   message.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/10fcaaa3.md) describes it in full.
 
 ### What the training pairs leave open
 

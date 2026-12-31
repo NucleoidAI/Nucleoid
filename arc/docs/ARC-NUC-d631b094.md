@@ -51,7 +51,7 @@ $Obj.y = 0
 ```
 
 `l3058` is a horizontal bar. The dataset was committed in `b9d6551`; the
-[README](../README.md#instruction-datasets) describes it in full.
+[dataset's page](datasets/d631b094.md) describes it in full.
 
 ### Gestalt review
 

@@ -88,7 +88,7 @@ checks what the kinds assume, and only then does the kind transform the object.
   cells. Both have to count the cells from an object down, and neither refuses
   any wrong description.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/1e0a9b12.md) describes it in full.
 
 ### What the rules refuse
 

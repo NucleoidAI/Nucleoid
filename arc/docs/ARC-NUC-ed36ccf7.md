@@ -83,7 +83,7 @@ The `x` and `y` rules each read the other's fixed anchor, a cycle that the
 accepted runtime before [NUC 85](../../docs/nuc-0085.md) rejected; NUC 85 lets
 such fixed-only cycles stand, so version 2 needs a runtime that includes it.
 The declarations carry no `#` comments, and the rules create no property. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/ed36ccf7.md) describes it in full.
 
 The caller checked the handoff against the declarative, higher-order, and
 gestalt requirements: each relation is stated once over every pattern, no

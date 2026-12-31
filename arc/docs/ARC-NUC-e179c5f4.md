@@ -81,7 +81,7 @@ kind transform the object.
 - **No quote.** The kinds are bare words, the class has no default, and nothing
   throws a message.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/e179c5f4.md) describes it in full.
 
 ### What the training pairs leave open
 

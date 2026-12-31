@@ -73,7 +73,7 @@ if $Object.kind is l7544:
 - **Transformation.** The cell's box grows by one cell on every side, and 5 is
   added to its color. The walls keep their state, so they need no case.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/54d9e175.md) describes it in full.
 The [dataset grammar](../arc.ebnf) already fits: all 1,733 programs of the 116
 datasets derive from it, and each of its 125 narrowings refuses at least one.
 

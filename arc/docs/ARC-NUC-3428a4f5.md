@@ -95,7 +95,7 @@ kind transform the object.
 - **Quotes.** One, the message of the check. Its bare spelling is a
   `SyntaxError`.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/3428a4f5.md) describes it in full.
 
 The [dataset grammar](../arc.ebnf) gained one form, a value `in` a range. So far
 it knew only `not in` a range. In `relational`, the two spellings now share one

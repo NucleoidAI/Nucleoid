@@ -86,7 +86,7 @@ kind transform the object.
   which the solver finds as well, and points that are described twice, which do
   no harm.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/d13f3404.md) describes it in full.
 
 ### What the rules refuse
 

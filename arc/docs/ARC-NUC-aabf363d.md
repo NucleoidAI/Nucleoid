@@ -76,7 +76,7 @@ kind transform the object.
 - **Quotes.** The message of the validation rule is the only one. Accepted
   Nucleoid cannot do without it.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/aabf363d.md) describes it in full.
 
 ### What the training pairs leave open
 

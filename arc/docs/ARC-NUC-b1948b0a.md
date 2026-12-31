@@ -84,7 +84,7 @@ the kind transform the object:
 - **Transformation.** The repainted region turns red. A region without one of
   the two colors stays `unknown` and is not drawn.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/b1948b0a.md) describes it in full.
 
 ### What the rules refuse
 

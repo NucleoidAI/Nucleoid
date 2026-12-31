@@ -91,7 +91,7 @@ applies to that kind, and only then does the kind transform the object.
 Of the eight ways to turn and mirror a picture, only the picture as it is stands
 in the middle of all three training outputs. Only the edge next to it, and no
 other row or column, fits each side of the margin in all of them. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/49d1d64f.md) describes it in full.
 
 ### What the rules refuse
 

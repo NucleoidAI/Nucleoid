@@ -96,7 +96,7 @@ Orientation stays 0: the point is symmetric and the figure is not turned, so
 `corner_colors`, not `orientation`, records where each color goes. The rules
 give the same states in reverse order and when they are declared after the
 instances. The declarations carry no `#` comments. The
-[README](../README.md#instruction-datasets) describes the dataset in full.
+[dataset's page](datasets/a9f96cdd.md) describes it in full.
 
 Each rule of an axis writes the filtered list out rather than storing it,
 because the stored form is circular in the accepted runtime: the worker's

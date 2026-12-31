@@ -70,7 +70,7 @@ mirrors a mosaic top to bottom, with columns in the place of rows.
 - **Validation.** None, because the rules assume nothing that a correctly
   measured object can break.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/67a3c6ac.md) describes it in full.
 
 ### What the training pairs leave open
 

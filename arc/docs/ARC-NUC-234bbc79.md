@@ -91,7 +91,7 @@ checks what the kinds assume, and only then does the kind transform the object.
   the whole piece has one color, and a line loses its head, which was its gray
   end.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/234bbc79.md) describes it in full.
 
 ### What the rules refuse
 

@@ -86,7 +86,7 @@ checks what the kinds assume, and only then does the kind transform the object.
   leave the row short. The rule refuses nothing where no object fits the canvas,
   so it spares the solver's synthesized copies.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/8e5a5113.md) describes it in full.
 
 ### What the rules refuse
 

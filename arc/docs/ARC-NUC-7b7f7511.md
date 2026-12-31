@@ -74,7 +74,7 @@ checks what the kinds assume, and only then does the kind transform the object.
 - **Transformation.** The tile that stays keeps its cells. Every other object
   gives up its own and is not drawn.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/7b7f7511.md) describes it in full.
 
 ### What the rules refuse
 

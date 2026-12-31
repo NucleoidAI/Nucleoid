@@ -69,8 +69,7 @@ The new tag `l6074` names a straight line of cells across the whole canvas,
 along the axis its orientation gives, so the rules state no length. Every line's
 box starts at the canvas origin, where the mosaic's box starts, so `x` and `y`
 stay unchanged. The rules create only `fill_color`, which is absent from input
-states. The [README](../README.md#instruction-datasets) describes the dataset in
-full.
+states. The [dataset's page](datasets/6e02f1e3.md) describes it in full.
 
 The worker started from the big picture, the whole mosaic as one figure, and
 stayed at that level. It rejected color regions as objects, because the output

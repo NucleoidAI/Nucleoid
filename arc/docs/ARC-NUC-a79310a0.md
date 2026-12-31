@@ -72,8 +72,8 @@ kind transform the object.
 
 The training pairs also fit a few other readings, such as moving the figure to
 the middle rows of its canvas. The rules take the plain step of one row, which
-assumes the least. The [README](../README.md#instruction-datasets) names the
-others and describes the dataset in full.
+assumes the least. The [README](../README.md#kinds) names the others, and the
+[dataset's page](datasets/a79310a0.md) describes it in full.
 
 ### What the rules refuse
 

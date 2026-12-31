@@ -88,7 +88,7 @@ from this puzzle's own training pairs.
 - **Validation.** There is no such rule, because an object that is measured
   correctly breaks no assumption of the others.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/67e8384a.md) describes it in full.
 
 ### What the worker compared
 

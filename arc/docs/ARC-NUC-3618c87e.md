@@ -90,7 +90,7 @@ what the kinds assume, and only then does the kind transform the object.
   each cap. A ground must be the only one on its canvas, because every ground
   gives up a cell to every cap.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/3618c87e.md) describes it in full.
 
 ### What the rules refuse
 

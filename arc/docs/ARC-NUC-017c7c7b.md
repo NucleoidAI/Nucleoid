@@ -69,8 +69,7 @@ others. `height` grows to one and a half times its first value, 9 rows,
 through the self-anchor of NUC 55. `x` and `y` stay at the box's top-left
 origin, and orientation is 0 in both states. `extension_direction` is absent
 from the input states. Like the other datasets, the declarations carry `#`
-comments. The [README](../README.md#instruction-datasets)
-describes the dataset in full.
+comments. The [dataset's page](datasets/017c7c7b.md) describes it in full.
 
 ### Version 2 and the hint
 

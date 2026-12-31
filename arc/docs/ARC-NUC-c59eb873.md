@@ -80,7 +80,7 @@ kind transform the object.
 - **Other objects.** They have the scale 0 and so no cell.
 - **Quotes.** None.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/c59eb873.md) describes it in full.
 
 ### What the training pairs leave open
 

@@ -88,7 +88,7 @@ kind transform the object.
 - **Quotes.** One, the message of the check. Without its quotes a refusal no
   longer says what is wrong.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/a65b410d.md) describes it in full.
 
 The [dataset grammar](../arc.ebnf) already fits. All 1,700 programs of the 115
 datasets derive from it, and each of its 125 narrowings refuses at least one of

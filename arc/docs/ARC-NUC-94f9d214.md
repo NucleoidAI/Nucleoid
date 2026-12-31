@@ -94,7 +94,7 @@ checks what the kinds assume, and only then does the kind transform the object.
   rule refuses nothing on a grid with an odd number of rows, which has no two
   halves, so it spares the solver's synthesized copies.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/94f9d214.md) describes it in full.
 
 ### What the rules refuse
 

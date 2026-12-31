@@ -87,7 +87,7 @@ kind transform the object.
 - **Quotes.** One, the message of the check. Its bare spelling is a
   `SyntaxError`.
 
-The [README](../README.md#instruction-datasets) describes the dataset in full.
+The [dataset's page](datasets/75b8110e.md) describes it in full.
 
 ### What the training pairs leave open
 

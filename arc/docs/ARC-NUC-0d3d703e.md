@@ -68,8 +68,8 @@ reads only its own parameter and the stripe, and the `@first` anchors read the
 input color because the rule rewrites `color` itself. The rule creates no
 property and leaves `x`, `y`, `orientation`, and the tag unchanged, so input
 and output states share the same keys. The declarations carry `#` comments,
-as the other datasets do. The [README](../README.md#instruction-datasets)
-describes the dataset in full.
+as the other datasets do. The [dataset's page](datasets/0d3d703e.md) describes
+it in full.
 
 The worker started from the big picture: each grid is three stripes side by
 side, the figures seen first, and the whole grid changes only their colors. It

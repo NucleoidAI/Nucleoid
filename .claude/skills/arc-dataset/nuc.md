@@ -186,13 +186,13 @@ push it:
   metadata under the
   [shared rejection workflow](../../rules/proposals.instructions.md#record-rejected-outcomes-caller-only).
 - **Rejected or Blocked:** the dataset depends on an unaccepted feature, so
-  move the round's own `dataset_path` and its README entry from the
-  primary checkout into the session workspace. Restore any pre-existing
-  dataset and entry saved before replacement, without overwriting later
-  unrelated changes. If this round added the puzzle's reporting-list entry,
-  remove only that entry when withdrawing the dataset. If it set the solver's
-  default puzzle, restore the recorded previous value unless a later change
-  replaced it. Preserve pre-existing entries, other datasets, genesis files,
+  move the round's own `dataset_path` and its page from the primary checkout
+  into the session workspace. Restore any pre-existing dataset and page saved
+  before replacement, without overwriting later unrelated changes. If this round
+  added the puzzle's reporting-list entry, remove only that entry when
+  withdrawing the dataset. If it set the solver's default puzzle, restore the
+  recorded previous value unless a later change replaced it. Preserve
+  pre-existing entries, other datasets, genesis files,
   and unrelated workflow changes. Then regenerate `arc/dataset.pdf` with
   `bun --no-env-file run dataset:pdf`, so it no longer shows the withdrawn
   dataset. Keep the candidate isolated.
@@ -200,7 +200,7 @@ push it:
 Those caller steps push the requested NUC's allocation and outcome commits
 right after each, pulling first, under the
 [git synchronization policy](../../rules/git.instructions.md). Those commits
-hold only the NUC's own records and integration; the dataset, README,
+hold only the NUC's own records and integration; the dataset, page, README,
 dataset PDF, reporting-list, solver-default, and progress-record changes wait
 for the round's [own commit](SKILL.md#commit-and-push) at its end. Never change
 project versions.

@@ -117,9 +117,11 @@ in `agentic/agent/`, the agent's instructions and its model settings, changes,
 and neither does any setting in `agentic/arc.config.json` except the solver's
 default puzzle, which the [run step](#run-the-puzzle) sets. Orchestrate the
 approach between the `arc-dataset` agent and `/nuc-proposal` alone. In `arc/`,
-only six things change: the puzzle's dataset and its README entry, both
-written by that agent, the dataset PDF `arc/dataset.pdf`, which it regenerates
-with `bun --no-env-file run dataset:pdf`, that default, the
+only seven things change: the puzzle's dataset and its page in
+`arc/docs/datasets/`, both written by that agent, the sentences of
+`arc/README.md` that the dataset makes untrue, the dataset PDF
+`arc/dataset.pdf`, which it regenerates with
+`bun --no-env-file run dataset:pdf`, that default, the
 [dataset grammar](#keep-the-dataset-grammar) `arc/arc.ebnf`, and the puzzle's
 [progress record](#document-the-progress) in `arc/docs/`. A NUC candidate
 changes nothing there. When the solver would need a change, finish the process
@@ -196,7 +198,7 @@ beyond them. The message names only what the agent cannot know:
 The handoff contains one `dataset_path`, `dataset.<puzzle-id>.json`, with the
 exact original training pairs in order, followed by the puzzle's test pairs.
 Track that path and source puzzle. Before an authorized replacement, preserve
-the previous dataset and README entry in the session workspace. If the
+the previous dataset and its page in the session workspace. If the
 handoff used external staging, integrate the verified single file before the
 run, confirm the loader includes it among all JSON instruction datasets, and
 regenerate `arc/dataset.pdf` with `bun --no-env-file run dataset:pdf` in `arc/`.
@@ -434,8 +436,8 @@ existing records, such as `arc/docs/ARC-NUC-1e0a9b12.md`:
   dataset's history. When no dataset was kept, say so under **World model**
   and give the level the handoff proposed.
 - `Dataset`: the objects, their properties, and the rules in a `nuc` block,
-  linking the dataset's README entry for the rest. When the round
-  replaced a dataset, say what changed and why, such as the user's hint.
+  linking the dataset's page, `datasets/<puzzle-id>.md`, for the rest. When the
+  round replaced a dataset, say what changed and why, such as the user's hint.
   Name any form the round added to or removed from the
   [dataset grammar](#keep-the-dataset-grammar).
 - For a requested NUC, a [`Decision` section](nuc.md#add-the-nuc-to-the-record-and-the-report).
@@ -468,14 +470,15 @@ round's changes over into the next round's commit.
    A conflict on the solver's default puzzle keeps the value the working tree
    held before the pull: this round's puzzle ID, or a later session's.
 2. Stage, by explicit path, only what this round changed and kept in the
-   primary checkout: `arc/dataset/dataset.<puzzle-id>.json`, the agent's changes
-   to `arc/README.md`, its entry in `.github/workflows/arc.yml`, the default
+   primary checkout: `arc/dataset/dataset.<puzzle-id>.json`,
+   `arc/docs/datasets/<puzzle-id>.md`, the agent's changes to `arc/README.md`,
+   its entry in `.github/workflows/arc.yml`, the default
    puzzle in `arc/agentic/arc.config.json` while it names this puzzle,
    `arc/arc.ebnf` when the [grammar step](#keep-the-dataset-grammar) changed it,
    `arc/dataset.pdf`,
    regenerated with `bun --no-env-file run dataset:pdf` right before staging,
-   and `arc/docs/ARC-NUC-<puzzle-id>.md`. A withdrawn dataset, and the README
-   and workflow entries withdrawn with it, stay out. The PDF shows every dataset,
+   and `arc/docs/ARC-NUC-<puzzle-id>.md`. A withdrawn dataset, and the page and
+   workflow entry withdrawn with it, stay out. The PDF shows every dataset,
    so when `arc/dataset/` also holds dataset changes this commit leaves out, such
    as another session's, leave the PDF out and report it. When a path also holds
    changes this round did not make, such as the pre-existing changes
