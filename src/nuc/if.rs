@@ -4,9 +4,10 @@
 use indexmap::IndexSet;
 
 use crate::error::Result;
-use crate::graph::{NodeKey, NodeKind};
-use crate::lang::ast::{Expr, Stmt};
+use crate::graph::{NodeKey, NodeKind, conditional_name};
+use crate::lang::ast::{Expr, Stmt, conditional_class_reference};
 use crate::lang::evaluation::{Flow, Observed, TrackingMode};
+use crate::nuc::place::{self, Earlier, Placement};
 use crate::nuc::{Nuc, Outcome};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
@@ -20,6 +21,13 @@ pub struct If {
     pub alternate: Option<Box<Stmt>>,
     key: Option<NodeKey>,
     instance: Option<ObjectId>,
+    class: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Identity<'rule> {
+    condition: &'rule Expr,
+    class: Option<&'rule str>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -37,6 +45,7 @@ impl If {
             alternate,
             key: None,
             instance: None,
+            class: None,
         }
     }
 
@@ -45,12 +54,37 @@ impl If {
     pub fn before(&mut self, runtime: &mut Runtime, scope: &mut Scope) -> Result<()> {
         // A condition kept on a class is re-run per instance and is not frozen,
         // so leave it alone until that is ruled out.
-        if runtime.class_reference(&self.statement(), scope).is_some() {
+        if self.declaring_class(runtime, scope).is_some() {
             return Ok(());
         }
 
-        self.condition = runtime.freeze(&self.condition, scope)?;
+        if self.class.is_none() && !runtime.is_imperative() {
+            self.class = self.governing_class(runtime, scope).map(str::to_owned);
+        }
+
+        let frozen = runtime.freeze(&self.condition, scope)?;
+        if self.key.is_some() && !place::same_condition(&frozen, &self.condition) {
+            self.key = None;
+        }
+        self.condition = frozen;
         Ok(())
+    }
+
+    fn mentioned_class(&self) -> Option<&str> {
+        conditional_class_reference(&self.condition, &self.consequent, self.alternate.as_deref())
+    }
+
+    fn declaring_class(&self, runtime: &Runtime, scope: &Scope) -> Option<&str> {
+        if scope.instance().is_some() {
+            return None;
+        }
+        self.mentioned_class()
+            .filter(|class| runtime.state.has_class(class))
+    }
+
+    fn governing_class(&self, runtime: &Runtime, scope: &Scope) -> Option<&str> {
+        let instance = scope.instance()?;
+        governing(self.mentioned_class(), runtime, instance)
     }
 
     fn statement(&self) -> Stmt {
@@ -62,19 +96,16 @@ impl If {
     }
 
     pub fn run(&mut self, runtime: &mut Runtime, scope: &mut Scope) -> Result<Outcome> {
-        let statement = self.statement();
-
-        if let Some(class) = runtime.class_reference(&statement, scope) {
-            let key = DeclarationKey::conditional(&self.condition);
-            runtime.declare_on_class(&class, key, statement, scope)?;
+        if let Some(class) = self.declaring_class(runtime, scope) {
+            let key = self.declaration_beside(runtime, class);
+            runtime.declare_on_class(class, key, self.statement(), scope)?;
             return Ok(Outcome::null());
         }
 
         self.instance = scope.instance().cloned();
-        self.key = Some(NodeKey::conditional(
-            &self.condition,
-            self.instance.as_ref(),
-        ));
+        if self.key.is_none() && !runtime.is_imperative() {
+            self.key = Some(self.take_place(runtime));
+        }
 
         let (flow, dependencies) = runtime.with_tracking(TrackingMode::Inherited, |runtime| {
             runtime.carry_out_whole(|runtime| self.branch(runtime, scope))
@@ -148,4 +179,95 @@ impl If {
             observed,
         )
     }
+
+    #[must_use]
+    pub(crate) fn identity(&self) -> Identity<'_> {
+        Identity {
+            condition: &self.condition,
+            class: self.class.as_deref(),
+        }
+    }
+
+    fn declaration_beside(&self, runtime: &Runtime, class: &str) -> DeclarationKey {
+        runtime.declaration_key(class, &conditional_name(&self.condition), |declared| {
+            matches!(declared, Stmt::If { condition, .. }
+                if place::same_condition(condition, &self.condition))
+        })
+    }
+
+    fn take_place(&self, runtime: &mut Runtime) -> NodeKey {
+        let place = self
+            .identity()
+            .place_beside(runtime, self.instance.as_ref());
+        for key in &place.superseded {
+            runtime.remove_node(key);
+        }
+        place.key
+    }
+}
+
+impl<'rule> Identity<'rule> {
+    #[must_use]
+    pub(crate) fn written(
+        statement: &'rule Stmt,
+        runtime: &Runtime,
+        instance: &ObjectId,
+    ) -> Option<Self> {
+        let Stmt::If {
+            condition,
+            consequent,
+            alternate,
+        } = statement
+        else {
+            return None;
+        };
+        let mentioned = conditional_class_reference(condition, consequent, alternate.as_deref());
+        Some(Identity {
+            condition,
+            class: governing(mentioned, runtime, instance),
+        })
+    }
+
+    #[must_use]
+    pub(crate) fn key_at(self, runtime: &Runtime, instance: &ObjectId) -> NodeKey {
+        self.place_beside(runtime, Some(instance)).key
+    }
+
+    fn place_beside(self, runtime: &Runtime, instance: Option<&ObjectId>) -> Placement {
+        runtime.find_place(&conditional_name(self.condition), instance, |rule| {
+            self.judge(rule, runtime, instance)
+        })
+    }
+
+    fn judge(self, rule: &Nuc, runtime: &Runtime, instance: Option<&ObjectId>) -> Earlier {
+        let Nuc::If(rule) = rule else {
+            return Earlier::Kept;
+        };
+        let earlier = rule.identity();
+        if earlier.is_left_over(runtime, instance) {
+            Earlier::Superseded
+        } else if !place::same_condition(self.condition, earlier.condition) {
+            Earlier::Kept
+        } else if self.class == earlier.class {
+            Earlier::Restated
+        } else if self.class.is_some() && earlier.class.is_some() {
+            Earlier::Kept
+        } else {
+            Earlier::Superseded
+        }
+    }
+
+    fn is_left_over(self, runtime: &Runtime, instance: Option<&ObjectId>) -> bool {
+        self.class
+            .zip(instance)
+            .is_some_and(|(class, instance)| !runtime.state.is_instance_of(instance, class))
+    }
+}
+
+fn governing<'s>(
+    mentioned: Option<&'s str>,
+    runtime: &Runtime,
+    instance: &ObjectId,
+) -> Option<&'s str> {
+    mentioned.filter(|class| runtime.state.is_instance_of(instance, class))
 }

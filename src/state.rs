@@ -7,7 +7,7 @@ use indexmap::{IndexMap, IndexSet};
 use std::fmt;
 use std::sync::Arc;
 
-use crate::graph::event_name;
+use crate::graph::{conditional_name, numbered};
 use crate::history::{History, HistoryKey};
 use crate::lang::ast::VersionSelector;
 use crate::lang::ast::generator::generate_all;
@@ -34,12 +34,12 @@ impl DeclarationKey {
     /// `if(this.age>18)`.
     #[must_use]
     pub fn conditional(condition: &Expr) -> Self {
-        DeclarationKey(format!("if({condition})"))
+        DeclarationKey(conditional_name(condition))
     }
 
     #[must_use]
-    pub(crate) fn event(condition: &Expr, ordinal: usize) -> Self {
-        DeclarationKey(event_name(condition, ordinal))
+    pub(crate) fn numbered(name: &str, ordinal: usize) -> Self {
+        DeclarationKey(numbered(name, ordinal))
     }
 
     /// A block of statements, keyed by their source.
@@ -228,6 +228,19 @@ impl State {
 
     pub fn classes(&self) -> impl Iterator<Item = &ClassData> {
         self.classes.values()
+    }
+
+    #[must_use]
+    pub(crate) fn class_of(&self, instance: &ObjectId) -> Option<&ClassData> {
+        self.object(instance)
+            .and_then(|object| object.class.as_ref())
+            .and_then(|name| self.class(name))
+    }
+
+    #[must_use]
+    pub(crate) fn is_instance_of(&self, instance: &ObjectId, class: &str) -> bool {
+        self.lineage(self.class_of(instance))
+            .any(|data| data.name == class)
     }
 
     pub(crate) fn lineage<'s>(

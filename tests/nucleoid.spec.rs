@@ -23824,6 +23824,86 @@ try: gold.debt += 140 catch: gold.debt += 120
 # return: [180,225]"#);
 }
 
+/// Nucleoid keeps two if rules whose conditions differ only in parentheses
+#[rustfmt::skip]
+#[test]
+fn keeps_two_if_rules_whose_conditions_differ_only_in_parentheses() {
+    let mut run = runner();
+    run("rain = false");
+    run("snow = false");
+    run("night = false");
+    run(r#"road = "dry""#);
+    run(r#"wipers = "off""#);
+    run(r#"if (rain or snow) and night: road = "icy""#);
+    run(r#"if rain or snow and night: wipers = "on""#);
+    run("rain = true");
+    assert_eq!(run("[road, wipers]"), serde_json::json!(["dry", "on"]));
+    run("night = true");
+    run(r#"[road, wipers]
+
+# return: ["icy","on"]"#);
+}
+
+/// Nucleoid keeps two limits whose conditions differ only inside an arrow function
+#[rustfmt::skip]
+#[test]
+fn keeps_two_limits_whose_conditions_differ_only_inside_an_arrow_function() {
+    let mut run = runner();
+    run(r#"class Room
+if Room.some(r -> r.temp > 90): throw "too hot"
+if Room.some(r -> r.temp < -40): throw "too cold"
+attic = Room(temp=20)
+said = []
+try: attic.temp = 135
+catch limit: said.push(limit)
+try: attic.temp = -60
+catch limit: said.push(limit)
+assert(attic.temp, 20)
+said
+# return: ["too hot","too cold"]"#);
+}
+
+/// Nucleoid applies a rule for a class and one for its subclass with the same condition
+#[rustfmt::skip]
+#[test]
+fn applies_a_rule_for_a_class_and_one_for_its_subclass_with_the_same_condition() {
+    let mut run = runner();
+    run(r#"season = "summer""#);
+    run("class Vehicle");
+    run("class Truck extends Vehicle");
+    run("car = Vehicle()");
+    run(r#"if season == "winter": $Vehicle.tires = "winter""#);
+    run(r#"if season == "winter": $Truck.chains = true"#);
+    run("truck = Truck()");
+    run(r#"season = "winter""#);
+    {
+        let actual = run("[car.tires, car.chains]");
+        let expected = run(r#"(["winter", undefined])"#);
+        assert_eq!(actual, expected);
+    }
+    run(r#"[truck.tires, truck.chains]
+
+# return: ["winter",true]"#);
+}
+
+/// Nucleoid replaces an if rule when the same condition is stated again
+#[rustfmt::skip]
+#[test]
+fn replaces_an_if_rule_when_the_same_condition_is_stated_again() {
+    let mut run = runner();
+    run("temps = [20]");
+    run("slow = false");
+    run("fast = false");
+    run("heater = false");
+    run("if temps.some(t -> t > 30): slow = true");
+    run("if temps.some(t -> t < 10): heater = true");
+    run("if temps.some(t -> t > 30): fast = true");
+    run("temps = [35, 5]");
+    run(r#"[slow, fast, heater]
+
+# return: [false,true,true]"#);
+}
+
 /// Nucleoid gathers touching cells into shapes with clusters
 #[rustfmt::skip]
 #[test]

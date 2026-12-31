@@ -59,7 +59,8 @@ use std::sync::Arc;
 
 use crate::reasoning::Stage;
 pub(crate) use analysis::{
-    collect_assigned_names, collect_read_roots, find_class_reference_statement,
+    collect_assigned_names, collect_read_roots, conditional_class_reference,
+    find_class_reference_statement,
 };
 pub(crate) use refutation::{Binding, Decision};
 pub(crate) use together::{excluded, refusal};

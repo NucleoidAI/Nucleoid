@@ -49,6 +49,7 @@ pub mod r#while;
 
 mod filing;
 mod guarded_value_assign;
+mod place;
 mod search;
 
 use indexmap::IndexSet;

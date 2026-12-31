@@ -2804,6 +2804,22 @@ for loan in Loan: loan.left -= 7
 [reminders, novel.left]
 # return: [["atlas","novel"],0]
 ---
+# Nucleoid lifts one of two limits that look alike
+
+class Tank
+if Tank.some(t -> t.level > 90): throw "too full"
+if Tank.some(t -> t.level < 10): throw "too empty"
+north = Tank(level=50)
+said = []
+try: north.level = 95
+catch limit: said.push(limit)
+if Tank.some(t -> t.level > 90): pass
+north.level = 95
+try: north.level = 5
+catch limit: said.push(limit)
+[north.level, said]
+# return: [95,["too full","too empty"]]
+---
 # Nucleoid links people through parents and friends into circles with clusters
 
 class Person

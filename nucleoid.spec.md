@@ -14548,6 +14548,61 @@ t.promote(bob)
   one example each in `FEATURES.md` and `docs/examples.md` specify the
   executable behavior. `tests/event_rules.rs` executes the rest.
 
+## Look-alike if rules
+
+- [NUC 295](docs/nuc-0295.md) adds no syntax. It says which earlier rule a
+  standing `if` replaces, and how the graph names rules that look alike there.
+- **One rule for each condition and class.** A standing `if` replaces an earlier
+  one with the same condition when both stand for the same class, or both for
+  the model as a whole. It takes its place behind the others. Every other `if`
+  is a rule of its own, however alike the two conditions look.
+  - A rule whose branch changes nothing retires the earlier one in this way.
+    `if CONDITION: pass` is enough for a rule of the model as a whole, and for a
+    rule whose condition names its class.
+  - Where only the branch names the class, as in `if on: $Vehicle.tires = 1`,
+    the statement `if on: pass` names no class. It is a rule of the model, and
+    the class keeps its own. `if on: $Vehicle.tires` retires the rule of the
+    class, because its branch names the class and changes nothing.
+- **The same condition** is the same expression. Layout, needless parentheses
+  and the spelling of an operator make no difference, so `a > 5 and not b` and
+  `(a > 5) && !b` are one condition. `a - (b - c) > 0` and `a - b - c > 0` are
+  two. An arrow function counts with its parameters and its body, so
+  `xs.some(x -> x > 5)`, `xs.some(x -> x > 6)` and `xs.some(y -> y > 5)` are
+  three conditions. The filter of a comprehension counts in the same way.
+  - Where a rule keeps the value that a `.value` read had, that value counts. So
+    `if x > limit.value: ...` is another rule once `limit` has changed.
+  - An instance takes up a rule of its class with the values of that moment.
+    When two rules of one class come to the same condition there, the instance
+    keeps the later one.
+- **Class and subclass.** A rule that mentions `$Class` stands for every
+  instance of the class and of its subclasses. Stated before its class is
+  defined, it stands for the model as a whole. A rule for a class and one for
+  its subclass are two rules, also with the same condition, and an instance of
+  the subclass follows both. A new instance takes up the rules of the upper
+  class first, so where both rules set one property, that of the subclass holds.
+  An instance that exists already takes up each rule when it is stated.
+- **Names.** The graph names a rule by its condition as it renders, such as
+  `if(a-b-c>0)` and, at an instance, `if($Room.hot)@attic`. That text leaves out
+  most parentheses and shows every arrow function as `function()`. The first of
+  several rules that render alike keeps this name. The next ones add a number,
+  as event rules do: `if(a-b-c>0)#2`, and
+  `if($Room.temps.some(function()))#2@attic`. The numbers follow the order in
+  which the model, or each instance for itself, takes the rules up. A rule that
+  is stated again keeps its name. `--graph`, `--dot`, `why`, `affects`, `model`
+  and `--error-trace` use these names.
+- **Unchanged.** What a rule does, what it depends on, what an error undoes and
+  how many steps it takes stay as they are for every `if`, and a program without
+  two such rules stays as it is altogether. A standing block is still found
+  again by its text, so of two blocks that render alike the second replaces the
+  first.
+- The four specification cases beginning
+  `Nucleoid keeps two if rules whose conditions differ only in parentheses`
+  through
+  `Nucleoid replaces an if rule when the same condition is stated again`, the
+  reference case `Nucleoid lifts one of two limits that look alike`, and one
+  example in `FEATURES.md` specify the executable behavior.
+  `tests/conditional_identity.rs` executes the rest.
+
 ## Growing lists and texts
 
 - [NUC 292](docs/nuc-0292.md) adds no syntax and no name. It says what a list or
@@ -39323,6 +39378,71 @@ visa.debt += 30
 try: gold.debt += 140 catch: gold.debt += 120
 [visa.debt, gold.debt]
 # return: [180,225]
+
+---
+
+# Nucleoid keeps two if rules whose conditions differ only in parentheses
+
+rain = false
+snow = false
+night = false
+road = "dry"
+wipers = "off"
+if (rain or snow) and night: road = "icy"
+if rain or snow and night: wipers = "on"
+rain = true
+assert([road, wipers], ["dry", "on"])
+night = true
+[road, wipers]
+# return: ["icy","on"]
+
+---
+
+# Nucleoid keeps two limits whose conditions differ only inside an arrow function
+
+class Room
+if Room.some(r -> r.temp > 90): throw "too hot"
+if Room.some(r -> r.temp < -40): throw "too cold"
+attic = Room(temp=20)
+said = []
+try: attic.temp = 135
+catch limit: said.push(limit)
+try: attic.temp = -60
+catch limit: said.push(limit)
+assert(attic.temp, 20)
+said
+# return: ["too hot","too cold"]
+
+---
+
+# Nucleoid applies a rule for a class and one for its subclass with the same condition
+
+season = "summer"
+class Vehicle
+class Truck extends Vehicle
+car = Vehicle()
+if season == "winter": $Vehicle.tires = "winter"
+if season == "winter": $Truck.chains = true
+truck = Truck()
+season = "winter"
+assert([car.tires, car.chains], ["winter", undefined])
+[truck.tires, truck.chains]
+# return: ["winter",true]
+
+---
+
+# Nucleoid replaces an if rule when the same condition is stated again
+
+temps = [20]
+slow = false
+fast = false
+heater = false
+if temps.some(t -> t > 30): slow = true
+if temps.some(t -> t < 10): heater = true
+if temps.some(t -> t > 30): fast = true
+temps = [35, 5]
+[slow, fast, heater]
+# return: [false,true,true]
 
 ---
 

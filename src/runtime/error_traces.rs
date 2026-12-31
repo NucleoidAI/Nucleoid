@@ -10,6 +10,7 @@ use crate::error::Result;
 use crate::graph::NodeKey;
 use crate::lang::ast::{Expr, Stmt};
 use crate::nuc::Nuc;
+use crate::nuc::r#if::Identity;
 use crate::runtime::Runtime;
 use crate::scope::Scope;
 use crate::stack::Fact;
@@ -65,7 +66,7 @@ pub(crate) enum Occasion {
 #[derive(Debug, Clone, Copy)]
 enum Applied<'rule> {
     Property(&'rule str, &'rule Expr),
-    If(&'rule Expr),
+    If(Identity<'rule>),
     When(&'rule Expr),
     Block(&'rule [Stmt]),
 }
@@ -110,13 +111,13 @@ impl ErrorTraces {
 
 impl<'rule> Applied<'rule> {
     #[must_use]
-    fn written(statement: &'rule Stmt) -> Option<Self> {
+    fn written(statement: &'rule Stmt, runtime: &Runtime, instance: &ObjectId) -> Option<Self> {
         match statement {
             Stmt::Assign {
                 target: Expr::Member { property, .. },
                 value,
             } => Some(Applied::Property(property, value)),
-            Stmt::If { condition, .. } => Some(Applied::If(condition)),
+            Stmt::If { .. } => Identity::written(statement, runtime, instance).map(Applied::If),
             Stmt::When { condition, .. } => Some(Applied::When(condition)),
             Stmt::Block(statements) => Some(Applied::Block(statements)),
             _ => None,
@@ -127,7 +128,7 @@ impl<'rule> Applied<'rule> {
     fn prepared(nuc: &'rule Nuc) -> Option<Self> {
         match nuc {
             Nuc::Property(property) => Some(Applied::Property(&property.name, &property.value)),
-            Nuc::If(standing) => Some(Applied::If(&standing.condition)),
+            Nuc::If(rule) => Some(Applied::If(rule.identity())),
             Nuc::Block(block) => Some(Applied::Block(&block.statements)),
             _ => None,
         }
@@ -200,7 +201,7 @@ impl Runtime {
         if !self.traces.enabled {
             return None;
         }
-        let applied = Applied::written(statement)?;
+        let applied = Applied::written(statement, self, instance)?;
         Some(self.enter_application(applied, instance, occasion))
     }
 
@@ -231,8 +232,8 @@ impl Runtime {
                 NodeKey::property(instance, name),
                 Some(self.property_rule(instance, name, value)),
             ),
-            Applied::If(condition) => (NodeKey::conditional(condition, Some(instance)), None),
-            Applied::When(condition) => (NodeKey::event(condition, 1, Some(instance)), None),
+            Applied::If(rule) => (rule.key_at(self, instance), None),
+            Applied::When(condition) => (NodeKey::event(condition, Some(instance)), None),
             Applied::Block(statements) => (NodeKey::block(statements, Some(instance)), None),
         };
         let text = text.as_deref().unwrap_or(node.as_str());

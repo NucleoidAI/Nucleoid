@@ -302,7 +302,7 @@ pub(crate) fn collect_read_roots(
 }
 
 /// The first `$Class` a statement mentions, anywhere inside it.
-pub(crate) fn find_class_reference_statement(statement: &Stmt, found: &mut Option<String>) {
+pub(crate) fn find_class_reference_statement<'s>(statement: &'s Stmt, found: &mut Option<&'s str>) {
     if found.is_some() {
         return;
     }
@@ -323,15 +323,7 @@ pub(crate) fn find_class_reference_statement(statement: &Stmt, found: &mut Optio
             condition,
             consequent,
             alternate,
-        } => {
-            take(found, condition);
-            for child in consequent {
-                find_class_reference_statement(child, found);
-            }
-            if let Some(alternate) = alternate {
-                find_class_reference_statement(alternate, found);
-            }
-        }
+        } => *found = conditional_class_reference(condition, consequent, alternate.as_deref()),
         Stmt::When { condition, body } => {
             take(found, condition);
             for child in body {
@@ -362,8 +354,21 @@ pub(crate) fn find_class_reference_statement(statement: &Stmt, found: &mut Optio
     }
 }
 
-fn take(found: &mut Option<String>, expression: &Expr) {
+#[must_use]
+pub(crate) fn conditional_class_reference<'s>(
+    condition: &'s Expr,
+    consequent: &'s [Stmt],
+    alternate: Option<&'s Stmt>,
+) -> Option<&'s str> {
+    let mut found = Expression::new(condition).mentioned_class();
+    for child in consequent.iter().chain(alternate) {
+        find_class_reference_statement(child, &mut found);
+    }
+    found
+}
+
+fn take<'e>(found: &mut Option<&'e str>, expression: &'e Expr) {
     if found.is_none() {
-        *found = Expression::new(expression).class_reference();
+        *found = Expression::new(expression).mentioned_class();
     }
 }

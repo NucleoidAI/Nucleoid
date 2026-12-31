@@ -2665,6 +2665,38 @@ for room in Room: room.temp += 3
   of `hall` would start three times. Use `if` for what always holds, and `when`
   for what happens. See the [root contract](nucleoid.spec.md#event-rules).
 
+## Look-alike if rules
+
+**Two limits keep wrong readings out of the log of a thermometer**
+
+```nuc
+class Thermometer
+if $Thermometer.log.some(t -> t > 60): throw "too high"
+if $Thermometer.log.some(t -> t < -40): throw "too low"
+attic = Thermometer(log=[21])
+said = []
+def note(reading):
+    try: attic.log.push(reading)
+    catch limit: said.push(limit)
+note(135)
+note(-99)
+note(23)
+[attic.log, said]
+# return: [[21,23],["too high","too low"]]
+```
+
+- [NUC 295](docs/nuc-0295.md) makes sure that both limits hold. Their conditions
+  look alike in the graph, which shows each arrow function as `function()`, but
+  they are two conditions, so they are two rules.
+- An `if` rule stands for its condition and its class. Stated again with the
+  same condition, it replaces the earlier rule, so
+  `if $Thermometer.log.some(t -> t > 60): pass` lifts the first limit.
+- A rule for a class and one for its subclass are two rules, also with the same
+  condition. An instance of the subclass follows both.
+- In the graph the second limit is
+  `if($Thermometer.log.some(function()))#2@attic`. See the
+  [root contract](nucleoid.spec.md#look-alike-if-rules).
+
 ## List and population clusters
 
 **Clusters join the flights that connect**

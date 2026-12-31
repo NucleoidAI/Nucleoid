@@ -586,7 +586,7 @@ if rows.some(.[k - 1]):
             .filter(|key| key.starts_with("if("))
             .count()
     };
-    assert_eq!((conditions(&lambdas), conditions(&selectors)), (1, 2));
+    assert_eq!((conditions(&lambdas), conditions(&selectors)), (2, 2));
 }
 
 #[test]

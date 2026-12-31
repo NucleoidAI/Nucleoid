@@ -17,8 +17,8 @@ pub(crate) use exchange::ShapePlace;
 ///
 /// Variables and functions use their own name, properties use
 /// `<object id>.<property>`, a class uses `$<name>`, and control-flow
-/// statements use their rendered source, qualified by the instance whose rules
-/// they belong to.
+/// statements use their rendered source, numbered from the second rule that
+/// renders alike and qualified by the instance whose rules they belong to.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct NodeKey(String);
 
@@ -57,12 +57,17 @@ impl NodeKey {
     /// belongs to one instance.
     #[must_use]
     pub fn conditional(condition: &Expr, instance: Option<&ObjectId>) -> Self {
-        NodeKey(qualify(format!("if({condition})"), instance))
+        NodeKey(qualify(conditional_name(condition), instance))
     }
 
     #[must_use]
-    pub(crate) fn event(condition: &Expr, ordinal: usize, instance: Option<&ObjectId>) -> Self {
-        NodeKey(qualify(event_name(condition, ordinal), instance))
+    pub(crate) fn event(condition: &Expr, instance: Option<&ObjectId>) -> Self {
+        NodeKey(qualify(event_name(condition), instance))
+    }
+
+    #[must_use]
+    pub(crate) fn numbered(name: &str, ordinal: usize, instance: Option<&ObjectId>) -> Self {
+        NodeKey(qualify(numbered(name, ordinal), instance))
     }
 
     /// A standing block, keyed by the source of its statements.
@@ -86,10 +91,20 @@ impl NodeKey {
 }
 
 #[must_use]
-pub(crate) fn event_name(condition: &Expr, ordinal: usize) -> String {
+pub(crate) fn conditional_name(condition: &Expr) -> String {
+    format!("if({condition})")
+}
+
+#[must_use]
+pub(crate) fn event_name(condition: &Expr) -> String {
+    format!("when({condition})")
+}
+
+#[must_use]
+pub(crate) fn numbered(name: &str, ordinal: usize) -> String {
     match ordinal {
-        0 | 1 => format!("when({condition})"),
-        _ => format!("when({condition})#{ordinal}"),
+        0 | 1 => name.to_owned(),
+        _ => format!("{name}#{ordinal}"),
     }
 }
 

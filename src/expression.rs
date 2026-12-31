@@ -72,6 +72,11 @@ impl<'a> Expression<'a> {
     /// The first `$Class` this expression mentions, if any.
     #[must_use]
     pub fn class_reference(&self) -> Option<String> {
+        self.mentioned_class().map(str::to_owned)
+    }
+
+    #[must_use]
+    pub(crate) fn mentioned_class(&self) -> Option<&'a str> {
         let mut found = None;
         class_reference(self.node, &mut found);
         found
@@ -261,13 +266,13 @@ fn bound_roots(
     );
 }
 
-fn class_reference(expression: &Expr, found: &mut Option<String>) {
+fn class_reference<'e>(expression: &'e Expr, found: &mut Option<&'e str>) {
     if found.is_some() {
         return;
     }
 
     match expression {
-        Expr::ClassRef(name) => *found = Some(name.clone()),
+        Expr::ClassRef(name) => *found = Some(name),
         // A rule written as a lambda still states something about the type, so
         // unlike `roots` this does look inside one.
         Expr::Function(function) => {

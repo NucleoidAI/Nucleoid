@@ -140,7 +140,9 @@ impl Runtime {
         let mut found = None;
         find_class_reference_statement(statement, &mut found);
 
-        found.filter(|name| self.state.has_class(name))
+        found
+            .filter(|name| self.state.has_class(name))
+            .map(str::to_owned)
     }
 
     /// Keeps a statement on the class and hands it to every instance there
@@ -245,14 +247,9 @@ impl Runtime {
         instance: &ObjectId,
         property: &str,
     ) -> bool {
-        let start = self
-            .state
-            .object(instance)
-            .and_then(|object| object.class.as_ref())
-            .and_then(|name| self.state.class(name));
         let mut overridden = false;
 
-        for data in self.state.lineage(start) {
+        for data in self.state.lineage(self.state.class_of(instance)) {
             if data.name == class {
                 return overridden;
             }

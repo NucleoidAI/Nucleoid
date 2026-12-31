@@ -1,13 +1,14 @@
 use std::mem;
 use std::sync::Arc;
 
-use indexmap::{IndexMap, IndexSet};
+use indexmap::IndexSet;
 
 use crate::error::{Error, Result};
-use crate::graph::{NodeKey, NodeKind};
+use crate::graph::{NodeKey, NodeKind, event_name};
 use crate::lang::ast::{EVENT_PLACE, Expr, Stmt, find_class_reference_statement};
 use crate::lang::evaluation::TrackingMode;
 use crate::nuc::r#if::If;
+use crate::nuc::place::Earlier;
 use crate::nuc::{Nuc, Outcome};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
@@ -224,51 +225,25 @@ impl Runtime {
         class: Option<&str>,
         instance: Option<&ObjectId>,
     ) -> NodeKey {
-        let mut free = None;
-        for ordinal in 1..=self.graph.len() {
-            let key = NodeKey::event(condition, ordinal, instance);
-            let Some(node) = self.graph.retrieve(&key) else {
-                return free.unwrap_or(key);
-            };
-            match &node.node {
-                Some(Nuc::When(held)) if held.states(condition, class) => return key,
-                Some(_) => {}
-                None => {
-                    free.get_or_insert(key);
-                }
-            }
-        }
-        free.unwrap_or_else(|| NodeKey::event(condition, self.graph.len() + 1, instance))
+        self.find_place(&event_name(condition), instance, |rule| match rule {
+            Nuc::When(rule) if rule.states(condition, class) => Earlier::Restated,
+            _ => Earlier::Kept,
+        })
+        .key
     }
 
     fn event_declaration(&self, class: &str, condition: &Expr) -> DeclarationKey {
-        let declared = self.state.class(class).map(|data| &data.declarations);
-        let count = declared.map_or(0, IndexMap::len);
-        for ordinal in 1..=count {
-            let key = DeclarationKey::event(condition, ordinal);
-            let held = declared.and_then(|declarations| declarations.get(&key));
-            let free_or_same = held.is_none_or(|declaration| {
-                matches!(
-                    &declaration.statement,
-                    Stmt::When { condition: stated, .. } if stated == condition
-                )
-            });
-            if free_or_same {
-                return key;
-            }
-        }
-        DeclarationKey::event(condition, count + 1)
+        self.declaration_key(
+            class,
+            &event_name(condition),
+            |held| matches!(held, Stmt::When { condition: stated, .. } if stated == condition),
+        )
     }
 
     pub(crate) fn retire_events(&mut self, instance: &ObjectId) {
-        let class = self
-            .state
-            .object(instance)
-            .and_then(|object| object.class.as_ref())
-            .and_then(|name| self.state.class(name));
         let keys: Vec<NodeKey> = self
             .state
-            .lineage(class)
+            .lineage(self.state.class_of(instance))
             .flat_map(|data| data.declarations.values())
             .filter_map(|declaration| {
                 let Stmt::When { condition, .. } = &declaration.statement else {
@@ -276,7 +251,7 @@ impl Runtime {
                 };
                 let mut mentioned = None;
                 find_class_reference_statement(&declaration.statement, &mut mentioned);
-                let key = self.event_key(condition, mentioned.as_deref(), Some(instance));
+                let key = self.event_key(condition, mentioned, Some(instance));
                 let held = self.graph.retrieve(&key)?;
                 held.node.is_some().then_some(key)
             })

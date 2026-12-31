@@ -3227,9 +3227,10 @@ Full detail: [NUC 6](nuc-0006.md).
 - To do something once each time a condition turns true, use an
   [event rule](#event-rules), `when CONDITION: SUITE`, instead.
 - To choose a value inside an expression instead of running a branch, use a
-  [conditional expression](#conditional-expressions). Separate `if` rules with
-  the same condition text replace each other; conditional expressions belong to
-  the declarations that contain them.
+  [conditional expression](#conditional-expressions). An `if` rule replaces an
+  earlier one with the same condition, but
+  [none that only looks alike](#look-alike-if-rules); conditional expressions
+  belong to the declarations that contain them.
 - A false condition leaves the target untouched rather than clearing it.
 - Re-declaring a conditional replaces it.
 - Conditionals apply in the order received; when several match, the last one holds.
@@ -3440,6 +3441,52 @@ alarms
   `TypeError("Propagation did not settle")`.
 - The authoritative contract is the
   [event rules](../nucleoid.spec.md#event-rules) section.
+
+### Look-alike if rules
+
+- An `if` rule stands for its condition and its class. Stated again with the
+  same condition, it replaces the earlier rule. With any other condition it is
+  another rule, also when both look alike in the graph, which shows every arrow
+  function as `function()` ([NUC 295](nuc-0295.md)):
+
+```
+class Tank
+if Tank.some(t -> t.level > 90): throw "too full"
+if Tank.some(t -> t.level < 10): throw "too empty"
+north = Tank(level=50)
+said = []
+try: north.level = 95
+catch limit: said.push(limit)
+if Tank.some(t -> t.level > 90): pass
+north.level = 95
+try: north.level = 5
+catch limit: said.push(limit)
+[north.level, said]
+```
+
+- This is the complete `Nucleoid lifts one of two limits that look alike`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `[95,["too full","too empty"]]`. The upper limit is
+  stated again with `pass` as its branch, which lifts it. The lower limit goes
+  on holding.
+- `pass` is enough there, because the limit is a rule of the model as a whole.
+  It is enough as well for a rule whose condition names its class, such as
+  `if $Tank.level > 90: $Tank.valve = 1`. Where only the branch names the class,
+  as in `if on: $Tank.valve = 1`, the rule `if on: pass` names no class, so the
+  class keeps its own. `if on: $Tank.valve` lifts it, because its branch names
+  the class and changes nothing.
+- The same condition is the same expression. `a - (b - c) > 0` and
+  `a - b - c > 0` are two conditions, and so are `xs.some(x -> x > 5)` and
+  `xs.some(x -> x > 6)`. To change a limit inside a condition, lift the old one
+  as above and state the new one.
+- A rule for a class and one for its subclass are two rules, also with the same
+  condition. An instance of the subclass follows both. Define the classes first:
+  a rule that is stated before its class belongs to the model as a whole, where
+  a later one with the same condition replaces it.
+- In the graph, in `affects` and in error traces, a further rule that looks the
+  same has a number, as in `if(Tank.some(function()))#2`. The authoritative
+  contract is the [look-alike if rules](../nucleoid.spec.md#look-alike-if-rules)
+  section.
 
 ### for ... of / in
 
