@@ -97,6 +97,8 @@ In Nucleoid, every object becomes part of a continuously evolving world model. O
   ...or TypeScript style, Kotlin style or mix of them
 </div>
 
+<hr/>
+
 <br/>
 
 https://github.com/user-attachments/assets/3b5a5fa8-9309-473f-ae18-f55e0f63d4da
