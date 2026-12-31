@@ -11,6 +11,9 @@
   <b>Logic Language</b>
   <br/>
   🌱🐋🌍
+  <br/>
+  <br/>
+  Currently <img src="https://img.shields.io/badge/11-white" height="18" /> AI Agents are synthetizing...
 </p>
 
 <br/>
