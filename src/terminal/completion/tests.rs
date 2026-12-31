@@ -209,6 +209,24 @@ fn completion_offers_partition_on_lists_and_instance_lists() {
 }
 
 #[test]
+fn completion_offers_clusters_on_lists_and_instance_lists() {
+    let mut runtime = Runtime::new();
+    runtime
+        .run("cells = [3, 1]\nclass Friend\nFriend()")
+        .unwrap();
+    for (prefix, expected) in [
+        ("cells.clus", "cells.clusters"),
+        ("Friend.clus", "Friend.clusters"),
+    ] {
+        let completion = Completion::find(&runtime, &editor::new(prefix), false).unwrap();
+        assert!(
+            completion.candidates.iter().any(|name| name == expected),
+            "{prefix}"
+        );
+    }
+}
+
+#[test]
 fn completion_offers_the_average_query_on_lists_and_instance_lists() {
     let mut runtime = Runtime::new();
     runtime

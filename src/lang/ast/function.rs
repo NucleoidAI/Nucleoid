@@ -115,6 +115,15 @@ impl FunctionDecl {
         let rooted = matches!(node, Expr::Identifier(name) if name == SELECTOR_PARAMETER);
         (rooted && (members > 0) != (subscripts > 0)).then_some(body)
     }
+
+    #[must_use]
+    pub(crate) fn takes_two_arguments(&self) -> bool {
+        match self.parameters.as_slice() {
+            [] => false,
+            [only] => only.rest,
+            _ => true,
+        }
+    }
 }
 
 fn subscripted(node: &Expr) -> Option<&Expr> {

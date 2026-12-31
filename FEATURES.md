@@ -2665,6 +2665,31 @@ for room in Room: room.temp += 3
   of `hall` would start three times. Use `if` for what always holds, and `when`
   for what happens. See the [root contract](nucleoid.spec.md#event-rules).
 
+## List and population clusters
+
+**Clusters join the flights that connect**
+
+```nuc
+flights = "OSL-MAD VIE-CPH JFK-BER LHR-DUB MAD-JFK OSL-CPH".split(" ")
+networks = flights.clusters((a, b) -> a.endsWith(b[:3]))
+assert: networks[1], ["VIE-CPH"]
+flights.push("MAD-VIE") networks
+# return: [["OSL-MAD","VIE-CPH","JFK-BER","MAD-JFK","MAD-VIE"],["LHR-DUB"],["OSL-CPH"]]
+```
+
+- [NUC 291](docs/nuc-0291.md) adds the query `clusters`. It lists the items
+  that belong together, one list for each group. A function of two items says
+  whether they are linked: here, whether flight `a` lands where flight `b`
+  takes off.
+- Links carry on. `OSL-MAD` and `JFK-BER` share no airport, but `MAD-JFK`
+  connects them. The new flight `MAD-VIE` takes off where `OSL-MAD` lands, and
+  it lands where `VIE-CPH` takes off, so it joins two networks into one.
+  `LHR-DUB` and `OSL-CPH` connect with no other flight and stay alone.
+- A function of one item gives a key instead:
+  `orders.clusters(order -> order.customer)` lists the orders of each customer.
+- The result follows the list and everything that the function reads. See the
+  [root contract](nucleoid.spec.md#list-and-population-clusters).
+
 ## Initializing constructor parameters
 
 **Constructor parameters can assign the properties they name**

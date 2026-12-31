@@ -15235,6 +15235,111 @@ t.promote(bob)
   through `Nucleoid rolls back failed partition updates` specify the
   executable behavior. `tests/list_partitions.rs` executes the rest.
 
+## List and population clusters
+
+- [NUC 291](docs/nuc-0291.md) adds the read-only list query `clusters` to
+  lists and class instance lists, the receivers of `filter`, through the same
+  shared list-query route. No syntax, keyword or error type is added.
+- `RECEIVER.clusters(function)` returns a new list of new lists, the clusters:
+  the items that belong together stand in one of them. The function says what
+  belongs together, and its parameters decide how it is read:
+  - With two or more parameters, or with a rest parameter, it is a relation. It
+    says whether two items are linked.
+  - With one parameter or none, it gives a key. Items with equal keys belong
+    together.
+  - A parameter with a default counts like any other, and a list pattern is one
+    parameter. It does not matter how the function is written: a lambda, a named
+    function, an operator function such as `(==)` and a section such as `> 4`
+    are read by their parameters too.
+- **Clusters.** Every item is in exactly one cluster. Items count by position,
+  so an item that the receiver holds twice is in the result twice. The clusters
+  come in the order of their first items, and the items of a cluster in
+  receiver order. The items are the items themselves, unchanged: an object or
+  instance stays the same object. An empty receiver gives `[]`.
+- **Links.** A relation links two items `a` and `b` when its result is truthy
+  for `(a, b)` or for `(b, a)`, so it is enough that one of the two holds the
+  fact. Links carry on through other items: when `a` is linked to `b` and `b`
+  to `c`, all three are in one cluster, whatever the relation gives for `a` and
+  `c`. An item that is linked to no other is a cluster of its own.
+- **Calls of a relation.** A relation is called with two items and nothing
+  else. A further parameter takes its default, or is `null` without one. A rest
+  parameter holds the items that are left. A relation is never called for one
+  item and itself, and at most once for each ordered pair. Two items that are
+  already known to be in one cluster are not asked about again. A program should
+  not depend on which of the other pairs a relation is called for, or on the
+  order of these calls.
+- **Keys.** A key function is called once for every item, in receiver order,
+  with the item as its only argument. The keys are compared after the last
+  call, as they stand then, and exactly as `distinct` compares values: lists
+  and object literals by their contents, `-0` equals `0`, a date equals its
+  number, `null` equals undefined, and an instance equals only itself. So all
+  items that never got a key form one cluster. NaN, functions and regular
+  expressions equal nothing, not even themselves, so an item with such a key
+  stays alone.
+  - An item joins the earliest cluster whose first item has a key that matches
+    its own, so the quirks of deep equality carry over as they do for `mode`.
+    After `a = {k: null, m: 1}` and `b = {k: {}.none, m: 1, z: 5}`,
+    `[a, b].clusters(k -> k)` has one cluster and `[b, a].clusters(k -> k)` has
+    two, one for each value that `distinct` keeps.
+- **Function.** The function is required. A missing first argument, or one that
+  is not a function, including `null`, raises
+  `TypeError("clusters expects a function")`, even on an empty receiver.
+- **Read-only.** The receiver is never written, whatever its kind.
+- **Receivers.** The receiver is a list, however it is reached, or a class's
+  instance list in population order, named by the class, by a variable that
+  holds the class or by `$Name`. On a class name, `clusters` is the population
+  query even when the class declares an instance method `clusters`; its
+  instances keep calling that method.
+- **Live.** `clusters` follows the shared rules of the list queries: it reads
+  the receiver before its arguments and evaluates every supplied argument once,
+  left to right, including unused extras. A declaration that uses it depends on
+  the list or population, on its argument expressions and on whatever the
+  function read in the calls that were made. That is enough: the answers so far
+  decide which pair comes next, so while no answer changes, the same calls give
+  the same clusters. List mutations, new and deleted instances and property
+  changes re-evaluate it, in class-level rules too, and clusters join or split
+  with the facts. An error inside the function leaves the call and rolls back
+  through the existing transaction. A null or undefined receiver yields
+  undefined without evaluating the arguments.
+- **Reads.** Reads inside the function follow the existing rules, those for
+  `null` included. An item that the function does not read stays an item,
+  `null` included. A key that is an object is compared by the contents it has
+  after the last call of the function. As for `distinct`, a later write inside
+  that object re-evaluates nothing, so a key should read the property that
+  counts, as `item -> item.place.x` does.
+- **Cost.** A key is read once per item, so its cost grows linearly with the
+  receiver. A relation over `n` items is called for up to `n * (n - 1)` ordered
+  pairs, and again whenever something it depends on changes.
+- **Limits.**
+  - A long chain of links joins items that are far apart: under
+    `(a, b) -> Math.abs(a - b) < 3` the numbers `1`, `3`, `5` and `7` form one
+    cluster.
+  - A key that is a list or an object is compared as a whole.
+    `Person.clusters(person -> person.friends)` puts people with equal lists of
+    friends together. It does not follow the friends, as the relation
+    `(a, b) -> b in a.friends` does.
+  - The result holds the items and not their keys. The first item of a cluster
+    still tells its key.
+  - A second parameter is another item, never an index.
+  - A declaration whose function reads an explicit `null` is `null` as a whole,
+    as with `filter` and `distinct`, so orders with `customer=null` form a
+    cluster only in a statement of its own, and
+    `order -> order.customer ?? "none"` keeps them together in a declaration.
+- **Rendering.** The call keeps its ordinary rendering, so
+  `shapes = cells.clusters((a, b) -> a - b in [1, 10])` explains as
+  `shapes = cells.clusters(function())`.
+- **Unchanged.** Only calls of `clusters` on lists and class populations
+  change; they raised `TypeError("<receiver>.clusters is not a function")`.
+  `clusters of xs` stays `SyntaxError("Unexpected keyword 'of'")`. Property
+  reads such as `xs.clusters`, bindings and object properties named
+  `clusters`, `clusters(...)` without a definition, calls on strings, numbers
+  and every other receiver, and instance methods named `clusters` called on an
+  instance keep their accepted results.
+- The four entries beginning
+  `Nucleoid gathers touching cells into shapes with clusters` through
+  `Nucleoid groups the pack sizes of each shop that fill each other with clusters in a class level rule`
+  specify the executable behavior. `tests/list_clusters.rs` executes the rest.
+
 ## List and population products
 
 - [NUC 114](docs/nuc-0114.md) adds the read-only list query `product` to
@@ -39158,6 +39263,49 @@ visa.debt += 30
 try: gold.debt += 140 catch: gold.debt += 120
 [visa.debt, gold.debt]
 # return: [180,225]
+
+---
+
+# Nucleoid gathers touching cells into shapes with clusters
+
+cells = [12, 33, 45, 31, 13]
+shapes = cells.clusters((a, b) -> a - b in [1, 10])
+assert: shapes[1], [33]
+cells.push(23) shapes
+# return: [[12,33,13,23],[45],[31]]
+
+---
+
+# Nucleoid finds the parts of a building that open doors connect with clusters
+
+class Room
+hall = Room() attic = Room() cellar = Room()
+loft = Room(doors=[attic]) den = Room(doors=[attic, hall])
+parts = Room.clusters((a, b) -> b in a.doors)
+assert: parts.length, 2
+den.doors = [attic]
+assert: parts, [[hall], [attic, loft, den], [cellar]]
+
+---
+
+# Nucleoid gathers words by their first letter with clusters
+
+words = "ant bee apple cat".split(" ")
+index = words.clusters(word -> word[0])
+assert: index[1], ["bee"]
+words.push("bat") index
+# return: [["ant","apple"],["bee","bat"],["cat"]]
+
+---
+
+# Nucleoid groups the pack sizes of each shop that fill each other with clusters in a class level rule
+
+class Shop
+$Shop.sets = $Shop.packs.clusters((small, big) -> big % small == 0)
+north = Shop(packs=[6, 35, 12, 9, 7, 10]) south = Shop(packs=[9, 10, 5])
+assert: north.sets[1], [35, 7]
+north.packs.push(42) Shop[:]
+# return: [{"id":"north","packs":[6,35,12,9,7,10,42],"sets":[[6,35,12,7,42],[9],[10]]},{"id":"south","packs":[9,10,5],"sets":[[9],[10,5]]}]
 
 ---
 

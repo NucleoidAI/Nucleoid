@@ -61,7 +61,6 @@ pub(crate) struct Kept {
 
 /// The values `distinct` keeps, in receiver order, each with how many values
 /// it stands for.
-#[derive(Default)]
 pub(super) struct Tally {
     pub(super) kept: Vec<Value>,
     /// For each kept value, itself and every value counted as its repeat.
@@ -69,19 +68,6 @@ pub(super) struct Tally {
 }
 
 impl Tally {
-    fn keep(&mut self, value: Value) {
-        self.kept.push(value);
-        self.counts.push(1);
-        debug_assert_eq!(self.kept.len(), self.counts.len());
-    }
-
-    fn repeat(&mut self, position: usize) {
-        debug_assert!(position < self.counts.len());
-        if let Some(count) = self.counts.get_mut(position) {
-            *count += 1;
-        }
-    }
-
     /// The kept value with the highest count, the earliest on a tie.
     fn into_mode(self) -> Value {
         let Tally { mut kept, counts } = self;
@@ -308,33 +294,61 @@ impl Runtime {
         values: Vec<Value>,
         mut matches: impl FnMut(&Value, &Value) -> bool,
     ) -> Tally {
-        let mut tally = Tally::default();
-        let mut index = EqualityIndex::default();
+        let mut kept = Kept::default();
+        let mut counts: Vec<usize> = Vec::new();
 
         for value in values {
-            let Some(key) = self.equality_key(&value) else {
-                tally.keep(value);
-                continue;
-            };
-
-            // Both candidate lists ascend, so the merged search meets kept
-            // values in receiver order and stops at the earliest match.
-            let (bucket, loose) = index.candidates(&key);
-            if let Some(position) = ascending(bucket, loose).find(|&position| {
-                tally
-                    .kept
-                    .get(position)
-                    .is_some_and(|candidate| matches(candidate, &value))
-            }) {
-                tally.repeat(position);
-                continue;
+            let position = self.place_by(&mut kept, value, &mut matches);
+            match counts.get_mut(position) {
+                Some(count) => *count += 1,
+                None => counts.push(1),
             }
-
-            index.insert(&key, tally.kept.len());
-            tally.keep(value);
         }
 
-        tally
+        debug_assert_eq!(kept.values.len(), counts.len());
+        Tally {
+            kept: kept.values,
+            counts,
+        }
+    }
+
+    pub(crate) fn kept_positions(&self, values: Vec<Value>) -> Vec<usize> {
+        let mut kept = Kept::default();
+        values
+            .into_iter()
+            .map(|value| {
+                self.place_by(&mut kept, value, |kept, value| self.deep_equal(kept, value))
+            })
+            .collect()
+    }
+
+    fn place_by(
+        &self,
+        kept: &mut Kept,
+        value: Value,
+        mut matches: impl FnMut(&Value, &Value) -> bool,
+    ) -> usize {
+        let next = kept.values.len();
+        let Some(key) = self.equality_key(&value) else {
+            kept.values.push(value);
+            return next;
+        };
+
+        // Both candidate lists ascend, so the merged search meets kept
+        // values in receiver order and stops at the earliest match.
+        let (bucket, loose) = kept.index.candidates(&key);
+        let earliest = ascending(bucket, loose).find(|&position| {
+            kept.values
+                .get(position)
+                .is_some_and(|candidate| matches(candidate, &value))
+        });
+        if let Some(position) = earliest {
+            return position;
+        }
+
+        kept.index.insert(&key, next);
+        kept.values.push(value);
+        next
     }
 
     fn equality_key(&self, value: &Value) -> Option<EqualityKey> {

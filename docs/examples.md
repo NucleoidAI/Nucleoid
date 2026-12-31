@@ -4030,6 +4030,27 @@ for product in Product: product.stock -= 5
   or the debt. See [NUC 289](nuc-0289.md) and the
   [root contract](../nucleoid.spec.md#event-rules).
 
+## List and population clusters
+
+**Clusters gather the words that compounds join**
+
+```nuc
+words = "tea rain sun pot teapot flower rainbow".split(" ")
+families = words.clusters((a, b) -> b.includes(a))
+assert: families[0], ["tea", "pot", "teapot"]
+words.push("flowerpot") families
+# return: [["tea","pot","teapot","flower","flowerpot"],["rain","rainbow"],["sun"]]
+```
+
+- A word is linked to every word that contains it. `tea` and `pot` have nothing
+  in common, but `teapot` contains both, so the three form one family.
+- The new word `flowerpot` contains `flower` and `pot`, so it brings `flower`
+  into that family. `rain` and `rainbow` keep one of their own, and `sun` stays
+  alone.
+- The families come in the order of their first words, and the words of a
+  family in the order of the list. See [NUC 291](nuc-0291.md) and the
+  [root contract](../nucleoid.spec.md#list-and-population-clusters).
+
 ## Initializing constructor parameters
 
 **Initializing parameters keep a fleet's service schedule live**

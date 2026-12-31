@@ -5050,7 +5050,7 @@ assert(copied, -3)
 | `Math` | `pow`, `sqrt`, `floor`, `round`, `max`, `min`, `clamp` ([NUC 21](nuc-0021.md)), `lerp` ([NUC 22](nuc-0022.md)), `saturate` ([NUC 23](nuc-0023.md)), `smoothstep(lower, upper, value)` (accepted [NUC 33](nuc-0033.md)), `smootherstep(lower, upper, value)` (accepted [NUC 35](nuc-0035.md)), `remap(start, end, targetStart, targetEnd, value)` (accepted [NUC 39](nuc-0039.md)), `copySign(value, sign)` ([NUC 142](nuc-0142.md)), `hypot(value, ...)` ([NUC 159](nuc-0159.md)) |
 | `String` | `String.fromCharCode`; instance `charAt`, `length`, `lower`, `trim` and `strip`, their C# alias `Trim()` ([NUC 160](nuc-0160.md)), the one-sided trims `trimStart()` and `trimEnd()` ([NUC 253](nuc-0253.md)), `replace`, `replaceAll` (accepted [NUC 42](nuc-0042.md)), `indexOf` and `find` for the first match, `lastIndexOf` for the last ([NUC 272](nuc-0272.md)), `repeat`, `split`, `padStart` and `padEnd` ([NUC 111](nuc-0111.md)), their padding aliases `rjust` and `PadLeft` of `padStart` and `ljust` and `PadRight` of `padEnd` ([NUC 157](nuc-0157.md)), Python's `startswith`, `endswith` and `join(items)`, with the separator as the receiver ([NUC 110](nuc-0110.md)), Rust's `starts_with(prefix)` and `ends_with(suffix)` ([NUC 132](nuc-0132.md)), Swift's `hasPrefix(prefix)` and `hasSuffix(suffix)` ([NUC 186](nuc-0186.md)), the size and emptiness methods `length()`, `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the case conversion aliases `uppercase()`, `to_uppercase()` and `uppercased()` of `toUpperCase()`, and `lowercase()`, `to_lowercase()` and `lowercased()` of `toLowerCase()` ([NUC 118](nuc-0118.md)), the reversals `reverse()` and `reversed()`, exactly `text[::-1]` ([NUC 131](nuc-0131.md)), the character lists `chars()`, `toCharArray()` and `ToCharArray()`, exactly `text.split("")` without an argument ([NUC 225](nuc-0225.md)), and the conversions `toString()`, `ToString()` and `to_string()`, exactly `String(text)` ([NUC 219](nuc-0219.md)); the equality aliases `equals(other)` and `Equals(other)`, exactly `text === other` ([NUC 261](nuc-0261.md)) |
 | `Date` | `Date()`, `Date(string)`, `Date(number)`, `Date.now()`, `Date.parse()`; instance `getTime`, `getYear`, `toDateString` |
-| `List` | `push`, `pop`, `filter`, `map`, their Ruby aliases `select` and `collect` ([NUC 134](nuc-0134.md)), `flatMap` (accepted [NUC 41](nuc-0041.md)), `flat` ([NUC 103](nuc-0103.md)), `reduce`, `find`, `some`, `every`, `slice`, `reverse` (a new list in reverse order), `sort` (in place, [NUC 58](nuc-0058.md)), `join`, `length`, and the queries `at`, `includes`, `indexOf`, `lastIndexOf`, `findIndex`, `findLast`, `findLastIndex` and `concat` ([NUC 61](nuc-0061.md)), `sum` ([NUC 68](nuc-0068.md)), `max` and `min` ([NUC 69](nuc-0069.md)), `distinct` ([NUC 71](nuc-0071.md)), `count(predicate)` ([NUC 73](nuc-0073.md)), `mode` ([NUC 75](nuc-0075.md)), `maxBy` and `minBy` ([NUC 77](nuc-0077.md)), `average` ([NUC 80](nuc-0080.md)), `median` ([NUC 84](nuc-0084.md)), `sortBy` ([NUC 105](nuc-0105.md)), `partition` ([NUC 108](nuc-0108.md)), `product` ([NUC 114](nuc-0114.md)), `variance` and `stdev` ([NUC 123](nuc-0123.md)), `quantile` ([NUC 124](nuc-0124.md)), `zip(other)` and `zip(other, combine)` ([NUC 129](nuc-0129.md)), `chunk(size)` ([NUC 184](nuc-0184.md)), `transpose()` ([NUC 190](nuc-0190.md)), `windows(size)` ([NUC 192](nuc-0192.md)), `repeat(count)` ([NUC 197](nuc-0197.md)), `cumsum()` and `cumsum(selector)` ([NUC 208](nuc-0208.md)), `takeWhile(predicate)` and `dropWhile(predicate)` ([NUC 209](nuc-0209.md)), `rotateLeft(count)` and `rotateRight(count)` ([NUC 211](nuc-0211.md)), the size and emptiness aliases `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the first and last element aliases `first()`, `last()`, `first(predicate)` and `last(predicate)` ([NUC 117](nuc-0117.md)), the reversal aliases `reversed()` and `toReversed()` of `reverse()` ([NUC 131](nuc-0131.md)), the Swift alias `allSatisfy(predicate)` of `every(predicate)` ([NUC 186](nuc-0186.md)), the copy aliases `copy()`, `toList()`, `to_vec()` and `clone()` of `slice()` ([NUC 193](nuc-0193.md)), the C# LINQ aliases `Where`, `Select`, `SelectMany`, `All`, `Any`, `Count`, `Sum`, `Min`, `Max`, `Average`, `First`, `Last`, `Distinct` and `Contains` of `filter`, `map`, `flatMap`, `every`, `isNotEmpty()` or `some`, `size()` or `count`, and the queries of the same lowercase names ([NUC 212](nuc-0212.md)), the C# List aliases `Find`, `FindLast`, `FindIndex` and `FindLastIndex` of the queries of the same lowercase names, `FindAll` of `filter`, `ConvertAll` of `map`, `Exists` of `some`, `TrueForAll` of `every`, and `IndexOf` and `LastIndexOf` of `indexOf` and `lastIndexOf` with one argument ([NUC 213](nuc-0213.md)), the Kotlin list aliases `indexOfFirst` and `indexOfLast` of `findIndex` and `findLastIndex`, `joinToString` of `join` with one argument and `subList` of `slice` with two arguments ([NUC 214](nuc-0214.md)), the string conversion aliases `toString()`, `ToString()` and `to_string()`, exactly `String(list)` without an argument ([NUC 219](nuc-0219.md)), the Ruby enumerable aliases `flat_map`, `max_by`, `min_by`, `sort_by`, `find_index`, `uniq` and `detect` of `flatMap`, `maxBy`, `minBy`, `sortBy`, `findIndex`, `distinct` and `find` ([NUC 220](nuc-0220.md)), the NumPy and pandas aliases `mean`, `prod` and `unique` of `average`, `product` and `distinct` ([NUC 239](nuc-0239.md)), and the Kotlin aggregate aliases `sumOf`, `maxOf` and `minOf` of `sum`, `max` and `min` ([NUC 183](nuc-0183.md)); `sum`, `max`, `min` and `mode` also read as `sum of list` ([NUC 75](nuc-0075.md) revision 2); the equality aliases `equals(other)` and `Equals(other)`, exactly `list === other` ([NUC 261](nuc-0261.md)) |
+| `List` | `push`, `pop`, `filter`, `map`, their Ruby aliases `select` and `collect` ([NUC 134](nuc-0134.md)), `flatMap` (accepted [NUC 41](nuc-0041.md)), `flat` ([NUC 103](nuc-0103.md)), `reduce`, `find`, `some`, `every`, `slice`, `reverse` (a new list in reverse order), `sort` (in place, [NUC 58](nuc-0058.md)), `join`, `length`, and the queries `at`, `includes`, `indexOf`, `lastIndexOf`, `findIndex`, `findLast`, `findLastIndex` and `concat` ([NUC 61](nuc-0061.md)), `sum` ([NUC 68](nuc-0068.md)), `max` and `min` ([NUC 69](nuc-0069.md)), `distinct` ([NUC 71](nuc-0071.md)), `count(predicate)` ([NUC 73](nuc-0073.md)), `mode` ([NUC 75](nuc-0075.md)), `maxBy` and `minBy` ([NUC 77](nuc-0077.md)), `average` ([NUC 80](nuc-0080.md)), `median` ([NUC 84](nuc-0084.md)), `sortBy` ([NUC 105](nuc-0105.md)), `partition` ([NUC 108](nuc-0108.md)), `clusters` ([NUC 291](nuc-0291.md)), `product` ([NUC 114](nuc-0114.md)), `variance` and `stdev` ([NUC 123](nuc-0123.md)), `quantile` ([NUC 124](nuc-0124.md)), `zip(other)` and `zip(other, combine)` ([NUC 129](nuc-0129.md)), `chunk(size)` ([NUC 184](nuc-0184.md)), `transpose()` ([NUC 190](nuc-0190.md)), `windows(size)` ([NUC 192](nuc-0192.md)), `repeat(count)` ([NUC 197](nuc-0197.md)), `cumsum()` and `cumsum(selector)` ([NUC 208](nuc-0208.md)), `takeWhile(predicate)` and `dropWhile(predicate)` ([NUC 209](nuc-0209.md)), `rotateLeft(count)` and `rotateRight(count)` ([NUC 211](nuc-0211.md)), the size and emptiness aliases `size()`, `len()`, `isEmpty()`, `is_empty()` and `isNotEmpty()` ([NUC 116](nuc-0116.md)), the first and last element aliases `first()`, `last()`, `first(predicate)` and `last(predicate)` ([NUC 117](nuc-0117.md)), the reversal aliases `reversed()` and `toReversed()` of `reverse()` ([NUC 131](nuc-0131.md)), the Swift alias `allSatisfy(predicate)` of `every(predicate)` ([NUC 186](nuc-0186.md)), the copy aliases `copy()`, `toList()`, `to_vec()` and `clone()` of `slice()` ([NUC 193](nuc-0193.md)), the C# LINQ aliases `Where`, `Select`, `SelectMany`, `All`, `Any`, `Count`, `Sum`, `Min`, `Max`, `Average`, `First`, `Last`, `Distinct` and `Contains` of `filter`, `map`, `flatMap`, `every`, `isNotEmpty()` or `some`, `size()` or `count`, and the queries of the same lowercase names ([NUC 212](nuc-0212.md)), the C# List aliases `Find`, `FindLast`, `FindIndex` and `FindLastIndex` of the queries of the same lowercase names, `FindAll` of `filter`, `ConvertAll` of `map`, `Exists` of `some`, `TrueForAll` of `every`, and `IndexOf` and `LastIndexOf` of `indexOf` and `lastIndexOf` with one argument ([NUC 213](nuc-0213.md)), the Kotlin list aliases `indexOfFirst` and `indexOfLast` of `findIndex` and `findLastIndex`, `joinToString` of `join` with one argument and `subList` of `slice` with two arguments ([NUC 214](nuc-0214.md)), the string conversion aliases `toString()`, `ToString()` and `to_string()`, exactly `String(list)` without an argument ([NUC 219](nuc-0219.md)), the Ruby enumerable aliases `flat_map`, `max_by`, `min_by`, `sort_by`, `find_index`, `uniq` and `detect` of `flatMap`, `maxBy`, `minBy`, `sortBy`, `findIndex`, `distinct` and `find` ([NUC 220](nuc-0220.md)), the NumPy and pandas aliases `mean`, `prod` and `unique` of `average`, `product` and `distinct` ([NUC 239](nuc-0239.md)), and the Kotlin aggregate aliases `sumOf`, `maxOf` and `minOf` of `sum`, `max` and `min` ([NUC 183](nuc-0183.md)); `sum`, `max`, `min` and `mode` also read as `sum of list` ([NUC 75](nuc-0075.md) revision 2); the equality aliases `equals(other)` and `Equals(other)`, exactly `list === other` ([NUC 261](nuc-0261.md)) |
 | `Class` | the global list of declared types; `Class.length` |
 
 ```
@@ -7299,6 +7299,57 @@ book[1][0].who
   `partition`; instances keep calling the method.
 - The authoritative contract is the
   [list and population partitions](../nucleoid.spec.md#list-and-population-partitions)
+  section.
+
+### List and population clusters
+
+```
+class Person
+lea = Person() kim = Person() ada = Person(friend=kim)
+tom = Person(parent=lea, friend=kim) sam = Person()
+circles = Person.clusters((a, b) -> a.parent == b or a.friend == b)
+assert: circles[1], [sam]
+delete ada.friend assert: circles, [[lea, kim, tom], [ada], [sam]]
+```
+
+- This is the complete
+  `Nucleoid links people through parents and friends into circles with clusters`
+  program in `tests/reference.md`, without its title.
+- [NUC 291](nuc-0291.md) adds `clusters(function)` to lists and class instance
+  lists. It lists the items that belong together, one list for each group.
+- A function of two items is a relation: it says whether they are linked. Here
+  a person is linked to the parent and to the friend that the person names. One
+  side is enough, so Lea and Kim name nobody. Links carry on through other
+  people: Tom names both Lea and Kim, and Ada names Kim, so the four form one
+  circle, and Sam is alone. When the friendship of Ada and Kim ends, Ada is
+  alone too, while Tom still holds Lea and Kim together.
+- A function of one item gives a key: `Order.clusters(order -> order.customer)`
+  lists the orders of each customer. Keys compare as `distinct` compares
+  values, and all items that never got a key form one cluster.
+- Every item is in exactly one cluster. The clusters come in the order of their
+  first items, and the items of a cluster in receiver order. An item that is
+  linked to no other is a cluster of its own, and an empty list or class gives
+  `[]`.
+- The function is required. A missing one, or an argument that is not a
+  function, including `null`, raises
+  `TypeError("clusters expects a function")`, even on an empty receiver.
+- Clusters are read-only and live: a declaration follows the list or
+  population, the arguments and what the function reads, in class-level rules
+  too, so clusters join and split as the facts change. On a class name,
+  `Name.clusters(...)` is the population query even when the class declares an
+  instance method `clusters`; instances keep calling the method.
+- Limits:
+  - A key is read once per item, but a relation over `n` items is called for up
+    to `n * (n - 1)` ordered pairs, again whenever something it depends on
+    changes.
+  - A long chain of links joins items that are far apart.
+  - A second parameter is another item, never an index.
+  - A declaration that reads an explicit `null` as a key is `null` as a whole;
+    `order.customer ?? "none"` keeps the clusters.
+  - The result holds the items and not their keys. The first item of a cluster
+    still tells its key.
+- The authoritative contract is the
+  [list and population clusters](../nucleoid.spec.md#list-and-population-clusters)
   section.
 
 ### List and population averages
@@ -9695,6 +9746,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | Missing or non-function `maxBy` or `minBy` selector, including `null`, even on an empty receiver | `maxBy expects a function` or `minBy expects a function` |
 | Missing or non-function `sortBy` selector, including `null`, even on an empty receiver | `sortBy expects a function` |
 | Missing or non-function `partition` predicate, including `null`, even on an empty receiver | `partition expects a function` |
+| Missing or non-function `clusters` function, including `null`, even on an empty receiver | `clusters expects a function` |
 | An `all` or `any` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | An `exactly`, `at least` or `at most` counting quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | A percentage quantifier's percentage that is not a number from `0` to `100`, including a missing percentage, NaN, `null`, a numeric string or a boolean, even over an empty, null or invalid collection | `percentage expects a number from 0 to 100` |
@@ -10100,6 +10152,7 @@ items.average()  Name.average(selector) live mean: exactly items.sum() / items.l
 items.median()  Name.median(selector)  live middle value; even counts take (lower + upper) / 2 (NUC 84)
 items.sortBy(key)  Name.sortBy(key)   live new list in ascending key order; ties keep receiver order (NUC 105)
 items.partition(test)  Name.partition(test) live [kept, rest]: what filter(test) keeps, then the others (NUC 108)
+items.clusters(f)      Name.clusters(f)     live groups: items that f(a, b) links, through others too, or with equal keys f(a) (NUC 291)
 items.product()  Name.product(selector) live product from 1: exactly items.reduce((t, x) => t * x, 1) (NUC 114)
 items.variance()  Name.stdev(selector) live population variance from the mean, and its square root (NUC 123)
 items.quantile(q)  Name.quantile(q, f) live q quantile, linear between the two closest ranks of the sorted values (NUC 124)

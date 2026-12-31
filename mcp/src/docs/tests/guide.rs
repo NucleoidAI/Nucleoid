@@ -65,7 +65,7 @@ fn every_block_and_claim_holds() {
             }
         }
     }
-    assert_eq!(claims, 39);
+    assert_eq!(claims, 41);
 }
 
 fn code_spans(text: &str) -> impl Iterator<Item = &str> {

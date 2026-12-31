@@ -54,6 +54,20 @@ fn a_property_that_no_list_text_or_class_has_is_reported() {
 }
 
 #[test]
+fn a_property_of_clusters_is_reported() {
+    for (code, expected) in [
+        ("Room.clusters(.temp).first", "`Room.clusters(…).first`"),
+        (
+            "xs.clusters((a, b) => a + 1 == b).size",
+            "`xs.clusters(…).size`",
+        ),
+    ] {
+        assert_eq!(absent(code), [expected], "{code}");
+    }
+    assert_eq!(absent("xs.clusters(x => x).length"), [""; 0]);
+}
+
+#[test]
 fn a_property_that_may_exist_is_not_reported() {
     for code in [
         "xs.length",

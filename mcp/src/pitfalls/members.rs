@@ -12,9 +12,9 @@ use crate::tokens;
 
 const SNAPSHOT: &str = "value";
 const THOSE: &str = "those";
-const LISTS: [&str; 18] = [
-    "chunk", "collect", "concat", "distinct", "entries", "filter", "flat", "flatMap", "keys",
-    "map", "reverse", "select", "slice", "sort", "sortBy", "split", "unique", "values",
+const LISTS: [&str; 19] = [
+    "chunk", "clusters", "collect", "concat", "distinct", "entries", "filter", "flat", "flatMap",
+    "keys", "map", "reverse", "select", "slice", "sort", "sortBy", "split", "unique", "values",
 ];
 
 #[must_use]

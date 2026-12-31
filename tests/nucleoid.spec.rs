@@ -23824,6 +23824,61 @@ try: gold.debt += 140 catch: gold.debt += 120
 # return: [180,225]"#);
 }
 
+/// Nucleoid gathers touching cells into shapes with clusters
+#[rustfmt::skip]
+#[test]
+fn gathers_touching_cells_into_shapes_with_clusters() {
+    runner()("cells = [12, 33, 45, 31, 13]\nshapes = cells.clusters((a, b) -> a - b in [1, 10])\nassert: shapes[1], [33]\ncells.push(23) shapes\n# return: [[12,33,13,23],[45],[31]]");
+    let mut run = runner();
+    run("cells = [12, 33, 45, 31, 13]");
+    run("shapes = cells.clusters((a, b) -> a - b in [1, 10])");
+    assert_eq!(run("shapes[1]"), serde_json::json!([33]));
+    run(r#"cells.push(23) shapes
+
+# return: [[12,33,13,23],[45],[31]]"#);
+}
+
+/// Nucleoid finds the parts of a building that open doors connect with clusters
+#[rustfmt::skip]
+#[test]
+fn finds_the_parts_of_a_building_that_open_doors_connect_with_clusters() {
+    let mut run = runner();
+    run(r#"class Room
+hall = Room() attic = Room() cellar = Room()
+loft = Room(doors=[attic]) den = Room(doors=[attic, hall])
+parts = Room.clusters((a, b) -> b in a.doors)
+assert: parts.length, 2
+den.doors = [attic]
+assert: parts, [[hall], [attic, loft, den], [cellar]]"#);
+}
+
+/// Nucleoid gathers words by their first letter with clusters
+#[rustfmt::skip]
+#[test]
+fn gathers_words_by_their_first_letter_with_clusters() {
+    runner()("words = \"ant bee apple cat\".split(\" \")\nindex = words.clusters(word -> word[0])\nassert: index[1], [\"bee\"]\nwords.push(\"bat\") index\n# return: [[\"ant\",\"apple\"],[\"bee\",\"bat\"],[\"cat\"]]");
+    let mut run = runner();
+    run(r#"words = "ant bee apple cat".split(" ")"#);
+    run("index = words.clusters(word -> word[0])");
+    assert_eq!(run("index[1]"), serde_json::json!(["bee"]));
+    run(r#"words.push("bat") index
+
+# return: [["ant","apple"],["bee","bat"],["cat"]]"#);
+}
+
+/// Nucleoid groups the pack sizes of each shop that fill each other with clusters in a class level rule
+#[rustfmt::skip]
+#[test]
+fn groups_the_pack_sizes_of_each_shop_that_fill_each_other_with_clusters_in_a_class_level_rule() {
+    let mut run = runner();
+    run(r#"class Shop
+$Shop.sets = $Shop.packs.clusters((small, big) -> big % small == 0)
+north = Shop(packs=[6, 35, 12, 9, 7, 10]) south = Shop(packs=[9, 10, 5])
+assert: north.sets[1], [35, 7]
+north.packs.push(42) Shop[:]
+# return: [{"id":"north","packs":[6,35,12,9,7,10,42],"sets":[[6,35,12,7,42],[9],[10]]},{"id":"south","packs":[9,10,5],"sets":[[9],[10,5]]}]"#);
+}
+
 /// Nucleoid computes floating point absolute values with fabs
 #[rustfmt::skip]
 #[test]

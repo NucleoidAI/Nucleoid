@@ -70,6 +70,7 @@ const LIST_MEMBERS: &[&str] = &[
     "map",
     "filter",
     "partition",
+    "clusters",
     "count",
     "reduce",
     "sum",

@@ -3,6 +3,7 @@
 mod aggregate;
 mod axes;
 mod chunk;
+mod clusters;
 mod cumsum;
 mod extreme;
 mod flat;

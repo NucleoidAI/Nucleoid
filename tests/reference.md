@@ -2804,6 +2804,15 @@ for loan in Loan: loan.left -= 7
 [reminders, novel.left]
 # return: [["atlas","novel"],0]
 ---
+# Nucleoid links people through parents and friends into circles with clusters
+
+class Person
+lea = Person() kim = Person() ada = Person(friend=kim)
+tom = Person(parent=lea, friend=kim) sam = Person()
+circles = Person.clusters((a, b) -> a.parent == b or a.friend == b)
+assert: circles[1], [sam]
+delete ada.friend assert: circles, [[lea, kim, tom], [ada], [sam]]
+---
 # Nucleoid initializes properties from constructor parameters
 
 class Point(this.x, this.y)

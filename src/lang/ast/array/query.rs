@@ -154,6 +154,7 @@ impl Runtime {
             "repeat" => repeat_items(items, arguments),
             "rotateLeft" => rotate_items(items, arguments, Rotation::Left),
             "rotateRight" => rotate_items(items, arguments, Rotation::Right),
+            "clusters" => self.cluster_items(items, predicate),
             "cumsum" => self.running_totals(items, predicate),
             "takeWhile" => self.take_while(items, predicate),
             "dropWhile" => self.drop_while(items, predicate),

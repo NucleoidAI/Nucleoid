@@ -127,6 +127,7 @@ Room("attic", 27, 2)
 - Whether: `all r in Room: r.temp > 20` is `false`, `any r in Room: r.temp > 25` is `true`, `at least 2 r in Room: r.floor == 1` is `true`. There are also `none`, `exactly 1` and `at most 2`. They nest: `all t in Task: any w in Worker: w.skill == t.skill`.
 - Figures: `Room.sum(.temp)` is `68`, and `Room.sum(r => r.temp * r.floor)` is `95`. In the same way `.average(.temp)`, `.min(.temp)`, `.max(.temp)` and `.sortBy(.temp)`.
 - Groups: `[[f, (those r in Room: r.floor == f).map(.name)] for f in Room.map(.floor).distinct()]` is `[[1,["hall","lab"]],[2,["attic"]]]`.
+- Clusters: a function of two rooms links them, also through other rooms: `Room.clusters((a, b) => Math.abs(a.temp - b.temp) < 5).map(g => g.map(.name))` is `[["hall"],["lab","attic"]]`. A function of one room puts equal values together: `Room.clusters(.floor).map(g => g.map(.name))` is `[["hall","lab"],["attic"]]`.
 
 ## Reasoning
 
