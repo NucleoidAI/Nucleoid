@@ -313,6 +313,32 @@ radius += 10
   deep snapshots, wrappers, hidden fields or JSON changes are added.
   Ordinary `.first`, `.last`, `.previous`, `.value`, negative list indexing
   and manual history-emulation syntax remain supported.
+- [NUC 292](nuc-0292.md) keeps a version of a list or a text that changes at its
+  start or its end as the difference from the version before it, so all versions
+  of a long log can stay:
+
+```
+def tidy(names, extra):
+    names.push(extra)
+    names.shift()
+    return [names, names@first, names@1]
+team = ["ada", "bo"]
+[tidy(team, "cy"), team]
+```
+
+- This is the complete
+  `Nucleoid keeps the versions of a list that a function changes` program in
+  `tests/reference.md`, without its title and expected-return metadata; it
+  returns `[[["bo","cy"],["ada","bo"],["ada","bo","cy"]],["ada","bo"]]`. A
+  parameter has versions of its own. The function changes its copy of the list,
+  so `team` stays as it was.
+- On average, `push`, `append`, `pop`, `xs.length`, `xs[i]`, `at`, `first()` and
+  `last()` cost the same for a long list as for a short one. So does a rule that
+  reads nothing else of a log. `log := log.concat([x])` and `text += "..."` take
+  time in proportion to the whole value. A text that changes in the middle, and a
+  list inside another value, as in `view = [log, 1]`, are still kept whole at each
+  change. The [root specification](../nucleoid.spec.md#growing-lists-and-texts)
+  has the bounds.
 - The executable reference entry is `State versions expose zero based variable
   history`; six specification cases and the README/examples entries retain
   their supplied accepted counterparts and all 69 assertions.

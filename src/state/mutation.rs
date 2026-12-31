@@ -3,9 +3,10 @@ use std::sync::Arc;
 use super::ClassData;
 use crate::error::{Error, Result};
 use crate::graph::{NodeKey, ShapeKey};
-use crate::history::{History, HistoryKey};
+use crate::history::{Appended, HistoryKey};
 use crate::lang::ast::Function;
 use crate::runtime::Runtime;
+use crate::splice::Splice;
 use crate::stack::Fact;
 use crate::value::{ObjectData, ObjectId, Value};
 
@@ -17,14 +18,41 @@ use crate::value::{ObjectData, ObjectId, Value};
 /// Variables and properties use separate operations because their graph keys
 /// differ.
 impl Runtime {
-    fn append_history(&mut self, key: HistoryKey, value: &Value) {
-        let length = self.state.histories.get(&key).map_or(0, History::len);
-        self.transaction.record_history_append(&key, length);
-        self.state
-            .histories
-            .entry(key)
-            .or_default()
-            .push(value.clone());
+    fn keep_held(&mut self, key: &HistoryKey) {
+        let state = &self.state;
+        self.held.keep(key, || state.slot(key).cloned());
+    }
+
+    fn append_version(&mut self, key: &HistoryKey, value: &Value) -> Option<Appended> {
+        self.keep_held(key);
+        self.state.append_version(key, value)
+    }
+
+    fn record_append(&mut self, key: &HistoryKey, appended: Option<Appended>) {
+        if let Some(Appended { length, .. }) = appended {
+            self.transaction.record_history_append(key, length);
+        }
+    }
+
+    fn record_replaced(
+        &mut self,
+        key: &HistoryKey,
+        before: Option<Value>,
+        appended: Option<Appended>,
+    ) {
+        let version = appended.and_then(|appended| appended.base);
+        self.transaction.record_slot(key, version, || before);
+    }
+
+    pub(crate) fn splice_list(&mut self, key: &HistoryKey, splice: Splice<Value>) -> bool {
+        self.keep_held(key);
+        let state = &self.state;
+        let version = state.current_version(key);
+        self.transaction
+            .record_slot(key, version, || state.slot(key).cloned());
+        let appended = self.state.splice_list(key, splice);
+        self.record_append(key, appended);
+        appended.is_some()
     }
 
     fn remove_history(&mut self, key: HistoryKey) {
@@ -39,16 +67,12 @@ impl Runtime {
             self.state.functions.shift_remove(name);
         }
 
-        let before = self.state.variables.get(name).cloned();
-        let changed = before
-            .as_ref()
-            .is_none_or(|before| !before.same_value(&value));
-        self.transaction.record_variable(name, before);
-        if changed {
-            self.append_history(HistoryKey::Variable(name.to_string()), &value);
-        }
-        self.state.variables.insert(name.to_string(), value);
-        changed
+        let key = HistoryKey::Variable(name.to_string());
+        let appended = self.append_version(&key, &value);
+        let before = self.state.variables.insert(name.to_string(), value);
+        self.record_replaced(&key, before, appended);
+        self.record_append(&key, appended);
+        appended.is_some()
     }
 
     pub(crate) fn ensure_writable(&self, object: &ObjectId) -> Result<()> {
@@ -80,33 +104,26 @@ impl Runtime {
             self.insert_object(object.clone(), ObjectData::new(None));
         }
 
-        let before = self.state.property(object, property).cloned();
-        let changed = before
-            .as_ref()
-            .is_none_or(|before| !before.same_value(&value));
+        let key = HistoryKey::Property(object.clone(), property.to_string());
+        let appended = self.append_version(&key, &value);
+        let emptied = appended.is_some() && value.is_undefined();
+        let before = self
+            .state
+            .stored_object_mut(object)
+            .and_then(|data| data.properties.insert(property.to_string(), value));
         let added = before.is_none();
-        let emptied = changed && value.is_undefined();
         if added {
             self.transaction.record_property_added(object, property);
         } else {
-            self.transaction.record_property(object, property, before);
+            self.record_replaced(&key, before, appended);
         }
-        if changed {
-            self.append_history(
-                HistoryKey::Property(object.clone(), property.to_string()),
-                &value,
-            );
-        }
-
-        if let Some(data) = self.state.object_mut(object) {
-            data.properties.insert(property.to_string(), value);
-        }
+        self.record_append(&key, appended);
         if added {
             self.queue_entries_change(object, Fact::Property(object, property));
         } else if emptied {
             self.queue_name_removal(object, property);
         }
-        changed
+        appended.is_some()
     }
 
     fn queue_entries_change(&mut self, object: &ObjectId, fact: Fact<'_>) {
@@ -115,19 +132,23 @@ impl Runtime {
 
     /// `state.delete` for a top-level name, reporting what was there.
     pub(crate) fn remove_variable(&mut self, name: &str) -> Option<Value> {
+        let key = HistoryKey::Variable(name.to_string());
+        self.keep_held(&key);
         let before = self.state.variables.get(name).cloned();
         self.transaction.record_variable(name, before.clone());
         self.state.variables.shift_remove(name);
-        self.remove_history(HistoryKey::Variable(name.to_string()));
+        self.remove_history(key);
         before
     }
 
     /// `state.delete` for a property.
     pub(crate) fn remove_property(&mut self, object: &ObjectId, property: &str) -> Option<Value> {
         debug_assert!(!self.state.is_read_only(object));
+        let key = HistoryKey::Property(object.clone(), property.to_string());
+        self.keep_held(&key);
         let removed = self
             .state
-            .object_mut(object)
+            .stored_object_mut(object)
             .and_then(|data| data.properties.shift_remove_full(property));
         let before = if let Some((index, _, value)) = removed {
             self.transaction
@@ -138,7 +159,7 @@ impl Runtime {
             self.transaction.record_property(object, property, None);
             None
         };
-        self.remove_history(HistoryKey::Property(object.clone(), property.to_string()));
+        self.remove_history(key);
 
         before
     }
@@ -168,16 +189,14 @@ impl Runtime {
             self.queue_entries_change(&id, Fact::Instance(id.as_str()));
         }
         for property in removed {
-            self.remove_history(HistoryKey::Property(id.clone(), property));
+            let key = HistoryKey::Property(id.clone(), property);
+            self.keep_held(&key);
+            self.remove_history(key);
         }
         for (property, value) in &data.properties {
-            if self
-                .state
-                .property(&id, property)
-                .is_none_or(|before| !before.same_value(value))
-            {
-                self.append_history(HistoryKey::Property(id.clone(), property.clone()), value);
-            }
+            let key = HistoryKey::Property(id.clone(), property.clone());
+            let appended = self.append_version(&key, value);
+            self.record_append(&key, appended);
         }
         self.state.objects.insert(id, data);
     }
@@ -187,8 +206,10 @@ impl Runtime {
         self.transaction.record_object(id, before.clone());
         self.state.objects.shift_remove(id);
         if let Some(data) = &before {
-            for property in data.properties.keys() {
-                self.remove_history(HistoryKey::Property(id.clone(), property.clone()));
+            for (property, value) in &data.properties {
+                let key = HistoryKey::Property(id.clone(), property.clone());
+                self.held.keep(&key, || Some(value.clone()));
+                self.remove_history(key);
             }
             if !data.properties.is_empty() {
                 self.queue_entries_change(id, Fact::Removed(&NodeKey::object(id)));

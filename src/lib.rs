@@ -97,6 +97,7 @@ mod positioned;
 pub mod reasoning;
 pub mod runtime;
 pub mod scope;
+mod splice;
 pub mod stack;
 pub mod state;
 pub mod statement;

@@ -21,7 +21,7 @@ use crate::lang::evaluation::{Flow, Tracking, TrackingMode};
 use crate::nuc::Nuc;
 use crate::scope::Scope;
 use crate::stack::Stack;
-use crate::state::State;
+use crate::state::{Held, State};
 use crate::statement;
 use crate::transaction::Transaction;
 use crate::value::{ObjectId, Value};
@@ -67,6 +67,7 @@ pub struct Runtime {
     fixed_time: Option<SystemTime>,
     traces: ErrorTraces,
     caught: Vec<Error>,
+    pub(crate) held: Held,
 }
 
 impl Default for Runtime {
@@ -103,6 +104,7 @@ impl Runtime {
             fixed_time: None,
             traces: ErrorTraces::default(),
             caught: Vec::new(),
+            held: Held::default(),
         }
     }
 
@@ -167,6 +169,7 @@ impl Runtime {
         let outcome = self.execute_statements(&program.statements, &program.positions, &mut scope);
 
         debug_assert_eq!(self.transaction.hypotheses(), Vec::<usize>::new());
+        debug_assert!(self.held.is_empty());
 
         match outcome {
             Ok(Flow::Normal(value) | Flow::Return(value)) => Ok(value),

@@ -8,7 +8,7 @@ use crate::builtins;
 use crate::builtins::Global;
 use crate::error::{Error, Result};
 use crate::graph::NodeKey;
-use crate::lang::ast::array::ListSource;
+use crate::lang::ast::array::{InPlace, ListSource};
 use crate::lang::ast::object::EntryPart;
 use crate::lang::ast::{BinaryOp, Expr, operator};
 use crate::nuc::object::Object;
@@ -181,6 +181,24 @@ impl Runtime {
         Ok(values.into_iter().next().unwrap_or(Value::Undefined))
     }
 
+    fn receive(
+        &mut self,
+        object: &Expr,
+        property: &str,
+        arguments: &[Expr],
+        scope: &mut Scope,
+    ) -> Result<InPlace> {
+        if object.version_view() {
+            let (value, target) = self.version_list_receiver(object, scope)?;
+            return Ok(InPlace::Receiver(value, Some(target)));
+        }
+        if property == "sort" {
+            let (value, target) = self.sort_receiver(object, scope)?;
+            return Ok(InPlace::Receiver(value, target));
+        }
+        self.call_in_place(object, property, arguments, scope)
+    }
+
     fn call_method(
         &mut self,
         object: &Expr,
@@ -199,13 +217,9 @@ impl Runtime {
             }
         }
 
-        let (receiver, target) = if object.version_view() {
-            let (value, target) = self.version_list_receiver(object, scope)?;
-            (value, Some(target))
-        } else if property == "sort" {
-            self.sort_receiver(object, scope)?
-        } else {
-            (self.evaluate(object, scope)?, None)
+        let (receiver, target) = match self.receive(object, property, arguments, scope)? {
+            InPlace::Done(value) => return Ok(value),
+            InPlace::Receiver(value, target) => (value, target),
         };
 
         if let Value::Number(number) = receiver {

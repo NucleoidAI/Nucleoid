@@ -5,10 +5,12 @@ mod axes;
 mod chunk;
 mod clusters;
 mod cumsum;
+mod ends;
 mod extreme;
 mod flat;
 mod index;
 mod leading_runs;
+mod place;
 mod query;
 mod repeat;
 mod rotation;
@@ -28,9 +30,11 @@ use crate::scope::Scope;
 use crate::value::{ObjectId, Value};
 pub(crate) use extreme::Extreme;
 pub use index::slice;
+pub(crate) use place::InPlace;
 
 /// A list receiver resolved once, including side-effecting owners/keys, so
 /// writing a result back never evaluates the receiver again.
+#[derive(Debug, Clone)]
 pub(crate) enum ListTarget {
     /// A real property of an object, the only writable place.
     Property(ObjectId, String),

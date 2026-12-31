@@ -2813,6 +2813,16 @@ circles = Person.clusters((a, b) -> a.parent == b or a.friend == b)
 assert: circles[1], [sam]
 delete ada.friend assert: circles, [[lea, kim, tom], [ada], [sam]]
 ---
+# Nucleoid keeps the versions of a list that a function changes
+
+def tidy(names, extra):
+    names.push(extra)
+    names.shift()
+    return [names, names@first, names@1]
+team = ["ada", "bo"]
+[tidy(team, "cy"), team]
+# return: [[["bo","cy"],["ada","bo"],["ada","bo","cy"]],["ada","bo"]]
+---
 # Nucleoid initializes properties from constructor parameters
 
 class Point(this.x, this.y)

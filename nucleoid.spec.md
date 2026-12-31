@@ -6967,6 +6967,8 @@ statement positions; caught values and transaction recovery are unchanged.
   object removal or `State::clear`/`Runtime::clear`; redefining a deleted slot
   starts again at zero. Local/parameter/loop/catch bindings use the same
   innermost scope and frame lifetime as ordinary reads and writes.
+- [Growing lists and texts](#growing-lists-and-texts) says what the versions of a
+  long list or text hold and what reading them costs.
 - Successful state writes are immediately readable. Failed runs and caught
   savepoints undo state history appends, deletions and delete/recreate resets
   atomically with their corresponding state writes. Restoration adds nothing.
@@ -14528,8 +14530,8 @@ t.promote(bob)
   each other's conditions true. The tests of conditions count too, except the
   first ones of new rules and new instances before a suite has run.
   - A chain of rules without an end that adds to a list or creates an instance
-    in each round uses up gigabytes before it reaches that number, as a loop
-    does. `--max-steps` ends it earlier.
+    in each round reaches that number too, after a few seconds. `--max-steps`
+    ends it earlier.
   - A suite that uses up a shared fact of its condition should settle its own
     instance as well. Under
     `when $Order.wanted and stock > 0: stock -= 1; sold.push($Order.id)`, the
@@ -14545,6 +14547,64 @@ t.promote(bob)
   reference case `Nucleoid sends one reminder each time a loan runs late`, and
   one example each in `FEATURES.md` and `docs/examples.md` specify the
   executable behavior. `tests/event_rules.rs` executes the rest.
+
+## Growing lists and texts
+
+- [NUC 292](docs/nuc-0292.md) adds no syntax and no name. It says what a list or
+  a text costs while it grows, and what its versions hold. Results, errors and
+  versions are those of the list methods and of
+  [Read-only state versions](#read-only-state-versions).
+- **Every version stays.** A log that is filled item by item has a version for
+  every step. All of them can be read for as long as the variable, the property
+  or the parameter exists, and their number has no limit.
+- **What the versions hold.** A version that differs from the one before it only
+  at its start or at its end is kept as that difference. The first version, and
+  one that shares nothing with the one before it, is kept whole. So is a version
+  that would take more differences to read than half the number of its items, or
+  than one for each 64 bytes of a text.
+  - All versions of a list together hold at most the items of the first version,
+    the items that the changes put in, and two items more for each version. A
+    list that grows to n items one by one holds fewer than 3 * n items in all of
+    its versions. An item counts as one, whatever its size.
+  - All versions of a text together hold at most the bytes of the first version,
+    the bytes that the changes put in, and 64 bytes more for each version.
+  - A change inside a list, such as `sort()`, keeps the part that stays the same
+    at the start or at the end, whichever is longer, and puts in the rest.
+  - A text is kept as a difference when one of the two texts starts or ends with
+    the other. A change in the middle puts in the whole text. So a report that
+    grows before a fixed last line is kept whole for each new line.
+  - A list or a text inside another value is kept whole each time it changes. The
+    versions of `view = [log, 1]` hold a copy of the whole log for each change of
+    `log`.
+- **Changes.** `push`, `append` and `pop` change the list where it is stored. On
+  average they take as long for a long list as for a short one. `shift` also
+  moves the other items up. This holds for a variable, a property and a
+  parameter.
+- **Reads.** `xs.length`, `xs[i]`, `xs.at(i)`, `xs.first()`, `xs.last()` and the
+  size methods read the list where it is stored. `xs[a:b]` and `xs.slice(a, b)`
+  copy only the items that they return. So the rules `size = log.length` and
+  `latest = log[-1]` cost the same for a long log as for a short one. A read of
+  an old version, such as `log@previous[-1]`, copies that version first.
+- **What takes the whole value.** These take time in proportion to its size:
+  - `log := log.concat([x])`, `[x].concat(log)` and `text += "..."` build a new
+    value and compare it with the old one. Only the difference is kept.
+  - An argument that changes the list, as in `log.push(log.shift())`. The method
+    works on the list that was read before its arguments, so that list is copied.
+  - All other list methods. A rule such as `total = log.sum()` adds up the whole
+    log again after each change.
+  - Taking a change back, in a `try` that fails, a refused input, a hypothesis or
+    with `.undo`, can copy the value that comes back.
+- **Endless loops.** A `while` loop that adds to a list or a text in each pass
+  ends with `TypeError("Loop did not terminate")` after 100,000 passes, as other
+  endless loops do. A loop that builds a new list in each pass, as with
+  `log := log.concat([1])`, needs minutes for that. A value that doubles in each
+  pass, as with `text += text`, uses up the memory before.
+- The four specification cases from
+  `Nucleoid keeps every version of a list that changes at both ends` through
+  `Nucleoid keeps every version of a text that grows at both ends`, the reference
+  case `Nucleoid keeps the versions of a list that a function changes`, and one
+  example each in `FEATURES.md` and `docs/examples.md` specify the executable
+  behavior. `tests/growing_values.rs` executes the rest.
 
 ## List and population sums
 
@@ -39309,6 +39369,55 @@ north.packs.push(42) Shop[:]
 
 ---
 
+# Nucleoid keeps every version of a list that changes at both ends
+
+queue = ["ada"]
+queue.push("bo", "cy")
+queue.shift()
+queue.push("dee")
+queue.pop()
+[queue, queue@first, queue@1, queue@previous]
+# return: [["bo","cy"],["ada"],["ada","bo","cy"],["bo","cy","dee"]]
+
+---
+
+# Nucleoid follows the size and the ends of a list that grows
+
+class Sensor
+$Sensor.count = $Sensor.log.length
+$Sensor.rise = $Sensor.log[-1] - $Sensor.log[0]
+attic = Sensor(log=[18, 21])
+hall = Sensor(log=[20])
+attic.log.push(25)
+hall.log.push(19)
+attic.log.shift()
+[attic.count, attic.rise, hall.count, hall.rise]
+# return: [2,4,2,-1]
+
+---
+
+# Nucleoid takes back what a refused change added to a list
+
+seats = ["ada"]
+free = 3 - seats.length
+if free < 0: throw "full"
+try: seats.push("bo"); seats.push("cy", "dee") catch: seats.push("eve")
+[seats, seats@previous, free]
+# return: [["ada","eve"],["ada"],1]
+
+---
+
+# Nucleoid keeps every version of a text that grows at both ends
+
+note = "tea"
+note += ", oil"
+note = "buy " + note
+note += "!"
+[note, note@first, note@1, note@2]
+# return: ["buy tea, oil!","tea","tea, oil","buy tea, oil"]
+
+---
+
 # Nucleoid computes floating point absolute values with fabs
 
 values = [-3.5, 0, -0]
@@ -46112,7 +46221,12 @@ assert(solo.map(s -> s.node), ["alone"])
   `.undo` reports `Nothing to undo.`. A step holds the before-images of
   what its input overwrote, so its memory follows what the input changed:
   adding an instance to a class keeps the class's previous list of
-  instances, and a `.clear` step keeps the state and graph it cleared.
+  instances, and a `.clear` step keeps the state and graph it cleared. Of a
+  list or a text it holds only the number of the version before the change,
+  when the change was a `push`, `append`, `pop` or `shift`, or when the new
+  version is [kept as a difference](#growing-lists-and-texts). After any
+  other change, such as `note += "!"` while the text is short, it holds the
+  old value. A step that `.redo` brought back always holds the old value.
 - **Help and completion.** `.help` lists
   `.undo            Undo the last input that changed runtime state` after
   the `.clear` line in both front ends, and the workspace completes `.undo`

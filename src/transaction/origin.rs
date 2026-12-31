@@ -1,7 +1,8 @@
 use std::collections::{HashMap, HashSet};
 
-use super::undo::Undo;
+use super::undo::{Undo, VersionRecord};
 use crate::graph::{GraphNode, NodeKey, ShapeKey};
+use crate::history::HistoryKey;
 use crate::value::{ObjectData, Value};
 
 #[derive(Debug, Clone, Copy)]
@@ -71,6 +72,9 @@ impl<'t> Origin<'t> {
             Undo::ShapeDependentRemoved { source, dependent } => {
                 self.shape(source, dependent, true);
             }
+            Undo::Version(VersionRecord { key, copy, .. }) => {
+                self.version(index, key, copy.as_ref());
+            }
             Undo::HistoryLength { .. }
             | Undo::HistoryRemoved { .. }
             | Undo::Class { .. }
@@ -78,6 +82,29 @@ impl<'t> Origin<'t> {
             | Undo::DependentAdded { .. }
             | Undo::DependentRemoved { .. }
             | Undo::Image(_) => {}
+        }
+    }
+
+    fn version(&mut self, index: usize, key: &'t HistoryKey, copy: Option<&'t Value>) {
+        debug_assert!(copy.is_some() || self.knows(key));
+        match key {
+            HistoryKey::Variable(name) => {
+                self.variables.entry(name).or_insert(copy);
+            }
+            HistoryKey::Property(object, property) => {
+                self.properties
+                    .entry((object.as_str(), property.as_str()))
+                    .or_insert((index, copy));
+            }
+        }
+    }
+
+    fn knows(&self, key: &HistoryKey) -> bool {
+        match key {
+            HistoryKey::Variable(name) => self.variables.contains_key(name.as_str()),
+            HistoryKey::Property(object, property) => self
+                .properties
+                .contains_key(&(object.as_str(), property.as_str())),
         }
     }
 

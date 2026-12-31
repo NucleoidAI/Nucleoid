@@ -2690,6 +2690,34 @@ flights.push("MAD-VIE") networks
 - The result follows the list and everything that the function reads. See the
   [root contract](nucleoid.spec.md#list-and-population-clusters).
 
+## Growing lists and texts
+
+**Growing lists keep the log of a sensor beside its latest reading and its mean**
+
+```nuc
+class Sensor
+$Sensor.latest = $Sensor.log[-1]
+$Sensor.mean = $Sensor.log[-3:].average()
+attic = Sensor(log=[20, 21])
+attic.log.push(22)
+attic.log.push(32)
+[attic.latest, attic.mean, attic.log@first]
+# return: [32,25,[20,21]]
+```
+
+- `push` adds a reading, and both rules follow: `latest` is the last item of the
+  log, and `mean` is the mean of its last three, `21`, `22` and `32`.
+- The two rules read only the end of the log, so they cost the same after a year
+  of readings as on the first day.
+- Every version of the log stays readable. `attic.log@first` is the log as the
+  sensor started, and `attic.log@previous` the one before the last reading.
+  [NUC 292](docs/nuc-0292.md) keeps such a version as its difference from the one
+  before. So all versions of a log that grows to n readings one by one hold
+  fewer than 3 * n readings together.
+- `attic.log := attic.log.concat([32])` gives the same log, but takes longer the
+  longer the log is. See the
+  [root contract](nucleoid.spec.md#growing-lists-and-texts).
+
 ## Initializing constructor parameters
 
 **Constructor parameters can assign the properties they name**

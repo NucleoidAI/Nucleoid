@@ -4,6 +4,7 @@ mod origin;
 mod undo;
 
 use indexmap::IndexSet;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::graph::{Graph, GraphNode, NodeKey, ShapeKey};
@@ -15,7 +16,7 @@ use crate::state::{ClassData, State};
 use crate::value::{ObjectData, ObjectId, Value};
 pub(crate) use disturbance::Watch;
 pub(crate) use origin::{Origin, Start};
-use undo::{Slot, Undo, apply};
+use undo::{Slot, Undo, VersionRecord, apply};
 
 /// A caught failure must undo its queued effects as well as its writes.
 pub(crate) struct Savepoint {
@@ -41,6 +42,7 @@ pub struct Transaction {
     recorded: IndexSet<Slot>,
     active: bool,
     hypotheses: Vec<usize>,
+    versions: HashMap<HistoryKey, usize>,
 }
 
 impl Transaction {
@@ -52,12 +54,14 @@ impl Transaction {
     pub fn start(&mut self) {
         self.entries.clear();
         self.recorded.clear();
+        self.versions.clear();
         self.active = true;
     }
 
     pub fn commit(&mut self) {
         self.entries.clear();
         self.recorded.clear();
+        self.versions.clear();
         self.active = false;
     }
 
@@ -116,16 +120,37 @@ impl Transaction {
     /// Undoes everything recorded since a mark, leaving earlier entries for the
     /// enclosing transaction.
     pub fn rollback_to(&mut self, mark: usize, state: &mut State, graph: &mut Graph) {
+        let slots = self.named_slots(mark, state);
+        self.undo_to(mark, state, graph);
+        state.seal_unmatched(&slots);
+    }
+
+    fn named_slots(&self, mark: usize, state: &State) -> IndexSet<HistoryKey> {
+        let entries = self.entries.iter().skip(mark);
+        entries.flat_map(|entry| entry.slots(state)).collect()
+    }
+
+    fn undo_to(&mut self, mark: usize, state: &mut State, graph: &mut Graph) {
         debug_assert!(mark <= self.entries.len());
         while self.entries.len() > mark {
             let Some(entry) = self.entries.pop() else {
                 break;
             };
 
-            apply(entry, state, graph);
+            self.forget_version(&entry);
+            apply(entry, mark, state, graph);
         }
 
         self.recorded.clear();
+    }
+
+    fn forget_version(&mut self, entry: &Undo) {
+        if let Undo::Version(VersionRecord { key, earlier, .. }) = entry {
+            match earlier {
+                Some(earlier) => self.versions.insert(key.clone(), *earlier),
+                None => self.versions.remove(key),
+            };
+        }
     }
 
     #[must_use]
@@ -157,6 +182,47 @@ impl Transaction {
             origin.record(index, entry);
         }
         Some(origin.settle())
+    }
+
+    fn needs_copy(&self, key: &HistoryKey) -> bool {
+        self.hypotheses
+            .last()
+            .is_some_and(|mark| self.versions.get(key).is_none_or(|at| at < mark))
+    }
+
+    pub(crate) fn record_slot(
+        &mut self,
+        key: &HistoryKey,
+        version: Option<usize>,
+        before: impl FnOnce() -> Option<Value>,
+    ) {
+        if !self.first_write(Slot::from(key)) {
+            return;
+        }
+        let entry = match version {
+            Some(version) => {
+                let copy = if self.needs_copy(key) { before() } else { None };
+                let earlier = self.versions.insert(key.clone(), self.entries.len());
+                Undo::Version(VersionRecord {
+                    key: key.clone(),
+                    version,
+                    copy,
+                    earlier,
+                })
+            }
+            None => match key {
+                HistoryKey::Variable(name) => Undo::Variable {
+                    name: name.clone(),
+                    before: before(),
+                },
+                HistoryKey::Property(object, property) => Undo::Property {
+                    object: object.clone(),
+                    property: property.clone(),
+                    before: before(),
+                },
+            },
+        };
+        self.entries.push(entry);
     }
 
     pub(crate) fn record_history_append(&mut self, key: &HistoryKey, length: usize) {
@@ -303,11 +369,8 @@ impl Transaction {
     }
 
     pub fn rollback(&mut self, state: &mut State, graph: &mut Graph) {
-        while let Some(entry) = self.entries.pop() {
-            apply(entry, state, graph);
-        }
-
-        self.recorded.clear();
+        self.rollback_to(0, state, graph);
+        debug_assert!(self.versions.is_empty());
         self.active = false;
     }
 }
@@ -329,7 +392,7 @@ impl Runtime {
 
     fn restore(&mut self, mark: usize, stack: Stack, deleted: IndexSet<NodeKey>) {
         self.transaction
-            .rollback_to(mark, &mut self.state, &mut self.graph);
+            .undo_to(mark, &mut self.state, &mut self.graph);
         self.stack = stack;
         self.deleted = deleted;
     }

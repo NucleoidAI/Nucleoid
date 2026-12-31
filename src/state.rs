@@ -1,5 +1,7 @@
 mod exchange;
+mod held;
 mod mutation;
+mod slot;
 
 use indexmap::{IndexMap, IndexSet};
 use std::fmt;
@@ -11,6 +13,7 @@ use crate::lang::ast::VersionSelector;
 use crate::lang::ast::generator::generate_all;
 use crate::lang::ast::{Expr, Function, Parameter, Stmt};
 use crate::value::{ObjectData, ObjectId, Value};
+pub(crate) use held::Held;
 
 /// What a class-level statement is filed under on its class.
 ///
@@ -139,7 +142,7 @@ impl State {
         self.variables.contains_key(name)
     }
 
-    pub(crate) fn version(&self, key: &HistoryKey, selector: VersionSelector) -> Option<&Value> {
+    pub(crate) fn version(&self, key: &HistoryKey, selector: VersionSelector) -> Option<Value> {
         self.histories.get(key)?.get(selector)
     }
 
@@ -198,6 +201,7 @@ impl State {
     }
 
     pub fn object_mut(&mut self, id: &ObjectId) -> Option<&mut ObjectData> {
+        self.seal_histories(id);
         self.objects.get_mut(id)
     }
 
@@ -250,6 +254,15 @@ impl State {
             Some(value) => self.variables.insert(name, value),
             None => self.variables.shift_remove(&name),
         };
+    }
+
+    pub(crate) fn restore_slot(&mut self, key: HistoryKey, before: Value) {
+        match key {
+            HistoryKey::Variable(name) => self.restore_variable(name, Some(before)),
+            HistoryKey::Property(object, property) => {
+                self.restore_property(&object, property, Some(before));
+            }
+        }
     }
 
     pub(crate) fn restore_property(

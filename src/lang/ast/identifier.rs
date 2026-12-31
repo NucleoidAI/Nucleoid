@@ -138,6 +138,9 @@ impl Runtime {
         if property == SNAPSHOT {
             return self.read_value(object, scope);
         }
+        if property == "length" {
+            return self.read_length(object, scope);
+        }
 
         let base = self.evaluate(object, scope)?;
         Ok(self.read_property(&base, property))

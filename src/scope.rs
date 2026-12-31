@@ -2,6 +2,7 @@ use indexmap::IndexMap;
 
 use crate::history::History;
 use crate::lang::ast::VersionSelector;
+use crate::splice::Splice;
 use crate::value::{ObjectId, Value};
 
 #[derive(Debug, Clone)]
@@ -13,15 +14,21 @@ struct Binding {
 impl Binding {
     fn new(value: Value) -> Self {
         let mut history = History::default();
-        history.push(value.clone());
+        history.push(None, &value);
         Self { value, history }
     }
 
     fn assign(&mut self, value: Value) {
         if !self.value.same_value(&value) {
-            self.history.push(value.clone());
+            self.history.push(Some(&self.value), &value);
         }
         self.value = value;
+    }
+
+    fn splice(&mut self, splice: Splice<Value>) {
+        if let Value::List(items) = &mut self.value {
+            self.history.splice(items, splice);
+        }
     }
 }
 
@@ -84,19 +91,46 @@ impl Scope {
     /// The innermost binding of a name, walking outwards through the frames.
     #[must_use]
     pub fn retrieve(&self, name: &str) -> Option<&Value> {
-        self.frames
-            .iter()
-            .rev()
-            .find_map(|frame| frame.locals.get(name).map(|binding| &binding.value))
+        self.binding(name).map(|binding| &binding.value)
     }
 
-    pub(crate) fn version(&self, name: &str, selector: VersionSelector) -> Option<&Value> {
+    pub(crate) fn version(&self, name: &str, selector: VersionSelector) -> Option<Value> {
+        self.binding(name)?.history.get(selector)
+    }
+
+    pub(crate) fn versions(&self, name: &str) -> usize {
+        self.binding(name)
+            .map_or(0, |binding| binding.history.len())
+    }
+
+    pub(crate) fn list(&self, name: &str) -> &[Value] {
+        match self.retrieve(name) {
+            Some(Value::List(items)) => items,
+            _ => &[],
+        }
+    }
+
+    pub(crate) fn splice(&mut self, name: &str, splice: Splice<Value>) {
+        if splice.is_empty() {
+            return;
+        }
+        if let Some(binding) = self.binding_mut(name) {
+            binding.splice(splice);
+        }
+    }
+
+    fn binding(&self, name: &str) -> Option<&Binding> {
         self.frames
             .iter()
             .rev()
-            .find_map(|frame| frame.locals.get(name))?
-            .history
-            .get(selector)
+            .find_map(|frame| frame.locals.get(name))
+    }
+
+    fn binding_mut(&mut self, name: &str) -> Option<&mut Binding> {
+        self.frames
+            .iter_mut()
+            .rev()
+            .find_map(|frame| frame.locals.get_mut(name))
     }
 
     #[must_use]
@@ -119,14 +153,11 @@ impl Scope {
     /// Assigns to the innermost frame that already holds the name, reporting
     /// whether such a frame existed.
     pub fn assign(&mut self, name: &str, value: Value) -> bool {
-        for frame in self.frames.iter_mut().rev() {
-            if let Some(binding) = frame.locals.get_mut(name) {
-                binding.assign(value);
-                return true;
-            }
-        }
-
-        false
+        let Some(binding) = self.binding_mut(name) else {
+            return false;
+        };
+        binding.assign(value);
+        true
     }
 
     pub(crate) fn forget(&mut self, name: &str) {

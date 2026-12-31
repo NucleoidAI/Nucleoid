@@ -64,10 +64,7 @@ impl Runtime {
         let key = match reference {
             Expr::Identifier(name) => {
                 if scope.has(name) {
-                    return Ok(scope
-                        .version(name, selector)
-                        .cloned()
-                        .unwrap_or(Value::Undefined));
+                    return Ok(scope.version(name, selector).unwrap_or(Value::Undefined));
                 }
                 let dependency = NodeKey::variable(name);
                 // An existing history observer can outlive variable storage
@@ -107,7 +104,6 @@ impl Runtime {
         Ok(self
             .state
             .version(&key, selector)
-            .cloned()
             .unwrap_or(Value::Undefined))
     }
 
@@ -122,8 +118,7 @@ impl Runtime {
                 let key = NodeKey::property(&id, property);
                 let value = self
                     .state
-                    .version(&HistoryKey::Property(id, property.to_string()), selector)
-                    .cloned();
+                    .version(&HistoryKey::Property(id, property.to_string()), selector);
                 self.track_property_version(&key, selector, value.is_some());
                 Ok(value.unwrap_or(Value::Undefined))
             }

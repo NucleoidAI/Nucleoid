@@ -1,9 +1,10 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use super::Transaction;
-use super::undo::Undo;
+use super::undo::{Undo, VersionRecord};
 use crate::graph::{Graph, GraphNode, NodeKey, ShapeKey, ShapePlace};
-use crate::history::{History, HistoryKey};
+use crate::history::{History, HistoryKey, Tail};
 use crate::lang::ast::Function;
 use crate::positioned::{Positioned, Restore};
 use crate::state::{ClassData, State};
@@ -19,6 +20,10 @@ pub(super) enum Image {
         object: ObjectId,
         property: String,
         image: Restore<Value>,
+    },
+    Position {
+        key: HistoryKey,
+        index: usize,
     },
     Object {
         id: ObjectId,
@@ -45,8 +50,9 @@ pub(super) enum Image {
     },
     HistoryTail {
         key: HistoryKey,
-        values: Vec<Value>,
+        tail: Tail,
     },
+    SupersededLength,
     Node(NodeImage),
     Dependent {
         source: NodeKey,
@@ -92,6 +98,26 @@ impl From<Image> for Undo {
 }
 
 impl Image {
+    pub(super) fn slots(&self, state: &State) -> Vec<HistoryKey> {
+        match self {
+            Image::Variable { name, .. } => vec![HistoryKey::Variable(name.clone())],
+            Image::Property {
+                object, property, ..
+            } => vec![HistoryKey::Property(object.clone(), property.clone())],
+            Image::Object { id, .. } => state.property_slots(id),
+            Image::History { key, .. } | Image::HistoryTail { key, .. } => vec![key.clone()],
+            Image::Position { .. }
+            | Image::ReadOnly { .. }
+            | Image::Writable { .. }
+            | Image::Class { .. }
+            | Image::Function { .. }
+            | Image::SupersededLength
+            | Image::Node(_)
+            | Image::Dependent { .. }
+            | Image::ShapeDependent { .. } => Vec::new(),
+        }
+    }
+
     pub(super) fn exchange(self, state: &mut State, graph: &mut Graph) -> Option<Undo> {
         match self {
             Image::Variable { name, image } => put_variable(state, name, image),
@@ -100,13 +126,15 @@ impl Image {
                 property,
                 image,
             } => put_property(state, object, property, image),
+            Image::Position { key, index } => move_slot(state, key, index),
             Image::Object { id, image } => put_object(state, id, image),
             Image::ReadOnly { id, index } => mark_read_only(state, id, index),
             Image::Writable { id } => unmark_read_only(state, id),
             Image::Class { name, image } => put_class(state, name, image),
             Image::Function { name, image } => put_function(state, name, image),
             Image::History { key, image } => put_history(state, key, image),
-            Image::HistoryTail { key, values } => extend_history(state, key, values),
+            Image::HistoryTail { key, tail } => extend_history(state, key, tail),
+            Image::SupersededLength => Some(Image::SupersededLength.into()),
             Image::Node(image) => put_node(graph, image),
             Image::Dependent {
                 source,
@@ -125,21 +153,41 @@ impl Image {
 impl Transaction {
     #[must_use]
     pub fn rollback_undoable(&mut self, state: &mut State, graph: &mut Graph) -> Transaction {
+        let slots = self.named_slots(0, state);
+        self.supersede_lengths();
         self.entries.shrink_to_fit();
         let mut undo = Transaction::default();
         undo.entries.reserve(self.entries.len());
         while let Some(entry) = self.entries.pop() {
             undo.exchange(entry, state, graph);
         }
+        state.seal_unmatched(&slots);
 
         self.recorded.clear();
+        self.versions.clear();
         self.active = false;
         undo
+    }
+
+    fn supersede_lengths(&mut self) {
+        let mut cut = HashSet::new();
+        for entry in &mut self.entries {
+            if let Undo::HistoryLength { key, .. } = entry {
+                if !cut.insert(key.clone()) {
+                    *entry = Image::SupersededLength.into();
+                }
+            } else if let Undo::HistoryRemoved { key, .. }
+            | Undo::Image(Image::History { key, .. }) = entry
+            {
+                cut.remove(key);
+            }
+        }
     }
 
     fn exchange(&mut self, entry: Undo, state: &mut State, graph: &mut Graph) {
         let inverse = match entry {
             Undo::Image(image) => image.exchange(state, graph),
+            Undo::Version(record) => put_version(state, record),
             Undo::HistoryLength { key, length: 0 } => put_history(state, key, Restore::Remove),
             Undo::HistoryLength { key, length } => split_history(state, key, length),
             Undo::HistoryRemoved { key, history } => {
@@ -201,6 +249,25 @@ impl Transaction {
 
         self.entries.extend(put_node(graph, NodeImage::Remove(key)));
     }
+}
+
+fn put_version(state: &mut State, record: VersionRecord) -> Option<Undo> {
+    if record.is_superseded(0, state) {
+        let key = record.key;
+        let index = state.slot_index(&key)?;
+        return Some(Image::Position { key, index }.into());
+    }
+    let (key, before) = record.into_slot(state)?;
+    let image = Restore::Insert(before);
+    match key {
+        HistoryKey::Variable(name) => put_variable(state, name, image),
+        HistoryKey::Property(object, property) => put_property(state, object, property, image),
+    }
+}
+
+fn move_slot(state: &mut State, key: HistoryKey, index: usize) -> Option<Undo> {
+    let before = state.move_slot(&key, index)?;
+    Some(Image::Position { key, index: before }.into())
 }
 
 fn put_variable(state: &mut State, name: String, image: Restore<Value>) -> Option<Undo> {
@@ -281,12 +348,12 @@ fn put_history(state: &mut State, key: HistoryKey, image: Restore<History>) -> O
 }
 
 fn split_history(state: &mut State, key: HistoryKey, length: usize) -> Option<Undo> {
-    let values = state.split_history(&key, length);
-    (!values.is_empty()).then(|| Image::HistoryTail { key, values }.into())
+    let tail = state.split_history(&key, length)?;
+    Some(Image::HistoryTail { key, tail }.into())
 }
 
-fn extend_history(state: &mut State, key: HistoryKey, values: Vec<Value>) -> Option<Undo> {
-    let length = state.extend_history(&key, values)?;
+fn extend_history(state: &mut State, key: HistoryKey, tail: Tail) -> Option<Undo> {
+    let length = state.extend_history(&key, tail)?;
     debug_assert!(length > 0);
     Some(Undo::HistoryLength { key, length })
 }

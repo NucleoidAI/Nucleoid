@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use super::{ClassData, State};
-use crate::history::{History, HistoryKey};
+use crate::history::{History, HistoryKey, Tail};
 use crate::lang::ast::Function;
 use crate::positioned::{self, Restore};
 use crate::value::{ObjectData, ObjectId, Value};
@@ -64,17 +64,15 @@ impl State {
     }
 
     #[must_use]
-    pub(crate) fn split_history(&mut self, key: &HistoryKey, length: usize) -> Vec<Value> {
-        self.histories
-            .get_mut(key)
-            .map_or_else(Vec::new, |history| history.split_off(length))
+    pub(crate) fn split_history(&mut self, key: &HistoryKey, length: usize) -> Option<Tail> {
+        self.histories.get_mut(key)?.split_off(length)
     }
 
     #[must_use]
-    pub(crate) fn extend_history(&mut self, key: &HistoryKey, values: Vec<Value>) -> Option<usize> {
+    pub(crate) fn extend_history(&mut self, key: &HistoryKey, tail: Tail) -> Option<usize> {
         let history = self.histories.get_mut(key)?;
         let length = history.len();
-        history.extend(values);
+        history.join(tail);
         Some(length)
     }
 

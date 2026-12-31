@@ -40,6 +40,16 @@ fn main() {
         &[500, 1_000, 2_000, 4_000],
         restated,
     );
+    report(
+        "log that grows under three rules",
+        &[2_000, 4_000, 8_000, 16_000],
+        logged,
+    );
+    report(
+        "text that grows line by line",
+        &[2_000, 4_000, 8_000, 16_000],
+        written,
+    );
 }
 
 fn report(name: &str, sizes: &[usize], workload: fn(usize) -> Duration) {
@@ -167,6 +177,23 @@ fn restated(size: usize) -> Duration {
     let start = Instant::now();
     runtime.run("rate = 2").expect("rate should reassign");
     start.elapsed()
+}
+
+fn logged(size: usize) -> Duration {
+    time(&format!(
+        "class Sensor(this.log)\n\
+         $Sensor.count = $Sensor.log.length\n\
+         $Sensor.latest = $Sensor.log[-1]\n\
+         $Sensor.rise = $Sensor.latest - $Sensor.log[0]\n\
+         sensor = Sensor([20])\n\
+         repeat {size} as i: sensor.log.push(i)\n"
+    ))
+}
+
+fn written(size: usize) -> Duration {
+    time(&format!(
+        "report = \"\"\nrepeat {size} as i: report += \"line \" + i + \"\\n\"\n"
+    ))
 }
 
 fn population(size: usize) -> Runtime {

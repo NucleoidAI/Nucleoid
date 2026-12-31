@@ -1,5 +1,5 @@
 use super::Transaction;
-use super::undo::Undo;
+use super::undo::{Undo, VersionRecord};
 use crate::history::HistoryKey;
 use crate::state::State;
 use crate::value::{Newcomers, ObjectId};
@@ -32,7 +32,9 @@ pub(crate) struct Watch {
 impl Watch {
     fn disturbed<'t>(&self, entry: &'t Undo) -> Option<Disturbed<'t>> {
         match entry {
-            Undo::HistoryLength { key, .. } | Undo::HistoryRemoved { key, .. } => match key {
+            Undo::Version(VersionRecord { key, .. })
+            | Undo::HistoryLength { key, .. }
+            | Undo::HistoryRemoved { key, .. } => match key {
                 HistoryKey::Variable(name) => Some(Disturbed::Named(name)),
                 HistoryKey::Property(object, property) => self.property(object, property),
             },

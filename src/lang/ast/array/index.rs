@@ -1,4 +1,5 @@
 use super::ListSource;
+use super::place::Place;
 use crate::error::Result;
 use crate::graph::NodeKey;
 use crate::lang::ast::Expr;
@@ -7,11 +8,45 @@ use crate::scope::Scope;
 use crate::value::Value;
 use crate::{builtins, number};
 
-pub(super) fn list_at(items: Vec<Value>, index: Option<&Value>, source: ListSource) -> Value {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Read {
+    At,
+    Slice,
+    First,
+    Last,
+    Length,
+    IsEmpty,
+    IsNotEmpty,
+}
+
+impl Read {
+    pub(super) fn answer(self, items: &[Value], arguments: &[Value]) -> Value {
+        match self {
+            Read::At => list_at(items, arguments.first(), ListSource::List),
+            Read::Slice => Value::List(slice_items(items, arguments.first(), arguments.get(1))),
+            Read::First => found(items.first()),
+            Read::Last => found(items.last()),
+            Read::Length => Value::Number(number::from_usize(items.len())),
+            Read::IsEmpty => Value::Bool(items.is_empty()),
+            Read::IsNotEmpty => Value::Bool(!items.is_empty()),
+        }
+    }
+}
+
+pub(super) fn found(item: Option<&Value>) -> Value {
+    item.cloned().unwrap_or(Value::Undefined)
+}
+
+pub(super) fn list_at(items: &[Value], index: Option<&Value>, source: ListSource) -> Value {
     let index = index.map_or(f64::NAN, Value::to_number);
     relative_index(index, items.len())
-        .and_then(|position| items.into_iter().nth(position))
+        .and_then(|position| items.get(position).cloned())
         .unwrap_or_else(|| source.missing())
+}
+
+pub(super) fn index_items(items: &[Value], key: &Value) -> Value {
+    let index = builtins::slice_index(key.to_number(), items.len());
+    found(items.get(index))
 }
 
 /// A found position as a number, or `-1` when nothing was found.
@@ -83,10 +118,30 @@ impl Runtime {
         end: Option<&Expr>,
         scope: &mut Scope,
     ) -> Result<Value> {
-        let base = self.slice_base(object, scope)?;
-        let start = self.slice_part(start, scope)?;
-        let end = self.slice_part(end, scope)?;
-        Ok(slice(&base, start.as_ref(), end.as_ref()))
+        match self.list_place(object, scope)? {
+            Place::List(slot) => self.read_items(
+                &slot,
+                scope,
+                |runtime, scope| runtime.slice_bounds(start, end, scope),
+                |items, (from, to)| Value::List(slice_items(items, from.as_ref(), to.as_ref())),
+            ),
+            Place::Value(base) => {
+                let base = self.population_of(base);
+                let (from, to) = self.slice_bounds(start, end, scope)?;
+                Ok(slice(&base, from.as_ref(), to.as_ref()))
+            }
+        }
+    }
+
+    fn slice_bounds(
+        &mut self,
+        start: Option<&Expr>,
+        end: Option<&Expr>,
+        scope: &mut Scope,
+    ) -> Result<(Option<Value>, Option<Value>)> {
+        let from = self.slice_part(start, scope)?;
+        let to = self.slice_part(end, scope)?;
+        Ok((from, to))
     }
 
     pub(super) fn slice_base(&mut self, object: &Expr, scope: &mut Scope) -> Result<Value> {
@@ -114,24 +169,9 @@ impl Runtime {
         part.map(|part| self.evaluate(part, scope)).transpose()
     }
 
-    pub(crate) fn evaluate_index(
-        &mut self,
-        object: &Expr,
-        index: &Expr,
-        scope: &mut Scope,
-    ) -> Result<Value> {
-        let base = self.evaluate(object, scope)?;
-        let key = self.evaluate(index, scope)?;
-        Ok(self.read_index(&base, &key))
-    }
-
     pub(crate) fn read_index(&mut self, base: &Value, key: &Value) -> Value {
         match base {
-            Value::List(items) => {
-                let index = key.to_number();
-                let index = builtins::slice_index(index, items.len());
-                items.get(index).cloned().unwrap_or(Value::Undefined)
-            }
+            Value::List(items) => index_items(items, key),
 
             Value::String(string) => {
                 let index = builtins::slice_index(key.to_number(), string.chars().count());

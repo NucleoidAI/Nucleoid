@@ -51,10 +51,25 @@ where
             .map(|(index, _, value)| Restore::Place(Positioned { index, value })),
         Restore::Place(Positioned { index, value }) => {
             let (current, before) = map.insert_full(key.to_owned(), value);
-            map.move_index(current, index.min(map.len().saturating_sub(1)));
+            move_within(map, current, index);
             Some(displaced(current, before))
         }
     }
+}
+
+#[must_use]
+pub(crate) fn relocate<K, Q, V>(map: &mut IndexMap<K, V>, key: &Q, index: usize) -> Option<usize>
+where
+    K: Hash + Eq + Borrow<Q>,
+    Q: Hash + Eq + ?Sized,
+{
+    let current = map.get_index_of(key)?;
+    move_within(map, current, index);
+    Some(current)
+}
+
+fn move_within<K, V>(map: &mut IndexMap<K, V>, current: usize, index: usize) {
+    map.move_index(current, index.min(map.len().saturating_sub(1)));
 }
 
 fn displaced<V>(index: usize, before: Option<V>) -> Restore<V> {
@@ -103,7 +118,7 @@ pub(crate) fn place_member<K: Hash + Eq, T: Hash + Eq>(
     let created = matches!(entry, Entry::Vacant(_));
     let placed = place(entry.or_default(), member, placement.index);
     if let (true, Some(index)) = (created, placement.entry) {
-        map.move_index(current, index.min(map.len().saturating_sub(1)));
+        move_within(map, current, index);
     }
     placed
 }

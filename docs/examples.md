@@ -4051,6 +4051,30 @@ words.push("flowerpot") families
   family in the order of the list. See [NUC 291](nuc-0291.md) and the
   [root contract](../nucleoid.spec.md#list-and-population-clusters).
 
+## Growing lists and texts
+
+**Growing lists keep a conversation and the messages that the next answer needs**
+
+```nuc
+class Chat
+$Chat.turns = $Chat.log.length
+$Chat.context = $Chat.log[-2:]
+chat = Chat(log=["hello"])
+chat.log.push("hi, how can I help?")
+chat.log.push("my order is late")
+chat.log.push("which order is it?")
+[chat.turns, chat.context, chat.log@1]
+# return: [4,["my order is late","which order is it?"],["hello","hi, how can I help?"]]
+```
+
+- An assistant keeps the whole conversation. Its next answer needs only the last
+  two messages, which `context` holds, and `turns` counts the messages.
+- Both rules read only the size and the end of the log. So they cost the same in
+  a conversation of thousands of messages as in this one.
+- Every version stays readable. `chat.log@1` is the conversation when the
+  assistant had answered for the first time. See [NUC 292](nuc-0292.md) and the
+  [root contract](../nucleoid.spec.md#growing-lists-and-texts).
+
 ## Initializing constructor parameters
 
 **Initializing parameters keep a fleet's service schedule live**

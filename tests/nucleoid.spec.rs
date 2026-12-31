@@ -23879,6 +23879,65 @@ north.packs.push(42) Shop[:]
 # return: [{"id":"north","packs":[6,35,12,9,7,10,42],"sets":[[6,35,12,7,42],[9],[10]]},{"id":"south","packs":[9,10,5],"sets":[[9],[10,5]]}]"#);
 }
 
+/// Nucleoid keeps every version of a list that changes at both ends
+#[rustfmt::skip]
+#[test]
+fn keeps_every_version_of_a_list_that_changes_at_both_ends() {
+    let mut run = runner();
+    run(r#"queue = ["ada"]"#);
+    run(r#"queue.push("bo", "cy")"#);
+    run("queue.shift()");
+    run(r#"queue.push("dee")"#);
+    run("queue.pop()");
+    run(r#"[queue, queue@first, queue@1, queue@previous]
+
+# return: [["bo","cy"],["ada"],["ada","bo","cy"],["bo","cy","dee"]]"#);
+}
+
+/// Nucleoid follows the size and the ends of a list that grows
+#[rustfmt::skip]
+#[test]
+fn follows_the_size_and_the_ends_of_a_list_that_grows() {
+    let mut run = runner();
+    run(r#"class Sensor
+$Sensor.count = $Sensor.log.length
+$Sensor.rise = $Sensor.log[-1] - $Sensor.log[0]
+attic = Sensor(log=[18, 21])
+hall = Sensor(log=[20])
+attic.log.push(25)
+hall.log.push(19)
+attic.log.shift()
+[attic.count, attic.rise, hall.count, hall.rise]
+# return: [2,4,2,-1]"#);
+}
+
+/// Nucleoid takes back what a refused change added to a list
+#[rustfmt::skip]
+#[test]
+fn takes_back_what_a_refused_change_added_to_a_list() {
+    let mut run = runner();
+    run(r#"seats = ["ada"]
+free = 3 - seats.length
+if free < 0: throw "full"
+try: seats.push("bo"); seats.push("cy", "dee") catch: seats.push("eve")
+[seats, seats@previous, free]
+# return: [["ada","eve"],["ada"],1]"#);
+}
+
+/// Nucleoid keeps every version of a text that grows at both ends
+#[rustfmt::skip]
+#[test]
+fn keeps_every_version_of_a_text_that_grows_at_both_ends() {
+    let mut run = runner();
+    run(r#"note = "tea""#);
+    run(r#"note += ", oil""#);
+    run(r#"note = "buy " + note"#);
+    run(r#"note += "!""#);
+    run(r#"[note, note@first, note@1, note@2]
+
+# return: ["buy tea, oil!","tea","tea, oil","buy tea, oil"]"#);
+}
+
 /// Nucleoid computes floating point absolute values with fabs
 #[rustfmt::skip]
 #[test]

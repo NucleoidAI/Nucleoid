@@ -105,7 +105,7 @@ impl Runtime {
                 let found = self.find_position(&function, &items, property == "findLastIndex")?;
                 Ok(position_number(found))
             }
-            "at" => Ok(list_at(items, predicate.as_ref(), source)),
+            "at" => Ok(list_at(&items, predicate.as_ref(), source)),
             // A class's instance list as a list value. A list already is one,
             // so plain lists keep raising `<list>.list is not a function`.
             "list" | "all" if source == ListSource::Population => Ok(Value::List(items)),
@@ -207,7 +207,7 @@ impl Runtime {
         }
 
         let index = if property == "last" { -1.0 } else { 0.0 };
-        Ok(list_at(items, Some(&Value::Number(index)), source))
+        Ok(list_at(&items, Some(&Value::Number(index)), source))
     }
 
     fn filter_items(&mut self, items: Vec<Value>, function: &Arc<Function>) -> Result<Value> {
@@ -415,7 +415,8 @@ impl Runtime {
     ) -> Result<()> {
         match target {
             Expr::Identifier(name) => {
-                if scope.assign(name, value.clone()) {
+                if scope.has(name) {
+                    scope.assign(name, value);
                     return Ok(());
                 }
 
