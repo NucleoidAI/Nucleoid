@@ -65,9 +65,9 @@
   <table>
     <thead>
       <tr>
-        <th width="240">Python Style</th>
-        <th width="240">Minimum-Token</th>
-        <th width="240">Formal Language</th>
+        <th width="300">Python Style</th>
+        <th width="300">Minimum-Token</th>
+        <th width="300">Formal Language</th>
       </tr>
     </thead>
     <tbody>
