@@ -212,9 +212,9 @@ features even in single mode.
 
 Give every new and existing NUC exactly one `Category` header from the
 [proposal category registry](../../../docs/nuc-0001.md#proposal-categories),
-including Draft, Accepted, Rejected, Active, and Superseded documents.
-Category describes the proposal's purpose; it does not replace `Type` or
-change its status.
+including Draft, Accepted, Automatic-Accepted, Rejected, Active, and Superseded
+documents. Category describes the proposal's purpose; it does not replace `Type`
+or change its status.
 
 Language compatibility covers proposals primarily intended to add optional
 cross-language aliases or equivalent familiar forms while preserving every
@@ -545,9 +545,9 @@ frozen handoff. If that pass is pending, return a preparation checkpoint and
 await the caller's same-revision follow-up to recheck and finalize; a checkpoint
 is not a ready-for-evaluation handoff.
 
-Do not run the ignored `evaluate_proposal` entry point, produce an acceptance
-report, or mark the proposal Accepted or Rejected. Those belong to the
-independent evaluator.
+Do not run the ignored `evaluate_proposal` entry point or produce an acceptance
+report: both belong to the independent evaluator. Do not mark the proposal
+Accepted, Automatic-Accepted or Rejected either: the caller decides its status.
 
 Return the proposal path and Git blob revision (`git hash-object` on the
 proposal), accepted baseline revision and path, execution mode, confirmed

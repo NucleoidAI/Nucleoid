@@ -81,6 +81,11 @@ pulling before it starts.
 
 ## Resolve conflicts
 
+- Look for conflicts right after every pull, with
+  `git diff --name-only --diff-filter=U`, which names each file that has one.
+  `git pull --autostash` also exits with `0` when your uncommitted changes no
+  longer fit and it leaves conflict marks in the file. So never chain a pull
+  with `git add` or `git commit`.
 - When a pull produces conflicts, resolve them in place: keep both sides'
   intended changes, never discard another user's or session's work, and keep
   the specification, runtime, documents and datasets consistent under the

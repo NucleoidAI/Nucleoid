@@ -77,10 +77,9 @@ Then decide:
   evaluator's overall decision is Accepted, or an
   [ARC-requested](#arc-requested-proposals-caller-only) or
   [user-requested](#user-requested-proposals-caller-only) basis applies).
-- **Automatic-Accepted:** the hard criteria pass but a policy check failed. This
-  adds the status `Automatic-Accepted` to NUC 1's status list. It is an accepted
-  status: integrate the unchanged frozen candidate exactly as for Accepted, and
-  its behavior becomes accepted language behavior.
+- **Automatic-Accepted:** the hard criteria pass but a policy check failed. It
+  is an accepted status: integrate the unchanged frozen candidate exactly as for
+  Accepted, and its behavior becomes accepted language behavior.
 - **Rejected:** any hard criterion fails. Record the failing criterion as the
   reason under the [rejection workflow](#record-rejected-outcomes-caller-only).
 - **Blocked:** a prerequisite is missing, so the hard criteria cannot be

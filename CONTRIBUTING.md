@@ -106,12 +106,14 @@ $ UPDATE_DATASET=1 cargo test --test dataset
 $ UPDATE_SPEC_TESTS=1 cargo build
 ```
 
-Maintain synthesized and ARC cases directly in their existing JSONL files,
-without Markdown source copies. `UPDATE_DATASET` updates only the normative
+Maintain synthesized cases directly in their existing JSONL files, without
+Markdown source copies. `UPDATE_DATASET` updates only the normative
 specification export; it does not rewrite these training records. Each record
 has a stable `id`, a `description`, NUC `code`, and a nullable JSON-encoded
-`return`. ARC records also retain explicit grids, object annotations, provenance,
-and normalization notes.
+`return`. ARC cases are maintained directly, too, in one JSON file per puzzle in
+`arc/dataset/`. Each file holds the puzzle's class declaration, rules and output
+canvas, and every pair's grids with the masks, implementation and values of its
+objects, as the [ARC README](arc/README.md#instruction-datasets) describes.
 
 Keep `dataset/` JSONL-only. Do not recreate `docs/dataset/` or move duplicate
 Markdown datasets or dataset cards somewhere else.
