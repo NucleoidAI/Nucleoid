@@ -22,6 +22,7 @@ mod function;
 mod guards;
 mod implicit;
 mod indexed;
+mod inequality;
 mod interpolated;
 mod is_assignment;
 mod list;
@@ -100,7 +101,7 @@ pub struct Program {
 }
 
 pub fn parse_program(source: &str) -> Result<Program> {
-    selectors::read(source, Parser::program)
+    inequality::read(source, Parser::program)
 }
 
 pub fn parse(source: &str) -> Result<Vec<Stmt>> {
@@ -108,7 +109,7 @@ pub fn parse(source: &str) -> Result<Vec<Stmt>> {
 }
 
 pub fn parse_expression(source: &str) -> Result<Expr> {
-    selectors::read(source, Parser::standalone_expression)
+    inequality::read(source, Parser::standalone_expression)
 }
 
 fn furthest(accepted: Error, retried: Error) -> Error {

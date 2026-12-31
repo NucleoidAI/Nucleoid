@@ -1523,6 +1523,8 @@ card
   [member compound assignment](#member-compound-assignment). A `.` that
   directly follows another `.` never forms it, so `0..=3` stays a range.
 - Comparison: `==`, `!=`, `<`, `>`, `<=`, `>=`.
+- Lua inequality: `~=`, adjacent characters, a second spelling of `!=`; see
+  [Lua-style inequality](#lua-style-inequality).
 - Comparison words: `is` and `is not`, spellings of `==` and `!=` with a bare
   word rule; see [is and is not comparisons](#is-and-is-not-comparisons).
 - Membership: `item in collection` and `item not in collection`, also
@@ -1883,6 +1885,51 @@ roles.push("editor")
   `Nucleoid keeps a login check live with equals and Equals`
   in `tests/reference.md`. The
   [root contract](../nucleoid.spec.md#equals-method-aliases) and
+  its three entries define the results, liveness and rollback.
+
+### Lua-style inequality
+
+```
+stock = 4
+wanted = 4
+short = stock ~= wanted
+assert: [short, 1 ~= "1", "a" ~= "b"], [stock != wanted, 1 != "1", "a" != "b"]
+stock = 3
+[short, 1 ~= "1", "a" ~= "b"]
+```
+
+- [NUC 278](nuc-0278.md) adds Lua's inequality operator `~=` as a second
+  spelling of the accepted loose inequality `left != right`, with its
+  precedence, evaluation order, liveness and rollback. `short` is a
+  declaration, so the new stock compares again, and the last line holds
+  `[true, false, true]`: `1 ~= "1"` is `false`, as `1 != "1"` is, where
+  Lua compares values of different types as unequal.
+- `~=` stands wherever `!=` does, operator sections such as
+  `xs.filter(~= 2)`, operator functions such as `(~=)` and abbreviated
+  comparisons such as `x > 1 and ~= 3` included, and in the interpolations
+  of templates, f-strings and `"${...}"` string templates. It never
+  assigns: `x ~= 1` compares, as `x != 1` does.
+- A source is read as before first. Only when that reading fails and the
+  source holds `~=` is it read once more, with each `~=` in code taken as
+  `!=`, so every accepted source keeps its reading, and a source that
+  neither reading accepts keeps its accepted error. A `~` that does not
+  stand directly before one `=`, as in `a ~ = b` or `a ~== b`, raises
+  `SyntaxError("Unexpected character '~'")` at the tilde, as before.
+- `~=` keeps its text in strings, `$name` templates, template and f-string
+  text, regular expressions and comments, and a mustache group that holds
+  it stays text, so `"{{1 ~= 2}}"` gives `{{1 ~= 2}}`. Rules render with
+  `!=`: after `short = stock ~= wanted`, the rule that `why` shows is
+  `short = stock!=wanted`.
+- Typed into the native REPL or workspace, a line holding `~=` in code is
+  handled as a line holding a lone `~` is: it never opens a block or keeps
+  a braced function body open, Ctrl+J after it keeps the current
+  indentation, and Tab indents rather than completes after it. A `~=` line
+  inside a block opened by an accepted header joins that block, and each
+  submitted input reads `~=`.
+- This is the executable entry
+  `Nucleoid compares values with the Lua inequality ~=`
+  in `tests/reference.md`. The
+  [root contract](../nucleoid.spec.md#lua-style-inequality) and
   its three entries define the results, liveness and rollback.
 
 ### Exponentiation
@@ -9901,6 +9948,7 @@ if value is EXACT:                     a bare word reads its variable, else its 
 flag = (value is not EXACT)            != with the same word rule; bare at statement level is a name (NUC 86)
 value.equals(other)                    Java, Kotlin and Scala spelling: exactly value === other, on numbers, strings, booleans and lists, with one argument (NUC 261)
 value.Equals(other)                    C# spelling: exactly value === other, on the same receivers, with one argument (NUC 261)
+left ~= right                          Lua spelling: exactly left != right, wherever != stands; text keeps its ~= (NUC 278)
 base ** exponent                       exactly Math.pow(base, exponent), right-associative (NUC 64)
 -x ** 2                                prefix operators apply to the whole power: -(x ** 2) (NUC 64)
 name **= exponent                      name = name ** (exponent) (NUC 64)

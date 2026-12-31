@@ -9329,6 +9329,89 @@ t.promote(bob)
   specify the executable behavior. `tests/equals_method_aliases.rs`
   executes the rest.
 
+## Lua-style inequality
+
+- [NUC 278](docs/nuc-0278.md) adds Lua's inequality operator `~=` as a
+  second spelling of the accepted loose inequality `!=`. No token kind,
+  keyword, syntax tree node, error type, message or runtime path is added.
+- **Meaning.** `LEFT ~= RIGHT` is `LEFT != RIGHT`: the same precedence and
+  left associativity as `!=`, the same loose comparison, evaluation order,
+  reads, dependencies, liveness and rollback.
+  So `1 ~= "1"`, `null ~= undefined` and `[1, [2]] ~= [1, [2]]` are
+  `false`, `"Lua" ~= "lua"` is `true`, `a ~= b == c` is
+  `(a ~= b) == c` and `a < b ~= c` is `(a < b) ~= c`.
+- **Positions.** `~=` stands wherever `!=` does: declarations,
+  class-level rules, `if`, `elif`, `while` and `then` conditions,
+  conditional expressions, quantifiers and comprehensions, function,
+  method and lambda bodies, `assert` statements and calls, call arguments
+  and object values, operator sections such as `xs.filter(~= 2)`, operator
+  functions such as `(~=)`, abbreviated comparisons such as
+  `x > 1 and ~= 3`, programs that use NUC 286's subscript selectors, and
+  the interpolations of backtick templates, f-strings and `"${...}"`
+  string templates. A `/` after `~=` starts a regular expression exactly
+  as after `!=`.
+- **Reading.** A program, an expression or a checked source is read first
+  exactly as before. Only when that reading fails and the source holds
+  `~=` is it read once more, with each `~` that stands in code directly
+  before one `=`, but not before `==`, taken with that `=` as `!=`. The
+  first reading that succeeds is the result; when neither does, the error
+  of the first reading stands unchanged. So every source that was accepted
+  keeps its reading, and a source that reads `~=` reads it exactly as its
+  twin with `!=` in each such place reads.
+- **Text.** `~=` keeps its text inside strings, `$name` templates, the
+  text of templates and f-strings outside their interpolations, regular
+  expressions and comments, so `"a ~= b"` and `/a~=b/` are unchanged.
+- **Mustache groups.** A mustache group and every interpolation inside it
+  keep their accepted reading, so a group whose code holds `~=` stays
+  text, as every group that does not read as an expression does:
+  `"{{1 ~= 2}}"` gives `{{1 ~= 2}}` as before. A `${...}` interpolation in
+  the text of such a group is the string's own interpolation, as before,
+  and reads `~=`, so `` "{{ `${x ~= 2}` }}" `` with `x` at 1 gives
+  `` {{ `true` }} ``.
+- **Never an assignment.** `~=` only compares. `x ~= 1` is the comparison
+  statement `x != 1`, so it raises `ReferenceError("x is not defined")`
+  while nothing defines `x`, and `let x ~= 1` reads as `let x != 1`.
+- **Rendering.** A rule written with `~=` renders with `!=`: after
+  `open = status ~= "done"`, `why open` and `affects status` show the rule
+  `open = status!="done"`, and `--graph`, `--dot` and `--state` print what
+  they print for the `!=` spelling.
+- **Errors that stay.** A `~` that does not stand directly before one `=`
+  keeps `SyntaxError("Unexpected character '~'")` at the tilde: `~a`,
+  `a ~ b`, `a ~ = b`, a comment between `~` and `=`, `a ~== b` and
+  `a =~ b`. So does `~=` wherever `!=` fails and wherever the second
+  reading fails for any other reason, such as `~= 1`, `a ~= ~= b`,
+  `a ~=` at the end of a line, and `xs.filter((~= 2))`. An error that the
+  first reading meets before the tilde, such as an unterminated string,
+  template or block comment, stays that error.
+- **Interactive input.** The native REPL and workspace decide what a typed
+  line does with the accepted spelling, so a line whose code holds `~=` is
+  handled as a line holding a lone `~` is: it never opens a block or keeps
+  a braced function body open, Ctrl+J after it keeps the current
+  indentation, and Tab indents rather than completes after it. A `~=` line
+  inside a block opened by an accepted header joins that block. Each
+  submitted input then reads `~=`, as files, `--stdin` and `.load` do;
+  `.save` writes it, and `.undo` and `.redo` quote it, as typed, so
+  `.undo` after `b = a ~= 2` reports `Undid 'b = a ~= 2'.`.
+- **Library.** `tokenize`, `parse`, `parse_program`, `parse_expression`,
+  `statement::compile`, `CompiledProgram::new`, `Runtime::run`,
+  `Runtime::run_undoable` and `Runtime::check` read `~=` this way and
+  change only for sources that they refused before; `tokenize` reads it
+  only when its accepted scan fails. `clause_tokens` keeps the accepted
+  spelling.
+- **Source-language differences.** Lua compares values of different types
+  as unequal, so its `1 ~= "1"` is `true`; Nucleoid's `~=` is its loose
+  `!=`, so `1 ~= "1"` is `false`. MATLAB's `~=`, which compares arrays
+  element by element, and the inequality spellings of other languages,
+  such as Fortran's and Haskell's `/=` and SQL's `<>`, are not added.
+- The three entries beginning
+  `Nucleoid compares with the Lua inequality ~= exactly as with !=`
+  through
+  `Nucleoid uses ~= in conditions loops functions and lambdas and rolls back failed statements`
+  specify the executable behavior. `tests/lua_style_inequality.rs`
+  executes the rest, apart from the errors that stay and the handling of a
+  typed line as a line holding a lone `~`, which no test pins: a later
+  proposal may give these inputs a meaning.
+
 ## Is assignments
 
 - The statement `target is value` means `target = value`, for variables and
@@ -38628,6 +38711,64 @@ b.name = "admin"
 q.y = 3
 [b.admin, admins.length, p.equals(q), [p.x, p.y].equals([q.x, q.y])]
 # return: [true,2,false,false]
+
+---
+
+# Nucleoid compares with the Lua inequality ~= exactly as with !=
+
+a = 1
+b = "1"
+c = [1, [2]]
+loose = [a ~= b, b ~= 1, c ~= [1, [2]], "Lua" ~= "lua"]
+assert: loose, [a != b, b != 1, c != [1, [2]], "Lua" != "lua"]
+order = [a ~= 2 == a < 2, a < 2 ~= a > 0]
+assert: order, [a != 2 == a < 2, a < 2 != a > 0]
+a = 2
+c.push(3)
+[1 ~= "1", loose, order]
+# return: [false,[true,false,true,true],[true,true]]
+
+---
+
+# Nucleoid keeps ~= live in class level rules and renders it as !=
+
+class Order
+$Order.open = $Order.status ~= "done"
+a = Order(status="new")
+b = Order(status="done")
+pending = Order.filter(o => o.open).length
+assert: [a.open, b.open, pending], [a.status != "done", b.status != "done", 1]
+b.status = "late"
+Order(status="paid")
+[a.open, b.open, pending, (why b.open)[0].rule]
+# return: [true,true,3,"$Order.open = $Order.status!=\"done\""]
+
+---
+
+# Nucleoid uses ~= in conditions loops functions and lambdas and rolls back failed statements
+
+def differs(x, y):
+    return x ~= y
+items = [1, 2, 3, 2]
+limit = 2
+kept = items.filter(x => x ~= limit)
+try: items = 5 catch: assert: [error, kept], ["TypeError: number.filter is not a function", [1, 3]]
+n = 0
+total = 0
+while n ~= 3:
+    n = n + 1
+    total = total + n
+if total ~= 6:
+    note = "off"
+elif n ~= 3:
+    note = "odd"
+else:
+    note = "six"
+label = total ~= 6 ? "off" : "six"
+text = "a ~= b stays text"  # and so does ~= in a comment
+limit = 3
+[differs(1, "1"), differs(1, 2), kept, total, note, label, text]
+# return: [false,true,[1,2,2],6,"six","six","a ~= b stays text"]
 
 ---
 

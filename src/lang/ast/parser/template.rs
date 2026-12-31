@@ -2,7 +2,9 @@ use std::ops::Range;
 
 use super::{ExpressionContext, Parser};
 use crate::error::{Error, Position, Result};
-use crate::lang::ast::lexer::{Token, excerpt, interpolation_end};
+use crate::lang::ast::lexer::{
+    Inequality, Token, excerpt, interpolation_end, lua_interpolation_end,
+};
 use crate::lang::ast::{Expr, TemplatePart};
 
 pub(super) const UNTERMINATED_TEMPLATE: &str = "Unterminated template expression";
@@ -75,17 +77,6 @@ fn template_error(error: Error, origin: Position, prefix: &str) -> Error {
     error.at(template_position(relative, origin, prefix))
 }
 
-pub(super) fn interpolation_close(
-    raw: &str,
-    start: usize,
-    origin: Position,
-) -> Result<Option<usize>> {
-    let body = raw.get(start..).unwrap_or_default();
-    Ok(interpolation_end(body)
-        .map_err(|error| template_error(error, origin, excerpt(raw, 0..start)))?
-        .map(|offset| start + offset))
-}
-
 impl Parser {
     pub(super) fn template(&mut self, raw: &str) -> Result<Expr> {
         let origin = self.previous_position();
@@ -110,7 +101,7 @@ impl Parser {
             }
 
             let start = index + 2;
-            let Some(end) = interpolation_close(raw, start, origin)? else {
+            let Some(end) = self.interpolation_close(raw, start, origin)? else {
                 return Err(self.error(UNTERMINATED_TEMPLATE));
             };
 
@@ -131,6 +122,22 @@ impl Parser {
         }
 
         Ok(Expr::Template(pieces.into_parts()))
+    }
+
+    pub(super) fn interpolation_close(
+        &self,
+        raw: &str,
+        start: usize,
+        origin: Position,
+    ) -> Result<Option<usize>> {
+        let body = raw.get(start..).unwrap_or_default();
+        let end = match self.origin.inequality {
+            Inequality::Accepted => interpolation_end(body),
+            Inequality::Lua => lua_interpolation_end(body),
+        };
+        Ok(end
+            .map_err(|error| template_error(error, origin, excerpt(raw, 0..start)))?
+            .map(|offset| start + offset))
     }
 
     pub(super) fn previous_position(&self) -> Position {

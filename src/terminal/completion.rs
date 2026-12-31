@@ -3,10 +3,11 @@ use std::fmt::Display;
 
 use nucleoid::Runtime;
 use nucleoid::graph::NodeKind;
-use nucleoid::lang::ast::lexer::{Token, tokenize};
+use nucleoid::lang::ast::lexer::Token;
 use tui_textarea::{CursorMove, TextArea};
 
 use super::editor;
+use crate::continuation::accepted_tokens;
 
 const WORDS: &[&str] = &[
     "and",
@@ -229,7 +230,7 @@ fn code_position(editor: &TextArea<'_>, row: usize, column: usize) -> bool {
     let mut source = editor::source_before_cursor(editor);
     source.push(' ');
     source.push_str(CURSOR_MARKER);
-    tokenize(&source).is_ok_and(|tokens| {
+    accepted_tokens(&source).is_some_and(|tokens| {
         tokens.into_iter().any(|spanned| {
             spanned.position.line == row + 1
                 && spanned.position.column == column + 2

@@ -1,12 +1,15 @@
-use super::SourceTokens;
 use super::indentation::{Lines, layout};
-use super::scanner::{Input, scan_until};
+use super::scanner::{Input, scan_reading};
 use super::token::Token;
+use super::{Inequality, SourceTokens};
 use crate::error::Result;
 
-pub(in crate::lang::ast) fn tokenize_source(source: &str) -> Result<SourceTokens> {
+pub(in crate::lang::ast) fn tokenize_source(
+    source: &str,
+    inequality: Inequality,
+) -> Result<SourceTokens> {
     let lines = Lines::new(source);
-    let scan = scan_until(source, &lines, Input::Whole, |_, _| false)?;
+    let scan = scan_reading(source, &lines, Input::Whole, inequality, |_, _| false)?;
     let mut line_breaks = Vec::new();
     let mut end_line = 1;
     for item in &scan.scanned {

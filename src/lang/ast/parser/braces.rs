@@ -10,7 +10,8 @@ use super::{EXPRESSIONS_TOO_DEEP, Parser, STATEMENTS_TOO_DEEP};
 use crate::error::{Error, Result};
 use crate::lang::ast::Expr;
 use crate::lang::ast::lexer::{
-    Extent, Frame, Slashes, Spanned, Token, brace_extent, brace_frames, excerpt, tokenize_source,
+    Extent, Frame, Inequality, Slashes, Spanned, Token, brace_extent, brace_frames, excerpt,
+    tokenize_source,
 };
 
 const BRACE_NESTING: usize = 24;
@@ -40,6 +41,7 @@ pub(super) struct Origin {
     pub(super) targets: Targets,
     pub(super) member_assignments: MemberAssignments,
     pub(super) selectors: Selectors,
+    pub(super) inequality: Inequality,
 }
 
 impl Default for Origin {
@@ -55,6 +57,7 @@ impl Default for Origin {
             targets: Targets::Accepted,
             member_assignments: MemberAssignments::Read,
             selectors: Selectors::Accepted,
+            inequality: Inequality::Accepted,
         }
     }
 }
@@ -154,7 +157,7 @@ fn counted(tokens: &[Spanned]) -> usize {
 
 impl Parser {
     pub(super) fn from_source_within(source: &str, mut origin: Origin) -> Result<Self> {
-        let source = tokenize_source(source)?;
+        let source = tokenize_source(source, origin.inequality)?;
         if origin.tokens < usize::MAX {
             let used = counted(&source.tokens);
             if used > origin.tokens {
@@ -208,6 +211,7 @@ impl Parser {
             targets: self.targets,
             member_assignments: self.origin.member_assignments,
             selectors: self.origin.selectors,
+            inequality: self.origin.inequality,
         }
     }
 
@@ -235,6 +239,7 @@ impl Parser {
             targets: Targets::Written,
             member_assignments: MemberAssignments::Accepted,
             selectors: Selectors::Accepted,
+            inequality: Inequality::Accepted,
             ..self.inner_origin(ceiling, tokens)
         };
         let expression = match Memo::of(text, &origin) {

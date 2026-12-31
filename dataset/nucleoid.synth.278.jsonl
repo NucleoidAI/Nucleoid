@@ -1,0 +1,12 @@
+{"id":"synth-278-0001","description":"Lua's ~= compares two numbers as != does","code":"a = 3\nb = 4\na ~= b","return":"true"}
+{"id":"synth-278-0002","description":"~= is the loose != of Nucleoid, so a number and its text, and null and undefined, are not unequal","code":"[1 ~= \"1\", null ~= undefined]","return":"[false,false]"}
+{"id":"synth-278-0003","description":"~= compares text case by case, and a ~= inside a string or a comment stays text","code":"s = \"a ~= b\"  # ~= here is a comment\n[\"Lua\" ~= \"lua\", s]","return":"[true,\"a ~= b\"]"}
+{"id":"synth-278-0004","description":"A declaration written with ~= follows its inputs","code":"limit = 10\nspeed = 12\nover = speed ~= limit\nspeed = 10\nover","return":"false"}
+{"id":"synth-278-0005","description":"A class-level rule with ~= marks the unfinished tasks of every instance","code":"class Task\n$Task.pending = $Task.state ~= \"done\"\nt = Task(state=\"todo\")\nu = Task(state=\"done\")\nt.state = \"done\"\nu.state = \"late\"\n[t.pending, u.pending]","return":"[false,true]"}
+{"id":"synth-278-0006","description":"A lambda keeps the items that differ from a value with ~=","code":"xs = [1, 2, 3, 2]\nxs.filter(x => x ~= 2)","return":"[1,3]"}
+{"id":"synth-278-0007","description":"~= begins an operator section, as != does","code":"codes = [200, 404, 200, 500]\ncodes.filter(~= 200)","return":"[404,500]"}
+{"id":"synth-278-0008","description":"An abbreviated comparison continues with ~=","code":"x = 2\nx > 1 and ~= 3","return":"true"}
+{"id":"synth-278-0009","description":"A while loop runs until its ~= condition fails","code":"n = 0\nwhile n ~= 4:\n    n = n + 1\nn","return":"4"}
+{"id":"synth-278-0010","description":"A function returns the ~= comparison of its arguments","code":"def changed(before, after):\n    return before ~= after\n[changed(\"a\", \"b\"), changed(2, 2)]","return":"[true,false]"}
+{"id":"synth-278-0011","description":"An f-string interpolation reads ~= as !=","code":"a = 1\nb = 2\nf\"{a ~= b}\"","return":"\"true\""}
+{"id":"synth-278-0012","description":"A rule written with ~= renders with !=","code":"status = \"new\"\nopen = status ~= \"done\"\n(why open)[0].rule","return":"\"open = status!=\\\"done\\\"\""}

@@ -47,6 +47,20 @@
  *   DOT_ASSIGN then ASSIGN, and whitespace or a comment between '.' and '='
  *   leaves DOT then ASSIGN. A '/' after DOT_ASSIGN is in operand position,
  *   as after ASSIGN.
+ * - '~' directly followed by '=', but not by '==', reads, with that '=',
+ *   one NOT_EQUAL at the place of the '~' (NUC 278), only where the
+ *   inequality run of the parse-pass contract reads the input, and in the
+ *   tokens of the public tokenize function when its source holds '~=' and
+ *   fails without that reading. Everywhere else, a mustache group's
+ *   measurement and reading included, '~' is no token and fails with
+ *   "Unexpected character '~'" at the '~'. Whitespace or a comment between
+ *   '~' and '=', '~==' and a '~' before any other character keep that
+ *   error. Strings, string templates, f-strings, templates, regular
+ *   expressions and comments are read whole first, so a '~=' inside them
+ *   keeps its text, and a '/' after the NOT_EQUAL is in operand position,
+ *   as after '!='. An interpolation's balancing '}' is found across a '~='
+ *   of its code only where the inequality run reads that interpolation, so
+ *   never inside a mustache group, and that '~=' then reads as NOT_EQUAL.
  * - Where ordinary tokenization would read '/' or '/=', first read a
  *   C_COMMENT, then, in operand position, a REGEX. Strings, string
  *   templates, f-strings, templates and '#' comments are read whole before
@@ -3166,7 +3180,8 @@ STAR_ASSIGN      ::= '*='
 SLASH_ASSIGN     ::= '/='
 PERCENT_ASSIGN   ::= '%='
 EQUAL            ::= '=='
-NOT_EQUAL        ::= '!='
+/* '~=' only under the token-source contract's NUC 278 bullet. */
+NOT_EQUAL        ::= '!=' | '~='
 LESS_EQUAL       ::= '<='
 GREATER_EQUAL    ::= '>='
 POWER            ::= '**'
@@ -4123,14 +4138,31 @@ REGEX_ESCAPE
  * probe, tentative statement, range run, ISOLATED run, stage retry, then run,
  * theorem reading, event reading and interpolation of it reads them, and no
  * mustache group does. Its first success is the result. When
- * it fails too, the error above is reported unchanged. The selector run is
- * the last run: nothing inside a parse starts it, or reads a program or an
- * expressionInput, again, and a mustache group reads only its own runs, so
- * each parse reads the whole sequence once and at most once more, whatever
- * its input nests, and an input that fails and passes this gate is read
- * twice. Every input that an earlier run parses keeps its parse, also one
- * that fails at run time, and so does every expressionInput that one
- * parses, so 'x |> nodes(.[0])' stays 'x |> nodes'.
+ * it fails too, the error above is reported unchanged. Nothing inside a
+ * parse starts the selector run, or reads a program or an expressionInput
+ * again, and a mustache group reads only its own runs, so each reading of
+ * the inequality contract below reads the whole sequence once and at most
+ * once more, whatever its input nests, and an input that fails and passes
+ * this gate is read twice in it. Every input that an earlier run parses
+ * keeps its parse, also one that fails at run time, and so does every
+ * expressionInput that one parses, so 'x |> nodes(.[0])' stays
+ * 'x |> nodes'.
+ * Only when the whole sequence fails, the selector run included, and the
+ * source holds '~=', the whole sequence, the selector run included, runs
+ * once more from a fresh parser, with tokens that read each '~=' in code
+ * as NOT_EQUAL under the token-source contract (NUC 278): the inequality
+ * run. Every run, restart, rewind, probe, tentative statement and
+ * interpolation of it reads them, and no mustache group does, nor an
+ * interpolation inside one. Its first success is the result, which reads
+ * the source as the sequence reads it with '!=' in place of each such
+ * '~='. When it fails too, the error of the first sequence is reported
+ * unchanged, so 'x ~=' before a line break reports "Unexpected character
+ * '~'" where 'x !=' reports "Unexpected end of line". The inequality run
+ * is the last run: nothing inside a parse starts it, so each parse reads
+ * the whole sequence at most four times, and more than twice only for an
+ * input that fails and holds '~='. Every input that an earlier run parses
+ * keeps its parse, also one that fails at run time, and so does every
+ * expressionInput that one parses.
  *
  * Mustache-interpolation contract (NUC 187), for a quotedString and a
  * stringTemplate: read the raw text from the left, taking each ESCAPE as a
@@ -4195,6 +4227,8 @@ REGEX_ESCAPE
  * '{{ {...o}.a }}' interpolates.
  * A group never takes the selector run of NUC 286 either, nor does an
  * interpolation inside it, so '{{xs.map(.[0])}}' is text.
+ * Nor does a group take the inequality run of NUC 278, nor an
+ * interpolation inside it, so '{{1 ~= 2}}' is text.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -5124,9 +5158,10 @@ REGEX_ESCAPE
  * from the whole entry. Inside round or square brackets or the braces of an
  * object or a pick, whose Level is joined, and on a line that ends inside
  * them, every 'then' is such a name.
- * Subscript selector arguments: the selector run in read of
- * parser\selectors.rs, which parse_program and parse_expression in
- * src\lang\ast\parser.rs call around attempt in parser\source.rs, with
+ * Subscript selector arguments: the selector run in read_within of
+ * parser\selectors.rs, which read there and the inequality run of
+ * parser\inequality.rs call for parse_program and parse_expression in
+ * src\lang\ast\parser.rs, around attempt in parser\source.rs, with
  * mentions_subscript_selectors there as its gate; the Selectors mode in the
  * Origin of parser\braces.rs, which renewed, restarted, rewound and
  * accepted parsers keep, inner_origin passes to every interpolation and
@@ -5187,4 +5222,28 @@ REGEX_ESCAPE
  * src\nuc\when.rs, which files a rule, tests its condition and carries out
  * its suite; and the rounds in src\stack\events.rs. The native REPL's header
  * scan in src\continuation.rs is unchanged.
+ * Lua-style inequality: unmatched and starts_lua_not_equal in
+ * lexer\scanner.rs, through which scan_reading reads '~=' as
+ * Token::NotEqual in the Lua mode of the Inequality of
+ * src\lang\ast\lexer.rs, while scan_until keeps the accepted mode;
+ * tokenize there, which reads a source that its accepted scan refuses in
+ * the Lua mode through or_lua_inequality, interpolation_end and
+ * lua_interpolation_end there, which find an interpolation's balancing '}'
+ * with closing_brace in the accepted and in the Lua mode, and
+ * tokenize_source in lexer\source.rs, which reads the mode it is given;
+ * interpolation_close of parser\template.rs, which template there and
+ * read_mustache_groups, dollar_template, mustache_reading and f_string of
+ * parser\interpolated.rs call, and which takes lua_interpolation_end only
+ * in the Lua mode of its Origin;
+ * the inequality run in read of parser\inequality.rs, which parse_program
+ * and parse_expression in src\lang\ast\parser.rs call, around read and
+ * read_within of parser\selectors.rs; the Inequality in the Origin of
+ * parser\braces.rs, which from_source_within lexes with, which renewed,
+ * restarted, rewound and accepted parsers keep, inner_origin passes to
+ * every interpolation and mustache_group sets to Accepted; and brace_frames
+ * and brace_extent in src\lang\ast\lexer.rs, which measure a mustache
+ * group in the accepted mode. clause_tokens of parser\thens.rs keeps the
+ * accepted spelling, and accepted_tokens in src\continuation\lexing.rs
+ * refuses the tokens in which tokenize reads a '~=', so the native REPL's
+ * and the workspace's handling of typed text keeps the accepted spelling.
  */

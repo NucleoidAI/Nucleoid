@@ -23299,6 +23299,70 @@ q.y = 3
 # return: [true,2,false,false]"#);
 }
 
+/// Nucleoid compares with the Lua inequality ~= exactly as with !=
+#[rustfmt::skip]
+#[test]
+fn compares_with_the_lua_inequality_exactly_as_with() {
+    let mut run = runner();
+    run(r#"a = 1
+b = "1"
+c = [1, [2]]
+loose = [a ~= b, b ~= 1, c ~= [1, [2]], "Lua" ~= "lua"]
+assert: loose, [a != b, b != 1, c != [1, [2]], "Lua" != "lua"]
+order = [a ~= 2 == a < 2, a < 2 ~= a > 0]
+assert: order, [a != 2 == a < 2, a < 2 != a > 0]
+a = 2
+c.push(3)
+[1 ~= "1", loose, order]
+# return: [false,[true,false,true,true],[true,true]]"#);
+}
+
+/// Nucleoid keeps ~= live in class level rules and renders it as !=
+#[rustfmt::skip]
+#[test]
+fn keeps_live_in_class_level_rules_and_renders_it_as() {
+    let mut run = runner();
+    run(r#"class Order
+$Order.open = $Order.status ~= "done"
+a = Order(status="new")
+b = Order(status="done")
+pending = Order.filter(o => o.open).length
+assert: [a.open, b.open, pending], [a.status != "done", b.status != "done", 1]
+b.status = "late"
+Order(status="paid")
+[a.open, b.open, pending, (why b.open)[0].rule]
+# return: [true,true,3,"$Order.open = $Order.status!=\"done\""]"#);
+}
+
+/// Nucleoid uses ~= in conditions loops functions and lambdas and rolls back failed statements
+#[rustfmt::skip]
+#[test]
+fn uses_in_conditions_loops_functions_and_lambdas_and_rolls_back_failed_statements() {
+    let mut run = runner();
+    run(r#"def differs(x, y):
+    return x ~= y
+items = [1, 2, 3, 2]
+limit = 2
+kept = items.filter(x => x ~= limit)
+try: items = 5 catch: assert: [error, kept], ["TypeError: number.filter is not a function", [1, 3]]
+n = 0
+total = 0
+while n ~= 3:
+    n = n + 1
+    total = total + n
+if total ~= 6:
+    note = "off"
+elif n ~= 3:
+    note = "odd"
+else:
+    note = "six"
+label = total ~= 6 ? "off" : "six"
+text = "a ~= b stays text"  # and so does ~= in a comment
+limit = 3
+[differs(1, "1"), differs(1, 2), kept, total, note, label, text]
+# return: [false,true,[1,2,2],6,"six","six","a ~= b stays text"]"#);
+}
+
 /// Nucleoid keeps a reading within live bounds with coerceIn coerceAtLeast and coerceAtMost
 #[rustfmt::skip]
 #[test]

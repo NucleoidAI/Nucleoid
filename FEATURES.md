@@ -2460,6 +2460,32 @@ chosen.push("sms")
   call with no argument, or with two, keeps the error of an unknown method.
   See the [root contract](nucleoid.spec.md#equals-method-aliases).
 
+## Lua-style inequality
+
+**Lua inequality keeps a thermostat's heating flag and its idle rooms live**
+
+```nuc
+target = 21
+reading = 21
+heating = reading ~= target
+idle = [18, 21, 23].filter(t => t ~= target)
+assert: [heating, idle], [reading != target, [18, 23]]
+reading = 19
+target = 23
+[heating, idle, 1 ~= "1"]
+# return: [true,[18,21],false]
+```
+
+- [NUC 278](docs/nuc-0278.md) adds Lua's inequality `~=` as a second
+  spelling of the accepted `value != other`: the same loose comparison,
+  precedence, liveness and rollback, wherever `!=` stands.
+- `heating` and `idle` are declarations, so the new reading and the new
+  target compare again. `1 ~= "1"` is `false`, as `1 != "1"` is, where
+  Lua's own `~=` gives `true` for values of different types. `~=` inside
+  strings, comments, regular expressions and mustache groups keeps its
+  text, `~=` never assigns, and rules render with `!=`. See the
+  [root contract](nucleoid.spec.md#lua-style-inequality).
+
 ## Kotlin coercion method aliases
 
 **Coercion names keep a game's health bar and speed within live limits**

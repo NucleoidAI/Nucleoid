@@ -1,12 +1,14 @@
 use std::ops::Range;
 
-use logos::Logos;
+use logos::{Lexer, Logos};
 
 use super::indentation::{Cursor, Lines};
 use super::raw::{Quoted, Raw};
 use super::slashes::Slashes;
 use super::token::{ELIF, Keyword, Token};
-use super::{EXPECTED_VERSION_SELECTOR, MustacheString, excerpt, unescape};
+use super::{
+    EXPECTED_VERSION_SELECTOR, Inequality, LUA_NOT_EQUAL, MustacheString, excerpt, unescape,
+};
 use crate::error::{Error, Position, Result};
 
 pub(super) struct Scanned {
@@ -39,6 +41,16 @@ pub(super) fn scan_until<'a>(
     source: &'a str,
     lines: &'a Lines<'a>,
     input: Input<'a>,
+    stop: impl FnMut(&Token, usize) -> bool,
+) -> Result<Scan> {
+    scan_reading(source, lines, input, Inequality::Accepted, stop)
+}
+
+pub(super) fn scan_reading<'a>(
+    source: &'a str,
+    lines: &'a Lines<'a>,
+    input: Input<'a>,
+    inequality: Inequality,
     mut stop: impl FnMut(&Token, usize) -> bool,
 ) -> Result<Scan> {
     let mut lexer = Raw::lexer(source);
@@ -47,13 +59,10 @@ pub(super) fn scan_until<'a>(
     while let Some(next) = lexer.next() {
         let span = lexer.span();
 
-        let raw = next.map_err(|()| {
-            Error::syntax(format!(
-                "Unexpected character '{}'",
-                excerpt(source, span.clone())
-            ))
-            .at(lines.position(span.start))
-        })?;
+        let raw = match next {
+            Ok(raw) => raw,
+            Err(()) => unmatched(&mut lexer, lines, inequality)?,
+        };
 
         let (token, mustache) = match raw {
             Raw::Number(_) if scanner.follows_at() => (version_index(source, &span, lines)?, None),
@@ -224,6 +233,28 @@ impl<'a> Scanner<'a> {
         });
         located.position
     }
+}
+
+fn unmatched(lexer: &mut Lexer<'_, Raw>, lines: &Lines<'_>, inequality: Inequality) -> Result<Raw> {
+    let source = lexer.source();
+    let span = lexer.span();
+    if inequality == Inequality::Lua && starts_lua_not_equal(source, &span) {
+        lexer.bump(1);
+        return Ok(Raw::NotEqual);
+    }
+    Err(Error::syntax(format!(
+        "Unexpected character '{}'",
+        excerpt(source, span.clone())
+    ))
+    .at(lines.position(span.start)))
+}
+
+fn starts_lua_not_equal(source: &str, span: &Range<usize>) -> bool {
+    excerpt(source, span.clone()) == "~"
+        && source
+            .get(span.start..)
+            .and_then(|rest| rest.strip_prefix(LUA_NOT_EQUAL))
+            .is_some_and(|after| !after.starts_with('='))
 }
 
 fn version_index(source: &str, span: &Range<usize>, lines: &Lines<'_>) -> Result<Token> {

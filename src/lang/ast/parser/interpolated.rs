@@ -1,8 +1,6 @@
 use super::Parser;
 use super::braces::{Group, Groups, Memo, Memos};
-use super::template::{
-    Pieces, Remainder, TEMPLATE_FORM, UNTERMINATED_TEMPLATE, interpolation_close, template_position,
-};
+use super::template::{Pieces, Remainder, TEMPLATE_FORM, UNTERMINATED_TEMPLATE, template_position};
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::Expr;
 use crate::lang::ast::lexer::{continues_name, escaped, excerpt, starts_name};
@@ -126,7 +124,7 @@ impl Parser {
                     continue;
                 }
                 ('$', Some('{')) if dollars == Dollars::Interpolated => {
-                    match interpolation_close(raw, index + 2, origin) {
+                    match self.interpolation_close(raw, index + 2, origin) {
                         Ok(Some(end)) => end + 1,
                         _ => break,
                     }
@@ -165,7 +163,8 @@ impl Parser {
                 }
                 ('$', Some('{')) => {
                     let start = index + 2;
-                    let end = interpolation_close(raw, start, origin)?
+                    let end = self
+                        .interpolation_close(raw, start, origin)?
                         .ok_or_else(|| located(UNTERMINATED_TEMPLATE, origin, raw, index))?;
                     (start..end, end + 1, TEMPLATE)
                 }
@@ -215,7 +214,8 @@ impl Parser {
                 }
                 ('$', Some('{')) if dollars == Dollars::Interpolated => {
                     let start = index + 2;
-                    let end = interpolation_close(raw, start, origin)?
+                    let end = self
+                        .interpolation_close(raw, start, origin)?
                         .ok_or_else(|| located(UNTERMINATED_TEMPLATE, origin, raw, index))?;
                     (start..end, end + 1, TEMPLATE)
                 }
@@ -255,7 +255,8 @@ impl Parser {
                 }
                 ('{', _) => {
                     let start = index + 1;
-                    let end = interpolation_close(raw, start, origin)?
+                    let end = self
+                        .interpolation_close(raw, start, origin)?
                         .ok_or_else(|| located(UNTERMINATED_F_STRING, origin, raw, index))?;
                     pieces.interpolation(self.interpolation(raw, start..end, origin, F_STRING)?);
                     while characters.next_if(|(offset, _)| *offset <= end).is_some() {}

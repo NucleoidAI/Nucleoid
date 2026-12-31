@@ -13,8 +13,16 @@ pub(super) enum Selectors {
 }
 
 pub(super) fn read<T>(source: &str, parse: impl Fn(&mut Parser) -> Result<T>) -> Result<T> {
+    read_within(source, Origin::default(), parse)
+}
+
+pub(super) fn read_within<T>(
+    source: &str,
+    base: Origin,
+    parse: impl Fn(&mut Parser) -> Result<T>,
+) -> Result<T> {
     let (failed, mentioned) = {
-        let mut accepted = Parser::from_source(source)?;
+        let mut accepted = Parser::from_source_within(source, base.clone())?;
         match accepted.attempt(&parse) {
             Ok(parsed) => return Ok(parsed),
             Err(error) => (error, accepted.mentions_subscript_selectors()),
@@ -25,7 +33,7 @@ pub(super) fn read<T>(source: &str, parse: impl Fn(&mut Parser) -> Result<T>) ->
     }
     let origin = Origin {
         selectors: Selectors::Read,
-        ..Origin::default()
+        ..base
     };
     Parser::from_source_within(source, origin)
         .and_then(|mut selecting| selecting.attempt(&parse))

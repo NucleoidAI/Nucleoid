@@ -9,13 +9,33 @@ use std::ops::Range;
 
 use crate::error::{Position, Result};
 use indentation::{Lines, layout};
-use scanner::{Input, Scan, Window, scan_until};
+use scanner::{Input, Scan, Window, scan_reading, scan_until};
 pub(crate) use slashes::Slashes;
 pub(super) use source::tokenize_source;
 pub use token::{Keyword, Token};
 
 pub(crate) const EXPECTED_VERSION_SELECTOR: &str =
     "Expected a non-negative integer, 'first', 'last', or 'previous' after '@'";
+
+pub(crate) const LUA_NOT_EQUAL: &str = "~=";
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(crate) enum Inequality {
+    #[default]
+    Accepted,
+    Lua,
+}
+
+pub(crate) fn or_lua_inequality<T>(
+    source: &str,
+    accepted: Result<T>,
+    lua: impl FnOnce() -> Result<T>,
+) -> Result<T> {
+    match accepted {
+        Err(error) if source.contains(LUA_NOT_EQUAL) => lua().map_err(|_| error),
+        accepted => accepted,
+    }
+}
 
 fn delimited(slice: &str) -> &str {
     let mut characters = slice.chars();
@@ -97,15 +117,27 @@ pub(super) struct SourceTokens {
 
 pub fn tokenize(source: &str) -> Result<Vec<Spanned>> {
     let lines = Lines::new(source);
-    let scan = scan_until(source, &lines, Input::Whole, |_, _| false)?;
+    let accepted = scan_until(source, &lines, Input::Whole, |_, _| false);
+    let scan = or_lua_inequality(source, accepted, || {
+        scan_reading(source, &lines, Input::Whole, Inequality::Lua, |_, _| false)
+    })?;
     Ok(layout(scan.scanned, lines.end()))
 }
 
 /// Finds an interpolation's closing brace using the same literal/comment rules
 /// as its expression parser, without lexing the template text that follows it.
 pub(crate) fn interpolation_end(source: &str) -> Result<Option<usize>> {
+    closing_brace(source, Inequality::Accepted)
+}
+
+pub(crate) fn lua_interpolation_end(source: &str) -> Result<Option<usize>> {
+    closing_brace(source, Inequality::Lua)
+}
+
+fn closing_brace(source: &str, inequality: Inequality) -> Result<Option<usize>> {
     let mut depth = 0usize;
-    let scan = scan_until(source, &Lines::new(source), Input::Whole, |token, _| {
+    let lines = Lines::new(source);
+    let scan = scan_reading(source, &lines, Input::Whole, inequality, |token, _| {
         match token {
             Token::LeftBrace => depth += 1,
             Token::RightBrace if depth == 0 => return true,

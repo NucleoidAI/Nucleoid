@@ -2724,6 +2724,16 @@ roles.push("editor")
 [admin, editor, roles.length.equals(2)]
 # return: [true,true,true]
 ---
+# Nucleoid compares values with the Lua inequality ~=
+
+stock = 4
+wanted = 4
+short = stock ~= wanted
+assert: [short, 1 ~= "1", "a" ~= "b"], [stock != wanted, 1 != "1", "a" != "b"]
+stock = 3
+[short, 1 ~= "1", "a" ~= "b"]
+# return: [true,false,true]
+---
 # Nucleoid keeps a thermostat setpoint within live limits with coerceIn
 
 requested = 30

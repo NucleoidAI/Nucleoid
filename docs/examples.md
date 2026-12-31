@@ -3826,6 +3826,30 @@ s2.scanned = [5]
   See [NUC 261](nuc-0261.md) and the
   [root contract](../nucleoid.spec.md#equals-method-aliases).
 
+## Lua-style inequality
+
+**Lua inequality keeps a help desk's open tickets live**
+
+```nuc
+class Ticket
+$Ticket.open = $Ticket.state ~= "closed"
+t1 = Ticket(state="new")
+t2 = Ticket(state="closed")
+board = Ticket.filter(t => t.open).map(t => t.state)
+assert: [t1.open, t2.open, board], [t1.state != "closed", t2.state != "closed", ["new"]]
+t2.state = "reopened"
+t1.state = "closed"
+[t1.open, t2.open, board]
+# return: [false,true,["reopened"]]
+```
+
+- `$Ticket.open` is Lua's `~=`, the accepted `!=`, over each ticket's
+  state, and `board` lists the states of the open tickets.
+- The class-level rule and `board` are declarations, so reopening the
+  second ticket and closing the first re-evaluate both: the board now holds
+  only the reopened ticket. See [NUC 278](nuc-0278.md) and the
+  [root contract](../nucleoid.spec.md#lua-style-inequality).
+
 ## Kotlin coercion method aliases
 
 **Coercion names keep every drone's reserve charge within live limits**

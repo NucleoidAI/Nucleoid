@@ -1,4 +1,5 @@
 mod clauses;
+mod lexing;
 
 use nucleoid::lang::ast::lexer::{Keyword, Spanned, Token, tokenize};
 use nucleoid::lang::ast::parser::clause_tokens;
@@ -6,6 +7,7 @@ use nucleoid::lang::ast::{Counting, Quantifier};
 use nucleoid::{ErrorKind, Position};
 
 use super::INDENT;
+pub(super) use lexing::accepted_tokens;
 
 const BINDER_WORDS: [Quantifier; 6] = [
     Quantifier::None,
@@ -81,7 +83,7 @@ pub(super) fn unterminated_block_comment(source: &str) -> bool {
 }
 
 fn opens_function_body(source: &str) -> bool {
-    let Ok(tokens) = tokenize(source) else {
+    let Some(tokens) = accepted_tokens(source) else {
         return false;
     };
     let mut tokens = header_tokens(&tokens).peekable();
