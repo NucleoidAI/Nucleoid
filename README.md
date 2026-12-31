@@ -58,8 +58,7 @@ In Nucleoid, every object becomes part of a continuously evolving world model. O
   </table>
 </div>
 
-<br />
-<br />
+> Through reinforcement learning, AI agents can learn to synthesize executable logic from natural language. Nucleoid’s deterministic runtime provides a foundation for evaluating generated logic, rewarding correct outcomes, and progressively improving the synthesis of world models.
 
 📐 Nucleoid is a superset of programming languages for defining logic. 
 
