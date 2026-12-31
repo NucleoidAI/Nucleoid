@@ -428,6 +428,12 @@ and optional; shorter spellings never replace or disable the existing forms.
 Do not remove or reinterpret accepted syntax, or introduce keyword or grammar
 collisions that break existing programs.
 
+Only what was an error may change. That includes a program that catches the
+error of a missing method, function or name which the NUC adds, but no other
+caught error, under the
+[rule](../../rules/proposals.instructions.md#automatic-acceptance-caller-only).
+List such a program under Backwards Compatibility.
+
 Keep representative legacy forms documented and covered by regression tests.
 Run unchanged accepted-syntax counterparts from the pinned Git revision and
 the supplied extra-baseline sources through the candidate parser and runtime.

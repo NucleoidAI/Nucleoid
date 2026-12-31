@@ -157,7 +157,9 @@ in `mcp/` included, and backward compatibility with all accepted syntax and
 behavior. It is `Accepted` when every policy check
 also passes and `Automatic-Accepted` when one fails, such as a token increase
 or an evaluator rejection; the NUC records those policy results. Only a failed
-hard criterion rejects a proposal. A NUC that `/arc-dataset` requests for its
+hard criterion rejects a proposal. A program that catches the error of a missing
+method, function or name may give another result once a NUC adds it, which is no
+compatibility break. A NUC that `/arc-dataset` requests for its
 dataset is Accepted on an exact solver match, while the quote-free NUC it
 prepares after the run, for quotes its datasets cannot drop, is decided on its
 evaluation, with its always-on bare words' one break (an undefined bare word
@@ -284,7 +286,8 @@ leaving stale skip inputs.
 
 Baseline and report files are created once and never overwritten. Use fresh
 paths for later revisions; keep actual evaluation artifacts in the agent
-session workspace. A nonzero exit means rejected or blocked, not accepted.
+session workspace. A nonzero exit means that the gate's own decision is rejected
+or blocked, not accepted; the caller decides the outcome.
 The report records the proposal's Git blob revision, actual mode/category/runtime
 applicability and rationale, behavior checks, and `token_check.status`.
 For `ran`, it includes the metric and each paired case's `before`, `after`,
@@ -320,7 +323,7 @@ The accepted runtime executes these programs when recording them. The
 candidate must contain matching cases and unchanged canonical assertions and
 return expectations. Supply the original extra-baseline sources through the
 same variable during evaluation, so unchanged legacy programs can be replayed.
-Missing required comparisons block acceptance rather than receiving invented
+Missing required comparisons fail the token gate rather than receiving invented
 before-counts.
 
 When comparison is legitimately skipped, genuinely new cases need no
@@ -331,9 +334,9 @@ is replayed under the candidate. Baseline JSON must be valid and match its
 pinned corpus; skipping tokens never excuses missing accepted-corpus inputs.
 
 The proposer regenerates affected exports before handoff; the evaluator checks
-their consistency without setting either update variable. After independent
-acceptance, the caller integrates the unchanged candidate. Leave rejected
-candidates out of the accepted runtime;
+their consistency without setting either update variable. After an Accepted or
+Automatic-Accepted outcome, the caller integrates the unchanged candidate. Leave
+rejected candidates out of the accepted runtime;
 do not discard someone else's edits. Outcome status/index updates are part of
 the evaluation, not triggers for recursively creating more agents. These
 instructions apply to agent sessions; there is no background file watcher

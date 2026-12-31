@@ -63,6 +63,13 @@ on the integrated tree before committing:
    pre-existing case keeps its identity, canonical assertions, expected return
    and executed coverage; and no accepted output changes. Only inputs that were
    errors at the accepted revision may change, as the proposal documents.
+   That includes a program that catches the error of a missing method, function
+   or name which the NUC adds. The program no longer gets that error, so its
+   result and state may change: `try: 5.toFixed(1) catch: "no"` gave `"no"`
+   until NUC 285 and gives `"5.0"` since. By the user's decision that is no
+   break, and the NUC lists it under Backwards Compatibility. The decision
+   covers no other caught error, such as the one that an existing method raises
+   for a wrong argument.
 
 Then decide:
 

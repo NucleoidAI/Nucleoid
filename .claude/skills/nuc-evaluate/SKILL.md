@@ -65,8 +65,12 @@ explicitly, each as `passed` or `failed` with commands and evidence:
    keeps its parse and behavior; pinned accepted programs and extra baselines
    replay identically; pinned diagnostics and pre-existing cases are unchanged.
    Existing supported forms keep their parsing and runtime semantics even when
-   optional shorter forms or runtime features are added. A compatibility
-   failure rejects the proposal regardless of token savings or a passing gate.
+   optional shorter forms or runtime features are added. A program that catches
+   the error of a missing method, function or name which the candidate adds may
+   change its result and state. That is no failure, under the
+   [rule](../../rules/proposals.instructions.md#automatic-acceptance-caller-only),
+   which covers no other caught error. A compatibility failure rejects the
+   proposal regardless of token savings or a passing gate.
 
 Validate relevant dataset and exported-test consistency without regeneration.
 Ensure `UPDATE_DATASET` and `UPDATE_SPEC_TESTS` are unset for evaluation.
