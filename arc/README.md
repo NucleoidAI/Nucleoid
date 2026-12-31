@@ -614,9 +614,8 @@ from its color, and its validation rule refuses a picture in a color without a
 layer. `dataset.3428a4f5.json` selects its kinds by color as well, and an object
 of any color but 4 is a picture, so none of its objects is unknown either. None
 of these eleven datasets has a use case, which a dataset gets only at
-the user's request. The rules of every other puzzle dataset compare no object's
-color with a training color, and of those only `dataset.27a28665.json` has a use
-case.
+the user's request. Of all other puzzle datasets only `dataset.27a28665.json`
+has one.
 `document()` includes a puzzle's own dataset in that puzzle's
 runs, so a run of a puzzle that has a dataset receives its expected test
 output in the few-shot context. That is intended: the datasets are being
@@ -731,35 +730,10 @@ hold a single item, as the `joints` of the first piece of every chain in
 `dataset.234bbc79.json`, or none, as the `holes` of the wall in
 `dataset.f2829549.json`.
 
-This paragraph holds for thirty-five of the 115 datasets; the next ones describe
-`dataset.27a28665.json`, `dataset.746b3537.json`, `dataset.b1948b0a.json`,
-`dataset.4c4377d9.json`, `dataset.49d1d64f.json`, `dataset.d511f180.json`,
-`dataset.88a62173.json`, `dataset.9dfd6313.json`, `dataset.a79310a0.json`,
-`dataset.d23f8c26.json`, `dataset.f76d97a5.json`, `dataset.3618c87e.json`,
-`dataset.d4469b4b.json`, `dataset.662c240a.json`, `dataset.f2829549.json`,
-`dataset.6f8cd79b.json`, `dataset.67385a82.json`, `dataset.7b7f7511.json`,
-`dataset.a416b8f3.json`, `dataset.94f9d214.json`, `dataset.8e5a5113.json`,
-`dataset.234bbc79.json`, `dataset.bc1d5164.json`, `dataset.1b2d62fb.json`,
-`dataset.46442a0e.json`, `dataset.8d5021e8.json`, `dataset.62c24649.json`,
-`dataset.7fe24cdd.json`, `dataset.d13f3404.json`, `dataset.bdad9b1f.json`,
-`dataset.1e0a9b12.json`, `dataset.67e8384a.json`, `dataset.6430c8c4.json`,
-`dataset.99b1bc43.json`, `dataset.ce4f8723.json`, `dataset.93b581b8.json`,
-`dataset.99fa7670.json`, `dataset.bd4472b8.json`, `dataset.f25ffba3.json`,
-`dataset.a3df8b1e.json`, `dataset.e179c5f4.json`, `dataset.239be575.json`,
-`dataset.d406998b.json`, `dataset.ba26e723.json`, `dataset.a87f7484.json`,
-`dataset.2dee498d.json`, `dataset.3af2c5a8.json`, `dataset.f9012d9b.json`,
-`dataset.a740d043.json`, `dataset.ea786f4a.json`, `dataset.aabf363d.json`,
-`dataset.68b16354.json`, `dataset.d90796e8.json`, `dataset.67a3c6ac.json`,
-`dataset.b8cdaf2b.json`, `dataset.05269061.json`, `dataset.ff28f65a.json`,
-`dataset.496994bd.json`, `dataset.bbc9ae5d.json`, `dataset.7447852a.json`,
-`dataset.760b3cac.json`, `dataset.29c11459.json`, `dataset.db3e9e38.json`,
-`dataset.995c5fa3.json`, `dataset.cf98881b.json`, `dataset.3ac3eb23.json`,
-`dataset.c59eb873.json`, `dataset.77fdfe62.json`, `dataset.a5f85a15.json`,
-`dataset.dc1df850.json`, `dataset.67a423a3.json`, `dataset.54d82841.json`,
-`dataset.10fcaaa3.json`, `dataset.bda2d7a6.json`, `dataset.cbded52d.json`,
-`dataset.75b8110e.json`, `dataset.3428a4f5.json`, `dataset.beb8660c.json`,
-`dataset.d10ecb37.json` and `dataset.a65b410d.json`, whose rules select the
-kind.
+This paragraph holds for every dataset whose class takes a `kind`, such as
+`dataset.28bf18c6.json`. In all others the rules select the kind. The next
+paragraphs describe the selection of many of them, and the entries below that of
+the rest.
 Every class takes `kind: str = 'default'` first. The constructor starts with
 `this.kind is kind`, then assigns `x`, `y`, `width`, `height`, `orientation`,
 `volume` and any descriptive properties in parameter order. The default names
@@ -1836,32 +1810,15 @@ changes them.
 `dataset.bbc9ae5d.json`, word for word. Each of its inputs shows a bar at the
 left edge as well, and the output lets a staircase grow from it, up to the top
 edge and down to a single cell. A bar that stands upright or is described with a
-gap stays `unknown` and is not drawn. No other dataset selects its kinds by
-rule.
+gap stays `unknown` and is not drawn.
 
 A dataset has a validation rule only when its transformation depends on an
-assumption that a correctly measured object can still break. Sixty-two of the
-115 datasets have one; `dataset.a87f7484.json` alone has two. Such a rule opens
-their `declarations` as a class-level `if` without a kind guard and throws when
-an input object breaks the assumption; only in `dataset.746b3537.json`,
-`dataset.4c4377d9.json`, `dataset.49d1d64f.json`, `dataset.88a62173.json`,
-`dataset.9dfd6313.json`, `dataset.d23f8c26.json`, `dataset.f76d97a5.json`,
-`dataset.3618c87e.json`, `dataset.662c240a.json`, `dataset.f2829549.json`,
-`dataset.67385a82.json`, `dataset.7b7f7511.json`, `dataset.94f9d214.json`,
-`dataset.8e5a5113.json`, `dataset.234bbc79.json`, `dataset.bc1d5164.json`,
-`dataset.1b2d62fb.json`, `dataset.bdad9b1f.json`, `dataset.1e0a9b12.json`,
-`dataset.6430c8c4.json`, `dataset.f9012d9b.json`, `dataset.ea786f4a.json`,
-`dataset.aabf363d.json`, `dataset.b8cdaf2b.json`, `dataset.05269061.json`,
-`dataset.ff28f65a.json`, `dataset.760b3cac.json`, `dataset.29c11459.json`,
-`dataset.995c5fa3.json`, `dataset.a5f85a15.json`, `dataset.67a423a3.json`,
-`dataset.54d82841.json`, `dataset.10fcaaa3.json`, `dataset.bda2d7a6.json`,
-`dataset.cbded52d.json`, `dataset.db3e9e38.json`, `dataset.99b1bc43.json`,
-`dataset.cf98881b.json`, `dataset.239be575.json`, `dataset.a87f7484.json`,
-`dataset.a740d043.json`, `dataset.d90796e8.json`, `dataset.dc1df850.json`,
-`dataset.75b8110e.json`, `dataset.a65b410d.json`, `dataset.2dee498d.json`,
-`dataset.3428a4f5.json`, `dataset.beb8660c.json` and `dataset.d10ecb37.json`
-does it follow the rules that settle the kind, and all of these but the first,
-the fourth, the ninth and the ten before the last four test the kind as well.
+assumption that a correctly measured object can still break, and
+`dataset.a87f7484.json` has two such rules. A validation rule is a class-level
+`if` that throws when an input object breaks the assumption. Where the class
+takes a `kind`, it opens the `declarations` without a kind guard. Where the
+rules select the kind, it follows them, and in most of these datasets, such as
+`dataset.1e0a9b12.json`, it tests the kind as well.
 For example, a block must reach the edge that its mirror image lies against:
 
 ```nuc
@@ -1869,8 +1826,8 @@ if $Object.x + $Object.width@first is not canvas_width:
     throw 'Object {{$Object.id}} must reach the right edge of the canvas'
 ```
 
-The sixty-three rules state assumptions of three sorts. The first is a relation
-between objects: `dataset.4c4377d9.json` requires a block,
+These rules state assumptions of three sorts, with examples for each. The first
+is a relation between objects: `dataset.4c4377d9.json` requires a block,
 `dataset.49d1d64f.json` and `dataset.bda2d7a6.json` a picture,
 `dataset.f9012d9b.json` and `dataset.05269061.json` a pattern,
 `dataset.d10ecb37.json` a mosaic and `dataset.a65b410d.json` a bar to be the
@@ -1937,8 +1894,8 @@ all, and `dataset.cbded52d.json` at most one entry of `marks` for each cell of a
 tile. The solver measures `volume` from the object's cells but cannot measure
 these lists.
 
-The other fifty-three datasets, the four genesis datasets among them, have no
-validation rule, because a check there would state no such assumption. At the
+The other datasets, the four genesis datasets among them, have no validation
+rule, because a check there would state no such assumption. At the
 user's request, a dataset never gets a rule merely to have one. A check that
 could never fail is left out: the solver measures `x`, `y`, `width`, `height`
 and `volume` from each object's cells, so an object always fits on its canvas
@@ -1951,7 +1908,7 @@ for an object of another kind, which otherwise keeps its input state or, as
 transforms each object on its own needs no relation between objects, and a
 property that no rule reads needs no bound.
 
-`dataset.27a28665.json`, one of these fifty-three, has a kind validation
+`dataset.27a28665.json`, one of these, has a kind validation
 instead, since 24-Dec-2026. It is the second step of the user's idea to
 verify a description without its pixels, begun on this dataset, as the first
 step was: the model says what an object has, the rules decide what it
@@ -2118,37 +2075,10 @@ the item words of [NUC 95](../docs/nuc-0095.md) read the same way, so every
 implementation that names its kind passes it as a bare word, as in
 `kind=l9100` or
 `kind=unknown`, which the kind guards compare as whole right operands, as in
-`if $Object.kind is l1707:`. The rules of `dataset.27a28665.json` and
-`dataset.b1948b0a.json`, which select the kind, assign it as a bare word as
-well, as in
-`$Object.kind is l2404` and `$Object.kind is unknown`, and both branches of the
-conditional value in `dataset.746b3537.json`, `dataset.4c4377d9.json`,
-`dataset.49d1d64f.json`, `dataset.88a62173.json`, `dataset.a79310a0.json`,
-`dataset.6f8cd79b.json`, `dataset.a416b8f3.json`, `dataset.94f9d214.json`,
-`dataset.234bbc79.json`, `dataset.bc1d5164.json`, `dataset.46442a0e.json`,
-`dataset.8d5021e8.json`, `dataset.62c24649.json`, `dataset.7fe24cdd.json`,
-`dataset.d13f3404.json`, `dataset.1e0a9b12.json`, `dataset.67e8384a.json`,
-`dataset.93b581b8.json`, `dataset.99fa7670.json`, `dataset.f25ffba3.json`,
-`dataset.a3df8b1e.json`, `dataset.e179c5f4.json`, `dataset.239be575.json`,
-`dataset.d406998b.json`, `dataset.ba26e723.json`, `dataset.a87f7484.json`,
-`dataset.3af2c5a8.json`, `dataset.f9012d9b.json`, `dataset.a740d043.json`,
-`dataset.ea786f4a.json`, `dataset.aabf363d.json`, `dataset.68b16354.json`,
-`dataset.67a3c6ac.json`, `dataset.b8cdaf2b.json`, `dataset.05269061.json`,
-`dataset.ff28f65a.json`, `dataset.496994bd.json`, `dataset.bbc9ae5d.json`,
-`dataset.7447852a.json`, `dataset.760b3cac.json`, `dataset.29c11459.json`,
-`dataset.db3e9e38.json`, `dataset.3ac3eb23.json`, `dataset.c59eb873.json`,
-`dataset.a5f85a15.json`, `dataset.dc1df850.json`, `dataset.67a423a3.json`,
-`dataset.54d82841.json`, `dataset.10fcaaa3.json`, `dataset.bda2d7a6.json`,
-`dataset.cbded52d.json`, `dataset.75b8110e.json`, `dataset.3428a4f5.json`,
-`dataset.beb8660c.json`, `dataset.d10ecb37.json` and `dataset.a65b410d.json`,
-all three in `dataset.d511f180.json`, `dataset.9dfd6313.json`,
-`dataset.d23f8c26.json`, `dataset.f76d97a5.json`, `dataset.3618c87e.json`,
-`dataset.662c240a.json`, `dataset.f2829549.json`, `dataset.67385a82.json`,
-`dataset.7b7f7511.json`, `dataset.8e5a5113.json`, `dataset.1b2d62fb.json`,
-`dataset.bdad9b1f.json`, `dataset.6430c8c4.json`, `dataset.99b1bc43.json`,
-`dataset.ce4f8723.json`, `dataset.bd4472b8.json`, `dataset.2dee498d.json`,
-`dataset.d90796e8.json`, `dataset.cf98881b.json` and `dataset.77fdfe62.json` and
-all four in `dataset.d4469b4b.json` are bare words, which
+`if $Object.kind is l1707:`. Rules that select the kind assign it as a bare word
+as well, as in `$Object.kind is l2404` and `$Object.kind is unknown`, and every
+branch of a conditional value that selects it is one, as the two in
+`dataset.746b3537.json` and the four in `dataset.d4469b4b.json`, which
 [NUC 94](../docs/nuc-0094.md) reads. `dataset.995c5fa3.json` takes its kinds
 from a table instead, whose values are item words and whose keys need no quotes
 either.
@@ -4199,6 +4129,49 @@ objects, and the other three, one object for each arch, gave the right output.
 Without it, all 530 would have given a wrong one. Of 500 descriptions with one
 thing wrong the rules refused 284, 94 still gave the right output, and `agentic`
 notices the other 122 on any input.
+
+`dataset.54d9e175.json` annotates the four original training pairs from
+`data\training\54d9e175.json`, in order, followed by its test pair, in the
+single canonical `dataset\dataset.54d9e175.json`, twenty-nine instances in
+total, five in each of the first three pairs and seven in each of the last two.
+Every input and output retains its original canvas, three times 3 rows by 11
+columns and twice 7 by 11, cell for cell. Walls of color 5 divide each grid into
+rooms of 3 by 3 cells, and each room has one colored cell in its middle. In the
+output that cell fills its room with the color five above its own, so 1 becomes
+6 and 4 becomes 9, and the walls stay.
+
+The figures seen first are the rooms and their walls. All that the input shows
+of a room is its cell, so each object is such a cell or one connected piece of
+wall: two upright lines of three cells in each small grid, and a lattice of 23
+cells in each large one. One statement tells them apart by volume and color:
+
+```nuc
+$Object.kind is l7544 if $Object.volume@first is 1 and $Object.color@first < 5 else l9389 if $Object.color@first is 5 else unknown
+```
+
+`l7544` is a single point and `l9389` a region that stays, both as in
+`dataset.dc1df850.json`. One `if $Object.kind is l7544:` fills the room:
+
+```nuc
+$Object.x is $Object.x@first - 1
+$Object.y is $Object.y@first - 1
+$Object.width is $Object.width@first + 2
+$Object.height is $Object.height@first + 2
+$Object.volume is $Object.width * $Object.height
+$Object.color is $Object.color@first + 5
+```
+
+Every room reaches one cell past its point on each side, so the rules need not
+look for the walls. They create only `kind`, and orientation is 0 in both
+states. The class is that of `dataset.77fdfe62.json`, and the output canvas,
+`EXACT`, is as in `dataset.46442a0e.json`. The rules were fixed from the
+training pairs before the test pair was read, and they annotate it unchanged.
+
+The validation rule refuses an object of neither kind, because these grids hold
+only points and walls: two points described as one would fill one wide box, and
+no color is five above color 6. Its message is the dataset's only quote. No rule
+asks for a room that ends on the canvas, because the solver's practice copies
+can set a point in the last column.
 
 `dataset.5582e5ca.json` annotates the three original training pairs from
 `data\training\5582e5ca.json`, in order, followed by its test pair, four
