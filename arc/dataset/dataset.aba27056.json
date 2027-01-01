@@ -1,0 +1,211 @@
+{
+  "class_declaration": "class Object(x: int, y: int, width: int, height: int, orientation: int, volume: int, gap: list):\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.gap is gap",
+  "declarations": [
+    "$Object.kind is l9100 if $Object.volume@first + $Object.gap.length is 2 * ($Object.width@first + $Object.height@first) - 4 else unknown",
+    "if $Object.kind is not l9100 or not exactly 1 side in [$Object.x@first in $Object.gap[:, 0], $Object.y@first in $Object.gap[:, 1], $Object.x@first + $Object.width@first - 1 in $Object.gap[:, 0], $Object.y@first + $Object.height@first - 1 in $Object.gap[:, 1]]: side:\n    throw 'Object {{$Object.id}} must be one whole box, one cell thick, with its gap in one side and in no corner'",
+    "if $Object.kind is l9100:\n    $Object.light_color is 4\n    $Object.light_cells is (those row in 0..<canvas_height, column in 0..<canvas_width, distance in [max of [$Object.x@first - column, column - $Object.x@first - $Object.width@first + 1, $Object.y@first - row, row - $Object.y@first - $Object.height@first + 1]]: distance < 0 or all offset in [max of [0, min of $Object.gap[:, 0] - column, column - max of $Object.gap[:, 0]], max of [0, min of $Object.gap[:, 1] - row, row - max of $Object.gap[:, 1]]]: offset in [0, distance]).map(cell => [cell.column, cell.row])\n    $Object.x is min of [$Object.x@first, min of $Object.light_cells[:, 0]]\n    $Object.y is min of [$Object.y@first, min of $Object.light_cells[:, 1]]\n    $Object.width is max of [$Object.x@first + $Object.width@first, max of $Object.light_cells[:, 0] + 1] - $Object.x\n    $Object.height is max of [$Object.y@first + $Object.height@first, max of $Object.light_cells[:, 1] + 1] - $Object.y\n    $Object.volume is $Object.volume@first + $Object.light_cells.length"
+  ],
+  "output_canvas": "EXACT",
+  "dataset": [
+    {
+      "input_matrix": [
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 6, 6, 0, 6, 6, 0],
+        [0, 6, 0, 0, 0, 6, 0],
+        [0, 6, 6, 6, 6, 6, 0]
+      ],
+      "output_matrix": [
+        [0, 0, 0, 4, 0, 0, 0],
+        [4, 0, 0, 4, 0, 0, 4],
+        [0, 4, 0, 4, 0, 4, 0],
+        [0, 0, 4, 4, 4, 0, 0],
+        [0, 6, 6, 4, 6, 6, 0],
+        [0, 6, 4, 4, 4, 6, 0],
+        [0, 6, 6, 6, 6, 6, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "oe095e7bee094",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 6, 6, 0, 6, 6, 0],
+            [0, 6, 0, 0, 0, 6, 0],
+            [0, 6, 6, 6, 6, 6, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 0, 0, 4, 0, 0, 0],
+            [4, 0, 0, 4, 0, 0, 4],
+            [0, 4, 0, 4, 0, 4, 0],
+            [0, 0, 4, 4, 4, 0, 0],
+            [0, 6, 6, 4, 6, 6, 0],
+            [0, 6, 4, 4, 4, 6, 0],
+            [0, 6, 6, 6, 6, 6, 0]
+          ],
+          "implementation": "oe095e7bee094 is Object(x=1, y=4, width=5, height=3, orientation=0, volume=11, gap=[[3, 4]])",
+          "input_value": {"gap":[[3,4]],"height":3,"id":"oe095e7bee094","orientation":0,"volume":11,"width":5,"x":1,"y":4},
+          "output_value": {"gap":[[3,4]],"height":7,"id":"oe095e7bee094","kind":"l9100","light_cells":[[3,0],[0,1],[3,1],[6,1],[1,2],[3,2],[5,2],[2,3],[3,3],[4,3],[3,4],[2,5],[3,5],[4,5]],"light_color":4,"orientation":0,"volume":25,"width":7,"x":0,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 7, 7, 7, 7, 7],
+        [0, 0, 0, 0, 7, 0, 0, 0, 7],
+        [0, 0, 0, 0, 0, 0, 0, 0, 7],
+        [0, 0, 0, 0, 0, 0, 0, 0, 7],
+        [0, 0, 0, 0, 0, 0, 0, 0, 7],
+        [0, 0, 0, 0, 7, 0, 0, 0, 7],
+        [0, 0, 0, 0, 7, 7, 7, 7, 7]
+      ],
+      "output_matrix": [
+        [4, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 4, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 4, 0, 7, 7, 7, 7, 7],
+        [0, 0, 0, 4, 7, 4, 4, 4, 7],
+        [4, 4, 4, 4, 4, 4, 4, 4, 7],
+        [4, 4, 4, 4, 4, 4, 4, 4, 7],
+        [4, 4, 4, 4, 4, 4, 4, 4, 7],
+        [0, 0, 0, 4, 7, 4, 4, 4, 7],
+        [0, 0, 4, 0, 7, 7, 7, 7, 7]
+      ],
+      "instances": [
+        {
+          "instance_name": "o9f6a650e9f7b",
+          "input_instance_matrix": [
+            [0, 0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 7, 7, 7, 7, 7],
+            [0, 0, 0, 0, 7, 0, 0, 0, 7],
+            [0, 0, 0, 0, 0, 0, 0, 0, 7],
+            [0, 0, 0, 0, 0, 0, 0, 0, 7],
+            [0, 0, 0, 0, 0, 0, 0, 0, 7],
+            [0, 0, 0, 0, 7, 0, 0, 0, 7],
+            [0, 0, 0, 0, 7, 7, 7, 7, 7]
+          ],
+          "output_instance_matrix": [
+            [4, 0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 4, 0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 4, 0, 7, 7, 7, 7, 7],
+            [0, 0, 0, 4, 7, 4, 4, 4, 7],
+            [4, 4, 4, 4, 4, 4, 4, 4, 7],
+            [4, 4, 4, 4, 4, 4, 4, 4, 7],
+            [4, 4, 4, 4, 4, 4, 4, 4, 7],
+            [0, 0, 0, 4, 7, 4, 4, 4, 7],
+            [0, 0, 4, 0, 7, 7, 7, 7, 7]
+          ],
+          "implementation": "o9f6a650e9f7b is Object(x=4, y=2, width=5, height=7, orientation=0, volume=17, gap=[[4, 4], [4, 5], [4, 6]])",
+          "input_value": {"gap":[[4,4],[4,5],[4,6]],"height":7,"id":"o9f6a650e9f7b","orientation":0,"volume":17,"width":5,"x":4,"y":2},
+          "output_value": {"gap":[[4,4],[4,5],[4,6]],"height":9,"id":"o9f6a650e9f7b","kind":"l9100","light_cells":[[0,0],[1,1],[2,2],[3,3],[5,3],[6,3],[7,3],[0,4],[1,4],[2,4],[3,4],[4,4],[5,4],[6,4],[7,4],[0,5],[1,5],[2,5],[3,5],[4,5],[5,5],[6,5],[7,5],[0,6],[1,6],[2,6],[3,6],[4,6],[5,6],[6,6],[7,6],[3,7],[5,7],[6,7],[7,7],[2,8]],"light_color":4,"orientation":0,"volume":53,"width":9,"x":0,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [3, 3, 3, 3, 3, 3],
+        [3, 0, 0, 0, 0, 3],
+        [3, 0, 0, 0, 0, 3],
+        [3, 3, 0, 0, 3, 3],
+        [0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0]
+      ],
+      "output_matrix": [
+        [3, 3, 3, 3, 3, 3],
+        [3, 4, 4, 4, 4, 3],
+        [3, 4, 4, 4, 4, 3],
+        [3, 3, 4, 4, 3, 3],
+        [0, 4, 4, 4, 4, 0],
+        [4, 0, 4, 4, 0, 4]
+      ],
+      "instances": [
+        {
+          "instance_name": "oe8e796bcf1d3",
+          "input_instance_matrix": [
+            [3, 3, 3, 3, 3, 3],
+            [3, 0, 0, 0, 0, 3],
+            [3, 0, 0, 0, 0, 3],
+            [3, 3, 0, 0, 3, 3],
+            [0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [3, 3, 3, 3, 3, 3],
+            [3, 4, 4, 4, 4, 3],
+            [3, 4, 4, 4, 4, 3],
+            [3, 3, 4, 4, 3, 3],
+            [0, 4, 4, 4, 4, 0],
+            [4, 0, 4, 4, 0, 4]
+          ],
+          "implementation": "oe8e796bcf1d3 is Object(x=0, y=0, width=6, height=4, orientation=0, volume=14, gap=[[2, 3], [3, 3]])",
+          "input_value": {"gap":[[2,3],[3,3]],"height":4,"id":"oe8e796bcf1d3","orientation":0,"volume":14,"width":6,"x":0,"y":0},
+          "output_value": {"gap":[[2,3],[3,3]],"height":6,"id":"oe8e796bcf1d3","kind":"l9100","light_cells":[[1,1],[2,1],[3,1],[4,1],[1,2],[2,2],[3,2],[4,2],[2,3],[3,3],[1,4],[2,4],[3,4],[4,4],[0,5],[2,5],[3,5],[5,5]],"light_color":4,"orientation":0,"volume":32,"width":6,"x":0,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [0, 2, 2, 2, 2, 0, 0, 0, 0, 0],
+        [0, 2, 0, 0, 2, 0, 0, 0, 0, 0],
+        [0, 2, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 2, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 2, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 2, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 2, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 2, 0, 0, 2, 0, 0, 0, 0, 0],
+        [0, 2, 2, 2, 2, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      ],
+      "output_matrix": [
+        [0, 2, 2, 2, 2, 0, 4, 0, 0, 0],
+        [0, 2, 4, 4, 2, 4, 0, 0, 0, 0],
+        [0, 2, 4, 4, 4, 4, 4, 4, 4, 4],
+        [0, 2, 4, 4, 4, 4, 4, 4, 4, 4],
+        [0, 2, 4, 4, 4, 4, 4, 4, 4, 4],
+        [0, 2, 4, 4, 4, 4, 4, 4, 4, 4],
+        [0, 2, 4, 4, 4, 4, 4, 4, 4, 4],
+        [0, 2, 4, 4, 2, 4, 0, 0, 0, 0],
+        [0, 2, 2, 2, 2, 0, 4, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 4, 0, 0]
+      ],
+      "instances": [
+        {
+          "instance_name": "od16757874e5a",
+          "input_instance_matrix": [
+            [0, 2, 2, 2, 2, 0, 0, 0, 0, 0],
+            [0, 2, 0, 0, 2, 0, 0, 0, 0, 0],
+            [0, 2, 0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 2, 0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 2, 0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 2, 0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 2, 0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 2, 0, 0, 2, 0, 0, 0, 0, 0],
+            [0, 2, 2, 2, 2, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [0, 2, 2, 2, 2, 0, 4, 0, 0, 0],
+            [0, 2, 4, 4, 2, 4, 0, 0, 0, 0],
+            [0, 2, 4, 4, 4, 4, 4, 4, 4, 4],
+            [0, 2, 4, 4, 4, 4, 4, 4, 4, 4],
+            [0, 2, 4, 4, 4, 4, 4, 4, 4, 4],
+            [0, 2, 4, 4, 4, 4, 4, 4, 4, 4],
+            [0, 2, 4, 4, 4, 4, 4, 4, 4, 4],
+            [0, 2, 4, 4, 2, 4, 0, 0, 0, 0],
+            [0, 2, 2, 2, 2, 0, 4, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0, 4, 0, 0]
+          ],
+          "implementation": "od16757874e5a is Object(x=1, y=0, width=4, height=9, orientation=0, volume=17, gap=[[4, 2], [4, 3], [4, 4], [4, 5], [4, 6]])",
+          "input_value": {"gap":[[4,2],[4,3],[4,4],[4,5],[4,6]],"height":9,"id":"od16757874e5a","orientation":0,"volume":17,"width":4,"x":1,"y":0},
+          "output_value": {"gap":[[4,2],[4,3],[4,4],[4,5],[4,6]],"height":10,"id":"od16757874e5a","kind":"l9100","light_cells":[[6,0],[2,1],[3,1],[5,1],[2,2],[3,2],[4,2],[5,2],[6,2],[7,2],[8,2],[9,2],[2,3],[3,3],[4,3],[5,3],[6,3],[7,3],[8,3],[9,3],[2,4],[3,4],[4,4],[5,4],[6,4],[7,4],[8,4],[9,4],[2,5],[3,5],[4,5],[5,5],[6,5],[7,5],[8,5],[9,5],[2,6],[3,6],[4,6],[5,6],[6,6],[7,6],[8,6],[9,6],[2,7],[3,7],[5,7],[6,8],[7,9]],"light_color":4,"orientation":0,"volume":66,"width":9,"x":1,"y":0}
+        }
+      ]
+    }
+  ]
+}

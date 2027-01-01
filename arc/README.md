@@ -741,9 +741,9 @@ locate the mask's nonzero bounding box, `width` and `height`
 give its column and row counts, and `volume` counts its nonzero cells.
 An object without a cell, as in `dataset.6f8cd79b.json`, has no such box, so
 all five numbers are 0.
-Some transformations also need a flat list of colors (`parts` or `ring_colors`),
-coordinate pairs (`points`, `holes` or `joints`), one such pair (`crossing`) or
-places with a color each (`marks`). These are descriptive properties, not pixel
+Some transformations also need, for example, a flat list of colors (`parts`),
+coordinate pairs (`points` or `holes`), one such pair (`crossing`) or places
+with a color each (`marks`). These are descriptive properties, not pixel
 matrices. So are the three counts of a block's cells in `dataset.27a28665.json`,
 `center_volume`, `corner_volume` and `square_volume`, the two counts of a band
 in `dataset.746b3537.json`, `color_count` and `piece_count`, the count of
