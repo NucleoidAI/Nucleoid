@@ -866,9 +866,8 @@ colors 5 and 8 too, and with the recoloring declared ahead of the selections,
 each recolored region ended as one that stays. The one statement gives the same
 states in every order.
 
-`dataset.88a62173.json`, of 27-Dec-2026, is one of the six whose selection reads
-the other objects, beside `dataset.7b7f7511.json`, `dataset.a87f7484.json`,
-`dataset.2dee498d.json`, `dataset.a740d043.json` and `dataset.d90796e8.json`.
+`dataset.88a62173.json`, of 27-Dec-2026, has a selection that reads the other
+objects, as those of `dataset.7b7f7511.json` and `dataset.a740d043.json` do.
 Each input of `dataset.88a62173.json` shows four figures, three alike and one
 unlike them, and the output is that one. Nothing in a figure by itself says
 which of the two it is, so the statement counts the figures that look like it,
