@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import type { AddressInfo } from "node:net";
 import { basename, join, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
@@ -5,6 +6,7 @@ import { Assets } from "./src/assets.ts";
 import { Catalog } from "./src/catalog.ts";
 import type { RunEvent } from "./src/model.ts";
 import { Runner, type Launch } from "./src/runner.ts";
+import { isRecord } from "./src/shapes.ts";
 import { createSite } from "./src/site.ts";
 
 interface Options {
@@ -20,6 +22,9 @@ const address = "127.0.0.1";
 const defaultPort = 2720;
 const highestPort = 65535;
 const solverCommand: readonly string[] = ["--no-env-file", "run", "agentic"];
+const solver: string = join(arc, "agentic");
+const defaultLogs = "logs";
+const settingsLimit = 30000;
 
 const usage = `Usage: bun run web [puzzle_id] [--port <number>] [solver options]
 
@@ -73,6 +78,22 @@ function bun(): string {
     : "bun";
 }
 
+function logsOf(executable: string, options: readonly string[]): string {
+  const { status, stdout } = spawnSync(
+    executable,
+    [...solverCommand, "--print-config", ...options],
+    { cwd: arc, encoding: "utf8", timeout: settingsLimit, windowsHide: true },
+  );
+  try {
+    const settings: unknown = status === 0 ? JSON.parse(stdout) : undefined;
+    const paths: unknown = isRecord(settings) ? settings.paths : undefined;
+    const logs: unknown = isRecord(paths) ? paths.logs : undefined;
+    return resolve(solver, typeof logs === "string" ? logs : defaultLogs);
+  } catch {
+    return resolve(solver, defaultLogs);
+  }
+}
+
 function quoted(arg: string): string {
   return /^[\w@%+=:,./\\-]+$/.test(arg) ? arg : JSON.stringify(arg);
 }
@@ -97,6 +118,9 @@ function echo(runner: Runner): void {
       for (const line of lines) {
         process.stdout.write(`${stripVTControlCharacters(line)}\n`);
       }
+      return;
+    }
+    if (event.type === "trace" || event.type === "step") {
       return;
     }
     const { status, command, exit_code, stopped } = event.state;
@@ -135,6 +159,7 @@ async function main(): Promise<void> {
   }
 
   const executable: string = bun();
+  const logs: string = logsOf(executable, options.solver);
   const display = (id: string): string =>
     ["bun", ...solverCommand, id, ...options.solver.map(quoted)].join(" ");
   const launch = (id: string): Launch => ({
@@ -142,6 +167,7 @@ async function main(): Promise<void> {
     args: [...solverCommand, id, ...options.solver],
     cwd: arc,
     display: display(id),
+    journal: join(logs, `${id}.log.json`),
   });
   const runner = new Runner(launch);
   const site = createSite({
@@ -177,6 +203,7 @@ async function main(): Promise<void> {
         `  ARC website  http://${address}:${port}/`,
         `  Puzzles      ${puzzles} solved, from ${join(arc, "dataset")}`,
         `  Each run     ${display("<puzzle_id>")}`,
+        `  Run records  ${logs}`,
         "",
         "  Ctrl+C ends the website and the run it started.",
         "",

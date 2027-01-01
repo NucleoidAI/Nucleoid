@@ -3,12 +3,17 @@ import type {
   PuzzleSummary,
   Refused,
   RunState,
+  Step,
+  Trace,
 } from "../src/model.ts";
 import { sizeText } from "./grids.ts";
 import { Mosaic } from "./mosaic.ts";
 import { definePalette } from "./palette.ts";
+import { ProgressView } from "./progress.ts";
 import { PuzzleView } from "./puzzle.ts";
 import { TerminalView } from "./terminal.ts";
+
+type Mode = "modern" | "terminal";
 
 interface Outcome {
   kind: "idle" | "running" | "good" | "bad" | "stopped";
@@ -16,11 +21,29 @@ interface Outcome {
   hint: string;
 }
 
+interface Look {
+  title: string;
+  note: string;
+}
+
 const title = "Nucleoid ARC";
 const refreshEvery = 60000;
 const noticeFor = 6000;
 const second = 1000;
 const puzzleId = /^[0-9a-f]{8}$/;
+const modeKey = "arc-mode";
+const motionKey = "arc-motion";
+
+const looks: Readonly<Record<Mode, Look>> = {
+  modern: {
+    title: "Run",
+    note: "The solved puzzles, and each run of the solver step by step",
+  },
+  terminal: {
+    title: "Terminal",
+    note: "The solved puzzles, and the solver's terminal as it prints",
+  },
+};
 
 const idle: RunState = {
   status: "idle",
@@ -96,6 +119,29 @@ function elapsed({ started_at, ended_at }: RunState): string {
     .join(":");
 }
 
+function shortName(model: string): string {
+  return model.slice(model.lastIndexOf("/") + 1);
+}
+
+function resultOf(state: RunState, trace: Trace | undefined): Outcome {
+  const outcome: Outcome = outcomeOf(state);
+  if (state.status !== "finished" || state.stopped) {
+    return outcome;
+  }
+  const difference: number | undefined =
+    trace?.outcome?.difference ?? (state.exit_code === 0 ? 0 : undefined);
+  if (difference === undefined) {
+    return { ...outcome, text: "Failed" };
+  }
+  return difference === 0
+    ? { ...outcome, kind: "good", text: "Exact match" }
+    : {
+        ...outcome,
+        kind: "bad",
+        text: plural(difference, "cell differs", "cells differ"),
+      };
+}
+
 function outcomeOf({ status, stopped, exit_code }: RunState): Outcome {
   if (status === "idle") {
     return { kind: "idle", text: "No run", hint: "" };
@@ -148,6 +194,11 @@ const latestButton = byId("latest", HTMLButtonElement);
 const hint = byId("hint", HTMLElement);
 const notice = byId("notice", HTMLElement);
 const link = byId("link", HTMLElement);
+const barNote = byId("bar-note", HTMLElement);
+const modes = byId("modes", HTMLElement);
+const motionButton = byId("motion", HTMLButtonElement);
+const paneTitle = byId("terminal-title", HTMLElement);
+const runFacts = byId("run-facts", HTMLElement);
 
 const mosaic = new Mosaic(byId("mosaic", HTMLElement));
 const view = new PuzzleView(
@@ -155,6 +206,7 @@ const view = new PuzzleView(
   byId("tabs", HTMLElement),
 );
 const terminal = new TerminalView(byId("term", HTMLElement));
+const progress = new ProgressView(byId("progress", HTMLElement));
 
 const linked: boolean = puzzleId.test(location.hash.slice(1));
 
@@ -164,6 +216,7 @@ let run: RunState = idle;
 let asked = 0;
 let lastRun: string | null | undefined;
 let noticeTimer: number | undefined;
+let record: Trace | undefined;
 
 function say(message: string): void {
   notice.textContent = message;
@@ -259,11 +312,61 @@ async function refresh(): Promise<void> {
 
 function tick(): void {
   timer.textContent = elapsed(run);
+  progress.tick();
+}
+
+function facts(): void {
+  const model: string | null = record?.model ?? null;
+  runFacts.textContent = [
+    run.puzzle_id ?? "",
+    model === null ? "" : shortName(model),
+  ]
+    .filter((part: string) => part !== "")
+    .join(" · ");
+  runFacts.title = model ?? "";
+}
+
+function currentMode(): Mode {
+  return document.documentElement.dataset.mode === "terminal"
+    ? "terminal"
+    : "modern";
+}
+
+function setMotion(on: boolean): void {
+  document.documentElement.dataset.motion = on ? "on" : "off";
+  try {
+    localStorage.setItem(motionKey, on ? "on" : "off");
+  } catch {
+    say("The browser does not keep the chosen motion");
+  }
+  motionButton.setAttribute("aria-pressed", String(on));
+  motionButton.title = on
+    ? "Animation is on. Press to switch it off."
+    : "Animation is off. Press to switch it on.";
+}
+
+function setMode(mode: Mode): void {
+  document.documentElement.dataset.mode = mode;
+  try {
+    localStorage.setItem(modeKey, mode);
+  } catch {
+    say("The browser does not keep the chosen interface");
+  }
+  for (const button of modes.querySelectorAll<HTMLButtonElement>("button")) {
+    const chosen: boolean = button.dataset.mode === mode;
+    button.setAttribute("aria-checked", String(chosen));
+    button.tabIndex = chosen ? 0 : -1;
+  }
+  paneTitle.textContent = looks[mode].title;
+  barNote.textContent = looks[mode].note;
+  apply(run);
+  terminal.fit();
 }
 
 function apply(state: RunState): void {
   run = state;
-  const outcome: Outcome = outcomeOf(state);
+  const outcome: Outcome =
+    currentMode() === "modern" ? resultOf(state, record) : outcomeOf(state);
   status.textContent = outcome.text;
   status.title = outcome.hint;
   status.dataset.kind = outcome.kind;
@@ -279,6 +382,7 @@ function apply(state: RunState): void {
     state.puzzle_id === null
       ? title
       : `${outcome.text} · ${state.puzzle_id} · ${title}`;
+  facts();
   tick();
   controls();
 }
@@ -306,7 +410,9 @@ function listen(): void {
     const fresh: boolean =
       state.status === "running" && state.started_at !== lastRun;
     lastRun = state.started_at;
+    record = undefined;
     terminal.reset();
+    progress.reset(state);
     apply(state);
     if (state.puzzle_id !== null && (first ? !linked : fresh)) {
       choose(state.puzzle_id).catch(failed);
@@ -315,9 +421,18 @@ function listen(): void {
   source.addEventListener("output", (event: MessageEvent<string>) => {
     terminal.write(JSON.parse(event.data) as string);
   });
+  source.addEventListener("trace", (event: MessageEvent<string>) => {
+    record = JSON.parse(event.data) as Trace;
+    facts();
+    progress.trace(record);
+  });
+  source.addEventListener("step", (event: MessageEvent<string>) => {
+    progress.step(JSON.parse(event.data) as Step);
+  });
   source.addEventListener("state", (event: MessageEvent<string>) => {
     const state = JSON.parse(event.data) as RunState;
     apply(state);
+    progress.state(state);
     if (state.status === "finished") {
       terminal.end();
     }
@@ -331,6 +446,27 @@ mosaic.onPoint = point;
 terminal.onFollow = (following: boolean): void => {
   latestButton.hidden = following;
 };
+progress.onOpen = (id: string): void => {
+  choose(id).catch(failed);
+};
+
+motionButton.addEventListener("click", () => {
+  setMotion(document.documentElement.dataset.motion === "off");
+});
+modes.addEventListener("click", (event: MouseEvent) => {
+  const button: Element | null =
+    event.target instanceof Element ? event.target.closest("button") : null;
+  if (button instanceof HTMLButtonElement) {
+    setMode(button.dataset.mode === "terminal" ? "terminal" : "modern");
+  }
+});
+modes.addEventListener("keydown", (event: KeyboardEvent) => {
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    const next: Mode = currentMode() === "terminal" ? "modern" : "terminal";
+    setMode(next);
+    modes.querySelector<HTMLButtonElement>(`[data-mode="${next}"]`)?.focus();
+  }
+});
 
 filter.addEventListener("input", () => {
   mosaic.filter(filter.value);
@@ -375,6 +511,7 @@ window.setInterval(() => {
   }
 }, second);
 
-apply(idle);
+setMotion(document.documentElement.dataset.motion !== "off");
+setMode(currentMode());
 listen();
 refresh().catch(failed);

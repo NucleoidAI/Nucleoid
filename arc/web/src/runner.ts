@@ -1,6 +1,7 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import type { RunEvent, RunState } from "./model.ts";
+import { Follower, type Followed } from "./follower.ts";
+import type { RunEvent, RunState, Step, Trace } from "./model.ts";
 
 export type Listener = (event: RunEvent) => void;
 
@@ -9,6 +10,7 @@ export interface Launch {
   args: readonly string[];
   cwd: string;
   display: string;
+  journal: string | null;
 }
 
 export class Busy extends Error {
@@ -65,8 +67,11 @@ export class Runner {
   private readonly launch: (puzzle_id: string) => Launch;
   private readonly listeners = new Set<Listener>();
   private child: ChildProcess | undefined;
+  private follower: Follower | undefined;
   private chunks: string[] = [];
   private size = 0;
+  private trace: Trace | undefined;
+  private steps: Step[] = [];
   private current: RunState = idle;
 
   constructor(launch: (puzzle_id: string) => Launch) {
@@ -83,6 +88,12 @@ export class Runner {
     for (const text of this.chunks) {
       listener({ type: "output", text });
     }
+    if (this.trace) {
+      listener({ type: "trace", trace: this.trace });
+    }
+    for (const step of this.steps) {
+      listener({ type: "step", step });
+    }
     listener({ type: "state", state: this.current });
     return () => {
       this.listeners.delete(listener);
@@ -93,15 +104,18 @@ export class Runner {
     if (this.child) {
       throw new Busy(this.current.puzzle_id);
     }
-    const { command, args, cwd, display } = this.launch(puzzle_id);
+    const { command, args, cwd, display, journal } = this.launch(puzzle_id);
+    const since: number = Date.now();
     this.chunks = [];
     this.size = 0;
+    this.trace = undefined;
+    this.steps = [];
     this.current = {
       ...idle,
       status: "running",
       puzzle_id,
       command: display,
-      started_at: new Date().toISOString(),
+      started_at: new Date(since).toISOString(),
     };
 
     const child = spawn(process.execPath, [relay, command, ...args], {
@@ -127,6 +141,12 @@ export class Runner {
     });
 
     this.emit({ type: "reset", state: this.current });
+    if (journal !== null) {
+      this.follower = new Follower(journal, since, (event: Followed) => {
+        this.follow(event);
+      });
+      this.follower.start();
+    }
     return this.current;
   }
 
@@ -150,6 +170,7 @@ export class Runner {
   }
 
   close(): void {
+    this.follower?.close();
     const pid: number | undefined = this.child?.pid;
     if (pid !== undefined) {
       terminate(pid, true);
@@ -165,11 +186,22 @@ export class Runner {
     this.emit({ type: "output", text });
   }
 
+  private follow(event: Followed): void {
+    if (event.type === "trace") {
+      this.trace = event.trace;
+    } else {
+      this.steps.push(event.step);
+    }
+    this.emit(event);
+  }
+
   private finish(child: ChildProcess, code: number | null): void {
     if (this.child !== child) {
       return;
     }
     this.child = undefined;
+    this.follower?.finish();
+    this.follower = undefined;
     this.current = {
       ...this.current,
       status: "finished",

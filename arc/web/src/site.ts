@@ -126,6 +126,19 @@ async function bodyOf(request: IncomingMessage): Promise<unknown> {
   }
 }
 
+function payload(event: RunEvent): unknown {
+  switch (event.type) {
+    case "output":
+      return event.text;
+    case "trace":
+      return event.trace;
+    case "step":
+      return event.step;
+    default:
+      return event.state;
+  }
+}
+
 function stream(response: ServerResponse, runner: Runner): void {
   response.writeHead(200, {
     ...headers,
@@ -134,8 +147,9 @@ function stream(response: ServerResponse, runner: Runner): void {
   });
   response.write("retry: 1000\n\n");
   const unsubscribe = runner.subscribe((event: RunEvent) => {
-    const data: unknown = event.type === "output" ? event.text : event.state;
-    response.write(`event: ${event.type}\ndata: ${JSON.stringify(data)}\n\n`);
+    response.write(
+      `event: ${event.type}\ndata: ${JSON.stringify(payload(event))}\n\n`,
+    );
   });
   const pulse = setInterval(() => {
     response.write(": keep-alive\n\n");

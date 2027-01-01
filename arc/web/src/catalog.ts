@@ -1,12 +1,12 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type {
-  Grid,
   PuzzleDetail,
   PuzzleObject,
   PuzzlePair,
   PuzzleSummary,
 } from "./model.ts";
+import { isGrid, isRecord, isStrings } from "./shapes.ts";
 
 type Annotated = Omit<PuzzlePair, "role" | "number">;
 
@@ -31,35 +31,6 @@ const prefix = "dataset.";
 const suffix = ".json";
 const datasetFile = /^dataset\.[0-9a-f]{8}\.json$/;
 const puzzleId = /^[0-9a-f]{8}$/;
-const colors = 10;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isGrid(value: unknown): value is Grid {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (row: unknown) =>
-        Array.isArray(row) &&
-        row.every(
-          (cell: unknown) =>
-            typeof cell === "number" &&
-            Number.isInteger(cell) &&
-            cell >= 0 &&
-            cell < colors,
-        ),
-    )
-  );
-}
-
-function isStrings(value: unknown): value is string[] {
-  return (
-    Array.isArray(value) &&
-    value.every((item: unknown) => typeof item === "string")
-  );
-}
 
 function isMissing(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";

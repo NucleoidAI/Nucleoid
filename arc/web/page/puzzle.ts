@@ -1,25 +1,24 @@
 import type {
-  Grid,
   PuzzleDetail,
   PuzzleObject,
   PuzzlePair,
   Role,
 } from "../src/model.ts";
 import { highlight } from "./code.ts";
-import { drawGrid, sizeOf, sizeText, type Size } from "./grids.ts";
+import { sizeOf, sizeText, type Size } from "./grids.ts";
+import {
+  arrange,
+  changes,
+  codeBlock,
+  crisp,
+  element,
+  property,
+  sized,
+  type Arrangement,
+  type Frame,
+} from "./parts.ts";
 
 type Tab = "pairs" | "objects" | "model";
-
-interface Arrangement {
-  columns: number;
-  cells: number[];
-}
-
-interface Change {
-  name: string;
-  before: string | undefined;
-  after: string | undefined;
-}
 
 const roles: Readonly<Record<Role, string>> = {
   train: "Train",
@@ -27,117 +26,12 @@ const roles: Readonly<Record<Role, string>> = {
   case: "Use case",
 };
 
-const gap = 10;
-const cardWidth = 58;
-const cardHeight = 58;
-const largestCell = 30;
-const ruledFrom = 6;
+const frame: Frame = { gap: 10, cardWidth: 58, cardHeight: 58, largest: 30 };
 const maskBox = 92;
 const largestMaskCell = 12;
-const identity = "id";
-
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const node: HTMLElementTagNameMap[K] = document.createElement(tag);
-  node.className = className;
-  if (text !== undefined) {
-    node.textContent = text;
-  }
-  return node;
-}
 
 export function titleOf({ role, number }: PuzzlePair): string {
   return `${roles[role]} ${number}`;
-}
-
-function crisp(cell: number): number {
-  return cell >= 3 ? Math.floor(cell) : Math.max(0.5, Math.floor(cell * 2) / 2);
-}
-
-function sized(grid: Grid, cell: number): SVGSVGElement {
-  const { rows, columns }: Size = sizeOf(grid);
-  const svg: SVGSVGElement = drawGrid(grid, cell >= ruledFrom);
-  svg.setAttribute("width", String(Math.max(1, columns) * cell));
-  svg.setAttribute("height", String(Math.max(1, rows) * cell));
-  return svg;
-}
-
-function arrange(
-  pairs: readonly PuzzlePair[],
-  width: number,
-  height: number,
-): Arrangement {
-  let best: Arrangement = { columns: 1, cells: pairs.map(() => 1) };
-  let bestScore = -Infinity;
-  for (let columns = 1; columns <= pairs.length; columns += 1) {
-    const rows: number = Math.ceil(pairs.length / columns);
-    const bodyWidth: number =
-      (width - gap * (columns - 1)) / columns - cardWidth;
-    const bodyHeight: number = (height - gap * (rows - 1)) / rows - cardHeight;
-    const cells: number[] = pairs.map(({ input, output }) => {
-      const from: Size = sizeOf(input);
-      const to: Size = sizeOf(output);
-      return Math.min(
-        largestCell,
-        bodyWidth / Math.max(1, from.columns + to.columns),
-        bodyHeight / Math.max(1, from.rows, to.rows),
-      );
-    });
-    const score: number = cells.reduce(
-      (sum: number, cell: number) => sum + Math.log(Math.max(cell, 0.01)),
-      0,
-    );
-    if (score > bestScore) {
-      bestScore = score;
-      best = { columns, cells: cells.map(crisp) };
-    }
-  }
-  return best;
-}
-
-function shown(value: unknown): string {
-  return typeof value === "string" ? value : JSON.stringify(value);
-}
-
-function changes(before: unknown, after: unknown): Change[] {
-  const from: Record<string, unknown> = isRecord(before) ? before : {};
-  const to: Record<string, unknown> = isRecord(after) ? after : {};
-  return [...new Set([...Object.keys(from), ...Object.keys(to)])]
-    .filter((name: string) => name !== identity)
-    .map((name: string) => ({
-      name,
-      before: name in from ? shown(from[name]) : undefined,
-      after: name in to ? shown(to[name]) : undefined,
-    }));
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function property({ name, before, after }: Change): HTMLElement {
-  const item: HTMLElement = element("li", "property");
-  item.append(element("span", "property-name", name));
-  if (before !== undefined && after !== undefined && before !== after) {
-    item.classList.add("changed");
-    item.append(
-      element("span", "property-before", before),
-      element("span", "property-arrow", "→"),
-      element("span", "property-after", after),
-    );
-  } else if (before === undefined) {
-    item.classList.add("added");
-    item.append(element("span", "property-after", after ?? ""));
-  } else if (after === undefined) {
-    item.classList.add("removed");
-    item.append(element("span", "property-before", before));
-  } else {
-    item.append(element("span", "property-same", after));
-  }
-  return item;
 }
 
 function objectCard(object: PuzzleObject): HTMLElement {
@@ -229,7 +123,12 @@ export class PuzzleView {
       this.view.clientHeight -
       parseFloat(style.paddingTop) -
       parseFloat(style.paddingBottom);
-    const { columns, cells }: Arrangement = arrange(pairs, width, height);
+    const { columns, cells }: Arrangement = arrange(
+      pairs.map(({ input, output }) => [input, output]),
+      width,
+      height,
+      frame,
+    );
     const board: HTMLElement = element("div", "pairs");
     board.style.setProperty("--pair-columns", String(columns));
     board.style.setProperty(
@@ -300,21 +199,12 @@ export class PuzzleView {
       element("span", "fact-name", "Output canvas"),
       element("span", "fact-value", detail.output_canvas),
     );
-    const code: HTMLElement = element("div", "code");
-    const source: string = [
-      detail.class_declaration,
-      ...detail.declarations,
-    ].join("\n\n");
-    for (const line of source.split("\n")) {
-      const row: HTMLElement = element("div", "code-line");
-      row.style.setProperty(
-        "--indent",
-        String(line.length - line.trimStart().length),
-      );
-      row.append(highlight(line));
-      code.append(row);
-    }
-    box.append(facts, code);
+    box.append(
+      facts,
+      codeBlock(
+        [detail.class_declaration, ...detail.declarations].join("\n\n"),
+      ),
+    );
     return box;
   }
 }

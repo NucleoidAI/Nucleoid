@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-mode="modern" data-motion="on">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -10,6 +10,8 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 3'%3E%3Crect width='3' height='3' fill='%230a0c0e'/%3E%3Cpath d='M0 0h1v1H0zM2 0h1v1H2zM1 1h1v1H1zM0 2h1v1H0zM2 2h1v1H2z' fill='%232ecc40'/%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/modern.css" />
+    <script src="/mode.ts"></script>
     <script type="module" src="/app.ts"></script>
   </head>
   <body>
@@ -21,9 +23,16 @@
         <span class="brand-name">nucleoid</span>
         <span class="brand-part">ARC</span>
       </p>
-      <p class="bar-note">
-        The solved puzzles, and the solver's terminal as it prints
-      </p>
+      <p class="bar-note" id="bar-note"></p>
+      <button class="motion" id="motion" type="button" aria-pressed="true">
+        Motion
+      </button>
+      <div class="modes" id="modes" role="radiogroup" aria-label="Interface">
+        <button type="button" role="radio" data-mode="modern">Modern</button>
+        <button type="button" role="radio" data-mode="terminal">
+          Terminal
+        </button>
+      </div>
       <p class="link" id="link" data-kind="lost">Connecting</p>
     </header>
 
@@ -78,6 +87,7 @@
         <header class="pane-head">
           <h2 id="terminal-title">Terminal</h2>
           <code class="command" id="command"></code>
+          <span class="run-facts" id="run-facts"></span>
           <span class="timer" id="timer"></span>
           <span class="status" id="status" data-kind="idle"></span>
           <button class="button danger" id="stop" type="button" hidden>
@@ -111,8 +121,9 @@
           <button class="button latest" id="latest" type="button" hidden>
             Latest ↓
           </button>
-          <p class="notice" id="notice" role="status" hidden></p>
         </div>
+        <div class="progress" id="progress"></div>
+        <p class="notice" id="notice" role="status" hidden></p>
       </section>
     </main>
   </body>
