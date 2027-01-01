@@ -239,15 +239,23 @@ The **ARC Benchmark** workflow in `.github\workflows\arc.yml` runs
 manually from the repository's Actions tab. Configure the repository Actions
 secret `OPENROUTER_API_KEY` before dispatching it; do not upload an environment
 file. The workflow disables environment-file loading. Its `build` job checks
-the secret and the puzzle list, then builds the checked-out Nucleoid runtime
-once and shares it with one `puzzle` job per entry of `ARC_PUZZLES`, up to 256,
-GitHub Actions' matrix limit. Each puzzle job installs ARC dependencies from
+the puzzle list and the secret, then builds the checked-out Nucleoid runtime
+once and shares it with one job per puzzle. GitHub Actions' matrix limit is 256
+jobs, so puzzles beyond the first 256 run in a second matrix,
+`remaining_puzzle`, once the first has ended, up to 512 in all. Each puzzle job installs ARC dependencies from
 the frozen Bun lockfile and runs its puzzle once under its own thirty-minute
 limit, within a 35-minute job timeout, with at most `ARC_CONCURRENCY` puzzle
 jobs (default `5`) running at a time. Change the workflow-level
 `env.ARC_CONCURRENCY` to adjust that limit; no timeout depends on how many
 puzzles are listed. These are live, paid OpenRouter solver benchmarks, not
 automated ARC tests.
+
+The `split` input, **Puzzle set** in the form, picks the puzzles: `training`, the
+default, runs the annotated training puzzles that `ARC_PUZZLES` lists, and
+`evaluation` runs the puzzles in `data/evaluation/`, by puzzle ID. An evaluation
+puzzle's file is copied beside the training puzzles in its own job, since every
+version reads its puzzle there. The `puzzles` input, **Puzzles of the set** in
+the form, runs `all` of them, the default, or the `first 100`.
 
 The `version` input picks what runs the listed puzzles: the solver `agentic`,
 the default, the solver `static`, or a baseline: [`llm`](benchmark/llm/) asks the
@@ -266,7 +274,8 @@ table name those that apply. A run of `static` ignores the harness, the loop and
 the reasoning, and a run of `llm` or `opencode` ignores the harness and the loop. From the
 command line, these start a run of the agentic solver with OpenCode, one with
 Pi, one with OpenCode and without the loop, one with OpenCode and reasoning, and
-runs of the two baselines without and with reasoning:
+runs of the two baselines without and with reasoning. The last two run the
+agentic solver on the first 100 evaluation puzzles and on all of them:
 
 ```powershell
 gh workflow run arc.yml
@@ -277,13 +286,15 @@ gh workflow run arc.yml -f version=llm
 gh workflow run arc.yml -f version=llm -f reasoning=true
 gh workflow run arc.yml -f version=opencode
 gh workflow run arc.yml -f version=opencode -f reasoning=true
+gh workflow run arc.yml -f split=evaluation -f "puzzles=first 100"
+gh workflow run arc.yml -f split=evaluation
 ```
 
 The agentic solver allows a run one hour, so the workflow's thirty minutes end
 a longer run of it first. When reasoning was
 [measured](agentic/README.md#verification), 3 of 12 runs with it on puzzles
-without a dataset were still going after thirty minutes. The workflow lists only
-annotated puzzles, and in its own run with reasoning the longest took 400 seconds.
+without a dataset were still going after thirty minutes. By default, the workflow runs
+only annotated puzzles, and in its own run with reasoning the longest took 400 seconds.
 
 After every puzzle job ends, the `report` job publishes a run summary with a
 table of each puzzle's result, exit code, and elapsed seconds. `PASS` means an
@@ -295,12 +306,12 @@ and `NOT RUN` puzzles and their total. Puzzle failures do not cancel the other
 puzzle jobs, but any failure makes the workflow fail.
 The `arc-benchmark` artifact retains solver logs and exit records for seven
 days; the per-puzzle `arc-benchmark-<puzzle_id>` artifacts it is merged from
-expire after one day. Logs may contain expected held-out grids and must never
+expire after three days. Logs may contain expected held-out grids and must never
 feed back into datasets, prompts, or NUC candidates.
 
 Whenever `/arc-dataset` introduces a new dataset, it also adds that puzzle ID
 exactly once to the workflow-level `env.ARC_PUZZLES` list, until the list holds
-256 puzzles. Later datasets are written all the same, but the workflow does not
+512 puzzles. Later datasets are written all the same, but the workflow does not
 run their puzzles. Dataset and agent-configuration changes alone do not dispatch
 the workflow. If `/arc-dataset` withdraws a candidate dataset, it also removes
 only the reporting entry that its round added.

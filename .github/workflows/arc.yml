@@ -1,5 +1,5 @@
 name: ARC Benchmark
-run-name: ARC Benchmark ${{ inputs.version }}${{ inputs.version == 'agentic' && format(' {0} {1} {2}', inputs.conductor, inputs.loop, inputs.reasoning && 'with reasoning' || 'without reasoning') || '' }}${{ (inputs.version == 'llm' || inputs.version == 'opencode') && (inputs.reasoning && ' with reasoning' || ' without reasoning') || '' }}
+run-name: ARC Benchmark ${{ inputs.version }}${{ inputs.version == 'agentic' && format(' {0} {1} {2}', inputs.conductor, inputs.loop, inputs.reasoning && 'with reasoning' || 'without reasoning') || '' }}${{ (inputs.version == 'llm' || inputs.version == 'opencode') && (inputs.reasoning && ' with reasoning' || ' without reasoning') || '' }} on ${{ inputs.split }} ${{ inputs.puzzles }}
 
 on:
   workflow_dispatch:
@@ -32,6 +32,20 @@ on:
         description: Model reasoning (not static)
         type: boolean
         default: false
+      split:
+        description: Puzzle set
+        type: choice
+        default: training
+        options:
+          - training
+          - evaluation
+      puzzles:
+        description: Puzzles of the set
+        type: choice
+        default: all
+        options:
+          - all
+          - first 100
 
 permissions:
   contents: read
@@ -41,6 +55,8 @@ env:
   ARC_CONDUCTOR: ${{ inputs.version == 'agentic' && inputs.conductor || '' }}
   ARC_LOOP: ${{ inputs.version == 'agentic' && inputs.loop || '' }}
   ARC_REASONING: ${{ inputs.version != 'static' && (inputs.reasoning && 'with reasoning' || 'without reasoning') || '' }}
+  ARC_SPLIT: ${{ inputs.split }}
+  ARC_SELECTION: ${{ inputs.puzzles }}
   ARC_CONCURRENCY: "5"
   ARC_PUZZLES: >-
     3aa6fb7a
@@ -180,15 +196,11 @@ jobs:
     outputs:
       concurrency: ${{ steps.plan.outputs.concurrency }}
       puzzles: ${{ steps.plan.outputs.puzzles }}
+      remaining_puzzles: ${{ steps.plan.outputs.remaining_puzzles }}
+      puzzle_ids: ${{ steps.plan.outputs.puzzle_ids }}
     steps:
-      - name: Check OpenRouter secret
-        env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: |
-          if [[ -z "${OPENROUTER_API_KEY//[[:space:]]/}" ]]; then
-            echo "::error::Set the OPENROUTER_API_KEY repository Actions secret before running this workflow."
-            exit 1
-          fi
+      - name: Checkout
+        uses: actions/checkout@v6
 
       - name: Plan puzzles
         id: plan
@@ -197,28 +209,48 @@ jobs:
             echo "::error::ARC_CONCURRENCY must be a positive integer."
             exit 1
           fi
-          read -r -d '' -a puzzle_ids <<< "$ARC_PUZZLES" || true
-          if [[ "${#puzzle_ids[@]}" -eq 0 || "${#puzzle_ids[@]}" -gt 256 ]]; then
-            echo "::error::ARC_PUZZLES must list between 1 and 256 puzzles, GitHub Actions' matrix limit."
+          if [[ "$ARC_SPLIT" == evaluation ]]; then
+            listed=$(find arc/data/evaluation -name '*.json' -printf '%f\n' | sed 's/\.json$//' | LC_ALL=C sort)
+          else
+            listed=$ARC_PUZZLES
+          fi
+          read -r -d '' -a puzzle_ids <<< "$listed" || true
+          if [[ "$ARC_SELECTION" == 'first 100' ]]; then
+            puzzle_ids=("${puzzle_ids[@]:0:100}")
+          fi
+          if [[ "${#puzzle_ids[@]}" -eq 0 || "${#puzzle_ids[@]}" -gt 512 ]]; then
+            echo "::error::The $ARC_SPLIT set must have between 1 and 512 puzzles, the limit of two GitHub Actions matrices."
             exit 1
           fi
           for puzzle_id in "${puzzle_ids[@]}"; do
             if [[ ! "$puzzle_id" =~ ^[0-9a-f]{8}$ ]]; then
-              echo "::error::ARC_PUZZLES entry '$puzzle_id' is not an eight-character lowercase hexadecimal puzzle ID."
+              echo "::error::The $ARC_SPLIT puzzle '$puzzle_id' is not an eight-character lowercase hexadecimal puzzle ID."
               exit 1
             fi
           done
           duplicates=$(printf '%s\n' "${puzzle_ids[@]}" | sort | uniq -d | tr '\n' ' ')
           if [[ -n "$duplicates" ]]; then
-            echo "::error::ARC_PUZZLES lists these puzzles more than once: $duplicates"
+            echo "::error::The $ARC_SPLIT set lists these puzzles more than once: $duplicates"
             exit 1
           fi
-          printf -v puzzles '"%s",' "${puzzle_ids[@]}"
+          as_json() {
+            local list=
+            if [[ "$#" -gt 0 ]]; then printf -v list '"%s",' "$@"; fi
+            echo "[${list%,}]"
+          }
           echo "concurrency=$ARC_CONCURRENCY" >> "$GITHUB_OUTPUT"
-          echo "puzzles=[${puzzles%,}]" >> "$GITHUB_OUTPUT"
+          echo "puzzles=$(as_json "${puzzle_ids[@]:0:256}")" >> "$GITHUB_OUTPUT"
+          echo "remaining_puzzles=$(as_json "${puzzle_ids[@]:256}")" >> "$GITHUB_OUTPUT"
+          echo "puzzle_ids=${puzzle_ids[*]}" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout
-        uses: actions/checkout@v6
+      - name: Check OpenRouter secret
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          if [[ -z "${OPENROUTER_API_KEY//[[:space:]]/}" ]]; then
+            echo "::error::Set the OPENROUTER_API_KEY repository Actions secret before running this workflow."
+            exit 1
+          fi
 
       - name: Install Rust
         if: inputs.version == 'agentic' || inputs.version == 'static'
@@ -235,7 +267,7 @@ jobs:
           name: nucleoid
           path: target/debug/nucleoid
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 3
 
   puzzle:
     name: Puzzle ${{ matrix.puzzle_id }}
@@ -247,15 +279,15 @@ jobs:
       max-parallel: ${{ fromJSON(needs.build.outputs.concurrency) }}
       matrix:
         puzzle_id: ${{ fromJSON(needs.build.outputs.puzzles) }}
-    defaults:
+    defaults: &puzzle_defaults
       run:
         working-directory: arc
-    env:
+    env: &puzzle_env
       PUZZLE_ID: ${{ matrix.puzzle_id }}
       NUCLEOID_EXECUTABLE: ${{ github.workspace }}/target/debug/nucleoid
       DOTENV_CONFIG_PATH: /dev/null
       NO_COLOR: "1"
-    steps:
+    steps: &puzzle_steps
       - name: Checkout
         uses: actions/checkout@v6
 
@@ -279,6 +311,10 @@ jobs:
         run: |
           if [[ -f "$NUCLEOID_EXECUTABLE" ]]; then chmod +x "$NUCLEOID_EXECUTABLE"; fi
           bun --no-env-file install --frozen-lockfile
+
+      - name: Add evaluation puzzle
+        if: inputs.split == 'evaluation'
+        run: cp "data/evaluation/$PUZZLE_ID.json" data/training/
 
       - name: Run puzzle
         env:
@@ -314,10 +350,25 @@ jobs:
           name: arc-benchmark-${{ matrix.puzzle_id }}
           path: arc/reports/
           if-no-files-found: ignore
-          retention-days: 1
+          retention-days: 3
+
+  remaining_puzzle:
+    name: Puzzle ${{ matrix.puzzle_id }}
+    needs: [build, puzzle]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.remaining_puzzles != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.build.outputs.concurrency) }}
+      matrix:
+        puzzle_id: ${{ fromJSON(needs.build.outputs.remaining_puzzles) }}
+    defaults: *puzzle_defaults
+    env: *puzzle_env
+    steps: *puzzle_steps
 
   report:
-    needs: [build, puzzle]
+    needs: [build, puzzle, remaining_puzzle]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -330,12 +381,14 @@ jobs:
           merge-multiple: true
 
       - name: Publish puzzle table
+        env:
+          PUZZLE_IDS: ${{ needs.build.outputs.puzzle_ids }}
         run: |
           pass_count=0
           fail_count=0
           not_run_count=0
           {
-            echo "## ARC Benchmark $ARC_VERSION${ARC_CONDUCTOR:+ $ARC_CONDUCTOR}${ARC_LOOP:+ $ARC_LOOP}${ARC_REASONING:+ $ARC_REASONING}"
+            echo "## ARC Benchmark $ARC_VERSION${ARC_CONDUCTOR:+ $ARC_CONDUCTOR}${ARC_LOOP:+ $ARC_LOOP}${ARC_REASONING:+ $ARC_REASONING} on $ARC_SPLIT $ARC_SELECTION"
             echo
             echo 'PASS means an exact match; all versions but static first crop the expected output and the result to their nonzero cells. FAIL means a mismatch, error, or timeout. NOT RUN means no completed solver result was recorded.'
             echo
@@ -343,7 +396,7 @@ jobs:
             echo
             echo '| Puzzle | Result | Exit code | Seconds |'
             echo '| --- | --- | --- | --- |'
-            for puzzle_id in $ARC_PUZZLES; do
+            for puzzle_id in $PUZZLE_IDS; do
               if [[ -f "arc/reports/$puzzle_id.tsv" ]]; then
                 IFS=$'\t' read -r exit_code duration < "arc/reports/$puzzle_id.tsv"
                 if [[ "$exit_code" -eq 0 ]]; then

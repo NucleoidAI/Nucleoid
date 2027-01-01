@@ -463,8 +463,8 @@ Whenever you successfully introduce a new dataset, also add its puzzle ID
 exactly once to the workflow-level `env.ARC_PUZZLES` in
 `.github/workflows/arc.yml`, preserving the existing IDs and their order.
 Each listed puzzle runs as its own matrix job under its own time limit, so leave
-every `timeout-minutes` unchanged. Once the list holds 256 puzzles, GitHub
-Actions' matrix limit, leave it as it is: write the dataset all the same, hand it
+every `timeout-minutes` unchanged. Once the list holds 512 puzzles, the
+limit of the workflow's two matrices, leave it as it is: write the dataset all the same, hand it
 off as `written`, and report that the workflow does not run its puzzle. Otherwise
 verify the ID is registered and include the workflow path and whether this
 invocation added the ID in your handoff. Do not change the workflow's triggers,
