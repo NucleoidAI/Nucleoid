@@ -10,7 +10,7 @@ pub(crate) use children::visit_children;
 
 use crate::error::Result;
 use crate::lang::ast::identifier::SNAPSHOT;
-use crate::lang::ast::{BinaryOp, BinderGroup, Expr, FunctionBody, UnaryOp};
+use crate::lang::ast::{BinaryOp, BinderGroup, Expr, Folded, FunctionBody, UnaryOp};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
 
@@ -169,7 +169,9 @@ fn roots(
         Expr::Identifier(name) => found.push(name.clone()),
         Expr::Call { arguments, .. } | Expr::Super(arguments) => {
             if let Expr::Call { callee, .. } = expression {
-                roots(callee, resolve(callee), resolve, required, found);
+                if !(required && Folded::of(expression).is_some()) {
+                    roots(callee, resolve(callee), resolve, required, found);
+                }
             }
             for argument in arguments {
                 let value = if constructor {
@@ -204,6 +206,7 @@ fn roots(
             plural_roots(groups, condition, resolve, required, found);
         }
         Expr::Consecutive { .. } => consecutive_roots(expression, resolve, required, found),
+        Expr::Elements { .. } => elements_roots(expression, resolve, required, found),
         _ => visit_children(expression, &mut |child| {
             roots(child, resolve(child), resolve, required, found);
         }),
@@ -241,6 +244,25 @@ fn consecutive_roots(
         roots(collection, resolve(collection), resolve, required, found);
         let binders: Vec<&str> = binders.iter().map(String::as_str).collect();
         bound_roots(condition, &binders, resolve, required, found);
+    }
+}
+
+fn elements_roots(
+    expression: &Expr,
+    resolve: &impl Fn(&Expr) -> bool,
+    required: bool,
+    found: &mut Vec<String>,
+) {
+    if let Expr::Elements { element, clauses } = expression {
+        let mut binders = Vec::with_capacity(clauses.len());
+        for clause in clauses {
+            bound_roots(&clause.collection, &binders, resolve, required, found);
+            binders.push(clause.binder.as_str());
+            for condition in &clause.conditions {
+                bound_roots(condition, &binders, resolve, required, found);
+            }
+        }
+        bound_roots(element, &binders, resolve, required, found);
     }
 }
 

@@ -15,7 +15,7 @@ use super::test::{Absence, Check, Test};
 use crate::error::Result;
 use crate::expression::visit_children;
 use crate::lang::ast::identifier::SNAPSHOT;
-use crate::lang::ast::{Expr, Function, FunctionBody, UnaryOp};
+use crate::lang::ast::{Expr, ForClause, Function, FunctionBody, UnaryOp};
 use crate::value::{ObjectId, Value};
 
 pub(super) const MAX_SEGMENTS: usize = 64;
@@ -201,7 +201,8 @@ impl Query<'_> {
             Expr::Quantified { .. }
             | Expr::Counted { .. }
             | Expr::Consecutive { .. }
-            | Expr::Plural { .. } => self.close_bound(expression, env, names),
+            | Expr::Plural { .. }
+            | Expr::Elements { .. } => self.close_bound(expression, env, names),
             other => visit_children_mut(other, &mut |child| self.close(child, env, names)),
         }
     }
@@ -302,7 +303,7 @@ impl Query<'_> {
             }
             aside.push(known);
         }
-        let result = self.deeper(|query| query.close_groups(body.again(), env, names));
+        let result = self.deeper(|query| query.close_body(body.again(), env, names));
         names.binders.truncate(bound);
         result?;
         for (name, known) in own.into_iter().zip(aside) {
@@ -333,13 +334,34 @@ impl Query<'_> {
         others.find(is_unused).unwrap_or_else(|| name.to_owned())
     }
 
-    fn close_groups(&mut self, body: Body<'_>, env: Id<Env>, names: &mut Names<'_>) -> Result<()> {
-        let Body { groups, condition } = body;
+    fn close_body(&mut self, body: Body<'_>, env: Id<Env>, names: &mut Names<'_>) -> Result<()> {
+        let Body {
+            filters,
+            clauses,
+            groups,
+            condition,
+        } = body;
+        for filter in filters {
+            self.close(filter, env, names)?;
+        }
+        if let Some((clause, clauses)) = clauses.split_first_mut() {
+            self.close(&mut clause.collection, env, names)?;
+            let ForClause {
+                binder, conditions, ..
+            } = clause;
+            let later = Body {
+                filters: conditions,
+                clauses,
+                groups,
+                condition,
+            };
+            return self.close_under(vec![binder], later, env, names);
+        }
         let Some((group, groups)) = groups.split_first_mut() else {
             return self.close(condition, env, names);
         };
         self.close(&mut group.collection, env, names)?;
-        let later = Body { groups, condition };
+        let later = Body::grouped(groups, condition);
         self.close_under(vec![&mut group.binder], later, env, names)
     }
 
@@ -381,7 +403,10 @@ impl Query<'_> {
                 self.close_under(binders, Body::of(condition), env, names)
             }
             Expr::Plural { groups, condition } => {
-                self.close_groups(Body { groups, condition }, env, names)
+                self.close_body(Body::grouped(groups, condition), env, names)
+            }
+            Expr::Elements { element, clauses } => {
+                self.close_body(Body::drawn(clauses, element), env, names)
             }
             _ => Ok(()),
         }

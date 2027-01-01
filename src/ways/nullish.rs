@@ -4,7 +4,7 @@ use super::env::Env;
 use super::region::Marks;
 use super::returned::{Given, Look, has_labels};
 use crate::error::Result;
-use crate::lang::ast::{BinaryOp, Expr, LogicalOp, Quantifier, UnaryOp};
+use crate::lang::ast::{BinaryOp, Expr, Fold, ForClause, LogicalOp, Quantifier, UnaryOp};
 
 const NEVER_NULL: [&str; 21] = [
     "any",
@@ -68,6 +68,9 @@ impl Query<'_> {
                     if self.envs.get(env)?.scope.has(name) || has_labels(arguments) {
                         return Ok(Worst::Undefined);
                     }
+                    if let Some(drawn) = self.tested(name, arguments) {
+                        return self.worst_of(drawn, env, marks);
+                    }
                     let mut given = Vec::with_capacity(arguments.len());
                     for argument in arguments {
                         given.push(self.given(argument, env, marks)?);
@@ -75,7 +78,9 @@ impl Query<'_> {
                     self.returned(name, &given, 0, &mut Look::new(marks))
                 }
                 Expr::Member { object, property } if self.is_never_null(property) => {
-                    self.worst_of(object, env, marks)
+                    let joined = drawn(arguments)
+                        .map_or(Ok(Worst::Value), |drawn| self.worst_of(drawn, env, marks))?;
+                    Ok(self.worst_of(object, env, marks)?.max(joined))
                 }
                 _ => Ok(Worst::Undefined),
             },
@@ -99,6 +104,18 @@ impl Query<'_> {
     pub(super) fn is_never_null(&self, method: &str) -> bool {
         let mut classes = self.runtime.state.classes();
         NEVER_NULL.contains(&method) && !classes.any(|class| class.methods.contains_key(method))
+    }
+
+    pub(super) fn tested<'e>(&self, name: &str, arguments: &'e [Expr]) -> Option<&'e Expr> {
+        let is_test = matches!(Fold::from_name(name), Some(Fold::Any | Fold::All));
+        drawn(arguments).filter(|_| is_test && !self.runtime.defines_callable(name))
+    }
+}
+
+pub(super) fn drawn(arguments: &[Expr]) -> Option<&Expr> {
+    match arguments {
+        [drawn @ Expr::Elements { .. }] => Some(drawn),
+        _ => None,
     }
 }
 
@@ -138,6 +155,7 @@ pub(super) fn by_form(
         Expr::Unary { .. } | Expr::Logical { .. } | Expr::Conditional { .. } => {
             by_operands(expression, may)?
         }
+        Expr::Elements { clauses, .. } => by_source(clauses, may)?,
         Expr::Identifier(_)
         | Expr::Super(_)
         | Expr::Member { .. }
@@ -177,6 +195,14 @@ fn finds_one(quantifier: Quantifier) -> bool {
         | Quantifier::Count
         | Quantifier::One => false,
     }
+}
+
+fn by_source(clauses: &[ForClause], may: &mut impl FnMut(&Expr) -> Result<Worst>) -> Result<Worst> {
+    let source = clauses.first().map(|clause| may(&clause.collection));
+    Ok(match source.transpose()? {
+        Some(Worst::Value) => Worst::Value,
+        Some(Worst::Null | Worst::Undefined) | None => Worst::Undefined,
+    })
 }
 
 fn by_calculation(

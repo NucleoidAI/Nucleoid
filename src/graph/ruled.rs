@@ -108,7 +108,8 @@ impl ShapeKey {
         match self {
             ShapeKey::Entries(object) => Some(NodeKey::properties_of(Some(object))),
             ShapeKey::Node(_) | ShapeKey::Model => {
-                self.reserved().is_none().then(NodeKey::structure)
+                let is_structure = self.reserved().is_none() && !self.is_definition();
+                is_structure.then(NodeKey::structure)
             }
         }
     }

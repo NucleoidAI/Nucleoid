@@ -293,11 +293,6 @@ pub(super) const MISTAKES: &[Mistake] = &[
         "An f-string takes no format. Write `f\"{x.toFixed(2)}\"` for two decimals.",
     ),
     mistake(
-        r"^Expected '\)' but found keyword 'for'",
-        r"\b(any|all)\(",
-        "The condition comes last, after a colon: `any w in Worker: w.skill == t.skill`. Inside a longer expression this needs parentheses: `x > 1 and (any w in Worker: w.skill == t.skill)`.",
-    ),
-    mistake(
         r"^Expected '\]' but found keyword 'for'",
         ANY,
         "A comprehension takes one `for`. Describe the inner items instead: `[(those w in Worker: w.skill == t.skill) for t in Task]`.",
@@ -305,7 +300,22 @@ pub(super) const MISTAKES: &[Mistake] = &[
     mistake(
         r"^Expected '\)' but found keyword 'for'",
         ANY,
-        "There are no generators. Sums and extremes are methods: `Room.sum(.temp)`, `Room.filter(r => r.floor == 1).maxBy(.temp)`. Or make a list first: `[r.temp for r in Room].min()`.",
+        "Only `any`, `all`, `sum`, `min`, `max` and `join` take a generator, and it needs no parentheses of its own: `sum(r.temp for r in Room)`. Everywhere else write a list: `[r.temp for r in Room].length`, `[r.temp for r in Room].sortBy(x => x)`.",
+    ),
+    mistake(
+        r"^Expected '\)' but found (':'|identifier 'where')",
+        r"\([^()]*\bfor\b",
+        "A generator filters with `if`, and not with `:` or `where`: `any(r.temp > 20 for r in Room if r.floor == 1)`.",
+    ),
+    mistake(
+        r"^(Expected 'in' or 'of' but found ','|Expected a name but found '\(')",
+        r"[(\[].*\bfor\b",
+        "One name stands for each item: `sum(p[0] * p[1] for p in xs.zip(ys))`.",
+    ),
+    mistake(
+        r"^Expected '\)' but found ','",
+        r"\(([^(),]|\([^(),]*\))*\bfor\b([^(),]|\([^()]*\))*,",
+        "A generator is the only argument of its call, so `min` and `max` take no `default` and no `key`. Write `max(r.temp for r in Room) if Room.length > 0 else 0`, or `Room.maxBy(.temp)` for the item with the largest value.",
     ),
     mistake(
         r"^Expected '\)' but found ','",

@@ -560,8 +560,8 @@ truthyValueAssignment
  *   including conditions, branches, grouping parentheses, subscripts, slice
  *   bounds and steps, stage arguments, quantifiers, counting quantifiers,
  *   none quantifiers, uniqueness quantifiers, definite descriptions,
- *   plural descriptions, first and last descriptions, count descriptions
- *   and comprehension sources,
+ *   plural descriptions, first and last descriptions, count descriptions,
+ *   comprehension sources and every part of a generatorArgument,
  *   except inside function, lambda and arrow bodies, comprehension elements
  *   and filters, template interpolations, the value of an inner assignment
  *   operator and the target of an assignment operator.
@@ -1142,8 +1142,9 @@ receiver
  *   Their top-level ':' belongs to the enclosing construct; 'lambda'
  *   therefore stays an ordinary name there.
  * - Enclosed positions additionally include grouping, lists, comprehension
- *   parts, object values, spread sources, call/stage arguments, slice ends,
- *   slice steps and the first expression of an assertStmt. Nested
+ *   parts, object values, spread sources, call/stage arguments, the parts of
+ *   a generatorArgument, slice ends, slice steps and the first expression of
+ *   an assertStmt. Nested
  *   expressions stay enclosed until a statement begins. Statement-level
  *   assignment values and the second expression of an assertStmt are not
  *   enclosed.
@@ -1157,9 +1158,11 @@ receiver
  *   Other nested expressions select
  *   their own: object values and spread sources the object-value context,
  *   clauses the clause context, comprehension sources and interpolations
- *   theirs, and the rest, such as grouping, list items, call and stage
- *   arguments, slice ends and steps and comprehension elements and
- *   filters, the ordinary context. The top level of an interpolation, a
+ *   theirs, the sources of a generatorArgument that of a comprehension
+ *   source, and the rest, such as grouping, list items, call and stage
+ *   arguments, slice ends and steps, comprehension elements and filters and
+ *   the element and conditions of a generatorArgument, the ordinary
+ *   context. The top level of an interpolation, a
  *   comprehension source or an expressionInput is the part that keeps its
  *   context, so '${(a if b else c)}' and '${(all v in xs: v)}' read forms
  *   that the top level disables.
@@ -1798,10 +1801,49 @@ sliceTail
  *   counts as one part of its postfix chain, so a callee of 126 members
  *   takes rows, while '.length' after them reports "Expression has too
  *   many parts", as it does after one of the calls.
+ *
+ * Generator-argument contract (NUC 294):
+ * - It is read in every pass and every run of the parse-pass contract, only
+ *   as the first and only argument of two kinds of call: one whose callee is
+ *   the name ANY, ALL, SUM, MIN or MAX, that word directly before the
+ *   LPAREN, and one whose callee ends in the member 'join', whatever its
+ *   receiver is. A callee in parentheses of its own, after AT or after NEW,
+ *   the call of SUPER, argumentRows and a mustache group never read one.
+ * - The FOR decides. The leading argument is read as every argument is, and
+ *   the clauses are read only when FOR follows it, where the accepted
+ *   parser raised "Expected ')' but found keyword 'for'". A FOR after DOT is
+ *   a property, so 'any(r.for)' keeps its reading.
+ * - A leading argument that is a section, or an assignment that is not
+ *   inside parentheses of its own, takes no clauses and keeps that error at
+ *   its FOR. An assignment inside them builds the UnaryOp::Positional of a
+ *   grouped argument.
+ * - A leading argument that begins with DOT is an expression, never a
+ *   selector or a subscriptSelector, when a scan over balanced brackets
+ *   finds a FOR that follows no DOT before the RPAREN of the call. It then
+ *   begins with a receiverRead of the assignment around it, and never of
+ *   THIS, as the element of a comprehension does.
+ * - The source of a clause is read as that of a comprehension, so it ends
+ *   before an IF at its top level, and a Python-style conditional there
+ *   needs parentheses. A condition is an expression, so 'if a if b' holds
+ *   two of them and 'if a if b else c' one.
+ * - Only RPAREN may follow the last clause. Any other token raises "Expected
+ *   ')' but found <token>", as COMMA and SEMI do.
+ * - No part is a function body: each keeps the receivers, the item positions
+ *   and the atVariable region of an argument in its place.
+ * - It builds one Expr::Elements, the only argument of the Expr::Call, with
+ *   one ForClause per generatorClause, and renders as it is written, OF as
+ *   'in': 'sum(e for n in s if c)'.
  */
 call
     ::= LPAREN arguments? RPAREN                            /* Expr::Call */
+      | LPAREN generatorArgument RPAREN                     /* Expr::Call with one Expr::Elements (NUC 294) */
       | LPAREN argumentRows RPAREN                          /* Expr::List of Expr::Call, one per row (NUC 229) */
+
+generatorArgument
+    ::= expression generatorClause+                         /* Expr::Elements */
+
+generatorClause
+    ::= FOR name (IN | OF) expression (IF expression)*      /* ForClause */
 
 argumentRows
     ::= arguments SEMI (arguments SEMI)* arguments?
@@ -3323,6 +3365,11 @@ REGEX_ESCAPE
  * isAssignment values, and the passes that read 'is' comparisons also read
  * it in their right operands; it applies only where the accepted grammar
  * fails at the AT, so it never changes a source that parses without it.
+ * Every pass and run reads the generatorArgument of NUC 294 in the same way:
+ * its clauses begin only where the accepted grammar fails at the FOR.
+ * parse_expression, which ignores trailing tokens, first reads the whole
+ * expressionInput without it, and once more with it only when that fails and
+ * the input holds 'for'.
  * Only when all of these passes fail, and the tokens hold a receiver dot
  * (DOT, then a name or keyword, after a token in operand position or at the
  * start) or a template, one final parse reads receiverRead, with 'is'
@@ -4243,6 +4290,8 @@ REGEX_ESCAPE
  * interpolation inside it, so '{{xs.map(.[0])}}' is text.
  * Nor does a group take the inequality run of NUC 278, nor an
  * interpolation inside it, so '{{1 ~= 2}}' is text.
+ * Neither reads the generatorArgument of NUC 294, in any of its passes, so
+ * '{{sum(x for x in xs)}}' is text.
  *
  * Limits:
  * MAX_NESTING = 64, shared by statement/expression nesting:
@@ -4255,7 +4304,8 @@ REGEX_ESCAPE
  *   alternate. Operator chains do not; MAX_CHAIN bounds them.
  * MAX_CHAIN = 128, operator chains:
  *   Expression has too many operands.
- * MAX_CHAIN = 128, postfix/selector/assignment paths:
+ * MAX_CHAIN = 128, postfix/selector/assignment paths and the clauses of a
+ *   generatorArgument (NUC 294):
  *   Expression has too many parts.
  * MAX_CHAIN - 1 = 127 subscripts of a subscriptSelector (NUC 286), never
  *   an error of its own: a longer one, or one whose further axes take the
@@ -4319,6 +4369,9 @@ REGEX_ESCAPE
  *                             other functionOperator.
  * [e for x in s]           -> s.map(x => e).
  * [e for x in s if c]      -> s.filter(x => c).map(x => e).
+ * sum(e for x in s if c)   -> Expr::Call of 'sum' with one Expr::Elements,
+ *                             the element e and a ForClause per FOR; also
+ *                             any, all, min, max and r.join (NUC 294).
  * a if c else b            -> c ? a : b.
  * if c then a else b       -> c ? a : b, in the then run (NUC 274); also a
  *                             chain with ELSE IF or ELIF.
@@ -4607,6 +4660,20 @@ REGEX_ESCAPE
  * Comma-free named arguments: argument_list and its named-argument checks in
  * parser\postfix.rs, with the label-call context that parser\postfix.rs and
  * parser\primary.rs choose and the item labels in parser\is_assignment.rs.
+ * Generator arguments: parser\elements.rs, with element_reading, which
+ * tells call in parser\postfix.rs whether a callee takes one,
+ * leading_argument, whose clauses_follow looks ahead for a FOR,
+ * starts_clauses, which finds the FOR after the argument and asks is_grouped
+ * about an assignment, and the clauses in elements, whose names and sources
+ * drawn_source in parser\comprehension.rs reads for both;
+ * find_unbracketed in parser\cursor.rs, the scan over balanced brackets that
+ * clauses_follow, is_grouped and list_holds in parser\list.rs share;
+ * read_expression in parser\elements.rs, which
+ * parse_expression in src\lang\ast\parser.rs calls; the Elements mode in the
+ * Origin of parser\braces.rs, which mustache_group sets to Accepted;
+ * Expr::Elements and ForClause in src\lang\ast\mod.rs and
+ * src\lang\ast\elements.rs, which evaluates them and gives the names their
+ * meaning; and the rendering in src\lang\ast\generator\shown\elements.rs.
  * EVERY inside an ifStmt: the ifStmt count in parser\control.rs, the error
  * and its passes in src\lang\ast\parser.rs, and the tentative readings that
  * keep or drop it in parser\expression.rs, parser\control.rs,

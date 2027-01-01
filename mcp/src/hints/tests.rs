@@ -139,18 +139,39 @@ const MISTAKEN: &[(&str, &str)] = &[
     ),
     ("[r.name for r in Room for t in Task]", "one `for`"),
     (
-        "[sum(r.temp for r in Room), max(r.temp for r in Room)]",
-        "`Room.sum(.temp)`",
-    ),
-    ("any(r.temp > 20 for r in Room)", "after a colon: `any w in"),
-    (
-        "[t.name for t in Task if all(n.skill == t.skill for n in t.needs)]",
-        "after a colon: `any w in",
+        "len(r for r in Room if r.temp > 20)",
+        "`[r.temp for r in Room].length`",
     ),
     (
-        "min(r.temp for r in Room)",
-        "`[r.temp for r in Room].min()`",
+        "sorted(r.temp for r in Room)",
+        "`[r.temp for r in Room].sortBy(",
     ),
+    ("sum((r.temp for r in Room))", "`sum(r.temp for r in Room)`"),
+    ("y = (r.temp for r in Room)", "write a list"),
+    (
+        "Room.sum(r.temp for r in Room)",
+        "`sum(r.temp for r in Room)`",
+    ),
+    (
+        "max(r.temp for r in Room, default=0)",
+        "`max(r.temp for r in Room) if Room.length > 0 else 0`",
+    ),
+    ("sum(Number(r.temp) for r in Room, 0)", "the only argument"),
+    ("[(r.name, r.temp) for r in Room]", "Several make a list"),
+    (
+        "for room in Room: xs.push((room.name, room.temp))",
+        "Several make a list",
+    ),
+    (
+        "any(r.temp > 20 for r in Room: r.floor == 1)",
+        "A generator filters with `if`",
+    ),
+    (
+        "sum(r.temp for r in Room where r.floor == 1)",
+        "A generator filters with `if`",
+    ),
+    ("sum(p * q for p, q in xs.zip(ys))", "One name"),
+    ("[p * q for (p, q) in xs.zip(ys)]", "One name"),
     ("xs[0] = 9", "An item cannot be assigned"),
     ("[y, z] = [1, 2]", "one name a line"),
     ("delete hall", "`Room.remove(hall)`"),

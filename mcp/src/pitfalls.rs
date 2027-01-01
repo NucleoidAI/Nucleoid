@@ -37,7 +37,7 @@ pub(crate) fn notes(code: &str, before: &State, after: &State) -> Vec<String> {
         notes.extend(members::note(&operands));
         notes.extend(comparisons::note(&operands));
         notes.extend(lookups::note(&tokens, after));
-        notes.extend(claims::note(code));
+        notes.extend(claims::note(code, after));
     }
     notes
 }

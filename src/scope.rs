@@ -79,6 +79,11 @@ impl Scope {
         }
     }
 
+    pub(crate) fn truncate(&mut self, depth: usize) {
+        debug_assert!((1..=self.frames.len()).contains(&depth));
+        self.frames.truncate(depth.max(1));
+    }
+
     #[must_use]
     pub fn depth(&self) -> usize {
         self.frames.len()

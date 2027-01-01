@@ -64,6 +64,11 @@ impl Reads {
         observed.names.extend(frame.names.iter().cloned());
     }
 
+    pub(crate) fn forget_definitions(&mut self) {
+        let shapes = &mut self.observed.shapes;
+        shapes.retain(|shape| !shape.is_definition());
+    }
+
     pub(crate) fn note_grounds(&mut self) {
         let shapes = self.observed.shapes.iter();
         self.keys.extend(shapes.filter_map(ShapeKey::ground));

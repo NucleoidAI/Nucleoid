@@ -765,7 +765,9 @@ opened = suppose:
   `ys = [7, 3]` raises
   `TypeError("theorem below is false for x = 5.0, y = 3.0")`. Each value is
   written as an error trace writes it, and a guard of a guarded quantifier
-  is tested before the chain goes on.
+  is tested before the chain goes on. The call
+  `all(x < y for x in xs for y in ys)` with its
+  [generator argument](#generator-arguments) names the same two members.
 - Nothing that the proposition does remains, whatever the verdict, and the
   statement records no dependency. So a proved theorem changes nothing in a
   program, and the theorem is decided each time its statement runs, not
@@ -3035,7 +3037,7 @@ order.label
 - The forms are `=`, `:=`, `??:=`, `&&:=` and every compound assignment. The target is a plain path whose last link is a property, rooted in a name, `$Class`, `every Class`, `all Class` or `any Class`, `this` or `self`; a variable, a destructuring pattern or a computed target such as `xs[0].p` has no receiver.
 - The read continues as member access does, so `.a.b`, `.a[0]`, `.a()` and `.a@first` work, in every operand of the value: operators, `?:` and Python-style conditionals with their conditions, lists, objects, subscripts, lambda and function bodies and template interpolations. The innermost assignment decides, so in `o.p = (q.r = .a)` the dot reads `q.a`.
 - The parser builds the written-out member path, so evaluation, dependencies, `why`, `affects`, graph keys, rendering and rollback are those of that path, and `why` reports `$Order.total = $Order.price*$Order.qty`.
-- These keep their accepted readings and errors: a call argument that starts with `.`, which is a selector or its error; `is` assignments; a statement or target that starts with `.`, apart from the [implicit targets](#implicit-targets-in-class-level-conditionals) of class-level conditionals; a dot after a name, such as `x .a`; the values of variables and destructuring declarations; and every position without a property target.
+- These keep their accepted readings and errors: a call argument that starts with `.`, which is a selector or its error, apart from a [generator argument](#generator-arguments), as in `$Order.fee = sum(.rate * line.price for line in Line)`; `is` assignments; a statement or target that starts with `.`, apart from the [implicit targets](#implicit-targets-in-class-level-conditionals) of class-level conditionals; a dot after a name, such as `x .a`; the values of variables and destructuring declarations; and every position without a property target.
 - Because `is` is a name and `not` a keyword, `o.p = (1 is .a)` keeps its error while `o.p = (1 is not .a)` reads `o.a`, as `(1 is not o.a)`. Without grouping, `o.p = 1 is not .a` is the three statements `o.p = 1`, `is` and `not .a`, and keeps its error.
 - Receivers are read only in a final parse that runs after every accepted parse has failed, so every input the accepted grammar reads keeps its reading. See the authoritative [implicit receiver properties](../nucleoid.spec.md#implicit-receiver-properties) section.
 
@@ -4300,7 +4302,7 @@ names
 - [NUC 79](nuc-0079.md) lets a call argument written `.name`, or a dotted path such as `.to.city`, stand for the one-parameter function that reads that path: `Item.max(.price)` is `Item.max(item -> item.price)`. A selector is a whole argument of a parenthesized argument list, the `.NAME` pairs directly followed by `,` or `)`, in any call, method call, constructor call, `new` call or `super(...)`.
 - Names are those member access accepts, keywords included in their canonical spelling, so `.self` reads `this`. The selector reads only its argument, exactly as the lambda would: missing steps read undefined, a declaration that reads through `null` settles to `null`, `.value` stays the snapshot read, a missing argument is `null` and extra arguments are ignored.
 - Selectors stay live and roll back like the lambda they abbreviate. They render as written, so `why` explains `dearest = Item.max(.price)`; anonymous lambdas keep rendering as `function()`.
-- Anything else that starts with `.`, apart from a [subscript selector](#subscript-selector-arguments), keeps its error: `f(.a + 1)`, `x = .a`, `[.a]` and `assert: .a, 1` still raise `SyntaxError("Unexpected '.'")`. A selector names at most 127 properties. See the authoritative [property selector arguments](../nucleoid.spec.md#property-selector-arguments) section.
+- Anything else that starts with `.`, apart from a [subscript selector](#subscript-selector-arguments) and the element of a [generator argument](#generator-arguments), keeps its error: `f(.a + 1)`, `x = .a`, `[.a]` and `assert: .a, 1` still raise `SyntaxError("Unexpected '.'")`. A selector names at most 127 properties. See the authoritative [property selector arguments](../nucleoid.spec.md#property-selector-arguments) section.
 
 ### Subscript selector arguments
 
@@ -4421,11 +4423,77 @@ picked
 - This is the complete `Nucleoid reads list comprehensions as map and filter` program in `tests/reference.md`, without its title and expected-return metadata; it returns `[24,60,16]`.
 - [NUC 92](nuc-0092.md) accepts Python's list comprehensions. A list literal whose whole content is `EXPR for NAME in SOURCE`, optionally followed by one `if COND`, is exactly `SOURCE.map(NAME => EXPR)` or `SOURCE.filter(NAME => COND).map(NAME => EXPR)`, and `for NAME of SOURCE` is the same. Evaluation, liveness, `why`, `affects`, transactions and canonical source are those of the arrow spelling, which renders as `SOURCE.map(function())`.
 - SOURCE is a list or a class's population, evaluated once. NAME is one plain identifier, local to the comprehension. EXPR is a full expression, including another comprehension; SOURCE ends before an `if` at its top level, so a Python-style conditional there needs parentheses; COND runs to `]`. Line breaks inside the brackets carry no layout.
-- There is one `for` and at most one `if`, with no other items: a second clause or a trailing comma raises `SyntaxError("Expected ']' but found <token>")`. A NAME that is not an identifier raises `SyntaxError("Expected a name but found <token>")`, and a missing `in` or `of` raises `SyntaxError("Expected 'in' or 'of' but found <token>")`, so tuple targets are not added. Index brackets, `(x for x in xs)`, `f(x for x in xs)` and dict and set comprehensions keep their accepted errors.
+- There is one `for` and at most one `if`, with no other items: a second clause or a trailing comma raises `SyntaxError("Expected ']' but found <token>")`. A NAME that is not an identifier raises `SyntaxError("Expected a name but found <token>")`, and a missing `in` or `of` raises `SyntaxError("Expected 'in' or 'of' but found <token>")`, so tuple targets are not added. Index brackets, `(x for x in xs)` and dict and set comprehensions keep their accepted errors, and so does `f(x for x in xs)`, apart from the six calls that take a [generator argument](#generator-arguments).
 - The lambda limits are inherited: the lambdas read variables and their own name but not an enclosing function's or lambda's parameters, so a nested comprehension reads only its own names, `this` inside a method's comprehension raises `ReferenceError("this is not defined")`, and `[c for c in "abc"]` raises `TypeError("abc.map is not a function")`.
 - Every input the accepted parser accepts keeps its parse: a source is parsed with comprehensions only after the accepted parse fails. See the authoritative [list comprehensions](../nucleoid.spec.md#list-comprehensions) section.
 
-Full detail: [NUC 8](nuc-0008.md), [NUC 12](nuc-0012.md), [NUC 18](nuc-0018.md), [NUC 19](nuc-0019.md), [NUC 20](nuc-0020.md), [NUC 24](nuc-0024.md), [NUC 27](nuc-0027.md), [NUC 28](nuc-0028.md), [NUC 29](nuc-0029.md), [NUC 30](nuc-0030.md), [NUC 32](nuc-0032.md), [NUC 57](nuc-0057.md), [NUC 79](nuc-0079.md), [NUC 89](nuc-0089.md), [NUC 92](nuc-0092.md), [NUC 109](nuc-0109.md), and [NUC 210](nuc-0210.md).
+### Generator arguments
+
+```
+class Task(days, done):
+    this.days = days
+    this.done = done
+Task(4, true)
+paint = Task(2, false)
+roof = Task(7, false)
+left = sum(t.days for t in Task if not t.done)
+spread = [min(t.days for t in Task), max(t.days for t in Task)]
+long = any(t.days > 7 for t in Task)
+planned = all(t.days > 0 for t in Task)
+assert([left, spread, long, planned], [9, [2, 7], false, true])
+roof.days = 8
+paint.done = true
+Task(0, false)
+[left, spread, long, planned]
+```
+
+- This is the complete
+  `Nucleoid checks and adds up the tasks of a class with generator arguments`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `[8,[0,8],true,false]`.
+- [NUC 294](nuc-0294.md) adds Python's generator arguments. In the calls `any`,
+  `all`, `sum`, `min` and `max`, and in the `join` of a text, the only argument
+  may be an element followed by `for NAME in SOURCE` and any number of
+  `if CONDITION`. It needs no brackets and no arrow.
+- `left` adds up the days of the open tasks, `spread` is the shortest and the
+  longest task, `long` tells whether a task takes more than 7 days, and
+  `planned` whether every task takes some time. All of them stay live, so the
+  longer roof, the finished paint and the new task without days change each one.
+- More `for` clauses work like nested loops, the first one outermost:
+  `sum(price for order in Order if order.paid for price in order.prices)`. `of`
+  is the same as `in`, and a line break may stand anywhere inside the
+  parentheses.
+- `any` and `all` are the [quantifiers](#quantifiers), so they give
+  `true` or `false` and stop at the element that decides. `sum`, `min`, `max`
+  and `join` are the list methods of those names. Without elements the results
+  are `false`, `true`, `0`, `Infinity`, `-Infinity` and `""`.
+- A source is a list, or a class for its instances. When the first source is
+  null, the result is undefined. A later one that is null gives no elements.
+- The element, the conditions and the sources are read where the call stands.
+  In a function they see its parameters and locals, and in a method `this` and
+  `self`, which the element of a comprehension does not.
+- An arrow inside the call, or the element of a comprehension there, reads its
+  own names and the variables of the program, but no name of the clauses,
+  parameters and loops around it. In
+  `sum(ys.map(y => x * y).sum() for x in xs)` it takes a variable `x`, or raises
+  an error when there is none. Write
+  `sum(sum(x * y for y in ys) for x in xs)` instead.
+- When the program has a function or a class of one of the five names, the call
+  hands it the list of the elements. A number or another value under that name
+  changes nothing, so `sum = sum(x for x in xs)` stays live.
+- Limits:
+  - Every other generator keeps its error: one in parentheses of its own, one
+    beside another argument or before a comma, and one in any other call, such
+    as `len(x for x in xs)`. Write a list there, as in
+    `[x for x in xs].length`.
+  - `sum(xs)` is still an error, since the five names are no functions of their
+    own. Use `xs.sum()`.
+  - The elements are taken at once. `min` and `max` compare numbers and take no
+    `key` and no `default`.
+- The authoritative contract is the
+  [generator arguments](../nucleoid.spec.md#generator-arguments) section.
+
+Full detail: [NUC 8](nuc-0008.md), [NUC 12](nuc-0012.md), [NUC 18](nuc-0018.md), [NUC 19](nuc-0019.md), [NUC 20](nuc-0020.md), [NUC 24](nuc-0024.md), [NUC 27](nuc-0027.md), [NUC 28](nuc-0028.md), [NUC 29](nuc-0029.md), [NUC 30](nuc-0030.md), [NUC 32](nuc-0032.md), [NUC 57](nuc-0057.md), [NUC 79](nuc-0079.md), [NUC 89](nuc-0089.md), [NUC 92](nuc-0092.md), [NUC 109](nuc-0109.md), [NUC 210](nuc-0210.md), and [NUC 294](nuc-0294.md).
 
 ---
 
@@ -9933,6 +10001,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | Missing or non-function `partition` predicate, including `null`, even on an empty receiver | `partition expects a function` |
 | Missing or non-function `clusters` function, including `null`, even on an empty receiver | `clusters expects a function` |
 | An `all` or `any` quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
+| A generator argument with a source that is neither null nor a list or a declared class's instances | `<source> is not a collection` |
 | An `exactly`, `at least` or `at most` counting quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
 | A percentage quantifier's percentage that is not a number from `0` to `100`, including a missing percentage, NaN, `null`, a numeric string or a boolean, even over an empty, null or invalid collection | `percentage expects a number from 0 to 100` |
 | An `exactly`, `at least` or `at most` percentage quantifier over a value that is neither null nor a list or a declared class's instances | `<collection> is not a collection` |
@@ -10012,7 +10081,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | A token after the expression of an f-string interpolation, such as the `:` of `{x:.2f}` | `Unexpected <what> in f-string expression` |
 | A token after the expression of a quoted string's `${...}`, such as the `b` of `"${a b}"` | `Unexpected <what> in template expression` |
 | Nesting or a chain past the runtime's limit | `Expressions are nested too deeply`, `Expression has too many operands` |
-| A postfix chain, a compound path or a property selector beyond its limit | `Expression has too many parts` |
+| A postfix chain, a compound path or a property selector beyond its limit, or a generator argument with more than 128 `for` clauses | `Expression has too many parts` |
 | A destructuring with more than 128 targets | `Destructuring has too many targets` |
 | An enum member named twice in one declaration, at the second | `Enum '<name>' already has member '<member>'` |
 | A one-line enum with a single member | `Enum '<name>' needs at least two members on one line` |
@@ -10022,7 +10091,7 @@ Messages are exact and are part of the observable behaviour of the language.
 | A `this.` or `self.` prefix outside a constructor parameter list, or not followed by one name and then `,`, `)`, `:` or `=` | `Expected a parameter but found keyword 'this'` |
 | An `extends` clause whose parent is missing or not a name | `Expected a parent class name but found <what>` |
 | A second parent after `class Name extends Parent:` | `Class '<Name>' already extends '<Parent>'` |
-| A list comprehension whose name is not followed by `in` or `of` | `Expected 'in' or 'of' but found <what>` |
+| A list comprehension or a generator argument whose name is not followed by `in` or `of` | `Expected 'in' or 'of' but found <what>` |
 | A `repeat:` body that no `until` line follows at the indentation of `repeat` | `Expected 'until' after 'repeat'` |
 | A statement that a `together` suite cannot hold, such as `return`, `while`, `try` or a function declaration, at that statement | `Cannot use <statement> inside together`, for example `Cannot use 'return' inside together` |
 | `when CONDITION: SUITE` in a suite, a block, a function, a class body or another event rule, at `when` | `An event rule can stand only at the top level` |
@@ -10237,6 +10306,7 @@ f(.[0])  f(.[1:][0])                   subscript selector argument, exactly f(v 
 f(> 4)  f(* 2 + 1)                     operator section argument, exactly f(v => v > 4) (NUC 109)
 [expr for name in source]              list comprehension, exactly source.map(name => expr) (NUC 92)
 [expr for name of source if cond]      source.filter(name => cond).map(name => expr) (NUC 92)
+sum(expr for name in source if cond)   generator argument; also any, all, min, max and text.join (NUC 294)
 def name(params) => expression         single-return function
 def name(head = 1, ...tail) => expression final positional rest list (NUC 74)
 def name([a, b], c) => expression      list pattern beside other parameters (NUC 182)
@@ -11012,9 +11082,10 @@ This document is licensed under the Apache License, Version 2.0. See
 - A step is each statement the runtime starts, wherever it runs, each
   re-evaluation propagation makes, each test of an
   [event rule](#event-rules)'s condition, each call of a function, method,
-  lambda, callback or constructor, each loop iteration and each member a
-  quantifier tests. Built-ins and operators spend no step of their own, so a
-  limit counts steps, not time.
+  lambda, callback or constructor, each loop iteration and each member that a
+  quantifier tests or a `for` clause of a
+  [generator argument](#generator-arguments) visits. Built-ins and operators
+  spend no step of their own, so a limit counts steps, not time.
 - The step past the limit raises `TypeError("Step limit exceeded")` at the
   running top-level statement, and the whole run rolls back like any failed
   run. Every further step of that run raises the same error; `try` does not

@@ -40,6 +40,9 @@ impl<'a> Quantified<'a> {
             }
             Expr::Plural { groups, condition } => runtime.evaluate_plural(groups, condition, scope),
             Expr::Consecutive { .. } => runtime.evaluate_consecutive(self.node, scope),
+            Expr::Elements { element, clauses } => {
+                runtime.evaluate_elements(element, clauses, scope)
+            }
             _ => Err(Error::not_a_quantifier(self.node)),
         }
     }

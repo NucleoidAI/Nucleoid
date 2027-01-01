@@ -1,5 +1,5 @@
 use crate::error::Result;
-use crate::lang::ast::{Axis, Expr, ObjectEntry, TemplatePart};
+use crate::lang::ast::{Axis, Expr, ForClause, ObjectEntry, TemplatePart};
 
 #[must_use]
 pub(super) fn is_eager(expression: &Expr) -> bool {
@@ -77,7 +77,8 @@ pub(super) fn visit_children_mut(
         Expr::Quantified { .. }
         | Expr::Counted { .. }
         | Expr::Plural { .. }
-        | Expr::Consecutive { .. } => visit_conditions(expression, visit),
+        | Expr::Consecutive { .. }
+        | Expr::Elements { .. } => visit_conditions(expression, visit),
     }
 }
 
@@ -265,6 +266,12 @@ fn visit_conditions(
                 visit(&mut group.collection)?;
             }
             visit(condition)
+        }
+        Expr::Elements { element, clauses } => {
+            for part in clauses.iter_mut().flat_map(ForClause::parts_mut) {
+                visit(part)?;
+            }
+            visit(element)
         }
         _ => Ok(()),
     }

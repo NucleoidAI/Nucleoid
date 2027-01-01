@@ -87,6 +87,8 @@ fn a_call_that_one_run_may_repeat_is_marked() {
         ("[scale(v) for v in rows]", true),
         ("any v in rows: scale(v)", true),
         ("at least 2 v in rows: scale(v)", true),
+        ("any(scale(v) for v in rows)", true),
+        ("any(v > 2 for v in rows)", false),
         ("for v in rows: a = scale(v)", true),
         ("while a < 3: reset(a)", true),
     ] {

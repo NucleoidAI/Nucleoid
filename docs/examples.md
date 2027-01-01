@@ -4107,6 +4107,47 @@ chat.log.push("which order is it?")
   assistant had answered for the first time. See [NUC 292](nuc-0292.md) and the
   [root contract](../nucleoid.spec.md#growing-lists-and-texts).
 
+## Generator arguments
+
+**A plan lists its open tasks and adds up the long ones**
+
+```nuc
+class Task(name, days, done):
+    this.name = name
+    this.days = days
+    this.done = done
+Task("dig", 4, true)
+paint = Task("paint", 2, false)
+Task("roof", 7, false)
+comma = ", "
+open = comma.join(
+    task.name
+    for task in Task
+    if not task.done
+)
+long = sum(
+    task.days
+    for task in Task
+    if not task.done
+    if task.days > 2
+)
+assert([open, long], ["paint, roof", 7])
+paint.days = 3
+assert(long, 10)
+paint.done = true
+[open, long]
+# return: ["roof",7]
+```
+
+- A long call may give the element, the `for` and each `if` a line of its own,
+  as Python formatters lay it out. Both conditions of `long` must hold.
+- `comma` names the separator. A text in quotes works as well:
+  `", ".join(task.name for task in Task)`.
+- `paint` is open and takes 2 days, so it is on the list but not in the sum.
+  With 3 days it counts as long, and once it is done it leaves both.
+- `dig` is done from the start and never appears. See [NUC 294](nuc-0294.md)
+  and the [root contract](../nucleoid.spec.md#generator-arguments).
+
 ## Initializing constructor parameters
 
 **Initializing parameters keep a fleet's service schedule live**

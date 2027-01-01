@@ -9,6 +9,7 @@ use crate::builtins::Global;
 use crate::error::{Error, Result};
 use crate::graph::NodeKey;
 use crate::lang::ast::array::{InPlace, ListSource};
+use crate::lang::ast::elements::JOIN;
 use crate::lang::ast::object::EntryPart;
 use crate::lang::ast::{BinaryOp, Expr, operator};
 use crate::nuc::object::Object;
@@ -100,6 +101,10 @@ impl Runtime {
     }
 
     fn call_named(&mut self, name: &str, arguments: &[Expr], scope: &mut Scope) -> Result<Value> {
+        if let Some(value) = self.call_fold(name, arguments, scope)? {
+            return Ok(value);
+        }
+
         if name == "assert" {
             let values = self.evaluate_all(arguments, scope)?;
             self.assertions_run += 1;
@@ -179,24 +184,6 @@ impl Runtime {
     fn first_argument(&mut self, arguments: &[Expr], scope: &mut Scope) -> Result<Value> {
         let values = self.evaluate_all(arguments, scope)?;
         Ok(values.into_iter().next().unwrap_or(Value::Undefined))
-    }
-
-    fn receive(
-        &mut self,
-        object: &Expr,
-        property: &str,
-        arguments: &[Expr],
-        scope: &mut Scope,
-    ) -> Result<InPlace> {
-        if object.version_view() {
-            let (value, target) = self.version_list_receiver(object, scope)?;
-            return Ok(InPlace::Receiver(value, Some(target)));
-        }
-        if property == "sort" {
-            let (value, target) = self.sort_receiver(object, scope)?;
-            return Ok(InPlace::Receiver(value, target));
-        }
-        self.call_in_place(object, property, arguments, scope)
     }
 
     fn call_method(
@@ -298,9 +285,11 @@ impl Runtime {
         arguments: &[Expr],
         scope: &mut Scope,
     ) -> Result<Value> {
-        let mut values = self.evaluate_all(arguments, scope)?;
+        let Some(mut values) = self.method_arguments(arguments, scope)? else {
+            return Ok(Value::Undefined);
+        };
 
-        if property == "join" {
+        if property == JOIN {
             if let Some((items, source)) = self.take_join_items(&mut values) {
                 let separator = [Value::String(text.to_string())];
                 return self.list_query(items, property, &separator, text, source);
@@ -376,7 +365,9 @@ impl Runtime {
             return Err(Error::not_defined(name));
         };
 
-        let values = self.evaluate_all(arguments, scope)?;
+        let Some(values) = self.method_arguments(arguments, scope)? else {
+            return Ok(Value::Undefined);
+        };
 
         match property {
             "remove" => self.remove_instance(name, values.first()),

@@ -161,6 +161,24 @@ fn an_enclosing_parameter_is_out_of_reach_of_an_arrow_only() {
 }
 
 #[test]
+fn six_calls_take_a_generator_and_every_other_place_a_list() {
+    let guide = Docs::guide();
+    let runs = |code: &str| World::new(WORLD).run(code).get("error").is_none();
+    for call in ["any", "all", "sum", "min", "max", "\", \".join"] {
+        assert!(guide.contains(&format!("`{call}`")), "{call}");
+        assert!(runs(&format!("{call}(r.temp for r in Room)")), "{call}");
+    }
+    for (code, works) in [
+        ("sum(r.temp for r in Room if r.floor == 1)", true),
+        ("[r.temp for r in Room].length", true),
+        ("len(r for r in Room)", false),
+    ] {
+        assert!(guide.contains(code), "{code}");
+        assert_eq!(runs(code), works, "{code}");
+    }
+}
+
+#[test]
 fn an_event_rule_acts_once_while_an_if_keeps_applying() {
     let facts = "class Product(this.name, this.stock)\ndebt = 0";
     for (word, debts) in [("if", [30, 60, 90]), ("when", [30, 30, 30])] {

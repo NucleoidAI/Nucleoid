@@ -1,4 +1,5 @@
 use super::argument_rows::ArgumentList;
+use super::elements::Elements;
 use super::{ArgumentContext, MAX_CHAIN, Parser};
 use crate::error::{Error, Position, Result};
 use crate::lang::ast::lexer::{EXPECTED_VERSION_SELECTOR, Token};
@@ -88,7 +89,8 @@ impl Parser {
         if self.reads_argument_rows(&callee) {
             return self.unreserved(|parser| parser.argument_rows(&callee, context));
         }
-        let arguments = self.arguments(context)?;
+        let elements = self.element_reading(&callee);
+        let arguments = self.unreserved(|parser| parser.argument_list(context, elements))?;
         Ok(Expr::Call {
             callee: Box::new(callee),
             arguments,
@@ -96,15 +98,26 @@ impl Parser {
     }
 
     pub(super) fn arguments(&mut self, context: ArgumentContext) -> Result<Vec<Expr>> {
-        self.unreserved(|parser| parser.argument_list(context))
+        self.unreserved(|parser| parser.argument_list(context, Elements::Accepted))
     }
 
-    fn argument_list(&mut self, context: ArgumentContext) -> Result<Vec<Expr>> {
+    fn argument_list(&mut self, context: ArgumentContext, elements: Elements) -> Result<Vec<Expr>> {
         let mut arguments = Vec::new();
 
         while !self.check(&Token::RightParen) {
+            let start = self.position;
             let named = self.starts_named_argument();
-            arguments.push(self.call_argument(context, ArgumentList::Call)?);
+            let leads = elements == Elements::Read && arguments.is_empty();
+            let argument = if leads {
+                self.leading_argument(context)?
+            } else {
+                self.call_argument(context, ArgumentList::Call)?
+            };
+            if leads && self.starts_clauses(start, &argument) {
+                arguments.push(self.elements(argument)?);
+                break;
+            }
+            arguments.push(argument);
 
             let separated =
                 self.eat(&Token::Comma) || (named && self.continues_named_arguments(context));

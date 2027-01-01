@@ -1,5 +1,5 @@
 use crate::lang::ast::reason::{self, Link};
-use crate::lang::ast::{Axis, BinderGroup, Expr, FunctionBody, TemplatePart};
+use crate::lang::ast::{Axis, BinderGroup, Expr, ForClause, FunctionBody, TemplatePart};
 
 /// Visits immediate expression children without entering a function's scope.
 pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
@@ -15,10 +15,7 @@ pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'
         | Expr::Combine { .. }
         | Expr::Union { .. }
         | Expr::Xor { .. } => visit_link(expression, visit),
-        Expr::Index { object, index } => {
-            visit(object);
-            visit(index);
-        }
+        Expr::Index { object, index } => visit_parts(object, [Some(index.as_ref())], visit),
         Expr::Slice { object, start, end } => {
             visit_parts(object, [start, end].map(Option::as_deref), visit);
         }
@@ -49,6 +46,7 @@ pub(crate) fn visit_children<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'
             visit_quantified(expression, visit);
         }
         Expr::Plural { groups, condition } => visit_plural(groups, condition, visit),
+        Expr::Elements { element, clauses } => visit_elements(element, clauses, visit),
         Expr::Destructured { body, .. } => visit_body(body, visit),
         Expr::Null
         | Expr::Bool(_)
@@ -161,6 +159,17 @@ fn visit_plural<'a>(
     visit(condition);
 }
 
+fn visit_elements<'a>(
+    element: &'a Expr,
+    clauses: &'a [ForClause],
+    visit: &mut impl FnMut(&'a Expr),
+) {
+    for part in clauses.iter().flat_map(ForClause::parts) {
+        visit(part);
+    }
+    visit(element);
+}
+
 fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
     match expression {
         Expr::Unary { operand, .. }
@@ -185,6 +194,7 @@ fn visit_operands<'a>(expression: &'a Expr, visit: &mut impl FnMut(&'a Expr)) {
         | Expr::Counted { .. }
         | Expr::Plural { .. }
         | Expr::Consecutive { .. }
+        | Expr::Elements { .. }
         | Expr::Member { .. }
         | Expr::Transitive { .. }
         | Expr::TransitiveGroup { .. }

@@ -5,7 +5,9 @@
 use crate::error::{Error, Result};
 use crate::lang::ast::identifier::SNAPSHOT;
 use crate::lang::ast::reason::{self, Link};
-use crate::lang::ast::{Axis, BinderGroup, Expr, ObjectEntry, Stmt, TemplatePart, literal};
+use crate::lang::ast::{
+    Axis, BinderGroup, Expr, ForClause, ObjectEntry, Stmt, TemplatePart, literal,
+};
 use crate::nuc::Outcome;
 use crate::reasoning::Stage;
 use crate::runtime::{MAX_DEPTH, Runtime};
@@ -74,6 +76,7 @@ impl Runtime {
             | Expr::Interpolated(_) => self.freeze_collection(expression, scope),
             Expr::Pick { object, properties } => self.freeze_pick(object, properties, scope),
             Expr::Plural { groups, condition } => self.freeze_plural(groups, condition, scope),
+            Expr::Elements { element, clauses } => self.freeze_elements(element, clauses, scope),
             Expr::Consecutive {
                 quantifier,
                 binders,
@@ -260,6 +263,22 @@ impl Runtime {
         Ok(Expr::Plural {
             groups: frozen,
             condition: Box::new(condition.clone()),
+        })
+    }
+
+    fn freeze_elements(
+        &mut self,
+        element: &Expr,
+        clauses: &[ForClause],
+        scope: &mut Scope,
+    ) -> Result<Expr> {
+        let mut frozen = clauses.to_vec();
+        if let Some(first) = frozen.first_mut() {
+            first.collection = self.freeze(&first.collection, scope)?;
+        }
+        Ok(Expr::Elements {
+            element: Box::new(element.clone()),
+            clauses: frozen,
         })
     }
 

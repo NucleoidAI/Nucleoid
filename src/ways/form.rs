@@ -56,6 +56,7 @@ impl Form {
             | Expr::Counted { .. }
             | Expr::Plural { .. }
             | Expr::Consecutive { .. }
+            | Expr::Elements { .. }
             | Expr::Of { .. }
             | Expr::Enum(_) => Form::Whole,
             Expr::Throw(_) => Form::Nothing,

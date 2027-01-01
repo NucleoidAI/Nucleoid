@@ -257,6 +257,12 @@ impl Runtime {
         self.drain_pending()
     }
 
+    pub(crate) fn propagate_definition(&mut self, name: &str) -> Result<()> {
+        let function = NodeKey::function(name);
+        self.queue_shape_change(&ShapeKey::definition(name), Fact::Unvalued(&function));
+        self.propagate(&function)
+    }
+
     fn queue_dependents(&mut self, key: &NodeKey) {
         self.queue_readers(key, Fact::Unvalued(key));
     }

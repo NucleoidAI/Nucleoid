@@ -76,7 +76,8 @@ impl<'a> Ast<'a> {
             Expr::Quantified { .. }
             | Expr::Counted { .. }
             | Expr::Plural { .. }
-            | Expr::Consecutive { .. } => Ast::Quantified(quantified::Quantified::new(node)),
+            | Expr::Consecutive { .. }
+            | Expr::Elements { .. } => Ast::Quantified(quantified::Quantified::new(node)),
         }
     }
 

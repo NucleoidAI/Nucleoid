@@ -192,7 +192,9 @@ impl Runtime {
             }
 
             _ => {
-                let values = self.evaluate_all(arguments, scope)?;
+                let Some(values) = self.method_arguments(arguments, scope)? else {
+                    return Ok(Value::Undefined);
+                };
                 let receiver = object.path().unwrap_or_else(|| object.to_string());
                 self.list_query(items, property, &values, &receiver, ListSource::List)
             }

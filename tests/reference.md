@@ -2874,6 +2874,25 @@ team = ["ada", "bo"]
 [tidy(team, "cy"), team]
 # return: [[["bo","cy"],["ada","bo"],["ada","bo","cy"]],["ada","bo"]]
 ---
+# Nucleoid checks and adds up the tasks of a class with generator arguments
+
+class Task(days, done):
+    this.days = days
+    this.done = done
+Task(4, true)
+paint = Task(2, false)
+roof = Task(7, false)
+left = sum(t.days for t in Task if not t.done)
+spread = [min(t.days for t in Task), max(t.days for t in Task)]
+long = any(t.days > 7 for t in Task)
+planned = all(t.days > 0 for t in Task)
+assert([left, spread, long, planned], [9, [2, 7], false, true])
+roof.days = 8
+paint.done = true
+Task(0, false)
+[left, spread, long, planned]
+# return: [8,[0,8],true,false]
+---
 # Nucleoid initializes properties from constructor parameters
 
 class Point(this.x, this.y)

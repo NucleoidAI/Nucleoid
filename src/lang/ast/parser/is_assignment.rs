@@ -4,7 +4,7 @@ use super::expression::PathTarget;
 use super::{ArgumentContext, ExpressionContext, Parser, PythonCondition};
 use crate::error::Result;
 use crate::lang::ast::lexer::{Keyword, Token};
-use crate::lang::ast::{Axis, BinderGroup, Expr, ObjectEntry, Stmt, UnaryOp};
+use crate::lang::ast::{Axis, BinderGroup, Expr, ForClause, ObjectEntry, Stmt, UnaryOp};
 
 pub(super) fn begins_expression(token: &Token) -> bool {
     matches!(
@@ -93,6 +93,7 @@ fn push_children<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>) 
             push_quantified(expression, pending);
         }
         Expr::Plural { groups, condition } => push_plural(groups, condition, pending),
+        Expr::Elements { element, clauses } => push_elements(element, clauses, pending),
         Expr::Slice { object, start, end } => push_parts(object, [start, end], pending),
         Expr::SteppedSlice {
             object,
@@ -160,6 +161,15 @@ fn push_quantified<'a>(expression: &'a mut Expr, pending: &mut Vec<&'a mut Expr>
     {
         pending.extend([collection, condition].map(Box::as_mut));
     }
+}
+
+fn push_elements<'a>(
+    element: &'a mut Expr,
+    clauses: &'a mut [ForClause],
+    pending: &mut Vec<&'a mut Expr>,
+) {
+    pending.extend(clauses.iter_mut().flat_map(ForClause::parts_mut));
+    pending.push(element);
 }
 
 fn push_plural<'a>(

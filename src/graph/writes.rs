@@ -297,7 +297,8 @@ impl Writes {
             Expr::Quantified { .. }
             | Expr::Counted { .. }
             | Expr::Plural { .. }
-            | Expr::Consecutive { .. } => self.repeating(|writes| writes.children(expression)),
+            | Expr::Consecutive { .. }
+            | Expr::Elements { .. } => self.repeating(|writes| writes.children(expression)),
             Expr::Reason {
                 stage: Stage::Ways, ..
             } => {}

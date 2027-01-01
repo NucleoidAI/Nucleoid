@@ -898,7 +898,7 @@ fn the_new_cases_call_it_and_run_every_assertion() {
         }
     }
     assert_eq!(found, own);
-    assert_eq!(cases, 1913);
+    assert_eq!(cases, 1920);
 }
 
 #[test]

@@ -218,6 +218,7 @@ impl Query<'_> {
         for reads in [&mut *loud, &mut quiet.own, &mut quiet.started] {
             reads.forget(newcomers);
             self.record.observe(&reads.observed);
+            reads.forget_definitions();
         }
         let read = loud.keys.iter().chain(&quiet.own.keys);
         let read = read.filter(|key| !is_goal || !self.own_names.contains(*key));

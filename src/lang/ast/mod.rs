@@ -16,6 +16,7 @@ mod consecutive;
 mod counting;
 mod destructured;
 mod direction;
+mod elements;
 pub mod function;
 pub mod generator;
 pub mod identifier;
@@ -45,6 +46,7 @@ mod version_selector;
 pub use counting::Counting;
 pub use destructured::ListPattern;
 pub use direction::Direction;
+pub use elements::ForClause;
 pub use parameter::ParameterDefault;
 pub use parser::{Program, parse, parse_expression, parse_program};
 pub use plural::BinderGroup;
@@ -62,6 +64,7 @@ pub(crate) use analysis::{
     collect_assigned_names, collect_read_roots, conditional_class_reference,
     find_class_reference_statement,
 };
+pub(crate) use elements::{Fold, Folded};
 pub(crate) use refutation::{Binding, Decision};
 pub(crate) use together::{excluded, refusal};
 pub use typed::Ast;
@@ -352,6 +355,10 @@ pub enum Expr {
         binders: Vec<String>,
         collection: Box<Expr>,
         condition: Box<Expr>,
+    },
+    Elements {
+        element: Box<Expr>,
+        clauses: Vec<ForClause>,
     },
     /// `NOUN of OPERAND` (NUC 75): a list query named by a noun, written as a
     /// prefix operator. It means exactly the method call `OPERAND.NOUN()` and

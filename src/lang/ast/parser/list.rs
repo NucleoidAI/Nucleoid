@@ -49,20 +49,7 @@ impl Parser {
     }
 
     pub(super) fn list_holds(&self, wanted: &Token) -> bool {
-        let mut depth = 0usize;
-        for spanned in self.tokens.iter().skip(self.position) {
-            match &spanned.token {
-                Token::LeftParen | Token::LeftBracket | Token::LeftBrace => depth += 1,
-                Token::RightParen | Token::RightBracket | Token::RightBrace => {
-                    let Some(outer) = depth.checked_sub(1) else {
-                        return false;
-                    };
-                    depth = outer;
-                }
-                token if depth == 0 && token == wanted => return true,
-                _ => {}
-            }
-        }
-        false
+        self.find_unbracketed(self.position, |_, token| token == wanted)
+            .is_some()
     }
 }

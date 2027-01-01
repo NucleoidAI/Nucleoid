@@ -138,6 +138,24 @@ impl Runtime {
         Ok(read(items, evaluated))
     }
 
+    pub(crate) fn receive(
+        &mut self,
+        object: &Expr,
+        property: &str,
+        arguments: &[Expr],
+        scope: &mut Scope,
+    ) -> Result<InPlace> {
+        if object.version_view() {
+            let (value, target) = self.version_list_receiver(object, scope)?;
+            return Ok(InPlace::Receiver(value, Some(target)));
+        }
+        if property == "sort" {
+            let (value, target) = self.sort_receiver(object, scope)?;
+            return Ok(InPlace::Receiver(value, target));
+        }
+        self.call_in_place(object, property, arguments, scope)
+    }
+
     pub(crate) fn call_in_place(
         &mut self,
         receiver: &Expr,

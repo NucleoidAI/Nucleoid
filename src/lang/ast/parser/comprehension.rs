@@ -46,16 +46,7 @@ impl Parser {
         }
         let element = self.unmark(Branches::Plain, element);
         self.advance();
-        let parameter = self.comprehension_name()?;
-        if !self.eat_keyword(Keyword::In) && !self.eat_keyword(Keyword::Of) {
-            return Err(self.error(format!(
-                "Expected 'in' or 'of' but found {}",
-                self.peek().describe()
-            )));
-        }
-        let source = self.within(true, |parser| {
-            parser.expression_in(ExpressionContext::ComprehensionSource)
-        })?;
+        let (parameter, source) = self.drawn_source()?;
         let source = if self.eat_keyword(Keyword::If) {
             let items = self.leave_items();
             let condition = self.without_instance(|parser| parser.within(true, Self::expression));
@@ -66,6 +57,20 @@ impl Parser {
         };
         self.expect(&Token::RightBracket)?;
         Ok(method_call(source, "map", lambda(parameter, element)))
+    }
+
+    pub(super) fn drawn_source(&mut self) -> Result<(Parameter, Expr)> {
+        let parameter = self.comprehension_name()?;
+        if !self.eat_keyword(Keyword::In) && !self.eat_keyword(Keyword::Of) {
+            return Err(self.error(format!(
+                "Expected 'in' or 'of' but found {}",
+                self.peek().describe()
+            )));
+        }
+        let source = self.within(true, |parser| {
+            parser.expression_in(ExpressionContext::ComprehensionSource)
+        })?;
+        Ok((parameter, source))
     }
 
     fn comprehension_name(&mut self) -> Result<Parameter> {

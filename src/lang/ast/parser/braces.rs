@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use super::elements::Elements;
 use super::implicit::Targets;
 use super::receiver::{Dots, Receiver};
 use super::run::Run;
@@ -41,6 +42,7 @@ pub(super) struct Origin {
     pub(super) targets: Targets,
     pub(super) member_assignments: MemberAssignments,
     pub(super) selectors: Selectors,
+    pub(super) elements: Elements,
     pub(super) inequality: Inequality,
 }
 
@@ -57,6 +59,7 @@ impl Default for Origin {
             targets: Targets::Accepted,
             member_assignments: MemberAssignments::Read,
             selectors: Selectors::Accepted,
+            elements: Elements::Read,
             inequality: Inequality::Accepted,
         }
     }
@@ -211,6 +214,7 @@ impl Parser {
             targets: self.targets,
             member_assignments: self.origin.member_assignments,
             selectors: self.origin.selectors,
+            elements: self.origin.elements,
             inequality: self.origin.inequality,
         }
     }
@@ -239,6 +243,7 @@ impl Parser {
             targets: Targets::Written,
             member_assignments: MemberAssignments::Accepted,
             selectors: Selectors::Accepted,
+            elements: Elements::Accepted,
             inequality: Inequality::Accepted,
             ..self.inner_origin(ceiling, tokens)
         };

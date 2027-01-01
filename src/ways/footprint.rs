@@ -16,7 +16,7 @@ use crate::error::Result;
 use crate::expression::visit_children;
 use crate::graph::NodeKey;
 use crate::lang::ast::identifier::SNAPSHOT;
-use crate::lang::ast::{Expr, Function, Quantifier, Stmt};
+use crate::lang::ast::{Expr, ForClause, Function, Quantifier, Stmt};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Hop {
@@ -271,6 +271,7 @@ impl Query<'_> {
             | Expr::Counted { .. }
             | Expr::Consecutive { .. }
             | Expr::Plural { .. } => self.walk_quantified(expression, walk),
+            Expr::Elements { element, clauses } => self.walk_elements(element, clauses, walk),
             other => {
                 walk.found.is_quiet |= walk.is_silent && other.contains_reasoning();
                 walk.takes_parts(other);
@@ -334,6 +335,31 @@ impl Query<'_> {
             }
             _ => Ok(()),
         }
+    }
+
+    fn walk_elements(
+        &mut self,
+        element: &Expr,
+        clauses: &[ForClause],
+        walk: &mut Walk,
+    ) -> Result<()> {
+        let bound = walk.frame.binders.len();
+        let result = self
+            .walk_clauses(clauses, walk)
+            .and_then(|()| self.walk_reads(element, walk));
+        walk.frame.binders.truncate(bound);
+        result
+    }
+
+    fn walk_clauses(&mut self, clauses: &[ForClause], walk: &mut Walk) -> Result<()> {
+        for clause in clauses {
+            self.walk_reads(&clause.collection, walk)?;
+            walk.frame.binders.push(clause.binder.clone());
+            for condition in &clause.conditions {
+                self.walk_reads(condition, walk)?;
+            }
+        }
+        Ok(())
     }
 
     fn walk_name(&mut self, expression: &Expr, name: &str, walk: &mut Walk) -> Result<()> {

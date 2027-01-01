@@ -1,7 +1,7 @@
 use std::slice;
 
 use super::Query;
-use super::nullish::{Worst, by_form};
+use super::nullish::{Worst, by_form, drawn};
 use super::region::Marks;
 use super::slot::Slot;
 use crate::error::Result;
@@ -139,6 +139,9 @@ impl Query<'_> {
                 Expr::Identifier(name)
                     if frame.parameter(name).is_none() && !has_labels(arguments) =>
                 {
+                    if let Some(drawn) = self.tested(name, arguments) {
+                        return self.worst_in(drawn, frame, look);
+                    }
                     let mut given = Vec::with_capacity(arguments.len());
                     for argument in arguments {
                         given.push(Given {
@@ -151,7 +154,9 @@ impl Query<'_> {
                 Expr::Member { object, property }
                     if marks.is_some() && self.is_never_null(property) =>
                 {
-                    self.worst_in(object, frame, look)
+                    let joined = drawn(arguments)
+                        .map_or(Ok(Worst::Value), |drawn| self.worst_in(drawn, frame, look))?;
+                    Ok(self.worst_in(object, frame, look)?.max(joined))
                 }
                 _ => Ok(Worst::Undefined),
             },

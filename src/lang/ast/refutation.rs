@@ -1,5 +1,7 @@
+use std::ops::ControlFlow;
+
 use crate::error::Result;
-use crate::lang::ast::{Expr, LogicalOp, Quantifier, UnaryOp};
+use crate::lang::ast::{Expr, ForClause, LogicalOp, Quantifier, UnaryOp};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
 use crate::value::Value;
@@ -57,6 +59,25 @@ impl Binding {
     }
 }
 
+fn drawn_bindings(clauses: &[ForClause], scope: &Scope) -> Vec<Binding> {
+    let mut bindings: Vec<Binding> = Vec::with_capacity(clauses.len());
+    for clause in clauses {
+        let repeated = bindings
+            .iter()
+            .any(|binding| binding.binder == clause.binder);
+        if repeated {
+            continue;
+        }
+        if let Some(member) = scope.retrieve(&clause.binder) {
+            bindings.push(Binding {
+                binder: clause.binder.clone(),
+                member: member.clone(),
+            });
+        }
+    }
+    bindings
+}
+
 impl Runtime {
     pub(crate) fn decide(&mut self, proposition: &Expr, scope: &mut Scope) -> Result<Decision> {
         let Expr::Quantified {
@@ -66,7 +87,7 @@ impl Runtime {
             condition,
         } = proposition
         else {
-            return self.evaluate(proposition, scope).map(Decision::Value);
+            return self.decide_fold(proposition, scope);
         };
         let link = match quantifier {
             Quantifier::All => Link::Every,
@@ -85,6 +106,38 @@ impl Runtime {
         let decided = self.decide_link(link, binder, collection, condition, scope);
         self.leave_depth(depth);
         decided
+    }
+
+    fn decide_fold(&mut self, proposition: &Expr, scope: &mut Scope) -> Result<Decision> {
+        let Some((element, clauses)) = self.universal(proposition, scope) else {
+            return self.evaluate(proposition, scope).map(Decision::Value);
+        };
+        let depth = self.enter_depth()?;
+        let decided = self.decide_elements(element, clauses, scope);
+        self.leave_depth(depth);
+        decided
+    }
+
+    fn decide_elements(
+        &mut self,
+        element: &Expr,
+        clauses: &[ForClause],
+        scope: &mut Scope,
+    ) -> Result<Decision> {
+        let drawn = self.draw_elements(clauses, scope, |runtime, scope| {
+            let decided = runtime.decide_condition(element, scope)?;
+            if decided.holds() {
+                return Ok(ControlFlow::Continue(()));
+            }
+            let mut bindings = drawn_bindings(clauses, scope);
+            bindings.extend(decided.into_bindings());
+            Ok(ControlFlow::Break(bindings))
+        })?;
+        Ok(match drawn {
+            None => Decision::Value(Value::Undefined),
+            Some(ControlFlow::Continue(())) => Decision::Value(Value::Bool(true)),
+            Some(ControlFlow::Break(bindings)) => Decision::Refuted(bindings),
+        })
     }
 
     fn decide_link(

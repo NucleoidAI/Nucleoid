@@ -18,6 +18,8 @@ pub(crate) use exchange::ShapePlace;
 pub(crate) use ruled::Ruled;
 pub(crate) use writes::{Callee, Population, WHOLE_READS, Write, Writes};
 
+const DEFINITION: &str = "def ";
+
 /// The name a statement is filed under in the dependency graph.
 ///
 /// Key formatting lives in the constructors below so that two spellings of
@@ -158,9 +160,20 @@ pub enum ShapeKey {
 }
 
 impl ShapeKey {
+    #[must_use]
+    pub(crate) fn definition(name: &str) -> Self {
+        ShapeKey::Node(NodeKey(format!("{DEFINITION}{name}")))
+    }
+
+    #[must_use]
+    pub(crate) fn is_definition(&self) -> bool {
+        matches!(self, ShapeKey::Node(NodeKey(key)) if key.starts_with(DEFINITION))
+    }
+
     pub(crate) fn observes_graph(&self) -> bool {
         match self {
-            ShapeKey::Node(_) | ShapeKey::Model => true,
+            ShapeKey::Node(_) => !self.is_definition(),
+            ShapeKey::Model => true,
             ShapeKey::Entries(_) => false,
         }
     }

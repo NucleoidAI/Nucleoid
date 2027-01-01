@@ -51,6 +51,25 @@ impl Parser {
             .map_or(&Token::Eof, |spanned| &spanned.token)
     }
 
+    pub(super) fn find_unbracketed(
+        &self,
+        start: usize,
+        wanted: impl Fn(usize, &Token) -> bool,
+    ) -> Option<usize> {
+        let mut depth = 0_usize;
+        for (index, spanned) in self.tokens.iter().enumerate().skip(start) {
+            match &spanned.token {
+                Token::LeftParen | Token::LeftBracket | Token::LeftBrace => depth += 1,
+                Token::RightParen | Token::RightBracket | Token::RightBrace => {
+                    depth = depth.checked_sub(1)?;
+                }
+                token if depth == 0 && wanted(index, token) => return Some(index),
+                _ => {}
+            }
+        }
+        None
+    }
+
     pub(super) fn advance(&mut self) -> Token {
         let token = self
             .tokens

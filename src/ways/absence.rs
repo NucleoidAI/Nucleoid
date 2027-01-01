@@ -212,6 +212,10 @@ impl Query<'_> {
             Expr::Plural { groups, .. } => groups
                 .iter()
                 .try_for_each(|group| query.absent_paths(&group.collection, env, marks, absent)),
+            Expr::Elements { clauses, .. } => clauses
+                .iter()
+                .take(1)
+                .try_for_each(|clause| query.absent_paths(&clause.collection, env, marks, absent)),
             Expr::Function(_) | Expr::Destructured { .. } => Ok(()),
             other => {
                 let mut children = Vec::new();

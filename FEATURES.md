@@ -2812,6 +2812,40 @@ attic.log.push(32)
   longer the log is. See the
   [root contract](nucleoid.spec.md#growing-lists-and-texts).
 
+## Generator arguments
+
+**Totals, tests and texts about a list read like Python and stay live**
+
+```nuc
+words = ["live", "rules", "in"]
+letters = sum(word.length for word in words)
+spread = [min(word.length for word in words), max(word.length for word in words)]
+space = " "
+title = space.join(word.toUpperCase() for word in words if word.length > 2)
+short = any(word.length < 3 for word in words)
+long = all(word.length > 3 for word in words)
+assert([letters, spread, title], [11, [2, 5], "LIVE RULES"])
+assert([short, long], [true, false])
+words.pop()
+words.push("nucleoid")
+assert([letters, spread, title], [17, [4, 8], "LIVE RULES NUCLEOID"])
+assert([short, long], [false, true])
+```
+
+- [NUC 294](docs/nuc-0294.md) accepts Python's generator expressions as the
+  only argument of `any`, `all`, `sum`, `min`, `max` and of `join`. The call
+  goes through the list, leaves out what fails the `if`, and makes one value of
+  the rest.
+- When `in` leaves the list and `nucleoid` comes, all five values follow. `any`
+  and `all` give a boolean, and they stop at the first word that decides it.
+- The list may also be a class, for all of its instances, and there may be
+  several `for` clauses. The call reads everything around it, so
+  `def cost(rate): return sum(task.days * rate for task in Task)` works as in
+  Python.
+- `sum(words)` is still an error, because there is no function `sum`: write
+  `words.sum()` for a list as it is. See the
+  [root contract](nucleoid.spec.md#generator-arguments).
+
 ## Initializing constructor parameters
 
 **Constructor parameters can assign the properties they name**

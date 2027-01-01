@@ -1,4 +1,4 @@
-use super::{Expr, Stmt};
+use super::{Expr, ForClause, Stmt};
 use crate::expression::Expression;
 use crate::runtime::Runtime;
 use crate::scope::Scope;
@@ -115,7 +115,8 @@ impl Expr {
             Expr::Quantified { .. }
             | Expr::Counted { .. }
             | Expr::Plural { .. }
-            | Expr::Consecutive { .. } => self.binder_reasoning(),
+            | Expr::Consecutive { .. }
+            | Expr::Elements { .. } => self.binder_reasoning(),
             Expr::Call { callee, arguments } => {
                 callee.contains_reasoning() || arguments.iter().any(Expr::contains_reasoning)
             }
@@ -157,6 +158,13 @@ impl Expr {
                     .iter()
                     .any(|group| group.collection.contains_reasoning())
                     || condition.contains_reasoning()
+            }
+            Expr::Elements { element, clauses } => {
+                element.contains_reasoning()
+                    || clauses
+                        .iter()
+                        .flat_map(ForClause::parts)
+                        .any(Expr::contains_reasoning)
             }
             _ => false,
         }

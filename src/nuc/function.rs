@@ -43,8 +43,8 @@ impl Function {
     }
 
     pub fn after(&self, runtime: &mut Runtime) -> Result<()> {
-        match self.key() {
-            Some(key) => runtime.propagate(&key),
+        match &self.function.name {
+            Some(name) => runtime.propagate_definition(name),
             None => Ok(()),
         }
     }

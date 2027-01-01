@@ -124,7 +124,7 @@ Room("attic", 27, 2)
 - Which: `Room.filter(r => r.temp > 20).map(.name)` is `["lab","attic"]`. A comprehension does the same: `[r.name for r in Room if r.temp > 20]` is `["lab","attic"]`.
 - The one: `(the r in Room: r.name == "lab").temp` is `23`, and `Room.maxBy(.temp).name` is `"attic"`.
 - How many: `Room.length` is `3` and `count r in Room: r.temp > 20` is `2`.
-- Whether: `all r in Room: r.temp > 20` is `false`, `any r in Room: r.temp > 25` is `true`, `at least 2 r in Room: r.floor == 1` is `true`. There are also `none`, `exactly 1` and `at most 2`. They nest: `all t in Task: any w in Worker: w.skill == t.skill`.
+- Whether: `all r in Room: r.temp > 20` is `false`, `any r in Room: r.temp > 25` is `true`, `at least 2 r in Room: r.floor == 1` is `true`. There are also `none`, `exactly 1` and `at most 2`. They nest: `all t in Task: any w in Worker: w.skill == t.skill`. Within a longer expression they stand in parentheses.
 - Figures: `Room.sum(.temp)` is `68`, and `Room.sum(r => r.temp * r.floor)` is `95`. In the same way `.average(.temp)`, `.min(.temp)`, `.max(.temp)` and `.sortBy(.temp)`.
 - Groups: `[[f, (those r in Room: r.floor == f).map(.name)] for f in Room.map(.floor).distinct()]` is `[[1,["hall","lab"]],[2,["attic"]]]`.
 - Clusters: a function of two rooms links them, also through other rooms: `Room.clusters((a, b) => Math.abs(a.temp - b.temp) < 5).map(g => g.map(.name))` is `[["hall"],["lab","attic"]]`. A function of one room puts equal values together: `Room.clusters(.floor).map(g => g.map(.name))` is `[["hall","lab"],["attic"]]`.
@@ -201,7 +201,7 @@ These fail without an error, so they matter most:
 These fail with an error:
 
 - An arrow, a comprehension or a function cannot pass its parameter into another arrow or comprehension: `def warm(t): return Room.filter(r => r.temp > t)` does not know `t`. Descriptions and quantifiers can read it: `def warm(t): return those r in Room: r.temp > t`.
-- `any(r.temp > 20 for r in Room)`: write `any r in Room: r.temp > 20`, in parentheses within a longer expression. Collect values in a list: `[r.temp for r in Room].min()`.
+- `len(r for r in Room)`: only `any`, `all`, `sum`, `min`, `max` and `", ".join` take a generator, as in `sum(r.temp for r in Room if r.floor == 1)`. Everywhere else write a list: `[r.temp for r in Room].length`.
 - `Room.filter(.temp > 20)`: a leading dot in a call only names a property, as in `.map(.name)`. Write `Room.filter(r => r.temp > 20)`.
 - Braces around a block, parentheses after `for`, `x++`, `break`, `let`, `print`, `len`, `range`, `import`, `?.`, `1..5` and assigning to `xs[0]` or `o["key"]`. A block is a colon and an indented body. A range leaves its end out: `1..<6`. Keep keyed records as instances of a class.
 - An object on a line of its own needs parentheses: `({a: 1})`. Write objects, chains of calls and long expressions on one line.

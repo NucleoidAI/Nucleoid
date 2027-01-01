@@ -15,6 +15,7 @@ mod descriptions;
 mod destructuring;
 mod distincts;
 mod double_stars;
+mod elements;
 mod enumeration;
 mod equals;
 mod expression;
@@ -109,7 +110,7 @@ pub fn parse(source: &str) -> Result<Vec<Stmt>> {
 }
 
 pub fn parse_expression(source: &str) -> Result<Expr> {
-    inequality::read(source, Parser::standalone_expression)
+    elements::read_expression(source)
 }
 
 fn furthest(accepted: Error, retried: Error) -> Error {

@@ -54,3 +54,65 @@ fn every_suggested_program_runs() {
         }
     }
 }
+
+fn note_after(code: &str) -> Option<String> {
+    let mut model = Model::new();
+    model.tell(WORLD);
+    let answer = model.tell(code);
+    assert!(answer.get("error").is_none(), "{code}: {answer}");
+    answer["note"].as_str().map(str::to_owned)
+}
+
+#[test]
+fn a_generator_gets_the_note_of_the_list_or_quantifier_that_says_the_same() {
+    for (generator, accepted) in [
+        ("sum(r.tmp for r in Room)", "[r.tmp for r in Room].sum()"),
+        (
+            "any(r.tmp > 20 for r in Room)",
+            "(any r in Room: r.tmp > 20)",
+        ),
+        (
+            "max(n for n in hall.parts)",
+            "[n for n in hall.parts].max()",
+        ),
+        (
+            "sum(n * hall.floor for n in xs)",
+            "[n * hall.floor for n in xs].sum()",
+        ),
+        (
+            "any(Room.temp > n for n in xs)",
+            "(any n in xs: Room.temp > n)",
+        ),
+        ("min(xs.max for n in xs)", "[xs.max for n in xs].min()"),
+        ("all(xs.size > n for n in xs)", "(all n in xs: xs.size > n)"),
+        (
+            "any(r == \"hall\" for r in Room if hall == \"hall\")",
+            "(any r in Room if hall == \"hall\": r == \"hall\")",
+        ),
+        (
+            "\", \".join(Room(\"hall\").name for n in xs)",
+            "\", \".join([Room(\"hall\").name for n in xs])",
+        ),
+    ] {
+        let [note, expected] =
+            [generator, accepted].map(|value| note_after(&format!("x = {value}")));
+        assert!(expected.is_some(), "{accepted}");
+        assert_eq!(note, expected, "{generator}");
+    }
+}
+
+#[test]
+fn a_generator_that_says_what_it_means_gets_no_note() {
+    for code in [
+        "x = sum(r.temp for r in Room if r.temp > 0)",
+        "x = all(n > m - 5 for n in xs for m of xs)",
+        "x = max(xs.length for xs in [\"hall\", \"lab\"])",
+        "x = min(xs.temp for xs in Room)",
+        "x = any(hall == \"hall\" for hall of Room.map(.name))",
+        "x = \", \".join(r.name for r in Room)",
+        "sheds = Shed\nx = sum(1 for shed in sheds)",
+        "any(r.temp > 20 for r in Room)",
+    ] {
+        assert_eq!(note_after(code), None, "{code}");
+    }
+}

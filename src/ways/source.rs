@@ -5,7 +5,7 @@ use crate::error::Result;
 use crate::lang::ast::function::SELECTOR_PARAMETER;
 use crate::lang::ast::lexer::starts_name;
 use crate::lang::ast::{
-    BinaryOp, Expr, Function, FunctionBody, LogicalOp, Parameter, TemplatePart, UnaryOp,
+    BinaryOp, Expr, ForClause, Function, FunctionBody, LogicalOp, Parameter, TemplatePart, UnaryOp,
 };
 
 const SECTION_SIGNS: [char; 9] = ['=', '!', '<', '>', '*', '%', '&', '|', '?'];
@@ -162,9 +162,17 @@ fn group(expression: &mut Expr) -> Result<()> {
             require(collection, Strength::Or);
             require(condition, Strength::Or);
         }
+        Expr::Elements { element, clauses } => group_elements(element, clauses),
         _ => {}
     }
     Ok(())
+}
+
+fn group_elements(element: &mut Expr, clauses: &mut [ForClause]) {
+    require(element, Strength::Or);
+    for part in clauses.iter_mut().flat_map(ForClause::parts_mut) {
+        require(part, Strength::Or);
+    }
 }
 
 fn group_binary(operator: BinaryOp, left: &mut Box<Expr>, right: &mut Box<Expr>) {
@@ -208,15 +216,15 @@ fn group_logical(operator: LogicalOp, left: &mut Box<Expr>, right: &mut Box<Expr
     }
 }
 
-fn require(operand: &mut Box<Expr>, strength: Strength) {
+fn require(operand: &mut Expr, strength: Strength) {
     if Strength::of(operand) < strength {
         enclose(operand);
     }
 }
 
-fn enclose(operand: &mut Box<Expr>) {
-    let inner = mem::replace(&mut **operand, Expr::Null);
-    **operand = Expr::Unary {
+fn enclose(operand: &mut Expr) {
+    let inner = mem::replace(operand, Expr::Null);
+    *operand = Expr::Unary {
         operator: UnaryOp::Positional,
         operand: Box::new(inner),
     };

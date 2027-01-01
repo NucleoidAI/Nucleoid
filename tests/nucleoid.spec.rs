@@ -24018,6 +24018,89 @@ fn keeps_every_version_of_a_text_that_grows_at_both_ends() {
 # return: ["buy tea, oil!","tea","tea, oil","buy tea, oil"]"#);
 }
 
+/// Nucleoid reads a function's parameter and a method's self in generator arguments
+#[rustfmt::skip]
+#[test]
+fn reads_a_function_s_parameter_and_a_method_s_self_in_generator_arguments() {
+    let mut run = runner();
+    run(r#"class Task(days):
+    this.days = days"#);
+    run("Task(4)");
+    run("Task(2)");
+    run("def cost(rate): return sum(t.days * rate for t in Task)");
+    run(r#"class Crew(rate):
+    this.rate = rate
+    def bill(): return sum(t.days * self.rate for t in Task)"#);
+    run("crew = Crew(50)");
+    run("quote = cost(20)");
+    assert_eq!(run("[quote, crew.bill()]"), serde_json::json!([120, 300]));
+    run("Task(1)");
+    run("crew.rate = 40");
+    run(r#"[quote, crew.bill()]
+
+# return: [140,280]"#);
+}
+
+/// Nucleoid adds up the prices inside paid orders with two for clauses in a generator argument
+#[rustfmt::skip]
+#[test]
+fn adds_up_the_prices_inside_paid_orders_with_two_for_clauses_in_a_generator_argument() {
+    let mut run = runner();
+    run(r#"class Order(paid, prices):
+    this.paid = paid
+    this.prices = prices"#);
+    run("first = Order(true, [5, 40])");
+    run("second = Order(false, [30, 2])");
+    run("total = sum(price for order in Order if order.paid for price in order.prices if price > 9)");
+    assert_eq!(run("total"), 40);
+    run("second.paid = true");
+    assert_eq!(run("total"), 70);
+    run("first.prices.push(12)");
+    run(r#"total
+
+# return: 82"#);
+}
+
+/// Nucleoid adds up the days of each worker's tasks with a generator argument in a class level rule
+#[rustfmt::skip]
+#[test]
+fn adds_up_the_days_of_each_worker_s_tasks_with_a_generator_argument_in_a_class_level_rule() {
+    let mut run = runner();
+    run("class Worker");
+    run(r#"class Task(worker, days):
+    this.worker = worker
+    this.days = days"#);
+    run("ann = Worker()");
+    run("bob = Worker()");
+    run("$Worker.days = sum(t.days for t in Task if t.worker == $Worker)");
+    run("Task(ann, 3)");
+    run("Task(bob, 2)");
+    run("move = Task(ann, 4)");
+    assert_eq!(run("[ann.days, bob.days]"), serde_json::json!([7, 2]));
+    run("move.worker = bob");
+    run(r#"[ann.days, bob.days]
+
+# return: [3,6]"#);
+}
+
+/// Nucleoid calls a program's own all with the list of a generator argument
+#[rustfmt::skip]
+#[test]
+fn calls_a_program_s_own_all_with_the_list_of_a_generator_argument() {
+    let mut run = runner();
+    run("def all(answers): return answers.length > 0 and answers.every(answer => answer)");
+    run(r#"class Answer(right):
+    this.right = right"#);
+    run("passed = all(a.right for a in Answer)");
+    assert_eq!(run("passed"), false);
+    run("last = Answer(true)");
+    assert_eq!(run("passed"), true);
+    run("last.right = false");
+    run(r#"passed
+
+# return: false"#);
+}
+
 /// Nucleoid computes floating point absolute values with fabs
 #[rustfmt::skip]
 #[test]

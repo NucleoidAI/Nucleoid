@@ -9,7 +9,7 @@ pub(super) enum Sections {
     Read,
 }
 
-fn section_operator(token: &Token) -> bool {
+pub(super) fn section_operator(token: &Token) -> bool {
     matches!(
         token,
         Token::Equal

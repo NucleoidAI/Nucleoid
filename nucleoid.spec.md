@@ -7875,8 +7875,9 @@ statement positions; caught values and transaction recovery are unchanged.
   argument, a return value, an object value, inside a template interpolation
   or another list, in a condition and at the start of a statement. Index and
   slice brackets, parenthesized generators such as `(x for x in xs)`, bare
-  call arguments such as `f(x for x in xs)` and dict and set comprehensions
-  keep their accepted errors.
+  arguments of most calls such as `f(x for x in xs)` and dict and set
+  comprehensions keep their accepted errors. Six calls take a generator:
+  [Generator arguments](#generator-arguments) names them.
 - The limits of lambdas are inherited. A lambda reads variables and its own
   parameter but not the parameters of an enclosing function or lambda, so a
   comprehension in a function reads the function's parameters only in SOURCE,
@@ -7914,6 +7915,121 @@ statement positions; caught values and transaction recovery are unchanged.
   `Nucleoid builds lists with comprehensions` through
   `Nucleoid keeps comprehensions identical to their map and filter spellings`
   specify the executable behavior.
+
+## Generator arguments
+
+- [NUC 294](docs/nuc-0294.md) adds Python's generator arguments. They stand in
+  the calls `any`, `all`, `sum`, `min` and `max` and in the `join` of a text. No
+  token, keyword or error type is added.
+- **What it does.** `left = sum(task.days for task in Task if not task.done)`
+  takes the tasks in order, keeps those that are not done and adds up their
+  days. It needs no brackets and no arrow. The declaration is live: a new task,
+  a changed `days` and a task that gets done each update `left`.
+- **Form.** The argument is an element followed by one or more clauses
+  `for NAME in SOURCE`, each with any number of conditions `if CONDITION`. `of`
+  is the same as `in`.
+  - The calls are `any(...)`, `all(...)`, `sum(...)`, `min(...)` and
+    `max(...)`, written with the plain name, and `RECEIVER.join(...)`.
+  - The generator is the only argument of its call, without a comma after it.
+  - NAME is one plain name.
+  - The element is a full expression. A bare assignment such as `n = x` looks
+    like a named argument, so it needs parentheses of its own.
+  - A source ends before an `if` at its top level. A Python-style conditional
+    as the source needs parentheses, while `?:` needs none.
+  - A condition is a full expression, as in a comprehension. `if a if b` are two
+    conditions, and `if a if b else c` is one.
+  - Line breaks and indentation inside the parentheses carry no layout.
+- **Order.** The clauses work like nested loops, the first one outermost.
+  `sum(price for order in Order if order.paid for price in order.prices)` goes
+  through the orders, and through the prices of each paid one. A condition and a
+  later source see the names of the clauses before them. The element sees all
+  names.
+- **`any` and `all`** are the [quantifiers](#quantifiers).
+  `any(E for x in S if C)` is `any x in S if C: E`, and `all(E for x in S if C)`
+  is `all x in S if C: E`. The result is `true` or `false`, and elements after
+  the one that decides are not visited. Without elements, `any` is `false` and
+  `all` is `true`.
+- **`sum`, `min`, `max` and `join`** are the list methods of those names, called
+  with the list of the elements. `sum(E for x in S)` is `[E for x in S].sum()`,
+  and `", ".join(E for x in S)` is `", ".join([E for x in S])`. Without elements
+  they give `0`, `Infinity`, `-Infinity` and `""`.
+- **Sources.** A source is a list, or a class for its instances in population
+  order. When the first source is null or undefined, the result is undefined. A
+  later one that is null or undefined gives no elements. Any other value raises
+  `TypeError("<source> is not a collection")`. As in every query, a declaration
+  that reads an explicit `null` is `null` as a whole.
+- **Read in place.** The element, the conditions and the sources are read where
+  the call stands, as the condition of a quantifier is. They see parameters and
+  locals, `this` and `self`, the names of an outer generator argument or
+  quantifier and, in a class-level rule, `$Class`. So
+  `def cost(rate) => sum(task.days * rate for task in Task)` works, although the
+  element of a comprehension does not see `rate`.
+  - The names of the clauses belong to the call. A variable of the same name
+    keeps its value.
+  - An arrow or a lambda inside the call reads the variables of the program and
+    its own names. It reads neither the names of the clauses, parameters and
+    loops around it nor `this` in a method or a constructor. The element and the
+    condition of a comprehension do the same, and only its source is read in
+    place. So `sum(ys.map(y => x * y).sum() for x in xs)` takes `x` from a
+    variable of the program, and without one it raises
+    `ReferenceError("x is not defined")`. Nest a second generator argument
+    instead: `sum(sum(x * y for y in ys) for x in xs)`.
+  - An element may begin with a dot where the element of a comprehension may:
+    in the value of an assignment to a property. There it reads the
+    [implicit receiver](#implicit-receiver-properties), so
+    `$Order.fee = sum(.rate * line.price for line in Line)` reads `$Order.rate`.
+    Elsewhere it raises `SyntaxError("Unexpected '.'")`. It is never a
+    [property selector](#property-selector-arguments).
+- **Names of the program.** The call looks its name up as every call does. If
+  the program has a function or a class of that name, it is called with the list
+  of the elements, or with undefined when the first source is null or undefined,
+  and `any` and `all` do not stop early. If the name holds nothing, or a value
+  that cannot be called, the call has the meaning above. So
+  `sum = sum(x for x in xs)` stays live. In the same way, a receiver with a
+  method `join` of its own gets the list.
+  - A declaration runs again when a `def` of that name follows, and when the
+    function that it called is replaced or deleted.
+  - A class of that name, or a variable that is given a function, counts from
+    the next run of the declaration on.
+- **Class-level rules.** Each instance computes its own result. The five names
+  need no declaration there. Any other undefined name raises
+  `ReferenceError("<name> is not defined")` when the rule is declared.
+- **Rendering.** `why`, `affects` and graph keys show the call as it is written,
+  with the accepted rendering of its parts, such as
+  `left = sum(task.days for task in Task if !task.done)`. The graph also shows
+  that a declaration observes `def NAME` when it calls one of the five names and
+  that name belongs to no function, class, parameter or local.
+- **Errors.** Every other generator keeps its error.
+  - One in parentheses of its own, one after another argument and one in any
+    other call, such as `len(x for x in xs)`, `xs.sum(x for x in xs)` or
+    `Math.max(x for x in xs)`, raise
+    `SyntaxError("Expected ')' but found keyword 'for'")`.
+  - A comma after the generator raises
+    `SyntaxError("Expected ')' but found ','")`, and two names in one clause
+    raise `SyntaxError("Expected 'in' or 'of' but found ','")`.
+  - `sum`, `min`, `max`, `any` and `all` are still no functions of their own.
+    `sum(xs)` raises `ReferenceError("sum is not defined")`, and `xs.sum()` adds
+    up a list as it is.
+- **Templates.** `${...}` and the braces of an f-string read the form. A
+  `{{...}}` group that holds it stays text.
+- **The line-oriented REPL** keeps its buffering rules. A call on one line, or
+  inside a block that is being typed, runs. A call split over lines fails at its
+  first line, as every call split over lines does.
+- **Limits.**
+  - The elements are taken at once, so nothing is lazy.
+  - `min` and `max` compare numbers and take neither `key` nor `default`. Where
+    Python raises an error for an empty `min`, the result is `Infinity`.
+  - A call holds up to 128 clauses. One more raises
+    `SyntaxError("Expression has too many parts")`, and calls nested too deeply
+    raise `SyntaxError("Expressions are nested too deeply")`.
+- The keyword `for` after an argument was a syntax error in every call, so every
+  accepted program keeps its behavior.
+- The four appended entries beginning
+  `Nucleoid reads a function's parameter and a method's self in generator arguments`
+  through
+  `Nucleoid calls a program's own all with the list of a generator argument`
+  specify the executable behavior. `tests/generator_arguments.rs` executes the
+  rest.
 
 ## Property selector arguments
 
@@ -7959,7 +8075,8 @@ statement positions; caught values and transaction recovery are unchanged.
   starts with `.` but is neither a complete selector nor a
   [subscript selector](#subscript-selector-arguments) keeps that error and
   its position, as in `f(.a + 1)`, `f(.a())`, `f(.)`, `f(..a)`, `f(...xs)`,
-  `f(.a[0])` and `f(.a ?? 1)`. A complete selector earlier in the same
+  `f(.a[0])` and `f(.a ?? 1)`. A [generator argument](#generator-arguments)
+  has a rule of its own. A complete selector earlier in the same
   argument list is a valid argument, so the later error is reported where it
   occurs: `f(.a, .b + 1)` reports `.b`, and `f(.a,,)` raises
   `SyntaxError("Unexpected ','")`. Outside parenthesized argument lists
@@ -8247,7 +8364,9 @@ statement positions; caught values and transaction recovery are unchanged.
     `$O.p = f(.a)` passes `v -> v.a`, and `$O.p = f(.a + 1)` keeps its
     error. The first tokens of the two arguments of an `assert:` statement
     follow the same rule. A dot later in an argument reads the receiver, as
-    in `f(1 + .a)`, `f(-.a)` and `f(x -> x + .a)`;
+    in `f(1 + .a)`, `f(-.a)` and `f(x -> x + .a)`, and so does a dot that
+    begins the element of a [generator argument](#generator-arguments), as in
+    `$O.p = sum(.a * x for x in xs)`;
   - every dot in the value of an `is` assignment of
     [Is assignments](#is-assignments), including the values of assignments
     nested in it: `$Obj.h is .h * 2` and `o.p is .a` still run as two
@@ -14443,8 +14562,16 @@ t.promote(bob)
   with ` for NAME = VALUE`, one binding for each link from the outermost one
   to the refuted one, joined by `, `: with `xs = [1, 5]` and `ys = [7, 3]`,
   `theorem below: all x in xs: all y in ys: x < y` raises
-  `TypeError("theorem below is false for x = 5.0, y = 3.0")`. Any other
-  `false` proposition raises the message without bindings.
+  `TypeError("theorem below is false for x = 5.0, y = 3.0")`. The call `all`
+  with a [generator argument](#generator-arguments) is a chain too, with one
+  link for each `for` clause, so `all(x < y for x in xs for y in ys)` names the
+  same two members. The message gives each name of its clauses once, with the
+  value that the name has when the element is refuted. So a name that a later
+  clause binds again, or that the call assigns, shows its last value only:
+  `all(x > 10 for x in [1, 20] for x in [3])` gives `x = 3.0`, where the two
+  quantifiers give `x = 1.0, x = 3.0`, and `all((x = 9) > 10 for x in [1, 20])`
+  gives `x = 9.0`, where the quantifier gives `x = 1.0`. Any other `false`
+  proposition raises the message without bindings.
 - **Values.** Each VALUE is the text that an
   [error trace](#error-traces) gives a value, the JSON of
   `Runtime::serialize_json`: `1` as `1.0`, a string with its quotes and
@@ -39912,6 +40039,77 @@ note += "!"
 
 ---
 
+# Nucleoid reads a function's parameter and a method's self in generator arguments
+
+class Task(days):
+    this.days = days
+Task(4)
+Task(2)
+def cost(rate): return sum(t.days * rate for t in Task)
+class Crew(rate):
+    this.rate = rate
+    def bill(): return sum(t.days * self.rate for t in Task)
+crew = Crew(50)
+quote = cost(20)
+assert([quote, crew.bill()], [120, 300])
+Task(1)
+crew.rate = 40
+[quote, crew.bill()]
+# return: [140,280]
+
+---
+
+# Nucleoid adds up the prices inside paid orders with two for clauses in a generator argument
+
+class Order(paid, prices):
+    this.paid = paid
+    this.prices = prices
+first = Order(true, [5, 40])
+second = Order(false, [30, 2])
+total = sum(price for order in Order if order.paid for price in order.prices if price > 9)
+assert(total, 40)
+second.paid = true
+assert(total, 70)
+first.prices.push(12)
+total
+# return: 82
+
+---
+
+# Nucleoid adds up the days of each worker's tasks with a generator argument in a class level rule
+
+class Worker
+class Task(worker, days):
+    this.worker = worker
+    this.days = days
+ann = Worker()
+bob = Worker()
+$Worker.days = sum(t.days for t in Task if t.worker == $Worker)
+Task(ann, 3)
+Task(bob, 2)
+move = Task(ann, 4)
+assert([ann.days, bob.days], [7, 2])
+move.worker = bob
+[ann.days, bob.days]
+# return: [3,6]
+
+---
+
+# Nucleoid calls a program's own all with the list of a generator argument
+
+def all(answers): return answers.length > 0 and answers.every(answer => answer)
+class Answer(right):
+    this.right = right
+passed = all(a.right for a in Answer)
+assert(passed, false)
+last = Answer(true)
+assert(passed, true)
+last.right = false
+passed
+# return: false
+
+---
+
 # Nucleoid computes floating point absolute values with fabs
 
 values = [-3.5, 0, -0]
@@ -46021,7 +46219,8 @@ assert(solo.map(s -> s.node), ["alone"])
   - each constructor run: every instantiation and every `super(...)`;
   - each iteration of `while`, `repeat COUNT:` and `repeat:`/`until`, and
     each item a `for` loop visits;
-  - each member a quantifier or counting quantifier tests.
+  - each member a quantifier or counting quantifier tests, and each item that
+    a `for` clause of a [generator argument](#generator-arguments) visits.
 - Nothing else spends a step: not a `defer` statement registering its suite,
   the changes that a simultaneous update makes at its end,
   built-in functions and methods, operators, or the reads, copies and graph
