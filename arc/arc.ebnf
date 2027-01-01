@@ -59,7 +59,7 @@ allDistinctQuantifier ::= 'all' 'distinct' NAME 'in' expression ':' expression
 allEqualQuantifier   ::= 'all' 'equal' NAME 'in' expression ':' expression
 definiteDescription  ::= 'the' NAME 'in' expression ':' expression
 pluralDescription    ::= 'those' NAME 'in' ( expression ( ',' NAME 'in' expression )*
-                                           | range ( ',' NAME 'in' range ( ',' NAME 'in' expression )? )? )
+                                           | range ( ( ',' NAME 'in' range )+ ( ',' NAME 'in' expression )? )? )
                          ':' expression
 countDescription     ::= 'count' NAME 'in' expression ':' expression
 arrowFunction        ::= NAME '=>' expression
