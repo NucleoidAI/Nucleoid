@@ -44,6 +44,7 @@ pub(crate) fn excluded(statement: &Stmt) -> Option<&'static str> {
         } => "'minimize'",
         Stmt::Theorem { .. } => "'theorem'",
         Stmt::When { .. } => "an event rule",
+        Stmt::Example { .. } => "'example'",
     })
 }
 

@@ -1,7 +1,7 @@
 use super::{
     WordValue, enum_source, function_signature, has_binding_metadata, shows_signature, signature,
 };
-use crate::lang::ast::lexer::continues_name;
+use crate::lang::ast::lexer::{assigns_a_name, continues_name, tokenize};
 use crate::lang::ast::{ClassDecl, Expr, Function, FunctionBody, Stmt, Unknown};
 
 const LAMBDA: &str = "lambda";
@@ -48,10 +48,7 @@ pub fn generate(statement: &Stmt) -> String {
         }
         Stmt::Class(declaration) => format!("class {}", declaration.name),
         Stmt::Function(function) if shows_signature(function) => function_source(function),
-        Stmt::Function(function) => match &function.name {
-            Some(name) => format!("def {name}"),
-            None => "def".to_string(),
-        },
+        Stmt::Function(function) => function_key(function),
         Stmt::For {
             variable, iterable, ..
         } => format!("for {variable} of {iterable}"),
@@ -77,13 +74,27 @@ pub fn generate(statement: &Stmt) -> String {
         } => search_source(direction.as_str(), unknowns, value),
         Stmt::Theorem { name, proposition } => theorem_source(name, proposition),
         Stmt::When { condition, body } => loop_key("when", condition, body),
+        Stmt::Example { proposition } => example_source(proposition),
     }
 }
 
 fn theorem_source(name: &str, proposition: &Expr) -> String {
+    format!("theorem {name}:{}", proposition_source(proposition))
+}
+
+fn example_source(proposition: &Expr) -> String {
+    let source = proposition_source(proposition);
+    if tokenize(&source).is_ok_and(|tokens| assigns_a_name(&tokens)) {
+        format!("example:({source})")
+    } else {
+        format!("example:{source}")
+    }
+}
+
+fn proposition_source(proposition: &Expr) -> String {
     match proposition {
-        Expr::Identifier(_) => format!("theorem {name}:({proposition})"),
-        _ => format!("theorem {name}:{proposition}"),
+        Expr::Identifier(_) => format!("({proposition})"),
+        _ => proposition.to_string(),
     }
 }
 
@@ -210,6 +221,13 @@ pub(super) fn source_all(statements: &[Stmt]) -> String {
         return "pass".to_string();
     }
     statements.iter().map(source).collect::<Vec<_>>().join("\n")
+}
+
+fn function_key(function: &Function) -> String {
+    match &function.name {
+        Some(name) => format!("def {name}"),
+        None => "def".to_string(),
+    }
 }
 
 fn function_source(function: &Function) -> String {

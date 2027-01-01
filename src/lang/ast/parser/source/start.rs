@@ -12,6 +12,15 @@ pub(super) struct Start {
     thens: Thens,
 }
 
+impl Start {
+    pub(super) fn restarted(&self) -> Self {
+        Start {
+            tokens: self.tokens.clone(),
+            thens: self.thens.restarted(),
+        }
+    }
+}
+
 impl Parser {
     pub(super) fn start(&self) -> Start {
         Start {

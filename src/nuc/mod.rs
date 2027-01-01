@@ -214,6 +214,7 @@ impl Nuc {
             } => optimize(*direction, unknowns, value),
             Stmt::Theorem { name, proposition } => theorem(name, proposition),
             Stmt::When { condition, body } => Nuc::When(When::new(statement, condition, body)),
+            Stmt::Example { proposition } => example(proposition),
         })
     }
 
@@ -460,6 +461,10 @@ fn optimize(direction: Direction, unknowns: &[Unknown], value: &Expr) -> Nuc {
 
 fn theorem(name: &str, proposition: &Expr) -> Nuc {
     Nuc::Theorem(Theorem::new(name.to_string(), proposition.clone()))
+}
+
+fn example(proposition: &Expr) -> Nuc {
+    Nuc::Theorem(Theorem::example(proposition.clone()))
 }
 
 fn try_finally(body: &[Stmt], parameter: &str, catch: &[Stmt], finally: &[Stmt]) -> Nuc {

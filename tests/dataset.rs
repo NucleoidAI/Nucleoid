@@ -33,8 +33,8 @@ struct Record {
 
 const SPEC_DOCUMENT: &str = include_str!("../nucleoid.spec.md");
 
-const SPEC_RECORDS: usize = 1198;
-const SYNTH_RECORDS: usize = 2_932;
+const SPEC_RECORDS: usize = 1202;
+const SYNTH_RECORDS: usize = 2_944;
 const SYNTH_19_RECORDS: usize = 51;
 const SYNTH_21_RECORDS: usize = 120;
 const SYNTH_22_RECORDS: usize = 5;
@@ -207,6 +207,7 @@ const SYNTH_285_RECORDS: usize = 12;
 const SYNTH_286_RECORDS: usize = 12;
 const SYNTH_287_RECORDS: usize = 12;
 const SYNTH_289_RECORDS: usize = 12;
+const SYNTH_290_RECORDS: usize = 12;
 const SYNTH_291_RECORDS: usize = 12;
 const SYNTH_294_RECORDS: usize = 12;
 
@@ -420,6 +421,7 @@ fn synthesized_records_keep_their_identifiers_and_fields() {
         ("286", SYNTH_286_RECORDS),
         ("287", SYNTH_287_RECORDS),
         ("289", SYNTH_289_RECORDS),
+        ("290", SYNTH_290_RECORDS),
         ("291", SYNTH_291_RECORDS),
         ("294", SYNTH_294_RECORDS),
     ] {

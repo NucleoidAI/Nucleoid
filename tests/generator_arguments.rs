@@ -2043,7 +2043,7 @@ fn the_new_cases_use_the_form_and_run_every_assertion() {
     }
     assert_eq!(found, own);
     let cases: usize = documents.iter().map(Vec::len).sum();
-    assert_eq!(cases, 1920);
+    assert_eq!(cases, 1927);
 }
 
 #[test]

@@ -14,11 +14,28 @@ const HEADER_TOKENS: usize = 3;
 pub(in crate::lang::ast::parser) enum Theorems {
     Accepted,
     Read,
+    Examples,
+}
+
+#[derive(Debug)]
+pub(super) struct Readings {
+    start: Start,
+    order: Vec<Theorems>,
 }
 
 impl Parser {
-    pub(super) fn theorem_start(&self) -> Option<Start> {
-        self.mentions_theorems().then(|| self.start())
+    pub(super) fn theorem_start(&self) -> Option<Readings> {
+        let order: Vec<Theorems> = [
+            (Theorems::Read, self.mentions_theorems()),
+            (Theorems::Examples, self.mentions_examples()),
+        ]
+        .into_iter()
+        .filter_map(|(reading, mentioned)| mentioned.then_some(reading))
+        .collect();
+        (!order.is_empty()).then(|| Readings {
+            start: self.start(),
+            order,
+        })
     }
 
     fn mentions_theorems(&self) -> bool {
@@ -32,17 +49,23 @@ impl Parser {
         &mut self,
         parse: &impl Fn(&mut Self) -> Result<T>,
         line_breaks: &[Position],
-        start: Start,
+        readings: Readings,
         accepted: Error,
     ) -> Result<T> {
-        let run = Run::ACCEPTED.with_theorems(Theorems::Read);
-        self.restart(start, line_breaks, run);
-        self.attempt_passes(parse, line_breaks)
-            .map_err(|read| theorem_error(accepted, read))
+        let mut failed = accepted;
+        for reading in readings.order {
+            let run = Run::ACCEPTED.with_theorems(reading);
+            self.restart(readings.start.restarted(), line_breaks, run);
+            match self.attempt_passes(parse, line_breaks) {
+                Ok(parsed) => return Ok(parsed),
+                Err(read) => failed = theorem_error(failed, read),
+            }
+        }
+        Err(failed)
     }
 
     pub(in crate::lang::ast::parser) fn theorem_statement(&mut self) -> Result<Option<Stmt>> {
-        if self.run.theorems != Theorems::Read {
+        if self.run.theorems == Theorems::Accepted {
             return Ok(None);
         }
         let header = self

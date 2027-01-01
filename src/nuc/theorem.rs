@@ -1,3 +1,5 @@
+use std::fmt;
+
 use crate::error::{Error, Result};
 use crate::lang::ast::{Binding, Decision, Expr};
 use crate::nuc::Outcome;
@@ -8,8 +10,23 @@ use crate::value::Value;
 
 #[derive(Debug, Clone)]
 pub struct Theorem {
-    name: String,
+    subject: Subject,
     proposition: Expr,
+}
+
+#[derive(Debug, Clone)]
+enum Subject {
+    Named(String),
+    Example,
+}
+
+impl fmt::Display for Subject {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Subject::Named(name) => write!(formatter, "theorem {name}"),
+            Subject::Example => formatter.write_str("example"),
+        }
+    }
 }
 
 enum Verdict {
@@ -22,7 +39,18 @@ enum Verdict {
 impl Theorem {
     #[must_use]
     pub(crate) fn new(name: String, proposition: Expr) -> Self {
-        Theorem { name, proposition }
+        Theorem {
+            subject: Subject::Named(name),
+            proposition,
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn example(proposition: Expr) -> Self {
+        Theorem {
+            subject: Subject::Example,
+            proposition,
+        }
     }
 
     #[inline(never)]
@@ -35,12 +63,12 @@ impl Theorem {
         match verdict {
             Verdict::Proved => Ok(Outcome::null()),
             Verdict::Refuted(counterexample) => Err(Error::type_error(format!(
-                "theorem {} is false{counterexample}",
-                self.name
+                "{} is false{counterexample}",
+                self.subject
             ))),
             Verdict::NotAProposition => Err(Error::type_error(format!(
-                "theorem {} is not a proposition",
-                self.name
+                "{} is not a proposition",
+                self.subject
             ))),
             Verdict::Failed(escaped) => Err(runtime.thaw_error(escaped)),
         }

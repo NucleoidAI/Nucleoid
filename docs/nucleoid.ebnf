@@ -209,6 +209,7 @@ statement
       | optimizeStmt                      /* in the maximize runs (NUC 252) */
       | theoremStmt                       /* in the theorem reading (NUC 287) */
       | whenStmt                          /* in the event reading (NUC 289) */
+      | exampleStmt                       /* in the example reading (NUC 290) */
       | nullishValueAssignment
       | truthyValueAssignment
       | valueAssignment
@@ -482,9 +483,9 @@ theoremStmt
  *   NEWLINE, ';', INDENT, DEDENT, '{', COLON, ELSE or the clause word
  *   'then'. Elsewhere, as in 'x = 5 when x > 3: y = 1', the tokens keep
  *   their accepted error. The event reading comes after every accepted run
- *   of every pass, the then run and the theorem reading included, and before
- *   the selector run of NUC 286, whose sequence holds an event reading of
- *   its own.
+ *   of every pass, the then run, the theorem reading and the example reading
+ *   included, and before the selector run of NUC 286, whose sequence holds
+ *   an event reading of its own.
  * - 'when' is a NAME token, not a word token. A 'when' that the accepted
  *   sequence reads by itself keeps that reading, in which it is a name, also
  *   beside a whenStmt: the tokens from it to the next ';' outside brackets
@@ -514,6 +515,58 @@ theoremStmt
  */
 whenStmt
     ::= 'when' clauseExpression suite     /* Stmt::When */
+
+/*
+ * Example-statement contract (NUC 290):
+ * - It is read only in the example reading of the parse-pass contract, at
+ *   a genuine statement start, as for DEFER: input start or after NEWLINE,
+ *   SEMI, INDENT, DEDENT, LBRACE, COLON, 'then' or ELSE. After any other
+ *   token the NAME 'example' and COLON form no header and keep the reading
+ *   of the runs, so beside an exampleStmt 'repeat 3 as example: body' stays
+ *   the repeatAsStmt of NUC 195 and 'x = 1 example: p' keeps the accepted
+ *   error. The example reading comes after every accepted run of every pass
+ *   and after the theorem reading, but before the event reading of NUC 289
+ *   and the selector run of NUC 286, which follow it and run the whole
+ *   sequence once more, its example reading included. It reads theoremStmt
+ *   too. The top level of an interpolation holds no statement, so only a
+ *   body inside one reads an exampleStmt, and a mustache group never does.
+ * - 'example' is a NAME token, not a word token. The header is the NAME
+ *   'example' directly followed by COLON, two tokens in a row, so
+ *   'example : p' reads too, while 'Example: p', 'example x: p' and
+ *   'example.x: p' never form a header, and the tokens keep the reading of
+ *   the runs before; 'example(x)' stays a call and 'example = 3' an
+ *   assignment.
+ * - A line shaped like a typeDeclaration is no exampleStmt, in any run. The
+ *   statement alternatives try typeDeclaration first, so 'example: p' with
+ *   one bare name as p before NEWLINE, ';', DEDENT or EOF stays the
+ *   typeDeclaration, and a proposition of one bare name is written in
+ *   parentheses; in '{ example: p }' RBRACE follows the name, so that is an
+ *   exampleStmt. A header followed by one Rust Identifier and the plain
+ *   ASSIGN is no exampleStmt either, so the shape 'NAME: TYPE = VALUE' of a
+ *   typed declaration with a value stays free: the two tokens are looked
+ *   at without parsing anything, the statement reads on as the runs before
+ *   read it, and 'example: int = 5' keeps the accepted error. EQUAL, ARROW,
+ *   VALUE_ASSIGN and the compound assignments do not count, so
+ *   'example: a.b = 5' and 'example: (x = 1)' are exampleStmts.
+ * - After COLON the proposition is required on the same logical line. It is
+ *   read as an expression statement reads its expression, so 'is' compares
+ *   in it only inside parentheses, and another statement may follow it on
+ *   its line. A header whose proposition does not parse fails the run there;
+ *   no proof suffix is read, so 'example: 1 < 2 := by decide' fails at its
+ *   VALUE_ASSIGN.
+ * - It builds Stmt::Example with the proposition and renders
+ *   'example:PROPOSITION', with parentheses around a proposition that is
+ *   one name, and around one whose rendering begins with a Rust Identifier
+ *   and ASSIGN, which the header would not read, so
+ *   'example: (flag = true) and true' renders as
+ *   'example:(flag=true&&true)'.
+ * - An exampleStmt is no eventStatement: in the suite of a togetherStmt it
+ *   raises SyntaxError("Cannot use 'example' inside together") at its first
+ *   token, an error of the example reading that the parse-pass contract
+ *   weighs against the earlier ones.
+ */
+exampleStmt
+    ::= 'example' COLON expression         /* Stmt::Example */
 
 valueAssignment
     ::= path VALUE_ASSIGN expression      /* Stmt::ValueAssign */
@@ -946,8 +999,8 @@ deferStmt
  *   whatever the spelling of their bodies. Any other statement there raises
  *   SyntaxError("Cannot use <statement> inside together") at its first
  *   token: 'return', 'delete', 'class', 'enum', 'while', 'try', 'defer',
- *   'suppose', 'solve', 'maximize', 'minimize', 'theorem' or 'together' in
- *   quotes, or a
+ *   'suppose', 'solve', 'maximize', 'minimize', 'theorem', 'example' or
+ *   'together' in quotes, or a
  *   function declaration, a typed declaration, a repeat-until loop or a
  *   block. It is raised when the suite ends, for the first such statement in
  *   the text, and before it only for a togetherStmt and for the complete
@@ -4169,15 +4222,38 @@ REGEX_ESCAPE
  * reading comes after every accepted run of every pass above, so every
  * input that an earlier run parses keeps its parse, also one that fails at
  * run time, and so does every expressionInput that one parses.
- * Only when every run above fails, the then run and the theorem reading
- * included, and the tokens hold the NAME 'when' where a statement begins,
- * the event reading follows. From the original tokens it first takes every
- * such 'when' by itself: the tokens from it to the next ';' outside brackets
- * and blocks, and those of its logical line with the indentedBlock that
- * belongs to it, each run through the whole sequence above, the theorem
- * reading included, in the context that the source stands in. A 'when' for
- * which either parses keeps its reading. When every one of them does, no
- * further run follows. Otherwise the whole sequence, the theorem reading
+ * Only when the whole sequence above fails, its then run and theorem
+ * reading included, and the tokens hold the NAME 'example' directly
+ * followed by COLON, or a template whose text holds 'example', the whole
+ * sequence runs once more from a fresh parser, with the original tokens and
+ * physical-line metadata, its passes, stage retries and then run included,
+ * reading the theoremStmt of NUC 287 and the exampleStmt of NUC 290 in
+ * every run: the example reading. Every restart, rewind, probe, tentative
+ * statement and interpolation of that reading reads them, and each of its
+ * runs reads everything else that the same run of the sequence above reads.
+ * Its first success is the result. When it fails too, its error replaces
+ * the error above, the theorem reading's choice included, only when it
+ * carries no position, or when both carry one and it lies further into the
+ * source, by line and column. A tie keeps the earlier error. So a line
+ * 'example:' that ends with a line break reports "Unexpected end of line",
+ * 'example: 1 < 2' before the line 'y = )' reports the ')', and
+ * 'example: 1 < 2 := by decide' reports "Unexpected ':='" at its
+ * VALUE_ASSIGN, while 'example: int = 5' and a source that ends with
+ * 'example:' and no line break keep "Unexpected ':'". A source without such
+ * tokens or template takes no further run. The example reading comes after
+ * every accepted run of every pass above and after the theorem reading, so
+ * every input that an earlier run parses keeps its parse, also one that
+ * fails at run time, and so does every expressionInput that one parses.
+ * Only when every run above fails, the then run, the theorem reading and
+ * the example reading included, and the tokens hold the NAME 'when' where a
+ * statement begins, the event reading follows. From the original tokens it
+ * first takes every such 'when' by itself: the tokens from it to the next
+ * ';' outside brackets and blocks, and those of its logical line with the
+ * indentedBlock that belongs to it, each run through the whole sequence
+ * above, the theorem reading and the example reading included, in the
+ * context that the source stands in. A 'when' for which either parses keeps
+ * its reading. When every one of them does, no further run follows.
+ * Otherwise the whole sequence, the theorem reading and the example reading
  * included, runs once more from a fresh parser, with the original tokens and
  * physical-line metadata, and every run of it reads a whenStmt of NUC 289 at
  * each of the others. Its first success is the result. When it fails too,
@@ -4192,12 +4268,13 @@ REGEX_ESCAPE
  * Only when every run above fails, the event reading included, and the tokens
  * hold DOT directly followed by LBRACK, or a template whose text holds '.'
  * with a '[' anywhere after it, the whole sequence, the then run, the theorem
- * reading and the event reading included, runs once more from a fresh parser,
- * with the original tokens and physical-line metadata, reading the
- * subscriptSelector of NUC 286: the selector run. Every run, restart, rewind,
- * probe, tentative statement, range run, ISOLATED run, stage retry, then run,
- * theorem reading, event reading and interpolation of it reads them, and no
- * mustache group does. Its first success is the result. When
+ * reading, the example reading and the event reading included, runs once
+ * more from a fresh parser, with the original tokens and physical-line
+ * metadata, reading the subscriptSelector of NUC 286: the selector run.
+ * Every run, restart, rewind, probe, tentative statement, range run,
+ * ISOLATED run, stage retry, then run, theorem reading, example reading,
+ * event reading and interpolation of it reads them, and no mustache group
+ * does. Its first success is the result. When
  * it fails too, the error above is reported unchanged. Nothing inside a
  * parse starts the selector run, or reads a program or an expressionInput
  * again, and a mustache group reads only its own runs, so each reading of
@@ -4255,8 +4332,8 @@ REGEX_ESCAPE
  * runs, the solve runs, the consecutive runs, the maximize runs, the
  * membership abbreviation run, the INTERMEDIATES, JUNCTIONS, FRONTIER,
  * NEAREST and FARTHEST, SIBLINGS or WAYS retries, the then run, the theorem
- * reading or the event reading, even in a program that those runs read, so a
- * group such as
+ * reading, the example reading or the event reading, even in a program that
+ * those runs read, so a group such as
  * '{{(none x in xs: x)}}' is text (NUC 189), and so are
  * '{{ ((n) -> { repeat n as k: pass; return k })(3) }}' (NUC 195),
  * '{{ {**o}.a }}' (NUC 196), '{{(the x in xs: x)}}' (NUC 198),
@@ -5265,8 +5342,9 @@ REGEX_ESCAPE
  * Theorem statements: the theorem reading in attempt_statements of
  * parser\source.rs, after attempt_passes, the sequence of the accepted
  * revision with its then run; Start in parser\source\start.rs, the original
- * tokens and a restarted Thens of parser\thens.rs, with restart there, from
- * which this reading and the event reading below begin; the gate
+ * tokens and a restarted Thens of parser\thens.rs, with restart and the copy
+ * restarted there, from which this reading, the example reading and the
+ * event reading below begin; the gate
  * mentions_theorems, theorem_start and attempt_theorems with the error rule
  * theorem_error over furthest in parser\source\theorems.rs; Theorems there,
  * the field of Run in parser\run.rs that only the theorem reading sets and
@@ -5290,7 +5368,8 @@ REGEX_ESCAPE
  * scan in src\continuation.rs is unchanged.
  * Event rules: the event reading in attempt of parser\source.rs, after
  * attempt_statements, the sequence of the accepted revision with its theorem
- * reading; event_words, which finds each 'when' that may open a rule, the
+ * reading and the example reading; event_words, which finds each 'when'
+ * that may open a rule, the
  * gate event_start over it, attempt_events, and event_lines with
  * has_accepted_reading and reads_alone, which keep the places that the
  * accepted sequence does not read, over Extent, which finds the end of a
@@ -5335,4 +5414,25 @@ REGEX_ESCAPE
  * accepted spelling, and accepted_tokens in src\continuation\lexing.rs
  * refuses the tokens in which tokenize reads a '~=', so the native REPL's
  * and the workspace's handling of typed text keeps the accepted spelling.
+ * Example statements: the example reading in attempt_theorems of
+ * parser\source\theorems.rs, whose theorem_start lists in Readings the
+ * theorem reading and then the example reading that the gates
+ * mentions_theorems and mentions_examples ask for, with the Start of
+ * parser\source\start.rs, and runs each from a copy of that Start, which
+ * restarted makes there, the original tokens and a restarted Thens, folding
+ * their errors with theorem_error; the value Examples of Theorems, which
+ * reads theorem_statement too;
+ * example_statement and mentions_examples in parser\source\examples.rs,
+ * with the two-token lookahead declares_with_value, which
+ * search_statement in parser\searches.rs consults after the theorem
+ * header, and which asks assigns_a_name of src\lang\ast\lexer.rs;
+ * Stmt::Example in src\lang\ast\mod.rs, its rendering example_source with
+ * proposition_source, which the theorem shares, and assigns_a_name in
+ * src\lang\ast\generator\statement.rs and its refusal as 'example' in
+ * src\lang\ast\together.rs; Nuc::Theorem with the private Subject of
+ * src\nuc\theorem.rs, which writes 'example' where a theorem's messages
+ * write 'theorem NAME', built by example in src\nuc\mod.rs; and the result
+ * rule in src\runtime\deferred.rs, which passes an example over as it
+ * passes a theorem. The native REPL's header scan in src\continuation.rs is
+ * unchanged.
  */

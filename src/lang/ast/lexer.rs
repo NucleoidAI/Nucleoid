@@ -95,6 +95,11 @@ pub(crate) fn spells_name(text: &str) -> bool {
         })
 }
 
+pub(crate) fn assigns_a_name(tokens: &[Spanned]) -> bool {
+    matches!(tokens, [name, assign, ..]
+        if matches!(name.token, Token::Identifier(_)) && assign.token == Token::Assign)
+}
+
 /// A token and where it came from.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Spanned {

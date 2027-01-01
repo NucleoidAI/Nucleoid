@@ -29491,6 +29491,71 @@ fn tells_a_goal_that_holds_from_one_without_a_way_and_lists_a_held_condition_tha
 # return: [["seats>5","seats<9"]]"#);
 }
 
+/// Nucleoid proves an example over a finite domain and refutes another with its counterexample
+#[rustfmt::skip]
+#[test]
+fn proves_an_example_over_a_finite_domain_and_refutes_another_with_its_counterexample() {
+    let mut run = runner();
+    run(r#"def cube(n):
+    return n * n * n
+example: all n in [1, 2, 3, 4]: cube(n) >= n
+try: example: all n in [-2, -1, 0, 1]: cube(n) >= n
+catch: assert: error, "TypeError: example is false for n = -2.0"
+example: all a in [1, 2, 3]: all b in [1, 2, 3]: cube(a + b) > cube(a) + cube(b)
+cube(3)
+# return: 27"#);
+}
+
+/// Nucleoid decides an example in a hypothetical world that leaves nothing behind
+#[rustfmt::skip]
+#[test]
+fn decides_an_example_in_a_hypothetical_world_that_leaves_nothing_behind() {
+    let mut run = runner();
+    run(r#"made = []
+def make(n):
+    made.push(n)
+    return n > 0
+example: all n in [3, 2, 1]: make(n)
+try: example: made.length
+catch: assert: error, "TypeError: example is not a proposition"
+ready = made.length == 0
+example: (ready)
+[made, ready]
+# return: [[],true]"#);
+}
+
+/// Nucleoid refutes an example over a class with the instance that breaks it
+#[rustfmt::skip]
+#[test]
+fn refutes_an_example_over_a_class_with_the_instance_that_breaks_it() {
+    let mut run = runner();
+    run(r#"class Seat
+a = Seat(row=1, taken=0)
+b = Seat(row=2, taken=1)
+c = Seat(row=2, taken=0)
+example: all seat in Seat: seat.row <= 2
+try: example: all seat in Seat: seat.row != 2 or seat.taken == 1
+catch: assert: error, 'TypeError: example is false for seat = {"id":"c","row":2.0,"taken":0.0}'
+c.taken = 1
+example: all seat in Seat: seat.row != 2 or seat.taken == 1
+Seat.length
+# return: 3"#);
+}
+
+/// Nucleoid reads example with one bare name as a typed declaration beside example statements
+#[rustfmt::skip]
+#[test]
+fn reads_example_with_one_bare_name_as_a_typed_declaration_beside_example_statements() {
+    let mut run = runner();
+    run(r#"ready = 1 < 2
+example: (ready)
+try: example: ready
+catch: assert: error, "ReferenceError: Missing definition"
+example: ready and 2 > 1
+ready
+# return: true"#);
+}
+
 /// Nucleoid swaps two facts in one event under a rule that keeps them apart
 #[rustfmt::skip]
 #[test]

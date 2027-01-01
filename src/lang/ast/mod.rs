@@ -166,6 +166,9 @@ pub enum Stmt {
         name: String,
         proposition: Expr,
     },
+    Example {
+        proposition: Expr,
+    },
     When {
         condition: Expr,
         body: Vec<Stmt>,

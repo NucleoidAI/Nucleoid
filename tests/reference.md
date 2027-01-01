@@ -2236,6 +2236,16 @@ limit = 1
 [x, seen]
 # return: [2,[1,2]]
 ---
+# Nucleoid checks worked examples of a function without naming them
+
+def shipping(weight):
+    return weight > 10 ? 15 : 5
+example: all w in [1, 5, 10]: shipping(w) == 5
+try: example: all w in [8, 10, 12]: shipping(w) < 10
+catch: assert: error, "TypeError: example is false for w = 12.0"
+shipping(11)
+# return: 15
+---
 # Nucleoid moves a robot diagonally past a wall and records each event once
 
 x = 1

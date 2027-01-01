@@ -14494,7 +14494,8 @@ t.promote(bob)
   is the result. So the theorem reading comes after every accepted run of
   every pass but one: the run of
   [subscript selector arguments](#subscript-selector-arguments) follows it
-  and reads the whole sequence once more, the theorem reading included, so
+  and reads the whole sequence once more, the theorem reading and the
+  example reading of [Example statements](#example-statements) included, so
   a proposition can hold a subscript selector, as in
   `theorem t: [[1, 2]].map(.[0])[0] == 1`. Every input that the accepted
   parser parses keeps its parse and behavior, also when it fails at run
@@ -14504,8 +14505,9 @@ t.promote(bob)
   the key of `{theorem: 1}`, a parameter `theorem` and
   `for theorem in xs: y` keep their readings. A
   proposition that is one bare name is therefore read only where the
-  theorem reading reads the input, as beside another theorem statement that
-  only it reads; write `theorem t: (flag)` to state it everywhere.
+  theorem reading or the example reading reads the input, as beside another
+  theorem statement or an example statement that only they read; write
+  `theorem t: (flag)` to state it everywhere.
 - **Recognition.** In the theorem reading a theorem statement begins where a
   statement begins, juxtaposed statements included, when these follow each
   other: the name `theorem`, a NAME and a `:`. NAME is one identifier, as the
@@ -14534,7 +14536,9 @@ t.promote(bob)
   `TypeError("intermediates is not an operation")`, as the same lines
   without the header do. A tie keeps the accepted error, so a source that
   ends with `theorem t:` and no line break, whose end stands where the
-  accepted error does, reports `Unexpected ':'`.
+  accepted error does, reports `Unexpected ':'`. When the input holds an
+  example header, the example reading follows and weighs its own error
+  against this choice, as [Example statements](#example-statements) states.
 - At the top level of an interpolation no statement is read, and
   [Mustache string interpolation](#mustache-string-interpolation) groups
   never read a theorem statement.
@@ -14592,7 +14596,8 @@ t.promote(bob)
   re-runs of standing blocks and class-level rules included, apart from a
   line that the accepted reading reads as the name `theorem` beside another
   statement, such as `theorem t: flag` beside the typed declaration
-  `t: flag`: once the input needs the theorem reading, that line is a
+  `t: flag`: once the input needs the theorem reading or the example
+  reading of [Example statements](#example-statements), that line is a
   theorem statement too. The statement records no dependency and no
   structural subscription for anything that its proposition reads, and it
   makes no `if` or block class-level. So a
@@ -14658,6 +14663,152 @@ t.promote(bob)
   one example each in `FEATURES.md` and `docs/examples.md` specify the
   executable behavior. `tests/theorem_statements.rs` executes the rest.
 
+## Example statements
+
+- [NUC 290](docs/nuc-0290.md) adds the statement `example: PROPOSITION`, the
+  unnamed form of a [theorem statement](#theorem-statements), after Lean's
+  `example : P`. It states a proposition without a name and decides it where
+  it stands, exactly as a theorem statement with the same proposition does.
+  With `def cube(n): return n * n * n`,
+  `example: all n in [1, 2, 3, 4]: cube(n) >= n` is proved, and
+  `example: all n in [-2, -1, 0, 1]: cube(n) >= n` raises
+  `TypeError("example is false for n = -2.0")`, which names the member that
+  refutes it. No token, keyword or error type is added, and `example` stays
+  an ordinary identifier.
+- **The example reading.** Every input first runs the whole parse sequence of
+  the accepted revision exactly as before, the theorem reading of
+  [Theorem statements](#theorem-statements) included. Only when all of them
+  fail, and the tokens hold the name `example` directly followed by a `:`, or
+  a template, f-string or string template whose text holds `example`, the
+  input is read once more, in an example reading, which follows the theorem
+  reading when that runs. It runs the whole sequence again, its passes, stage
+  retries and `then` run included, with theorem statements and example
+  statements in every run, so a program that needs an example statement
+  beside a theorem statement, or beside another form that only a later pass
+  reads, still parses. The first success is the result. As for the theorem
+  reading, the run of
+  [subscript selector arguments](#subscript-selector-arguments) follows it
+  and reads the whole sequence once more, the example reading included, so a
+  proposition can hold a subscript selector, as in
+  `example: [[1, 2]].map(.[0])[0] == 1`. So does the event reading of
+  [Event rules](#event-rules), so example statements can stand beside event
+  rules. Every input that the accepted parser
+  parses keeps its parse and behavior, also when it fails at run time:
+  `example: int` and `example: flag` are typed declarations, which raise
+  `ReferenceError("Missing definition")` when they run, and `example = 3`,
+  `example(x)`, `example.x`, the key of `{example: 1}`, a parameter
+  `example`, `for example in xs: y`, `example := 1` and the field
+  `example: int` of a class body keep their readings.
+- **Recognition.** In the example reading an example statement begins where a
+  statement begins, at the places where `defer:` and `together:` begin one: at
+  the start of the input, or directly after a line break, a `;`, a change of
+  indentation, the `{` of a block, the `:` of a suite, `then` or `else`. There
+  the name `example` directly followed by a `:`, with or without a space between
+  them, as in `example : x > 0`, is its header. Directly after other words on
+  its line the name and its `:` begin none and keep the reading that the runs
+  before give them: beside an example statement,
+  `repeat 3 as example: xs.push(example)` stays the
+  [indexed repeat loop](#indexed-repeat-loops) of the variable `example`, and
+  `x = 1 example: x > 0` keeps its accepted error. A header followed by one name
+  before a line end, a `;`, a dedent or the end of the input, or by a name and
+  the plain `=`, begins none, as Typed declarations first states below. After
+  the `:` the proposition is required on the same logical line, and it is one
+  complete expression, read as an expression statement reads its expression. A
+  statement can follow it, so `is` compares in a proposition only inside
+  parentheses, as in the goal of a [solve statement](#solve-statements). The
+  statement has no assigned, returned or parenthesized form:
+  `y = example: x > 0`, `return example: x > 0` and `(example: x > 0)` keep
+  their accepted errors, and so do `Example: x > 0`, `example x: x > 0` and
+  `example.x: x > 0`. In a class body it is a constructor statement. At the top
+  level of an interpolation no statement is read, and
+  [Mustache string interpolation](#mustache-string-interpolation) groups never
+  read an example statement.
+- **Typed declarations first.** A line shaped like a typed declaration is
+  never an example statement, in any reading:
+  - `example: NAME` with one name before a line end, a `;`, a dedent or the
+    end of the input is the typed declaration that it is everywhere else,
+    beside example statements too. So a proposition that is one bare name is
+    written in parentheses, as in `example: (flag)`. In `{ example: flag }`
+    the name is followed by the `}`, so that is an example statement.
+  - `example:` followed by a name and a plain `=` is no example statement
+    either, so the shape of a typed declaration with a value,
+    `NAME: TYPE = VALUE`, stays free. The input reads on as the accepted
+    sequence reads it, so `example: int = 5`, and `example: done = true`
+    with an `=` meant as `==`, keep the accepted error
+    `SyntaxError("Unexpected ':'")`. `==`, `=>`, `:=` and the compound
+    assignments do not count, and every other proposition is read as a
+    theorem's: `example: a.b = 5`, `example: xs[0] = 1` and
+    `example: (x = 1)` are example statements, decided as
+    `theorem t: a.b = 5` and the others are.
+- **Errors of the parser.** When the example reading fails too, its error is
+  weighed as the theorem reading's is. The input reports the error that the
+  accepted sequence chose, or the theorem reading's when that reading ran
+  and its error won, unless the example reading's error carries no position,
+  or both carry one and the example reading's lies further on in the source.
+  Then the example reading's error is reported where it stands. Only an
+  example statement takes the example reading further than the readings
+  before it, so only an input with an `example:` header that the example
+  reading reads reports another error: a line `example:` that ends with a
+  line break reports `Unexpected end of line`, and `example: 1 < 2` before
+  the line `y = )` reports the `)`. Lean's proof suffix is not read:
+  `example: 1 < 2 := by decide` reports `Unexpected ':='` where it stands,
+  after the complete proposition. An error that carries no position, such
+  as the one for an unknown operation of a reasoning pipeline, is reported
+  after a complete header too, as the same lines without the header report
+  it. A tie keeps the earlier error, so a source that ends with `example:`
+  and no line break reports `Unexpected ':'`.
+- **Deciding.** An example statement is decided exactly as a theorem
+  statement with the same proposition, under the rules of
+  [Theorem statements](#theorem-statements) for deciding, counterexamples,
+  values, the hypothetical world, errors, the result and the limits: each
+  time the statement that holds it runs, with the same reads, steps, depth,
+  rollback and counted assertions. Its messages say `example` where a
+  theorem's say `theorem NAME`: a `false` proposition raises
+  `TypeError("example is false")`, which ends with ` for NAME = VALUE`, one
+  binding for each link, for a universal chain, and any other value than
+  `true` or `false` raises `TypeError("example is not a proposition")`.
+- **No trace.** Adding a proved example never changes a program's behavior,
+  re-runs of standing blocks and class-level rules included, apart from a
+  line that the accepted reading reads as the name `theorem` beside another
+  statement, such as `theorem t: flag` beside the typed declaration
+  `t: flag`: the example reading reads theorem statements as the theorem
+  reading does, so once the input needs the example reading, that line is a
+  theorem statement. A line `example: NAME` stays a typed declaration. The
+  statement records no dependency and no structural subscription for
+  anything that its proposition reads, so a standing `if` or block that
+  holds an example statement runs again exactly when it would without it.
+- **Simultaneous updates.** An example statement inside a `together` suite is
+  refused, as `'example'`, with
+  `SyntaxError("Cannot use 'example' inside together")` at its start. That
+  error is the example reading's, so the error rule above decides whether the
+  input reports it: before the header's `:`, where the accepted sequence
+  fails, it keeps the accepted error, such as `SyntaxError("Unexpected ':'")`,
+  and it is reported when the accepted sequence failed earlier in the source.
+  The body of a function that the suite calls may hold an example statement.
+- **Rendering.** Graph and block keys render the statement as
+  `example:PROPOSITION`, the proposition as an expression statement renders
+  it. A proposition that is one name stands in parentheses, and so does one
+  whose rendering begins with a name and `=`, as that of an assignment to a
+  name does, alone or as a first operand, since that shape is no example
+  statement: `example: (flag = true) and true` renders as
+  `example:(flag=true&&true)`. So the text reads back as an example statement
+  wherever the example reading reads it, and as the same statement wherever
+  the proposition's own rendering reads back as the same expression.
+- **Interactive input.** An example statement on one line runs at once in
+  the line REPL and in the workspace, and an input that holds only an example
+  statement shows `null`, as one that holds only `assert(x, 1)` does. A line
+  that ends with the header's `:` waits for more lines, as every such line
+  does, and then reports that the proposition is missing. Completion words
+  are unchanged.
+- The four specification cases beginning
+  `Nucleoid proves an example over a finite domain and refutes another with its counterexample`
+  through
+  `Nucleoid reads example with one bare name as a typed declaration beside example statements`,
+  the reference case
+  `Nucleoid checks worked examples of a function without naming them`, and
+  one example each in `FEATURES.md` and `docs/examples.md` specify the
+  executable behavior. `tests/example_statements.rs` executes the rest.
+
 ## Simultaneous updates
 
 - [NUC 256](docs/nuc-0256.md) adds the statement `together:` with an indented
@@ -14708,8 +14859,8 @@ t.promote(bob)
   `SyntaxError("Cannot use <statement> inside together")` where it stands, when
   the program is compiled. `<statement>` is `'return'`, `'delete'`, `'class'`,
   `'enum'`, `'while'`, `'try'`, `'defer'`, `'suppose'`, `'solve'`, `'maximize'`,
-  `'minimize'`, `'theorem'` or `'together'`, with these quotes, or
-  `a function declaration`,
+  `'minimize'`, `'theorem'`, `'example'` or `'together'`, with these quotes,
+  or `a function declaration`,
   `a typed declaration`, `a repeat-until loop` or `a block`. A form that stands
   before such a statement and whose parse run keeps the accepted error, such as
   `x > 1 and < 5`, hides this error, as it hides any other mistake after it. The
@@ -14872,7 +15023,8 @@ t.promote(bob)
   error in an `if`. All three are raised when the program is compiled, before
   anything runs.
 - **Accepted readings stay.** Every input first runs the whole parse sequence of
-  the accepted revision, its `then` run and its theorem reading included. Only
+  the accepted revision, its `then` run, its theorem reading and the example
+  reading of [Example statements](#example-statements) included. Only
   when that fails, and the name `when` begins a statement somewhere, the input
   is read once more, in an event reading. There a statement that begins with
   `when` is an event rule only where the accepted sequence reads neither the
@@ -44091,6 +44243,55 @@ assert: seats > 5 and seats < 9 |> ways, [["seats>5", "seats<9"]]
 seats = 9
 seats > 5 and seats < 9 |> ways
 # return: [["seats>5","seats<9"]]
+---
+# Nucleoid proves an example over a finite domain and refutes another with its counterexample
+
+def cube(n):
+    return n * n * n
+example: all n in [1, 2, 3, 4]: cube(n) >= n
+try: example: all n in [-2, -1, 0, 1]: cube(n) >= n
+catch: assert: error, "TypeError: example is false for n = -2.0"
+example: all a in [1, 2, 3]: all b in [1, 2, 3]: cube(a + b) > cube(a) + cube(b)
+cube(3)
+# return: 27
+---
+# Nucleoid decides an example in a hypothetical world that leaves nothing behind
+
+made = []
+def make(n):
+    made.push(n)
+    return n > 0
+example: all n in [3, 2, 1]: make(n)
+try: example: made.length
+catch: assert: error, "TypeError: example is not a proposition"
+ready = made.length == 0
+example: (ready)
+[made, ready]
+# return: [[],true]
+---
+# Nucleoid refutes an example over a class with the instance that breaks it
+
+class Seat
+a = Seat(row=1, taken=0)
+b = Seat(row=2, taken=1)
+c = Seat(row=2, taken=0)
+example: all seat in Seat: seat.row <= 2
+try: example: all seat in Seat: seat.row != 2 or seat.taken == 1
+catch: assert: error, 'TypeError: example is false for seat = {"id":"c","row":2.0,"taken":0.0}'
+c.taken = 1
+example: all seat in Seat: seat.row != 2 or seat.taken == 1
+Seat.length
+# return: 3
+---
+# Nucleoid reads example with one bare name as a typed declaration beside example statements
+
+ready = 1 < 2
+example: (ready)
+try: example: ready
+catch: assert: error, "ReferenceError: Missing definition"
+example: ready and 2 > 1
+ready
+# return: true
 ---
 # Nucleoid swaps two facts in one event under a rule that keeps them apart
 

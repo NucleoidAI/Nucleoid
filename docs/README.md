@@ -804,11 +804,61 @@ limit = 1
   [subscript selector arguments](#subscript-selector-arguments), which
   follows it with a theorem reading of its own. So `theorem t: flag`, whose
   proposition is one bare name, stays the name `theorem` beside the typed
-  declaration `t: flag` unless another theorem statement needs the theorem
+  declaration `t: flag` unless another theorem statement or an
+  [example statement](#example-statements) needs the theorem or example
   reading; write `theorem t: (flag)`. As in a solve goal, `is` compares in
   a proposition only inside parentheses.
 - The authoritative contract is the
   [theorem statements](../nucleoid.spec.md#theorem-statements) section.
+
+### Example statements
+
+- [NUC 290](nuc-0290.md) adds `example: proposition`, the unnamed form of a
+  theorem statement, after Lean's `example : P`. The proposition is decided
+  exactly as a theorem's is, in a hypothetical world: when it is `true` the
+  example is proved and the statement goes on, when it is `false` the
+  statement raises `TypeError("example is false")`, which names the members
+  that refute a universal chain, and any other value raises
+  `TypeError("example is not a proposition")`.
+- An example checks a worked example of a definition without a name of its
+  own:
+
+```
+def shipping(weight):
+    return weight > 10 ? 15 : 5
+example: all w in [1, 5, 10]: shipping(w) == 5
+try: example: all w in [8, 10, 12]: shipping(w) < 10
+catch: assert: error, "TypeError: example is false for w = 12.0"
+shipping(11)
+```
+
+- This is the complete
+  `Nucleoid checks worked examples of a function without naming them`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `15`. The first example is proved for every weight
+  that it lists. The second is refuted by the weight 12, which costs 15 to
+  ship, and the refutation names it.
+- Everything else is the theorem statement's: nothing that the proposition
+  does remains, the statement records no dependency and is decided each
+  time it runs, and its value is `null`, so it leaves the value of a
+  program, a block or a function to the statements around it.
+- `example` stays an ordinary name, and every input that was accepted keeps
+  its reading: the example reading comes only after every accepted run of
+  the parser, the theorem reading included, has failed, apart from the
+  reading of [event rules](#event-rules) and the run of
+  [subscript selector arguments](#subscript-selector-arguments), which
+  follow it with an example reading of their own. A header begins a
+  statement only where `defer:` can: first on its line, after a `;`, or as
+  the body that a `:`, a `{`, `then` or `else` opens. After other words on
+  its line it is none, so `repeat 3 as example: xs.push(example)` stays the
+  [repeat as](#repeat-as) loop of the variable `example`. A line shaped like
+  a typed declaration is never an example statement: `example: flag`, whose
+  proposition is one bare name, stays the typed declaration
+  `example: flag`, so write `example: (flag)`, and `example: int = 5`, a
+  name and `=` after the header, keeps its error. As in a solve goal, `is`
+  compares in a proposition only inside parentheses.
+- The authoritative contract is the
+  [example statements](../nucleoid.spec.md#example-statements) section.
 
 ### Simultaneous updates
 
@@ -10040,6 +10090,8 @@ Messages are exact and are part of the observable behaviour of the language.
 | A `ways` query with more than 1,000 ways | `ways lists at most 1000 ways` |
 | A `ways` query that needs more than 10,000,000 combinations | `ways tries at most 10000000 combinations` |
 | A fifth `ways` query inside four others | `ways asks at most 4 queries inside each other` |
+| An `example` statement whose proposition is `false` | `example is false`, and for a universal chain `example is false for <binder> = <value>, ...` with the members that refute it |
+| An `example` statement whose proposition is not a boolean, `null` and undefined included | `example is not a proposition` |
 | A second assignment of one variable, or of one property of one object, in a `together` suite, also of the same value | `Cannot assign '<fact>' twice inside together` |
 | An expression in a `together` suite that changes anything while the suite computes its values, such as a call that assigns a fact, a `push` or a new instance | `Cannot change '<name>' while together computes its values` |
 | `$Type.property = value`, `Type.property = value` or an `if` that mentions `$Type` in a `together` suite outside a class-level rule | `Cannot declare a class-level rule inside together` |
@@ -10135,6 +10187,7 @@ solve a in xs, b in ys: goal           the first combination, the first target v
 maximize name in domain: value         the candidate with the largest value, assigned once (NUC 252)
 minimize a in xs, b in ys: value       the combination with the smallest value, the first of equal ones (NUC 252)
 theorem name: proposition              decided where it stands; false raises a TypeError (NUC 287)
+example: proposition                   an unnamed theorem, decided where it stands (NUC 290)
 together:                              an indented suite whose assignments happen at once (NUC 256)
     name = expression
     name.property += expression

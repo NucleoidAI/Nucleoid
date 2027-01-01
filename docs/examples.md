@@ -3133,6 +3133,29 @@ meetings.length
   [NUC 287](nuc-0287.md) and the
   [root contract](../nucleoid.spec.md#theorem-statements).
 
+## Example statements
+
+**Example statements find the time slot that ends before it starts**
+
+```nuc
+slots = [[9, 10], [10, 11], [13, 15]]
+example: all s in slots: s[0] < s[1]
+slots.push([12, 11])
+try: example: all s in slots: s[0] < s[1]
+catch: assert: error, "TypeError: example is false for s = [12.0,11.0]"
+slots.length
+# return: 4
+```
+
+- Each slot is a start and an end hour, and a slot starts before it ends.
+  The first example states that for every slot of the day, and it is proved.
+- A slot from 12 to 11 is pushed by mistake. Stating the example again
+  refutes it and names the slot, `s = [12.0,11.0]`: an example needs no name
+  of its own, because its refutation shows the member that breaks it.
+- The first example was decided when it ran and is not a law, so the push is
+  allowed. See [NUC 290](nuc-0290.md) and the
+  [root contract](../nucleoid.spec.md#example-statements).
+
 ## Simultaneous updates
 
 **Simultaneous updates carry an epidemic from one day to the next**

@@ -120,6 +120,7 @@ fn statement_assertions(statement: &Stmt, assertions: &mut Vec<String>) {
             expression_assertions(value, assertions);
         }
         Stmt::Theorem { proposition, .. } => expression_assertions(proposition, assertions),
+        Stmt::Example { proposition } => expression_assertions(proposition, assertions),
         Stmt::Return(None) | Stmt::Declaration { .. } | Stmt::Pass | Stmt::Rethrow => {}
     }
 }

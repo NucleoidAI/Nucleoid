@@ -349,7 +349,7 @@ impl Query<'_> {
             Stmt::Optimize {
                 unknowns, value, ..
             } => self.walk_solved(unknowns, value, walk),
-            Stmt::Theorem { proposition, .. } => {
+            Stmt::Theorem { proposition, .. } | Stmt::Example { proposition } => {
                 self.silently(walk, |query, walk| query.walk_reads(proposition, walk))
             }
             Stmt::When { condition, body } => {

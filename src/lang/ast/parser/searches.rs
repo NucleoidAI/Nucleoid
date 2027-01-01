@@ -41,7 +41,10 @@ impl Parser {
             return Ok(Some(solved));
         }
         match self.optimize_statement()? {
-            None => self.theorem_statement(),
+            None => match self.theorem_statement()? {
+                None => self.example_statement(),
+                theorem => Ok(theorem),
+            },
             optimized => Ok(optimized),
         }
     }

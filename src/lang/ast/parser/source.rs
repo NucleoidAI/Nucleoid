@@ -1,4 +1,5 @@
 mod closing;
+mod examples;
 mod start;
 mod theorems;
 mod whens;

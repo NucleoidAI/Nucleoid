@@ -154,7 +154,8 @@ impl Writes {
             | Stmt::Solve { .. }
             | Stmt::Optimize { .. }
             | Stmt::When { .. }
-            | Stmt::Theorem { .. } => self.settled(statement),
+            | Stmt::Theorem { .. }
+            | Stmt::Example { .. } => self.settled(statement),
             Stmt::Function(function) => {
                 self.places.extend(function.name.clone().map(Write::Name));
                 self.repeating(|writes| writes.function(function));

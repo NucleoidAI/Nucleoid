@@ -1734,6 +1734,33 @@ catch: assert: error, "TypeError: theorem keeps_order is false for p = 55.0"
   nothing in the program. See the
   [root contract](nucleoid.spec.md#theorem-statements).
 
+## Example statements
+
+**Example statements check worked examples of a grading rule without naming them**
+
+```nuc
+def grade(score):
+    return score >= 90 ? "A" : score >= 75 ? "B" : "C"
+example: all s in [90, 95, 100]: grade(s) == "A"
+example: all s in [75, 80, 89]: grade(s) == "B"
+try: example: all s in [60, 70, 75]: grade(s) == "C"
+catch: assert: error, "TypeError: example is false for s = 75.0"
+grade(82)
+# return: "B"
+```
+
+- [NUC 290](docs/nuc-0290.md) adds the statement `example: PROPOSITION`, the
+  unnamed form of a theorem statement, as Lean writes `example : P`. It
+  decides the proposition where it stands, exactly as a theorem statement
+  does, and its messages say `example` where those of a theorem name it.
+- The scores at the edges of each grade are worked examples. Every score that
+  the first two examples list gets the grade they state, so both are proved.
+  The third expects a `C` for 75, the lowest `B`, and its refutation names
+  that score, `s = 75.0`.
+- A proposition that is one bare name is written in parentheses, as in
+  `example: (ready)`, because `example: ready` is a typed declaration. See the
+  [root contract](nucleoid.spec.md#example-statements).
+
 ## Simultaneous updates
 
 **Simultaneous updates move money under a law that either half would break**
