@@ -159,6 +159,40 @@ fn completion_offers_pad_start_and_pad_end_on_strings_only() {
 }
 
 #[test]
+fn completion_offers_count_matches_on_strings_only() {
+    let mut runtime = Runtime::new();
+    runtime
+        .run("letter = \"Dear [name]\"\npage = {body: \"a-b\", words: 2}\nscores = [3, 1]")
+        .unwrap();
+    let completion = Completion::find(&runtime, &editor::new("letter."), false).unwrap();
+    assert!(
+        completion
+            .candidates
+            .iter()
+            .any(|name| name == "letter.countMatches")
+    );
+    for (prefix, expected) in [
+        ("letter.countM", "letter.countMatches"),
+        ("page.body.countM", "page.body.countMatches"),
+    ] {
+        let completion = Completion::find(&runtime, &editor::new(prefix), false).unwrap();
+        assert_eq!(completion.candidates, [expected], "{prefix}");
+    }
+    for prefix in [
+        "countM",
+        "page.countM",
+        "page.words.countM",
+        "scores.countM",
+        "gone.countM",
+    ] {
+        assert!(
+            Completion::find(&runtime, &editor::new(prefix), false).is_none(),
+            "{prefix}"
+        );
+    }
+}
+
+#[test]
 fn completion_offers_to_fixed_on_numbers_only() {
     let mut runtime = Runtime::new();
     runtime

@@ -584,6 +584,37 @@ operator-chain diagnostics and source positions are preserved.
   changes both inputs. `tests/string_last_index_of.rs` covers conversion,
   evaluation order, dispatch and rollback.
 
+## Reactive literal substring counts
+
+- [NUC 275](docs/nuc-0275.md) adds `text.countMatches(needle)` on strings.
+  Find the first complete match, count it and resume just after it until no
+  match remains. Matches never overlap: `"aaaaa".countMatches("aa")` is `2`.
+  They are exactly the matches that `replaceAll` replaces. A missing match
+  gives `0`. Match literally and case-sensitively, without Unicode
+  normalization.
+- The empty needle matches once at every Unicode scalar boundary, including
+  both ends, so its count is `text.length + 1`, and `1` for `""`. Do not
+  count bytes, UTF-16 code units or grapheme clusters.
+- Evaluate the receiver first. For a string, evaluate all supplied arguments
+  once, left to right, before converting only the first to text as for
+  `indexOf`. Omission supplies Undefined, spelled `"undefined"`. The source
+  literals `undefined` and `null` both give `"null"`. A regex is searched as
+  its text, and a function as `"[function]"` without being called. Extra
+  values do not limit the search. Errors propagate in evaluation order, even
+  for extras.
+- Declarations and class rules follow reads in the receiver and arguments,
+  including extras. Reading a null binding can defer a declaration; a null
+  or Undefined receiver skips the arguments and gives Undefined. Failed
+  updates restore values and dependencies.
+- Only string calls that raised
+  `TypeError("<text>.countMatches is not a function")` change. A `try` that
+  caught this error now continues with the count, so its handler does not
+  run and earlier writes need not roll back. Property reads, user methods,
+  `count` on lists and populations and static `String` calls are unchanged.
+- `Nucleoid counts non-overlapping literal matches and empty scalar boundaries`
+  changes both inputs. `tests/string_count_matches.rs` covers conversion,
+  evaluation order, dispatch, rollback and the agreement with `replaceAll`.
+
 ## Python string method aliases
 
 - [NUC 110](docs/nuc-0110.md) adds Python's names for three accepted string
@@ -43591,6 +43622,23 @@ part = ""
 assert(last, 3)
 text = ""
 assert(last, 0)
+1
+# return: 1
+---
+# Nucleoid counts non-overlapping literal matches and empty scalar boundaries
+
+text = "aaaaa"
+part = "aa"
+hits = text.countMatches(part)
+assert(hits, 2)
+part = "aaa"
+assert(hits, 1)
+text = "🪁é"
+assert(hits, 0)
+part = ""
+assert(hits, 3)
+text = ""
+assert(hits, 1)
 1
 # return: 1
 ---

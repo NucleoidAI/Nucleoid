@@ -2020,6 +2020,22 @@ assert(long.cut, -1)
 1
 # return: 1
 ---
+# A topic's depth follows its literal separators
+
+class Topic(path):
+    this.path = path
+$Topic.depth = $Topic.path.countMatches(".")
+hall = Topic("home.hall")
+lamp = Topic("home.hall.lamp.on")
+assert(hall.depth, 1)
+assert(lamp.depth, 3)
+hall.path = "home"
+assert(hall.depth, 0)
+lamp.path = "home.attic.lamp"
+assert(lamp.depth, 2)
+[hall.depth, lamp.depth]
+# return: [0,2]
+---
 # Nucleoid states live facts with all and any
 
 class Check

@@ -2,6 +2,7 @@ use super::size::size_query;
 use crate::error::{Error, Result};
 use crate::number;
 use crate::value::Value;
+use std::borrow::Cow;
 use std::iter::FusedIterator;
 use std::str::{Chars, Split};
 
@@ -59,6 +60,10 @@ fn string_query(receiver: &str, name: &str, first: &Value) -> Option<Value> {
         }
         "indexOf" | "find" => string_index_of(receiver, first, Side::Start),
         "lastIndexOf" => string_index_of(receiver, first, Side::End),
+        "countMatches" => {
+            let needle = needle_text(first);
+            Value::Number(number::from_usize(match_count(receiver, &needle)))
+        }
         "includes" | "contains" => Value::Bool(string_contains(receiver, first)),
         "startsWith" | "startswith" | "starts_with" | "hasPrefix" => {
             Value::Bool(receiver.starts_with(&first.to_string()))
@@ -137,9 +142,7 @@ pub(super) fn string_replace_all(
     search: &str,
     replacement: &str,
 ) -> Result<String> {
-    // str's literal matcher is non-overlapping; an empty pattern visits only
-    // Unicode scalar boundaries, including the start and end exactly once.
-    let matches = receiver.match_indices(search).count();
+    let matches = match_count(receiver, search);
     let mut output =
         string_replacement_buffer(receiver.len(), search.len(), replacement.len(), matches)?;
     let mut pieces = receiver.split(search);
@@ -151,6 +154,13 @@ pub(super) fn string_replace_all(
         output.push_str(piece);
     }
     Ok(output)
+}
+
+#[must_use]
+fn match_count(receiver: &str, needle: &str) -> usize {
+    // str's literal matcher is non-overlapping; an empty pattern visits only
+    // Unicode scalar boundaries, including the start and end exactly once.
+    receiver.match_indices(needle).count()
 }
 
 /// Check the complete byte size before writing, so pushes cannot reallocate.
@@ -193,15 +203,20 @@ enum Side {
 }
 
 #[must_use]
-fn string_index_of(receiver: &str, first: &Value, from: Side) -> Value {
-    let needle: &str = if let Value::String(text) = first {
-        text
+fn needle_text(needle: &Value) -> Cow<'_, str> {
+    if let Value::String(text) = needle {
+        Cow::Borrowed(text)
     } else {
-        &first.to_string()
-    };
+        Cow::Owned(needle.to_string())
+    }
+}
+
+#[must_use]
+fn string_index_of(receiver: &str, first: &Value, from: Side) -> Value {
+    let needle = needle_text(first);
     let byte_offset = match from {
-        Side::Start => receiver.find(needle),
-        Side::End => receiver.rfind(needle),
+        Side::Start => receiver.find(&*needle),
+        Side::End => receiver.rfind(&*needle),
     };
     match byte_offset.and_then(|offset| receiver.get(..offset)) {
         Some(prefix) => Value::Number(number::from_usize(prefix.chars().count())),

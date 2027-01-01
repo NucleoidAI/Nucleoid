@@ -1330,6 +1330,33 @@ assert(leaf, "")
   is `2`. See [NUC 272](docs/nuc-0272.md) and the
   [root contract](nucleoid.spec.md#reactive-rightmost-substring-search).
 
+## Reactive literal substring counts
+
+**Count the placeholders a template will replace**
+
+```nuc
+letter = "Dear [name], your table is ready. See you soon, [name]!"
+slot = "[name]"
+blanks = letter.countMatches(slot)
+assert(blanks, 2)
+slot = "[table]"
+assert(blanks, 0)
+letter = "[name], [table] is ready."
+assert(blanks, 1)
+assert(letter.replaceAll(slot, "table 4"), "[name], table 4 is ready.")
+blanks
+# return: 1
+```
+
+- `blanks` tells how many places `replaceAll` would fill, before anything is
+  filled. It follows edits to the letter and to the slot. The brackets are
+  plain text, not a pattern.
+- `countMatches` goes from left to right without overlap:
+  `"aaaaa".countMatches("aa")` is `2`. An empty needle matches at every
+  Unicode scalar boundary, both ends included, and gives `text.length + 1`.
+  See [NUC 275](docs/nuc-0275.md) and the
+  [root contract](nucleoid.spec.md#reactive-literal-substring-counts).
+
 ## Quantifiers
 
 **Quantifiers keep claims about every instance live**

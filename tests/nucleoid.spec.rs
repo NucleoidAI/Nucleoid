@@ -29493,6 +29493,28 @@ fn tracks_the_rightmost_overlapping_substring_in_scalar_positions() {
 # return: 1"#);
 }
 
+/// Nucleoid counts non-overlapping literal matches and empty scalar boundaries
+#[rustfmt::skip]
+#[test]
+fn counts_non_overlapping_literal_matches_and_empty_scalar_boundaries() {
+    let mut run = runner();
+    run(r#"text = "aaaaa""#);
+    run(r#"part = "aa""#);
+    run("hits = text.countMatches(part)");
+    assert_eq!(run("hits"), 2);
+    run(r#"part = "aaa""#);
+    assert_eq!(run("hits"), 1);
+    run(r#"text = "🪁é""#);
+    assert_eq!(run("hits"), 0);
+    run(r#"part = """#);
+    assert_eq!(run("hits"), 3);
+    run(r#"text = """#);
+    assert_eq!(run("hits"), 1);
+    run(r#"1
+
+# return: 1"#);
+}
+
 /// Nucleoid keeps base ten exponentiation reactive
 #[rustfmt::skip]
 #[test]

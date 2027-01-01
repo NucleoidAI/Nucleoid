@@ -276,6 +276,7 @@ fn add_members(runtime: &Runtime, owner: &str, candidates: &mut BTreeSet<String>
                 "length",
                 "includes",
                 "indexOf",
+                "countMatches",
                 "slice",
                 "split",
                 "trim",
