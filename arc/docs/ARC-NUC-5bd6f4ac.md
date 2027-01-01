@@ -9,7 +9,7 @@ solver and Nucleoid changes it needed, its runs, and what is still open.
 | Instruction dataset | [`dataset.5bd6f4ac.json`](../dataset/dataset.5bd6f4ac.json): the puzzle's 4 original training pairs and its test pair, 15 instances, three per pair: the corner, the cells to its left and the cells below it; one rule decides an object's kind from its place; committed with this record |
 | Output canvas | `FIT` |
 | Nucleoid enhancements | None |
-| Solver changes | None applied; a change that earlier records suggest would need an exception here; see [Open items](#open-items) |
+| Solver changes | None |
 | Solver runs | 11 local runs of `agentic` on 1-Jan-2027 (UTC), all exact matches: the scored run and ten further runs |
 | Updated | 1-Jan-2027 |
 
@@ -120,9 +120,10 @@ refused, each a second try at practice objects that had already run.
   pair, and all runs passed.
   - The [record of `bd4472b8`](ARC-NUC-bd4472b8.md) suggests, in
     `arc/agentic/src/workbench/progress.ts`, to count a practice pair only when
-    one of its copies has something to draw. That change, which is not applied,
-    would need an exception for a puzzle like this one, where no pair gives such
-    a copy.
+    one of its copies was drawn. That change, which is not applied, would not
+    help here. No pair could pass, and the test input would open all the same
+    once each of the four was tried. Eight of the eleven runs tried all four
+    anyway.
 - **The size of the corner.** Every training grid is 9 by 9, so the pairs do not
   show whether the corner is three cells wide or a third of the grid. The rules
   take three.
