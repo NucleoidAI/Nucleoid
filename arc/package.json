@@ -5,12 +5,14 @@
     "static",
     "agentic",
     "decision-search",
-    "benchmark/opencode"
+    "benchmark/opencode",
+    "web"
   ],
   "scripts": {
     "start": "bun --no-env-file run --cwd agentic start",
     "agentic": "bun --no-env-file run --cwd agentic start",
     "static": "bun --no-env-file run --cwd static start",
+    "web": "bun --no-env-file run --cwd web start",
     "llm": "bun --no-env-file run --cwd benchmark/llm start",
     "opencode": "bun --no-env-file run --cwd benchmark/opencode start",
     "dataset:pdf": "bun --no-env-file run --cwd static dataset:pdf",

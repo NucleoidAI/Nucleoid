@@ -26,6 +26,13 @@ score. OpenCode adds its default instructions and a note about the run, and the
 agent has no tools and an empty working directory, because with files, a shell
 or the web it could look up the test output. It needs `bun install` in `arc/`.
 
+[`web/`](web/README.md) is the website: `bun run web` in `arc/` starts one
+dark page at **http://127.0.0.1:2720** that shows the solved puzzles, those
+with an [instruction dataset](#instruction-datasets), and the terminal of a
+run of `agentic` while it prints. The page starts such a run, and so does
+`bun run web <id>`. The solvers do not need it: `bun start <id>` runs in a
+terminal as before, and the website does not show that run.
+
 **Solving a puzzle makes paid model requests.** Omit the ID to use the
 solver's default puzzle: `puzzle_id` in
 [`agentic/arc.config.json`](agentic/arc.config.json), which
@@ -91,9 +98,10 @@ bun --no-env-file run typecheck
 bun --no-env-file run lint
 ```
 
-One `bun.lock` covers both solvers and the package `decision-search`, which
-the install also builds. The checks run across the solvers, including the
-shared dataset loader and PDF generator. `NUCLEOID_EXECUTABLE`
+One `bun.lock` covers both solvers, the website and the package
+`decision-search`, which the install also builds. The checks run across the
+solvers, including the shared dataset loader and PDF generator, and across the
+website. `NUCLEOID_EXECUTABLE`
 overrides the repository's `target/debug/nucleoid` executable.
 `bun --no-env-file run agentic --print-config` prints the agentic solver's
 resolved settings without solving a puzzle. `bun --no-env-file run dataset:pdf`
@@ -120,6 +128,11 @@ checks: in its directory, run `npm install --no-workspaces`,
 Actions runs them whenever the package changes. Until it moves, it is a member
 of the Bun workspace. The solver runs its build, `dist/`, so build it again
 after a change to its sources.
+
+[`web/`](web/README.md) is the website. It imports nothing from the solvers:
+it reads the files in `dataset/` and `data/training/` itself, and it starts
+`agentic` as a process, with the command that a terminal would use. No file of
+a solver names it, so a change to the website reaches no solver.
 
 [`/arc-improver`](../.claude/skills/arc-improver/SKILL.md) improves the agentic
 solver: its loop, its data flow, its validation and its use of Nucleoid. It

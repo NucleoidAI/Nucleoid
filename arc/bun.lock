@@ -83,6 +83,19 @@
         "typescript": "^5.9.3",
       },
     },
+    "web": {
+      "name": "nuc-arc-web",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@eslint/js": "^9",
+        "@types/node": "^22",
+        "eslint": "^9",
+        "eslint-config-prettier": "^10.2.0",
+        "prettier": "^3",
+        "typescript": "~5.9.3",
+        "typescript-eslint": "^8",
+      },
+    },
   },
   "overrides": {
     "cross-spawn": "7.1.2",
@@ -1147,6 +1160,8 @@
     "nuc-arc-benchmark-opencode": ["nuc-arc-benchmark-opencode@workspace:benchmark/opencode"],
 
     "nuc-arc-static": ["nuc-arc-static@workspace:static"],
+
+    "nuc-arc-web": ["nuc-arc-web@workspace:web"],
 
     "object-assign": ["object-assign@4.1.1", "", {}, "sha512-rJgTQnkUnH1sFw8yT6VSU3zD3sWmu6sZhIseY8VX+GRu3P6F7Fu+JNDoXfklElbLJSnc3FUQHVe4cU5hj+BcUg=="],
 

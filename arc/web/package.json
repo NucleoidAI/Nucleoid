@@ -1,0 +1,28 @@
+{
+  "name": "nuc-arc-web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Website of the ARC workspace: the solved puzzles, and the solver's terminal as it prints",
+  "type": "module",
+  "main": "server.ts",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p page",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write ."
+  },
+  "author": "Can Mingir",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=24.11.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9",
+    "@types/node": "^22",
+    "eslint": "^9",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8"
+  }
+}

@@ -1,0 +1,195 @@
+import type { AddressInfo } from "node:net";
+import { basename, join, resolve } from "node:path";
+import { stripVTControlCharacters } from "node:util";
+import { Assets } from "./src/assets.ts";
+import { Catalog } from "./src/catalog.ts";
+import type { RunEvent } from "./src/model.ts";
+import { Runner, type Launch } from "./src/runner.ts";
+import { createSite } from "./src/site.ts";
+
+interface Options {
+  port: number;
+  puzzle_id: string | undefined;
+  solver: string[];
+  help: boolean;
+}
+
+const web: string = import.meta.dirname;
+const arc: string = resolve(web, "..");
+const address = "127.0.0.1";
+const defaultPort = 2720;
+const highestPort = 65535;
+const solverCommand: readonly string[] = ["--no-env-file", "run", "agentic"];
+
+const usage = `Usage: bun run web [puzzle_id] [--port <number>] [solver options]
+
+  puzzle_id        a solved puzzle to run at once
+  --port <number>  the port of the website, ${defaultPort} by default
+  solver options   passed on to each run, like --no-loop or --reasoning`;
+
+function portOf(value: string | undefined): number {
+  const port = Number(value);
+  if (
+    value === undefined ||
+    value.trim() === "" ||
+    !Number.isInteger(port) ||
+    port < 0 ||
+    port > highestPort
+  ) {
+    throw new Error(`--port takes a number from 0 to ${highestPort}`);
+  }
+  return port;
+}
+
+function parse(argv: readonly string[]): Options {
+  const rest: string[] = [...argv];
+  const options: Options = {
+    port: defaultPort,
+    puzzle_id: undefined,
+    solver: [],
+    help: false,
+  };
+  if (rest[0] !== undefined && !rest[0].startsWith("-")) {
+    options.puzzle_id = rest.shift();
+  }
+  for (let arg = rest.shift(); arg !== undefined; arg = rest.shift()) {
+    if (arg === "--help" || arg === "-h") {
+      options.help = true;
+    } else if (arg === "--port") {
+      options.port = portOf(rest.shift());
+    } else if (arg.startsWith("--port=")) {
+      options.port = portOf(arg.slice("--port=".length));
+    } else {
+      options.solver.push(arg);
+    }
+  }
+  return options;
+}
+
+function bun(): string {
+  const path: string | undefined = process.env.npm_execpath;
+  return path !== undefined && /^bun(\.exe)?$/i.test(basename(path))
+    ? path
+    : "bun";
+}
+
+function quoted(arg: string): string {
+  return /^[\w@%+=:,./\\-]+$/.test(arg) ? arg : JSON.stringify(arg);
+}
+
+function echo(runner: Runner): void {
+  const plain: boolean = !process.stdout.isTTY || Boolean(process.env.NO_COLOR);
+  let pending = "";
+  const flush = (): void => {
+    if (pending !== "") {
+      process.stdout.write(`${stripVTControlCharacters(pending)}\n`);
+      pending = "";
+    }
+  };
+  runner.subscribe((event: RunEvent) => {
+    if (event.type === "output") {
+      if (!plain) {
+        process.stdout.write(event.text);
+        return;
+      }
+      const lines: string[] = (pending + event.text).split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) {
+        process.stdout.write(`${stripVTControlCharacters(line)}\n`);
+      }
+      return;
+    }
+    const { status, command, exit_code, stopped } = event.state;
+    if (event.type === "reset" && status === "running") {
+      pending = "";
+      console.log(`\n$ ${command}\n`);
+    }
+    if (event.type === "state" && status === "finished") {
+      flush();
+      console.log(
+        stopped
+          ? "\nThe run was stopped\n"
+          : `\nThe run ended with exit status ${exit_code ?? "unknown"}\n`,
+      );
+    }
+  });
+}
+
+async function main(): Promise<void> {
+  const options: Options = parse(process.argv.slice(2));
+  if (options.help) {
+    console.log(usage);
+    return;
+  }
+
+  const catalog = new Catalog(
+    join(arc, "dataset"),
+    join(arc, "data", "training"),
+  );
+  const puzzles: number = (await catalog.list()).length;
+  const { puzzle_id } = options;
+  if (puzzle_id !== undefined && !(await catalog.has(puzzle_id))) {
+    throw new Error(
+      `${puzzle_id} is not a solved puzzle: ${join(arc, "dataset")} has no dataset of it`,
+    );
+  }
+
+  const executable: string = bun();
+  const display = (id: string): string =>
+    ["bun", ...solverCommand, id, ...options.solver.map(quoted)].join(" ");
+  const launch = (id: string): Launch => ({
+    command: executable,
+    args: [...solverCommand, id, ...options.solver],
+    cwd: arc,
+    display: display(id),
+  });
+  const runner = new Runner(launch);
+  const site = createSite({
+    catalog,
+    runner,
+    assets: new Assets(join(web, "page")),
+  });
+
+  const stop = (): void => {
+    runner.close();
+    process.exit();
+  };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+  process.once("SIGHUP", stop);
+  process.on("exit", () => {
+    runner.close();
+  });
+
+  site.on("error", (error: NodeJS.ErrnoException) => {
+    console.error(
+      error.code === "EADDRINUSE"
+        ? `Port ${options.port} is taken, maybe by a website that is already running. Choose another with --port.`
+        : `The website could not start: ${error.message}`,
+    );
+    process.exit(1);
+  });
+  site.listen(options.port, address, () => {
+    const { port } = site.address() as AddressInfo;
+    console.log(
+      [
+        "",
+        `  ARC website  http://${address}:${port}/`,
+        `  Puzzles      ${puzzles} solved, from ${join(arc, "dataset")}`,
+        `  Each run     ${display("<puzzle_id>")}`,
+        "",
+        "  Ctrl+C ends the website and the run it started.",
+        "",
+      ].join("\n"),
+    );
+    echo(runner);
+    if (puzzle_id !== undefined) {
+      runner.start(puzzle_id);
+    }
+  });
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});
