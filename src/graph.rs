@@ -1,14 +1,22 @@
+mod assigners;
 mod exchange;
 mod reach;
+mod ruled;
+mod writes;
 
 use indexmap::{IndexMap, IndexSet};
+use std::collections::BTreeSet;
 use std::fmt;
 
 use crate::lang::ast::generator::generate_all;
 use crate::lang::ast::{Expr, Stmt};
 use crate::nuc::Nuc;
+use crate::positioned::Removal;
 use crate::value::ObjectId;
+pub(crate) use assigners::{Assigners, Targets};
 pub(crate) use exchange::ShapePlace;
+pub(crate) use ruled::Ruled;
+pub(crate) use writes::{Callee, Population, WHOLE_READS, Write, Writes};
 
 /// The name a statement is filed under in the dependency graph.
 ///
@@ -87,6 +95,22 @@ impl NodeKey {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    #[must_use]
+    pub(crate) fn property_name(&self) -> Option<&str> {
+        self.0.rsplit_once('.').map(|(_, property)| property)
+    }
+
+    #[must_use]
+    pub(crate) fn is_class(&self) -> bool {
+        self.0.starts_with('$') && self.property_name().is_none()
+    }
+
+    pub(crate) fn owners(&self) -> impl Iterator<Item = NodeKey> {
+        let ends = self.0.rmatch_indices('.').map(|(end, _)| end);
+        ends.filter_map(|end| self.0.get(..end))
+            .map(NodeKey::from_name)
     }
 }
 
@@ -233,6 +257,8 @@ pub struct Graph {
     shape_dependencies: IndexMap<NodeKey, IndexSet<ShapeKey>>,
     shape_dependents: IndexMap<ShapeKey, IndexSet<NodeKey>>,
     name_readers: IndexMap<ObjectId, IndexSet<u64>>,
+    assigners: Option<Box<Assigners>>,
+    placed: BTreeSet<ObjectId>,
     sequence: u64,
 }
 
@@ -263,7 +289,57 @@ impl Graph {
     }
 
     pub fn insert(&mut self, node: GraphNode) -> Option<GraphNode> {
+        if let Some(assigners) = &mut self.assigners {
+            if let Some(previous) = self.nodes.get(&node.key) {
+                assigners.forget(previous);
+            }
+            assigners.note(&node);
+        }
+        self.refile(node)
+    }
+
+    pub(crate) fn refile(&mut self, node: GraphNode) -> Option<GraphNode> {
         self.nodes.insert(node.key.clone(), node)
+    }
+
+    pub(crate) fn assigners(&mut self) -> &Assigners {
+        let nodes = self.nodes.values();
+        self.assigners
+            .get_or_insert_with(|| Box::new(Assigners::of(nodes)))
+    }
+
+    #[must_use]
+    pub(crate) fn has_assigners(&self) -> bool {
+        self.assigners.is_some()
+    }
+
+    pub(crate) fn mentioning(&self, name: &str) -> impl Iterator<Item = &NodeKey> {
+        let assigners = self.assigners.iter();
+        let statements = assigners.flat_map(move |assigners| assigners.mentioning(name));
+        statements.filter(|statement| !self.is_observer(statement))
+    }
+
+    pub(crate) fn calling(&self, callee: &Callee) -> impl Iterator<Item = &NodeKey> {
+        let assigners = self.assigners.iter();
+        let statements = assigners.flat_map(move |assigners| assigners.calling(callee));
+        statements.filter(|statement| !self.is_observer(statement))
+    }
+
+    pub(crate) fn may_assign(&self, key: &NodeKey) -> bool {
+        let mut assigners = self.assigners.iter();
+        assigners.any(|assigners| assigners.assigning(key).next().is_some())
+            || self.may_assign_anything()
+    }
+
+    pub(crate) fn may_assign_anything(&self) -> bool {
+        let mut assigners = self.assigners.iter();
+        assigners.any(|assigners| assigners.anywhere().next().is_some())
+    }
+
+    pub(crate) fn observed_rules(&self) -> impl Iterator<Item = &ShapeKey> {
+        self.shape_dependents
+            .keys()
+            .filter(|shape| shape.ruled().is_some())
     }
 
     pub fn remove(&mut self, key: &NodeKey) -> Option<GraphNode> {
@@ -271,6 +347,7 @@ impl Graph {
         for source in sources {
             self.remove_shape_dependency(&source, key);
         }
+        self.forget_assigner(key);
 
         self.nodes.shift_remove(key)
     }
@@ -282,6 +359,14 @@ impl Graph {
         self.shape_dependencies.clear();
         self.shape_dependents.clear();
         self.name_readers.clear();
+        self.assigners = None;
+        self.placed.clear();
+    }
+
+    fn forget_assigner(&mut self, key: &NodeKey) {
+        if let (Some(assigners), Some(node)) = (&mut self.assigners, self.nodes.get(key)) {
+            assigners.forget(node);
+        }
     }
 
     pub fn keys(&self) -> impl Iterator<Item = &NodeKey> {
@@ -337,6 +422,7 @@ impl Graph {
             .insert(target.clone());
 
         if added {
+            self.note_place(source);
             self.shape_dependencies
                 .entry(target.clone())
                 .or_default()
@@ -358,7 +444,11 @@ impl Graph {
                 .get(source)
                 .is_some_and(IndexSet::is_empty)
             {
-                self.shape_dependents.shift_remove(source);
+                match source.removal() {
+                    Removal::Shift => self.shape_dependents.shift_remove(source),
+                    Removal::Swap => self.shape_dependents.swap_remove(source),
+                };
+                self.forget_place(source);
             }
 
             if let Some(dependencies) = self.shape_dependencies.get_mut(target) {

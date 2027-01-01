@@ -54,14 +54,20 @@ impl Runtime {
         self.read_bound(name, scope)
             .or_else(|| self.read_deferred(name))
             .or_else(|| ParameterDefault::from_name(name).map(|literal| literal.value()))
-            .ok_or_else(|| Error::not_defined(name))
+            .ok_or_else(|| self.miss(name))
     }
 
     pub(crate) fn read_word(&mut self, word: &str, scope: &Scope) -> Value {
-        self.read_bound(word, scope).unwrap_or_else(|| {
+        self.bound_word(word, scope)
+            .unwrap_or_else(|| Value::String(word.to_string()))
+    }
+
+    pub(crate) fn bound_word(&mut self, word: &str, scope: &Scope) -> Option<Value> {
+        let bound = self.read_bound(word, scope);
+        if bound.is_none() {
             self.track(&NodeKey::variable(word));
-            Value::String(word.to_string())
-        })
+        }
+        bound
     }
 
     fn read_bound(&mut self, name: &str, scope: &Scope) -> Option<Value> {
@@ -90,22 +96,19 @@ impl Runtime {
     }
 
     pub(crate) fn read_missing_identifier(&mut self, name: &str) -> Result<Value> {
-        self.read_deferred(name)
-            .ok_or_else(|| Error::not_defined(name))
+        self.read_deferred(name).ok_or_else(|| self.miss(name))
+    }
+
+    fn miss(&mut self, name: &str) -> Error {
+        self.tracking.note_missing(name);
+        Error::not_defined(name)
     }
 
     fn read_deferred(&mut self, name: &str) -> Option<Value> {
         let key = NodeKey::variable(name);
         // Only prior dependents may defer a deleted name in later cascades.
-        let deferred = self.deleted.contains(&key)
-            || self.stack.is_draining()
-                && self.graph.retrieve(&key).is_some_and(|node| {
-                    node.kind == NodeKind::Pending
-                        && node
-                            .dependents
-                            .iter()
-                            .any(|dependent| self.stack.is_running(dependent))
-                });
+        let deferred =
+            self.deleted.contains(&key) || self.stack.is_draining() && self.waits_for_name(&key);
 
         if deferred {
             self.track(&key);
@@ -114,6 +117,16 @@ impl Runtime {
         }
 
         None
+    }
+
+    pub(crate) fn waits_for_name(&self, key: &NodeKey) -> bool {
+        self.graph.retrieve(key).is_some_and(|node| {
+            node.kind == NodeKind::Pending
+                && node
+                    .dependents
+                    .iter()
+                    .any(|dependent| self.stack.is_running(dependent))
+        })
     }
 
     pub(crate) fn read_class_ref(&mut self, name: &str, scope: &mut Scope) -> Result<Value> {

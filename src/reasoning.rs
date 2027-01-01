@@ -36,6 +36,7 @@ pub enum Stage {
     Nearest,
     Farthest,
     Siblings,
+    Ways,
 }
 
 impl Stage {
@@ -71,7 +72,8 @@ impl Stage {
             | Stage::Frontier
             | Stage::Nearest
             | Stage::Farthest
-            | Stage::Siblings => None,
+            | Stage::Siblings
+            | Stage::Ways => None,
         }
     }
 
@@ -96,7 +98,8 @@ impl Stage {
             | Stage::Frontier
             | Stage::Nearest
             | Stage::Farthest
-            | Stage::Siblings => None,
+            | Stage::Siblings
+            | Stage::Ways => None,
         }
     }
 
@@ -123,6 +126,7 @@ impl Stage {
             Stage::Nearest => "nearest",
             Stage::Farthest => "farthest",
             Stage::Siblings => "siblings",
+            Stage::Ways => "ways",
         }
     }
 }
@@ -378,7 +382,8 @@ impl Runtime {
             | Stage::Edges
             | Stage::Indegrees
             | Stage::Distances
-            | Stage::Entries => selection,
+            | Stage::Entries
+            | Stage::Ways => selection,
         })
     }
 
@@ -406,7 +411,8 @@ impl Runtime {
             | Stage::Edges
             | Stage::Indegrees
             | Stage::Distances
-            | Stage::Entries => ranked,
+            | Stage::Entries
+            | Stage::Ways => ranked,
         })
     }
 

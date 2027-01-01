@@ -31,8 +31,8 @@ struct Place {
 #[derive(Debug, Clone)]
 pub struct When {
     condition: Arc<Expr>,
-    prepared: Arc<Expr>,
-    body: Arc<[Stmt]>,
+    pub(crate) prepared: Arc<Expr>,
+    pub(crate) body: Arc<[Stmt]>,
     class: Option<Arc<str>>,
     status: Status,
     place: Option<Place>,

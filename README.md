@@ -122,6 +122,7 @@ force. That gives a program the vocabulary of logic:
 | A definite description, "the x such that" | `the p in Product: p.code == 7` |
 | A derivation | `why socrates.mortal` |
 | A hypothesis | `suppose outside = 15: heater` |
+| An abduction, "what would make it so" | `loan.approved \|> ways` |
 
 Nucleoid is not Prolog, though. Prolog answers a query by searching backwards
 from it, unifying terms and backtracking out of dead ends. Nucleoid works
@@ -130,7 +131,9 @@ a change re-evaluates whatever depends on it. Asking for a value only reads it.
 There is no unification, and a rule computes in one direction and never solves
 for its inputs. A program searches only where it says so:
 `solve price in [9, 12, 28, 35]: profit >= 900` tries the prices in order and
-keeps the first that meets the goal.
+keeps the first that meets the goal. `loan.approved |> ways` asks the rules
+backwards: it lists the conditions that the goal still needs, such as
+`loan.income>5000`, and changes nothing.
 
 ## Quick start
 

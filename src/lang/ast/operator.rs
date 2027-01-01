@@ -236,7 +236,7 @@ impl Runtime {
         }
     }
 
-    fn membership(
+    pub(crate) fn membership(
         &mut self,
         operator: BinaryOp,
         item: &Value,

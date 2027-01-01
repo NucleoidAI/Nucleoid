@@ -25,6 +25,9 @@ pub(crate) struct Savepoint {
     deleted: IndexSet<NodeKey>,
 }
 
+#[derive(Debug)]
+pub(crate) struct Recorded(IndexSet<Slot>);
+
 /// An undo log for one `run`. Everything a statement touches is recorded so an
 /// exception leaves the state exactly as it was before the run started.
 ///
@@ -151,6 +154,15 @@ impl Transaction {
                 None => self.versions.remove(key),
             };
         }
+    }
+
+    #[must_use]
+    pub(crate) fn take_recorded(&mut self) -> Recorded {
+        Recorded(std::mem::take(&mut self.recorded))
+    }
+
+    pub(crate) fn restore_recorded(&mut self, recorded: Recorded) {
+        self.recorded = recorded.0;
     }
 
     #[must_use]
@@ -384,6 +396,11 @@ impl Runtime {
         }
     }
 
+    #[must_use]
+    pub(crate) fn has_changed_since(&self, savepoint: &Savepoint) -> bool {
+        self.transaction.len() > savepoint.mark
+    }
+
     pub(crate) fn rollback_to(&mut self, savepoint: Savepoint) {
         let mut stack = savepoint.stack;
         stack.keep_count_of(&self.stack);
@@ -405,6 +422,10 @@ impl Runtime {
 
     pub(crate) fn rollback_hypothesis(&mut self, savepoint: Savepoint) {
         self.transaction.end_hypothesis(savepoint.mark);
+        self.rollback_wholly(savepoint);
+    }
+
+    pub(crate) fn rollback_wholly(&mut self, savepoint: Savepoint) {
         self.restore(savepoint.mark, *savepoint.stack, savepoint.deleted);
     }
 }

@@ -280,7 +280,7 @@ fn only_the_new_cases_hold_a_suite_and_they_run_every_assertion() {
         assert_eq!(matching, 1, "{title}");
     }
     assert_eq!((written, assertions), (6, 4));
-    assert_eq!(cases, 1913);
+    assert_eq!(cases, 1922);
 }
 
 #[test]
@@ -1752,6 +1752,76 @@ fn an_object_is_new_only_when_the_suite_made_it() {
             && error.ends_with(".x' while together computes its values"),
         "{error}"
     );
+}
+
+fn property_of_a_new_object(error: &str) -> Option<&str> {
+    let name = error.strip_prefix("TypeError: Cannot change 'obj:")?;
+    let name = name.strip_suffix("' while together computes its values")?;
+    let (number, property) = name.split_once('.')?;
+    number.parse::<u64>().is_ok().then_some(property)
+}
+
+#[test]
+fn a_new_instance_goes_by_the_property_that_a_function_gives_it() {
+    let classes = "class A
+class Place(this.city)
+class Home(this.city) extends Place
+class Built(city):
+    this.city = city
+class Ruled(this.city)
+$Ruled.far = $Ruled.city > 3
+if $Ruled.far: $Ruled.road = 1
+def make(v): return Place(v)
+";
+    let failed = |body: &str| {
+        let function = format!("def f(o):\n{}\n", indented(body, 4));
+        failure(&format!("{classes}{function}{}", event(&["x = f({})"])))
+    };
+    for body in [
+        "o.p = A()",
+        "o.p = Place()",
+        "o.p = Place(1)",
+        "o.p = Place(city=1)",
+        "o.p = new Place(1)",
+        "o.p = Place.from({city: 1})",
+        "o.p := Place(1)",
+        "o.p = Home(1)",
+        "o.p = Built(1)",
+        "o.p = Ruled(5)",
+        "if true: o.p = Place(1)",
+        "if false: o.p = 1\nelse: o.p = Place(1)",
+        "repeat 1: o.p = Place(1)",
+        "try: o.p = Place(1)\ncatch e: pass",
+        "o.x = 1\no.p = Place(1)",
+        "o.q = {r: 1}\no.q.p = Place(1)",
+        "o.p = Place(1)\no.q = Place(2)",
+    ] {
+        let error = failed(body);
+        assert_eq!(
+            property_of_a_new_object(&error),
+            Some("p"),
+            "{body}\n{error}"
+        );
+    }
+    for body in [
+        "o.p = o.x ? 1 : Place(1)",
+        "o.p = make(1)",
+        "o.p = [Place(1)]",
+        "o.p = {q: Place(1)}",
+        "o.p = Place.findOrCreate({city: 1})",
+        "home = Place(1)\no.p = home",
+    ] {
+        assert_eq!(failed(body), moved("Place"), "{body}");
+    }
+    let told = "class Address(this.street)
+def fill(o): o.address = Address(\"Main\")
+def kind(e): return e.message.includes(\"Address\") ? \"class\" : \"property\"
+try:
+    together:
+        a = fill({})
+catch e: r = kind(e)
+r";
+    assert_eq!(evaluate(told), json!("property"));
 }
 
 #[test]

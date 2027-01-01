@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::mem;
 use std::sync::Arc;
 
-use super::{MAX_PROPAGATION, Stack};
+use super::Stack;
 use crate::error::{Error, Result};
 use crate::graph::NodeKey;
 use crate::nuc::Nuc;
@@ -150,7 +150,8 @@ impl Runtime {
 
     pub(super) fn count_reevaluation(&mut self) -> Result<()> {
         self.stack.events.reevaluations += 1;
-        if self.stack.events.reevaluations > MAX_PROPAGATION {
+        if self.stack.events.reevaluations > self.inquiries.propagation_limit() {
+            self.inquiries.note_run_away();
             return Err(Error::type_error("Propagation did not settle"));
         }
         Ok(())

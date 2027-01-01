@@ -14002,6 +14002,349 @@ t.promote(bob)
   one example each in `FEATURES.md` and `docs/examples.md` specify the
   executable behavior. `tests/maximize_statements.rs` executes the rest.
 
+## Backward chaining goal queries
+
+- [NUC 282](docs/nuc-0282.md) adds the contextual pipeline stage `GOAL |> ways`.
+  It chains backward: it starts from a conclusion, finds the rules that conclude
+  it, takes their conditions as subgoals and tries the alternatives, until it
+  reaches facts. Its value is the list of the ways to make `GOAL` hold, and each
+  way is the list of the conditions that are still missing, as text. With
+  `every Loan.eligible = .income > 5000 and not .defaulted`,
+  `every Loan.approved = .eligible or .guarantor` and
+  `loan = Loan(4000, true, false)`, the query `loan.approved |> ways` gives
+  `[["loan.income>5000","!loan.defaulted"],["loan.guarantor"]]`. No token,
+  keyword or error type is added, and `ways` stays an ordinary identifier.
+- **The accepted reading first.** Every input first runs the parse sequence of
+  the accepted revision exactly as before, through the retry of [Sibling steps
+  of reasoning selections](#sibling-steps-of-reasoning-selections). Only when
+  all of it fails, and a stage parser met `ways` directly after `|>`, the
+  sequence is repeated once from the original tokens with the stages
+  `intermediates`, `junctions`, `frontier`, `nearest`, `farthest`, `siblings`
+  and `ways`. When that fails too, the input keeps the error it had.
+  Interpolations inherit the reading, and mustache groups keep their own
+  grammar. The stage takes no argument, ends its pipeline and has neither a
+  prefix nor a call form.
+- **The result.** `[[]]` is one way with nothing missing: the goal holds. `[]`
+  means that the query finds no way. The ways stand in the order in which the
+  expression and the rules give the alternatives, and the conditions of a way in
+  the order in which they are evaluated.
+- **The goal** is the operand of `|>`, as for every stage: comparisons, `not`,
+  `and` and `or` belong to it, while a quantifier, `??`, `C ? A : B` and
+  `A if C else B` need parentheses, as in `(all p in Person: p.entry) |> ways`.
+  Without them the stage belongs to the condition of the quantifier, and since a
+  list counts as true, `any k in C: k.p > 3 |> ways` is `true` as soon as `C`
+  has a member. The goal is judged as a declaration of it settles. So with
+  `x = null` neither `x > 5` nor `not (x > 5)` holds, and `x == null |> ways`
+  gives `[]`, because `y = x == null` never settles at `true`.
+- **The query changes nothing.** It runs in a hypothetical world, as the body of
+  [`suppose`](#hypotheticals) does, also when the goal or a rule calls a
+  function that assigns facts or creates instances.
+- **The promise.** Change facts that the conditions of one way rest on, in any
+  order, until all of them hold, and change no other fact. Then the goal holds.
+  A fact is a variable or a property, and to change it is to give it another
+  value, not to delete it, nor to replace or remove an object that a path goes
+  through, nor to put an object or another function in the place of a text, a
+  number, a truth value or a function, nor to give an instance the `id` of
+  another one. A condition rests on the facts that its value follows from:
+  through the rules of what it reads, and through the standing `if` statements
+  and the event rules that can assign it. A value that such a statement
+  concluded may be stated too. Some conditions rest on every property or every
+  fact, as **Held conditions** below says. A condition holds when a declaration
+  of its text is true, and `x==null` on a variable or property holds when it is
+  unknown. A name that does not exist yet has to be defined before a statement
+  reads it: with `open = false` and `big = open and n > 3`, `big` gives
+  `[["open","n>3"]]`, and `n` comes first. The first five entries under
+  **Exceptions** are the exceptions to this promise.
+- **Rules.** The query works a variable or property back through its live
+  declaration, `x = EXPR`, `o.p = EXPR`, `every C.p = EXPR` or `this.p = EXPR`
+  in a constructor. A rule that used a local name is not live, since the name is
+  gone when the rule runs again: a parameter of a constructor, function or
+  method, the variable of a loop, the name that a `catch` binds, or `this`,
+  except in the rule of a property of `this`. Nor is a rule that asks a query
+  itself. A rule that may read a changeable fact silently is not live either,
+  since a change of that fact does not run it again. `.value`, `:=`, `??:=`,
+  `&&:=`, `together`, `suppose`, `solve`, `maximize`, `minimize`, constructors,
+  a loop over the entries of an object, a comparison by contents in which an
+  object without a class or two instances with the same `id` take part, and a
+  `try` that catches the error of a missing name read silently, also in a
+  function that the rule calls and in a branch that has not run. `includes`,
+  `contains`, `indexOf`, `lastIndexOf`, `distinct`, `mode`, `all equal`,
+  `all distinct` and `in` with a list or a class compare by contents, and so
+  does `clusters` with a key function. A function that `clusters` takes by name
+  counts as one. `.value` in the text of a goal, of a rule or of the condition
+  of an `if` is a constant: the value that was there when it was declared. A
+  stated value is a fact, and the query names it, as it does with a rule that is
+  not live. A rule whose expression gives nothing to work through is asked by
+  its own name too: with `every Shop.profit = .revenue - .cost`, the goal
+  `shop.profit > 900` gives `[["shop.profit>900"]]`. It solves no equation.
+  An expression that runs a function more than once, also one that it passes by
+  name, is not worked through when the function assigns a variable, since a
+  later call can read back what an earlier one assigned. The same holds when the
+  assignment runs a statement that changes what the expression reads, and while
+  another statement assigns the variable that the function reads back. A goal is
+  one condition as a whole while the condition or a value of a standing `if`, an
+  event rule or a rule, or a function that is called there, mentions a variable
+  or property that the goal assigns, by its name or an index, or the population
+  of a class of which it creates an object, and while such a class has a
+  class-level `if` or event rule. Once that statement reads the fact, perhaps
+  only after a way is met, the goal starts it, and a `null` that its condition
+  reads makes the goal unknown.
+- **Standing `if` statements** that assign the variable or property in a branch
+  are worked back through their conditions, with `else if`, `else`, nested `if`
+  and class-level statements for the instance at hand. The last assignment of a
+  branch counts. A branch that may assign the same fact in another way is not
+  worked through: in a loop, a block, a `together`, `try` or `defer` suite, with
+  `??:=` or `&&:=`, by a list pattern, as an unknown of `solve`, `maximize` or
+  `minimize`, as the target of a `suppose`, by a `def` or `class` of its name,
+  or in a function that it calls. The query still knows that the branch assigns
+  it: with `rush = false`, `size = 0` and
+  `if rush: solve size in [1, 9]: size > 3`, the goal `rush and size < 3` gives
+  `[["rush","size<3"]]`. Not worked through either is a statement that used a
+  local name, one with a `return` in a branch, one whose condition calls a
+  function that assigns the fact, one whose condition or assigned value may read
+  a changeable fact silently, one whose target is found by a comparison that
+  reads the contents of objects, and one whose own assignment has changed its
+  condition, while the branch that it selects now has not run. The condition on
+  the assigned property itself is an alternative only when it holds now, when no
+  such statement can make it hold, or when the whole query finds no way
+  otherwise. A way through a statement with nothing missing is no way, since
+  that statement has run already.
+- **Event rules.** The suite of an [event rule](#event-rules) runs once when
+  its condition turns true, and what it assigns may change again while the
+  condition holds. So the query does not work back through an event rule, but
+  it knows what the suite can assign: with `stock = 10`, `paid = false` and
+  `when paid: stock -= 1`, the goal `paid and stock == 10` gives
+  `[["paid","stock==10"]]`. Event rules act after the laws, so they have the
+  last word on a fact that both assign. What an event rule does only after a
+  goal has its value does not count for this goal.
+- **Alternatives.** "Known" means that a value can be read: a variable or
+  property is not `null`, and a computed value reads nothing that is unknown:
+
+  | Expression | It holds when | It fails when |
+  | --- | --- | --- |
+  | `a or b` | `a` holds, or `a` is known and `b` holds | both fail |
+  | `a and b` | both hold | `a` fails, or `a` is known and `b` fails |
+  | `not a` | `a` fails | `a` holds |
+  | `c ? a : b` | `c` and `a` hold, or `c` fails and `b` holds | `c` holds and `a` fails, or `c` and `b` fail |
+  | `a ?? b` | `a` holds, or `a` is null and `b` holds | `a` fails, or `a` is null and `b` fails |
+  | `any m in M: p` | as `or` over the members | `p` fails for every member |
+  | `all m in M: p` | `p` holds for every member | as `and` over the members |
+  | `none m in M: p` | where `any` fails | where `any` holds |
+
+  A comparison or membership with a constant is worked back through the rule of
+  its other operand and into both branches of a conditional, `??`, `and` and
+  `or`: with `grade = "A" if score >= 700 else "B"`, `grade == "A"` gives
+  `[["score>=700"]]`. A bare word that names nothing counts as its text, and
+  `throw` gives no value, so a test of either is decided on the spot: with
+  `answer is True if flag else False`, `answer != "True"` gives `[["!flag"]]`
+  while `flag` holds. Every other form is one condition as it stands: a call,
+  arithmetic, an index, a version, a reasoning expression, a comparison of two
+  values that can both change, and the other quantifiers and descriptions. The
+  members are those that the collection holds now.
+- **Unknown values** count as they do at run time. In the goal, a declaration
+  and an assigned value, a `null` that is read makes the whole value unknown, so
+  an unknown fact that is read before its alternative is asked for: with
+  `loan.income = null`, `every Loan.approved = .income > 5000 or .guarantor`
+  gives `[["loan.income>5000"],["loan.income!=null","loan.guarantor"]]`. A name
+  that does not exist yet is asked for with `!==null`, as in `n!==null`. An
+  unknown item of a list counts in the same way: with `cap = 5`,
+  `xs = [3, null]` and `ys = [null, 3]`, `any x in xs: x > cap` gives
+  `[["cap<3"]]`, and `any x in ys: x > cap` is one condition as it stands. In
+  the condition of a class-level `if`, `null` counts as false, and the statement
+  stands aside while the condition reads something undefined. In the condition
+  of any other `if`, the plain value counts. A computed value that may be `null`
+  by itself, as `find` without a match is, is asked not to be `null` where a
+  rule has to read it, also beside `<` or `>`, since `null < 120` is true for a
+  computed `null`. An index counts as computed. A calculation over a value that
+  may be missing, such as `xs[0] + 1`, is asked not to be `null` there too,
+  since it has no value then, and a membership asks for its list. Where a
+  computed value only has to be known, its condition names the outcome that
+  leads on, because a `null` of its own is an outcome too: with
+  `def f(v): return v == 3 ? v : null` and `n = 6`, `f(n) > 2 or n == 9` gives
+  `[["f(n)>2"],["f(n)<=2","n==9"]]`. It is left out where another condition of
+  the way evaluates the same value.
+- **Held conditions.** A condition that holds is left out as long as the way
+  moves nothing that it rests on. It rests on every fact that it reads, also
+  silently and in the functions and constructors that it calls, and on the
+  definitions of these functions and classes. When these functions assign facts,
+  also in a supposed world, it rests on what the statements read that then run
+  as well. Otherwise it is worked back like a missing one, or listed: with
+  `room = 30`, `room > 18 and room < 25` gives `[["room>18","room<25"]]`. A
+  condition that can come to read something else than it reads now rests on all
+  of it. One that reads an object as a whole or by a computed key rests on every
+  property there is, also on one that an object does not have yet, since its
+  reference may lead to another object later. The text of an object,
+  `Object.values(o)`, `{ ...o }`, a loop over the entries and a comparison by
+  contents read it as a whole. An instance under its own name counts only with
+  its own properties, unless its text or a comparison may lead on to other
+  objects. A call of a function that data holds rests on what each function
+  reads that it can find there: those in the lists and properties that the call
+  reads, and those that any object holds under the called name. A question about
+  the rules, `why`, `affects` or `model`, rests on every fact. With
+  `shop = { tea: 3, milk: 2 }`,
+  `Object.values(shop).sum() > 9 and shop.milk < 4` gives
+  `[["Object.values(shop).sum()>9","shop.milk<4"]]`. An alternative that a later
+  change of the same way would take back is dropped. A member of `any`, `all` or
+  `none` that could be kept in more than one way is one condition as a whole,
+  `!(a.sum>cap&&a.paid)`, or `(a.sum>cap&&a.paid)!=null` where `any` only passes
+  over it, unless a rule or statement reads the property that it assigns from
+  other members. So is each member whose part does not hold yet when one
+  quantifier has more than three of them. When the way moves the reference or
+  the list through which a condition was reached, the condition stands as the
+  rule states it: with `every Order.gold = .customer.vip`,
+  `o.customer == d and o.gold` gives `[["o.customer==d","o.customer.vip"]]`.
+- **The shortest list.** A way whose conditions exclude each other, such as
+  `x>5` and `x<3`, is dropped. So is a condition that another one of its way
+  implies for the same expression, such as `x>3` beside `x>5`, and a way that
+  asks for everything that another way asks for. A value is not compared with
+  itself where that says nothing: `b.day>=b.day` is dropped beside
+  `a.day>=b.day`, and a way with `b.day<b.day` or `b.day!=b.day` is no way.
+  `x==y` and `y==x` are the same condition.
+- **The text of a condition** is canonical source, as the `rule` of a step is,
+  and can be evaluated where the query stands. The false side of a comparison
+  uses the opposite operator, `x<=5`, a truth test uses `!`, the fact stands on
+  the left, `x>5` for `5 < x`, and membership stands in parentheses,
+  `(order.status in ["new","open"])`. Receivers, binders, parameters and other
+  local names are replaced by what they stand for. A function in the text keeps
+  its own parameters and sees the variables, not the local names around it, and
+  a parameter that would hide the name of an object gets a number, as in
+  `Order.some((o2)=>o2.day<o.day)`. An instance is called by its own name while
+  that name holds it and the way leaves it there, and otherwise by its place in
+  its class, `Loan[0]`. An object without a class is called by the place that
+  holds it, `config`, `book.bob` or `rows[1][0]`, and of several places by the
+  one through which the rule reached it: with
+  `items = [{ name: "pen" }, { name: "book" }]`, `index = 1` and
+  `pick = items[index].name`, `pick != "book"` gives
+  `[["items[1].name!=\"book\""]]`. An object that a rule or an `if` makes has no
+  such place. There, and when a `null` is read on the way to an object, the
+  reference stands as the rule states it, and a quantifier over such members is
+  one condition. No text names an instance that a call creates while the query
+  runs; the call stands for it. The same query gives the same text each time. A
+  function with a block body prints as `function()` and cannot be read back. A
+  condition can name something that does not exist yet or was deleted. Declared
+  as it stands, it then raises `ReferenceError` until the name is assigned.
+- **Undefined names and circles.** An undefined property inside a rule is a
+  missing condition. An undefined name in the goal raises `ReferenceError`,
+  unless a standing statement may assign it: with `cold = 20` and
+  `if cold < 10: heater = true`, `heater |> ways` gives `[["cold<10"]]` before
+  `heater` ever existed. Until then no test of it holds, so `not heater` gives
+  `[["!heater"]]`. Statements may conclude each other's conditions. The query
+  finds the ways into such a circle from outside and ends: with `if a: b = true`
+  and `if b: a = true`, `a` gives `[["b"]]`.
+- **Reactivity.** A declaration of a query, `missing = loan.approved |> ways`,
+  depends on the facts that its answer rests on, read silently or not, the rules
+  and standing statements that can assign them, the functions and classes that
+  it calls or hands on, also in data, the populations and lists that it visits,
+  the properties that join or leave an object that it reads as a whole, the
+  names and places by which it calls objects, and, for a goal that assigns facts
+  or creates objects, also in a supposed world, the statements that mention
+  these or that it starts. So it follows a changed fact, a new, replaced or
+  deleted rule, a new definition, and an instance that joins or leaves. Its
+  value is always the one that the same query gives when it is asked anew, apart
+  from a `.value` in its own text, from a goal that reads the query's own answer
+  and from the fifth entry under **Exceptions**. It works in class-level rules,
+  functions, callbacks and the worlds of `suppose` and `solve`.
+- **Stored answers.** After a change, a stored query is answered last, when the
+  rules and statements that do not wait for it have run. A statement that acts
+  on the answer runs then, and the query is answered again when that changes
+  what it rests on. Event rules are tested after the answer, and what their
+  suites change is answered again. An answer never rests on itself: a condition
+  that reads it is left out where the statement that reads it can change what
+  the answer rests on, and through a rule such a circle raises
+  `TypeError("Circular Dependency")`. While a query runs, the stored queries of
+  the model keep their answers. A goal that changes what such a query rests on,
+  if only in a supposed world, and also reads its answer is not judged, but is
+  one condition as it stands. So is a goal that changes what its own stored
+  answer rests on, which includes a variable of its function that a statement
+  acting on the answer assigns too.
+- **Errors.** `TypeError("ways is not an operation")` when a local, parameter,
+  variable, function or class named `ways` is in scope, before the goal is read.
+  `TypeError("Cannot explain <source>")` when the goal is a reasoning pipeline
+  or `model`, and when a stage follows: `why x |> ways` names `x|>why`, and
+  `x |> ways |> nodes` names `x|>ways`. An error of the goal itself is raised.
+  An error in a rule behind it is not, and the condition is asked as it stands.
+- **Limits.** The value has at most 1,000 ways, and one query tries at most
+  10,000,000 combinations. Up to three members of `none` and `all` that have to
+  change multiply their alternatives, and so do the separate parts of a goal and
+  objects that read each other in a circle. More raise
+  `TypeError("ways lists at most 1000 ways")` and
+  `TypeError("ways tries at most 10000000 combinations")`. At most 4 queries
+  stand inside each other, and a fifth raises
+  `TypeError("ways asks at most 4 queries inside each other")`. A goal that
+  assigns facts is run as a declaration of it would be, and when that does not
+  settle, the query raises `TypeError("Propagation did not settle")` too. So
+  does a change, or one round of event rules, that would answer one stored query
+  more than 1,000 times. A condition behind the goal whose changes do not settle
+  is asked as it stands, and after the first one a query runs at most 1,000
+  statements for another. Every rule and every member that the query visits
+  spends steps of `--max-steps`.
+- **Exceptions.** [Limits and
+  exceptions](docs/nuc-0282.md#limits-and-exceptions) gives a program for each:
+  - A circle in which a way states a value that an `if` or an event rule
+    concludes from the very fact that the way leads to: meeting the way may fail
+    when that fact is changed as well.
+  - What a function assigns is known where it is called by name, passed by name
+    or written in place, but not where a list or a property holds it.
+  - A statement that acts on the answer of a stored query does not run for a
+    goal that changes what the query rests on. A `null` that it would read is
+    not seen. Neither is one that would decide the answer on which it acts, nor
+    one that a statement reads because of what it assigns, nor one in an `if`
+    that asks a query itself, but only once a way is met. A declaration of the
+    goal is one more statement and can change such an answer itself.
+  - A way that gives an object a new property keeps a condition that reads all
+    properties of that object, but not where a reference leads to the object
+    only later: with `shop = { tea: 3 }` and `spare = null`,
+    `Object.keys(shop).length < 2 and spare.nuts == 5` gives
+    `[["spare.nuts==5"]]`, and `spare = shop` meets it in vain.
+  - Whether a comparison reads the contents of objects is judged by the objects
+    that stand in it now. The query does not see that a rule may put another one
+    there: with `class Box(this.id, this.size)`, `small = Box(1, 3)`,
+    `big = Box(2, 5)`, `order = { id: 2, size: 5 }`, `own = false` and
+    `pick = own ? order : small`, the goal `pick in [big] and big.size > 7`
+    gives `[["own","big.size>7"]]`, and `big.size = 8` makes `order` and `big`
+    differ. A stored query can miss a change behind such a comparison. Nor does
+    the query count that `x.p+` and `x.p*` compare the lists inside a list by
+    their contents.
+  - Deleting a property meets `!x.p` and `x.p!=5`, but a rule that hands the
+    property on leaves its own value unknown then. A class-level `if` stands
+    aside while a function or the test of a list in its condition reads a
+    property that an object lacks, and the way does not ask for that property.
+  - A rule may refuse a listed condition with `throw`.
+  - The list leaves out what only a race of several statements for one property
+    reaches, or only one order of the changes; the direct statement of a
+    property that an `if` can assign, while the `if` gives a way; at times an
+    alternative that leads through such an `if`, when another condition names
+    the property as well; a statement that is not worked through, when the
+    property also has a live rule; a fact that would have to become or stay
+    unknown, except where a rule asks for `null`; a calculation that would have
+    to be without a value; a reference, an index or a key that would have to
+    point elsewhere, unless the goal names it; and an instance that would have
+    to be created or removed.
+  - An object that a rule makes is not looked through, since a rule on its
+    property does not run again for the next object.
+  - Only conditions on the same expression are compared. A way with `x==1` and
+    `x+1==5` is listed, although nothing can meet it, and an `if` with this
+    condition counts as one that can assign the property.
+  - A held condition that the way itself moves is asked for, also where the
+    statement that needs it runs before the move.
+  - A computed value that has to be readable is asked not to be `null` where its
+    outcome is not followed, although a computed `null` would do.
+  - A rule that reads its own earlier value is asked by its own name, and only
+    when nothing else gives a way.
+  - Conclusions that influence each other may only be restated.
+  - A constructor reads silently as a whole, although some of what it reads does
+    run the rule again.
+  - The opposite of `x>5` is stated as `x<=5`, which a value that cannot be
+    compared does not meet.
+- The six specification cases beginning
+  `Nucleoid lists the ways to a conclusion and reaches it by meeting one of them`
+  through
+  `Nucleoid tells a goal that holds from one without a way and lists a held condition that is moved`,
+  the reference case
+  `Nucleoid asks its rules backwards and confirms a way in another world`, and
+  one example each in `FEATURES.md` and `docs/examples.md` specify the
+  executable behavior. `tests/goal_ways.rs` executes the rest.
+
 ## Theorem statements
 
 - [NUC 287](docs/nuc-0287.md) adds the statement
@@ -14018,8 +14361,8 @@ t.promote(bob)
 - **The accepted reading first.** Every input first runs the whole parse
   sequence of the accepted revision exactly as before: the base pass, the
   stage retries that read the reasoning stages `intermediates`,
-  `junctions`, `frontier`, `nearest` with `farthest`, and `siblings`, and the
-  run of
+  `junctions`, `frontier`, `nearest` with `farthest`, `siblings` and `ways`,
+  and the run of
   [If-then-else statements and expressions](#if-then-else-statements-and-expressions)
   that reads the word `then`, with every run, retry pass, probe and
   tentative statement they hold. Only when all of them fail, and the tokens
@@ -43451,6 +43794,105 @@ catch: assert: error, "TypeError: theorem counted is not a proposition"
 theorem two_items: Item.length == 2
 Item.length
 # return: 2
+---
+# Nucleoid lists the ways to a conclusion and reaches it by meeting one of them
+
+class Order(paid, stock, urgent):
+    this.paid = paid
+    this.stock = stock
+    this.urgent = urgent
+$Order.ready = $Order.paid and $Order.stock > 0
+$Order.ships = $Order.ready or $Order.urgent
+order = Order(true, 0, false)
+assert: order.ships |> ways, [["order.stock>0"], ["order.urgent"]]
+order.paid = false
+assert: order.ships |> ways, [["order.paid", "order.stock>0"], ["order.urgent"]]
+order.urgent = true
+[order.ships, order.ships |> ways]
+# return: [true,[[]]]
+---
+# Nucleoid asks every member of a population or any one of them
+
+class Door(locked, guarded):
+    this.locked = locked
+    this.guarded = guarded
+$Door.safe = $Door.locked or $Door.guarded
+front = Door(false, false)
+back = Door(true, false)
+assert: (all d in Door: d.safe) |> ways, [["front.locked"], ["front.guarded"]]
+assert: (any d in Door: not d.safe) |> ways, [[]]
+front.guarded = true
+assert: (all d in Door: d.safe) |> ways, [[]]
+(any d in Door: not d.safe) |> ways
+# return: [["!front.guarded"],["!back.locked"]]
+---
+# Nucleoid works back through standing conditions and their alternatives
+
+class Press(heat, worn):
+    this.heat = heat
+    this.worn = worn
+if $Press.heat > 90:
+    $Press.mode = "stopped"
+else if $Press.worn:
+    $Press.mode = "slow"
+else:
+    $Press.mode = "full"
+if $Press.mode == "stopped": $Press.alarm = true
+press = Press(70, false)
+assert: press.alarm |> ways, [["press.heat>90"]]
+assert: press.mode == "slow" |> ways, [["press.worn"]]
+press.heat = 95
+assert: press.alarm |> ways, [[]]
+press.mode == "slow" |> ways
+# return: [["press.heat<=90","press.worn"]]
+---
+# Nucleoid asks for an unknown fact that is read before its alternative
+
+class Patient(fever, tested):
+    this.fever = fever
+    this.tested = tested
+$Patient.flu = $Patient.fever > 38 or $Patient.tested
+ann = Patient(null, true)
+assert: ann.flu, null
+assert: ann.flu |> ways, [["ann.fever!=null"]]
+ann.tested = false
+assert: ann.flu |> ways, [["ann.fever>38"], ["ann.fever!=null", "ann.tested"]]
+ann.fever = 37
+assert: ann.flu |> ways, [["ann.fever>38"], ["ann.tested"]]
+ann.tested = true
+ann.flu
+# return: true
+---
+# Nucleoid keeps a stored goal query current as facts, instances and rules arrive
+
+class Server(up, spare):
+    this.up = up
+    this.spare = spare
+$Server.healthy = $Server.up
+web = Server(false, true)
+missing = (all s in Server: s.healthy) |> ways
+assert: missing, [["web.up"]]
+mail = Server(false, false)
+assert: missing, [["web.up", "mail.up"]]
+web.up = true
+assert: missing, [["mail.up"]]
+$Server.healthy = $Server.up or $Server.spare
+assert: missing, [["mail.up"], ["mail.spare"]]
+mail.spare = true
+missing
+# return: [[]]
+---
+# Nucleoid tells a goal that holds from one without a way and lists a held condition that is moved
+
+seats = 4
+rows = 3
+assert: seats > 3 |> ways, [[]]
+assert: seats > 5 and seats < 3 |> ways, []
+assert: seats > 5 and rows < 9 |> ways, [["seats>5"]]
+assert: seats > 5 and seats < 9 |> ways, [["seats>5", "seats<9"]]
+seats = 9
+seats > 5 and seats < 9 |> ways
+# return: [["seats>5","seats<9"]]
 ---
 # Nucleoid swaps two facts in one event under a rule that keeps them apart
 

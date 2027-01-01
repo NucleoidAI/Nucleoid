@@ -25,6 +25,7 @@ use crate::state::{Held, State};
 use crate::statement;
 use crate::transaction::Transaction;
 use crate::value::{ObjectId, Value};
+use crate::ways::Inquiries;
 
 use error_traces::ErrorTraces;
 use step_limit::StepUsage;
@@ -68,6 +69,7 @@ pub struct Runtime {
     traces: ErrorTraces,
     caught: Vec<Error>,
     pub(crate) held: Held,
+    pub(crate) inquiries: Inquiries,
 }
 
 impl Default for Runtime {
@@ -105,6 +107,7 @@ impl Runtime {
             traces: ErrorTraces::default(),
             caught: Vec::new(),
             held: Held::default(),
+            inquiries: Inquiries::default(),
         }
     }
 

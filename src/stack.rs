@@ -27,7 +27,7 @@ pub(crate) use fact::Fact;
 /// is not settling. The dependency graph is acyclic apart from cycles of fixed
 /// history anchors, which settle, but imperative rule bodies can feed changes
 /// back into earlier inputs.
-const MAX_PROPAGATION: usize = 100_000;
+pub(crate) const MAX_PROPAGATION: usize = 100_000;
 
 /// Which queued statements a statement waits for before it runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,6 +69,14 @@ impl Stack {
         }
     }
 
+    pub(crate) fn held(statement: NodeKey) -> Self {
+        Stack {
+            running: IndexSet::from([statement]),
+            draining: true,
+            ..Stack::default()
+        }
+    }
+
     #[must_use]
     pub fn is_draining(&self) -> bool {
         self.draining
@@ -76,6 +84,10 @@ impl Stack {
 
     pub(crate) fn is_running(&self, key: &NodeKey) -> bool {
         self.running.contains(key)
+    }
+
+    pub(crate) fn innermost(&self) -> Option<&NodeKey> {
+        self.running.last()
     }
 
     #[must_use]
@@ -161,9 +173,9 @@ impl Stack {
     /// Takes the earliest queued statement that waits for no queued work.
     fn ready(&mut self, graph: &Graph, wait: Wait) -> Option<NodeKey> {
         while let Some(Reverse((sequence, key))) = self.pending.pop() {
-            if let Some(node) = graph.retrieve(&key) {
-                if node.sequence != sequence {
-                    self.pending.push(Reverse((node.sequence, key)));
+            if let Some(turn) = graph.turn_of(&key) {
+                if turn != sequence {
+                    self.pending.push(Reverse((turn, key)));
                     continue;
                 }
             }
@@ -218,9 +230,13 @@ impl Runtime {
     /// Explicit assignments still trigger their rules. Inside a cascade, an
     /// unchanged value must not keep feedback rules waking each other.
     pub(crate) fn queue_change(&mut self, fact: Fact<'_>, changed: bool) {
-        if changed || !self.stack.is_draining() {
-            self.queue_readers(&fact.node(), fact);
+        if self.stack.is_draining() {
+            self.note_compared(fact);
+            if !changed {
+                return;
+            }
         }
+        self.queue_readers(&fact.node(), fact);
     }
 
     pub(crate) fn propagate_change(&mut self, fact: Fact<'_>, changed: bool) -> Result<()> {
@@ -248,6 +264,10 @@ impl Runtime {
     fn queue_readers(&mut self, key: &NodeKey, fact: Fact<'_>) {
         let readers = self.graph.dependents_in_order(key);
         self.enqueue_all(readers, fact);
+        if self.graph.has_assigners() {
+            self.note_assigned(key);
+            self.queue_shape_change(&ShapeKey::value_of(key), fact);
+        }
     }
 
     pub(crate) fn queue_shape_change(&mut self, source: &ShapeKey, fact: Fact<'_>) {
@@ -284,6 +304,7 @@ impl Runtime {
         let deleted = self.deleted.clone();
         self.stack.events.begin_drain();
         self.stack.draining = true;
+        self.inquiries.begin_rounds();
         let result = self.drain();
         self.stack.draining = false;
         self.deleted = deleted;
@@ -296,6 +317,10 @@ impl Runtime {
     }
 
     fn enqueue(&mut self, key: NodeKey, cause: Option<&Arc<Change>>) {
+        if self.keeps_its_answer(&key) {
+            self.tracking.note_kept(key);
+            return;
+        }
         if self.stack.is_running(&key) {
             return;
         }
@@ -310,7 +335,8 @@ impl Runtime {
         if kind == NodeKind::When {
             self.stack.await_test(sequence, key, cause);
         } else {
-            self.stack.push(sequence, key, cause);
+            let turn = self.graph.turn_of(&key).unwrap_or(sequence);
+            self.stack.push(turn, key, cause);
         }
     }
 
@@ -350,6 +376,7 @@ impl Runtime {
             return Ok(());
         };
         let instance = node.instance.clone();
+        let inquiry = self.inquiries.wake();
 
         let started = self.stack.running.insert(dependent.clone());
         debug_assert!(started);
@@ -361,9 +388,16 @@ impl Runtime {
         if let Some(instance) = &instance {
             self.instances.push(instance.clone());
         }
+        let had_null = self.null_read;
+        let aside = self.tracking.set_aside(dependent, instance.as_ref());
         let result = self.with_tracking(TrackingMode::Isolated, |runtime| {
             runtime.rerun(&mut nuc, &mut scope)
         });
+        self.tracking.resume(aside);
+        if self.null_read && !had_null {
+            self.null_read = self.tracking.hears_null_of(dependent);
+        }
+        self.inquiries.resume(inquiry);
         if instance.is_some() {
             let applied = self.instances.pop();
             debug_assert_eq!(applied, instance);

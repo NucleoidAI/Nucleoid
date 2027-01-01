@@ -2202,6 +2202,25 @@ shot = 4
 [shot, keeper, gap]
 # return: [4,4.75,0.75]
 ---
+# Nucleoid asks its rules backwards and confirms a way in another world
+
+class Door(powered):
+    this.powered = powered
+card = false
+code = 1
+$Door.opens = $Door.powered and (card or code == 7)
+vault = Door(true)
+plan = vault.opens |> ways
+assert: plan, [["card"], ["code==7"]]
+vault.powered = false
+assert: plan, [["vault.powered", "card"], ["vault.powered", "code==7"]]
+opened = suppose:
+    vault.powered = true
+    code = 7
+    vault.opens
+[opened, vault.opens]
+# return: [true,false]
+---
 # Nucleoid decides a theorem again whenever a standing branch runs
 
 limit = 3

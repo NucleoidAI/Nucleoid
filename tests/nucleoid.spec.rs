@@ -29273,6 +29273,141 @@ Item.length
 # return: 2"#);
 }
 
+/// Nucleoid lists the ways to a conclusion and reaches it by meeting one of them
+#[rustfmt::skip]
+#[test]
+fn lists_the_ways_to_a_conclusion_and_reaches_it_by_meeting_one_of_them() {
+    runner()("class Order(paid, stock, urgent):\n    this.paid = paid\n    this.stock = stock\n    this.urgent = urgent\n$Order.ready = $Order.paid and $Order.stock > 0\n$Order.ships = $Order.ready or $Order.urgent\norder = Order(true, 0, false)\nassert: order.ships |> ways, [[\"order.stock>0\"], [\"order.urgent\"]]\norder.paid = false\nassert: order.ships |> ways, [[\"order.paid\", \"order.stock>0\"], [\"order.urgent\"]]\norder.urgent = true\n[order.ships, order.ships |> ways]\n# return: [true,[[]]]");
+    let mut run = runner();
+    run(r#"class Order(paid, stock, urgent):
+    this.paid = paid
+    this.stock = stock
+    this.urgent = urgent"#);
+    run("$Order.ready = $Order.paid and $Order.stock > 0");
+    run("$Order.ships = $Order.ready or $Order.urgent");
+    run("order = Order(true, 0, false)");
+    assert_eq!(run("order.ships |> ways"), serde_json::json!([["order.stock>0"], ["order.urgent"]]));
+    run("order.paid = false");
+    assert_eq!(run("order.ships |> ways"), serde_json::json!([["order.paid", "order.stock>0"], ["order.urgent"]]));
+    run("order.urgent = true");
+    run(r#"[order.ships, order.ships |> ways]
+
+# return: [true,[[]]]"#);
+}
+
+/// Nucleoid asks every member of a population or any one of them
+#[rustfmt::skip]
+#[test]
+fn asks_every_member_of_a_population_or_any_one_of_them() {
+    runner()("class Door(locked, guarded):\n    this.locked = locked\n    this.guarded = guarded\n$Door.safe = $Door.locked or $Door.guarded\nfront = Door(false, false)\nback = Door(true, false)\nassert: (all d in Door: d.safe) |> ways, [[\"front.locked\"], [\"front.guarded\"]]\nassert: (any d in Door: not d.safe) |> ways, [[]]\nfront.guarded = true\nassert: (all d in Door: d.safe) |> ways, [[]]\n(any d in Door: not d.safe) |> ways\n# return: [[\"!front.guarded\"],[\"!back.locked\"]]");
+    let mut run = runner();
+    run(r#"class Door(locked, guarded):
+    this.locked = locked
+    this.guarded = guarded"#);
+    run("$Door.safe = $Door.locked or $Door.guarded");
+    run("front = Door(false, false)");
+    run("back = Door(true, false)");
+    assert_eq!(run("(all d in Door: d.safe) |> ways"), serde_json::json!([["front.locked"], ["front.guarded"]]));
+    assert_eq!(run("(any d in Door: not d.safe) |> ways"), serde_json::json!([[]]));
+    run("front.guarded = true");
+    assert_eq!(run("(all d in Door: d.safe) |> ways"), serde_json::json!([[]]));
+    run(r#"(any d in Door: not d.safe) |> ways
+
+# return: [["!front.guarded"],["!back.locked"]]"#);
+}
+
+/// Nucleoid works back through standing conditions and their alternatives
+#[rustfmt::skip]
+#[test]
+fn works_back_through_standing_conditions_and_their_alternatives() {
+    runner()("class Press(heat, worn):\n    this.heat = heat\n    this.worn = worn\nif $Press.heat > 90:\n    $Press.mode = \"stopped\"\nelse if $Press.worn:\n    $Press.mode = \"slow\"\nelse:\n    $Press.mode = \"full\"\nif $Press.mode == \"stopped\": $Press.alarm = true\npress = Press(70, false)\nassert: press.alarm |> ways, [[\"press.heat>90\"]]\nassert: press.mode == \"slow\" |> ways, [[\"press.worn\"]]\npress.heat = 95\nassert: press.alarm |> ways, [[]]\npress.mode == \"slow\" |> ways\n# return: [[\"press.heat<=90\",\"press.worn\"]]");
+    let mut run = runner();
+    run(r#"class Press(heat, worn):
+    this.heat = heat
+    this.worn = worn"#);
+    run(r#"if $Press.heat > 90:
+    $Press.mode = "stopped"
+else if $Press.worn:
+    $Press.mode = "slow"
+else:
+    $Press.mode = "full""#);
+    run(r#"if $Press.mode == "stopped": $Press.alarm = true"#);
+    run("press = Press(70, false)");
+    assert_eq!(run("press.alarm |> ways"), serde_json::json!([["press.heat>90"]]));
+    assert_eq!(run(r#"press.mode == "slow" |> ways"#), serde_json::json!([["press.worn"]]));
+    run("press.heat = 95");
+    assert_eq!(run("press.alarm |> ways"), serde_json::json!([[]]));
+    run(r#"press.mode == "slow" |> ways
+
+# return: [["press.heat<=90","press.worn"]]"#);
+}
+
+/// Nucleoid asks for an unknown fact that is read before its alternative
+#[rustfmt::skip]
+#[test]
+fn asks_for_an_unknown_fact_that_is_read_before_its_alternative() {
+    runner()("class Patient(fever, tested):\n    this.fever = fever\n    this.tested = tested\n$Patient.flu = $Patient.fever > 38 or $Patient.tested\nann = Patient(null, true)\nassert: ann.flu, null\nassert: ann.flu |> ways, [[\"ann.fever!=null\"]]\nann.tested = false\nassert: ann.flu |> ways, [[\"ann.fever>38\"], [\"ann.fever!=null\", \"ann.tested\"]]\nann.fever = 37\nassert: ann.flu |> ways, [[\"ann.fever>38\"], [\"ann.tested\"]]\nann.tested = true\nann.flu\n# return: true");
+    let mut run = runner();
+    run(r#"class Patient(fever, tested):
+    this.fever = fever
+    this.tested = tested"#);
+    run("$Patient.flu = $Patient.fever > 38 or $Patient.tested");
+    run("ann = Patient(null, true)");
+    assert_eq!(run("ann.flu"), serde_json::Value::Null);
+    assert_eq!(run("ann.flu |> ways"), serde_json::json!([["ann.fever!=null"]]));
+    run("ann.tested = false");
+    assert_eq!(run("ann.flu |> ways"), serde_json::json!([["ann.fever>38"], ["ann.fever!=null", "ann.tested"]]));
+    run("ann.fever = 37");
+    assert_eq!(run("ann.flu |> ways"), serde_json::json!([["ann.fever>38"], ["ann.tested"]]));
+    run("ann.tested = true");
+    run(r#"ann.flu
+
+# return: true"#);
+}
+
+/// Nucleoid keeps a stored goal query current as facts, instances and rules arrive
+#[rustfmt::skip]
+#[test]
+fn keeps_a_stored_goal_query_current_as_facts_instances_and_rules_arrive() {
+    runner()("class Server(up, spare):\n    this.up = up\n    this.spare = spare\n$Server.healthy = $Server.up\nweb = Server(false, true)\nmissing = (all s in Server: s.healthy) |> ways\nassert: missing, [[\"web.up\"]]\nmail = Server(false, false)\nassert: missing, [[\"web.up\", \"mail.up\"]]\nweb.up = true\nassert: missing, [[\"mail.up\"]]\n$Server.healthy = $Server.up or $Server.spare\nassert: missing, [[\"mail.up\"], [\"mail.spare\"]]\nmail.spare = true\nmissing\n# return: [[]]");
+    let mut run = runner();
+    run(r#"class Server(up, spare):
+    this.up = up
+    this.spare = spare"#);
+    run("$Server.healthy = $Server.up");
+    run("web = Server(false, true)");
+    run("missing = (all s in Server: s.healthy) |> ways");
+    assert_eq!(run("missing"), serde_json::json!([["web.up"]]));
+    run("mail = Server(false, false)");
+    assert_eq!(run("missing"), serde_json::json!([["web.up", "mail.up"]]));
+    run("web.up = true");
+    assert_eq!(run("missing"), serde_json::json!([["mail.up"]]));
+    run("$Server.healthy = $Server.up or $Server.spare");
+    assert_eq!(run("missing"), serde_json::json!([["mail.up"], ["mail.spare"]]));
+    run("mail.spare = true");
+    run(r#"missing
+
+# return: [[]]"#);
+}
+
+/// Nucleoid tells a goal that holds from one without a way and lists a held condition that is moved
+#[rustfmt::skip]
+#[test]
+fn tells_a_goal_that_holds_from_one_without_a_way_and_lists_a_held_condition_that_is_moved() {
+    runner()("seats = 4\nrows = 3\nassert: seats > 3 |> ways, [[]]\nassert: seats > 5 and seats < 3 |> ways, []\nassert: seats > 5 and rows < 9 |> ways, [[\"seats>5\"]]\nassert: seats > 5 and seats < 9 |> ways, [[\"seats>5\", \"seats<9\"]]\nseats = 9\nseats > 5 and seats < 9 |> ways\n# return: [[\"seats>5\",\"seats<9\"]]");
+    let mut run = runner();
+    run("seats = 4");
+    run("rows = 3");
+    assert_eq!(run("seats > 3 |> ways"), serde_json::json!([[]]));
+    assert_eq!(run("seats > 5 and seats < 3 |> ways"), serde_json::json!([]));
+    assert_eq!(run("seats > 5 and rows < 9 |> ways"), serde_json::json!([["seats>5"]]));
+    assert_eq!(run("seats > 5 and seats < 9 |> ways"), serde_json::json!([["seats>5", "seats<9"]]));
+    run("seats = 9");
+    run(r#"seats > 5 and seats < 9 |> ways
+
+# return: [["seats>5","seats<9"]]"#);
+}
+
 /// Nucleoid swaps two facts in one event under a rule that keeps them apart
 #[rustfmt::skip]
 #[test]

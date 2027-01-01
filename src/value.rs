@@ -92,8 +92,21 @@ impl Newcomers {
     pub(crate) fn include(self, id: &ObjectId) -> bool {
         id.as_str()
             .strip_prefix(ANONYMOUS)
-            .and_then(|number| number.parse::<u64>().ok())
-            .is_some_and(|number| number >= self.first)
+            .is_some_and(|number| self.is_new(number))
+    }
+
+    #[must_use]
+    pub(crate) fn own(self, place: &str) -> bool {
+        place
+            .strip_prefix(ANONYMOUS)
+            .and_then(|rest| rest.split('.').next())
+            .is_some_and(|number| self.is_new(number))
+    }
+
+    fn is_new(self, number: &str) -> bool {
+        number
+            .parse::<u64>()
+            .is_ok_and(|number| number >= self.first)
     }
 }
 

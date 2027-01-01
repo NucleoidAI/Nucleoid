@@ -70,6 +70,11 @@ impl<T: Clone> Splice<T> {
         self.removed == 0 && self.inserted.is_empty()
     }
 
+    pub(crate) fn changed_in<'s>(&'s self, items: &'s [T]) -> impl Iterator<Item = &'s T> {
+        let removed = items.iter().skip(self.at).take(self.removed);
+        removed.chain(&self.inserted)
+    }
+
     pub(crate) fn apply(self, items: &mut Vec<T>) {
         debug_assert!(self.at == 0 || self.at + self.removed == items.len());
         let start = self.at.min(items.len());

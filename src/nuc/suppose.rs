@@ -106,7 +106,7 @@ enum Escape {
 }
 
 impl Runtime {
-    pub(super) fn hypothetically<T, U>(
+    pub(crate) fn hypothetically<T, U>(
         &mut self,
         scope: &mut Scope,
         operation: impl FnOnce(&mut Self, &mut Scope) -> Result<T>,

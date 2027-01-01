@@ -164,8 +164,9 @@ impl Runtime {
             return Err(Error::not_defined(class));
         }
 
+        let mut replaced = None;
         self.update_class(class, |data| {
-            data.declarations.shift_remove(&key);
+            replaced = data.declarations.shift_remove(&key);
             data.declarations.insert(
                 key.clone(),
                 Declaration {
@@ -183,7 +184,10 @@ impl Runtime {
                 runtime.apply_declaration(&statement, &instance, Occasion::Declaration)?;
             }
             Ok(())
-        })
+        })?;
+
+        let replaced = replaced.iter().map(|declaration| &declaration.statement);
+        self.queue_class_rules(class, replaced.chain([&statement]))
     }
 
     fn share_instantiation(

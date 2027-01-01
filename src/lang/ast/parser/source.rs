@@ -22,6 +22,7 @@ const STAGE_RETRIES: &[&[Stage]] = &[
     &[Stage::Frontier],
     &[Stage::Nearest, Stage::Farthest],
     &[Stage::Siblings],
+    &[Stage::Ways],
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -45,6 +45,7 @@ impl Runtime {
     }
 
     pub(crate) fn splice_list(&mut self, key: &HistoryKey, splice: Splice<Value>) -> bool {
+        self.queue_spliced(key, &splice);
         self.keep_held(key);
         let state = &self.state;
         let version = state.current_version(key);
@@ -68,6 +69,7 @@ impl Runtime {
         }
 
         let key = HistoryKey::Variable(name.to_string());
+        self.queue_replaced(Fact::Variable(name), &key, &value);
         let appended = self.append_version(&key, &value);
         let before = self.state.variables.insert(name.to_string(), value);
         self.record_replaced(&key, before, appended);
@@ -105,6 +107,7 @@ impl Runtime {
         }
 
         let key = HistoryKey::Property(object.clone(), property.to_string());
+        self.queue_replaced(Fact::Property(object, property), &key, &value);
         let appended = self.append_version(&key, &value);
         let emptied = appended.is_some() && value.is_undefined();
         let before = self
@@ -138,6 +141,7 @@ impl Runtime {
         self.transaction.record_variable(name, before.clone());
         self.state.variables.shift_remove(name);
         self.remove_history(key);
+        self.queue_holding(Fact::Variable(name), before.as_ref(), None);
         before
     }
 
@@ -160,6 +164,7 @@ impl Runtime {
             None
         };
         self.remove_history(key);
+        self.queue_holding(Fact::Property(object, property), before.as_ref(), None);
 
         before
     }
@@ -198,6 +203,7 @@ impl Runtime {
             let appended = self.append_version(&key, value);
             self.record_append(&key, appended);
         }
+        self.queue_contents(&id, &data);
         self.state.objects.insert(id, data);
     }
 

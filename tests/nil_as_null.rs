@@ -414,7 +414,7 @@ fn only_the_new_cases_read_the_unbound_name_and_they_run_every_assertion() {
     for case in common::snippets(include_str!("../README.md"), "README.md") {
         assert!(!uses_name(&case.source), "{}", case.title);
     }
-    assert_eq!((written, assertions, bound, cases), (7, 19, 2, 1904));
+    assert_eq!((written, assertions, bound, cases), (7, 19, 2, 1913));
 }
 
 #[test]
@@ -582,7 +582,7 @@ fn the_name_reads_as_the_keyword_in_every_value_position_of_the_corpus() {
             places[3],
             spellings
         ),
-        (1895, 289, 582, 0, 2, 0, 0, [564, 0, 20])
+        (1904, 290, 584, 0, 2, 0, 0, [566, 0, 20])
     );
 }
 

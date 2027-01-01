@@ -3075,6 +3075,38 @@ assert: ours@previous, 1
   `share` changes the plan. See [NUC 252](nuc-0252.md) and the
   [root contract](../nucleoid.spec.md#maximize-and-minimize-statements).
 
+## Backward chaining goal queries
+
+**Backward chaining goal queries keep a departure checklist that empties itself**
+
+```nuc
+fuel = 20
+doors = "open"
+crew = 1
+ready = fuel >= 60 and doors == "closed" and crew == 2
+todo = (ready |> ways)[0]
+sign = todo.length ? "waiting for " + todo.join(" and ") : "cleared"
+assert: sign, "waiting for fuel>=60 and doors==\"closed\" and crew==2"
+fuel = 80
+crew = 2
+assert: sign, "waiting for doors==\"closed\""
+doors = "closed"
+sign
+# return: "cleared"
+```
+
+- A flight may leave with enough fuel, closed doors and a crew of two. `ready`
+  says so once, as a rule.
+- `ready |> ways` asks that rule what is missing. It has one way, so `todo` is
+  the list of the open items, and `sign` writes them out.
+- Both are declarations, so the sign follows the facts. The fuel and the crew
+  leave the list, and then the doors. Once `ready` holds, the query gives
+  `[[]]`: the way has nothing missing, and the sign says that the flight is
+  cleared.
+- No second list has to be kept in step with the rule. A new condition in
+  `ready` appears on the sign by itself. See [NUC 282](nuc-0282.md) and the
+  [root contract](../nucleoid.spec.md#backward-chaining-goal-queries).
+
 ## Theorem statements
 
 **Theorem statements find the two meetings of a day that overlap**

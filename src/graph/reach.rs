@@ -90,6 +90,17 @@ impl Graph {
         }
 
         self.shape_sources_into(key, pending);
+        if self.has_assigners() {
+            pending.extend(self.observed_slots(key));
+        }
+    }
+
+    fn observed_slots(&self, key: &NodeKey) -> impl Iterator<Item = &NodeKey> {
+        let slots = self.shape_dependencies(key).filter_map(ShapeKey::slot);
+        slots.filter_map(|slot| {
+            let filed = self.nodes.get_key_value(&NodeKey::from_name(slot));
+            filed.map(|(filed, _)| filed)
+        })
     }
 
     /// The upstream neighbours of `key`, each with whether the path to it has

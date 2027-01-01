@@ -6,6 +6,7 @@ use crate::reasoning::{Direction, Projection, Ranked, Selection, Stage};
 use crate::runtime::{MAX_DEPTH, Runtime};
 use crate::scope::Scope;
 use crate::value::{ObjectId, Value};
+use crate::ways;
 
 #[derive(Debug)]
 pub struct Reason<'a> {
@@ -20,6 +21,9 @@ impl<'a> Reason<'a> {
 
     pub fn resolve(&self, runtime: &mut Runtime, scope: &mut Scope) -> Result<Value> {
         if let Expr::Reason { stage, source } = self.node {
+            if *stage == Stage::Ways {
+                return runtime.ways_of(source, scope);
+            }
             if let Some(projection) = stage.projection() {
                 return runtime.projection_of(*stage, projection, source, scope);
             }
@@ -51,7 +55,7 @@ impl Link<'_> {
     }
 
     fn ends_pipeline(self) -> bool {
-        matches!(self, Link::Stage(stage) if stage.projection().is_some())
+        matches!(self, Link::Stage(stage) if stage == Stage::Ways || stage.projection().is_some())
     }
 
     pub(crate) fn freezes_argument(self) -> bool {
@@ -81,7 +85,8 @@ impl Link<'_> {
                 | Stage::Nearest
                 | Stage::Farthest
                 | Stage::Siblings
-                | Stage::Entries),
+                | Stage::Entries
+                | Stage::Ways),
             ) => Some(stage.as_str()),
             Link::Stage(Stage::Why | Stage::Affects) => None,
             Link::Depth(_) => Some("depth"),
@@ -123,6 +128,14 @@ pub(crate) fn split(expression: &Expr) -> Option<(Link<'_>, &Expr)> {
 }
 
 impl Runtime {
+    fn ways_of(&mut self, goal: &Expr, scope: &mut Scope) -> Result<Value> {
+        self.check_operation(Link::Stage(Stage::Ways), scope)?;
+        if split(goal).is_some() || matches!(goal, Expr::Model) {
+            return Err(Error::type_error(format!("Cannot explain {goal}")));
+        }
+        ways::list(self, goal, scope)
+    }
+
     pub(crate) fn reason(
         &mut self,
         expression: &Expr,

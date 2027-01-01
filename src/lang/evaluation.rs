@@ -8,6 +8,8 @@
 //! a value or an error. Local and graph assignments share the same evaluator,
 //! which also restores the enclosing null-tracking state on both paths.
 
+mod silent;
+
 use indexmap::IndexSet;
 
 use crate::error::{Error, Result};
@@ -17,6 +19,9 @@ use crate::lang::ast::{Expr, VersionSelector};
 use crate::runtime::Runtime;
 use crate::scope::Scope;
 use crate::value::{ObjectId, Value};
+use silent::Silent;
+
+pub(crate) use silent::{Follows, Noted, Quiet, Reads};
 
 /// How a statement finished: normally, or by returning out of its block.
 #[derive(Debug)]
@@ -28,6 +33,7 @@ pub enum Flow {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Tracking {
     frames: Vec<TrackingFrame>,
+    silent: Option<Box<Silent>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,7 +113,7 @@ impl Tracking {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct Observed {
     pub shapes: IndexSet<ShapeKey>,
     pub names: Vec<ObjectId>,
@@ -209,6 +215,10 @@ impl Runtime {
             .frames
             .pop()
             .ok_or_else(|| Error::type_error("Dependency tracking lost its frame"))?;
+        if mode == TrackingMode::Isolated {
+            let is_draining = self.stack.is_draining();
+            self.tracking.note_silent(&frame, is_draining);
+        }
 
         result.map(|value| (value, frame))
     }

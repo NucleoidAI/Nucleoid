@@ -232,7 +232,9 @@ impl Nuc {
                 if scope.has(name) || scope.assigned_by_enclosing(name) {
                     Nuc::Let(Let::new(name.clone(), value.clone()))
                 } else {
-                    scope.record_assignment(name);
+                    if !scope.is_root() {
+                        scope.record_assignment(name);
+                    }
                     Nuc::Variable(Variable::new(name.clone(), value.clone()))
                 }
             }

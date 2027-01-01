@@ -34,6 +34,7 @@ impl Runtime {
         observed: Observed,
     ) -> Result<()> {
         let existing = self.graph.retrieve(key).cloned();
+        let was_started = self.started_by(key);
         let was_visible = existing
             .as_ref()
             .is_some_and(|node| node.kind != NodeKind::Pending && !self.graph.is_observer(key));
@@ -70,6 +71,11 @@ impl Runtime {
             || existing.as_ref().is_none_or(|previous| {
                 previous.kind != kind || !previous.dependencies.iter().eq(dependencies.iter())
             });
+
+        if shape_changed {
+            let before = existing.as_ref().zip(Some(was_started));
+            self.queue_changed_rules(before, key, Fact::filed(key, kind, instance));
+        }
 
         if (was_visible || is_visible) && shape_changed {
             let filed = Fact::filed(key, kind, instance);
@@ -189,6 +195,9 @@ impl Runtime {
         }
 
         node.dependents.clone_from(&existing.dependents);
+        let assigns_as_before = !self.graph.has_assigners()
+            || self.stack.is_running(&key)
+                && existing.dependencies.is_empty() == node.dependencies.is_empty();
 
         // Drop edges from dependencies this declaration no longer has.
         for previous in &existing.dependencies {
@@ -204,7 +213,11 @@ impl Runtime {
             }
         }
 
-        self.graph.insert(node);
+        if assigns_as_before {
+            self.graph.refile(node);
+        } else {
+            self.graph.insert(node);
+        }
     }
 
     /// Wires one edge, from what was read to what read it. A
@@ -235,6 +248,8 @@ impl Runtime {
             self.stack.reconsider();
             let was_visible = node.kind != NodeKind::Pending && !self.graph.is_observer(key);
             self.transaction.record_node(key, Some(node.clone()));
+            let before = Some((&node, self.started_by(key)));
+            self.queue_rules(before, key, Fact::Removed(key));
 
             for dependency in &node.dependencies {
                 let removed = self

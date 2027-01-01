@@ -1663,6 +1663,41 @@ assert: income@previous, 459
   is left without a candidate. The model then stays as it was. See the
   [root contract](nucleoid.spec.md#maximize-and-minimize-statements).
 
+## Backward chaining goal queries
+
+**Backward chaining goal queries name what a student still needs**
+
+```nuc
+class Student(credits, thesis, article):
+    this.credits = credits
+    this.thesis = thesis
+    this.article = article
+$Student.published = $Student.thesis or $Student.article
+$Student.graduates = $Student.credits >= 180 and $Student.published
+mia = Student(170, false, false)
+assert: mia.graduates |> ways, [["mia.credits>=180", "mia.thesis"], ["mia.credits>=180", "mia.article"]]
+mia.thesis = true
+mia.graduates |> ways
+# return: [["mia.credits>=180"]]
+```
+
+- [NUC 282](docs/nuc-0282.md) adds the stage `GOAL |> ways`. Rules run
+  forward: a fact changes, and the conclusions follow. This stage asks them
+  backward. It takes the rules that conclude `GOAL`, works their conditions
+  back to facts, and lists the ways to make `GOAL` hold, each with the
+  conditions that are still missing.
+- Mia needs 180 credits and a thesis or an article, so there are two ways
+  with two conditions each. Once the thesis is there, the article is no longer
+  needed, and one condition remains.
+- `[[]]` means that the goal holds already, and `[]` that no way was found.
+  The query changes nothing. `why` explains the value that is there, and a
+  [solve statement](#solve-statements) tries values that the program lists.
+  `ways` needs no candidates.
+- A stored query, `todo = mia.graduates |> ways`, follows every fact and rule.
+  Standing `if` statements with `else`, and `any`, `all` and `none` over a
+  class, are worked back as well. See the
+  [root contract](nucleoid.spec.md#backward-chaining-goal-queries).
+
 ## Theorem statements
 
 **Theorem statements check a discount over sample prices and name the price that breaks it**

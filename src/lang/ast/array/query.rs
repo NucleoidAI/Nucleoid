@@ -50,7 +50,7 @@ pub(super) fn positive_whole_number(
 }
 
 #[must_use]
-fn original_query<'name>(property: &'name str, arguments: &[Value]) -> &'name str {
+pub(crate) fn original_query(property: &str, arguments: usize) -> &str {
     match property {
         "sumOf" | "Sum" => "sum",
         "maxOf" | "Max" => "max",
@@ -59,9 +59,9 @@ fn original_query<'name>(property: &'name str, arguments: &[Value]) -> &'name st
         "Where" | "FindAll" => "filter",
         "Select" | "ConvertAll" => "map",
         "SelectMany" | "flat_map" => "flatMap",
-        "Any" if arguments.is_empty() => "isNotEmpty",
+        "Any" if arguments == 0 => "isNotEmpty",
         "Any" | "Exists" => "some",
-        "Count" if arguments.is_empty() => "size",
+        "Count" if arguments == 0 => "size",
         "Count" => "count",
         "Average" | "mean" => "average",
         "First" => "first",
@@ -72,10 +72,10 @@ fn original_query<'name>(property: &'name str, arguments: &[Value]) -> &'name st
         "FindLast" => "findLast",
         "FindIndex" | "indexOfFirst" | "find_index" => "findIndex",
         "FindLastIndex" | "indexOfLast" => "findLastIndex",
-        "IndexOf" if arguments.len() == 1 => "indexOf",
-        "LastIndexOf" if arguments.len() == 1 => "lastIndexOf",
-        "joinToString" if arguments.len() == 1 => "join",
-        "subList" if arguments.len() == 2 => "slice",
+        "IndexOf" if arguments == 1 => "indexOf",
+        "LastIndexOf" if arguments == 1 => "lastIndexOf",
+        "joinToString" if arguments == 1 => "join",
+        "subList" if arguments == 2 => "slice",
         "max_by" => "maxBy",
         "min_by" => "minBy",
         "sort_by" => "sortBy",
@@ -95,7 +95,7 @@ impl Runtime {
         source: ListSource,
     ) -> Result<Value> {
         let predicate = arguments.first().cloned();
-        let property = original_query(property, arguments);
+        let property = original_query(property, arguments.len());
 
         match property {
             "find" | "findLast" => self.find_item(items, property, predicate),

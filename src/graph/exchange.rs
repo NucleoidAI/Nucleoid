@@ -1,5 +1,5 @@
 use super::{Graph, GraphNode, NodeKey, ShapeKey};
-use crate::positioned::{self, Placement, Restore};
+use crate::positioned::{self, Placement, Removal, Restore};
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct ShapePlace {
@@ -14,7 +14,12 @@ impl Graph {
         key: &NodeKey,
         image: Restore<GraphNode>,
     ) -> Option<Restore<GraphNode>> {
-        positioned::exchange(&mut self.nodes, key, image)
+        self.forget_assigner(key);
+        let displaced = positioned::exchange(&mut self.nodes, key, image);
+        if let (Some(assigners), Some(node)) = (&mut self.assigners, self.nodes.get(key)) {
+            assigners.note(node);
+        }
+        displaced
     }
 
     #[must_use]
@@ -56,8 +61,14 @@ impl Graph {
         source: &ShapeKey,
         target: &NodeKey,
     ) -> Option<ShapePlace> {
-        let dependents = positioned::take_member(&mut self.shape_dependents, source, target)?;
-        let dependencies = positioned::take_member(&mut self.shape_dependencies, target, source);
+        let removal = source.removal();
+        let dependents =
+            positioned::take_member(&mut self.shape_dependents, source, target, removal)?;
+        let dependencies =
+            positioned::take_member(&mut self.shape_dependencies, target, source, Removal::Shift);
+        if !self.shape_dependents.contains_key(source) {
+            self.forget_place(source);
+        }
         Some(ShapePlace {
             dependents,
             dependencies,
@@ -77,6 +88,7 @@ impl Graph {
             target.clone(),
             place.dependents,
         );
+        self.note_place(source);
         if let (true, Some(dependencies)) = (placed, place.dependencies) {
             let mirrored = positioned::place_member(
                 &mut self.shape_dependencies,

@@ -1,6 +1,8 @@
 //! Removing variables, properties, objects or class-level rules, and clearing
 //! whatever depended on them.
 
+use std::slice;
+
 use crate::error::{Error, Result};
 use crate::graph::NodeKey;
 use crate::lang::ast::Expr;
@@ -41,7 +43,8 @@ impl Runtime {
                 };
 
                 if let Value::Object(id) = &value {
-                    self.delete_object(id)?;
+                    let leaving = slice::from_ref(id);
+                    self.moving_places(leaving, |runtime| runtime.delete_object(id))?;
                 }
 
                 self.remove_variable(name);
@@ -82,7 +85,8 @@ impl Runtime {
                     return Ok(Value::Bool(false));
                 };
 
-                self.remove_instance_object(&id)?;
+                let leaving = slice::from_ref(&id);
+                self.moving_places(leaving, |runtime| runtime.remove_instance_object(&id))?;
 
                 Ok(Value::Bool(true))
             }
@@ -102,7 +106,8 @@ impl Runtime {
             )));
         };
 
-        self.remove_member(id)?;
+        let leaving = slice::from_ref(id);
+        self.moving_places(leaving, |runtime| runtime.remove_member(id))?;
 
         Ok(Value::Undefined)
     }
@@ -139,13 +144,15 @@ impl Runtime {
     }
 
     fn remove_members(&mut self, class: &str, members: &[ObjectId]) -> Result<()> {
-        for id in members {
-            if self.in_population(class, id) {
-                self.remove_member(id)?;
+        self.moving_places(members, |runtime| {
+            for id in members {
+                if runtime.in_population(class, id) {
+                    runtime.remove_member(id)?;
+                }
             }
-        }
 
-        Ok(())
+            Ok(())
+        })
     }
 
     fn remove_member(&mut self, id: &ObjectId) -> Result<()> {
@@ -213,9 +220,9 @@ impl Runtime {
             return Err(Error::not_defined(class));
         };
 
-        if !data.declarations.contains_key(&key) {
+        let Some(declaration) = data.declarations.get(&key) else {
             return Ok(Value::Bool(false));
-        }
+        };
 
         let instances: Vec<ObjectId> = self
             .instances_for_class(class)
@@ -236,6 +243,7 @@ impl Runtime {
             }
             self.propagate_change(Fact::Removed(&node), true)?;
         }
+        self.queue_class_rules(class, [&declaration.statement])?;
 
         Ok(Value::Bool(true))
     }

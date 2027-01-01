@@ -103,6 +103,7 @@ pub mod state;
 pub mod statement;
 pub mod transaction;
 pub mod value;
+mod ways;
 
 #[doc(inline)]
 pub use compiled_program::CompiledProgram;

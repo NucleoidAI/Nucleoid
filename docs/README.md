@@ -674,6 +674,81 @@ shot = 4
   [maximize and minimize statements](../nucleoid.spec.md#maximize-and-minimize-statements)
   section.
 
+### Backward chaining goal queries
+
+- [NUC 282](nuc-0282.md) adds the stage `goal |> ways`, which asks the rules
+  backward: what would it take for `goal` to hold? Its value is a list of
+  ways, and a way is the list of the conditions that are still missing, as
+  text. All conditions of a way are needed, and one way is enough.
+- Four forms reason about a conclusion, and each answers another question:
+  - `why goal` explains the value that is there: which rules and facts led
+    to it.
+  - `suppose fact = value: goal` tells what the goal would be after a change
+    that the program names.
+  - `solve fact in domain: goal` tries the candidates that the program gives
+    and assigns the first one that meets the goal.
+  - `goal |> ways` names what is missing. It needs no candidates, chooses no
+    value and changes nothing.
+- As before every stage, a goal with a quantifier, `??`, `? :` or
+  `A if C else B` stands in parentheses: `(all d in Door: d.opens) |> ways`.
+  Without them the stage belongs to the condition of the quantifier, and since a
+  list counts as true, `any k in C: k.p > 3 |> ways` is `true` as soon as `C`
+  has a member.
+- The query follows the rules of variables, properties and classes, standing
+  `if` statements with `else if` and `else`, and `any`, `all` and `none`
+  through the members of their collection. It stops at facts, and it names
+  every test that it cannot work back, such as arithmetic or a function call, as
+  it stands. An [event rule](#event-rules) is not worked back either, but the
+  query asks for what its suite would change: with `when paid: stock -= 1`,
+  `paid and stock == 10 |> ways` also asks for `stock==10`.
+- `[[]]` means that the goal holds already, and `[]` that the query finds no
+  way. A session prints both as an empty line; `.json on` or the `length` of the
+  list, 1 or 0, tells them apart. A condition that holds is left out, unless the
+  way moves what it rests on.
+- A declaration of a query follows the facts, the rules and the population:
+
+```
+class Door(powered):
+    this.powered = powered
+card = false
+code = 1
+$Door.opens = $Door.powered and (card or code == 7)
+vault = Door(true)
+plan = vault.opens |> ways
+assert: plan, [["card"], ["code==7"]]
+vault.powered = false
+assert: plan, [["vault.powered", "card"], ["vault.powered", "code==7"]]
+opened = suppose:
+    vault.powered = true
+    code = 7
+    vault.opens
+[opened, vault.opens]
+```
+
+- This is the complete
+  `Nucleoid asks its rules backwards and confirms a way in another world`
+  program in `tests/reference.md`, without its title and expected-return
+  metadata; it returns `[true,false]`. The vault opens with power and either
+  the card or the code 7. While it has power, `plan` asks for one of the two.
+  Without power both ways ask for the power as well. The `suppose` block then
+  meets every condition of the second way in another world, where the vault
+  opens. In the model itself it stays closed.
+- When every condition of a way holds and nothing else has changed, the goal
+  holds. A change gives a variable or a property another value. It does not
+  delete one, nor replace an object that a path goes through, nor give an
+  instance the `id` of another one.
+  [Limits and exceptions](nuc-0282.md#limits-and-exceptions) shows the
+  five exceptions, and what the list leaves out or asks too strictly. Above
+  all, it proposes no instance that would have to be created, no fact that
+  would have to become unknown, and no other object for a reference, an index
+  or a key, unless the goal names it.
+- The stage ends its pipeline, and `ways` stays an ordinary name everywhere
+  else. A binding of that name shadows the stage with
+  `TypeError("ways is not an operation")`.
+- The authoritative contract is the
+  [backward chaining goal queries](../nucleoid.spec.md#backward-chaining-goal-queries)
+  section.
+
 ### Theorem statements
 
 - [NUC 287](nuc-0287.md) adds `theorem name: proposition`, which names a
@@ -4373,6 +4448,7 @@ Full detail: [NUC 8](nuc-0008.md), [NUC 12](nuc-0012.md), [NUC 18](nuc-0018.md),
 - A `suppose` block runs its statements on a savepoint that always rolls back, whether it ends normally, by a failure or by `return`; see [Hypotheticals](#hypotheticals).
 - A `solve` statement tries every combination of its candidates on such a savepoint and then assigns only its answer; see [Solve statements](#solve-statements).
 - `maximize` and `minimize` statements compare every combination on such savepoints and then assign only the best one; see [Maximize and minimize statements](#maximize-and-minimize-statements).
+- A `ways` query runs on such a savepoint, so it changes nothing, whatever the functions do that its goal and its rules call; see [Backward chaining goal queries](#backward-chaining-goal-queries).
 - A `together` statement changes several facts before any rule runs, and a rule that throws refuses all of them; see [Simultaneous updates](#simultaneous-updates).
 - Rolling back restores the order of every object's entries as well as their values: a deleted property returns where it stood, an added one is removed, and an instance keeps `id` first, at every nested savepoint ([NUC 72](nuc-0072.md)). The order of graph nodes and edges that `model |> why` reflects is unchanged.
 
@@ -8162,6 +8238,9 @@ route.shift()
 - `selection |> siblings` keeps steps that share a recorded direct input
   with another selected step, even when that input is outside the
   selection ([NUC 271](nuc-0271.md)).
+- `goal |> ways` takes a goal, not a selection, and lists the ways to make
+  it hold, each as the list of its missing conditions. It ends its
+  pipeline ([NUC 282](nuc-0282.md)).
 - `selection |> nodes` lists the steps' `node` names, as
   `(selection).map(step => step.node)` does for the selection the pipeline
   denotes ([NUC 112](nuc-0112.md)).
@@ -8953,8 +9032,10 @@ c = b * 2
   [Solve statements](#solve-statements), which [NUC 249](nuc-0249.md)
   adds, and the [NUC 252](nuc-0252.md) statements of
   [Maximize and minimize statements](#maximize-and-minimize-statements)
-  find the best fact instead of the first one. Other NUC 11 operations
-  remain proposals, not dependencies.
+  find the best fact instead of the first one. The [NUC 282](nuc-0282.md)
+  stage of [Backward chaining goal queries](#backward-chaining-goal-queries)
+  names the conditions that a goal still needs, without candidates. Other
+  NUC 11 operations remain proposals, not dependencies.
 
 ### Quantifiers
 
@@ -9886,6 +9967,10 @@ Messages are exact and are part of the observable behaviour of the language.
 | A `maximize` or `minimize` statement with more than 100,000 combinations | `maximize tries at most 100000 combinations`, with the statement's own word |
 | A `theorem` statement whose proposition is `false` | `theorem <name> is false`, and for a universal chain `theorem <name> is false for <binder> = <value>, ...` with the members that refute it |
 | A `theorem` statement whose proposition is not a boolean, `null` and undefined included | `theorem <name> is not a proposition` |
+| A `ways` query whose goal is a reasoning pipeline or `model`, or whose value another stage takes | `Cannot explain <source>`, for example `Cannot explain x\|>why` |
+| A `ways` query with more than 1,000 ways | `ways lists at most 1000 ways` |
+| A `ways` query that needs more than 10,000,000 combinations | `ways tries at most 10000000 combinations` |
+| A fifth `ways` query inside four others | `ways asks at most 4 queries inside each other` |
 | A second assignment of one variable, or of one property of one object, in a `together` suite, also of the same value | `Cannot assign '<fact>' twice inside together` |
 | An expression in a `together` suite that changes anything while the suite computes its values, such as a call that assigns a fact, a `push` or a new instance | `Cannot change '<name>' while together computes its values` |
 | `$Type.property = value`, `Type.property = value` or an `if` that mentions `$Type` in a `together` suite outside a class-level rule | `Cannot declare a class-level rule inside together` |
@@ -10360,6 +10445,7 @@ selection |> frontier                 steps that read an input outside the selec
 selection |> nearest                  all steps tied at the smallest remaining distance (NUC 269)
 selection |> farthest                 all steps tied at the largest remaining distance (NUC 269)
 selection |> siblings                 steps sharing a direct input with another selected step (NUC 271)
+goal |> ways                          the ways to make goal hold, each the list of its missing conditions (NUC 282)
 reference |> why |> nodes             the node names of an explanation, in its order (NUC 112)
 reference |> why |> stated |> nodes   the names of the facts an explanation rests on (NUC 112)
 reference |> affects |> nodes         the names of what a change of the reference reaches (NUC 112)

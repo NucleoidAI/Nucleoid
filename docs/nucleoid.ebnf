@@ -1344,7 +1344,8 @@ stage
       | FRONTIER
       | NEAREST
       | FARTHEST
-      | SIBLINGS                                             /* Expr::Reason */
+      | SIBLINGS
+      | WAYS                                                 /* Expr::Reason */
       | DEPTH LPAREN expression RPAREN                       /* Expr::Depth */
       | PATH LPAREN expression RPAREN                        /* Expr::Path */
       | (INTERSECT | EXCEPT) LPAREN expression RPAREN        /* Expr::Combine */
@@ -3051,6 +3052,7 @@ enumName
       | NEAREST
       | FARTHEST
       | SIBLINGS
+      | WAYS
       | MODEL
       | FIRST
       | LAST
@@ -3158,6 +3160,7 @@ FRONTIER         ::= 'frontier'
 NEAREST          ::= 'nearest'
 FARTHEST         ::= 'farthest'
 SIBLINGS         ::= 'siblings'
+WAYS             ::= 'ways'
 MODEL            ::= 'model'
 FIRST            ::= 'first'
 LAST             ::= 'last'
@@ -3250,8 +3253,8 @@ WORD_TOKEN
       | MODE | WHY | AFFECTS | STATED | DERIVED | DIFF | DEPTH | PATH
       | INTERSECT | EXCEPT | EXCEPTION | AS | UNION | XOR | NODES | HOLDS
       | EDGES | INDEGREES | DISTANCES | ENTRIES | ORIGINS | OUTCOMES | ISOLATED
-      | INTERMEDIATES | JUNCTIONS | FRONTIER | NEAREST | FARTHEST | SIBLINGS | MODEL
-      | FIRST | LAST | PREVIOUS | INIT | PYTHON_INIT
+      | INTERMEDIATES | JUNCTIONS | FRONTIER | NEAREST | FARTHEST | SIBLINGS | WAYS
+      | MODEL | FIRST | LAST | PREVIOUS | INIT | PYTHON_INIT
 
 NEWLINE
     ::= #xA
@@ -4067,6 +4070,16 @@ REGEX_ESCAPE
  * one ignoring a suffix or failing at run time. On failure report the
  * original diagnostic. SIBLINGS remains a lexer Identifier; there is no
  * prefix, call alias, precedence or limit change.
+ * Only after all earlier runs fail, including applicable retries through
+ * SIBLINGS, and a stage parser encountered WAYS after PIPE, repeat the
+ * sequence through the membership abbreviation run once with
+ * INTERMEDIATES, JUNCTIONS, FRONTIER, NEAREST, FARTHEST, SIBLINGS and
+ * WAYS enabled (NUC 282). Use the original tokens and physical-line
+ * metadata. Restarts, probes, tentative statements, ISOLATED runs and
+ * template interpolations inherit the readings. Keep every earlier
+ * success, even one ignoring a suffix or failing at run time. On failure
+ * report the original diagnostic. WAYS remains a lexer Identifier; there
+ * is no prefix, call alias, precedence or limit change.
  * Only when every run above fails, the retries that a stage asks for
  * included, and the tokens hold a clause word of the if-then-else contract,
  * or a template whose text holds 'then', the whole sequence, those retries
@@ -4194,7 +4207,7 @@ REGEX_ESCAPE
  * the abbreviation run, the operator runs, the uniqueness runs, the equal
  * runs, the solve runs, the consecutive runs, the maximize runs, the
  * membership abbreviation run, the INTERMEDIATES, JUNCTIONS, FRONTIER,
- * NEAREST and FARTHEST or SIBLINGS retries, the then run, the theorem
+ * NEAREST and FARTHEST, SIBLINGS or WAYS retries, the then run, the theorem
  * reading or the event reading, even in a program that those runs read, so a
  * group such as
  * '{{(none x in xs: x)}}' is text (NUC 189), and so are
@@ -4223,7 +4236,8 @@ REGEX_ESCAPE
  * '{{model |> frontier}}' (NUC 267) and
  * '{{model |> nearest}}' and '{{model |> farthest}}' (NUC 269) and
  * '{{model |> siblings}}' (NUC 271) and
- * '{{(if x then 1 else 2)}}' (NUC 274), while
+ * '{{(if x then 1 else 2)}}' (NUC 274) and
+ * '{{x > 3 |> ways}}' (NUC 282), while
  * '{{ {...o}.a }}' interpolates.
  * A group never takes the selector run of NUC 286 either, nor does an
  * interpolation inside it, so '{{xs.map(.[0])}}' is text.
@@ -4542,6 +4556,14 @@ REGEX_ESCAPE
  *                             order, records, distances, direction and all
  *                             source observations. No further graph walk.
  *                             Nonterminal and shadowed like FRONTIER.
+ * goal |> ways             -> Expr::Reason with Stage::Ways. Its source
+ *                             is a goal and not a selection: the whole
+ *                             operand before PIPE. Give the list of
+ *                             the ways to make it hold, each a list of
+ *                             the source texts of its missing
+ *                             conditions. A source that is a pipeline
+ *                             or MODEL raises. Terminal, so a later
+ *                             stage raises, and shadowed like FRONTIER.
  * An object containing spread uses Expr::SpreadObject, with later entries
  * winning; otherwise it uses Expr::ObjectLiteral. Numeric keys become text,
  * and a shorthand entry 'name' is the entry 'name: name'.

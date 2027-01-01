@@ -25,9 +25,15 @@ impl<V> From<Option<V>> for Restore<V> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Removal {
+    Shift,
+    Swap,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Placement {
-    entry: Option<usize>,
+    entry: Option<(usize, Removal)>,
     index: usize,
 }
 
@@ -93,13 +99,17 @@ pub(crate) fn take_member<K: Hash + Eq, T: Hash + Eq>(
     map: &mut IndexMap<K, IndexSet<T>>,
     key: &K,
     member: &T,
+    removal: Removal,
 ) -> Option<Placement> {
     let (entry, _, members) = map.get_full_mut(key)?;
     let (index, _) = members.shift_remove_full(member)?;
     if members.is_empty() {
-        map.shift_remove_index(entry);
+        match removal {
+            Removal::Shift => map.shift_remove_index(entry),
+            Removal::Swap => map.swap_remove_index(entry),
+        };
         return Some(Placement {
-            entry: Some(entry),
+            entry: Some((entry, removal)),
             index,
         });
     }
@@ -117,8 +127,14 @@ pub(crate) fn place_member<K: Hash + Eq, T: Hash + Eq>(
     let current = entry.index();
     let created = matches!(entry, Entry::Vacant(_));
     let placed = place(entry.or_default(), member, placement.index);
-    if let (true, Some(index)) = (created, placement.entry) {
-        move_within(map, current, index);
+    if let (true, Some((index, removal))) = (created, placement.entry) {
+        match removal {
+            Removal::Shift => move_within(map, current, index),
+            Removal::Swap => map.swap_indices(current, index.min(map.len().saturating_sub(1))),
+        }
     }
     placed
 }
+
+#[cfg(test)]
+mod tests;

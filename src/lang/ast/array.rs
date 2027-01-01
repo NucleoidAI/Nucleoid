@@ -31,6 +31,7 @@ use crate::value::{ObjectId, Value};
 pub(crate) use extreme::Extreme;
 pub use index::slice;
 pub(crate) use place::InPlace;
+pub(crate) use query::original_query;
 
 /// A list receiver resolved once, including side-effecting owners/keys, so
 /// writing a result back never evaluates the receiver again.

@@ -20,7 +20,7 @@ use crate::value::{ObjectData, ObjectId, Value};
 mod entries;
 mod find_or_create;
 
-const ID: &str = "id";
+pub(crate) const ID: &str = "id";
 
 #[derive(Debug, Clone)]
 pub struct Object {

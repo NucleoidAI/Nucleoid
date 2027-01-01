@@ -205,6 +205,10 @@ impl State {
         self.objects.get_mut(id)
     }
 
+    pub(crate) fn objects(&self) -> impl Iterator<Item = (&ObjectId, &ObjectData)> {
+        self.objects.iter()
+    }
+
     #[must_use]
     pub(crate) fn is_read_only(&self, id: &ObjectId) -> bool {
         self.read_only.contains(id)

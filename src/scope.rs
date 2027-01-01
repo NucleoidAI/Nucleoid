@@ -1,3 +1,5 @@
+use std::ptr;
+
 use indexmap::IndexMap;
 
 use crate::history::History;
@@ -136,6 +138,16 @@ impl Scope {
     #[must_use]
     pub fn has(&self, name: &str) -> bool {
         self.retrieve(name).is_some()
+    }
+
+    pub(crate) fn locals(&self) -> impl Iterator<Item = (&str, &Value)> {
+        let frames = self.frames.iter().rev();
+        let bindings = frames.flat_map(|frame| &frame.locals);
+        let locals = bindings.map(|(name, binding)| (name.as_str(), &binding.value));
+        locals.filter(|(name, value)| {
+            let visible = self.retrieve(name);
+            visible.is_some_and(|visible| ptr::eq(visible, *value))
+        })
     }
 
     /// Declares a local in the innermost frame.
