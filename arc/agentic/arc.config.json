@@ -11,7 +11,8 @@
     "scope": "all",
     "search": {
       "model": "typesafe/jev-1.16",
-      "results": 5
+      "relevance": 0.5,
+      "results": null
     }
   },
   "reporter": {

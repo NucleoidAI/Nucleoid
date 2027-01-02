@@ -23,11 +23,12 @@ export interface SearchResult {
 
 export interface SearchSettings {
   readonly model: string;
-  readonly results: number;
+  readonly relevance: number;
+  readonly results: number | null;
 }
 
 export interface ExampleSearch {
-  readonly model: string;
+  readonly settings: SearchSettings;
   search(
     train: readonly ArcPair[],
     examples: readonly Example[],
@@ -54,19 +55,15 @@ function changesIn({ dataset }: Example): ChangeCounts {
 
 export class DecisionModelSearch implements ExampleSearch {
   constructor(
-    private readonly settings: SearchSettings,
+    readonly settings: SearchSettings,
     private readonly apiKey: string | undefined,
   ) {}
-
-  get model(): string {
-    return this.settings.model;
-  }
 
   async search(
     train: readonly ArcPair[],
     examples: readonly Example[],
   ): Promise<SearchResult> {
-    const { model, results } = this.settings;
+    const { model, relevance, results } = this.settings;
     if (!this.apiKey) throw new Error("OPENROUTER_API_KEY is not set");
     const { hits, spending } = await new DecisionSearch<Example>({
       model: openRouter({ apiKey: this.apiKey, model }),
@@ -76,13 +73,16 @@ export class DecisionModelSearch implements ExampleSearch {
           data: example,
         })),
       ),
-      leaves: { keep: Math.max(results, SHORTLIST) },
-      rerank: { shortlist: SHORTLIST },
+      leaves: {
+        relevance,
+        ...(results === null ? {} : { keep: Math.max(results, SHORTLIST) }),
+      },
+      rerank: { shortlist: examples.length },
     }).search(describe(train), { signal: AbortSignal.timeout(TIMEOUT) });
 
     return {
       related: hits
-        .slice(0, results)
+        .slice(0, results ?? hits.length)
         .flatMap(({ node: { data }, choice, probability }): RelatedExample[] =>
           data
             ? [

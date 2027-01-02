@@ -157,27 +157,36 @@ grids. Such a model answers questions with probabilities instead of text.
 1. **Yes or no, for every dataset:** is it relevant to the puzzle? One request
    carries the puzzle's training pairs, the pairs of all datasets that
    `few_shot.scope` offers, and one question for each dataset. The answers are
-   the `relevance`.
-2. **One choice among the ten most relevant:** which is the closest? The shares
-   that the model gives them, `closest`, set the order.
+   the `relevance`. The search finds every dataset that reaches
+   `few_shot.search.relevance`, 50 % by default.
+2. **One choice among those found:** which is the closest? The shares that the
+   model gives them, `closest`, add up to 100 % and set the order. With fewer
+   than two there is nothing to choose, and no second request.
 
-The terminal lists the first `few_shot.search.results` of them, here for
-`53b68214`, which has no dataset of its own:
+The terminal lists all of them, here for `ecdecbb3`, which has no dataset of its
+own:
 
 ```
-┌───────────────────────────────────────────────┐
-│ 1.2 Related datasets                          │
-├─────────┬───────┬─────────┬───────────────────┤
-│dataset  │closest│relevance│changes            │
-├─────────┼───────┼─────────┼───────────────────┤
-│017c7c7b │44%    │71%      │grown 4            │
-│line     │34%    │66%      │grown 10           │
-│25ff71a9 │9%     │38%      │moved 6            │
-│extension│3%     │33%      │grown 12, removed 1│
-│6fa7a44f │3%     │32%      │grown 5            │
-└─────────┴───────┴─────────┴───────────────────┘
+┌──────────────────────────────────────┐
+│ 1.2 Related datasets                 │
+├────────┬───────┬─────────┬───────────┤
+│dataset │closest│relevance│changes    │
+├────────┼───────┼─────────┼───────────┤
+│23581191│45%    │76%      │grown 6    │
+│67a423a3│29%    │87%      │grown 4    │
+│bdad9b1f│15%    │90%      │grown 6    │
+│b8cdaf2b│5%     │68%      │grown 5    │
+│ba26e723│5%     │50%      │recolored 6│
+│line    │1%     │56%      │grown 10   │
+│db3e9e38│0%     │54%      │grown 3    │
+└────────┴───────┴─────────┴───────────┘
 ```
 
+- **How many it finds** differs from puzzle to puzzle, and a little from run to
+  run, because equal requests get slightly different answers. When no dataset
+  reaches the `relevance`, the terminal shows `(empty)` and the run goes on.
+- **To limit the number,** set `few_shot.search.results`. With `5`, the list ends
+  after the first five, chosen among the ten most relevant.
 - **The agent** gets the same datasets at the top of its [examples](#examples),
   marked with their rank. The others stay on the list below them, so a wrong
   find hides nothing.
@@ -186,13 +195,13 @@ The terminal lists the first `few_shot.search.results` of them, here for
   where there is one, it comes first.
 - **When it fails,** without a key or after 30 seconds, the terminal says why
   and the run goes on without it.
-- **The log** keeps the model, the datasets it searched, those it found, and
+- **The log** keeps the settings, the datasets it searched, those it found, and
   the usage under `search`.
 - **To leave it out,** set `few_shot.search` to `null`.
 
-The probabilities rank the datasets of one run. They do not say how well a
-dataset fits: among the first five, related datasets had a median `relevance`
-of 51 %, the others of 39 %.
+The `relevance` says how much the grids look alike, not that a dataset helps. Of
+the datasets found for [31 puzzles](#verification) and judged by hand, about four
+in ten were related. Their median `relevance` was 62 %, that of the others 56 %.
 
 ## The workbench
 
@@ -760,7 +769,8 @@ Paths start from `arc/agentic/`.
 | `paths`                        | see the file        | Puzzles, datasets, grammar, logs, environment files                                                   |
 | `few_shot.scope`               | `all`               | `all` examples, or `puzzle`: the genesis ones and the puzzle's own                                    |
 | `few_shot.search.model`        | `typesafe/jev-1.16` | The decision model of [the search](#the-search), by its OpenRouter name; `search: null` for no search |
-| `few_shot.search.results`      | `5`                 | How many datasets the search finds                                                                    |
+| `few_shot.search.relevance`    | `0.5`               | The least `relevance`, from `0` to `1`, of the datasets that the search finds                         |
+| `few_shot.search.results`      | `null`              | At most how many of them, from the top; `null` for all                                                |
 | `reporter`                     | `terminal`          | What shows the run                                                                                    |
 | `nucleoid`                     | `process`           | What runs Nucleoid: `executable`, `timeout` (seconds)                                                 |
 | `conductor`                    | `opencode`          | Who manages the flow                                                                                  |
@@ -934,6 +944,9 @@ offers the same choice.
   The log leaves the text out and keeps the number of tokens: one chain of
   thought can have thousands of steps, and the log is written anew at every event.
 
+- **When it helps.** Puzzles with a dataset are nearly all solved without it. Of 12
+  puzzles without one, it [solved](#verification) 7 in the latest test, and the
+  runs without it 0 to 2.
 - **`attach`** refuses the option, because the agent's own program decides.
 
 ### What the model reads
@@ -959,8 +972,10 @@ The note does more than inform. By default the model runs without
 [reasoning](#reasoning), so the remarks it writes between its calls are all it
 works out in words. With the note it says before most steps what it is about to
 do, and it corrects a refused call. Without the note it only calls tools, and
-such a silent run often repeats one refused call until its turns are over. The
-counts are under [Verification](#verification).
+such a silent run often repeats one refused call until its turns are over. Even
+the date in the note counts: with that of 2027-01-01 the model hardly wrote a
+remark, with that of 2026-12-26 it wrote one in most steps. The counts are under
+[Verification](#verification).
 
 The examples follow `static`'s rule for the shared few-shot context: the agent
 may read every instruction dataset, the running puzzle's own included.
@@ -1049,9 +1064,12 @@ the dataset PDF belong to the workspace, not to `agentic`.
   `state_mismatch` still finds rules that misplace a training object, but
   nothing reports a misplaced test object.
 - **The search.** It compares grids, not rules, so a dataset can look alike and
-  yet not help. For 7 of 48 puzzles without a dataset, none of the five found was
-  [related](#verification). The agent is told so and has the whole list. The
-  search has not been shown to solve more puzzles.
+  yet not help. For 8 of 31 puzzles without a dataset, and for 10 in a second
+  pass, none of those found was [related](#verification). The agent is told so and
+  has the whole list. The search has not been shown to solve more puzzles.
+- **The date.** OpenCode's [note](#what-the-model-reads) carries the date of the
+  day, and the model [works differently](#verification) with another one. So
+  compare two versions of the solver on the same day.
 - **Lenient Nucleoid.** A rule that misspells a property often runs without
   an error and yields a wrong state. The checks catch what the training
   pairs can show, not more.
@@ -1084,8 +1102,8 @@ the dataset PDF belong to the workspace, not to `agentic`.
   answered and had their calls carried out, the one that called `submit`
   among them. The request that the end of the run cuts off is not in it,
   and the run cannot tell whether the provider bills that request. The search,
-  less than a tenth of a cent, is not in it either: its usage stands in its own
-  section and under `search` in the log.
+  about half a cent with 138 datasets, is not in it either: its usage stands in
+  its own section and under `search` in the log.
 - **Long conversations.** Every request sends the whole conversation again.
   When it grows past about 400,000 tokens, OpenCode and Qwen Code have the model
   summarize it, with a prose prompt of their own, and go on from the summary. Pi
@@ -1336,10 +1354,10 @@ default model and each harness, one run per puzzle and version.
 - **The benchmark's puzzles.** 19 of 20 runs matched with the loop and 20 of 21
   without it, before the key's daily limit ended the batch.
 
-[The search](#the-search) was measured on 2026-12-26 (UTC). For 48 training
-puzzles without a dataset, 31 of them drawn at random, the datasets that show the
-same kind of transformation had been noted before any search ran: 2.7 of the 38 on
-average.
+[The search](#the-search) was measured on 2026-12-26 (UTC), when it still found
+the five closest of 38 datasets. For 48 training puzzles without a dataset, 31 of
+them drawn at random, the datasets that show the same kind of transformation had
+been noted before any search ran: 2.7 of the 38 on average.
 
 - **What it finds.** At least one related dataset was among the five for 41 of the
   48 puzzles, and it came first for 24. A random order would give about 15 and 3.
@@ -1386,6 +1404,66 @@ average.
   the output state had the new color, the model drew the old one, and no check
   compares them.
 
+Since 2027-01-01 the search finds every dataset with a `relevance` of at least
+50 %. That day it ran for 44 puzzles without a dataset, 31 of the training puzzles
+above and 13 evaluation puzzles, twice with equal requests over 138 datasets.
+
+- **What it finds.** 7.2 datasets on average in the first pass and 6.8 in the
+  second, between 1 and 19. No puzzle went without.
+- **Related ones.** At least one related dataset was among them for 23 of the 31
+  training puzzles in the first pass and for 21 in the second. As many datasets
+  drawn at random would give about 9. The notes on what is related are older than
+  many of the 138 datasets, so the real numbers can be higher.
+- **Their own dataset.** For all 134 training puzzles that have one, one search
+  each found it first, with a `relevance` of 99 %. They got 4.1 datasets on
+  average, between 1 and 13.
+- **How much it varies.** Between the two passes, 3 datasets a puzzle moved across
+  the 50 % in the median, and 9 at most. Only 2 of the 44 puzzles got the same
+  list twice.
+- **Another value.** Hours earlier, one search each for 45 puzzles over 131
+  datasets had kept every score, 32 of them for training puzzles:
+
+  | Found                     | Datasets a puzzle | Puzzles with none | With a related one |
+  | ------------------------- | ----------------- | ----------------- | ------------------ |
+  | `relevance` at least 80 % | 0.4               | 32 of 45          | 1 of 32            |
+  | at least 70 %             | 1.3               | 17                | 9                  |
+  | at least 60 %             | 2.7               | 1                 | 18                 |
+  | at least 50 %             | 6.0               | 0                 | 22                 |
+  | at least 40 %             | 13.9              | 0                 | 28                 |
+  | the five closest          | 5                 | 0                 | 24                 |
+
+- **What it costs.** A search read about 120,000 tokens and cost $0.005. Both grow
+  with the number of datasets.
+- **Whole runs, annotated puzzles.** 30 puzzles that have a dataset each ran once
+  with this setting and once with the five closest, as before. 27 and 25 matched, 2
+  puzzles only with this setting and none only with the five, which can be chance
+  (p = 0.50). A run took 53 seconds in the median either way, and all 30 cost $0.46
+  and $0.51.
+- **Whole runs, new puzzles.** 16 training puzzles without a dataset ran with this
+  setting and with the five closest, 11 of them twice, the second time with another
+  date in the note, as described below. Of the 27 runs each, 2 matched with this
+  setting and 2 with the five, on four different puzzles. So the setting has not
+  been shown to solve more new puzzles, or fewer. A run took 167 seconds in the
+  median instead of 232, and all 27 cost $2.02 instead of $2.38.
+
+The date in OpenCode's [note](#what-the-model-reads) was tested on 2027-01-01,
+because the model hardly wrote a remark that day. Two copies of the solver that
+differ only in that date ran the same 12 training puzzles without a dataset,
+without reasoning.
+
+- **What the model writes.** In nine runs on five of them, cut off after a minute, it
+  wrote 3 remarks in 76 requests with `Fri Jan 01 2027` in the note and 80 in 99
+  with `Sat Dec 26 2026`. The whole runs with the second date had a remark in at
+  least half of their requests, all 24 of them.
+- **What it solves.** Of 23 pairs of whole runs, 3 matched with the date of December
+  and 1 with that of the day, which can be chance (p = 0.63). So that date brings
+  the remarks back, but has not been shown to solve more puzzles. The rule that
+  asks for remarks, above, had not done so either.
+- **What stays open.** On 2026-12-26, 9 of 24 runs of these 12 puzzles had matched,
+  with and without the search. The date alone does not explain the difference, and
+  neither does the number of datasets: with only the 38 of that time, and the date
+  of the day, 1 of 24 puzzles was solved.
+
 [Reasoning](#reasoning) was measured on 2026-12-26 (UTC) with the default model, the
 loop and OpenCode. 12 annotated puzzles and 12 training puzzles without a dataset,
 all drawn at random, ran once with it and once without it. A run still going after
@@ -1404,9 +1482,16 @@ thirty minutes was ended, as the ARC Benchmark workflow does.
   cost $0.013 instead of $0.005.
 - **Together**, 54 of 58 runs matched with reasoning and 50 without it. Of the 8
   pairs of runs with different results, 6 were solved only with it and 2 only
-  without it, which can be chance (p = 0.29). So reasoning has not been shown to
-  solve more puzzles.
+  without it, which can be chance (p = 0.29). So these runs do not show that
+  reasoning solves more puzzles.
 - **The sampling.** With the pinned sampling, the model went round in circles in 7
   of 12 long thoughts, those of more than 20,000 characters, until the answer was
   cut off at 65,536 tokens. With the sampling of its card, it did so in 7 of 109, in
   3 of the 24 runs.
+- **On 2027-01-01,** the 12 puzzles of the test of the date ran once with reasoning,
+  the date of the day and the new setting of the search: 7 matched. Without
+  reasoning, none had matched with the date of the day (p = 0.02) and 2 with that of
+  December (p = 0.13). So on new puzzles reasoning probably helps, though 12 are few.
+  A run took 668 seconds in the median and cost $0.13, without reasoning 158 and 250
+  seconds, $0.06 and $0.08. Four of the runs with reasoning were ended after thirty
+  minutes.

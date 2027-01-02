@@ -2605,7 +2605,7 @@ flowchart LR
         build["CODE · <b>createFlow</b><br/>agentic/src/app.ts builds the parts that the settings name"]
         load["CODE · <b>puzzles.load</b><br/>data/training/&lt;id&gt;.json:<br/>all training pairs,<br/>the first test pair"]
         ver[["NUCLEOID<br/><b>runtime.version</b>"]]
-        find("MODEL · <b>Flow.findRelated</b><br/>Asks a decision model, in two requests, which datasets are most like the training pairs, and lists the 5 closest. If that fails, the run goes on without them")
+        find("MODEL · <b>Flow.findRelated</b><br/>Asks a decision model which datasets are like the training pairs, and lists all with a relevance of at least 50%, the closest first. If that fails, the run goes on without them")
         bench["CODE · <b>new Workbench</b><br/>Gets the training pairs, the test input and the datasets found. Its MCP server starts on a free port with a new token"]
         cmd --> conf --> jour --> env --> build --> load --> ver --> find --> bench
     end
@@ -2680,7 +2680,7 @@ flowchart LR
 
     subgraph LEGEND["Who does a step"]
         direction TB
-        kmodel("MODEL · One request,<br/>repeated when it fails.<br/>The search makes two")
+        kmodel("MODEL · One request,<br/>repeated when it fails.<br/>The search makes up to two")
         knuc[["NUCLEOID · One run<br/>of the executable,<br/>at most 60 s"]]
         kcode["CODE · Plain<br/>TypeScript"]
         kmcp["MCP · Model Context<br/>Protocol over HTTP,<br/>also the thick arrows"]
@@ -2725,10 +2725,11 @@ file, `agentic/agent/agents/solver.md`.
 Before the workbench opens, `src/flow.ts` lets `src/data/search.ts` find the
 datasets that are most like the training pairs, through the package
 [`decision-search`](decision-search/README.md). The first request asks for
-each dataset whether it is relevant, the second which of the ten most relevant
-is the closest. The flow lists the datasets found, the log keeps them, and
-`examples` puts them first. The decision model and the 5 datasets are settings
-too, and `"search": null` leaves the step out. See
+each dataset whether it is relevant, and every one with a relevance of at least
+50% is found. The second asks which of them is the closest. The flow lists the
+datasets found, the log keeps them, and `examples` puts them first. The decision
+model, the 50% and a highest number of datasets are settings too, and
+`"search": null` leaves the step out. See
 [the search](agentic/README.md#the-search).
 
 A harness's turn ends when the agent calls no more tools, when `submit` is

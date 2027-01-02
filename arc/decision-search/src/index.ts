@@ -42,7 +42,6 @@ export {
   DecisionSearch,
   DEFAULT_CONCURRENCY,
   DEFAULT_KEEP,
-  DEFAULT_RESULTS,
   DEFAULT_SHORTLIST,
 } from "./search.ts";
 export type {

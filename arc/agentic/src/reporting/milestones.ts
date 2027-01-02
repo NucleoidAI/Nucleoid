@@ -1,6 +1,6 @@
 import type { AgentIdentity, AgentUsage } from "../conductor/conductor.ts";
 import { Registry } from "../core/registry.ts";
-import type { SearchResult } from "../data/search.ts";
+import type { SearchResult, SearchSettings } from "../data/search.ts";
 import type { ReadonlyGrid } from "../domain/matrix.ts";
 import type {
   ArcPair,
@@ -41,7 +41,7 @@ export interface Milestones {
   /** The agent turned to another kind of work. */
   stage(stage: Stage): void;
 
-  examplesSearched(search: { model: string; count: number }): void;
+  examplesSearched(search: SearchSettings & { count: number }): void;
   relatedFound(result: SearchResult): void;
   searchFailed(failure: { error: string }): void;
 

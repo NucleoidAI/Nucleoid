@@ -11,7 +11,6 @@ describe("the package", () => {
       "DEFAULT_DESCRIPTIONS",
       "DEFAULT_ITERATIONS",
       "DEFAULT_KEEP",
-      "DEFAULT_RESULTS",
       "DEFAULT_RETRIES",
       "DEFAULT_SEED",
       "DEFAULT_SHORTLIST",
@@ -37,7 +36,6 @@ describe("the package", () => {
 
   it("has the documented defaults", () => {
     assert.equal(api.DEFAULT_KEEP, 10);
-    assert.equal(api.DEFAULT_RESULTS, 20);
     assert.equal(api.DEFAULT_SHORTLIST, 20);
     assert.equal(api.DEFAULT_CONCURRENCY, 8);
     assert.equal(api.DEFAULT_RETRIES, 2);

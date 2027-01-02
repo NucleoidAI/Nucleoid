@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { keeper } from "../src/budget.ts";
+import { everything, keeper } from "../src/budget.ts";
 import {
   above,
   top,
@@ -103,8 +103,13 @@ describe("a budget", () => {
       ["r2", 0.5],
     ] as const;
     const last: Keep = (ranked) => ranked.slice(-1);
-    assert.deepEqual(kept(keeper(1), ranking), ["r1"]);
-    assert.deepEqual(kept(keeper(last), ranking), ["r2"]);
+    for (const [budget, first] of [
+      [1, "r1"],
+      [last, "r2"],
+    ] as const) {
+      assert.deepEqual(kept(keeper({ keep: budget }, 2), ranking), [first]);
+      assert.deepEqual(kept(keeper({}, budget), ranking), [first]);
+    }
   });
 
   it("must be a positive integer", () => {
@@ -115,7 +120,7 @@ describe("a budget", () => {
     for (const count of [0, -1, 1.5, NaN, Infinity]) {
       assert.throws(() => top(count), refused);
       assert.throws(() => topPerParent(count), refused);
-      assert.throws(() => keeper(count), refused);
+      assert.throws(() => keeper({ keep: count }, everything), refused);
     }
   });
 

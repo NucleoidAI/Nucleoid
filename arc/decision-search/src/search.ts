@@ -1,4 +1,10 @@
-import { keeper, type Budget, type Judged, type Keep } from "./budget.ts";
+import {
+  everything,
+  keeper,
+  type Budget,
+  type Judged,
+  type Keep,
+} from "./budget.ts";
 import { defined } from "./defined.ts";
 import { DecisionSearchError, positiveInteger } from "./errors.ts";
 import type { Json } from "./json.ts";
@@ -15,7 +21,6 @@ import { combine, NOTHING, type Spending } from "./spending.ts";
 import { isLeaf, type Node, type Tree } from "./tree.ts";
 
 export const DEFAULT_KEEP = 10;
-export const DEFAULT_RESULTS = 20;
 export const DEFAULT_SHORTLIST = 20;
 export const DEFAULT_CONCURRENCY = 8;
 
@@ -27,6 +32,7 @@ export type Expand<T = unknown> = (
 ) => readonly Node<T>[];
 
 export interface Stage<T = unknown> {
+  readonly relevance?: number;
   readonly keep?: Budget<T>;
   readonly request?: RequestLimit;
   readonly rescore?: number;
@@ -132,10 +138,10 @@ function limitOf(request: RequestLimit = {}): RequestLimit {
 function judging<T>(
   stage: Stage<T>,
   prompt: Prompt,
-  fallback: number,
+  fallback: Budget<T>,
 ): Judging<T> {
   return {
-    keep: keeper(stage.keep ?? fallback),
+    keep: keeper(stage, fallback),
     request: limitOf(stage.request),
     rescore:
       stage.rescore === undefined
@@ -251,7 +257,7 @@ export class DecisionSearch<T = unknown> {
     this.tree = settings.tree;
     this.levels = levels;
     this.deeper = levels.at(-1) ?? navigation({}, prompt);
-    this.leaves = judging(settings.leaves ?? {}, prompt, DEFAULT_RESULTS);
+    this.leaves = judging<T>(settings.leaves ?? {}, prompt, everything);
     this.reranking =
       settings.rerank === false
         ? undefined

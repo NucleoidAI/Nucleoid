@@ -223,12 +223,12 @@ export class Flow {
   ): Promise<readonly RelatedExample[]> {
     const { library, search, milestones, journal } = this.services;
     if (!search) return [];
-    const { model } = search;
+    const { settings } = search;
     const examples: readonly Example[] = await library.examples();
     if (examples.length < 2) return [];
-    const searched = { model, examples: examples.map(({ id }) => id) };
+    const searched = { ...settings, examples: examples.map(({ id }) => id) };
     milestones.stage("search");
-    milestones.examplesSearched({ model, count: examples.length });
+    milestones.examplesSearched({ ...settings, count: examples.length });
     journal.checkpoint("search", { search: searched });
     try {
       const result: SearchResult = await search.search(train, examples);

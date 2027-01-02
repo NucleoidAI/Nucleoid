@@ -57,7 +57,8 @@ export const ConfigSchema = z.strictObject({
       search: z
         .strictObject({
           model: z.string().min(1).default("typesafe/jev-1.16"),
-          results: z.int().min(1).default(5),
+          relevance: z.number().min(0).max(1).default(0.5),
+          results: z.int().min(1).nullable().default(null),
         })
         .nullable()
         .prefault({}),

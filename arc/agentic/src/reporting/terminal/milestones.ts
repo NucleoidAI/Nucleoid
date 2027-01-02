@@ -122,11 +122,22 @@ export class TerminalMilestones implements Milestones {
     this.terminal.section(this.sections, title, detail);
   }
 
-  examplesSearched({ model, count }: Parameter<"examplesSearched">): void {
+  examplesSearched({
+    model,
+    relevance,
+    results,
+    count,
+  }: Parameter<"examplesSearched">): void {
     const datasets: string = count === 1 ? "dataset" : "datasets";
-    this.terminal.step(`Searching ${count} ${datasets} · ${model}`, {
-      key: "examples_searched",
-    });
+    this.terminal.step(
+      [
+        `Searching ${count} ${datasets}`,
+        model,
+        `relevance of ${percent(relevance)} and above`,
+        ...(results === null ? [] : [`at most ${results}`]),
+      ].join(" · "),
+      { key: "examples_searched" },
+    );
   }
 
   relatedFound({ related, usage }: Parameter<"relatedFound">): void {

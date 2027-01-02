@@ -92,7 +92,9 @@ a stand-in model that counts shared words.
 3. **Go down.** The children of the kept candidates are the next level. Steps
    1 to 3 repeat until only passages are left.
 4. **Judge the passages.** All remaining passages are judged together, again
-   with one yes/no question each, and the best `keep` of them are the results.
+   with one yes/no question each. The results are all of them, best first.
+   [`relevance` and `keep`](#relevance-and-number) limit them to those that are
+   relevant enough, and to that many from the top.
 5. **Rerank.** One multiple-choice question over the best few asks which is
    the most relevant. Its probabilities, which sum to 1, order that shortlist.
 
@@ -142,7 +144,7 @@ flowchart TB
         subgraph FIND["Steps 4 and 5 · once · src/search.ts"]
             direction TB
             passages("MODEL · <b>4 · Judge the passages</b><br/>Reads the query and all passages that were reached, and answers one yes/no question for each")
-            results["CODE · <b>Keep the results</b><br/>The passages with the highest probability of yes, by default 20"]
+            results["CODE · <b>Keep the results</b><br/>Sorts them by the probability of yes and keeps all. The settings <b>relevance</b> and <b>keep</b> set the least probability and the most results"]
             rerank("MODEL · <b>5 · Rerank</b><br/>One multiple-choice question about the best 20: which one is the most relevant? Their shares add up to 100%")
             order["CODE · <b>Sort by share</b><br/>The highest share comes first. Results outside the choice stay below, in their old order"]
             done(["<b>hits</b>: the passages, best first<br/><b>stages</b>: what each step kept<br/><b>spending</b>: requests, tokens, cost"])
@@ -196,8 +198,8 @@ flowchart TB
 
 The numbers are the defaults. Step 5 is left out with `rerank: false`, and when
 there are fewer than two results. The drawing leaves out what is optional, such as
-`rescore` and `inherit` from the [settings](#settings) and `include` from the
-[search options](#search-options).
+`rescore`, `inherit` and a level's `relevance` from the [settings](#settings) and
+`include` from the [search options](#search-options).
 
 The second diagram follows one search: the one that `npm run example` runs over a
 small help center, with a stand-in for the decision model. `examples/offline.ts`
@@ -457,14 +459,15 @@ new DecisionSearch({
 
 Each entry of `levels`, and `leaves`, takes:
 
-| Field     | Default                     | Meaning                                                                                                              |
-| --------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `keep`    | `10`, for `leaves` `20`     | The budget: how many candidates go on, or for `leaves` how many results come back. A number or a function, see below |
-| `request` | no limit                    | `{ candidates, size }`: the most candidates, and the most characters of descriptions, that one request carries       |
-| `rescore` | none                        | After a stage that needed several requests: judge the best N again, together in one request                          |
-| `inherit` | `false`                     | Multiply each probability by the score of the candidate's parent                                                     |
-| `prompt`  | the search's                | Other wording for this stage                                                                                         |
-| `expand`  | all children, `levels` only | `(kept, rank) => children`: which children of a kept candidate go on                                                 |
+| Field       | Default                                   | Meaning                                                                                                        |
+| ----------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `relevance` | none                                      | The least score, from `0` to `1`, with which a candidate goes on, or for `leaves` comes back                   |
+| `keep`      | all, `10` for a level without `relevance` | The budget: at most how many of them go on or come back, from the top. A number or a function                  |
+| `request`   | no limit                                  | `{ candidates, size }`: the most candidates, and the most characters of descriptions, that one request carries |
+| `rescore`   | none                                      | After a stage that needed several requests: judge the best N again, together in one request                    |
+| `inherit`   | `false`                                   | Multiply each probability by the score of the candidate's parent                                               |
+| `prompt`    | the search's                              | Other wording for this stage                                                                                   |
+| `expand`    | all children, `levels` only               | `(kept, rank) => children`: which children of a kept candidate go on                                           |
 
 `rerank` takes `shortlist` (20 by default: how many of the best results the
 choice is made among), `promote` and `prompt`. With `promote: "order"`, the
@@ -474,10 +477,34 @@ keep their order, which also works with models that return no probabilities.
 Results below the shortlist keep the order of step 4. The shortlist is never
 longer than the results, so a `leaves.keep` of 5 also means a choice among 5.
 
+### Relevance and number
+
+`relevance` says how relevant a result has to be, and `keep` how many there may
+be. Either can be left out:
+
+| `leaves`                       | Results                                      |
+| ------------------------------ | -------------------------------------------- |
+| `{ relevance: 0.5 }`           | Every passage with a score of at least 0.5   |
+| `{ relevance: 0.5, keep: 10 }` | The ten best of those                        |
+| `{ keep: 10 }`                 | The ten best passages, whatever their scores |
+| `{}`                           | Every passage that the search reached        |
+
+An entry of `levels` takes both in the same way, with one difference: without
+either, the ten best go on. Otherwise a search would read the whole tree.
+
+- **The score** is the model's probability of yes, or with `inherit` that
+  probability times the parent's score.
+- **There may be no result.** When no passage reaches `relevance`, `hits` is
+  empty and step 5 is left out.
+- **The edge is not sharp.** A hosted model may answer equal requests with
+  slightly different probabilities, so a passage close to `relevance` can be
+  found by one search and not by the next. What a good value is depends on the
+  model and the corpus: measure it on your own.
+
 ### Budgets
 
 A budget is a number, or a function from the ranked candidates to those that
-are kept:
+are kept. With `relevance`, the function gets only those that reach it:
 
 ```ts
 import {
@@ -504,6 +531,9 @@ const search = new DecisionSearch({
 | `above(0.5)`                  | Every candidate with a score of at least 0.5                   |
 | `topWithRunnerUpBelow(0.8)`   | The best one, and the runner-up when the best scores below 0.8 |
 | `(ranked, tree) => ranked...` | Whatever your function returns                                 |
+
+`relevance: 0.5` keeps the same candidates as `keep: above(0.5)`, and leaves
+`keep` free for a number.
 
 Pruning cannot be undone within a search, so budgets should lean towards
 keeping too much. A larger budget costs more input tokens, not more rounds.
@@ -714,7 +744,7 @@ own data.
 | Multiple-choice judgment (3.2, B.6)                          | `rerank`                                                 |
 | Algorithm 1                                                  | `DecisionSearch.search`                                  |
 | Budgets k, results r, shortlist m                            | `levels[].keep`, `leaves.keep`, `rerank.shortlist`       |
-| A budget as a probability threshold (3.3, B.2)               | `above`, `topWithRunnerUpBelow`, your own function       |
+| A budget as a probability threshold (3.3, B.2)               | `relevance`, `above`, `topWithRunnerUpBelow`, a function |
 | Levels too large for one request, rescoring (3.4, B.4)       | `request`, `rescore`                                     |
 | A passage's score times its page's (B.5)                     | `inherit`                                                |
 | Fewer passages of lower-ranked pages (B.5), long pages (B.4) | `expand`, `topPerParent`                                 |
@@ -778,9 +808,9 @@ Eighteen queries and one small model are little to go by. Measure on your own
 corpus before you set budgets.
 
 Since 2026-12-26 the agentic ARC solver searches its datasets with
-`typesafe/jev-1.16` through `openRouter`. Its
-[README](../agentic/README.md#verification) compares six hosted models on that
-search.
+`typesafe/jev-1.16` through `openRouter`, and since 2027-01-01 with a `relevance`
+of 0.5 and no number. Its [README](../agentic/README.md#verification) compares
+six hosted models on that search and shows what the `relevance` brings.
 
 ## Examples
 

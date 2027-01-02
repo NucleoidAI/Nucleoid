@@ -14,6 +14,11 @@ export type Keep<T = unknown> = (
 
 export type Budget<T = unknown> = number | Keep<T>;
 
+interface Limits<T> {
+  readonly relevance?: number;
+  readonly keep?: Budget<T>;
+}
+
 function probability(value: number, name: string): number {
   if (!(value >= 0 && value <= 1)) {
     throw new DecisionSearchError(
@@ -22,6 +27,17 @@ function probability(value: number, name: string): number {
     );
   }
   return value;
+}
+
+function atLeast<T>(score: number, name: string): Keep<T> {
+  const least = probability(score, name);
+  return (ranked) => ranked.filter((judged) => judged.score >= least);
+}
+
+export function everything<T>(
+  ranked: readonly Judged<T>[],
+): readonly Judged<T>[] {
+  return ranked;
 }
 
 export function top<T = unknown>(count: number): Keep<T> {
@@ -43,8 +59,7 @@ export function topPerParent<T = unknown>(count: number): Keep<T> {
 }
 
 export function above<T = unknown>(threshold: number): Keep<T> {
-  const least = probability(threshold, "A threshold");
-  return (ranked) => ranked.filter(({ score }) => score >= least);
+  return atLeast(threshold, "A threshold");
 }
 
 export function topWithRunnerUpBelow<T = unknown>(threshold: number): Keep<T> {
@@ -55,6 +70,13 @@ export function topWithRunnerUpBelow<T = unknown>(threshold: number): Keep<T> {
   };
 }
 
-export function keeper<T>(budget: Budget<T>): Keep<T> {
-  return typeof budget === "number" ? top(budget) : budget;
+export function keeper<T>(
+  { relevance, keep }: Limits<T>,
+  fallback: Budget<T>,
+): Keep<T> {
+  const budget = keep ?? (relevance === undefined ? fallback : everything);
+  const most = typeof budget === "number" ? top<T>(budget) : budget;
+  if (relevance === undefined) return most;
+  const relevant = atLeast<T>(relevance, "A relevance");
+  return (ranked, tree) => most(relevant(ranked, tree), tree);
 }

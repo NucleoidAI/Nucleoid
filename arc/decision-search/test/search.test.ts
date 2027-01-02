@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
-import type { DecisionModel } from "../src/index.ts";
+import type { DecisionModel, Json } from "../src/index.ts";
 import {
   branch,
   described,
@@ -101,7 +101,7 @@ describe("a search", () => {
     ]);
   });
 
-  it("keeps 10 of a level and 20 passages when nothing is set", async () => {
+  it("keeps 10 of a level and every passage when nothing is set", async () => {
     const corpus = numbers(12).map((topic) =>
       branch(topic, ...numbers(3, `${topic}.`)),
     );
@@ -115,12 +115,12 @@ describe("a search", () => {
       ]),
       [
         ["level", 12, 10],
-        ["leaves", 30, 20],
+        ["leaves", 30, 30],
         ["rerank", 20, 20],
       ],
     );
     assert.deepEqual(described(stages[0]?.kept ?? []), numbers(10));
-    assert.equal(hits.length, 20);
+    assert.equal(hits.length, 30);
   });
 
   it("uses the last level's settings for all deeper levels", async () => {
@@ -204,6 +204,121 @@ describe("a search", () => {
     const reason = new Error("No credits left");
     const model: DecisionModel = { decide: () => Promise.reject(reason) };
     await assert.rejects(searchOf(model, HELP).search(QUERY), reason);
+  });
+});
+
+describe("relevance", () => {
+  const relevance = { a: 0.9, b: 0.5, c: 0.49, d: 0.7 };
+  const passages = Object.keys(relevance).map(leaf);
+
+  it("brings every passage that reaches it when there is no number", async () => {
+    const model = scripted({
+      relevance: (description) => (Number(description) > 25 ? 0.49 : 0.5),
+    });
+    const search = searchOf(model, numbers(30).map(leaf), {
+      leaves: { relevance: 0.5 },
+    });
+    const { hits } = await search.search(QUERY);
+    assert.deepEqual(described(hits), numbers(25));
+  });
+
+  it("brings that many from the top when there is a number", async () => {
+    const found = async (keep: number): Promise<Json[]> => {
+      const search = searchOf(scripted({ relevance }), passages, {
+        leaves: { relevance: 0.5, keep },
+        rerank: false,
+      });
+      return described((await search.search(QUERY)).hits);
+    };
+    assert.deepEqual(await found(2), ["a", "d"]);
+    assert.deepEqual(await found(4), ["a", "d", "b"]);
+  });
+
+  it("leaves the choice to the passages that reach it", async () => {
+    const model = scripted({ relevance, shares: { b: 0.8, d: 0.2 } });
+    const search = searchOf(model, passages, { leaves: { relevance: 0.5 } });
+    const { hits } = await search.search(QUERY);
+    assert.deepEqual(model.requests.map(shown), [
+      ["a", "b", "c", "d"],
+      ["a", "b", "d"],
+    ]);
+    assert.deepEqual(described(hits), ["b", "d", "a"]);
+  });
+
+  it("finds nothing when no passage reaches it", async () => {
+    const model = scripted({ relevance });
+    const search = searchOf(model, passages, { leaves: { relevance: 0.91 } });
+    const { hits, stages } = await search.search(QUERY);
+    assert.deepEqual(hits, []);
+    assert.deepEqual(outline(stages), [["leaves", 1, 4, []]]);
+    assert.equal(model.requests.length, 1);
+  });
+
+  it("lets every group go on that reaches it, instead of 10", async () => {
+    const corpus = numbers(13).map((topic) => branch(topic, `${topic}.1`));
+    for (const [least, reaching] of [
+      [0.5, numbers(12)],
+      [0, numbers(13)],
+    ] as const) {
+      const model = scripted({
+        relevance: (description) => (description === "13" ? 0.4 : 0.5),
+      });
+      const search = searchOf(model, corpus, {
+        levels: [{ relevance: least }],
+      });
+      const { stages } = await search.search(QUERY);
+      assert.deepEqual(described(stages[0]?.kept ?? []), reaching);
+      assert.deepEqual(
+        model.requests.map(shown)[1],
+        reaching.map((topic) => `${topic}.1`),
+      );
+    }
+  });
+
+  it("counts the score, not the probability, when a passage inherits", async () => {
+    const model = scripted({ relevance: { A: 0.6, "a.1": 0.9, "a.2": 0.8 } });
+    const search = searchOf(model, [branch("A", "a.1", "a.2")], {
+      leaves: { relevance: 0.5, inherit: true },
+    });
+    const { hits } = await search.search(QUERY);
+    assert.deepEqual(hits.map(row), [["a.1", 0.9, 0.9 * 0.6, undefined]]);
+  });
+
+  it("comes before a budget that is a function", async () => {
+    const seen: Json[][] = [];
+    const search = searchOf(scripted({ relevance }), passages, {
+      leaves: {
+        relevance: 0.5,
+        keep: (ranked, tree) => {
+          seen.push([...described(ranked), tree.size]);
+          return ranked.slice(1);
+        },
+      },
+      rerank: false,
+    });
+    const { hits } = await search.search(QUERY);
+    assert.deepEqual(seen, [["a", "d", "b", 4]]);
+    assert.deepEqual(described(hits), ["d", "b"]);
+  });
+
+  it("lets an included group through, but no included passage", async () => {
+    const model = scripted({
+      relevance: { ...HELPFUL.relevance, "Add a time": 0.3, "Unplug it": 0.2 },
+    });
+    const search = searchOf(model, HELP, {
+      levels: [{ relevance: 0.5 }],
+      leaves: { relevance: 0.5 },
+      rerank: false,
+    });
+    const { hits, stages } = await search.search(QUERY, {
+      include: [named(HELP, "Schedule"), named(HELP, "Unplug it")],
+    });
+    assert.deepEqual(outline(stages), [
+      ["level", 1, 2, ["Router"]],
+      ["level", 2, 2, ["Wi-Fi", "Schedule"]],
+      ["leaves", 3, 4, ["Set the name", "Set the password"]],
+    ]);
+    assert.deepEqual(described(hits), ["Set the name", "Set the password"]);
   });
 });
 
@@ -447,6 +562,22 @@ describe("the settings of a search", () => {
     const wrong: [Settings, string][] = [
       [{ levels: [{ keep: 0 }] }, "A budget must be a positive integer"],
       [{ leaves: { keep: 1.5 } }, "A budget must be a positive integer"],
+      [
+        { leaves: { relevance: 0.5, keep: 0 } },
+        "A budget must be a positive integer",
+      ],
+      [
+        { levels: [{ relevance: -0.01 }] },
+        "A relevance must be a probability between 0 and 1",
+      ],
+      [
+        { leaves: { relevance: 50 } },
+        "A relevance must be a probability between 0 and 1",
+      ],
+      [
+        { leaves: { relevance: NaN } },
+        "A relevance must be a probability between 0 and 1",
+      ],
       [
         { levels: [{ request: { candidates: 0 } }] },
         "A request's candidates must be a positive integer",
