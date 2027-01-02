@@ -6,7 +6,7 @@ import {
 } from "node:http";
 import type { Asset, Assets } from "./assets.ts";
 import type { Catalog } from "./catalog.ts";
-import type { PuzzleDetail, Refused, RunEvent } from "./model.ts";
+import type { PuzzleDetail, PuzzleSet, Refused, RunEvent } from "./model.ts";
 import { Busy, type Runner } from "./runner.ts";
 
 export interface Site {
@@ -33,6 +33,7 @@ const httpPort = 80;
 const entry = "index.html";
 const puzzleRoute = /^\/api\/puzzles\/([0-9a-f]{8})$/;
 const puzzleId = /^[0-9a-f]{8}$/;
+const sets: readonly PuzzleSet[] = ["training", "evaluation"];
 
 const policy: string = [
   "default-src 'self'",
@@ -160,24 +161,34 @@ function stream(response: ServerResponse, runner: Runner): void {
   });
 }
 
+function setOf(name: string | null): PuzzleSet {
+  const set: PuzzleSet | undefined = sets.find(
+    (known: PuzzleSet) => known === (name ?? sets[0]),
+  );
+  if (set === undefined) {
+    throw new Refusal(
+      400,
+      "invalid_set",
+      `set must be one of: ${sets.join(", ")}`,
+    );
+  }
+  return set;
+}
+
 async function read(
   { catalog, runner, assets }: Site,
-  path: string,
+  { pathname: path, searchParams }: URL,
   response: ServerResponse,
 ): Promise<void> {
   if (path === "/api/puzzles") {
-    json(response, 200, await catalog.list());
+    json(response, 200, await catalog.list(setOf(searchParams.get("set"))));
     return;
   }
   const puzzle: RegExpExecArray | null = puzzleRoute.exec(path);
   if (puzzle) {
     const detail: PuzzleDetail | undefined = await catalog.detail(puzzle[1]);
     if (!detail) {
-      throw new Refusal(
-        404,
-        "unknown_puzzle",
-        `No dataset of puzzle ${puzzle[1]}`,
-      );
+      throw new Refusal(404, "unknown_puzzle", `No puzzle ${puzzle[1]}`);
     }
     json(response, 200, detail);
     return;
@@ -222,15 +233,12 @@ async function write(
         "puzzle_id must be eight hexadecimal digits",
       );
     }
-    if (!(await catalog.has(puzzle_id))) {
-      throw new Refusal(
-        404,
-        "unknown_puzzle",
-        `No dataset of puzzle ${puzzle_id}`,
-      );
+    const set: PuzzleSet | undefined = await catalog.find(puzzle_id);
+    if (set === undefined) {
+      throw new Refusal(404, "unknown_puzzle", `No puzzle ${puzzle_id}`);
     }
     try {
-      json(response, 201, runner.start(puzzle_id));
+      json(response, 201, runner.start(puzzle_id, set));
     } catch (error) {
       if (error instanceof Busy) {
         throw new Refusal(409, "run_in_progress", error.message);
@@ -261,13 +269,13 @@ async function route(
       "The website answers on this computer only",
     );
   }
-  const path: string = new URL(request.url ?? "/", "http://localhost").pathname;
+  const url = new URL(request.url ?? "/", "http://localhost");
   if (request.method === "GET") {
-    await read(site, path, response);
+    await read(site, url, response);
     return;
   }
   if (request.method === "POST") {
-    await write(site, path, request, response);
+    await write(site, url.pathname, request, response);
     return;
   }
   throw new Refusal(405, "method_not_allowed", "Use GET or POST");

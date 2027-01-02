@@ -2,7 +2,7 @@
   "name": "nuc-arc-web",
   "version": "0.0.0",
   "private": true,
-  "description": "Website of the ARC workspace: the solved puzzles, and the solver's terminal as it prints",
+  "description": "Website of the ARC workspace: every puzzle behind a search box, and a solver run as it goes",
   "type": "module",
   "main": "server.ts",
   "scripts": {

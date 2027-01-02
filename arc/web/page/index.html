@@ -23,45 +23,22 @@
         <span class="brand-name">nucleoid</span>
         <span class="brand-part">ARC</span>
       </p>
-      <p class="bar-note" id="bar-note"></p>
-      <button class="motion" id="motion" type="button" aria-pressed="true">
-        Motion
-      </button>
-      <div class="modes" id="modes" role="radiogroup" aria-label="Interface">
-        <button type="button" role="radio" data-mode="modern">Modern</button>
-        <button type="button" role="radio" data-mode="terminal">
-          Terminal
+      <div class="finder" id="finder" role="search"></div>
+      <div class="bar-tools">
+        <button class="motion" id="motion" type="button" aria-pressed="true">
+          Motion
         </button>
+        <div class="modes" id="modes" role="radiogroup" aria-label="Interface">
+          <button type="button" role="radio" data-mode="modern">Modern</button>
+          <button type="button" role="radio" data-mode="terminal">
+            Terminal
+          </button>
+        </div>
+        <p class="link" id="link" data-kind="lost">Connecting</p>
       </div>
-      <p class="link" id="link" data-kind="lost">Connecting</p>
     </header>
 
     <main id="main">
-      <section class="pane puzzles" aria-labelledby="puzzles-title">
-        <header class="pane-head">
-          <h2 id="puzzles-title">Solved puzzles</h2>
-          <span class="count" id="count"></span>
-          <input
-            class="filter"
-            id="filter"
-            type="search"
-            placeholder="Filter by ID"
-            autocomplete="off"
-            spellcheck="false"
-            aria-label="Filter the puzzles by ID"
-          />
-        </header>
-        <div class="pane-body">
-          <div
-            class="mosaic"
-            id="mosaic"
-            role="listbox"
-            aria-labelledby="puzzles-title"
-          ></div>
-        </div>
-        <p class="pane-foot" id="pointed"></p>
-      </section>
-
       <section class="pane puzzle" aria-label="Puzzle">
         <header class="pane-head">
           <h2 class="puzzle-id" id="puzzle-id"></h2>
@@ -108,7 +85,7 @@
           ></div>
           <div class="hint" id="hint">
             <p class="hint-title">No run yet</p>
-            <p>Choose a puzzle and press <kbd>Run</kbd>.</p>
+            <p>Search a puzzle at the top and press <kbd>Run</kbd>.</p>
             <p>
               Or start the website with one:
               <code>bun run web &lt;puzzle_id&gt;</code>

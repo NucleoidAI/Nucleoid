@@ -1,9 +1,14 @@
 export type Grid = number[][];
 
+export type PuzzleSet = "training" | "evaluation";
+
 export interface PuzzleSummary {
   id: string;
-  pairs: number;
+  set: PuzzleSet;
+  train: number;
+  test: number;
   cover: Grid;
+  solved: boolean;
 }
 
 export type Role = "train" | "test" | "case";
@@ -25,11 +30,16 @@ export interface PuzzlePair {
   objects: PuzzleObject[];
 }
 
-export interface PuzzleDetail {
-  id: string;
+export interface WorldModel {
   class_declaration: string;
   declarations: string[];
   output_canvas: string;
+}
+
+export interface PuzzleDetail {
+  id: string;
+  set: PuzzleSet;
+  model: WorldModel | null;
   pairs: PuzzlePair[];
 }
 

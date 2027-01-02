@@ -27,13 +27,14 @@ agent has no tools and an empty working directory, because with files, a shell
 or the web it could look up the test output. It needs `bun install` in `arc/`.
 
 [`web/`](web/README.md) is the website: `bun run web` in `arc/` starts one
-dark page at **http://127.0.0.1:2720** that shows the solved puzzles, those
-with an [instruction dataset](#instruction-datasets), and a run of `agentic`
-while it goes. Its Modern mode shows the run as animated stages, steps and
-grids, and its Terminal mode shows the terminal's output. The page starts such
-a run, and so does `bun run web <id>`. The solvers do not need it:
-`bun start <id>` runs in a terminal as before, and the website does not show
-that run.
+dark page at **http://127.0.0.1:2720**. Its search box at the top finds and
+browses every puzzle of `data/training/` and, after a switch,
+`data/evaluation/`, and marks the solved ones, those with an
+[instruction dataset](#instruction-datasets). The page shows a run of
+`agentic` while it goes: its Modern mode as animated stages, steps and grids,
+and its Terminal mode as the terminal's output. The page starts such a run,
+and so does `bun run web <id>`. The solvers do not need it: `bun start <id>`
+runs in a terminal as before, and the website does not show that run.
 
 **Solving a puzzle makes paid model requests.** Omit the ID to use the
 solver's default puzzle: `puzzle_id` in
@@ -53,7 +54,9 @@ OpenCode runs the agent of `agentic`. With `--conductor pi` or
 [without the loop](agentic/README.md#without-the-loop) that decides what follows
 a failure. `--reasoning` lets its model [reason](agentic/README.md#reasoning)
 before each answer and shows the chain of thought in the terminal. It is off by
-default.
+default. `--puzzles <directory>` reads the puzzle from another folder than
+`data/training/`: `bun start 00576224 --puzzles ../data/evaluation` solves a
+puzzle of the evaluation folder.
 
 The ARC agents run `agentic` without asking for approval and without a limit on
 number or cost. They run it with OpenCode only, never with another harness, and
@@ -132,10 +135,10 @@ of the Bun workspace. The solver runs its build, `dist/`, so build it again
 after a change to its sources.
 
 [`web/`](web/README.md) is the website. It imports nothing from the solvers:
-it reads the files in `dataset/` and `data/training/` itself, it starts
-`agentic` as a process, with the command that a terminal would use, and it
-reads the [log](#run-logs-and-retries) that this run writes. No file of a
-solver names it, so a change to the website reaches no solver.
+it reads the files in `dataset/`, `data/training/` and `data/evaluation/`
+itself, it starts `agentic` as a process, with the command that a terminal
+would use, and it reads the [log](#run-logs-and-retries) that this run writes.
+No file of a solver names it, so a change to the website reaches no solver.
 
 [`/arc-improver`](../.claude/skills/arc-improver/SKILL.md) improves the agentic
 solver: its loop, its data flow, its validation and its use of Nucleoid. It
@@ -2412,7 +2415,8 @@ The reference solver goes through fixed stages. The agentic solver first
 searches the datasets for the ones most like the puzzle. Then an agent
 chooses its workbench calls, and the workbench keeps the order of the
 steps and counts how often each fails. Both use `data/training`,
-`dataset/`, `arc.ebnf` and the same Nucleoid executable. The expected test
+`dataset/`, `arc.ebnf` and the same Nucleoid executable, and `--puzzles`
+gives `agentic` another puzzle folder for a run. The expected test
 grid is for scoring, not an input to a solver step.
 
 Each version has a diagram of its own, from its command, a script in
@@ -2603,7 +2607,7 @@ flowchart LR
         jour["CODE · <b>createJournal</b><br/>Journal saves agentic/logs/&lt;id&gt;.log.json at every event and archives the last log in agentic/logs/history"]
         env["CODE · <b>loadEnvironment</b><br/>Reads the environment file that the settings name"]
         build["CODE · <b>createFlow</b><br/>agentic/src/app.ts builds the parts that the settings name"]
-        load["CODE · <b>puzzles.load</b><br/>data/training/&lt;id&gt;.json:<br/>all training pairs,<br/>the first test pair"]
+        load["CODE · <b>puzzles.load</b><br/>data/training/&lt;id&gt;.json, or<br/>in the --puzzles folder:<br/>all training pairs,<br/>the first test pair"]
         ver[["NUCLEOID<br/><b>runtime.version</b>"]]
         find("MODEL · <b>Flow.findRelated</b><br/>Asks a decision model which datasets are like the training pairs, and lists all with a relevance of at least 50%, the closest first. If that fails, the run goes on without them")
         bench["CODE · <b>new Workbench</b><br/>Gets the training pairs, the test input and the datasets found. Its MCP server starts on a free port with a new token"]

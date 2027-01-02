@@ -15,8 +15,8 @@ import type { Milestones } from "./src/reporting/milestones.ts";
 /**
  * Solves one ARC puzzle with an agent managing the flow:
  *
- *     arc.ts [puzzle_id] [--config <file>] [--conductor <name>]
- *            [--model <provider/model>] [--agent <name>]
+ *     arc.ts [puzzle_id] [--config <file>] [--puzzles <directory>]
+ *            [--conductor <name>] [--model <provider/model>] [--agent <name>]
  *            [--reasoning | --no-reasoning] [--loop | --no-loop]
  *            [--only-puzzle-dataset] [--print-config] [--print-tools]
  *
@@ -40,6 +40,7 @@ async function main(): Promise<number> {
     allowNegative: true,
     options: {
       config: { type: "string" },
+      puzzles: { type: "string" },
       conductor: { type: "string" },
       model: { type: "string" },
       agent: { type: "string" },
@@ -60,6 +61,10 @@ async function main(): Promise<number> {
   const config: Config = resolveConfig({
     ...file,
     puzzle_id: puzzle_id ?? file.puzzle_id,
+    paths: {
+      ...file.paths,
+      puzzles: values.puzzles ?? file.paths.puzzles,
+    },
     few_shot: {
       ...file.few_shot,
       scope: values["only-puzzle-dataset"] ? "puzzle" : file.few_shot.scope,

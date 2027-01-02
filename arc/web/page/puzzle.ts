@@ -3,6 +3,7 @@ import type {
   PuzzleObject,
   PuzzlePair,
   Role,
+  WorldModel,
 } from "../src/model.ts";
 import { highlight } from "./code.ts";
 import { sizeOf, sizeText, type Size } from "./grids.ts";
@@ -12,6 +13,7 @@ import {
   codeBlock,
   crisp,
   element,
+  plural,
   property,
   sized,
   type Arrangement,
@@ -29,6 +31,7 @@ const roles: Readonly<Record<Role, string>> = {
 const frame: Frame = { gap: 10, cardWidth: 58, cardHeight: 58, largest: 30 };
 const maskBox = 92;
 const largestMaskCell = 12;
+const unsolved = "This puzzle has no dataset yet";
 
 export function titleOf({ role, number }: PuzzlePair): string {
   return `${roles[role]} ${number}`;
@@ -74,7 +77,7 @@ export class PuzzleView {
       });
     }
     new ResizeObserver(() => {
-      if (this.tab === "pairs") {
+      if (this.view.dataset.tab === "pairs") {
         this.render();
       }
     }).observe(view);
@@ -94,26 +97,31 @@ export class PuzzleView {
   }
 
   private render(): void {
+    const model: WorldModel | null = this.detail?.model ?? null;
+    const tab: Tab = model === null ? "pairs" : this.tab;
     for (const button of this.buttons) {
-      const selected: boolean = button.dataset.tab === this.tab;
+      const selected: boolean = button.dataset.tab === tab;
+      const closed: boolean = model === null && button.dataset.tab !== "pairs";
       button.setAttribute("aria-selected", String(selected));
       button.tabIndex = selected ? 0 : -1;
+      button.disabled = closed;
+      button.title = closed && this.detail ? unsolved : "";
     }
-    this.view.dataset.tab = this.tab;
+    this.view.dataset.tab = tab;
     if (!this.detail) {
       this.view.replaceChildren();
       return;
     }
-    if (this.tab === "pairs") {
+    if (model === null || tab === "pairs") {
       this.view.replaceChildren(this.pairs(this.detail));
-    } else if (this.tab === "objects") {
+    } else if (tab === "objects") {
       this.view.replaceChildren(...this.objects(this.detail));
     } else {
-      this.view.replaceChildren(this.model(this.detail));
+      this.view.replaceChildren(this.model(model));
     }
   }
 
-  private pairs({ pairs }: PuzzleDetail): HTMLElement {
+  private pairs({ pairs, model }: PuzzleDetail): HTMLElement {
     const style: CSSStyleDeclaration = getComputedStyle(this.view);
     const width: number =
       this.view.clientWidth -
@@ -138,14 +146,21 @@ export class PuzzleView {
     for (const [index, pair] of pairs.entries()) {
       const card: HTMLButtonElement = element("button", `pair ${pair.role}`);
       card.type = "button";
-      card.title = `Show the objects of ${titleOf(pair)}`;
+      card.disabled = model === null;
+      card.title =
+        model === null ? unsolved : `Show the objects of ${titleOf(pair)}`;
       const head: HTMLElement = element("span", "pair-head");
       head.append(
         element("span", "pair-title", titleOf(pair)),
         element(
           "span",
           "pair-facts",
-          `${sizeText(pair.input)} → ${sizeText(pair.output)} · ${pair.objects.length} ${pair.objects.length === 1 ? "object" : "objects"}`,
+          [
+            `${sizeText(pair.input)} → ${sizeText(pair.output)}`,
+            ...(model === null
+              ? []
+              : [plural(pair.objects.length, "object", "objects")]),
+          ].join(" · "),
         ),
       );
       const body: HTMLElement = element("span", "pair-body");
@@ -192,18 +207,16 @@ export class PuzzleView {
     return [strip, list];
   }
 
-  private model(detail: PuzzleDetail): HTMLElement {
+  private model(model: WorldModel): HTMLElement {
     const box: HTMLElement = element("div", "model");
     const facts: HTMLElement = element("p", "model-facts");
     facts.append(
       element("span", "fact-name", "Output canvas"),
-      element("span", "fact-value", detail.output_canvas),
+      element("span", "fact-value", model.output_canvas),
     );
     box.append(
       facts,
-      codeBlock(
-        [detail.class_declaration, ...detail.declarations].join("\n\n"),
-      ),
+      codeBlock([model.class_declaration, ...model.declarations].join("\n\n")),
     );
     return box;
   }

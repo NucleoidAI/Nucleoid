@@ -1,9 +1,11 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { Follower, type Followed } from "./follower.ts";
-import type { RunEvent, RunState, Step, Trace } from "./model.ts";
+import type { PuzzleSet, RunEvent, RunState, Step, Trace } from "./model.ts";
 
 export type Listener = (event: RunEvent) => void;
+
+export type Launcher = (puzzle_id: string, set: PuzzleSet) => Launch;
 
 export interface Launch {
   command: string;
@@ -64,7 +66,7 @@ function terminate(pid: number, now: boolean): void {
 }
 
 export class Runner {
-  private readonly launch: (puzzle_id: string) => Launch;
+  private readonly launch: Launcher;
   private readonly listeners = new Set<Listener>();
   private child: ChildProcess | undefined;
   private follower: Follower | undefined;
@@ -74,7 +76,7 @@ export class Runner {
   private steps: Step[] = [];
   private current: RunState = idle;
 
-  constructor(launch: (puzzle_id: string) => Launch) {
+  constructor(launch: Launcher) {
     this.launch = launch;
   }
 
@@ -100,11 +102,14 @@ export class Runner {
     };
   }
 
-  start(puzzle_id: string): RunState {
+  start(puzzle_id: string, set: PuzzleSet): RunState {
     if (this.child) {
       throw new Busy(this.current.puzzle_id);
     }
-    const { command, args, cwd, display, journal } = this.launch(puzzle_id);
+    const { command, args, cwd, display, journal } = this.launch(
+      puzzle_id,
+      set,
+    );
     const since: number = Date.now();
     this.chunks = [];
     this.size = 0;

@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process";
 import type { AddressInfo } from "node:net";
-import { basename, join, resolve } from "node:path";
+import { basename, join, relative, resolve, sep } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { Assets } from "./src/assets.ts";
 import { Catalog } from "./src/catalog.ts";
-import type { RunEvent } from "./src/model.ts";
+import type { PuzzleSet, PuzzleSummary, RunEvent } from "./src/model.ts";
 import { Runner, type Launch } from "./src/runner.ts";
 import { isRecord } from "./src/shapes.ts";
 import { createSite } from "./src/site.ts";
@@ -23,12 +23,18 @@ const defaultPort = 2720;
 const highestPort = 65535;
 const solverCommand: readonly string[] = ["--no-env-file", "run", "agentic"];
 const solver: string = join(arc, "agentic");
+const datasets: string = join(arc, "dataset");
+const folders: Readonly<Record<PuzzleSet, string>> = {
+  training: join(arc, "data", "training"),
+  evaluation: join(arc, "data", "evaluation"),
+};
+const solverSet: PuzzleSet = "training";
 const defaultLogs = "logs";
 const settingsLimit = 30000;
 
 const usage = `Usage: bun run web [puzzle_id] [--port <number>] [solver options]
 
-  puzzle_id        a solved puzzle to run at once
+  puzzle_id        a puzzle to run at once, from data/training or data/evaluation
   --port <number>  the port of the website, ${defaultPort} by default
   solver options   passed on to each run, like --no-loop or --reasoning`;
 
@@ -98,6 +104,16 @@ function quoted(arg: string): string {
   return /^[\w@%+=:,./\\-]+$/.test(arg) ? arg : JSON.stringify(arg);
 }
 
+function folderOf(set: PuzzleSet): string[] {
+  return set === solverSet
+    ? []
+    : ["--puzzles", relative(solver, folders[set]).split(sep).join("/")];
+}
+
+function solvedIn(puzzles: readonly PuzzleSummary[]): number {
+  return puzzles.filter(({ solved }) => solved).length;
+}
+
 function echo(runner: Runner): void {
   const plain: boolean = !process.stdout.isTTY || Boolean(process.env.NO_COLOR);
   let pending = "";
@@ -146,27 +162,35 @@ async function main(): Promise<void> {
     return;
   }
 
-  const catalog = new Catalog(
-    join(arc, "dataset"),
-    join(arc, "data", "training"),
-  );
-  const puzzles: number = (await catalog.list()).length;
+  const catalog = new Catalog(datasets, folders);
+  const [training, evaluation] = await Promise.all([
+    catalog.list("training"),
+    catalog.list("evaluation"),
+  ]);
   const { puzzle_id } = options;
-  if (puzzle_id !== undefined && !(await catalog.has(puzzle_id))) {
+  const first: PuzzleSet | undefined =
+    puzzle_id === undefined ? undefined : await catalog.find(puzzle_id);
+  if (puzzle_id !== undefined && first === undefined) {
     throw new Error(
-      `${puzzle_id} is not a solved puzzle: ${join(arc, "dataset")} has no dataset of it`,
+      `${puzzle_id} is not a puzzle: neither ${folders.training} nor ${folders.evaluation} has ${puzzle_id}.json`,
     );
   }
 
   const executable: string = bun();
   const logs: string = logsOf(executable, options.solver);
-  const display = (id: string): string =>
-    ["bun", ...solverCommand, id, ...options.solver.map(quoted)].join(" ");
-  const launch = (id: string): Launch => ({
+  const display = (id: string, set: PuzzleSet): string =>
+    [
+      "bun",
+      ...solverCommand,
+      id,
+      ...folderOf(set),
+      ...options.solver.map(quoted),
+    ].join(" ");
+  const launch = (id: string, set: PuzzleSet): Launch => ({
     command: executable,
-    args: [...solverCommand, id, ...options.solver],
+    args: [...solverCommand, id, ...folderOf(set), ...options.solver],
     cwd: arc,
-    display: display(id),
+    display: display(id, set),
     journal: join(logs, `${id}.log.json`),
   });
   const runner = new Runner(launch);
@@ -201,8 +225,8 @@ async function main(): Promise<void> {
       [
         "",
         `  ARC website  http://${address}:${port}/`,
-        `  Puzzles      ${puzzles} solved, from ${join(arc, "dataset")}`,
-        `  Each run     ${display("<puzzle_id>")}`,
+        `  Puzzles      ${training.length} training and ${evaluation.length} evaluation, ${solvedIn(training) + solvedIn(evaluation)} of them solved`,
+        `  Each run     ${display("<puzzle_id>", solverSet)}`,
         `  Run records  ${logs}`,
         "",
         "  Ctrl+C ends the website and the run it started.",
@@ -210,8 +234,8 @@ async function main(): Promise<void> {
       ].join("\n"),
     );
     echo(runner);
-    if (puzzle_id !== undefined) {
-      runner.start(puzzle_id);
+    if (puzzle_id !== undefined && first !== undefined) {
+      runner.start(puzzle_id, first);
     }
   });
 }

@@ -69,15 +69,16 @@ harness runs the agent; `conductor.use` in `arc.config.json` holds
 | `bun --no-env-file run lint`                        | Checks with ESLint and Prettier                       |
 | `bun --no-env-file run format`                      | Formats with Prettier                                 |
 
-| Option                          | Meaning                                                                                        |
-| ------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `--config <file>`               | Another configuration file than `arc.config.json`                                              |
-| `--conductor <name>`            | Another harness: `opencode`, `pi` or `qwen-code`                                               |
-| `--model <provider/name>`       | Another model, as the harness's file in `agent/` names it                                      |
-| `--agent <name>`                | Another agent file from `agent/agents/`                                                        |
-| `--reasoning`, `--no-reasoning` | With the model's own [reasoning](#reasoning) or without it, whatever the configuration says    |
-| `--loop`, `--no-loop`           | With [the loop](#the-loop) or [without it](#without-the-loop), whatever the configuration says |
-| `--only-puzzle-dataset`         | Offers the genesis examples and the puzzle's own, not all of them                              |
+| Option                          | Meaning                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `--config <file>`               | Another configuration file than `arc.config.json`                                                       |
+| `--puzzles <directory>`         | Another puzzle folder than `paths.puzzles`, such as `../data/evaluation`; it starts from `arc/agentic/` |
+| `--conductor <name>`            | Another harness: `opencode`, `pi` or `qwen-code`                                                        |
+| `--model <provider/name>`       | Another model, as the harness's file in `agent/` names it                                               |
+| `--agent <name>`                | Another agent file from `agent/agents/`                                                                 |
+| `--reasoning`, `--no-reasoning` | With the model's own [reasoning](#reasoning) or without it, whatever the configuration says             |
+| `--loop`, `--no-loop`           | With [the loop](#the-loop) or [without it](#without-the-loop), whatever the configuration says          |
+| `--only-puzzle-dataset`         | Offers the genesis examples and the puzzle's own, not all of them                                       |
 
 The solver exits with the number of cells in which the result differs from
 the expected output, at most 255, so `0` is an exact match. Both grids are
@@ -103,7 +104,10 @@ them; `DOTENV_CONFIG_PATH` replaces that list.
 
 Relative to `arc/agentic/`, the defaults are `../data/training` for puzzles,
 `../dataset` for instruction datasets, `../arc.ebnf` for their grammar and
-`../../target/debug/nucleoid` for the executable. The agent configuration
+`../../target/debug/nucleoid` for the executable. `--puzzles <directory>` reads
+the puzzle of one run from another folder: with `--puzzles ../data/evaluation`,
+a puzzle of the evaluation set runs without a copy of its file beside the
+training puzzles. The agent configuration
 (`agent/`), the harnesses' homes (`.<conductor>-home/`) and run logs
 (`logs/<puzzle_id>.log.json`) stay in `arc/agentic/`. So does the solver's own
 code: it imports nothing from another solver's directory. The package

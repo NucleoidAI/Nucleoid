@@ -1,20 +1,32 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type {
+  Grid,
   PuzzleDetail,
   PuzzleObject,
   PuzzlePair,
+  PuzzleSet,
   PuzzleSummary,
+  WorldModel,
 } from "./model.ts";
 import { isGrid, isRecord, isStrings } from "./shapes.ts";
 
 type Annotated = Omit<PuzzlePair, "role" | "number">;
 
-interface Dataset {
-  class_declaration: string;
-  declarations: string[];
-  output_canvas: string;
+type Brief = Pick<PuzzleSummary, "train" | "test" | "cover">;
+
+interface Dataset extends WorldModel {
   pairs: [Annotated, ...Annotated[]];
+}
+
+interface Sides {
+  input: Grid;
+  output: Grid;
+}
+
+interface Puzzle {
+  train: [Sides, ...Sides[]];
+  test: Sides[];
 }
 
 interface Split {
@@ -22,15 +34,17 @@ interface Split {
   test: number;
 }
 
-interface Entry {
+interface Entry<T> {
   stamp: string;
-  summary: PuzzleSummary | undefined;
+  value: T | undefined;
 }
 
 const prefix = "dataset.";
 const suffix = ".json";
 const datasetFile = /^dataset\.[0-9a-f]{8}\.json$/;
+const puzzleFile = /^[0-9a-f]{8}\.json$/;
 const puzzleId = /^[0-9a-f]{8}$/;
+const sets: readonly PuzzleSet[] = ["training", "evaluation"];
 
 function isMissing(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
@@ -108,14 +122,61 @@ function parseDataset(source: string): Dataset {
   };
 }
 
-async function splitOf(file: string): Promise<Split | undefined> {
+function isDataset(source: string): true {
+  parseDataset(source);
+  return true;
+}
+
+function parseSides(value: unknown, place: string): Sides {
+  if (!isRecord(value) || !isGrid(value.input) || !isGrid(value.output)) {
+    throw new Error(`${place} lacks a grid`);
+  }
+  return { input: value.input, output: value.output };
+}
+
+function parsePuzzle(source: string): Puzzle {
+  const data: unknown = JSON.parse(source);
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.train) ||
+    !Array.isArray(data.test)
+  ) {
+    throw new Error("it lacks train or test");
+  }
+  const [first, ...rest] = data.train.map((pair: unknown, index: number) =>
+    parseSides(pair, `training pair ${index + 1}`),
+  );
+  if (first === undefined) {
+    throw new Error("it has no training pairs");
+  }
+  return {
+    train: [first, ...rest],
+    test: data.test.map((pair: unknown, index: number) =>
+      parseSides(pair, `test pair ${index + 1}`),
+    ),
+  };
+}
+
+function briefOf(source: string): Brief {
+  const { train, test } = parsePuzzle(source);
+  return { train: train.length, test: test.length, cover: train[0].input };
+}
+
+async function load<T>(
+  file: string,
+  parse: (source: string) => T,
+): Promise<T | undefined> {
+  let source: string;
   try {
-    const data: unknown = JSON.parse(await readFile(file, "utf8"));
-    return isRecord(data) &&
-      Array.isArray(data.train) &&
-      Array.isArray(data.test)
-      ? { train: data.train.length, test: data.test.length }
-      : undefined;
+    source = await readFile(file, "utf8");
+  } catch (error) {
+    if (isMissing(error)) {
+      return undefined;
+    }
+    throw error;
+  }
+  try {
+    return parse(source);
   } catch {
     return undefined;
   }
@@ -123,9 +184,9 @@ async function splitOf(file: string): Promise<Split | undefined> {
 
 function place(
   index: number,
-  split: Split | undefined,
+  split: Split,
 ): Pick<PuzzlePair, "role" | "number"> {
-  if (!split || index < split.train) {
+  if (index < split.train) {
     return { role: "train", number: index + 1 };
   }
   if (index < split.train + split.test) {
@@ -134,58 +195,153 @@ function place(
   return { role: "case", number: index - split.train - split.test + 1 };
 }
 
-export class Catalog {
-  private readonly datasets: string;
-  private readonly puzzles: string;
-  private readonly entries = new Map<string, Entry>();
+class Folder<T> {
+  private readonly directory: string;
+  private readonly pattern: RegExp;
+  private readonly parse: (source: string) => T;
+  private readonly entries = new Map<string, Entry<T>>();
 
-  constructor(datasets: string, puzzles: string) {
-    this.datasets = datasets;
-    this.puzzles = puzzles;
+  constructor(
+    directory: string,
+    pattern: RegExp,
+    parse: (source: string) => T,
+  ) {
+    this.directory = directory;
+    this.pattern = pattern;
+    this.parse = parse;
   }
 
-  async list(): Promise<PuzzleSummary[]> {
-    const names: string[] = (await readdir(this.datasets))
-      .filter((name: string) => datasetFile.test(name))
+  file(name: string): string {
+    return join(this.directory, name);
+  }
+
+  async names(): Promise<string[]> {
+    let found: string[];
+    try {
+      found = await readdir(this.directory);
+    } catch (error) {
+      if (!isMissing(error)) {
+        throw error;
+      }
+      found = [];
+    }
+    const names: string[] = found
+      .filter((name: string) => this.pattern.test(name))
       .sort();
-    const summaries = await Promise.all(
-      names.map((name: string) => this.summary(name)),
-    );
+    const kept = new Set<string>(names);
     for (const name of [...this.entries.keys()]) {
-      if (!names.includes(name)) {
+      if (!kept.has(name)) {
         this.entries.delete(name);
       }
     }
-    return summaries.filter((summary) => summary !== undefined);
+    return names;
   }
 
-  async has(puzzle_id: string): Promise<boolean> {
-    return (await this.list()).some(({ id }) => id === puzzle_id);
-  }
-
-  async detail(puzzle_id: string): Promise<PuzzleDetail | undefined> {
-    if (!puzzleId.test(puzzle_id)) {
-      return undefined;
-    }
-    let source: string;
+  async read(name: string): Promise<T | undefined> {
+    const file: string = this.file(name);
     try {
-      source = await readFile(
-        join(this.datasets, `${prefix}${puzzle_id}${suffix}`),
-        "utf8",
-      );
+      const { mtimeMs, size } = await stat(file);
+      const stamp = `${mtimeMs}:${size}`;
+      const known: Entry<T> | undefined = this.entries.get(name);
+      if (known?.stamp === stamp) {
+        return known.value;
+      }
+      const source: string = await readFile(file, "utf8");
+      let value: T | undefined;
+      try {
+        value = this.parse(source);
+      } catch (error) {
+        console.warn(`Skipping ${file}: ${messageOf(error)}`);
+      }
+      this.entries.set(name, { stamp, value });
+      return value;
     } catch (error) {
       if (isMissing(error)) {
+        this.entries.delete(name);
         return undefined;
       }
       throw error;
     }
-    const { pairs, ...model } = parseDataset(source);
-    const split: Split | undefined = await splitOf(
-      join(this.puzzles, `${puzzle_id}${suffix}`),
+  }
+}
+
+export class Catalog {
+  private readonly datasets: Folder<true>;
+  private readonly puzzles: Readonly<Record<PuzzleSet, Folder<Brief>>>;
+
+  constructor(datasets: string, puzzles: Readonly<Record<PuzzleSet, string>>) {
+    this.datasets = new Folder<true>(datasets, datasetFile, isDataset);
+    this.puzzles = {
+      training: new Folder<Brief>(puzzles.training, puzzleFile, briefOf),
+      evaluation: new Folder<Brief>(puzzles.evaluation, puzzleFile, briefOf),
+    };
+  }
+
+  async list(set: PuzzleSet): Promise<PuzzleSummary[]> {
+    const folder: Folder<Brief> = this.puzzles[set];
+    const [names, solved] = await Promise.all([folder.names(), this.solved()]);
+    const briefs = await Promise.all(
+      names.map((name: string) => folder.read(name)),
     );
+    return names.flatMap((name: string, index: number): PuzzleSummary[] => {
+      const brief: Brief | undefined = briefs[index];
+      const id: string = name.slice(0, -suffix.length);
+      return brief === undefined
+        ? []
+        : [{ id, set, ...brief, solved: solved.has(id) }];
+    });
+  }
+
+  async find(puzzle_id: string): Promise<PuzzleSet | undefined> {
+    if (!puzzleId.test(puzzle_id)) {
+      return undefined;
+    }
+    for (const set of sets) {
+      const brief: Brief | undefined = await this.puzzles[set].read(
+        `${puzzle_id}${suffix}`,
+      );
+      if (brief !== undefined) {
+        return set;
+      }
+    }
+    return undefined;
+  }
+
+  async detail(puzzle_id: string): Promise<PuzzleDetail | undefined> {
+    const set: PuzzleSet | undefined = await this.find(puzzle_id);
+    if (set === undefined) {
+      return undefined;
+    }
+    const [puzzle, dataset] = await Promise.all([
+      load(this.puzzles[set].file(`${puzzle_id}${suffix}`), parsePuzzle),
+      load(this.datasets.file(`${prefix}${puzzle_id}${suffix}`), parseDataset),
+    ]);
+    if (puzzle === undefined) {
+      return undefined;
+    }
+    const split: Split = {
+      train: puzzle.train.length,
+      test: puzzle.test.length,
+    };
+    if (dataset === undefined) {
+      return {
+        id: puzzle_id,
+        set,
+        model: null,
+        pairs: [...puzzle.train, ...puzzle.test].map(
+          (pair: Sides, index: number) => ({
+            ...place(index, split),
+            ...pair,
+            objects: [],
+          }),
+        ),
+      };
+    }
+    const { pairs, ...model } = dataset;
     return {
       id: puzzle_id,
-      ...model,
+      set,
+      model,
       pairs: pairs.map((pair: Annotated, index: number) => ({
         ...place(index, split),
         ...pair,
@@ -193,33 +349,15 @@ export class Catalog {
     };
   }
 
-  private async summary(name: string): Promise<PuzzleSummary | undefined> {
-    const file: string = join(this.datasets, name);
-    try {
-      const { mtimeMs, size } = await stat(file);
-      const stamp = `${mtimeMs}:${size}`;
-      const known: Entry | undefined = this.entries.get(name);
-      if (known?.stamp === stamp) {
-        return known.summary;
-      }
-      let summary: PuzzleSummary | undefined;
-      try {
-        const { pairs } = parseDataset(await readFile(file, "utf8"));
-        summary = {
-          id: name.slice(prefix.length, -suffix.length),
-          pairs: pairs.length,
-          cover: pairs[0].input,
-        };
-      } catch (error) {
-        console.warn(`Skipping ${file}: ${messageOf(error)}`);
-      }
-      this.entries.set(name, { stamp, summary });
-      return summary;
-    } catch (error) {
-      if (isMissing(error)) {
-        return undefined;
-      }
-      throw error;
-    }
+  private async solved(): Promise<Set<string>> {
+    const names: string[] = await this.datasets.names();
+    const checked = await Promise.all(
+      names.map((name: string) => this.datasets.read(name)),
+    );
+    return new Set<string>(
+      names
+        .filter((_name: string, index: number) => checked[index] === true)
+        .map((name: string) => name.slice(prefix.length, -suffix.length)),
+    );
   }
 }

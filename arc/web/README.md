@@ -1,10 +1,13 @@
 # nuc-arc-web
 
 The website of the ARC workspace. It is one dark page that fits the window and
-never scrolls as a whole. It shows the puzzles of the
-[instruction datasets](../README.md#instruction-datasets) in
-[`arc/dataset/`](../dataset/), the solved puzzles, and a solver run while it
-goes, in one of two modes:
+never scrolls as a whole. It shows every puzzle of
+[`arc/data/training/`](../data/training/) and
+[`arc/data/evaluation/`](../data/evaluation/), found with the
+[search box](#search-and-browse) at the top, and a solver run while it goes. A
+puzzle is **solved** when it has an
+[instruction dataset](../README.md#instruction-datasets) in
+[`arc/dataset/`](../dataset/). A run is shown in one of two modes:
 
 - **Modern** shows the run as animated progress: its stages, its steps and the
   grids it works on.
@@ -17,12 +20,12 @@ terminal as before.
 
 In `arc/`:
 
-| Command                                    | What it does                                           |
-| ------------------------------------------ | ------------------------------------------------------ |
-| `bun run web`                              | Starts the website at **http://127.0.0.1:2720**        |
-| `bun run web <puzzle_id>`                  | Starts it and runs the solver on that puzzle at once   |
-| `bun run web --port <number>`              | Uses another port; `0` lets the system pick one        |
-| `bun run web [puzzle_id] <solver options>` | Passes the options on to every run, like `--reasoning` |
+| Command                                    | What it does                                                                    |
+| ------------------------------------------ | ------------------------------------------------------------------------------- |
+| `bun run web`                              | Starts the website at **http://127.0.0.1:2720**                                 |
+| `bun run web <puzzle_id>`                  | Starts it and runs the solver on that puzzle at once, a puzzle of either folder |
+| `bun run web --port <number>`              | Uses another port; `0` lets the system pick one                                 |
+| `bun run web [puzzle_id] <solver options>` | Passes the options on to every run, like `--reasoning`                          |
 
 The website needs Node.js 24.11.1 or newer, no build and no package of its own
 at run time: Node serves the page's TypeScript with the types stripped.
@@ -30,12 +33,12 @@ at run time: Node serves the page's TypeScript with the types stripped.
 
 ## The page
 
-| Pane                | What it shows                                                                                         |
-| ------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Solved puzzles**  | One tile for each dataset, drawn from its first input grid. Filter them by ID, or use the arrow keys. |
-| **Puzzle**          | The selected puzzle in three views, and the **Run** button                                            |
-| **Run**, in Modern  | The [progress of the run](#modern-mode): stages, counters, steps and the grids of the selected step   |
-| **Terminal**, in it | The output of the run, with the solver's colors and boxes                                             |
+| Part                | What it shows                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Search box**      | At the top, in the center: the ID of the open puzzle, and the [dropdown](#search-and-browse) that finds another |
+| **Puzzle**          | The open puzzle in up to three views, and the **Run** button                                                    |
+| **Run**, in Modern  | The [progress of the run](#modern-mode): stages, counters, steps and the grids of the selected step             |
+| **Terminal**, in it | The output of the run, with the solver's colors and boxes                                                       |
 
 The switch at the top right changes between **Modern** and **Terminal**, also
 during a run: both modes follow the same run, and each is complete when you
@@ -51,14 +54,50 @@ The views of a puzzle:
 - **World model** shows the class declaration, the declarations and the output
   canvas.
 
-Only the panes scroll: the steps and the selected step in Modern, the terminal,
-the objects and the world model. **Expand** gives the run the whole window, and
-`Esc` brings the puzzles back. The address holds the selected puzzle, such as
-`http://127.0.0.1:2720/#4258a5f9`.
+A puzzle without a dataset has only its **Pairs**, read from the puzzle file.
+The other two views are disabled for it, and its facts say `no dataset`.
 
-The list is read from the dataset files when the page asks for it. A dataset
-that [`/arc-dataset`](../README.md#arc-dataset-command) adds appears without a
-restart.
+Only the panes and the dropdown scroll: the steps and the selected step in
+Modern, the terminal, the objects, the world model and the cards. **Expand**
+gives the run the whole window, and `Esc` brings the puzzle back. The address
+holds the open puzzle, such as `http://127.0.0.1:2720/#4258a5f9`.
+
+### Search and browse
+
+The box at the top shows the ID of the open puzzle. A click on it, or `/` from
+anywhere on the page, opens the dropdown:
+
+- **Browse.** The dropdown has one card for each puzzle of the folder: its
+  first input grid and its ID. A dot marks a solved puzzle. The line at the
+  bottom describes the card under the pointer or the keys.
+- **Search.** Type a part of an ID to keep the cards that have it. The IDs that
+  start with it come first.
+- **Training | Evaluation**, the switch inside the box, chooses the folder.
+  Training is the default. Only a page that opens with an evaluation puzzle,
+  from its address or from a run under way, starts in Evaluation. A reload
+  forgets a changed folder.
+- **The other folder.** While you type, the dropdown also counts the matches
+  in the other folder, such as `13 in Evaluation`. A click on that count
+  changes the folder. So does `Enter` when the folder of the switch has no
+  match.
+- **All** and **Solved** list every puzzle of the folder or only the solved
+  ones.
+
+| Key                      | What it does                                  |
+| ------------------------ | --------------------------------------------- |
+| `/`                      | Opens the dropdown                            |
+| Arrow keys               | Move to the next card or row                  |
+| `Page Up`, `Page Down`   | Move three rows                               |
+| `Home`, `End`            | Move to the first or the last card            |
+| `Enter`                  | Opens the marked puzzle                       |
+| `Esc`, or a click beside | Closes the dropdown and keeps the open puzzle |
+
+After you have typed, the left and right arrows, `Home` and `End` move in the
+text until an up or down arrow has moved to a card.
+
+The lists are read from the puzzle and dataset files when the page asks for
+them. A dataset that [`/arc-dataset`](../README.md#arc-dataset-command) adds
+marks its puzzle as solved without a restart.
 
 ### Modern mode
 
@@ -102,6 +141,15 @@ bun --no-env-file run agentic <puzzle_id> <solver options>
 So a run makes the same **paid model requests**, reads the same settings and
 environment file, and writes the same [run log](../README.md#run-logs-and-retries)
 in `agentic/logs/`.
+
+Every puzzle can be run, solved or not: the solver needs no dataset of the
+puzzle it works on. It reads its puzzles from `data/training/`, so for a puzzle
+of the evaluation folder the website adds the
+[option](../agentic/README.md#run) that names that folder:
+
+```text
+bun --no-env-file run agentic <puzzle_id> --puzzles ../data/evaluation <solver options>
+```
 
 - The terminal shows the run's output as it arrives, standard error included,
   in the order it was written. The terminal that the website was started in
@@ -150,27 +198,28 @@ expected and the predicted canvas.
 - The website listens on `127.0.0.1` and answers no other host name or origin.
 - It has no sign-in. Whoever can reach the port can start a paid run, so do not
   forward the port to another computer.
-- It serves the files of `page/`, reads `arc/dataset/`, `arc/data/training/` and
-  the log of the run it started, and starts the solver for a puzzle that has a
-  dataset. It reads no environment file.
-- Both modes show the expected grids when a run is scored. Treat the page like
-  a [run log](../README.md#run-logs-and-retries): as private.
+- It serves the files of `page/`, reads `arc/dataset/`, `arc/data/training/`,
+  `arc/data/evaluation/` and the log of the run it started, and starts the
+  solver for a puzzle of one of the two folders. It reads no environment file.
+- Both modes show the expected grids when a run is scored, and the Puzzle pane
+  shows each test pair's output. Treat the page like a
+  [run log](../README.md#run-logs-and-retries): as private.
 
 ## Parts
 
-| Path              | Part                                                                    |
-| ----------------- | ----------------------------------------------------------------------- |
-| `server.ts`       | The command: reads the options and starts the site                      |
-| `src/catalog.ts`  | Reads the datasets: the list of puzzles and each puzzle's pairs         |
-| `src/runner.ts`   | Starts and stops a run, keeps its output and steps, reports both        |
-| `src/relay.ts`    | Runs the solver with standard output and standard error on one pipe     |
-| `src/follower.ts` | Reads the run log as the solver writes it                               |
-| `src/journal.ts`  | Turns a run log into the summary and the steps that the page shows      |
-| `src/shapes.ts`   | The checks of a grid and of other data read from a file                 |
-| `src/site.ts`     | The HTTP server: the page, the data and the events                      |
-| `src/assets.ts`   | Serves the files of `page/`, TypeScript with its types stripped         |
-| `src/model.ts`    | The types of the data that the server and the page exchange             |
-| `page/`           | The page: its markup, its two style sheets and its TypeScript, as below |
+| Path              | Part                                                                     |
+| ----------------- | ------------------------------------------------------------------------ |
+| `server.ts`       | The command: reads the options and starts the site                       |
+| `src/catalog.ts`  | Reads the two puzzle folders and the datasets: the lists and each puzzle |
+| `src/runner.ts`   | Starts and stops a run, keeps its output and steps, reports both         |
+| `src/relay.ts`    | Runs the solver with standard output and standard error on one pipe      |
+| `src/follower.ts` | Reads the run log as the solver writes it                                |
+| `src/journal.ts`  | Turns a run log into the summary and the steps that the page shows       |
+| `src/shapes.ts`   | The checks of a grid and of other data read from a file                  |
+| `src/site.ts`     | The HTTP server: the page, the data and the events                       |
+| `src/assets.ts`   | Serves the files of `page/`, TypeScript with its types stripped          |
+| `src/model.ts`    | The types of the data that the server and the page exchange              |
+| `page/`           | The page: its markup, its two style sheets and its TypeScript, as below  |
 
 | File in `page/`                                    | Part                                                         |
 | -------------------------------------------------- | ------------------------------------------------------------ |
@@ -178,7 +227,7 @@ expected and the predicted canvas.
 | `modern.css`                                       | The look and the animation of Modern mode, and the switch    |
 | `mode.ts`                                          | Sets the stored mode and motion before the page is drawn     |
 | `app.ts`                                           | Connects the panes, the switches, the buttons and the events |
-| `mosaic.ts`, `puzzle.ts`                           | The Solved puzzles pane and the Puzzle pane                  |
+| `finder.ts`, `puzzle.ts`                           | The search box with its dropdown, and the Puzzle pane        |
 | `terminal.ts`, `ansi.ts`, `cells.ts`, `palette.ts` | The terminal: escape sequences, cell widths and colors       |
 | `progress.ts`                                      | Modern mode: the stages, counters, steps and selected step   |
 | `story.ts`                                         | Names each step and puts it in its stage                     |
@@ -186,14 +235,14 @@ expected and the predicted canvas.
 | `motion.ts`, `icons.ts`                            | The counting numbers, the Motion switch's state, the icons   |
 | `parts.ts`, `grids.ts`, `code.ts`                  | What the panes share: elements, grids and highlighted code   |
 
-| Request                 | Answer                                                                     |
-| ----------------------- | -------------------------------------------------------------------------- |
-| `GET /api/puzzles`      | Each solved puzzle's ID, number of pairs and first input grid              |
-| `GET /api/puzzles/<id>` | One dataset: its world model, and each pair with its objects               |
-| `GET /api/run`          | The state of the current or last run                                       |
-| `GET /api/events`       | The run as server-sent events: `reset`, `output`, `trace`, `step`, `state` |
-| `POST /api/run`         | Starts a run of `{"puzzle_id": "<id>"}`; `409` while one is going          |
-| `POST /api/run/stop`    | Stops the run                                                              |
+| Request                         | Answer                                                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/puzzles?set=<folder>` | Each puzzle of `training`, the default, or `evaluation`: its ID, its numbers of pairs, its first input grid and whether it is solved |
+| `GET /api/puzzles/<id>`         | One puzzle of either folder: its folder, its pairs and, when it has a dataset, its world model and each pair's objects               |
+| `GET /api/run`                  | The state of the current or last run                                                                                                 |
+| `GET /api/events`               | The run as server-sent events: `reset`, `output`, `trace`, `step`, `state`                                                           |
+| `POST /api/run`                 | Starts a run of `{"puzzle_id": "<id>"}`, a puzzle of either folder; `409` while one is going                                         |
+| `POST /api/run/stop`            | Stops the run                                                                                                                        |
 
 `trace` carries the summary of the run log each time it was read, and `step`
 one tool call, refused call, remark or turn. A refused request answers with

@@ -1,13 +1,13 @@
 import type {
   PuzzleDetail,
+  PuzzleSet,
   PuzzleSummary,
   Refused,
   RunState,
   Step,
   Trace,
 } from "../src/model.ts";
-import { sizeText } from "./grids.ts";
-import { Mosaic } from "./mosaic.ts";
+import { Finder } from "./finder.ts";
 import { definePalette } from "./palette.ts";
 import { ProgressView } from "./progress.ts";
 import { PuzzleView } from "./puzzle.ts";
@@ -21,11 +21,6 @@ interface Outcome {
   hint: string;
 }
 
-interface Look {
-  title: string;
-  note: string;
-}
-
 const title = "Nucleoid ARC";
 const refreshEvery = 60000;
 const noticeFor = 6000;
@@ -33,16 +28,11 @@ const second = 1000;
 const puzzleId = /^[0-9a-f]{8}$/;
 const modeKey = "arc-mode";
 const motionKey = "arc-motion";
+const searchKey = "/";
 
-const looks: Readonly<Record<Mode, Look>> = {
-  modern: {
-    title: "Run",
-    note: "The solved puzzles, and each run of the solver step by step",
-  },
-  terminal: {
-    title: "Terminal",
-    note: "The solved puzzles, and the solver's terminal as it prints",
-  },
+const titles: Readonly<Record<Mode, string>> = {
+  modern: "Run",
+  terminal: "Terminal",
 };
 
 const idle: RunState = {
@@ -92,6 +82,14 @@ async function ask<T>(path: string, body?: unknown): Promise<T> {
     );
   }
   return data as T;
+}
+
+function takesText(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    (target instanceof HTMLElement && target.isContentEditable)
+  );
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -179,9 +177,6 @@ function outcomeOf({ status, stopped, exit_code }: RunState): Outcome {
 definePalette(document.documentElement);
 
 const main = byId("main", HTMLElement);
-const count = byId("count", HTMLElement);
-const filter = byId("filter", HTMLInputElement);
-const pointed = byId("pointed", HTMLElement);
 const puzzleName = byId("puzzle-id", HTMLElement);
 const puzzleFacts = byId("puzzle-facts", HTMLElement);
 const runButton = byId("run", HTMLButtonElement);
@@ -194,13 +189,12 @@ const latestButton = byId("latest", HTMLButtonElement);
 const hint = byId("hint", HTMLElement);
 const notice = byId("notice", HTMLElement);
 const link = byId("link", HTMLElement);
-const barNote = byId("bar-note", HTMLElement);
 const modes = byId("modes", HTMLElement);
 const motionButton = byId("motion", HTMLButtonElement);
 const paneTitle = byId("terminal-title", HTMLElement);
 const runFacts = byId("run-facts", HTMLElement);
 
-const mosaic = new Mosaic(byId("mosaic", HTMLElement));
+const finder = new Finder(byId("finder", HTMLElement));
 const view = new PuzzleView(
   byId("view", HTMLElement),
   byId("tabs", HTMLElement),
@@ -210,8 +204,11 @@ const progress = new ProgressView(byId("progress", HTMLElement));
 
 const linked: boolean = puzzleId.test(location.hash.slice(1));
 
-let puzzles: PuzzleSummary[] = [];
+const wanted = new Set<PuzzleSet>(["training"]);
+
 let selected: string | undefined;
+let shown: PuzzleDetail | undefined;
+let placed = false;
 let run: RunState = idle;
 let asked = 0;
 let lastRun: string | null | undefined;
@@ -231,14 +228,6 @@ function failed(error: unknown): void {
   say(error instanceof Error ? error.message : String(error));
 }
 
-function point(puzzle: PuzzleSummary | undefined): void {
-  const shown: PuzzleSummary | undefined =
-    puzzle ?? puzzles.find(({ id }) => id === selected);
-  pointed.textContent = shown
-    ? `${shown.id} · ${plural(shown.pairs, "pair", "pairs")} · first input ${sizeText(shown.cover)}`
-    : "";
-}
-
 function controls(): void {
   const running: boolean = run.status === "running";
   runButton.disabled = running || selected === undefined;
@@ -251,63 +240,82 @@ function controls(): void {
       : `Run the solver on ${selected}`;
 }
 
-function tally(): void {
-  count.textContent =
-    mosaic.count === puzzles.length
-      ? String(puzzles.length)
-      : `${mosaic.count} of ${puzzles.length}`;
-}
-
 async function choose(id: string): Promise<void> {
-  if (!puzzles.some((puzzle) => puzzle.id === id)) {
-    return;
-  }
-  selected = id;
   asked += 1;
   const mine: number = asked;
-  mosaic.select(id);
-  point(undefined);
-  controls();
-  puzzleName.textContent = id;
-  history.replaceState(null, "", `#${id}`);
   const detail: PuzzleDetail = await ask<PuzzleDetail>(`/api/puzzles/${id}`);
   if (mine !== asked) {
     return;
   }
   const roles = (role: string): number =>
     detail.pairs.filter((pair) => pair.role === role).length;
+  selected = id;
+  shown = detail;
+  finder.select(id);
+  if (!placed) {
+    placed = true;
+    finder.browse(detail.set);
+  }
+  puzzleName.textContent = id;
   puzzleFacts.textContent = [
+    ...(detail.set === "evaluation" ? ["evaluation"] : []),
     `${roles("train")} train`,
     `${roles("test")} test`,
     ...(roles("case") > 0
       ? [plural(roles("case"), "use case", "use cases")]
       : []),
+    ...(detail.model === null ? ["no dataset"] : []),
   ].join(" · ");
+  history.replaceState(null, "", `#${id}`);
   view.show(detail);
+  controls();
+}
+
+function visit(id: string): void {
+  choose(id).catch((error: unknown) => {
+    failed(error);
+    if (selected !== undefined) {
+      history.replaceState(null, "", `#${selected}`);
+    }
+  });
+}
+
+async function load(set: PuzzleSet): Promise<PuzzleSummary[]> {
+  const puzzles: PuzzleSummary[] = await ask<PuzzleSummary[]>(
+    `/api/puzzles?set=${set}`,
+  );
+  finder.set(set, puzzles);
+  return puzzles;
 }
 
 async function refresh(): Promise<void> {
-  puzzles = await ask<PuzzleSummary[]>("/api/puzzles");
-  mosaic.set(puzzles);
-  tally();
-  if (selected !== undefined && puzzles.some(({ id }) => id === selected)) {
+  const lists: PuzzleSummary[][] = await Promise.all([...wanted].map(load));
+  if (selected !== undefined) {
+    const listed: PuzzleSummary | undefined = lists
+      .flat()
+      .find(({ id }) => id === selected);
+    if (listed && shown && listed.solved !== (shown.model !== null)) {
+      await choose(selected);
+    }
     return;
   }
-  const known = new Set<string>(puzzles.map(({ id }) => id));
-  const first: string | undefined = [
+  const candidates: string[] = [
     location.hash.slice(1),
     run.puzzle_id ?? "",
-    puzzles[0]?.id ?? "",
-  ].find((id: string) => known.has(id));
-  if (first === undefined) {
-    selected = undefined;
-    puzzleName.textContent = "No puzzle";
-    puzzleFacts.textContent = "";
-    view.show(undefined);
-    controls();
-    return;
+    lists.flat()[0]?.id ?? "",
+  ].filter((id: string) => puzzleId.test(id));
+  for (const id of candidates) {
+    try {
+      await choose(id);
+      return;
+    } catch (error) {
+      failed(error);
+    }
   }
-  await choose(first);
+  puzzleName.textContent = "No puzzle";
+  puzzleFacts.textContent = "";
+  view.show(undefined);
+  controls();
 }
 
 function tick(): void {
@@ -357,8 +365,7 @@ function setMode(mode: Mode): void {
     button.setAttribute("aria-checked", String(chosen));
     button.tabIndex = chosen ? 0 : -1;
   }
-  paneTitle.textContent = looks[mode].title;
-  barNote.textContent = looks[mode].note;
+  paneTitle.textContent = titles[mode];
   apply(run);
   terminal.fit();
 }
@@ -375,7 +382,7 @@ function apply(state: RunState): void {
   stopButton.hidden = state.status !== "running";
   stopButton.disabled = state.stopped;
   hint.hidden = state.status !== "idle";
-  mosaic.mark(
+  finder.mark(
     state.status === "running" ? (state.puzzle_id ?? undefined) : undefined,
   );
   document.title =
@@ -390,7 +397,7 @@ function apply(state: RunState): void {
 function expand(wide: boolean): void {
   main.classList.toggle("wide", wide);
   expandButton.setAttribute("aria-pressed", String(wide));
-  expandButton.textContent = wide ? "Show puzzles" : "Expand";
+  expandButton.textContent = wide ? "Show puzzle" : "Expand";
   terminal.fit();
 }
 
@@ -415,7 +422,7 @@ function listen(): void {
     progress.reset(state);
     apply(state);
     if (state.puzzle_id !== null && (first ? !linked : fresh)) {
-      choose(state.puzzle_id).catch(failed);
+      visit(state.puzzle_id);
     }
   });
   source.addEventListener("output", (event: MessageEvent<string>) => {
@@ -439,16 +446,25 @@ function listen(): void {
   });
 }
 
-mosaic.onSelect = (id: string): void => {
-  choose(id).catch(failed);
+finder.onSelect = (id: string): void => {
+  if (main.classList.contains("wide")) {
+    expand(false);
+  }
+  visit(id);
 };
-mosaic.onPoint = point;
+finder.onNeed = (set: PuzzleSet): void => {
+  if (!wanted.has(set)) {
+    wanted.add(set);
+    load(set).catch((error: unknown) => {
+      wanted.delete(set);
+      failed(error);
+    });
+  }
+};
 terminal.onFollow = (following: boolean): void => {
   latestButton.hidden = following;
 };
-progress.onOpen = (id: string): void => {
-  choose(id).catch(failed);
-};
+progress.onOpen = visit;
 
 motionButton.addEventListener("click", () => {
   setMotion(document.documentElement.dataset.motion === "off");
@@ -468,10 +484,6 @@ modes.addEventListener("keydown", (event: KeyboardEvent) => {
   }
 });
 
-filter.addEventListener("input", () => {
-  mosaic.filter(filter.value);
-  tally();
-});
 runButton.addEventListener("click", () => {
   if (selected !== undefined) {
     ask<RunState>("/api/run", { puzzle_id: selected }).catch(failed);
@@ -490,11 +502,21 @@ window.addEventListener("keydown", (event: KeyboardEvent) => {
   if (event.key === "Escape" && main.classList.contains("wide")) {
     expand(false);
   }
+  if (
+    event.key === searchKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    !takesText(event.target)
+  ) {
+    event.preventDefault();
+    finder.focus();
+  }
 });
 window.addEventListener("hashchange", () => {
   const id: string = location.hash.slice(1);
   if (puzzleId.test(id) && id !== selected) {
-    choose(id).catch(failed);
+    visit(id);
   }
 });
 window.addEventListener("focus", () => {
