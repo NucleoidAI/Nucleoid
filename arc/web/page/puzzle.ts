@@ -144,9 +144,10 @@ export class PuzzleView {
       String(Math.ceil(pairs.length / columns)),
     );
     for (const [index, pair] of pairs.entries()) {
-      const card: HTMLButtonElement = element("button", `pair ${pair.role}`);
-      card.type = "button";
-      card.disabled = model === null;
+      const card: HTMLElement =
+        model === null
+          ? element("div", `pair plain ${pair.role}`)
+          : this.opener(pair, index);
       card.title =
         model === null ? unsolved : `Show the objects of ${titleOf(pair)}`;
       const head: HTMLElement = element("span", "pair-head");
@@ -170,13 +171,19 @@ export class PuzzleView {
         sized(pair.output, cells[index]),
       );
       card.append(head, body);
-      card.addEventListener("click", () => {
-        this.pair = index;
-        this.open("objects");
-      });
       board.append(card);
     }
     return board;
+  }
+
+  private opener(pair: PuzzlePair, index: number): HTMLButtonElement {
+    const card: HTMLButtonElement = element("button", `pair ${pair.role}`);
+    card.type = "button";
+    card.addEventListener("click", () => {
+      this.pair = index;
+      this.open("objects");
+    });
+    return card;
   }
 
   private objects({ pairs }: PuzzleDetail): HTMLElement[] {

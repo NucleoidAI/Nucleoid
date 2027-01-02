@@ -39,7 +39,10 @@ html[data-mode="terminal"] .modes::before {
   color: var(--text);
 }
 
-.motion {
+.motion,
+.level,
+.space,
+.solid-view {
   display: none;
 }
 
@@ -225,6 +228,25 @@ html[data-mode="modern"] .motion[aria-pressed="true"]::before {
   background:
     radial-gradient(circle at 19px 7px, #07080d 0 4.5px, transparent 5px),
     var(--glow);
+}
+
+html[data-mode="modern"] .level {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.05);
+  color: var(--text);
+  font: 600 12px/1 var(--sans);
+  cursor: pointer;
+  transition: background 0.18s;
+}
+
+html[data-mode="modern"] .level:hover {
+  background: rgb(255 255 255 / 0.1);
 }
 
 html[data-mode="modern"] .link {
@@ -561,14 +583,61 @@ html[data-mode="modern"] .pair:hover {
   transform: translateY(-1px);
 }
 
-html[data-mode="modern"] .pair:disabled,
-html[data-mode="modern"] .pair:disabled:hover {
+html[data-mode="modern"] .pair.plain,
+html[data-mode="modern"] .pair.plain:hover {
   background: rgb(255 255 255 / 0.03);
   transform: none;
 }
 
 html[data-mode="modern"] .grid {
   border-radius: 3px;
+}
+
+html[data-mode="modern"] .space {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+html[data-mode="modern"] arc-solid {
+  overflow: clip;
+  overflow-clip-margin: var(--bleed, 0px);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+html[data-mode="modern"] arc-solid > .grid {
+  visibility: hidden;
+}
+
+html[data-mode="modern"] .solid-view {
+  position: absolute;
+  top: calc(-1 * var(--bleed, 0px));
+  left: calc(-1 * var(--bleed, 0px));
+  display: block;
+  width: calc(100% + 2 * var(--bleed, 0px));
+  height: calc(100% + 2 * var(--bleed, 0px));
+  pointer-events: none;
+}
+
+html[data-mode="modern"][data-turning] * {
+  cursor: grabbing !important;
+}
+
+html[data-mode="modern"] .pair,
+html[data-mode="modern"] .object {
+  overflow: clip;
+}
+
+.shots,
+.tiles {
+  overflow: clip;
+  overflow-clip-margin: 12px;
 }
 
 html[data-mode="modern"] .chip {
@@ -1431,7 +1500,7 @@ html[data-mode="modern"] .follow:hover {
   min-width: 0;
   min-height: 0;
   padding: 9px 12px 12px;
-  overflow: hidden;
+  overflow: clip;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: rgb(255 255 255 / 0.03);

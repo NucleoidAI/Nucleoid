@@ -10,7 +10,8 @@ puzzle is **solved** when it has an
 [`arc/dataset/`](../dataset/). A run is shown in one of two modes:
 
 - **Modern** shows the run as animated progress: its stages, its steps and the
-  grids it works on.
+  grids it works on. Its grids are [3D boards](#grids-in-3d) that the mouse
+  turns, in a dark space of stars.
 - **Terminal** shows the output of the run as the solver prints it.
 
 The solver does not need the website. `bun start <id>` in `arc/` runs in a
@@ -130,6 +131,34 @@ Terminal mode keeps the look and the behavior it had before there were two
 modes. It follows the end of the output until you scroll up, and **Latest**
 takes you back.
 
+### Grids in 3D
+
+In Modern mode every grid is a board in three dimensions: the pairs of a
+puzzle, the masks of its objects and the grids of a run's steps.
+
+- **The board.** A cell of a color from `1` to `9` is a block in that color
+  with darker sides, and all blocks have the same height. A cell of color `0`
+  is the black ground of the board. Seen from above, a board reads like the
+  flat grid.
+- **Turn.** Hold the mouse button on a grid and drag. A drag sideways turns
+  the boards around, and a drag up or down tilts them, from a low view near
+  the ground to the view straight down. All boards turn together, so an input
+  and its output keep the same view. A finger turns them with a sideways
+  drag, and an up or down drag scrolls as before.
+- **Reset view.** The button appears at the top while the boards are turned.
+  It turns them back, and so does a double-click on a grid.
+- **A click stays a click.** A click on a pair still opens its objects. Only
+  a drag turns.
+- **The space.** Each board lies on a lattice that fades into the dark, and
+  stars lie behind the boards and behind the page. The stars turn with the
+  boards, more slowly, like a distant sky.
+- **Motion.** With **Motion** on, the blocks of a new grid rise, the boards
+  keep turning for a moment after a quick drag, and they glide back on a
+  reset. With it off, each of these happens at once.
+
+The view lasts until the page is loaded again. Terminal mode and the cards of
+the search dropdown keep the flat grids.
+
 ## Runs
 
 **Run** starts the same command that a terminal would, in `arc/`:
@@ -234,6 +263,7 @@ expected and the predicted canvas.
 | `detail.ts`                                        | Draws the selected step                                      |
 | `motion.ts`, `icons.ts`                            | The counting numbers, the Motion switch's state, the icons   |
 | `parts.ts`, `grids.ts`, `code.ts`                  | What the panes share: elements, grids and highlighted code   |
+| `orbit.ts`, `solid.ts`, `camera.ts`, `stars.ts`    | The 3D boards: view and mouse, drawing, camera and stars     |
 
 | Request                         | Answer                                                                                                                               |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -262,6 +292,16 @@ bun --no-env-file run lint
 The page's TypeScript uses only syntax that Node can strip, which
 `erasableSyntaxOnly` enforces. Like the rest of `arc/`, the website has no
 automated tests.
+
+The page's own code draws the 3D boards on canvases, with no package.
+`solid.ts` draws every line with a stroke of its own and every face as a shape
+of four corners, and the top faces of neighboring blocks overlap by a pixel,
+which hides the seam between two faces that are drawn one after the other. A
+path of many separate parts is much slower in Chromium at a high pixel
+density: drawn that way, ten large boards turned at about 15 frames a second
+instead of 60. Around a board whose cells are smaller than 9 pixels the
+lattice has wider meshes, which keeps such a page at a few thousand lines a
+frame.
 
 The terminal measures its characters and rows on the page, also while Modern
 mode hides it. So it stays laid out there, hidden with `visibility`, and no

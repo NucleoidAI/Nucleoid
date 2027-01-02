@@ -15,6 +15,7 @@
     <script type="module" src="/app.ts"></script>
   </head>
   <body>
+    <canvas class="space" id="space" aria-hidden="true"></canvas>
     <header class="bar">
       <p class="brand">
         <svg class="brand-mark" viewBox="0 0 3 3" aria-hidden="true">
@@ -25,6 +26,9 @@
       </p>
       <div class="finder" id="finder" role="search"></div>
       <div class="bar-tools">
+        <button class="level" id="level" type="button" hidden>
+          Reset view
+        </button>
         <button class="motion" id="motion" type="button" aria-pressed="true">
           Motion
         </button>

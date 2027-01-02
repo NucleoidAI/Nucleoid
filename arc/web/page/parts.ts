@@ -1,6 +1,7 @@
 import type { Grid } from "../src/model.ts";
 import { highlight } from "./code.ts";
 import { drawGrid, sizeOf, type Size } from "./grids.ts";
+import { solid } from "./orbit.ts";
 
 export interface Change {
   name: string;
@@ -52,12 +53,14 @@ export function crisp(cell: number): number {
   return cell >= 3 ? Math.floor(cell) : Math.max(0.5, Math.floor(cell * 2) / 2);
 }
 
-export function sized(grid: Grid, cell: number): SVGSVGElement {
+export function sized(grid: Grid, cell: number): HTMLElement {
   const { rows, columns }: Size = sizeOf(grid);
+  const width: number = Math.max(1, columns) * cell;
+  const height: number = Math.max(1, rows) * cell;
   const svg: SVGSVGElement = drawGrid(grid, cell >= ruledFrom);
-  svg.setAttribute("width", String(Math.max(1, columns) * cell));
-  svg.setAttribute("height", String(Math.max(1, rows) * cell));
-  return svg;
+  svg.setAttribute("width", String(width));
+  svg.setAttribute("height", String(height));
+  return solid(grid, svg, width, height);
 }
 
 export function arrange(

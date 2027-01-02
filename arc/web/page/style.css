@@ -523,6 +523,13 @@ h2 {
   font-family: var(--sans);
 }
 
+arc-solid {
+  position: relative;
+  display: block;
+  flex: none;
+  width: max-content;
+}
+
 .grid {
   display: block;
   flex: none;
@@ -738,8 +745,8 @@ h2 {
   background: var(--raised);
 }
 
-.pair:disabled,
-.pair:disabled:hover {
+.pair.plain,
+.pair.plain:hover {
   border-color: var(--line);
   background: var(--panel);
   cursor: default;

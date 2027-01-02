@@ -32,9 +32,10 @@ browses every puzzle of `data/training/` and, after a switch,
 `data/evaluation/`, and marks the solved ones, those with an
 [instruction dataset](#instruction-datasets). The page shows a run of
 `agentic` while it goes: its Modern mode as animated stages, steps and grids,
-and its Terminal mode as the terminal's output. The page starts such a run,
-and so does `bun run web <id>`. The solvers do not need it: `bun start <id>`
-runs in a terminal as before, and the website does not show that run.
+and its Terminal mode as the terminal's output. In Modern mode every grid is a
+3D board that the mouse turns. The page starts such a run, and so does
+`bun run web <id>`. The solvers do not need it: `bun start <id>` runs in a
+terminal as before, and the website does not show that run.
 
 **Solving a puzzle makes paid model requests.** Omit the ID to use the
 solver's default puzzle: `puzzle_id` in

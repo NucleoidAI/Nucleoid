@@ -8,6 +8,7 @@ import type {
   Trace,
 } from "../src/model.ts";
 import { Finder } from "./finder.ts";
+import { goHome, openSpace } from "./orbit.ts";
 import { definePalette } from "./palette.ts";
 import { ProgressView } from "./progress.ts";
 import { PuzzleView } from "./puzzle.ts";
@@ -191,6 +192,7 @@ const notice = byId("notice", HTMLElement);
 const link = byId("link", HTMLElement);
 const modes = byId("modes", HTMLElement);
 const motionButton = byId("motion", HTMLButtonElement);
+const levelButton = byId("level", HTMLButtonElement);
 const paneTitle = byId("terminal-title", HTMLElement);
 const runFacts = byId("run-facts", HTMLElement);
 
@@ -469,6 +471,7 @@ progress.onOpen = visit;
 motionButton.addEventListener("click", () => {
   setMotion(document.documentElement.dataset.motion === "off");
 });
+levelButton.addEventListener("click", goHome);
 modes.addEventListener("click", (event: MouseEvent) => {
   const button: Element | null =
     event.target instanceof Element ? event.target.closest("button") : null;
@@ -535,5 +538,8 @@ window.setInterval(() => {
 
 setMotion(document.documentElement.dataset.motion !== "off");
 setMode(currentMode());
+openSpace(byId("space", HTMLCanvasElement), (turned: boolean) => {
+  levelButton.hidden = !turned;
+});
 listen();
 refresh().catch(failed);
