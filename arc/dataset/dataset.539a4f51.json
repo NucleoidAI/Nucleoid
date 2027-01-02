@@ -1,0 +1,203 @@
+{
+  "class_declaration": "class Object(x: int, y: int, width: int, height: int, orientation: int, volume: int, layer_colors: list):\n    this.x is x\n    this.y is y\n    this.width is width\n    this.height is height\n    this.orientation is orientation\n    this.volume is volume\n    this.layer_colors is layer_colors",
+  "declarations": [
+    "$Object.kind is l9100 if $Object.width@first is $Object.height@first and $Object.volume@first is $Object.layer_colors@first.length ** 2 else unknown",
+    "if $Object.kind is not l9100 or Object.length > 1:\n    throw 'Object {{$Object.id}} must be the whole picture, a full square that lists the color of each layer, one cell wide, from its inner corner outward'",
+    "if $Object.kind is l9100:\n    $Object.width is 2 * canvas_width\n    $Object.height is 2 * canvas_height\n    $Object.volume is $Object.width * $Object.height\n    $Object.layer_colors is (0..<$Object.width).map(layer => $Object.layer_colors@first[layer % $Object.width@first])"
+  ],
+  "output_canvas": "EXACT",
+  "dataset": [
+    {
+      "input_matrix": [
+        [2, 2, 2, 3, 0],
+        [2, 2, 2, 3, 0],
+        [2, 2, 2, 3, 0],
+        [3, 3, 3, 3, 0],
+        [0, 0, 0, 0, 0]
+      ],
+      "output_matrix": [
+        [2, 2, 2, 3, 2, 2, 2, 3, 2, 2],
+        [2, 2, 2, 3, 2, 2, 2, 3, 2, 2],
+        [2, 2, 2, 3, 2, 2, 2, 3, 2, 2],
+        [3, 3, 3, 3, 2, 2, 2, 3, 2, 2],
+        [2, 2, 2, 2, 2, 2, 2, 3, 2, 2],
+        [2, 2, 2, 2, 2, 2, 2, 3, 2, 2],
+        [2, 2, 2, 2, 2, 2, 2, 3, 2, 2],
+        [3, 3, 3, 3, 3, 3, 3, 3, 2, 2],
+        [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+        [2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+      ],
+      "instances": [
+        {
+          "instance_name": "oab29761be7c0",
+          "input_instance_matrix": [
+            [2, 2, 2, 3, 0],
+            [2, 2, 2, 3, 0],
+            [2, 2, 2, 3, 0],
+            [3, 3, 3, 3, 0],
+            [0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [2, 2, 2, 3, 2, 2, 2, 3, 2, 2],
+            [2, 2, 2, 3, 2, 2, 2, 3, 2, 2],
+            [2, 2, 2, 3, 2, 2, 2, 3, 2, 2],
+            [3, 3, 3, 3, 2, 2, 2, 3, 2, 2],
+            [2, 2, 2, 2, 2, 2, 2, 3, 2, 2],
+            [2, 2, 2, 2, 2, 2, 2, 3, 2, 2],
+            [2, 2, 2, 2, 2, 2, 2, 3, 2, 2],
+            [3, 3, 3, 3, 3, 3, 3, 3, 2, 2],
+            [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+            [2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+          ],
+          "implementation": "oab29761be7c0 is Object(x=0, y=0, width=4, height=4, orientation=0, volume=16, layer_colors=[2, 2, 2, 3])",
+          "input_value": {"height":4,"id":"oab29761be7c0","layer_colors":[2,2,2,3],"orientation":0,"volume":16,"width":4,"x":0,"y":0},
+          "output_value": {"height":10,"id":"oab29761be7c0","kind":"l9100","layer_colors":[2,2,2,3,2,2,2,3,2,2],"orientation":0,"volume":100,"width":10,"x":0,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [1, 1, 4, 6, 0],
+        [1, 1, 4, 6, 0],
+        [4, 4, 4, 6, 0],
+        [6, 6, 6, 6, 0],
+        [0, 0, 0, 0, 0]
+      ],
+      "output_matrix": [
+        [1, 1, 4, 6, 1, 1, 4, 6, 1, 1],
+        [1, 1, 4, 6, 1, 1, 4, 6, 1, 1],
+        [4, 4, 4, 6, 1, 1, 4, 6, 1, 1],
+        [6, 6, 6, 6, 1, 1, 4, 6, 1, 1],
+        [1, 1, 1, 1, 1, 1, 4, 6, 1, 1],
+        [1, 1, 1, 1, 1, 1, 4, 6, 1, 1],
+        [4, 4, 4, 4, 4, 4, 4, 6, 1, 1],
+        [6, 6, 6, 6, 6, 6, 6, 6, 1, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      ],
+      "instances": [
+        {
+          "instance_name": "ob7278db9d3b9",
+          "input_instance_matrix": [
+            [1, 1, 4, 6, 0],
+            [1, 1, 4, 6, 0],
+            [4, 4, 4, 6, 0],
+            [6, 6, 6, 6, 0],
+            [0, 0, 0, 0, 0]
+          ],
+          "output_instance_matrix": [
+            [1, 1, 4, 6, 1, 1, 4, 6, 1, 1],
+            [1, 1, 4, 6, 1, 1, 4, 6, 1, 1],
+            [4, 4, 4, 6, 1, 1, 4, 6, 1, 1],
+            [6, 6, 6, 6, 1, 1, 4, 6, 1, 1],
+            [1, 1, 1, 1, 1, 1, 4, 6, 1, 1],
+            [1, 1, 1, 1, 1, 1, 4, 6, 1, 1],
+            [4, 4, 4, 4, 4, 4, 4, 6, 1, 1],
+            [6, 6, 6, 6, 6, 6, 6, 6, 1, 1],
+            [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+            [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+          ],
+          "implementation": "ob7278db9d3b9 is Object(x=0, y=0, width=4, height=4, orientation=0, volume=16, layer_colors=[1, 1, 4, 6])",
+          "input_value": {"height":4,"id":"ob7278db9d3b9","layer_colors":[1,1,4,6],"orientation":0,"volume":16,"width":4,"x":0,"y":0},
+          "output_value": {"height":10,"id":"ob7278db9d3b9","kind":"l9100","layer_colors":[1,1,4,6,1,1,4,6,1,1],"orientation":0,"volume":100,"width":10,"x":0,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [2, 3, 4, 1, 6],
+        [3, 3, 4, 1, 6],
+        [4, 4, 4, 1, 6],
+        [1, 1, 1, 1, 6],
+        [6, 6, 6, 6, 6]
+      ],
+      "output_matrix": [
+        [2, 3, 4, 1, 6, 2, 3, 4, 1, 6],
+        [3, 3, 4, 1, 6, 2, 3, 4, 1, 6],
+        [4, 4, 4, 1, 6, 2, 3, 4, 1, 6],
+        [1, 1, 1, 1, 6, 2, 3, 4, 1, 6],
+        [6, 6, 6, 6, 6, 2, 3, 4, 1, 6],
+        [2, 2, 2, 2, 2, 2, 3, 4, 1, 6],
+        [3, 3, 3, 3, 3, 3, 3, 4, 1, 6],
+        [4, 4, 4, 4, 4, 4, 4, 4, 1, 6],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 6],
+        [6, 6, 6, 6, 6, 6, 6, 6, 6, 6]
+      ],
+      "instances": [
+        {
+          "instance_name": "o7eef18cd0797",
+          "input_instance_matrix": [
+            [2, 3, 4, 1, 6],
+            [3, 3, 4, 1, 6],
+            [4, 4, 4, 1, 6],
+            [1, 1, 1, 1, 6],
+            [6, 6, 6, 6, 6]
+          ],
+          "output_instance_matrix": [
+            [2, 3, 4, 1, 6, 2, 3, 4, 1, 6],
+            [3, 3, 4, 1, 6, 2, 3, 4, 1, 6],
+            [4, 4, 4, 1, 6, 2, 3, 4, 1, 6],
+            [1, 1, 1, 1, 6, 2, 3, 4, 1, 6],
+            [6, 6, 6, 6, 6, 2, 3, 4, 1, 6],
+            [2, 2, 2, 2, 2, 2, 3, 4, 1, 6],
+            [3, 3, 3, 3, 3, 3, 3, 4, 1, 6],
+            [4, 4, 4, 4, 4, 4, 4, 4, 1, 6],
+            [1, 1, 1, 1, 1, 1, 1, 1, 1, 6],
+            [6, 6, 6, 6, 6, 6, 6, 6, 6, 6]
+          ],
+          "implementation": "o7eef18cd0797 is Object(x=0, y=0, width=5, height=5, orientation=0, volume=25, layer_colors=[2, 3, 4, 1, 6])",
+          "input_value": {"height":5,"id":"o7eef18cd0797","layer_colors":[2,3,4,1,6],"orientation":0,"volume":25,"width":5,"x":0,"y":0},
+          "output_value": {"height":10,"id":"o7eef18cd0797","kind":"l9100","layer_colors":[2,3,4,1,6,2,3,4,1,6],"orientation":0,"volume":100,"width":10,"x":0,"y":0}
+        }
+      ]
+    },
+    {
+      "input_matrix": [
+        [7, 7, 3, 2, 2],
+        [7, 7, 3, 2, 2],
+        [3, 3, 3, 2, 2],
+        [2, 2, 2, 2, 2],
+        [2, 2, 2, 2, 2]
+      ],
+      "output_matrix": [
+        [7, 7, 3, 2, 2, 7, 7, 3, 2, 2],
+        [7, 7, 3, 2, 2, 7, 7, 3, 2, 2],
+        [3, 3, 3, 2, 2, 7, 7, 3, 2, 2],
+        [2, 2, 2, 2, 2, 7, 7, 3, 2, 2],
+        [2, 2, 2, 2, 2, 7, 7, 3, 2, 2],
+        [7, 7, 7, 7, 7, 7, 7, 3, 2, 2],
+        [7, 7, 7, 7, 7, 7, 7, 3, 2, 2],
+        [3, 3, 3, 3, 3, 3, 3, 3, 2, 2],
+        [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+        [2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+      ],
+      "instances": [
+        {
+          "instance_name": "o6d62261bb0f7",
+          "input_instance_matrix": [
+            [7, 7, 3, 2, 2],
+            [7, 7, 3, 2, 2],
+            [3, 3, 3, 2, 2],
+            [2, 2, 2, 2, 2],
+            [2, 2, 2, 2, 2]
+          ],
+          "output_instance_matrix": [
+            [7, 7, 3, 2, 2, 7, 7, 3, 2, 2],
+            [7, 7, 3, 2, 2, 7, 7, 3, 2, 2],
+            [3, 3, 3, 2, 2, 7, 7, 3, 2, 2],
+            [2, 2, 2, 2, 2, 7, 7, 3, 2, 2],
+            [2, 2, 2, 2, 2, 7, 7, 3, 2, 2],
+            [7, 7, 7, 7, 7, 7, 7, 3, 2, 2],
+            [7, 7, 7, 7, 7, 7, 7, 3, 2, 2],
+            [3, 3, 3, 3, 3, 3, 3, 3, 2, 2],
+            [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+            [2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+          ],
+          "implementation": "o6d62261bb0f7 is Object(x=0, y=0, width=5, height=5, orientation=0, volume=25, layer_colors=[7, 7, 3, 2, 2])",
+          "input_value": {"height":5,"id":"o6d62261bb0f7","layer_colors":[7,7,3,2,2],"orientation":0,"volume":25,"width":5,"x":0,"y":0},
+          "output_value": {"height":10,"id":"o6d62261bb0f7","kind":"l9100","layer_colors":[7,7,3,2,2,7,7,3,2,2],"orientation":0,"volume":100,"width":10,"x":0,"y":0}
+        }
+      ]
+    }
+  ]
+}
